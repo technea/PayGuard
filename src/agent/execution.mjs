@@ -8,6 +8,7 @@
 import { plugin } from "../plugin.mjs";
 import { checkContractVerification } from "../contract-verification.mjs";
 import { inspectTransactionHash } from "../tx-inspector.mjs";
+import { inspectZeroExPrice, inspectZeroExQuote } from "../zeroex-swap.mjs";
 import { createErrorEvidence, createNotCheckedEvidence } from "./evidence-record.mjs";
 import { normalizeToolResult } from "./normalize-result.mjs";
 import { cloneJsonValue, canonicalJson } from "./canonical-json.mjs";
@@ -59,6 +60,8 @@ export async function executeAssessmentPlan(plan, options = {}) {
   const defaultInvokeTool = (name, args) => {
     if (name === "payguard_verify_contract") return checkContractVerification(args);
     if (name === "payguard_inspect_tx_hash") return inspectTransactionHash(args);
+    if (name === "payguard_inspect_zeroex_price") return inspectZeroExPrice(args);
+    if (name === "payguard_inspect_zeroex_quote") return inspectZeroExQuote(args);
     return plugin.invokeTool(name, args);
   };
   const invokeTool = typeof options.invokeTool === "function"

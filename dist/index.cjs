@@ -7,6 +7,8 @@ const { checkTokenSecurity } = require('./token-security.cjs');
 const { checkAddressSecurity } = require('./address-security.cjs');
 const { scanBaseWalletTokens, getWalletTokenBalance, getWalletPortfolio, verifyWalletScan } = require('./wallet-token-scanner.cjs');
 const { analyzeNearSecurity, NEAR_AGENT_TOOL_NAME, NEAR_AGENT_TOOL_DESCRIPTION, NEAR_AGENT_INPUT_SCHEMA, payGuardNearSecurityTool } = require('./near-security.cjs');
+const { inspectZeroExPrice, inspectZeroExQuote, getZeroExConfigStatus } = require('./zeroex-swap.cjs');
+const { decodeZeroExTransaction, ZEROEX_ALLOWANCE_HOLDER_BASE, ZEROEX_SELECTORS } = require('./zeroex-decoder.cjs');
 /**
  * PayGuard: policy-based x402 payment-intent checker.
  *
@@ -1295,6 +1297,18 @@ async function payGuardAnalyzeNearSecurity(input, options = {}) {
   return analyzeNearSecurity(input, options);
 }
 
+async function payGuardInspectZeroExPrice(input, options = {}) {
+  return inspectZeroExPrice({ ...(input && typeof input === "object" ? input : {}), ...options });
+}
+
+async function payGuardInspectZeroExQuote(input, options = {}) {
+  return inspectZeroExQuote({ ...(input && typeof input === "object" ? input : {}), ...options });
+}
+
+function payGuardDecodeZeroExTx(tx, options = {}) {
+  return decodeZeroExTransaction(tx, options);
+}
+
 const payGuardWalletScannerTool = Object.freeze({
   id: WALLET_SCANNER_NAME,
   name: WALLET_SCANNER_NAME,
@@ -1467,6 +1481,9 @@ const plugin = Object.freeze({
     if (name === "get_wallet_portfolio" || name === "payguard_get_wallet_portfolio") return payGuardGetWalletPortfolio(input);
     if (name === "verify_wallet_scan" || name === "payguard_verify_wallet_scan") return payGuardVerifyWalletScan(input);
     if (name === NEAR_AGENT_TOOL_NAME) return payGuardAnalyzeNearSecurity(input);
+    if (name === "payguard_inspect_zeroex_price") return payGuardInspectZeroExPrice(input);
+    if (name === "payguard_inspect_zeroex_quote") return payGuardInspectZeroExQuote(input);
+    if (name === "payguard_decode_zeroex_tx") return payGuardDecodeZeroExTx(input);
     throw new Error(`Unknown tool: ${String(name)}`);
   },
   execute(name, input) {
@@ -1668,6 +1685,12 @@ const cjsExport = Object.assign({}, plugin, {
   payGuardGetWalletPortfolio: payGuardGetWalletPortfolio,
   payGuardVerifyWalletScan: payGuardVerifyWalletScan,
   payGuardAnalyzeNearSecurity: payGuardAnalyzeNearSecurity,
+  payGuardInspectZeroExPrice: payGuardInspectZeroExPrice,
+  payGuardInspectZeroExQuote: payGuardInspectZeroExQuote,
+  payGuardDecodeZeroExTx: payGuardDecodeZeroExTx,
+  getZeroExConfigStatus: getZeroExConfigStatus,
+  ZEROEX_ALLOWANCE_HOLDER_BASE: ZEROEX_ALLOWANCE_HOLDER_BASE,
+  ZEROEX_SELECTORS: ZEROEX_SELECTORS,
   startMcpServer: startMcpServer
 });
 module.exports = cjsExport;

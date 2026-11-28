@@ -15,6 +15,16 @@ import {
   NEAR_AGENT_INPUT_SCHEMA,
   payGuardNearSecurityTool
 } from "./near-security.mjs";
+import {
+  inspectZeroExPrice,
+  inspectZeroExQuote,
+  getZeroExConfigStatus
+} from "./zeroex-swap.mjs";
+import {
+  decodeZeroExTransaction,
+  ZEROEX_ALLOWANCE_HOLDER_BASE,
+  ZEROEX_SELECTORS
+} from "./zeroex-decoder.mjs";
 /**
  * PayGuard: policy-based x402 payment-intent checker.
  *
@@ -1303,6 +1313,18 @@ export async function payGuardAnalyzeNearSecurity(input, options = {}) {
   return analyzeNearSecurity(input, options);
 }
 
+export async function payGuardInspectZeroExPrice(input, options = {}) {
+  return inspectZeroExPrice({ ...(input && typeof input === "object" ? input : {}), ...options });
+}
+
+export async function payGuardInspectZeroExQuote(input, options = {}) {
+  return inspectZeroExQuote({ ...(input && typeof input === "object" ? input : {}), ...options });
+}
+
+export function payGuardDecodeZeroExTx(tx, options = {}) {
+  return decodeZeroExTransaction(tx, options);
+}
+
 export const payGuardWalletScannerTool = Object.freeze({
   id: WALLET_SCANNER_NAME,
   name: WALLET_SCANNER_NAME,
@@ -1442,7 +1464,10 @@ export {
   NEAR_AGENT_TOOL_NAME,
   NEAR_AGENT_TOOL_DESCRIPTION,
   NEAR_AGENT_INPUT_SCHEMA,
-  payGuardNearSecurityTool
+  payGuardNearSecurityTool,
+  getZeroExConfigStatus,
+  ZEROEX_ALLOWANCE_HOLDER_BASE,
+  ZEROEX_SELECTORS
 };
 
 export const tools = Object.freeze([
@@ -1480,6 +1505,9 @@ export const plugin = Object.freeze({
     if (name === "get_wallet_portfolio" || name === "payguard_get_wallet_portfolio") return payGuardGetWalletPortfolio(input);
     if (name === "verify_wallet_scan" || name === "payguard_verify_wallet_scan") return payGuardVerifyWalletScan(input);
     if (name === NEAR_AGENT_TOOL_NAME) return payGuardAnalyzeNearSecurity(input);
+    if (name === "payguard_inspect_zeroex_price") return payGuardInspectZeroExPrice(input);
+    if (name === "payguard_inspect_zeroex_quote") return payGuardInspectZeroExQuote(input);
+    if (name === "payguard_decode_zeroex_tx") return payGuardDecodeZeroExTx(input);
     throw new Error(`Unknown tool: ${String(name)}`);
   },
   execute(name, input) {

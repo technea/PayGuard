@@ -56,6 +56,28 @@ export function buildAssessmentPlan(input) {
     subject.checksRequested.push("txHash");
   }
 
+  if (has(input, "zeroexPrice")) {
+    const zp = input.zeroexPrice && typeof input.zeroexPrice === "object" && !Array.isArray(input.zeroexPrice)
+      ? input.zeroexPrice
+      : {};
+    tasks.push(task("payguard_inspect_zeroex_price", {
+      ...zp,
+      ...(has(input, "chainId") && !has(zp, "chainId") ? { chainId: input.chainId } : {})
+    }));
+    subject.checksRequested.push("zeroexPrice");
+  }
+
+  if (has(input, "zeroexQuote")) {
+    const zq = input.zeroexQuote && typeof input.zeroexQuote === "object" && !Array.isArray(input.zeroexQuote)
+      ? input.zeroexQuote
+      : {};
+    tasks.push(task("payguard_inspect_zeroex_quote", {
+      ...zq,
+      ...(has(input, "chainId") && !has(zq, "chainId") ? { chainId: input.chainId } : {})
+    }));
+    subject.checksRequested.push("zeroexQuote");
+  }
+
   if (has(input, "address")) {
     tasks.push(task("payguard_check_address_security", {
       address: input.address,

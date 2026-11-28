@@ -35,5 +35,7 @@ export const TOOL_CATALOG = Object.freeze({
   payguard_check_address_security: Object.freeze({ category: "address-security", title: "Address reputation" }),
   payguard_scan_wallet_tokens: Object.freeze({ category: "wallet-security", title: "Wallet token scan" }),
   payguard_verify_contract: Object.freeze({ category: "contract-verification", title: "Contract source verification" }),
-  payguard_inspect_tx_hash: Object.freeze({ category: "transaction-inspection", title: "Transaction hash inspection" })
+  payguard_inspect_tx_hash: Object.freeze({ category: "transaction-inspection", title: "Transaction hash inspection" }),
+  payguard_inspect_zeroex_price: Object.freeze({ category: "swap-security", title: "0x Swap v2 price and liquidity inspection" }),
+  payguard_inspect_zeroex_quote: Object.freeze({ category: "swap-security", title: "0x Swap v2 quote and transaction inspection" })
 });

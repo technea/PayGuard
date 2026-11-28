@@ -8,6 +8,8 @@ const srcTokenSecurityFile = new URL('../src/token-security.mjs', import.meta.ur
 const srcAddressSecurityFile = new URL('../src/address-security.mjs', import.meta.url);
 const srcWalletScannerFile = new URL('../src/wallet-token-scanner.mjs', import.meta.url);
 const srcNearSecurityFile = new URL('../src/near-security.mjs', import.meta.url);
+const srcZeroExDecoderFile = new URL('../src/zeroex-decoder.mjs', import.meta.url);
+const srcZeroExSwapFile = new URL('../src/zeroex-swap.mjs', import.meta.url);
 const srcNearDir = new URL('../src/near/', import.meta.url);
 const destNearDir = new URL('../dist/near/', import.meta.url);
 const srcCoreDir = new URL('../src/core/', import.meta.url);
@@ -30,6 +32,10 @@ const destWalletScannerMjs = new URL('../dist/wallet-token-scanner.mjs', import.
 const destWalletScannerCjs = new URL('../dist/wallet-token-scanner.cjs', import.meta.url);
 const destNearSecurityMjs = new URL('../dist/near-security.mjs', import.meta.url);
 const destNearSecurityCjs = new URL('../dist/near-security.cjs', import.meta.url);
+const destZeroExDecoderMjs = new URL('../dist/zeroex-decoder.mjs', import.meta.url);
+const destZeroExDecoderCjs = new URL('../dist/zeroex-decoder.cjs', import.meta.url);
+const destZeroExSwapMjs = new URL('../dist/zeroex-swap.mjs', import.meta.url);
+const destZeroExSwapCjs = new URL('../dist/zeroex-swap.cjs', import.meta.url);
 const destDts = new URL('../dist/index.d.ts', import.meta.url);
 const rootIndexJs = new URL('../index.js', import.meta.url);
 const rootIndexCjs = new URL('../index.cjs', import.meta.url);
@@ -43,6 +49,8 @@ const tokenSecurityContent = await readFile(srcTokenSecurityFile, 'utf8');
 const addressSecurityContent = await readFile(srcAddressSecurityFile, 'utf8');
 const walletScannerContent = await readFile(srcWalletScannerFile, 'utf8');
 const nearSecurityContent = await readFile(srcNearSecurityFile, 'utf8');
+const zeroExDecoderContent = await readFile(srcZeroExDecoderFile, 'utf8');
+const zeroExSwapContent = await readFile(srcZeroExSwapFile, 'utf8');
 
 // Verify that the source is self-contained with no external npm imports
 const importMatches = [...srcContent.matchAll(/^(?:import|export)\s+.*?\s+from\s+['"]([^'"]+)['"]/gm)].map(m => m[1]);
@@ -64,6 +72,8 @@ await writeFile(destTokenSecurityMjs, tokenSecurityContent, 'utf8');
 await writeFile(destAddressSecurityMjs, addressSecurityContent, 'utf8');
 await writeFile(destWalletScannerMjs, walletScannerContent, 'utf8');
 await writeFile(destNearSecurityMjs, nearSecurityContent, 'utf8');
+await writeFile(destZeroExDecoderMjs, zeroExDecoderContent, 'utf8');
+await writeFile(destZeroExSwapMjs, zeroExSwapContent, 'utf8');
 await cp(srcNearDir, destNearDir, { recursive: true });
 await cp(srcCoreDir, destCoreDir, { recursive: true });
 await cp(srcMcpDir, destMcpDir, { recursive: true });
@@ -77,6 +87,8 @@ function toCommonJS(esmCode) {
     .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/wallet-token-scanner\.mjs['"];?/gm, "const { scanBaseWalletTokens, getWalletTokenBalance, getWalletPortfolio, verifyWalletScan } = require('./wallet-token-scanner.cjs');")
     .replace(/^import\s+.*?\s+from\s+['"]\.\/wallet-token-scanner\.mjs['"];?/gm, "const { scanBaseWalletTokens, getWalletTokenBalance, getWalletPortfolio, verifyWalletScan } = require('./wallet-token-scanner.cjs');")
     .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/near-security\.mjs['"];?/gm, "const { analyzeNearSecurity, NEAR_AGENT_TOOL_NAME, NEAR_AGENT_TOOL_DESCRIPTION, NEAR_AGENT_INPUT_SCHEMA, payGuardNearSecurityTool } = require('./near-security.cjs');")
+    .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/zeroex-swap\.mjs['"];?/gm, "const { inspectZeroExPrice, inspectZeroExQuote, getZeroExConfigStatus } = require('./zeroex-swap.cjs');")
+    .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/zeroex-decoder\.mjs['"];?/gm, "const { decodeZeroExTransaction, ZEROEX_ALLOWANCE_HOLDER_BASE, ZEROEX_SELECTORS } = require('./zeroex-decoder.cjs');")
     .replace(/^export\s*\{[\s\S]*?\};?/gm, '')
     .replace(/^export\s+async\s+function\s+([a-zA-Z0-9_$]+)/gm, 'async function $1')
     .replace(/^export\s+function\s+([a-zA-Z0-9_$]+)/gm, 'function $1')
@@ -115,6 +127,12 @@ const cjsExport = Object.assign({}, plugin, {
   payGuardGetWalletPortfolio: payGuardGetWalletPortfolio,
   payGuardVerifyWalletScan: payGuardVerifyWalletScan,
   payGuardAnalyzeNearSecurity: payGuardAnalyzeNearSecurity,
+  payGuardInspectZeroExPrice: payGuardInspectZeroExPrice,
+  payGuardInspectZeroExQuote: payGuardInspectZeroExQuote,
+  payGuardDecodeZeroExTx: payGuardDecodeZeroExTx,
+  getZeroExConfigStatus: getZeroExConfigStatus,
+  ZEROEX_ALLOWANCE_HOLDER_BASE: ZEROEX_ALLOWANCE_HOLDER_BASE,
+  ZEROEX_SELECTORS: ZEROEX_SELECTORS,
   startMcpServer: startMcpServer
 });
 module.exports = cjsExport;
@@ -222,6 +240,28 @@ module.exports = {
 `;
 }
 
+function toZeroExDecoderCJS(esmCode) {
+  let cjs = esmCode
+    .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/calldata-inspector\.mjs['"];?/gm, "const { inspectCalldata, SELECTORS: ERC20_SELECTORS } = require('./calldata-inspector.cjs');")
+    .replace(/^export\s+async\s+function\s+([a-zA-Z0-9_$]+)/gm, 'async function $1')
+    .replace(/^export\s+function\s+([a-zA-Z0-9_$]+)/gm, 'function $1')
+    .replace(/^export\s+const\s+([a-zA-Z0-9_$]+)/gm, 'const $1')
+    .replace(/^export\s+default\s+([a-zA-Z0-9_$]+);?/gm, '');
+  cjs += `\nmodule.exports = { SUPPORTED_CHAIN_ID, ZEROEX_ALLOWANCE_HOLDER_BASE, ZEROEX_SELECTORS, decodeZeroExTransaction, default: decodeZeroExTransaction };\n`;
+  return cjs;
+}
+
+function toZeroExSwapCJS(esmCode) {
+  let cjs = esmCode
+    .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/zeroex-decoder\.mjs['"];?/gm, "const { decodeZeroExTransaction, ZEROEX_ALLOWANCE_HOLDER_BASE } = require('./zeroex-decoder.cjs');")
+    .replace(/^export\s+async\s+function\s+([a-zA-Z0-9_$]+)/gm, 'async function $1')
+    .replace(/^export\s+function\s+([a-zA-Z0-9_$]+)/gm, 'function $1')
+    .replace(/^export\s+const\s+([a-zA-Z0-9_$]+)/gm, 'const $1')
+    .replace(/^export\s+default\s+\{[\s\S]*?\};?/gm, '');
+  cjs += `\nmodule.exports = { ZEROEX_API_BASE_URL, ZEROEX_API_VERSION, SUPPORTED_CHAIN_ID, DEFAULT_TIMEOUT_MS, MAX_RESPONSE_BYTES, DEFAULT_MAX_RETRIES, getZeroExConfigStatus, normalizeChainId, normalizeZeroExPriceResponse, normalizeZeroExQuoteResponse, inspectZeroExPrice, inspectZeroExQuote, default: { getZeroExConfigStatus, inspectZeroExPrice, inspectZeroExQuote, normalizeZeroExPriceResponse, normalizeZeroExQuoteResponse } };\n`;
+  return cjs;
+}
+
 const cjsContent = toCommonJS(srcContent);
 await writeFile(destIndexCjs, cjsContent, 'utf8');
 await writeFile(destPluginCjs, cjsContent, 'utf8');
@@ -230,6 +270,8 @@ await writeFile(destTokenSecurityCjs, toTokenSecurityCJS(tokenSecurityContent), 
 await writeFile(destAddressSecurityCjs, toAddressSecurityCJS(addressSecurityContent), 'utf8');
 await writeFile(destWalletScannerCjs, toWalletScannerCJS(walletScannerContent), 'utf8');
 await writeFile(destNearSecurityCjs, toNearSecurityCJS(nearSecurityContent), 'utf8');
+await writeFile(destZeroExDecoderCjs, toZeroExDecoderCJS(zeroExDecoderContent), 'utf8');
+await writeFile(destZeroExSwapCjs, toZeroExSwapCJS(zeroExSwapContent), 'utf8');
 
 // 4. Generate TypeScript declaration
 const dtsContent = `export interface PayGuardPlugin {
@@ -273,6 +315,12 @@ export declare function payGuardGetTokenBalance(input: any, options?: any): Prom
 export declare function payGuardGetWalletPortfolio(input: any, options?: any): Promise<any>;
 export declare function payGuardVerifyWalletScan(input: any, options?: any): Promise<any>;
 export declare function payGuardAnalyzeNearSecurity(input: any, options?: any): Promise<any>;
+export declare function payGuardInspectZeroExPrice(input: any, options?: any): Promise<any>;
+export declare function payGuardInspectZeroExQuote(input: any, options?: any): Promise<any>;
+export declare function payGuardDecodeZeroExTx(tx: any, options?: any): any;
+export declare function getZeroExConfigStatus(options?: any): any;
+export declare const ZEROEX_ALLOWANCE_HOLDER_BASE: string;
+export declare const ZEROEX_SELECTORS: { readonly ALLOWANCE_HOLDER_EXEC: string };
 export declare function startMcpServer(targetPlugin?: any): void;
 `;
 await writeFile(destDts, dtsContent, 'utf8');

@@ -108,7 +108,9 @@ function inferMethod(source) {
   if (source === "payguard_inspect_calldata" || source === "payguard_check_payment_intent") return "deterministic-policy-decoding";
   if (source === "payguard_verify_contract") return "contract-verification-api";
   if (source === "payguard_inspect_tx_hash") return "base-rpc-tx-inspection";
-  if (source === "payguard_evidence_correlation") return "cross-module-correlation";
+  if (source === "payguard_inspect_zeroex_price") return "zeroex-v2-price-api";
+  if (source === "payguard_inspect_zeroex_quote") return "zeroex-v2-quote-and-abi-decoding";
+  if (source === "payguard_evidence_correlation" || source === "payguard_agent_zeroex_swap_correlation") return "cross-module-correlation";
   return "provider-threat-intelligence";
 }
 

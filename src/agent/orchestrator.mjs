@@ -10,7 +10,12 @@ import { buildAssessmentPlan } from "./plan.mjs";
 import { executeAssessmentPlan, validateAssessmentInput } from "./execution.mjs";
 import { buildEvidenceReport } from "./report.mjs";
 import { createDerivedEvidence } from "./evidence-record.mjs";
-import { correlatePaymentAndTransaction, CORRELATION_SOURCE } from "./correlation.mjs";
+import {
+  correlatePaymentAndTransaction,
+  CORRELATION_SOURCE,
+  correlateZeroExSwapEvidence,
+  ZEROEX_CORRELATION_SOURCE
+} from "./correlation.mjs";
 
 export async function runSecurityAssessment(input, options = {}) {
   const safeInput = validateAssessmentInput(input, options.maxInputChars);
@@ -33,6 +38,25 @@ export async function runSecurityAssessment(input, options = {}) {
     }));
   }
 
+  if (Object.hasOwn(safeInput, "zeroexQuote") || Object.hasOwn(safeInput, "zeroexPrice")) {
+    const zeroexQuoteEvidence = records.find(item => item.source === "payguard_inspect_zeroex_quote");
+    const zeroexPriceEvidence = records.find(item => item.source === "payguard_inspect_zeroex_price");
+    const tokenEvidence = records.find(item => item.source === "payguard_check_token_security");
+    const addressEvidence = records.find(item => item.source === "payguard_check_address_security");
+    const contractEvidence = records.find(item => item.source === "payguard_verify_contract");
+    const zeroexCorrelation = correlateZeroExSwapEvidence({
+      zeroexQuoteEvidence,
+      zeroexPriceEvidence,
+      tokenEvidence,
+      addressEvidence,
+      contractEvidence
+    });
+    records.push(createDerivedEvidence(ZEROEX_CORRELATION_SOURCE, zeroexCorrelation, {
+      status: zeroexCorrelation.status,
+      reason: zeroexCorrelation.reason
+    }));
+  }
+
   const report = buildEvidenceReport(plan.subject, records, {
     investigationId: options.investigationId || null
   });
@@ -43,10 +67,12 @@ export async function runSecurityAssessment(input, options = {}) {
       required: item.required,
       skipped: Boolean(item.skipReason)
     })),
-    derivedChecks: records.filter(item => item.source === CORRELATION_SOURCE).map(item => ({
-      source: item.source,
-      status: item.status
-    })),
+    derivedChecks: records
+      .filter(item => item.source === CORRELATION_SOURCE || item.source === ZEROEX_CORRELATION_SOURCE)
+      .map(item => ({
+        source: item.source,
+        status: item.status
+      })),
     report
   };
 }
