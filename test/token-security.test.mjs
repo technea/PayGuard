@@ -48,6 +48,7 @@ test('1. Valid Base USDC-style response returns PASS with expected metadata and 
         transfer_pausable: '0',
         owner_change_balance: '0',
         is_open_source: '1',
+        is_in_dex: '1',
         is_proxy: '1',
         is_mintable: '0',
         trust_list: '1'
@@ -329,7 +330,12 @@ test('18. In-memory cache hit avoids repeat fetch; error responses are not cache
     result: {
       [MOCK_USDC_ADDRESS.toLowerCase()]: {
         token_name: 'Cacheable Token',
-        is_honeypot: '0'
+        is_honeypot: '0',
+        owner_change_balance: '0',
+        cannot_buy: '0',
+        cannot_sell_all: '0',
+        is_open_source: '1',
+        is_in_dex: '1'
       }
     }
   };
@@ -402,4 +408,363 @@ test('19. Address validation helper & Chain ID normalizer behave accurately', ()
   assert.equal(normalizeChainId('8453'), '8453');
   assert.equal(normalizeChainId('eip155:8453'), '8453');
   assert.equal(normalizeChainId(''), '');
+});
+
+// ── Regression tests: Partial GoPlus data must never produce false PASS ──
+
+test('20. All six core indicators missing returns UNVERIFIED with INCOMPLETE dataStatus', async () => {
+  clearTokenCache();
+  const mockPayload = {
+    code: 1,
+    result: {
+      [MOCK_USDC_ADDRESS.toLowerCase()]: {
+        token_name: 'Metadata Only',
+        token_symbol: 'META'
+      }
+    }
+  };
+  const res = await checkTokenSecurity({
+    chainId: MOCK_CHAIN_ID,
+    contractAddress: MOCK_USDC_ADDRESS,
+    fetchImpl: createMockFetch(200, mockPayload)
+  });
+  assert.equal(res.verdict, 'UNVERIFIED');
+  assert.equal(res.dataStatus, 'INCOMPLETE');
+  assert.ok(res.reasonCodes.includes('INCOMPLETE_SECURITY_DATA'));
+  assert.equal(getTokenCacheSize(), 0, 'Incomplete data must not be cached');
+});
+
+test('21. Only is_honeypot:"0" present returns UNVERIFIED with INCOMPLETE dataStatus (never PASS)', async () => {
+  clearTokenCache();
+  const mockPayload = {
+    code: 1,
+    result: {
+      [MOCK_USDC_ADDRESS.toLowerCase()]: {
+        is_honeypot: '0'
+      }
+    }
+  };
+  const res = await checkTokenSecurity({
+    chainId: MOCK_CHAIN_ID,
+    contractAddress: MOCK_USDC_ADDRESS,
+    fetchImpl: createMockFetch(200, mockPayload)
+  });
+  assert.equal(res.verdict, 'UNVERIFIED');
+  assert.notEqual(res.verdict, 'PASS');
+  assert.notEqual(res.verdict, 'BLOCK');
+  assert.equal(res.dataStatus, 'INCOMPLETE');
+  assert.ok(res.reasonCodes.includes('INCOMPLETE_SECURITY_DATA'));
+});
+
+test('22. Only is_open_source:"1" present returns UNVERIFIED with INCOMPLETE dataStatus (never PASS)', async () => {
+  clearTokenCache();
+  const mockPayload = {
+    code: 1,
+    result: {
+      [MOCK_USDC_ADDRESS.toLowerCase()]: {
+        is_open_source: '1'
+      }
+    }
+  };
+  const res = await checkTokenSecurity({
+    chainId: MOCK_CHAIN_ID,
+    contractAddress: MOCK_USDC_ADDRESS,
+    fetchImpl: createMockFetch(200, mockPayload)
+  });
+  assert.equal(res.verdict, 'UNVERIFIED');
+  assert.notEqual(res.verdict, 'PASS');
+  assert.equal(res.dataStatus, 'INCOMPLETE');
+  assert.ok(res.reasonCodes.includes('INCOMPLETE_SECURITY_DATA'));
+});
+
+test('23. Several core indicators present but others missing returns UNVERIFIED with INCOMPLETE dataStatus', async () => {
+  clearTokenCache();
+  const mockPayload = {
+    code: 1,
+    result: {
+      [MOCK_USDC_ADDRESS.toLowerCase()]: {
+        is_honeypot: '0',
+        cannot_buy: '0',
+        is_open_source: '1'
+        // missing owner_change_balance, cannot_sell_all, is_in_dex
+      }
+    }
+  };
+  const res = await checkTokenSecurity({
+    chainId: MOCK_CHAIN_ID,
+    contractAddress: MOCK_USDC_ADDRESS,
+    fetchImpl: createMockFetch(200, mockPayload)
+  });
+  assert.equal(res.verdict, 'UNVERIFIED');
+  assert.equal(res.dataStatus, 'INCOMPLETE');
+  assert.ok(res.reasonCodes.includes('INCOMPLETE_SECURITY_DATA'));
+});
+
+test('24. All six required indicators present with safe values returns PASS and AVAILABLE', async () => {
+  clearTokenCache();
+  const mockPayload = {
+    code: 1,
+    result: {
+      [MOCK_USDC_ADDRESS.toLowerCase()]: {
+        is_honeypot: '0',
+        owner_change_balance: '0',
+        cannot_buy: '0',
+        cannot_sell_all: '0',
+        is_open_source: '1',
+        is_in_dex: '1'
+      }
+    }
+  };
+  const res = await checkTokenSecurity({
+    chainId: MOCK_CHAIN_ID,
+    contractAddress: MOCK_USDC_ADDRESS,
+    fetchImpl: createMockFetch(200, mockPayload)
+  });
+  assert.equal(res.verdict, 'PASS');
+  assert.equal(res.dataStatus, 'AVAILABLE');
+  assert.equal(res.reasonCodes.includes('INCOMPLETE_SECURITY_DATA'), false);
+});
+
+test('25. Confirmed honeypot with other indicators missing preserves BLOCK and HONEYPOT_DETECTED', async () => {
+  clearTokenCache();
+  const mockPayload = {
+    code: 1,
+    result: {
+      [MOCK_USDC_ADDRESS.toLowerCase()]: {
+        is_honeypot: '1'
+      }
+    }
+  };
+  const res = await checkTokenSecurity({
+    chainId: MOCK_CHAIN_ID,
+    contractAddress: MOCK_USDC_ADDRESS,
+    fetchImpl: createMockFetch(200, mockPayload)
+  });
+  assert.equal(res.verdict, 'BLOCK');
+  assert.equal(res.riskLevel, 'CRITICAL');
+  assert.equal(res.dataStatus, 'INCOMPLETE');
+  assert.ok(res.reasonCodes.includes('HONEYPOT_DETECTED'));
+  assert.ok(res.reasonCodes.includes('INCOMPLETE_SECURITY_DATA'));
+  assert.ok(res.findings.some(f => f.code === 'INCOMPLETE_SECURITY_DATA'));
+  assert.equal(getTokenCacheSize(), 0, 'Incomplete BLOCK response must not be cached');
+});
+
+test('26. Missing indicators combined with an actual high-risk finding preserves BLOCK', async () => {
+  clearTokenCache();
+  const mockPayload = {
+    code: 1,
+    result: {
+      [MOCK_USDC_ADDRESS.toLowerCase()]: {
+        is_honeypot: '0',
+        owner_change_balance: '1'
+        // missing cannot_buy, cannot_sell_all, is_open_source, is_in_dex
+      }
+    }
+  };
+  const res = await checkTokenSecurity({
+    chainId: MOCK_CHAIN_ID,
+    contractAddress: MOCK_USDC_ADDRESS,
+    fetchImpl: createMockFetch(200, mockPayload)
+  });
+  assert.equal(res.verdict, 'BLOCK');
+  assert.equal(res.riskLevel, 'CRITICAL');
+  assert.equal(res.dataStatus, 'INCOMPLETE');
+  assert.ok(res.reasonCodes.includes('OWNER_CAN_CHANGE_BALANCE'));
+  assert.ok(res.reasonCodes.includes('INCOMPLETE_SECURITY_DATA'));
+  assert.ok(res.findings.some(f => f.code === 'INCOMPLETE_SECURITY_DATA'));
+  assert.equal(getTokenCacheSize(), 0, 'Incomplete BLOCK response must not be cached');
+});
+
+const SAFE_CORE_INDICATORS = {
+  is_honeypot: '0',
+  owner_change_balance: '0',
+  cannot_buy: '0',
+  cannot_sell_all: '0',
+  is_open_source: '1',
+  is_in_dex: '1'
+};
+
+const CORE_INDICATOR_FIELDS = Object.keys(SAFE_CORE_INDICATORS);
+
+test('27. All six required indicators with numeric 0 and 1 values return PASS and AVAILABLE', async () => {
+  clearTokenCache();
+  const mockPayload = {
+    code: 1,
+    result: {
+      [MOCK_USDC_ADDRESS.toLowerCase()]: {
+        is_honeypot: 0,
+        owner_change_balance: 0,
+        cannot_buy: 0,
+        cannot_sell_all: 0,
+        is_open_source: 1,
+        is_in_dex: 1
+      }
+    }
+  };
+  const res = await checkTokenSecurity({
+    chainId: MOCK_CHAIN_ID,
+    contractAddress: MOCK_USDC_ADDRESS,
+    fetchImpl: createMockFetch(200, mockPayload)
+  });
+  assert.equal(res.verdict, 'PASS');
+  assert.equal(res.dataStatus, 'AVAILABLE');
+  assert.equal(res.reasonCodes.includes('INCOMPLETE_SECURITY_DATA'), false);
+  assert.equal(getTokenCacheSize(), 1);
+});
+
+test('28. Each required indicator individually containing "unknown" returns UNVERIFIED and is not cached', async () => {
+  for (const field of CORE_INDICATOR_FIELDS) {
+    clearTokenCache();
+    const mockPayload = {
+      code: 1,
+      result: {
+        [MOCK_USDC_ADDRESS.toLowerCase()]: {
+          ...SAFE_CORE_INDICATORS,
+          [field]: 'unknown'
+        }
+      }
+    };
+    const res = await checkTokenSecurity({
+      chainId: MOCK_CHAIN_ID,
+      contractAddress: MOCK_USDC_ADDRESS,
+      fetchImpl: createMockFetch(200, mockPayload)
+    });
+    assert.equal(res.verdict, 'UNVERIFIED', `${field}="unknown" must return UNVERIFIED`);
+    assert.notEqual(res.verdict, 'PASS', `${field}="unknown" must never return PASS`);
+    assert.equal(res.dataStatus, 'INCOMPLETE', `${field}="unknown" must set INCOMPLETE`);
+    assert.ok(res.reasonCodes.includes('INCOMPLETE_SECURITY_DATA'));
+    assert.ok(res.findings.some(f => f.code === 'INCOMPLETE_SECURITY_DATA'));
+    assert.equal(getTokenCacheSize(), 0, `${field}="unknown" must not be cached`);
+  }
+});
+
+test('29. Each required indicator individually containing "2" returns UNVERIFIED and is not cached', async () => {
+  for (const field of CORE_INDICATOR_FIELDS) {
+    clearTokenCache();
+    const mockPayload = {
+      code: 1,
+      result: {
+        [MOCK_USDC_ADDRESS.toLowerCase()]: {
+          ...SAFE_CORE_INDICATORS,
+          [field]: '2'
+        }
+      }
+    };
+    const res = await checkTokenSecurity({
+      chainId: MOCK_CHAIN_ID,
+      contractAddress: MOCK_USDC_ADDRESS,
+      fetchImpl: createMockFetch(200, mockPayload)
+    });
+    assert.equal(res.verdict, 'UNVERIFIED', `${field}="2" must return UNVERIFIED`);
+    assert.notEqual(res.verdict, 'PASS', `${field}="2" must never return PASS`);
+    assert.equal(res.dataStatus, 'INCOMPLETE', `${field}="2" must set INCOMPLETE`);
+    assert.ok(res.reasonCodes.includes('INCOMPLETE_SECURITY_DATA'));
+    assert.ok(res.findings.some(f => f.code === 'INCOMPLETE_SECURITY_DATA'));
+    assert.equal(getTokenCacheSize(), 0, `${field}="2" must not be cached`);
+  }
+});
+
+test('30. Null, empty, numeric 2, and unexpected non-binary values return UNVERIFIED without caching', async () => {
+  const malformedCases = [
+    { field: 'is_honeypot', value: null },
+    { field: 'owner_change_balance', value: '' },
+    { field: 'cannot_buy', value: 2 },
+    { field: 'cannot_sell_all', value: {} },
+    { field: 'is_open_source', value: true },
+    { field: 'is_in_dex', value: 'yes' }
+  ];
+
+  for (const { field, value } of malformedCases) {
+    clearTokenCache();
+    let fetchCalls = 0;
+    const baseFetch = createMockFetch(200, {
+      code: 1,
+      result: {
+        [MOCK_USDC_ADDRESS.toLowerCase()]: {
+          ...SAFE_CORE_INDICATORS,
+          [field]: value
+        }
+      }
+    });
+    const countingFetch = async (...args) => {
+      fetchCalls += 1;
+      return baseFetch(...args);
+    };
+
+    const res1 = await checkTokenSecurity({
+      chainId: MOCK_CHAIN_ID,
+      contractAddress: MOCK_USDC_ADDRESS,
+      fetchImpl: countingFetch
+    });
+    const res2 = await checkTokenSecurity({
+      chainId: MOCK_CHAIN_ID,
+      contractAddress: MOCK_USDC_ADDRESS,
+      fetchImpl: countingFetch
+    });
+
+    assert.equal(res1.verdict, 'UNVERIFIED');
+    assert.equal(res1.dataStatus, 'INCOMPLETE');
+    assert.ok(res1.reasonCodes.includes('INCOMPLETE_SECURITY_DATA'));
+    assert.ok(res1.findings.some(f => f.code === 'INCOMPLETE_SECURITY_DATA'));
+    assert.equal(getTokenCacheSize(), 0);
+    assert.equal(fetchCalls, 2, 'Incomplete malformed response must not be served from cache');
+    assert.equal(res2.cached, undefined);
+  }
+});
+
+test('31. Multiple malformed indicators together return UNVERIFIED with INCOMPLETE dataStatus', async () => {
+  clearTokenCache();
+  const mockPayload = {
+    code: 1,
+    result: {
+      [MOCK_USDC_ADDRESS.toLowerCase()]: {
+        is_honeypot: 'unknown',
+        owner_change_balance: 2,
+        cannot_buy: '',
+        cannot_sell_all: null,
+        is_open_source: { value: 1 },
+        is_in_dex: '2'
+      }
+    }
+  };
+  const res = await checkTokenSecurity({
+    chainId: MOCK_CHAIN_ID,
+    contractAddress: MOCK_USDC_ADDRESS,
+    fetchImpl: createMockFetch(200, mockPayload)
+  });
+  assert.equal(res.verdict, 'UNVERIFIED');
+  assert.equal(res.riskLevel, 'UNKNOWN');
+  assert.equal(res.dataStatus, 'INCOMPLETE');
+  assert.ok(res.reasonCodes.includes('INCOMPLETE_SECURITY_DATA'));
+  assert.ok(res.findings.some(f => f.code === 'INCOMPLETE_SECURITY_DATA'));
+  assert.equal(getTokenCacheSize(), 0);
+});
+
+test('32. Confirmed malicious indicator combined with malformed indicators preserves BLOCK and does not cache', async () => {
+  clearTokenCache();
+  const mockPayload = {
+    code: 1,
+    result: {
+      [MOCK_USDC_ADDRESS.toLowerCase()]: {
+        is_honeypot: '1',
+        owner_change_balance: 'unknown',
+        cannot_buy: '2',
+        cannot_sell_all: null,
+        is_open_source: '1',
+        is_in_dex: '1'
+      }
+    }
+  };
+  const res = await checkTokenSecurity({
+    chainId: MOCK_CHAIN_ID,
+    contractAddress: MOCK_USDC_ADDRESS,
+    fetchImpl: createMockFetch(200, mockPayload)
+  });
+  assert.equal(res.verdict, 'BLOCK');
+  assert.equal(res.riskLevel, 'CRITICAL');
+  assert.equal(res.dataStatus, 'INCOMPLETE');
+  assert.ok(res.reasonCodes.includes('HONEYPOT_DETECTED'));
+  assert.ok(res.reasonCodes.includes('INCOMPLETE_SECURITY_DATA'));
+  assert.ok(res.findings.some(f => f.code === 'INCOMPLETE_SECURITY_DATA'));
+  assert.equal(getTokenCacheSize(), 0);
 });
