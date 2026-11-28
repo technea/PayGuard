@@ -46,6 +46,9 @@ Invalid input to a check is usually reported inside a normal 200 response as a f
 | `POST /api/token-security` | Token risk screening | `payguard_check_token_security` |
 | `POST /api/address-security` | Address reputation screening | `payguard_check_address_security` |
 | `POST /api/scan-wallet-tokens` | Wallet token scan | `payguard_scan_wallet_tokens` |
+| `POST /api/zeroex-price` | 0x Swap API v2 read-only price & liquidity inspection | `payguard_inspect_zeroex_price` |
+| `POST /api/zeroex-quote` | 0x Swap API v2 read-only quote & transaction inspection | `payguard_inspect_zeroex_quote` |
+| `POST /api/zeroex-decode` | 0x AllowanceHolder calldata decoder | `payguard_decode_zeroex_tx` |
 | `GET /api/capabilities` | Service and provider configuration | none |
 | `GET /health` | Liveness | none |
 | `GET /metrics` | Prometheus metrics | none |
