@@ -579,7 +579,7 @@ export async function checkTokenSecurity({
   // 10b. Evaluate deterministic security signals first so confirmed high-risk/BLOCK findings are never suppressed
   const evaluated = evaluateTokenSecurityData(rawToken, normChain, normAddress);
 
-  // 10c. Require all six core GoPlus security indicators unless a confirmed BLOCK risk was already detected
+  // 10c. Require all six core GoPlus security indicators to be present with valid binary values ("0", "1", 0, or 1)
   const REQUIRED_SECURITY_INDICATORS = [
     "is_honeypot",
     "owner_change_balance",
@@ -588,13 +588,15 @@ export async function checkTokenSecurity({
     "is_open_source",
     "is_in_dex"
   ];
-  const missingIndicators = REQUIRED_SECURITY_INDICATORS.filter(field => {
-    const value = rawToken[field];
-    return value === undefined || value === null || value === "";
-  });
+  const isValidBinaryIndicator = value =>
+    value === "0" || value === "1" || value === 0 || value === 1;
 
-  if (missingIndicators.length > 0) {
-    // Preserve confirmed malicious verdicts, but disclose incomplete evidence and never cache it.
+  const invalidOrMissingIndicators = REQUIRED_SECURITY_INDICATORS.filter(
+    field => !isValidBinaryIndicator(rawToken[field])
+  );
+
+  if (invalidOrMissingIndicators.length > 0) {
+    // Preserve confirmed malicious verdicts, but disclose incomplete/malformed evidence and never cache it.
     return {
       ...evaluated,
       verdict: evaluated.verdict === "BLOCK" ? "BLOCK" : "UNVERIFIED",
@@ -604,7 +606,7 @@ export async function checkTokenSecurity({
         {
           code: "INCOMPLETE_SECURITY_DATA",
           severity: "medium",
-          message: `GoPlus response is missing required core security indicators (${missingIndicators.join(", ")}); cannot fully verify token safety.`
+          message: `GoPlus response has missing or invalid core security indicators (${invalidOrMissingIndicators.join(", ")}); cannot fully verify token safety.`
         }
       ],
       reasonCodes: [...new Set([...evaluated.reasonCodes, "INCOMPLETE_SECURITY_DATA"])],
