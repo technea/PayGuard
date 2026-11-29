@@ -160,6 +160,9 @@ function routeLabel(path) {
   if (path === "/api/address-security") return "address_security";
   if (path === "/api/scan-wallet-tokens") return "scan_wallet_tokens";
   if (path === "/api/near-security") return "near_security";
+  if (path === "/api/zeroex-price") return "zeroex_price";
+  if (path === "/api/zeroex-quote") return "zeroex_quote";
+  if (path === "/api/zeroex-decode") return "zeroex_decode";
   if (path === "/api/assess") return "assess";
   if (path === "/mcp") return "mcp";
   if (path === "/api/capabilities") return "capabilities";

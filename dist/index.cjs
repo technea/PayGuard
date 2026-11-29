@@ -7,7 +7,7 @@ const { checkTokenSecurity } = require('./token-security.cjs');
 const { checkAddressSecurity } = require('./address-security.cjs');
 const { scanBaseWalletTokens, getWalletTokenBalance, getWalletPortfolio, verifyWalletScan } = require('./wallet-token-scanner.cjs');
 const { analyzeNearSecurity, NEAR_AGENT_TOOL_NAME, NEAR_AGENT_TOOL_DESCRIPTION, NEAR_AGENT_INPUT_SCHEMA, payGuardNearSecurityTool } = require('./near-security.cjs');
-const { inspectZeroExPrice, inspectZeroExQuote, getZeroExConfigStatus } = require('./zeroex-swap.cjs');
+const { inspectZeroExPrice, inspectZeroExQuote, getZeroExConfigStatus, sanitizeZeroExSwapInput } = require('./zeroex-swap.cjs');
 const { decodeZeroExTransaction, ZEROEX_ALLOWANCE_HOLDER_BASE, ZEROEX_SELECTORS } = require('./zeroex-decoder.cjs');
 /**
  * PayGuard: policy-based x402 payment-intent checker.
@@ -1298,11 +1298,11 @@ async function payGuardAnalyzeNearSecurity(input, options = {}) {
 }
 
 async function payGuardInspectZeroExPrice(input, options = {}) {
-  return inspectZeroExPrice({ ...(input && typeof input === "object" ? input : {}), ...options });
+  return inspectZeroExPrice(sanitizeZeroExSwapInput(input), options);
 }
 
 async function payGuardInspectZeroExQuote(input, options = {}) {
-  return inspectZeroExQuote({ ...(input && typeof input === "object" ? input : {}), ...options });
+  return inspectZeroExQuote(sanitizeZeroExSwapInput(input), options);
 }
 
 function payGuardDecodeZeroExTx(tx, options = {}) {

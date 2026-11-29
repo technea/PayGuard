@@ -13,6 +13,7 @@
  */
 
 const { inspectCalldata, SELECTORS: ERC20_SELECTORS } = require('./calldata-inspector.cjs');
+const { extractERC8021Suffix } = require('./core/erc8021-decoder.mjs');
 
 const SUPPORTED_CHAIN_ID = "8453";
 const ZEROEX_ALLOWANCE_HOLDER_BASE = "0x0000000000001ff3684f28c67538d4d072c22734";
@@ -96,10 +97,10 @@ function decodeAllowanceHolderExec(paramsHex) {
     return { ok: false, code: "MALFORMED_EXEC_PARAMETERS", message: "AllowanceHolder.exec contains non-canonical address padding or invalid uint256 fields." };
   }
 
-  // Dynamic bytes offset must be >= 160 (5 * 32 bytes) and fit within paramsHex
+  // Dynamic bytes offset must be >= 160 (5 * 32 bytes), 32-byte aligned, and fit within paramsHex
   const totalParamBytes = BigInt(paramsHex.length / 2);
-  if (dataOffsetBytes < 160n || dataOffsetBytes + 32n > totalParamBytes) {
-    return { ok: false, code: "INVALID_DYNAMIC_OFFSET", message: "AllowanceHolder.exec dynamic bytes offset is out of bounds." };
+  if (dataOffsetBytes < 160n || dataOffsetBytes % 32n !== 0n || dataOffsetBytes + 32n > totalParamBytes) {
+    return { ok: false, code: "INVALID_DYNAMIC_OFFSET", message: "AllowanceHolder.exec dynamic bytes offset is misaligned or out of bounds." };
   }
 
   const lengthStartHex = Number(dataOffsetBytes) * 2;
@@ -115,11 +116,15 @@ function decodeAllowanceHolderExec(paramsHex) {
 
   const innerStartHex = lengthStartHex + 64;
   const innerEndHex = innerStartHex + Number(dataLengthBytes) * 2;
+  const paddedInnerEndHex = innerStartHex + Math.ceil(Number(dataLengthBytes) / 32) * 64;
+  const hasTrailingBytes = paramsHex.length > paddedInnerEndHex;
   const innerData = "0x" + paramsHex.slice(innerStartHex, innerEndHex).toLowerCase();
   const innerSelector = innerData.length >= 10 ? innerData.slice(0, 10) : null;
 
   return {
     ok: true,
+    hasTrailingBytes,
+    trailingBytesLength: hasTrailingBytes ? (paramsHex.length - paddedInnerEndHex) / 2 : 0,
     decoded: {
       functionName: "exec",
       signature: "exec(address,address,uint256,address,bytes)",
@@ -323,6 +328,23 @@ function decodeZeroExTransaction(tx, options = {}) {
         "high",
         `Transaction target ${target} does not match canonical Base AllowanceHolder ${expectedAllowanceHolder}.`
       );
+    }
+
+    if (execResult.hasTrailingBytes) {
+      const erc8021 = extractERC8021Suffix(tx.data);
+      const suffixBytes = erc8021?.attribution?.rawSuffix
+        ? (erc8021.attribution.rawSuffix.length - 2) / 2
+        : 0;
+      const isPureErc8021Suffix = Boolean(
+        erc8021?.attribution?.formatValid && suffixBytes === execResult.trailingBytesLength
+      );
+      if (!isPureErc8021Suffix) {
+        addFinding(
+          "TRAILING_CALLDATA_BYTES",
+          "medium",
+          `AllowanceHolder.exec contains ${execResult.trailingBytesLength} unexpected trailing calldata bytes after ABI-encoded payload.`
+        );
+      }
     }
 
     addFinding(

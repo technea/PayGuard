@@ -26,6 +26,30 @@ const ADDRESS_REGEX = /^0x[0-9a-fA-F]{40}$/;
 const INTEGER_STRING_REGEX = /^[1-9][0-9]{0,77}$/;
 const ZERO_OR_POS_INT_REGEX = /^(0|[1-9][0-9]{0,77})$/;
 
+const ALLOWED_SWAP_INPUT_KEYS = Object.freeze([
+  "chainId",
+  "sellToken",
+  "buyToken",
+  "sellAmount",
+  "taker",
+  "slippageBps"
+]);
+
+/**
+ * Strips all non-whitelisted fields from untrusted swap request payloads so callers
+ * can never inject feature flags, baseUrl overrides, apiKey, or fetchImpl.
+ */
+export function sanitizeZeroExSwapInput(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return {};
+  const sanitized = {};
+  for (const key of ALLOWED_SWAP_INPUT_KEYS) {
+    if (Object.hasOwn(input, key)) {
+      sanitized[key] = input[key];
+    }
+  }
+  return sanitized;
+}
+
 function readEnvFlag(name, defaultValue = false) {
   if (typeof process === "undefined" || !process.env) return defaultValue;
   const raw = process.env[name];
@@ -54,14 +78,16 @@ export function getZeroExConfigStatus(options = {}) {
   };
 }
 
-function resolveBaseUrl(overrideUrl) {
+function resolveBaseUrl(overrideUrl, allowLocalhostForTests = false) {
   const raw = overrideUrl || (typeof process !== "undefined" && process.env ? process.env.ZEROEX_BASE_URL : "") || ZEROEX_API_BASE_URL;
   if (typeof raw !== "string" || !raw.trim()) return null;
   try {
     const parsed = new URL(raw.trim());
-    const isHttps = parsed.protocol === "https:";
-    const isLocalHttp = parsed.protocol === "http:" && (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1");
-    if (!isHttps && !isLocalHttp) return null;
+    const isOfficialZeroEx = parsed.protocol === "https:" && parsed.hostname === "api.0x.org";
+    const isLocalHttp = allowLocalhostForTests === true &&
+      parsed.protocol === "http:" &&
+      (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1");
+    if (!isOfficialZeroEx && !isLocalHttp) return null;
     return parsed.origin + parsed.pathname.replace(/\/+$/, "");
   } catch {
     return null;
@@ -231,22 +257,27 @@ function validateSwapParams(params, endpoint) {
 
 /**
  * Low-level 0x Swap API v2 HTTP client with strict headers, timeout, payload caps, and safe retry rules.
+ * Control options (enabled, endpointEnabled, baseUrl, apiKey, fetchImpl) are read ONLY from trustedOptions.
  */
-async function requestZeroExEndpoint(endpointPath, params = {}) {
+async function requestZeroExEndpoint(endpointPath, input = {}, trustedOptions = {}) {
+  const safeInput = sanitizeZeroExSwapInput(input);
+  const safeTrusted = trustedOptions && typeof trustedOptions === "object" && !Array.isArray(trustedOptions)
+    ? trustedOptions
+    : {};
   const endpoint = endpointPath;
   const featureFlagName = endpointPath.includes("quote")
     ? "PAYGUARD_ZEROX_QUOTE_ENABLED"
     : "PAYGUARD_ZEROX_PRICE_ENABLED";
 
-  const globalEnabled = params.enabled !== undefined ? Boolean(params.enabled) : readEnvFlag("PAYGUARD_ZEROX_ENABLED", false);
-  const endpointEnabled = params.endpointEnabled !== undefined ? Boolean(params.endpointEnabled) : readEnvFlag(featureFlagName, false);
+  const globalEnabled = safeTrusted.enabled !== undefined ? Boolean(safeTrusted.enabled) : readEnvFlag("PAYGUARD_ZEROX_ENABLED", false);
+  const endpointEnabled = safeTrusted.endpointEnabled !== undefined ? Boolean(safeTrusted.endpointEnabled) : readEnvFlag(featureFlagName, false);
 
   if (!globalEnabled || !endpointEnabled) {
     return {
       ok: false,
       errorResult: baseFailClosedResult({
         endpoint,
-        chainId: normalizeChainId(params.chainId ?? SUPPORTED_CHAIN_ID),
+        chainId: normalizeChainId(safeInput.chainId ?? SUPPORTED_CHAIN_ID),
         reasonCode: "ZEROEX_INTEGRATION_DISABLED",
         severity: "info",
         message: "Live 0x API v2 requests are disabled by default (PAYGUARD_ZEROX_ENABLED / endpoint flag is false).",
@@ -255,11 +286,11 @@ async function requestZeroExEndpoint(endpointPath, params = {}) {
     };
   }
 
-  const validated = validateSwapParams(params, endpoint);
+  const validated = validateSwapParams(safeInput, endpoint);
   if (!validated.ok) return validated;
 
-  const resolvedApiKey = params.apiKey !== undefined
-    ? params.apiKey
+  const resolvedApiKey = safeTrusted.apiKey !== undefined
+    ? safeTrusted.apiKey
     : (typeof process !== "undefined" && process.env ? process.env.ZEROEX_API_KEY : "");
   if (typeof resolvedApiKey !== "string" || !resolvedApiKey.trim()) {
     return {
@@ -275,7 +306,7 @@ async function requestZeroExEndpoint(endpointPath, params = {}) {
     };
   }
 
-  const baseUrl = resolveBaseUrl(params.baseUrl);
+  const baseUrl = resolveBaseUrl(safeTrusted.baseUrl, safeTrusted.allowLocalhostForTests === true);
   if (!baseUrl) {
     return {
       ok: false,
@@ -284,13 +315,13 @@ async function requestZeroExEndpoint(endpointPath, params = {}) {
         chainId: validated.normalized.chainId,
         reasonCode: "INVALID_ZEROEX_BASE_URL",
         severity: "high",
-        message: "Configured 0x API base URL is invalid or uses an insecure non-HTTPS scheme.",
+        message: "Configured 0x API base URL is not permitted; only official https://api.0x.org is allowed.",
         dataStatus: "ERROR"
       })
     };
   }
 
-  const activeFetch = params.fetchImpl || (typeof fetch === "function" ? fetch : null);
+  const activeFetch = safeTrusted.fetchImpl || (typeof fetch === "function" ? fetch : null);
   if (!activeFetch) {
     return {
       ok: false,
@@ -315,9 +346,9 @@ async function requestZeroExEndpoint(endpointPath, params = {}) {
   if (validated.normalized.slippageBps) query.set("slippageBps", validated.normalized.slippageBps);
 
   const targetUrl = `${baseUrl}${endpointPath}?${query.toString()}`;
-  const timeoutMs = Number.isSafeInteger(params.timeoutMs) && params.timeoutMs > 0 ? params.timeoutMs : DEFAULT_TIMEOUT_MS;
-  const maxRetries = Number.isSafeInteger(params.maxRetries) && params.maxRetries >= 0 && params.maxRetries <= 2
-    ? params.maxRetries
+  const timeoutMs = Number.isSafeInteger(safeTrusted.timeoutMs) && safeTrusted.timeoutMs > 0 ? safeTrusted.timeoutMs : DEFAULT_TIMEOUT_MS;
+  const maxRetries = Number.isSafeInteger(safeTrusted.maxRetries) && safeTrusted.maxRetries >= 0 && safeTrusted.maxRetries <= 2
+    ? safeTrusted.maxRetries
     : DEFAULT_MAX_RETRIES;
 
   const headers = {
@@ -327,6 +358,7 @@ async function requestZeroExEndpoint(endpointPath, params = {}) {
   };
 
   let lastErrorResult = null;
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
@@ -352,8 +384,12 @@ async function requestZeroExEndpoint(endpointPath, params = {}) {
           : `Network error contacting 0x API: ${sanitizeErrorMessage(err)}`,
         dataStatus: "UNAVAILABLE"
       });
-      if (attempt < maxRetries) continue;
-      return { ok: false, errorResult: lastErrorResult };
+      // Do not immediately retry timed-out requests
+      if (isTimeout || attempt >= maxRetries) {
+        return { ok: false, errorResult: lastErrorResult };
+      }
+      await sleep(100 * (attempt + 1));
+      continue;
     } finally {
       if (timeoutId) clearTimeout(timeoutId);
     }
@@ -410,7 +446,10 @@ async function requestZeroExEndpoint(endpointPath, params = {}) {
         message: `0x API returned HTTP ${response.status}.`,
         dataStatus: "UNAVAILABLE"
       });
-      if (retryable && attempt < maxRetries) continue;
+      if (retryable && attempt < maxRetries) {
+        await sleep(100 * (attempt + 1));
+        continue;
+      }
       return { ok: false, errorResult: lastErrorResult };
     }
 
@@ -638,6 +677,23 @@ export function normalizeZeroExPriceResponse(payload, requestParams = {}) {
     addFinding("MISSING_ALLOWANCE_ISSUE_INFO", "info", "0x price response did not include allowance issue details.");
   }
 
+  if (issues.present && issues.invalidSourcesPassed.length > 0) {
+    incomplete = true;
+    addFinding(
+      "INVALID_SOURCES_PASSED",
+      "medium",
+      `0x price response flagged invalidSourcesPassed: ${issues.invalidSourcesPassed.join(", ")}.`
+    );
+  }
+
+  if (issues.present && issues.balance !== null) {
+    addFinding(
+      "INSUFFICIENT_TAKER_BALANCE",
+      "medium",
+      "0x price response indicates taker balance is insufficient for the requested sellAmount."
+    );
+  }
+
   const hasHighTax = inspectTaxSignals(tokenMetadata, findings, reasonCodes);
 
   if (allowanceTarget && issues.allowance?.spender && allowanceTarget !== issues.allowance.spender) {
@@ -757,6 +813,44 @@ export function normalizeZeroExQuoteResponse(payload, requestParams = {}) {
       incomplete = true;
       addFinding("MISSING_ALLOWANCE_ISSUE_INFO", "medium", "0x quote response omitted issues.allowance details.");
     }
+    if (issues.invalidSourcesPassed.length > 0) {
+      incomplete = true;
+      addFinding(
+        "INVALID_SOURCES_PASSED",
+        "medium",
+        `0x quote response flagged invalidSourcesPassed: ${issues.invalidSourcesPassed.join(", ")}.`
+      );
+    }
+    if (issues.balance !== null) {
+      addFinding(
+        "INSUFFICIENT_TAKER_BALANCE",
+        "medium",
+        "0x quote response indicates taker balance is insufficient for the requested sellAmount."
+      );
+    }
+  }
+
+  // Verify quote response tokens/amounts match the original request parameters
+  if (requestParams.sellToken && sellToken && sellToken !== requestParams.sellToken) {
+    addFinding(
+      "QUOTE_PARAM_MISMATCH",
+      "high",
+      `0x quote sellToken (${sellToken}) does not match requested sellToken (${requestParams.sellToken}).`
+    );
+  }
+  if (requestParams.buyToken && buyToken && buyToken !== requestParams.buyToken) {
+    addFinding(
+      "QUOTE_PARAM_MISMATCH",
+      "high",
+      `0x quote buyToken (${buyToken}) does not match requested buyToken (${requestParams.buyToken}).`
+    );
+  }
+  if (requestParams.sellAmount && sellAmount && sellAmount !== String(requestParams.sellAmount)) {
+    addFinding(
+      "QUOTE_PARAM_MISMATCH",
+      "high",
+      `0x quote sellAmount (${sellAmount}) does not match requested sellAmount (${requestParams.sellAmount}).`
+    );
   }
 
   if (allowanceTarget && issues.allowance?.spender && allowanceTarget !== issues.allowance.spender) {
@@ -783,6 +877,24 @@ export function normalizeZeroExQuoteResponse(payload, requestParams = {}) {
     if (decodedTransaction.dataStatus === "MALFORMED_INPUT" || decodedTransaction.dataStatus === "INCOMPLETE") {
       incomplete = true;
     }
+    if (decodedTransaction.operation === "ZEROEX_ALLOWANCE_HOLDER_EXEC" && decodedTransaction.decoded) {
+      const expectedSellToken = requestParams.sellToken || sellToken;
+      const expectedSellAmount = requestParams.sellAmount ? String(requestParams.sellAmount) : sellAmount;
+      if (expectedSellToken && decodedTransaction.decoded.token !== expectedSellToken) {
+        addFinding(
+          "QUOTE_PARAM_MISMATCH",
+          "high",
+          `Decoded AllowanceHolder.exec token (${decodedTransaction.decoded.token}) does not match sellToken (${expectedSellToken}).`
+        );
+      }
+      if (expectedSellAmount && decodedTransaction.decoded.amount !== expectedSellAmount) {
+        addFinding(
+          "QUOTE_PARAM_MISMATCH",
+          "high",
+          `Decoded AllowanceHolder.exec amount (${decodedTransaction.decoded.amount}) does not match sellAmount (${expectedSellAmount}).`
+        );
+      }
+    }
   }
 
   const hasHighTax = inspectTaxSignals(tokenMetadata, findings, reasonCodes);
@@ -794,6 +906,7 @@ export function normalizeZeroExQuoteResponse(payload, requestParams = {}) {
 
   const hasHighRisk =
     hasHighTax ||
+    reasonCodes.includes("QUOTE_PARAM_MISMATCH") ||
     reasonCodes.includes("ALLOWANCE_TARGET_SPENDER_MISMATCH") ||
     reasonCodes.includes("NON_CANONICAL_ALLOWANCE_HOLDER") ||
     decodedTransaction?.verdict === "BLOCK" ||
@@ -844,11 +957,16 @@ export function normalizeZeroExQuoteResponse(payload, requestParams = {}) {
 
 /**
  * Read-only 0x Swap API v2 Price inspection.
+ * @param {object} [input={}] Untrusted swap query parameters (sanitized via allowlist)
+ * @param {object} [trustedOptions={}] Trusted server/test configuration
  */
-export async function inspectZeroExPrice(params = {}) {
-  const res = await requestZeroExEndpoint("/swap/allowance-holder/price", {
-    ...params,
-    endpointEnabled: params.priceEnabled
+export async function inspectZeroExPrice(input = {}, trustedOptions = {}) {
+  const safeTrusted = trustedOptions && typeof trustedOptions === "object" && !Array.isArray(trustedOptions)
+    ? trustedOptions
+    : {};
+  const res = await requestZeroExEndpoint("/swap/allowance-holder/price", input, {
+    ...safeTrusted,
+    endpointEnabled: safeTrusted.priceEnabled
   });
   if (!res.ok) return res.errorResult;
   return normalizeZeroExPriceResponse(res.payload, res.requestParams);
@@ -856,11 +974,16 @@ export async function inspectZeroExPrice(params = {}) {
 
 /**
  * Read-only 0x Swap API v2 Quote + unsigned transaction inspection.
+ * @param {object} [input={}] Untrusted swap query parameters (sanitized via allowlist)
+ * @param {object} [trustedOptions={}] Trusted server/test configuration
  */
-export async function inspectZeroExQuote(params = {}) {
-  const res = await requestZeroExEndpoint("/swap/allowance-holder/quote", {
-    ...params,
-    endpointEnabled: params.quoteEnabled
+export async function inspectZeroExQuote(input = {}, trustedOptions = {}) {
+  const safeTrusted = trustedOptions && typeof trustedOptions === "object" && !Array.isArray(trustedOptions)
+    ? trustedOptions
+    : {};
+  const res = await requestZeroExEndpoint("/swap/allowance-holder/quote", input, {
+    ...safeTrusted,
+    endpointEnabled: safeTrusted.quoteEnabled
   });
   if (!res.ok) return res.errorResult;
   return normalizeZeroExQuoteResponse(res.payload, res.requestParams);
@@ -868,6 +991,7 @@ export async function inspectZeroExQuote(params = {}) {
 
 export default {
   getZeroExConfigStatus,
+  sanitizeZeroExSwapInput,
   inspectZeroExPrice,
   inspectZeroExQuote,
   normalizeZeroExPriceResponse,

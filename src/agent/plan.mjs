@@ -5,6 +5,8 @@
  * No model, inferred intent, wallet connection, or autonomous action is used.
  */
 
+import { sanitizeZeroExSwapInput } from "../zeroex-swap.mjs";
+
 const has = (value, key) => Object.hasOwn(value, key);
 
 function task(toolName, input, skipReason = null) {
@@ -57,9 +59,7 @@ export function buildAssessmentPlan(input) {
   }
 
   if (has(input, "zeroexPrice")) {
-    const zp = input.zeroexPrice && typeof input.zeroexPrice === "object" && !Array.isArray(input.zeroexPrice)
-      ? input.zeroexPrice
-      : {};
+    const zp = sanitizeZeroExSwapInput(input.zeroexPrice);
     tasks.push(task("payguard_inspect_zeroex_price", {
       ...zp,
       ...(has(input, "chainId") && !has(zp, "chainId") ? { chainId: input.chainId } : {})
@@ -68,9 +68,7 @@ export function buildAssessmentPlan(input) {
   }
 
   if (has(input, "zeroexQuote")) {
-    const zq = input.zeroexQuote && typeof input.zeroexQuote === "object" && !Array.isArray(input.zeroexQuote)
-      ? input.zeroexQuote
-      : {};
+    const zq = sanitizeZeroExSwapInput(input.zeroexQuote);
     tasks.push(task("payguard_inspect_zeroex_quote", {
       ...zq,
       ...(has(input, "chainId") && !has(zq, "chainId") ? { chainId: input.chainId } : {})

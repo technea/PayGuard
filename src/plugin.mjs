@@ -17,7 +17,8 @@ import {
 import {
   inspectZeroExPrice,
   inspectZeroExQuote,
-  getZeroExConfigStatus
+  getZeroExConfigStatus,
+  sanitizeZeroExSwapInput
 } from "./zeroex-swap.mjs";
 import {
   decodeZeroExTransaction,
@@ -1313,11 +1314,11 @@ export async function payGuardAnalyzeNearSecurity(input, options = {}) {
 }
 
 export async function payGuardInspectZeroExPrice(input, options = {}) {
-  return inspectZeroExPrice({ ...(input && typeof input === "object" ? input : {}), ...options });
+  return inspectZeroExPrice(sanitizeZeroExSwapInput(input), options);
 }
 
 export async function payGuardInspectZeroExQuote(input, options = {}) {
-  return inspectZeroExQuote({ ...(input && typeof input === "object" ? input : {}), ...options });
+  return inspectZeroExQuote(sanitizeZeroExSwapInput(input), options);
 }
 
 export function payGuardDecodeZeroExTx(tx, options = {}) {

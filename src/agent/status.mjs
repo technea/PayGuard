@@ -52,6 +52,9 @@ export function normalizeToolStatus(toolName, result) {
   if (RISK_VERDICTS.has(explicit) || RISK_VERDICTS.has(verdict)) {
     return { status: "RISK_DETECTED", reason: "The tool returned an explicit risk verdict." };
   }
+  if ((toolName === "payguard_inspect_zeroex_price" || toolName === "payguard_inspect_zeroex_quote") && verdict === "REVIEW") {
+    return { status: "RISK_DETECTED", reason: "0x swap inspection flagged elevated tax, target mismatch, or structural risk." };
+  }
   if (data === "ERROR") {
     return { status: "ERROR", reason: "The tool reported a provider or data-processing error." };
   }
