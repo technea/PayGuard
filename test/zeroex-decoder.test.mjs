@@ -141,3 +141,49 @@ test('5. Existing ERC-20 selector delegation preserves inspectCalldata without r
   assert.ok(res.erc20Inspection);
   assert.equal(res.erc20Inspection.verdict, 'REVIEW');
 });
+
+test('6. Non-32-byte-aligned dynamic offset is rejected as INVALID_DYNAMIC_OFFSET', () => {
+  const unalignedData =
+    ZEROEX_SELECTORS.ALLOWANCE_HOLDER_EXEC +
+    padAddress(OPERATOR) +
+    padAddress(USDC_BASE) +
+    padUint256(1000000) +
+    padAddress(SETTLER) +
+    padUint256(161) + // not 32-byte aligned
+    padUint256(4) +
+    'abcdef01'.padEnd(64, '0');
+
+  const res = decodeZeroExTransaction({
+    to: ZEROEX_ALLOWANCE_HOLDER_BASE,
+    data: unalignedData,
+    value: '0'
+  });
+
+  assert.equal(res.verdict, 'UNVERIFIED');
+  assert.equal(res.dataStatus, 'MALFORMED_INPUT');
+  assert.ok(res.reasonCodes.includes('INVALID_DYNAMIC_OFFSET'));
+});
+
+test('7. Unexpected trailing calldata bytes are flagged while ERC-8021 suffix is preserved', () => {
+  const withTrailing = encodeExecCalldata() + 'deadbeef'.repeat(8);
+  const resTrailing = decodeZeroExTransaction({
+    to: ZEROEX_ALLOWANCE_HOLDER_BASE,
+    data: withTrailing,
+    value: '0'
+  });
+  assert.equal(resTrailing.verdict, 'UNVERIFIED');
+  assert.ok(resTrailing.reasonCodes.includes('TRAILING_CALLDATA_BYTES'));
+
+  // ERC-8021 schema 0 suffix format (from ERC-8021 spec / erc8021-decoder.mjs):
+  // [codes ASCII string] + [codesLength (1 byte)] + [schemaId = 0x00 (1 byte)] + [magic marker (16 bytes)]
+  // codes = "test" = 74657374 (4 bytes), codesLength = 04, schemaId = 00, marker = 8021×8
+  const erc8021Suffix = '74657374' + '04' + '00' + '8021'.repeat(8);
+  const withErc8021 = encodeExecCalldata() + erc8021Suffix;
+  const resErc8021 = decodeZeroExTransaction({
+    to: ZEROEX_ALLOWANCE_HOLDER_BASE,
+    data: withErc8021,
+    value: '0'
+  });
+  assert.equal(resErc8021.verdict, 'UNVERIFIED');
+  assert.equal(resErc8021.reasonCodes.includes('TRAILING_CALLDATA_BYTES'), false);
+});
