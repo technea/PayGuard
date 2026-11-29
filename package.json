@@ -20,6 +20,11 @@
       "import": "./dist/plugin.mjs",
       "require": "./dist/plugin.cjs",
       "default": "./dist/plugin.mjs"
+    },
+    "./zeroex-trade-analytics": {
+      "import": "./dist/zeroex-trade-analytics.mjs",
+      "require": "./dist/zeroex-trade-analytics.cjs",
+      "default": "./dist/zeroex-trade-analytics.mjs"
     }
   },
   "files": [
