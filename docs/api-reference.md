@@ -314,7 +314,6 @@ Setting `PAYGUARD_REQUIRE_X402=true` makes the POST endpoints return a 402 chall
 > [!NOTE]
 > This mode is Partially Supported. The repository's tests cover the 402 challenge format built by `paybox.mjs`. The server-level gate and live facilitator settlement were not exercised in this documentation review.
 
-
 ---
 
 ## `POST /api/assess`
@@ -355,3 +354,9 @@ Returns `200 OK` with:
 - `evidenceSources`, `plan`, `derivedChecks`, `findings`, `unresolved`, `evidence`, `limitations`, `metrics`
 
 > **Security Invariant:** Zero DEX liquidity (`NO_DEX_LIQUIDITY`) and unverified contract source code (`UNVERIFIED`) are tracked in their own independent dimensions (`liquidityStatus` and `verificationStatus`) and never escalate `securityVerdict` to `BLOCK` on their own.
+
+---
+
+## Optional 0x Trade Analytics Module
+
+PayGuard provides a standalone, disabled-by-default historical analytics module (`payguard/zeroex-trade-analytics` / [src/zeroex-trade-analytics.mjs](../src/zeroex-trade-analytics.mjs)) for `GET /trade-analytics/swap` and `GET /trade-analytics/gasless`. Only `cursor`, `startTimestamp`, and `endTimestamp` are sent as outbound query parameters, and `ZEROEX_API_KEY` is read exclusively server-side. It is strictly for historical reporting (not real-time trade visibility or security verdicts). See [0x Trade Analytics Integration](zeroex-trade-analytics.md) for full details.
