@@ -36,18 +36,19 @@ Untrusted caller input is sanitized by `sanitizeZeroExAnalyticsInput()` so calle
 
 ---
 
-## Supported Chains & Query Parameters
+## Supported Query Parameters
 
-- **Default Chain:** Base Mainnet (`8453`). Accepts `8453`, `"base"`, `"base-mainnet"`, `"eip155:8453"`, or positive integer EVM chain IDs supported by 0x.
-- **Query Parameters:**
-  - `chainId`: Optional EVM chain ID (defaults to `"8453"`).
-  - `startTimestamp`: Optional Unix timestamp (seconds) or ISO-8601 date string.
-  - `endTimestamp`: Optional Unix timestamp (seconds) or ISO-8601 date string (must be `>= startTimestamp`).
-  - `cursor`: Optional pagination cursor (`nextCursor` from previous page).
-  - `taker`: Optional 20-byte EVM hex address.
-  - `sellToken`: Optional 20-byte EVM hex token address.
-  - `buyToken`: Optional 20-byte EVM hex token address.
-  - `maxPages`: Optional integer (`1` to `25`, default `1` unless `trustedOptions.paginate === true` which defaults to `10`).
+The official 0x Trade Analytics v2 endpoints support **only** the following query parameters:
+
+- `cursor`: Optional pagination cursor (`nextCursor` from previous page).
+- `startTimestamp`: Optional Unix timestamp (seconds) or ISO-8601 date string.
+- `endTimestamp`: Optional Unix timestamp (seconds) or ISO-8601 date string (must be `>= startTimestamp`).
+
+> [!NOTE]
+> `chainId`, `taker`, `sellToken`, and `buyToken` are **not** supported server-side filter parameters on `/trade-analytics/swap` or `/trade-analytics/gasless`. They are stripped by `sanitizeZeroExAnalyticsInput()` and are never sent in outbound API query strings.
+
+Client-side control option (not sent to 0x):
+- `maxPages`: Optional integer (`1` to `25`, default `1` unless `trustedOptions.paginate === true` which defaults to `10`).
 
 ---
 
@@ -63,25 +64,27 @@ Untrusted caller input is sanitized by `sanitizeZeroExAnalyticsInput()` so calle
 
 Each response sets `readOnly: true`, `historicalAnalyticsOnly: true`, and `securityVerdictCapable: false`.
 
-Each normalized record in `trades` includes (with `null` for unavailable fields — never fabricated):
+Each normalized record in `trades` maps documented official 0x Trade Analytics v2 fields (with `null` or `[]` for unavailable fields — never fabricated):
 - `provider`: `"0x-trade-analytics"`
 - `tradeType`: `"swap"` or `"gasless"`
-- `chainId`, `transactionHash`, `blockNumber`, `timestamp`, `timestampIso`
-- `taker`, `sellToken`, `buyToken`, `sellAmount`, `buyAmount`
-- `volumeUsd`
-- `fees`: `{ integratorFee: { amount, token } | null, zeroExFee: { amount, token } | null } | null`
-- `gas`: `{ gasUsed, gasPrice }`
-- `slippage`: `{ slippageBps, price }`
-- `appName`, `zid`
-- `recordStatus`: `"FINALIZED"` | `"PROVISIONAL"` | `"INCOMPLETE"`
-- `finalizationStatus`: `"FINALIZED"` | `"PROVISIONAL"` | `"INCOMPLETE"`
-- `dataFreshness`: `"HISTORICAL_FINALIZED"` | `"HISTORICAL_PROVISIONAL"` | `"HISTORICAL_INCOMPLETE"`
+- `chainId`, `chainName`, `transactionHash`, `blockNumber`, `timestamp`, `timestampIso`
+- `taker`, `sellToken`, `buyToken`, `sellTokenSymbol`, `buyTokenSymbol`, `sellAmount`, `buyAmount`
+- `tokens`: `Array<{ address, symbol }>`
+- `volumeUsd`, `slippageBps`
+- `fees`: `{ integratorFee: { token, amount, amountUsd, recipient } | null, integratorFees: Array<{ token, amount, amountUsd, recipient }>, zeroExFee: { token, amount, amountUsd, recipient } | null } | null`
+- `gasUsed`, `protocolVersion`, `tradeId`, `zid`, `service`, `appName`
+- `recordStatus`: `"POLICY_FINALIZED"` | `"PROVISIONAL"` | `"INCOMPLETE"`
+- `finalizationStatus`: `"POLICY_FINALIZED"` | `"PROVISIONAL"` | `"INCOMPLETE"`
+- `dataFreshness`: `"HISTORICAL_POLICY_FINALIZED"` | `"HISTORICAL_PROVISIONAL"` | `"HISTORICAL_INCOMPLETE"`
+- `providerConfirmedFinality`: `false` (always `false`; individual records carry no provider finality flag)
+
+Unknown optional fields are not treated as guaranteed schema fields and can be preserved in `extraFields` when `trustedOptions.preserveExtra === true`.
 
 ---
 
 ## Data Freshness, Rate Limits, and Known Limitations
 
-- **Provisional vs. Finalized Records:** 0x Trade Analytics may update historical records periodically and finalize them later. Records missing core fields (`transactionHash`, `sellToken`, `buyToken`, `sellAmount`, `buyAmount`) are marked `INCOMPLETE`; records without explicit provider finalization are conservatively marked `PROVISIONAL`.
+- **Conservative & Policy-Derived Finalization:** 0x publishes a 48-hour data-finalization policy (a provider-level SLA), not a per-record confirmation field. Records missing core fields (`transactionHash`, `sellToken`, `buyToken`, `sellAmount`, `buyAmount`) are marked `INCOMPLETE`. Complete records within the 48-hour window (or without a timestamp) are marked `PROVISIONAL`. Complete records `>= 48` hours old relative to `trustedOptions.nowMs` (or `Date.now()`) are marked `POLICY_FINALIZED` (policy-derived, never provider-confirmed). Undocumented `finalized` or `status` fields are never interpreted as finality.
 - **Rate Limits:** HTTP `429` fails closed with `dataStatus: "RATE_LIMITED"` and surfaces `Retry-After` metadata without polling loops.
 - **Timeouts & Retries:** Requests use `AbortController` (`8000ms` default) and a `512 KB` response-size cap. Timeouts do not retry; only transient `502`/`503`/`504` or network errors retry up to `DEFAULT_MAX_RETRIES` (`1`) with bounded backoff.
 - **API Scope Limitation:** Trade Analytics only returns trades routed through your application's 0x API key, not arbitrary on-chain DEX activity. For on-chain verification, use PayGuard's existing Base RPC and calldata inspection modules.
