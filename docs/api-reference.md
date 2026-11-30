@@ -316,6 +316,47 @@ Setting `PAYGUARD_REQUIRE_X402=true` makes the POST endpoints return a 402 chall
 
 ---
 
+## `POST /api/assess`
+
+Unified read-only Security Intelligence Engine endpoint. Orchestrates planning, bounded tool execution, cross-module correlation, independent security dimensions, and normalized findings.
+
+### Request Body
+
+At least one supported subject must be supplied:
+
+```json
+{
+  "url": "https://base.org",
+  "contractAddress": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+  "address": "0x2222222222222222222222222222222222222222",
+  "walletAddress": "0x3333333333333333333333333333333333333333",
+  "transaction": { "to": "0x...", "value": "0", "data": "0x..." },
+  "txHash": "0x...",
+  "chainId": 8453,
+  "verifyContract": true,
+  "intent": {},
+  "paymentRequirements": {}
+}
+```
+
+### Response Shape
+
+Returns `200 OK` with:
+- `schemaVersion`: `"payguard-evidence-v1"`
+- `assessmentSchemaVersion`: `"payguard-security-assessment-v1"`
+- `overallStatus`: `"VERIFIED" | "RISK_DETECTED" | "UNVERIFIED" | "NOT_CHECKED" | "ERROR"`
+- `dimensions`:
+  - `securityVerdict`: `"PASS" | "CAUTION" | "BLOCK" | "UNKNOWN"`
+  - `verificationStatus`: `"VERIFIED" | "UNVERIFIED" | "NOT_CHECKED"`
+  - `dataStatus`: `"FRESH" | "STALE" | "UNAVAILABLE"`
+  - `liquidityStatus`: `"HEALTHY" | "THIN" | "ZERO" | "UNKNOWN"`
+- `normalizedFindings`: Array of 10-field finding objects (`id`, `category`, `severity`, `status`, `description`, `evidence`, `source`, `method`, `timestamp`, `recommendedAction`)
+- `evidenceSources`, `plan`, `derivedChecks`, `findings`, `unresolved`, `evidence`, `limitations`, `metrics`
+
+> **Security Invariant:** Zero DEX liquidity (`NO_DEX_LIQUIDITY`) and unverified contract source code (`UNVERIFIED`) are tracked in their own independent dimensions (`liquidityStatus` and `verificationStatus`) and never escalate `securityVerdict` to `BLOCK` on their own.
+
+---
+
 ## Optional 0x Trade Analytics Module
 
-PayGuard provides a standalone, disabled-by-default historical analytics module (`payguard/zeroex-trade-analytics` / [src/zeroex-trade-analytics.mjs](../src/zeroex-trade-analytics.mjs)) for `GET /trade-analytics/swap` and `GET /trade-analytics/gasless`. It is strictly for historical reporting (not real-time trade visibility or security verdicts). See [0x Trade Analytics Integration](zeroex-trade-analytics.md) for full details.
+PayGuard provides a standalone, disabled-by-default historical analytics module (`payguard/zeroex-trade-analytics` / [src/zeroex-trade-analytics.mjs](../src/zeroex-trade-analytics.mjs)) for `GET /trade-analytics/swap` and `GET /trade-analytics/gasless`. Only `cursor`, `startTimestamp`, and `endTimestamp` are sent as outbound query parameters, and `ZEROEX_API_KEY` is read exclusively server-side. It is strictly for historical reporting (not real-time trade visibility or security verdicts). See [0x Trade Analytics Integration](zeroex-trade-analytics.md) for full details.
