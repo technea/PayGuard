@@ -163,3 +163,98 @@ test("10. report includes evidenceSources array", async () => {
     "report.evidenceSources must be an array");
 });
 
+// ── 0x Swap v2 HTTP /api/assess integration ────────────────────────────────
+test("11. POST /api/assess with zeroexPrice and zeroexQuote runs 0x checks and fails closed when disabled", async () => {
+  const http = await import("node:http");
+  const { requestHandler } = await import("../server.mjs");
+  const server = http.createServer(requestHandler);
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  const port = server.address().port;
+
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/api/assess`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        zeroexPrice: {
+          chainId: "8453",
+          sellToken: CONTRACT,
+          buyToken: "0x4200000000000000000000000000000000000006",
+          sellAmount: "1000000"
+        },
+        zeroexQuote: {
+          chainId: "8453",
+          sellToken: CONTRACT,
+          buyToken: "0x4200000000000000000000000000000000000006",
+          sellAmount: "1000000",
+          taker: WALLET
+        }
+      })
+    });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    const planTools = body.plan.map(p => p.toolName);
+    assert.ok(planTools.includes("payguard_inspect_zeroex_price"));
+    assert.ok(planTools.includes("payguard_inspect_zeroex_quote"));
+    assert.ok(body.derivedChecks.some(c => c.source === "payguard_agent_zeroex_swap_correlation"));
+    assert.notEqual(body.overallStatus, "VERIFIED");
+    assert.notEqual(body.dimensions.securityVerdict, "PASS");
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+test("12. runSecurityAssessment correlates 0x quote mismatch, token risk, and timeout without false PASS", async () => {
+  const result = await runSecurityAssessment(
+    {
+      contractAddress: CONTRACT,
+      address: WALLET,
+      zeroexQuote: {
+        chainId: "8453",
+        sellToken: CONTRACT,
+        buyToken: "0x4200000000000000000000000000000000000006",
+        sellAmount: "1000000",
+        taker: WALLET
+      }
+    },
+    {
+      invokeTool: async (name) => {
+        if (name === "payguard_inspect_zeroex_quote") {
+          return {
+            verdict: "REVIEW",
+            riskLevel: "HIGH",
+            dataStatus: "AVAILABLE",
+            allowanceTarget: "0x0000000000001ff3684f28c67538d4d072c22734",
+            issues: { allowance: { spender: "0x9999999999999999999999999999999999999999" } },
+            decodedTransaction: {
+              operation: "ZEROEX_ALLOWANCE_HOLDER_EXEC",
+              isCanonicalAllowanceHolder: false,
+              decoded: { sellToken: CONTRACT, sellAmount: "1000000", recipient: WALLET }
+            },
+            findings: [{ code: "ALLOWANCE_TARGET_MISMATCH", severity: "high", message: "Spender mismatch" }],
+            reasonCodes: ["ALLOWANCE_TARGET_MISMATCH"]
+          };
+        }
+        if (name === "payguard_check_token_security") {
+          return {
+            verdict: "REVIEW",
+            riskLevel: "HIGH",
+            dataStatus: "AVAILABLE",
+            findings: [{ code: "HIGH_TAX", severity: "high", message: "High sell tax" }]
+          };
+        }
+        if (name === "payguard_check_address_security") {
+          const e = new Error("Request timed out");
+          e.name = "AbortError";
+          throw e;
+        }
+        return { verdict: "UNVERIFIED", dataStatus: "UNAVAILABLE", findings: [] };
+      },
+      totalTimeoutMs: 5_000
+    }
+  );
+  assert.equal(result.report.overallStatus, "RISK_DETECTED");
+  assert.notEqual(result.report.dimensions.securityVerdict, "PASS");
+  assert.ok(result.derivedChecks.some(c => c.source === "payguard_agent_zeroex_swap_correlation" && c.status === "RISK_DETECTED"));
+});
+

@@ -115,6 +115,13 @@ export function normalizeToolStatus(toolName, result) {
     return { status: "UNVERIFIED", reason: "0x swap telemetry is advisory only and does not verify token or execution safety." };
   }
 
+  if (toolName === "payguard_decode_zeroex_tx") {
+    if (verdict === "BLOCK" || verdict === "REVIEW") {
+      return { status: "RISK_DETECTED", reason: "0x AllowanceHolder decoder flagged a non-canonical target or ERC-20 calldata risk." };
+    }
+    return { status: "UNVERIFIED", reason: "0x calldata decoding is structural only and does not verify inner Settler actions or execution safety." };
+  }
+
   if (explicit === "ERROR" || explicit === "TIMEOUT" || explicit === "FAILED") {
     return { status: "ERROR", reason: "The tool reported an execution failure." };
   }

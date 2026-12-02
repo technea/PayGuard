@@ -922,3 +922,97 @@ test('MCP Streamable HTTP: concurrent DELETE while request is in-flight complete
   }, resSecondDel);
   assert.equal(secondDelStatus, 404);
 });
+
+test('MCP Streamable HTTP: tools/list exposes 0x tools and tools/call executes them safely', async () => {
+  const { createPayGuardAgentMcpPlugin } = await import('../src/agent/mcp.mjs');
+  const { ZEROEX_ALLOWANCE_HOLDER_BASE, ZEROEX_SELECTORS } = await import('../src/zeroex-decoder.mjs');
+
+  const listRes = await fetch(`${baseUrl}/mcp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'MCP-Protocol-Version': '2025-11-25' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 901, method: 'tools/list' })
+  });
+  assert.equal(listRes.status, 200);
+  const listData = await listRes.json();
+  const names = listData.result.tools.map(t => t.name);
+  for (const required of ['payguard_inspect_zeroex_price', 'payguard_inspect_zeroex_quote', 'payguard_decode_zeroex_tx']) {
+    assert.ok(names.includes(required), `tools/list must expose ${required}`);
+    const tool = listData.result.tools.find(t => t.name === required);
+    assert.ok(tool.description);
+    assert.equal(tool.inputSchema?.type, 'object');
+  }
+
+  // Invoke payguard_decode_zeroex_tx via HTTP MCP
+  const word = hex => hex.replace(/^0x/, '').padStart(64, '0');
+  const sellToken = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
+  const taker = '0x1111111111111111111111111111111111111111';
+  const settler = '0x3333333333333333333333333333333333333333';
+  const inner = 'deadbeef';
+  const calldata = ZEROEX_SELECTORS.ALLOWANCE_HOLDER_EXEC
+    + word(sellToken) + word(taker) + word('0x' + (1000n).toString(16))
+    + word(settler) + word('0x' + (160).toString(16))
+    + word('0x' + (4).toString(16)) + inner.padEnd(64, '0');
+
+  const decodeRes = await fetch(`${baseUrl}/mcp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'MCP-Protocol-Version': '2025-11-25' },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 902,
+      method: 'tools/call',
+      params: {
+        name: 'payguard_decode_zeroex_tx',
+        arguments: { to: ZEROEX_ALLOWANCE_HOLDER_BASE, data: calldata, value: '0', chainId: '8453' }
+      }
+    })
+  });
+  assert.equal(decodeRes.status, 200);
+  const decodeData = await decodeRes.json();
+  assert.equal(decodeData.result.isError, false);
+  const decodedPayload = JSON.parse(decodeData.result.content[0].text);
+  assert.equal(decodedPayload.operation, 'ZEROEX_ALLOWANCE_HOLDER_EXEC');
+  assert.equal(decodedPayload.isCanonicalAllowanceHolder, true);
+  assert.equal(decodedPayload.verdict, 'UNVERIFIED');
+  assert.equal(decodedPayload.safetyProof, false);
+
+  // Invoke payguard_inspect_zeroex_price & quote via HTTP MCP (fail closed when disabled/unconfigured)
+  for (const [id, name] of [[903, 'payguard_inspect_zeroex_price'], [904, 'payguard_inspect_zeroex_quote']]) {
+    const swapRes = await fetch(`${baseUrl}/mcp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'MCP-Protocol-Version': '2025-11-25' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id,
+        method: 'tools/call',
+        params: {
+          name,
+          arguments: {
+            chainId: '8453',
+            sellToken,
+            buyToken: '0x4200000000000000000000000000000000000006',
+            sellAmount: '1000000',
+            taker
+          }
+        }
+      })
+    });
+    assert.equal(swapRes.status, 200);
+    const swapData = await swapRes.json();
+    assert.equal(swapData.result.isError, false);
+    const payload = JSON.parse(swapData.result.content[0].text);
+    assert.equal(payload.verdict, 'UNVERIFIED');
+    assert.equal(payload.readOnly, true);
+  }
+
+  // Verify payguard_run_investigation allows 0x tools
+  const agentPlugin = createPayGuardAgentMcpPlugin({ targetPlugin: plugin });
+  const invRes = await agentPlugin.invokeTool('payguard_run_investigation', {
+    checks: [
+      { toolName: 'payguard_decode_zeroex_tx', input: { to: ZEROEX_ALLOWANCE_HOLDER_BASE, data: calldata, value: '0' } },
+      { toolName: 'payguard_inspect_zeroex_price', input: { sellToken, buyToken: '0x4200000000000000000000000000000000000006', sellAmount: '1000000' } }
+    ]
+  });
+  assert.equal(invRes.execution.plannedChecks, 2);
+  assert.equal(invRes.evidence.length, 2);
+  assert.ok(['UNVERIFIED', 'RISK_DETECTED'].includes(invRes.overallStatus));
+});

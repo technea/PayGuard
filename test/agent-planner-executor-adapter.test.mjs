@@ -97,9 +97,9 @@ test("adapter is exposed as a trusted callback for dependency scheduler integrat
 });
 
 
-test("compiles the registered input schemas for all seven planner tools", () => {
+test("compiles the registered input schemas for all ten planner tools", () => {
   const validators = compilePayGuardToolInputSchemas();
-  assert.equal(validators.size, 7);
+  assert.equal(validators.size, 10);
   for (const name of [
     "payguard_check_payment_intent",
     "payguard_analyze_url",
@@ -107,7 +107,10 @@ test("compiles the registered input schemas for all seven planner tools", () => 
     "payguard_inspect_calldata",
     "payguard_check_token_security",
     "payguard_check_address_security",
-    "payguard_scan_wallet_tokens"
+    "payguard_scan_wallet_tokens",
+    "payguard_inspect_zeroex_price",
+    "payguard_inspect_zeroex_quote",
+    "payguard_decode_zeroex_tx"
   ]) {
     assert.equal(typeof validators.get(name), "function", name + " schema should be compiled");
   }
