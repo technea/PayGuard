@@ -6,6 +6,7 @@
  */
 
 export const CORRELATION_SOURCE = "payguard_agent_intent_transaction_correlation";
+export const ZEROEX_CORRELATION_SOURCE = "payguard_agent_zeroex_swap_correlation";
 
 const EVM_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const ATOMIC_INTEGER = /^(0|[1-9][0-9]{0,77})$/;
@@ -144,4 +145,95 @@ export function correlatePaymentAndTransaction({ input, paymentEvidence, calldat
   return record("VERIFIED", "The decoded ERC-20 transfer matches the selected payment option's network, asset, recipient, and amount. This does not prove on-chain execution or settlement.", checks, {
     selectedPaymentIndex: selectedIndex
   });
+}
+
+export function correlateZeroExSwapEvidence({
+  zeroexQuoteEvidence,
+  zeroexPriceEvidence,
+  tokenEvidence,
+  addressEvidence,
+  contractEvidence
+} = {}) {
+  const checks = [];
+  const primary = zeroexQuoteEvidence || zeroexPriceEvidence;
+
+  if (!primary || primary.status === "NOT_CHECKED") {
+    return record("NOT_CHECKED", "No 0x swap evidence was executed.", checks);
+  }
+  if (primary.status === "ERROR") {
+    return record("ERROR", "The 0x swap inspection failed to execute.", checks);
+  }
+  if (primary.status === "RISK_DETECTED") {
+    return record("RISK_DETECTED", "0x swap inspection flagged explicit risk signals.", checks);
+  }
+
+  const raw = primary.rawOutput || {};
+  const normalized = raw.normalized || {};
+  const decodedTx = raw.decodedTransaction || null;
+
+  if (normalized.allowanceTarget && normalized.allowanceIssueSpender) {
+    if (normalized.allowanceTarget !== normalized.allowanceIssueSpender) {
+      check(checks, "zeroex_allowance_target_consistency", "FAIL",
+        "0x allowanceTarget conflicts with issues.allowance.spender.",
+        normalized.allowanceTarget, normalized.allowanceIssueSpender);
+    } else {
+      check(checks, "zeroex_allowance_target_consistency", "PASS",
+        "0x allowanceTarget matches issues.allowance.spender.",
+        normalized.allowanceTarget, normalized.allowanceIssueSpender);
+    }
+  } else {
+    check(checks, "zeroex_allowance_target_consistency", "UNKNOWN",
+      "0x allowanceTarget or issues.allowance.spender was not both present.");
+  }
+
+  if (decodedTx?.decoded && decodedTx.operation === "ZEROEX_ALLOWANCE_HOLDER_EXEC") {
+    if (normalized.sellToken && decodedTx.decoded.token !== normalized.sellToken) {
+      check(checks, "zeroex_decoded_sell_token", "FAIL",
+        "Decoded AllowanceHolder.exec token differs from quote sellToken.",
+        normalized.sellToken, decodedTx.decoded.token);
+    } else if (normalized.sellToken) {
+      check(checks, "zeroex_decoded_sell_token", "PASS",
+        "Decoded AllowanceHolder.exec token matches quote sellToken.",
+        normalized.sellToken, decodedTx.decoded.token);
+    }
+
+    if (normalized.sellAmount && decodedTx.decoded.amount !== normalized.sellAmount) {
+      check(checks, "zeroex_decoded_sell_amount", "FAIL",
+        "Decoded AllowanceHolder.exec amount differs from quote sellAmount.",
+        normalized.sellAmount, decodedTx.decoded.amount);
+    } else if (normalized.sellAmount) {
+      check(checks, "zeroex_decoded_sell_amount", "PASS",
+        "Decoded AllowanceHolder.exec amount matches quote sellAmount.",
+        normalized.sellAmount, decodedTx.decoded.amount);
+    }
+  } else if (zeroexQuoteEvidence) {
+    check(checks, "zeroex_decoded_transaction", "UNKNOWN",
+      "Quote transaction was not decoded as a supported AllowanceHolder.exec call.");
+  }
+
+  if (tokenEvidence?.status === "RISK_DETECTED") {
+    check(checks, "correlated_token_security", "FAIL",
+      "GoPlus token security flagged risk on a swap token.");
+  } else if (tokenEvidence?.status === "VERIFIED") {
+    check(checks, "correlated_token_security", "PASS",
+      "Independent token security check completed without flagged risks.");
+  } else {
+    check(checks, "correlated_token_security", "UNKNOWN",
+      "Independent token security was not verified.");
+  }
+
+  if (addressEvidence?.status === "RISK_DETECTED") {
+    check(checks, "correlated_address_security", "FAIL",
+      "Address security flagged risk on swap counterparty/target.");
+  }
+  if (contractEvidence?.status === "RISK_DETECTED") {
+    check(checks, "correlated_contract_verification", "FAIL",
+      "Contract verification flagged a risk.");
+  }
+
+  if (checks.some(c => c.status === "FAIL")) {
+    return record("RISK_DETECTED", "0x swap correlation detected a mismatch or independent security risk.", checks);
+  }
+  // A 0x response alone must never establish that a transaction or token is safe
+  return record("UNVERIFIED", "0x swap evidence correlated; 0x telemetry alone never establishes transaction or token safety.", checks);
 }

@@ -39,4 +39,10 @@ export declare function payGuardGetTokenBalance(input: any, options?: any): Prom
 export declare function payGuardGetWalletPortfolio(input: any, options?: any): Promise<any>;
 export declare function payGuardVerifyWalletScan(input: any, options?: any): Promise<any>;
 export declare function payGuardAnalyzeNearSecurity(input: any, options?: any): Promise<any>;
+export declare function payGuardInspectZeroExPrice(input: any, options?: any): Promise<any>;
+export declare function payGuardInspectZeroExQuote(input: any, options?: any): Promise<any>;
+export declare function payGuardDecodeZeroExTx(tx: any, options?: any): any;
+export declare function getZeroExConfigStatus(options?: any): any;
+export declare const ZEROEX_ALLOWANCE_HOLDER_BASE: string;
+export declare const ZEROEX_SELECTORS: { readonly ALLOWANCE_HOLDER_EXEC: string };
 export declare function startMcpServer(targetPlugin?: any): void;

@@ -52,11 +52,14 @@ export function normalizeToolStatus(toolName, result) {
   if (RISK_VERDICTS.has(explicit) || RISK_VERDICTS.has(verdict)) {
     return { status: "RISK_DETECTED", reason: "The tool returned an explicit risk verdict." };
   }
+  if ((toolName === "payguard_inspect_zeroex_price" || toolName === "payguard_inspect_zeroex_quote") && verdict === "REVIEW") {
+    return { status: "RISK_DETECTED", reason: "0x swap inspection flagged elevated tax, target mismatch, or structural risk." };
+  }
   if (data === "ERROR") {
     return { status: "ERROR", reason: "The tool reported a provider or data-processing error." };
   }
-  if (["UNAVAILABLE", "NOT_CONFIGURED", "UNSUPPORTED", "MALFORMED_INPUT", "INCOMPLETE"].includes(data)) {
-    return { status: "UNVERIFIED", reason: "Tool data is unavailable, unsupported, or incomplete." };
+  if (["UNAVAILABLE", "NOT_CONFIGURED", "DISABLED", "UNSUPPORTED", "MALFORMED_INPUT", "INCOMPLETE"].includes(data)) {
+    return { status: "UNVERIFIED", reason: "Tool data is unavailable, disabled, unsupported, or incomplete." };
   }
 
   if (toolName === "payguard_scan_wallet_tokens") {
@@ -105,6 +108,18 @@ export function normalizeToolStatus(toolName, result) {
     if (explicit === "REVIEW" || UNKNOWN_VERDICTS.has(verdict)) {
       return { status: "UNVERIFIED", reason: "Payment policy checks were incomplete or inconclusive." };
     }
+  }
+
+  if (toolName === "payguard_inspect_zeroex_price" || toolName === "payguard_inspect_zeroex_quote") {
+    if (verdict === "REVIEW") return { status: "RISK_DETECTED", reason: "0x swap inspection flagged elevated tax, target mismatch, or structural risk." };
+    return { status: "UNVERIFIED", reason: "0x swap telemetry is advisory only and does not verify token or execution safety." };
+  }
+
+  if (toolName === "payguard_decode_zeroex_tx") {
+    if (verdict === "BLOCK" || verdict === "REVIEW") {
+      return { status: "RISK_DETECTED", reason: "0x AllowanceHolder decoder flagged a non-canonical target or ERC-20 calldata risk." };
+    }
+    return { status: "UNVERIFIED", reason: "0x calldata decoding is structural only and does not verify inner Settler actions or execution safety." };
   }
 
   if (explicit === "ERROR" || explicit === "TIMEOUT" || explicit === "FAILED") {

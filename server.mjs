@@ -1,4 +1,4 @@
-try { process.loadEnvFile(); } catch {}
+try { process.loadEnvFile(); } catch { }
 
 import http from "node:http";
 import { readFileSync, existsSync } from "node:fs";
@@ -10,7 +10,11 @@ import {
   payGuardCheckTokenSecurity,
   payGuardCheckAddressSecurity,
   payGuardScanWalletTokens,
-  payGuardAnalyzeNearSecurity
+  payGuardAnalyzeNearSecurity,
+  payGuardInspectZeroExPrice,
+  payGuardInspectZeroExQuote,
+  payGuardDecodeZeroExTx,
+  getZeroExConfigStatus
 } from "./src/plugin.mjs";
 import { handleMcpHttpRequest } from "./src/mcp/streamable-http.mjs";
 import { runSecurityAssessment } from "./src/agent/orchestrator.mjs";
@@ -35,7 +39,7 @@ function loadDashboardHtml() {
       if (existsSync(candidate)) {
         return readFileSync(candidate, "utf8");
       }
-    } catch {}
+    } catch { }
   }
   return null;
 }
@@ -53,7 +57,7 @@ function loadLandingHtml() {
       if (existsSync(candidate)) {
         return readFileSync(candidate, "utf8");
       }
-    } catch {}
+    } catch { }
   }
   return null;
 }
@@ -70,7 +74,7 @@ function loadDocsHtml() {
       if (existsSync(candidate)) {
         return readFileSync(candidate, "utf8");
       }
-    } catch {}
+    } catch { }
   }
   return null;
 }
@@ -91,7 +95,7 @@ function loadWorkspaceHtml() {
       if (existsSync(candidate)) {
         return readFileSync(candidate, "utf8");
       }
-    } catch {}
+    } catch { }
   }
   return null;
 }
@@ -156,6 +160,9 @@ function routeLabel(path) {
   if (path === "/api/address-security") return "address_security";
   if (path === "/api/scan-wallet-tokens") return "scan_wallet_tokens";
   if (path === "/api/near-security") return "near_security";
+  if (path === "/api/zeroex-price") return "zeroex_price";
+  if (path === "/api/zeroex-quote") return "zeroex_quote";
+  if (path === "/api/zeroex-decode") return "zeroex_decode";
   if (path === "/api/assess") return "assess";
   if (path === "/mcp") return "mcp";
   if (path === "/api/capabilities") return "capabilities";
@@ -300,6 +307,21 @@ const routes = new Map([
   ["/api/near-security", async input => {
     const result = await payGuardAnalyzeNearSecurity(input);
     recordVerdict("near_security", result.verdict);
+    return result;
+  }],
+  ["/api/zeroex-price", async input => {
+    const result = await payGuardInspectZeroExPrice(input);
+    recordVerdict("zeroex_price", result.verdict);
+    return result;
+  }],
+  ["/api/zeroex-quote", async input => {
+    const result = await payGuardInspectZeroExQuote(input);
+    recordVerdict("zeroex_quote", result.verdict);
+    return result;
+  }],
+  ["/api/zeroex-decode", async input => {
+    const result = payGuardDecodeZeroExTx(input?.transaction || input, input?.options || {});
+    recordVerdict("zeroex_decode", result.verdict);
     return result;
   }],
   ["/api/assess", async input => {
@@ -598,6 +620,7 @@ async function requestHandler(req, res) {
         externalReputationConfigured: Boolean(process.env.GOOGLE_WEB_RISK_API_KEY && process.env.GOOGLE_WEB_RISK_API_KEY.trim()),
         goPlusConfigured: Boolean(process.env.GOPLUS_API_KEY && process.env.GOPLUS_API_KEY.trim()),
         webRiskConfigured: Boolean(process.env.GOOGLE_WEB_RISK_API_KEY && process.env.GOOGLE_WEB_RISK_API_KEY.trim()),
+        zeroexStatus: getZeroExConfigStatus(),
         supportedChains: ["8453"],
         modules: [
           "url-sentinel",
@@ -606,7 +629,9 @@ async function requestHandler(req, res) {
           "token-security",
           "address-security",
           "wallet-token-scanner",
-          "threat-report"
+          "threat-report",
+          "zeroex-swap-v2",
+          "zeroex-decoder"
         ]
       });
     }

@@ -37,7 +37,10 @@ export const PAYGUARD_INVESTIGATION_TOOL = Object.freeze({
                 "payguard_inspect_calldata",
                 "payguard_check_token_security",
                 "payguard_check_address_security",
-                "payguard_scan_wallet_tokens"
+                "payguard_scan_wallet_tokens",
+                "payguard_inspect_zeroex_price",
+                "payguard_inspect_zeroex_quote",
+                "payguard_decode_zeroex_tx"
               ]
             },
             input: { type: "object" },

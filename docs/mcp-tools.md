@@ -1,6 +1,6 @@
 # PayGuard MCP Tools Reference
 
-PayGuard exposes seven Model Context Protocol (MCP) tools. All tools return structured JSON with a **verdict**, **riskLevel**, and **findings** or **checks** array. All tools are advisory — they do not execute payments, sign transactions, or block wallet operations outside of PayGuard-controlled paths.
+PayGuard exposes Model Context Protocol (MCP) tools via `plugin.tools` (including payment policy, URL sentinel, threat report, calldata inspection, token/address/wallet security, NEAR security, and read-only 0x Swap v2 inspection/decoding). All tools return structured JSON with a **verdict**, **riskLevel**, and **findings** or **checks** array. All tools are advisory — they do not execute payments, sign transactions, or block wallet operations outside of PayGuard-controlled paths.
 
 ---
 
@@ -327,7 +327,7 @@ PayGuard implements [MCP protocol version 2024-11-05](https://spec.modelcontextp
 
 **Supported methods:**
 - `initialize` — returns server info and capabilities
-- `tools/list` — returns all 7 tool descriptors with JSON Schema input schemas
+- `tools/list` — returns all registered tool descriptors with JSON Schema input schemas
 - `tools/call` — invokes a tool by name with arguments
 - `ping` — health check
 
@@ -336,3 +336,27 @@ PayGuard implements [MCP protocol version 2024-11-05](https://spec.modelcontextp
 - Content-Length framed JSON-RPC (standard MCP framing)
 
 **Error handling:** Tool errors return an MCP result with `isError: true` and a text description — the server never crashes on bad input.
+
+---
+
+## 0x Exchange Swap API v2 Read-Only Tools
+
+These tools are strictly read-only security intelligence tools. Live API calls are disabled by default (`PAYGUARD_ZEROX_ENABLED=false`, `PAYGUARD_ZEROX_PRICE_ENABLED=false`, `PAYGUARD_ZEROX_QUOTE_ENABLED=false`) and require `ZEROEX_API_KEY` on the server. They never sign, approve, or submit transactions, and never return `PASS` from 0x telemetry alone.
+
+### `payguard_inspect_zeroex_price`
+Queries `GET https://api.0x.org/swap/allowance-holder/price` on Base Mainnet (`8453`) to inspect indicative liquidity, expected output, fees, and token tax metadata.
+- **Required inputs:** `sellToken`, `buyToken`, `sellAmount`
+- **Optional inputs:** `chainId` (`8453`), `taker`, `slippageBps`
+
+### `payguard_inspect_zeroex_quote`
+Queries `GET https://api.0x.org/swap/allowance-holder/quote` on Base Mainnet (`8453`) to inspect a firm quote, validate `allowanceTarget` vs `issues.allowance.spender`, and decode AllowanceHolder calldata.
+- **Required inputs:** `sellToken`, `buyToken`, `sellAmount`
+- **Optional inputs:** `chainId` (`8453`), `taker`, `slippageBps`
+
+### `payguard_decode_zeroex_tx`
+Offline read-only decoder for 0x AllowanceHolder transactions (`exec(address,address,uint256,address,bytes)`, selector `0x2213bc0b`). Validates canonical Base AllowanceHolder (`0x0000000000001ff3684f28c67538d4d072c22734`), strict ABI offsets/lengths/padding, and delegates standard ERC-20 selectors to `payguard_inspect_calldata`.
+- **Required inputs:** `to`, `data`
+- **Optional inputs:** `value`, `chainId`
+
+> [!NOTE]
+> **Unresolved Inner Swap Calldata Limitation:** `payguard_decode_zeroex_tx` and `payguard_inspect_zeroex_quote` strictly decode only the outer `AllowanceHolder.exec(operator, token, amount, target, data)` envelope. The nested Settler execution `data` payload (for example, `0x1fff991f` observed on live Base Mainnet quotes) is **not** decoded (`innerDataDecoded: false`, `innerSelector` surfaced only for visibility). Because inner swap routing actions and slippage/recipient enforcement inside Settler bytes are not verified by ABI decoding, decoded 0x transactions always set `safetyProof: false` and never return `PASS`.

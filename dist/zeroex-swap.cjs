@@ -1,0 +1,995 @@
+/**
+ * PayGuard 0x Swap API v2 Integration Module (Read-Only Security Inspection)
+ *
+ * Integrates official 0x Swap API v2 AllowanceHolder endpoints for Base Mainnet (8453):
+ * - GET /swap/allowance-holder/price
+ * - GET /swap/allowance-holder/quote
+ *
+ * Security & Architecture Boundaries:
+ * - Strictly read-only security intelligence; NEVER signs, approves, submits, or executes swaps.
+ * - Live requests are disabled by default via PAYGUARD_ZEROX_ENABLED / PRICE_ENABLED / QUOTE_ENABLED.
+ * - Requires 0x-api-key and 0x-version: v2 headers; never exposes or logs API keys.
+ * - Keeps allowanceTarget and issues.allowance.spender strictly separate.
+ * - Incomplete simulation, missing fields, or provider responses alone NEVER return PASS.
+ */
+
+const { decodeZeroExTransaction, ZEROEX_ALLOWANCE_HOLDER_BASE } = require('./zeroex-decoder.cjs');
+
+const ZEROEX_API_BASE_URL = "https://api.0x.org";
+const ZEROEX_API_VERSION = "v2";
+const SUPPORTED_CHAIN_ID = "8453";
+const DEFAULT_TIMEOUT_MS = 4000;
+const MAX_RESPONSE_BYTES = 256 * 1024;
+const DEFAULT_MAX_RETRIES = 1;
+
+const ADDRESS_REGEX = /^0x[0-9a-fA-F]{40}$/;
+const INTEGER_STRING_REGEX = /^[1-9][0-9]{0,77}$/;
+const ZERO_OR_POS_INT_REGEX = /^(0|[1-9][0-9]{0,77})$/;
+
+const ALLOWED_SWAP_INPUT_KEYS = Object.freeze([
+  "chainId",
+  "sellToken",
+  "buyToken",
+  "sellAmount",
+  "taker",
+  "slippageBps"
+]);
+
+/**
+ * Strips all non-whitelisted fields from untrusted swap request payloads so callers
+ * can never inject feature flags, baseUrl overrides, apiKey, or fetchImpl.
+ */
+function sanitizeZeroExSwapInput(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return {};
+  const sanitized = {};
+  for (const key of ALLOWED_SWAP_INPUT_KEYS) {
+    if (Object.hasOwn(input, key)) {
+      sanitized[key] = input[key];
+    }
+  }
+  return sanitized;
+}
+
+function readEnvFlag(name, defaultValue = false) {
+  if (typeof process === "undefined" || !process.env) return defaultValue;
+  const raw = process.env[name];
+  if (typeof raw !== "string") return defaultValue;
+  return raw.trim().toLowerCase() === "true";
+}
+
+function getZeroExConfigStatus(options = {}) {
+  const envEnabled = options.enabled !== undefined ? Boolean(options.enabled) : readEnvFlag("PAYGUARD_ZEROX_ENABLED", false);
+  const priceEnabled = options.priceEnabled !== undefined ? Boolean(options.priceEnabled) : readEnvFlag("PAYGUARD_ZEROX_PRICE_ENABLED", false);
+  const quoteEnabled = options.quoteEnabled !== undefined ? Boolean(options.quoteEnabled) : readEnvFlag("PAYGUARD_ZEROX_QUOTE_ENABLED", false);
+  const rawKey = options.apiKey !== undefined
+    ? options.apiKey
+    : (typeof process !== "undefined" && process.env ? process.env.ZEROEX_API_KEY : "");
+  const hasApiKey = typeof rawKey === "string" && rawKey.trim().length > 0;
+  const baseUrl = resolveBaseUrl(options.baseUrl);
+
+  return {
+    enabled: envEnabled,
+    priceEnabled: envEnabled && priceEnabled,
+    quoteEnabled: envEnabled && quoteEnabled,
+    hasApiKey,
+    baseUrlValid: Boolean(baseUrl),
+    apiVersion: ZEROEX_API_VERSION,
+    supportedChainId: SUPPORTED_CHAIN_ID
+  };
+}
+
+function resolveBaseUrl(overrideUrl, allowLocalhostForTests = false) {
+  const raw = overrideUrl || (typeof process !== "undefined" && process.env ? process.env.ZEROEX_BASE_URL : "") || ZEROEX_API_BASE_URL;
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  try {
+    const parsed = new URL(raw.trim());
+    const isOfficialZeroEx = parsed.protocol === "https:" && parsed.hostname === "api.0x.org";
+    const isLocalHttp = allowLocalhostForTests === true &&
+      parsed.protocol === "http:" &&
+      (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1");
+    if (!isOfficialZeroEx && !isLocalHttp) return null;
+    return parsed.origin + parsed.pathname.replace(/\/+$/, "");
+  } catch {
+    return null;
+  }
+}
+
+function normalizeChainId(chainId) {
+  if (typeof chainId === "number") return Number.isSafeInteger(chainId) ? String(chainId) : "";
+  if (typeof chainId === "string") {
+    const trimmed = chainId.trim();
+    if (trimmed.startsWith("eip155:")) return trimmed.slice(7);
+    return trimmed;
+  }
+  return "";
+}
+
+function normalizeAddress(value) {
+  if (typeof value !== "string" || !ADDRESS_REGEX.test(value.trim())) return null;
+  return value.trim().toLowerCase();
+}
+
+function isPositiveIntegerString(value) {
+  if (typeof value === "bigint") return value > 0n;
+  if (typeof value === "number") return Number.isSafeInteger(value) && value > 0;
+  if (typeof value === "string") return INTEGER_STRING_REGEX.test(value.trim());
+  return false;
+}
+
+function sanitizeErrorMessage(err) {
+  const raw = err?.message ? String(err.message) : String(err || "Unknown error");
+  // Never leak any API key or Authorization/0x-api-key header fragments
+  return raw
+    .replace(/0x-api-key\s*[:=]\s*[^\s,;]+/gi, "0x-api-key=[REDACTED]")
+    .replace(/bearer\s+[^\s,;]+/gi, "Bearer [REDACTED]")
+    .slice(0, 300);
+}
+
+function baseFailClosedResult({ endpoint, chainId, reasonCode, severity = "medium", message, dataStatus }) {
+  return {
+    verdict: "UNVERIFIED",
+    riskLevel: "UNKNOWN",
+    provider: "0x-v2",
+    endpoint,
+    chainId: chainId || null,
+    dataStatus,
+    findings: [{ code: reasonCode, severity, message }],
+    reasonCodes: [reasonCode],
+    normalized: null,
+    decodedTransaction: null,
+    rawResponse: null,
+    safetyProof: false,
+    readOnly: true,
+    executionBlocked: true,
+    timestamp: Date.now()
+  };
+}
+
+function validateSwapParams(params, endpoint) {
+  const normChain = normalizeChainId(params.chainId ?? SUPPORTED_CHAIN_ID);
+  if (normChain !== SUPPORTED_CHAIN_ID) {
+    return {
+      ok: false,
+      errorResult: baseFailClosedResult({
+        endpoint,
+        chainId: normChain,
+        reasonCode: "UNSUPPORTED_CHAIN",
+        severity: "high",
+        message: `Chain ID '${normChain || "empty"}' is not supported. 0x integration supports Base Mainnet (8453) only.`,
+        dataStatus: "UNSUPPORTED"
+      })
+    };
+  }
+
+  const sellToken = normalizeAddress(params.sellToken);
+  const buyToken = normalizeAddress(params.buyToken);
+  if (!sellToken || !buyToken) {
+    return {
+      ok: false,
+      errorResult: baseFailClosedResult({
+        endpoint,
+        chainId: normChain,
+        reasonCode: "INVALID_TOKEN_ADDRESS",
+        severity: "high",
+        message: "sellToken and buyToken must be valid 20-byte EVM addresses.",
+        dataStatus: "MALFORMED_INPUT"
+      })
+    };
+  }
+
+  if (sellToken === buyToken) {
+    return {
+      ok: false,
+      errorResult: baseFailClosedResult({
+        endpoint,
+        chainId: normChain,
+        reasonCode: "IDENTICAL_SWAP_TOKENS",
+        severity: "medium",
+        message: "sellToken and buyToken must be distinct token addresses.",
+        dataStatus: "MALFORMED_INPUT"
+      })
+    };
+  }
+
+  if (!isPositiveIntegerString(params.sellAmount)) {
+    return {
+      ok: false,
+      errorResult: baseFailClosedResult({
+        endpoint,
+        chainId: normChain,
+        reasonCode: "INVALID_SELL_AMOUNT",
+        severity: "high",
+        message: "sellAmount must be a positive integer atomic amount string.",
+        dataStatus: "MALFORMED_INPUT"
+      })
+    };
+  }
+
+  let taker = null;
+  if (params.taker !== undefined && params.taker !== null && params.taker !== "") {
+    taker = normalizeAddress(params.taker);
+    if (!taker) {
+      return {
+        ok: false,
+        errorResult: baseFailClosedResult({
+          endpoint,
+          chainId: normChain,
+          reasonCode: "INVALID_TAKER_ADDRESS",
+          severity: "high",
+          message: "taker must be a valid 20-byte EVM address when provided.",
+          dataStatus: "MALFORMED_INPUT"
+        })
+      };
+    }
+  }
+
+  let slippageBps = null;
+  if (params.slippageBps !== undefined && params.slippageBps !== null && params.slippageBps !== "") {
+    const num = Number(params.slippageBps);
+    if (!Number.isSafeInteger(num) || num < 0 || num > 10000) {
+      return {
+        ok: false,
+        errorResult: baseFailClosedResult({
+          endpoint,
+          chainId: normChain,
+          reasonCode: "INVALID_SLIPPAGE_BPS",
+          severity: "medium",
+          message: "slippageBps must be an integer between 0 and 10000.",
+          dataStatus: "MALFORMED_INPUT"
+        })
+      };
+    }
+    slippageBps = String(num);
+  }
+
+  return {
+    ok: true,
+    normalized: {
+      chainId: normChain,
+      sellToken,
+      buyToken,
+      sellAmount: String(params.sellAmount).trim(),
+      taker,
+      slippageBps
+    }
+  };
+}
+
+/**
+ * Low-level 0x Swap API v2 HTTP client with strict headers, timeout, payload caps, and safe retry rules.
+ * Control options (enabled, endpointEnabled, baseUrl, apiKey, fetchImpl) are read ONLY from trustedOptions.
+ */
+async function requestZeroExEndpoint(endpointPath, input = {}, trustedOptions = {}) {
+  const safeInput = sanitizeZeroExSwapInput(input);
+  const safeTrusted = trustedOptions && typeof trustedOptions === "object" && !Array.isArray(trustedOptions)
+    ? trustedOptions
+    : {};
+  const endpoint = endpointPath;
+  const featureFlagName = endpointPath.includes("quote")
+    ? "PAYGUARD_ZEROX_QUOTE_ENABLED"
+    : "PAYGUARD_ZEROX_PRICE_ENABLED";
+
+  const globalEnabled = safeTrusted.enabled !== undefined ? Boolean(safeTrusted.enabled) : readEnvFlag("PAYGUARD_ZEROX_ENABLED", false);
+  const endpointEnabled = safeTrusted.endpointEnabled !== undefined ? Boolean(safeTrusted.endpointEnabled) : readEnvFlag(featureFlagName, false);
+
+  if (!globalEnabled || !endpointEnabled) {
+    return {
+      ok: false,
+      errorResult: baseFailClosedResult({
+        endpoint,
+        chainId: normalizeChainId(safeInput.chainId ?? SUPPORTED_CHAIN_ID),
+        reasonCode: "ZEROEX_INTEGRATION_DISABLED",
+        severity: "info",
+        message: "Live 0x API v2 requests are disabled by default (PAYGUARD_ZEROX_ENABLED / endpoint flag is false).",
+        dataStatus: "DISABLED"
+      })
+    };
+  }
+
+  const validated = validateSwapParams(safeInput, endpoint);
+  if (!validated.ok) return validated;
+
+  const resolvedApiKey = safeTrusted.apiKey !== undefined
+    ? safeTrusted.apiKey
+    : (typeof process !== "undefined" && process.env ? process.env.ZEROEX_API_KEY : "");
+  if (typeof resolvedApiKey !== "string" || !resolvedApiKey.trim()) {
+    return {
+      ok: false,
+      errorResult: baseFailClosedResult({
+        endpoint,
+        chainId: validated.normalized.chainId,
+        reasonCode: "ZEROEX_API_KEY_MISSING",
+        severity: "high",
+        message: "ZEROEX_API_KEY is not configured. Generate a key at https://dashboard.0x.org/apps.",
+        dataStatus: "NOT_CONFIGURED"
+      })
+    };
+  }
+
+  const baseUrl = resolveBaseUrl(safeTrusted.baseUrl, safeTrusted.allowLocalhostForTests === true);
+  if (!baseUrl) {
+    return {
+      ok: false,
+      errorResult: baseFailClosedResult({
+        endpoint,
+        chainId: validated.normalized.chainId,
+        reasonCode: "INVALID_ZEROEX_BASE_URL",
+        severity: "high",
+        message: "Configured 0x API base URL is not permitted; only official https://api.0x.org is allowed.",
+        dataStatus: "ERROR"
+      })
+    };
+  }
+
+  const activeFetch = safeTrusted.fetchImpl || (typeof fetch === "function" ? fetch : null);
+  if (!activeFetch) {
+    return {
+      ok: false,
+      errorResult: baseFailClosedResult({
+        endpoint,
+        chainId: validated.normalized.chainId,
+        reasonCode: "FETCH_UNAVAILABLE",
+        severity: "high",
+        message: "No fetch implementation available in current environment.",
+        dataStatus: "ERROR"
+      })
+    };
+  }
+
+  const query = new URLSearchParams({
+    chainId: validated.normalized.chainId,
+    sellToken: validated.normalized.sellToken,
+    buyToken: validated.normalized.buyToken,
+    sellAmount: validated.normalized.sellAmount
+  });
+  if (validated.normalized.taker) query.set("taker", validated.normalized.taker);
+  if (validated.normalized.slippageBps) query.set("slippageBps", validated.normalized.slippageBps);
+
+  const targetUrl = `${baseUrl}${endpointPath}?${query.toString()}`;
+  const timeoutMs = Number.isSafeInteger(safeTrusted.timeoutMs) && safeTrusted.timeoutMs > 0 ? safeTrusted.timeoutMs : DEFAULT_TIMEOUT_MS;
+  const maxRetries = Number.isSafeInteger(safeTrusted.maxRetries) && safeTrusted.maxRetries >= 0 && safeTrusted.maxRetries <= 2
+    ? safeTrusted.maxRetries
+    : DEFAULT_MAX_RETRIES;
+
+  const headers = {
+    Accept: "application/json",
+    "0x-api-key": resolvedApiKey.trim(),
+    "0x-version": ZEROEX_API_VERSION
+  };
+
+  let lastErrorResult = null;
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+
+    let response;
+    try {
+      response = await activeFetch(targetUrl, {
+        method: "GET",
+        headers,
+        signal: controller ? controller.signal : undefined
+      });
+    } catch (err) {
+      if (timeoutId) clearTimeout(timeoutId);
+      const isTimeout = err?.name === "AbortError" || (err?.message && String(err.message).toLowerCase().includes("abort"));
+      lastErrorResult = baseFailClosedResult({
+        endpoint,
+        chainId: validated.normalized.chainId,
+        reasonCode: isTimeout ? "REQUEST_TIMEOUT" : "NETWORK_ERROR",
+        severity: "high",
+        message: isTimeout
+          ? `0x API request exceeded timeout of ${timeoutMs}ms.`
+          : `Network error contacting 0x API: ${sanitizeErrorMessage(err)}`,
+        dataStatus: "UNAVAILABLE"
+      });
+      // Do not immediately retry timed-out requests
+      if (isTimeout || attempt >= maxRetries) {
+        return { ok: false, errorResult: lastErrorResult };
+      }
+      await sleep(100 * (attempt + 1));
+      continue;
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+    }
+
+    if (response.status === 429) {
+      return {
+        ok: false,
+        errorResult: baseFailClosedResult({
+          endpoint,
+          chainId: validated.normalized.chainId,
+          reasonCode: "RATE_LIMITED",
+          severity: "high",
+          message: "0x API rate limit exceeded (HTTP 429). Do not poll repetitively.",
+          dataStatus: "RATE_LIMITED"
+        })
+      };
+    }
+
+    if (response.status === 401 || response.status === 403) {
+      return {
+        ok: false,
+        errorResult: baseFailClosedResult({
+          endpoint,
+          chainId: validated.normalized.chainId,
+          reasonCode: "AUTH_FAILED",
+          severity: "high",
+          message: `0x API authentication failed (HTTP ${response.status}). Check ZEROEX_API_KEY configuration.`,
+          dataStatus: "ERROR"
+        })
+      };
+    }
+
+    if (response.status === 400 || response.status === 404 || response.status === 422) {
+      return {
+        ok: false,
+        errorResult: baseFailClosedResult({
+          endpoint,
+          chainId: validated.normalized.chainId,
+          reasonCode: "PROVIDER_REJECTED_REQUEST",
+          severity: "medium",
+          message: `0x API rejected the request (HTTP ${response.status}).`,
+          dataStatus: "UNAVAILABLE"
+        })
+      };
+    }
+
+    if (!response.ok) {
+      const retryable = response.status === 502 || response.status === 503 || response.status === 504;
+      lastErrorResult = baseFailClosedResult({
+        endpoint,
+        chainId: validated.normalized.chainId,
+        reasonCode: "UPSTREAM_ERROR",
+        severity: "high",
+        message: `0x API returned HTTP ${response.status}.`,
+        dataStatus: "UNAVAILABLE"
+      });
+      if (retryable && attempt < maxRetries) {
+        await sleep(100 * (attempt + 1));
+        continue;
+      }
+      return { ok: false, errorResult: lastErrorResult };
+    }
+
+    let rawText;
+    try {
+      rawText = await response.text();
+    } catch (err) {
+      return {
+        ok: false,
+        errorResult: baseFailClosedResult({
+          endpoint,
+          chainId: validated.normalized.chainId,
+          reasonCode: "PAYLOAD_READ_ERROR",
+          severity: "high",
+          message: `Failed to read 0x API response body: ${sanitizeErrorMessage(err)}`,
+          dataStatus: "ERROR"
+        })
+      };
+    }
+
+    if (typeof rawText !== "string" || rawText.length > MAX_RESPONSE_BYTES) {
+      return {
+        ok: false,
+        errorResult: baseFailClosedResult({
+          endpoint,
+          chainId: validated.normalized.chainId,
+          reasonCode: "OVERSIZED_RESPONSE",
+          severity: "high",
+          message: `0x API response exceeded ${MAX_RESPONSE_BYTES} bytes.`,
+          dataStatus: "ERROR"
+        })
+      };
+    }
+
+    let payload;
+    try {
+      payload = JSON.parse(rawText);
+    } catch {
+      return {
+        ok: false,
+        errorResult: baseFailClosedResult({
+          endpoint,
+          chainId: validated.normalized.chainId,
+          reasonCode: "MALFORMED_JSON",
+          severity: "high",
+          message: "0x API returned malformed JSON.",
+          dataStatus: "ERROR"
+        })
+      };
+    }
+
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+      return {
+        ok: false,
+        errorResult: baseFailClosedResult({
+          endpoint,
+          chainId: validated.normalized.chainId,
+          reasonCode: "INVALID_PAYLOAD_STRUCTURE",
+          severity: "high",
+          message: "0x API response payload is not a JSON object.",
+          dataStatus: "ERROR"
+        })
+      };
+    }
+
+    return {
+      ok: true,
+      requestParams: validated.normalized,
+      payload
+    };
+  }
+
+  return { ok: false, errorResult: lastErrorResult };
+}
+
+function normalizeIssues(rawIssues) {
+  if (!rawIssues || typeof rawIssues !== "object" || Array.isArray(rawIssues)) {
+    return {
+      present: false,
+      allowance: null,
+      balance: null,
+      simulationIncomplete: null,
+      invalidSourcesPassed: []
+    };
+  }
+
+  const rawAllowance = rawIssues.allowance;
+  const allowance = rawAllowance && typeof rawAllowance === "object" && !Array.isArray(rawAllowance)
+    ? {
+        actual: typeof rawAllowance.actual === "string" || typeof rawAllowance.actual === "number"
+          ? String(rawAllowance.actual)
+          : null,
+        spender: normalizeAddress(rawAllowance.spender)
+      }
+    : null;
+
+  const rawBalance = rawIssues.balance;
+  const balance = rawBalance && typeof rawBalance === "object" && !Array.isArray(rawBalance)
+    ? {
+        token: normalizeAddress(rawBalance.token),
+        actual: typeof rawBalance.actual === "string" || typeof rawBalance.actual === "number"
+          ? String(rawBalance.actual)
+          : null,
+        expected: typeof rawBalance.expected === "string" || typeof rawBalance.expected === "number"
+          ? String(rawBalance.expected)
+          : null
+      }
+    : null;
+
+  return {
+    present: true,
+    allowance,
+    balance,
+    simulationIncomplete: typeof rawIssues.simulationIncomplete === "boolean"
+      ? rawIssues.simulationIncomplete
+      : null,
+    invalidSourcesPassed: Array.isArray(rawIssues.invalidSourcesPassed)
+      ? rawIssues.invalidSourcesPassed.filter(item => typeof item === "string")
+      : []
+  };
+}
+
+function normalizeTokenMetadata(rawMeta) {
+  if (!rawMeta || typeof rawMeta !== "object" || Array.isArray(rawMeta)) return null;
+  const parseSide = side => {
+    if (!side || typeof side !== "object" || Array.isArray(side)) return null;
+    return {
+      buyTaxBps: side.buyTaxBps !== undefined && side.buyTaxBps !== null ? String(side.buyTaxBps) : null,
+      sellTaxBps: side.sellTaxBps !== undefined && side.sellTaxBps !== null ? String(side.sellTaxBps) : null
+    };
+  };
+  return {
+    buyToken: parseSide(rawMeta.buyToken),
+    sellToken: parseSide(rawMeta.sellToken)
+  };
+}
+
+function normalizeFees(rawFees) {
+  if (!rawFees || typeof rawFees !== "object" || Array.isArray(rawFees)) return null;
+  return {
+    zeroExFee: rawFees.zeroExFee && typeof rawFees.zeroExFee === "object" ? { ...rawFees.zeroExFee } : null,
+    integratorFee: rawFees.integratorFee && typeof rawFees.integratorFee === "object" ? { ...rawFees.integratorFee } : null,
+    gasFee: rawFees.gasFee && typeof rawFees.gasFee === "object" ? { ...rawFees.gasFee } : null
+  };
+}
+
+function inspectTaxSignals(tokenMetadata, findings, reasonCodes) {
+  if (!tokenMetadata) return false;
+  let hasHighTax = false;
+  for (const [sideName, side] of [["buyToken", tokenMetadata.buyToken], ["sellToken", tokenMetadata.sellToken]]) {
+    if (!side) continue;
+    for (const [taxField, rawBps] of [["buyTaxBps", side.buyTaxBps], ["sellTaxBps", side.sellTaxBps]]) {
+      if (rawBps === null || !ZERO_OR_POS_INT_REGEX.test(rawBps)) continue;
+      const bps = Number(rawBps);
+      if (bps >= 1000) {
+        hasHighTax = true;
+        const code = "ZEROEX_HIGH_TOKEN_TAX";
+        findings.push({
+          code,
+          severity: "high",
+          message: `0x tokenMetadata reports elevated ${sideName}.${taxField} of ${bps} bps (${(bps / 100).toFixed(2)}%).`
+        });
+        if (!reasonCodes.includes(code)) reasonCodes.push(code);
+      }
+    }
+  }
+  return hasHighTax;
+}
+
+/**
+ * Normalizes a 0x v2 /swap/allowance-holder/price response without treating it as token safety proof.
+ */
+function normalizeZeroExPriceResponse(payload, requestParams = {}) {
+  const findings = [];
+  const reasonCodes = [];
+  const addFinding = (code, severity, message) => {
+    findings.push({ code, severity, message });
+    if (!reasonCodes.includes(code)) reasonCodes.push(code);
+  };
+
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return baseFailClosedResult({
+      endpoint: "/swap/allowance-holder/price",
+      chainId: requestParams.chainId || SUPPORTED_CHAIN_ID,
+      reasonCode: "INVALID_PRICE_PAYLOAD",
+      severity: "high",
+      message: "0x price payload is not a valid object.",
+      dataStatus: "ERROR"
+    });
+  }
+
+  const liquidityAvailable = typeof payload.liquidityAvailable === "boolean" ? payload.liquidityAvailable : null;
+  const sellToken = normalizeAddress(payload.sellToken) || requestParams.sellToken || null;
+  const buyToken = normalizeAddress(payload.buyToken) || requestParams.buyToken || null;
+  const sellAmount = typeof payload.sellAmount === "string" ? payload.sellAmount : (requestParams.sellAmount || null);
+  const buyAmount = typeof payload.buyAmount === "string" ? payload.buyAmount : null;
+  const minBuyAmount = typeof payload.minBuyAmount === "string" ? payload.minBuyAmount : null;
+  const allowanceTarget = normalizeAddress(payload.allowanceTarget);
+  const issues = normalizeIssues(payload.issues);
+  const tokenMetadata = normalizeTokenMetadata(payload.tokenMetadata);
+  const fees = normalizeFees(payload.fees);
+
+  let incomplete = false;
+  if (liquidityAvailable === null) {
+    incomplete = true;
+    addFinding("MISSING_LIQUIDITY_FLAG", "medium", "0x price response omitted liquidityAvailable boolean.");
+  } else if (liquidityAvailable === false) {
+    addFinding("NO_ZEROEX_LIQUIDITY", "medium", "0x reports insufficient liquidity for this swap pair/amount.");
+  }
+
+  if (liquidityAvailable === true && (!sellToken || !buyToken || !sellAmount || !buyAmount)) {
+    incomplete = true;
+    addFinding("INCOMPLETE_PRICE_FIELDS", "medium", "0x price response is missing required token or amount fields.");
+  }
+
+  if (!issues.present) {
+    incomplete = true;
+    addFinding("MISSING_ISSUES_METADATA", "medium", "0x price response omitted pre-flight issues metadata.");
+  } else if (issues.simulationIncomplete === true || issues.simulationIncomplete === null) {
+    incomplete = true;
+    addFinding("INCOMPLETE_SIMULATION", "medium", "0x price simulation is incomplete or simulationIncomplete flag is missing.");
+  }
+
+  if (issues.present && issues.allowance === null && liquidityAvailable === true) {
+    addFinding("MISSING_ALLOWANCE_ISSUE_INFO", "info", "0x price response did not include allowance issue details.");
+  }
+
+  if (issues.present && issues.invalidSourcesPassed.length > 0) {
+    incomplete = true;
+    addFinding(
+      "INVALID_SOURCES_PASSED",
+      "medium",
+      `0x price response flagged invalidSourcesPassed: ${issues.invalidSourcesPassed.join(", ")}.`
+    );
+  }
+
+  if (issues.present && issues.balance !== null) {
+    addFinding(
+      "INSUFFICIENT_TAKER_BALANCE",
+      "medium",
+      "0x price response indicates taker balance is insufficient for the requested sellAmount."
+    );
+  }
+
+  const hasHighTax = inspectTaxSignals(tokenMetadata, findings, reasonCodes);
+
+  if (allowanceTarget && issues.allowance?.spender && allowanceTarget !== issues.allowance.spender) {
+    addFinding(
+      "ALLOWANCE_TARGET_SPENDER_MISMATCH",
+      "high",
+      `0x allowanceTarget (${allowanceTarget}) differs from issues.allowance.spender (${issues.allowance.spender}).`
+    );
+  }
+
+  // A 0x price response alone NEVER proves a token or swap is safe (never returns PASS)
+  addFinding(
+    "ZEROEX_PRICE_NOT_SAFETY_PROOF",
+    "info",
+    "0x price telemetry reflects routing availability only and does not verify token or contract safety."
+  );
+
+  const hasHighRisk = hasHighTax || reasonCodes.includes("ALLOWANCE_TARGET_SPENDER_MISMATCH");
+
+  return {
+    verdict: hasHighRisk ? "REVIEW" : "UNVERIFIED",
+    riskLevel: hasHighRisk ? "HIGH" : "UNKNOWN",
+    provider: "0x-v2",
+    endpoint: "/swap/allowance-holder/price",
+    chainId: requestParams.chainId || SUPPORTED_CHAIN_ID,
+    dataStatus: incomplete ? "INCOMPLETE" : "AVAILABLE",
+    findings,
+    reasonCodes,
+    normalized: {
+      sellToken,
+      buyToken,
+      sellAmount,
+      buyAmount,
+      minBuyAmount,
+      liquidityAvailable,
+      // Kept strictly separate per security invariant
+      allowanceTarget,
+      allowanceIssueSpender: issues.allowance?.spender || null,
+      allowanceIssueActual: issues.allowance?.actual || null,
+      issues,
+      tokenMetadata,
+      fees
+    },
+    decodedTransaction: null,
+    rawResponse: payload,
+    safetyProof: false,
+    readOnly: true,
+    executionBlocked: true,
+    timestamp: Date.now()
+  };
+}
+
+/**
+ * Normalizes a 0x v2 /swap/allowance-holder/quote response and decodes its unsigned transaction.
+ */
+function normalizeZeroExQuoteResponse(payload, requestParams = {}) {
+  const findings = [];
+  const reasonCodes = [];
+  const addFinding = (code, severity, message) => {
+    findings.push({ code, severity, message });
+    if (!reasonCodes.includes(code)) reasonCodes.push(code);
+  };
+
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return baseFailClosedResult({
+      endpoint: "/swap/allowance-holder/quote",
+      chainId: requestParams.chainId || SUPPORTED_CHAIN_ID,
+      reasonCode: "INVALID_QUOTE_PAYLOAD",
+      severity: "high",
+      message: "0x quote payload is not a valid object.",
+      dataStatus: "ERROR"
+    });
+  }
+
+  const liquidityAvailable = typeof payload.liquidityAvailable === "boolean" ? payload.liquidityAvailable : null;
+  const sellToken = normalizeAddress(payload.sellToken) || requestParams.sellToken || null;
+  const buyToken = normalizeAddress(payload.buyToken) || requestParams.buyToken || null;
+  const sellAmount = typeof payload.sellAmount === "string" ? payload.sellAmount : (requestParams.sellAmount || null);
+  const buyAmount = typeof payload.buyAmount === "string" ? payload.buyAmount : null;
+  const minBuyAmount = typeof payload.minBuyAmount === "string" ? payload.minBuyAmount : null;
+  const allowanceTarget = normalizeAddress(payload.allowanceTarget);
+  const issues = normalizeIssues(payload.issues);
+  const tokenMetadata = normalizeTokenMetadata(payload.tokenMetadata);
+  const fees = normalizeFees(payload.fees);
+  const route = payload.route && typeof payload.route === "object" && !Array.isArray(payload.route)
+    ? {
+        fillsCount: Array.isArray(payload.route.fills) ? payload.route.fills.length : 0,
+        tokensCount: Array.isArray(payload.route.tokens) ? payload.route.tokens.length : 0
+      }
+    : null;
+
+  const rawTx = payload.transaction && typeof payload.transaction === "object" && !Array.isArray(payload.transaction)
+    ? payload.transaction
+    : null;
+
+  let incomplete = false;
+  if (liquidityAvailable === null) {
+    incomplete = true;
+    addFinding("MISSING_LIQUIDITY_FLAG", "medium", "0x quote response omitted liquidityAvailable boolean.");
+  } else if (liquidityAvailable === false) {
+    addFinding("NO_ZEROEX_LIQUIDITY", "medium", "0x quote reports insufficient liquidity for this swap.");
+  }
+
+  if (!issues.present) {
+    incomplete = true;
+    addFinding("MISSING_ISSUES_METADATA", "medium", "0x quote response omitted pre-flight issues metadata.");
+  } else {
+    if (issues.simulationIncomplete === true || issues.simulationIncomplete === null) {
+      incomplete = true;
+      addFinding(
+        "INCOMPLETE_SIMULATION",
+        "medium",
+        "0x quote simulation is incomplete or unconfirmed; treated as incomplete evidence."
+      );
+    }
+    if (issues.allowance === null && liquidityAvailable === true) {
+      incomplete = true;
+      addFinding("MISSING_ALLOWANCE_ISSUE_INFO", "medium", "0x quote response omitted issues.allowance details.");
+    }
+    if (issues.invalidSourcesPassed.length > 0) {
+      incomplete = true;
+      addFinding(
+        "INVALID_SOURCES_PASSED",
+        "medium",
+        `0x quote response flagged invalidSourcesPassed: ${issues.invalidSourcesPassed.join(", ")}.`
+      );
+    }
+    if (issues.balance !== null) {
+      addFinding(
+        "INSUFFICIENT_TAKER_BALANCE",
+        "medium",
+        "0x quote response indicates taker balance is insufficient for the requested sellAmount."
+      );
+    }
+  }
+
+  // Verify quote response tokens/amounts match the original request parameters
+  if (requestParams.sellToken && sellToken && sellToken !== requestParams.sellToken) {
+    addFinding(
+      "QUOTE_PARAM_MISMATCH",
+      "high",
+      `0x quote sellToken (${sellToken}) does not match requested sellToken (${requestParams.sellToken}).`
+    );
+  }
+  if (requestParams.buyToken && buyToken && buyToken !== requestParams.buyToken) {
+    addFinding(
+      "QUOTE_PARAM_MISMATCH",
+      "high",
+      `0x quote buyToken (${buyToken}) does not match requested buyToken (${requestParams.buyToken}).`
+    );
+  }
+  if (requestParams.sellAmount && sellAmount && sellAmount !== String(requestParams.sellAmount)) {
+    addFinding(
+      "QUOTE_PARAM_MISMATCH",
+      "high",
+      `0x quote sellAmount (${sellAmount}) does not match requested sellAmount (${requestParams.sellAmount}).`
+    );
+  }
+
+  if (allowanceTarget && issues.allowance?.spender && allowanceTarget !== issues.allowance.spender) {
+    addFinding(
+      "ALLOWANCE_TARGET_SPENDER_MISMATCH",
+      "high",
+      `0x allowanceTarget (${allowanceTarget}) differs from issues.allowance.spender (${issues.allowance.spender}).`
+    );
+  }
+
+  let decodedTransaction = null;
+  if (!rawTx) {
+    if (liquidityAvailable !== false) {
+      incomplete = true;
+      addFinding("MISSING_QUOTE_TRANSACTION", "medium", "0x quote response omitted unsigned transaction object.");
+    }
+  } else {
+    decodedTransaction = decodeZeroExTransaction(rawTx, {
+      expectedAllowanceHolder: ZEROEX_ALLOWANCE_HOLDER_BASE
+    });
+    for (const f of decodedTransaction.findings || []) {
+      addFinding(f.code, f.severity, f.message);
+    }
+    if (decodedTransaction.dataStatus === "MALFORMED_INPUT" || decodedTransaction.dataStatus === "INCOMPLETE") {
+      incomplete = true;
+    }
+    if (decodedTransaction.operation === "ZEROEX_ALLOWANCE_HOLDER_EXEC" && decodedTransaction.decoded) {
+      const expectedSellToken = requestParams.sellToken || sellToken;
+      const expectedSellAmount = requestParams.sellAmount ? String(requestParams.sellAmount) : sellAmount;
+      if (expectedSellToken && decodedTransaction.decoded.token !== expectedSellToken) {
+        addFinding(
+          "QUOTE_PARAM_MISMATCH",
+          "high",
+          `Decoded AllowanceHolder.exec token (${decodedTransaction.decoded.token}) does not match sellToken (${expectedSellToken}).`
+        );
+      }
+      if (expectedSellAmount && decodedTransaction.decoded.amount !== expectedSellAmount) {
+        addFinding(
+          "QUOTE_PARAM_MISMATCH",
+          "high",
+          `Decoded AllowanceHolder.exec amount (${decodedTransaction.decoded.amount}) does not match sellAmount (${expectedSellAmount}).`
+        );
+      }
+    }
+  }
+
+  const hasHighTax = inspectTaxSignals(tokenMetadata, findings, reasonCodes);
+  addFinding(
+    "ZEROEX_QUOTE_NOT_SAFETY_PROOF",
+    "info",
+    "0x quote provides unsigned transaction data only; never signed or executed by PayGuard and not proof of safety."
+  );
+
+  const hasHighRisk =
+    hasHighTax ||
+    reasonCodes.includes("QUOTE_PARAM_MISMATCH") ||
+    reasonCodes.includes("ALLOWANCE_TARGET_SPENDER_MISMATCH") ||
+    reasonCodes.includes("NON_CANONICAL_ALLOWANCE_HOLDER") ||
+    decodedTransaction?.verdict === "BLOCK" ||
+    decodedTransaction?.verdict === "REVIEW";
+
+  return {
+    verdict: decodedTransaction?.verdict === "BLOCK" ? "BLOCK" : (hasHighRisk ? "REVIEW" : "UNVERIFIED"),
+    riskLevel: decodedTransaction?.verdict === "BLOCK" ? decodedTransaction.riskLevel : (hasHighRisk ? "HIGH" : "UNKNOWN"),
+    provider: "0x-v2",
+    endpoint: "/swap/allowance-holder/quote",
+    chainId: requestParams.chainId || SUPPORTED_CHAIN_ID,
+    dataStatus: incomplete ? "INCOMPLETE" : "AVAILABLE",
+    findings,
+    reasonCodes,
+    normalized: {
+      sellToken,
+      buyToken,
+      sellAmount,
+      buyAmount,
+      minBuyAmount,
+      liquidityAvailable,
+      // Kept strictly separate per security invariant
+      allowanceTarget,
+      allowanceIssueSpender: issues.allowance?.spender || null,
+      allowanceIssueActual: issues.allowance?.actual || null,
+      transaction: rawTx
+        ? {
+            to: normalizeAddress(rawTx.to),
+            data: typeof rawTx.data === "string" ? rawTx.data : null,
+            value: rawTx.value !== undefined && rawTx.value !== null ? String(rawTx.value) : "0",
+            gas: rawTx.gas !== undefined && rawTx.gas !== null ? String(rawTx.gas) : null,
+            gasPrice: rawTx.gasPrice !== undefined && rawTx.gasPrice !== null ? String(rawTx.gasPrice) : null
+          }
+        : null,
+      route,
+      issues,
+      tokenMetadata,
+      fees
+    },
+    decodedTransaction,
+    rawResponse: payload,
+    safetyProof: false,
+    readOnly: true,
+    executionBlocked: true,
+    timestamp: Date.now()
+  };
+}
+
+/**
+ * Read-only 0x Swap API v2 Price inspection.
+ * @param {object} [input={}] Untrusted swap query parameters (sanitized via allowlist)
+ * @param {object} [trustedOptions={}] Trusted server/test configuration
+ */
+async function inspectZeroExPrice(input = {}, trustedOptions = {}) {
+  const safeTrusted = trustedOptions && typeof trustedOptions === "object" && !Array.isArray(trustedOptions)
+    ? trustedOptions
+    : {};
+  const res = await requestZeroExEndpoint("/swap/allowance-holder/price", input, {
+    ...safeTrusted,
+    endpointEnabled: safeTrusted.priceEnabled
+  });
+  if (!res.ok) return res.errorResult;
+  return normalizeZeroExPriceResponse(res.payload, res.requestParams);
+}
+
+/**
+ * Read-only 0x Swap API v2 Quote + unsigned transaction inspection.
+ * @param {object} [input={}] Untrusted swap query parameters (sanitized via allowlist)
+ * @param {object} [trustedOptions={}] Trusted server/test configuration
+ */
+async function inspectZeroExQuote(input = {}, trustedOptions = {}) {
+  const safeTrusted = trustedOptions && typeof trustedOptions === "object" && !Array.isArray(trustedOptions)
+    ? trustedOptions
+    : {};
+  const res = await requestZeroExEndpoint("/swap/allowance-holder/quote", input, {
+    ...safeTrusted,
+    endpointEnabled: safeTrusted.quoteEnabled
+  });
+  if (!res.ok) return res.errorResult;
+  return normalizeZeroExQuoteResponse(res.payload, res.requestParams);
+}
+
+
+
+
+module.exports = { ZEROEX_API_BASE_URL, ZEROEX_API_VERSION, SUPPORTED_CHAIN_ID, DEFAULT_TIMEOUT_MS, MAX_RESPONSE_BYTES, DEFAULT_MAX_RETRIES, getZeroExConfigStatus, sanitizeZeroExSwapInput, normalizeChainId, normalizeZeroExPriceResponse, normalizeZeroExQuoteResponse, inspectZeroExPrice, inspectZeroExQuote, default: { getZeroExConfigStatus, sanitizeZeroExSwapInput, inspectZeroExPrice, inspectZeroExQuote, normalizeZeroExPriceResponse, normalizeZeroExQuoteResponse } };

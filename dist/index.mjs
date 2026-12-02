@@ -15,6 +15,17 @@ import {
   NEAR_AGENT_INPUT_SCHEMA,
   payGuardNearSecurityTool
 } from "./near-security.mjs";
+import {
+  inspectZeroExPrice,
+  inspectZeroExQuote,
+  getZeroExConfigStatus,
+  sanitizeZeroExSwapInput
+} from "./zeroex-swap.mjs";
+import {
+  decodeZeroExTransaction,
+  ZEROEX_ALLOWANCE_HOLDER_BASE,
+  ZEROEX_SELECTORS
+} from "./zeroex-decoder.mjs";
 /**
  * PayGuard: policy-based x402 payment-intent checker.
  *
@@ -1303,6 +1314,18 @@ export async function payGuardAnalyzeNearSecurity(input, options = {}) {
   return analyzeNearSecurity(input, options);
 }
 
+export async function payGuardInspectZeroExPrice(input, options = {}) {
+  return inspectZeroExPrice(sanitizeZeroExSwapInput(input), options);
+}
+
+export async function payGuardInspectZeroExQuote(input, options = {}) {
+  return inspectZeroExQuote(sanitizeZeroExSwapInput(input), options);
+}
+
+export function payGuardDecodeZeroExTx(tx, options = {}) {
+  return decodeZeroExTransaction(tx, options);
+}
+
 export const payGuardWalletScannerTool = Object.freeze({
   id: WALLET_SCANNER_NAME,
   name: WALLET_SCANNER_NAME,
@@ -1438,11 +1461,124 @@ export const payGuardVerifyWalletScanTool = Object.freeze({
   run: payGuardVerifyWalletScan
 });
 
+export const payGuardInspectZeroExPriceTool = Object.freeze({
+  id: "payguard_inspect_zeroex_price",
+  name: "payguard_inspect_zeroex_price",
+  title: "payguard_inspect_zeroex_price",
+  description: "Read-only 0x Swap API v2 AllowanceHolder price inspection for Base Mainnet (8453). Returns indicative liquidity, expected output, fees, and token tax metadata without generating or signing a transaction.",
+  inputSchema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["sellToken", "buyToken", "sellAmount"],
+    properties: {
+      chainId: { type: ["string", "integer"], description: "Chain ID (only Base Mainnet 8453 supported)." },
+      sellToken: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$", description: "ERC-20 contract address of the token to sell." },
+      buyToken: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$", description: "ERC-20 contract address of the token to buy." },
+      sellAmount: { type: ["string", "integer"], description: "Sell amount in base units (positive integer)." },
+      taker: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$", description: "Optional taker wallet address." },
+      slippageBps: { type: ["string", "integer"], description: "Optional slippage tolerance in basis points." }
+    }
+  },
+  input_schema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["sellToken", "buyToken", "sellAmount"],
+    properties: {
+      chainId: { type: ["string", "integer"] },
+      sellToken: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" },
+      buyToken: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" },
+      sellAmount: { type: ["string", "integer"] },
+      taker: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" },
+      slippageBps: { type: ["string", "integer"] }
+    }
+  },
+  outputSchema: { type: "object" },
+  output_schema: { type: "object" },
+  handler: payGuardInspectZeroExPrice,
+  execute: payGuardInspectZeroExPrice,
+  run: payGuardInspectZeroExPrice
+});
+
+export const payGuardInspectZeroExQuoteTool = Object.freeze({
+  id: "payguard_inspect_zeroex_quote",
+  name: "payguard_inspect_zeroex_quote",
+  title: "payguard_inspect_zeroex_quote",
+  description: "Read-only 0x Swap API v2 AllowanceHolder firm quote inspection for Base Mainnet (8453). Validates allowanceTarget, issues.allowance.spender, and decodes AllowanceHolder calldata without signing or executing.",
+  inputSchema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["sellToken", "buyToken", "sellAmount"],
+    properties: {
+      chainId: { type: ["string", "integer"], description: "Chain ID (only Base Mainnet 8453 supported)." },
+      sellToken: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$", description: "ERC-20 contract address of the token to sell." },
+      buyToken: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$", description: "ERC-20 contract address of the token to buy." },
+      sellAmount: { type: ["string", "integer"], description: "Sell amount in base units (positive integer)." },
+      taker: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$", description: "Taker wallet address." },
+      slippageBps: { type: ["string", "integer"], description: "Optional slippage tolerance in basis points." }
+    }
+  },
+  input_schema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["sellToken", "buyToken", "sellAmount"],
+    properties: {
+      chainId: { type: ["string", "integer"] },
+      sellToken: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" },
+      buyToken: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" },
+      sellAmount: { type: ["string", "integer"] },
+      taker: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" },
+      slippageBps: { type: ["string", "integer"] }
+    }
+  },
+  outputSchema: { type: "object" },
+  output_schema: { type: "object" },
+  handler: payGuardInspectZeroExQuote,
+  execute: payGuardInspectZeroExQuote,
+  run: payGuardInspectZeroExQuote
+});
+
+export const payGuardDecodeZeroExTxTool = Object.freeze({
+  id: "payguard_decode_zeroex_tx",
+  name: "payguard_decode_zeroex_tx",
+  title: "payguard_decode_zeroex_tx",
+  description: "Read-only 0x AllowanceHolder transaction decoder. Strictly decodes exec(address,address,uint256,address,bytes) (0x2213bc0b), validates canonical Base AllowanceHolder target, and delegates standard ERC-20 selectors to PayGuard's calldata inspector.",
+  inputSchema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["to", "data"],
+    properties: {
+      to: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$", description: "Target contract address." },
+      data: { type: "string", pattern: "^0x([0-9a-fA-F]{2})*$", description: "Hex-encoded transaction calldata." },
+      value: { type: ["string", "integer"], description: "Optional native ETH value in wei." },
+      chainId: { type: ["string", "integer"], description: "Optional chain ID (Base Mainnet 8453)." }
+    }
+  },
+  input_schema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["to", "data"],
+    properties: {
+      to: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" },
+      data: { type: "string", pattern: "^0x([0-9a-fA-F]{2})*$" },
+      value: { type: ["string", "integer"] },
+      chainId: { type: ["string", "integer"] }
+    }
+  },
+  outputSchema: { type: "object" },
+  output_schema: { type: "object" },
+  handler: payGuardDecodeZeroExTx,
+  execute: payGuardDecodeZeroExTx,
+  run: payGuardDecodeZeroExTx
+});
+
 export {
   NEAR_AGENT_TOOL_NAME,
   NEAR_AGENT_TOOL_DESCRIPTION,
   NEAR_AGENT_INPUT_SCHEMA,
-  payGuardNearSecurityTool
+  payGuardNearSecurityTool,
+  getZeroExConfigStatus,
+  ZEROEX_ALLOWANCE_HOLDER_BASE,
+  ZEROEX_SELECTORS
 };
 
 export const tools = Object.freeze([
@@ -1457,7 +1593,10 @@ export const tools = Object.freeze([
   payGuardScanWalletHoldingsTool,
   payGuardGetTokenBalanceTool,
   payGuardGetWalletPortfolioTool,
-  payGuardVerifyWalletScanTool
+  payGuardVerifyWalletScanTool,
+  payGuardInspectZeroExPriceTool,
+  payGuardInspectZeroExQuoteTool,
+  payGuardDecodeZeroExTxTool
 ]);
 
 export const plugin = Object.freeze({
@@ -1480,6 +1619,9 @@ export const plugin = Object.freeze({
     if (name === "get_wallet_portfolio" || name === "payguard_get_wallet_portfolio") return payGuardGetWalletPortfolio(input);
     if (name === "verify_wallet_scan" || name === "payguard_verify_wallet_scan") return payGuardVerifyWalletScan(input);
     if (name === NEAR_AGENT_TOOL_NAME) return payGuardAnalyzeNearSecurity(input);
+    if (name === "payguard_inspect_zeroex_price") return payGuardInspectZeroExPrice(input);
+    if (name === "payguard_inspect_zeroex_quote") return payGuardInspectZeroExQuote(input);
+    if (name === "payguard_decode_zeroex_tx") return payGuardDecodeZeroExTx(input);
     throw new Error(`Unknown tool: ${String(name)}`);
   },
   execute(name, input) {
