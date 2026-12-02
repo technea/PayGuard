@@ -358,3 +358,15 @@ Returns `200 OK` with:
 - `evidenceSources`, `plan`, `derivedChecks`, `findings`, `unresolved`, `evidence`, `limitations`, `metrics`
 
 > **Security Invariant:** Zero DEX liquidity (`NO_DEX_LIQUIDITY`) and unverified contract source code (`UNVERIFIED`) are tracked in their own independent dimensions (`liquidityStatus` and `verificationStatus`) and never escalate `securityVerdict` to `BLOCK` on their own.
+
+---
+
+## `POST /api/zeroex-price`, `POST /api/zeroex-quote`, `POST /api/zeroex-decode`
+
+Read-only 0x Swap API v2 (Base Mainnet `8453`) inspection and AllowanceHolder calldata decoding endpoints. Live 0x endpoints are disabled by default (`PAYGUARD_ZEROX_ENABLED=false`) and require `ZEROEX_API_KEY` on the server.
+
+- **`POST /api/zeroex-price`:** Queries `GET https://api.0x.org/swap/allowance-holder/price` with `0x-api-key` and `0x-version: v2`. Returns normalized liquidity, expected output, fees, and token tax metadata (`verdict: "UNVERIFIED"` or `"REVIEW"`, `safetyProof: false`).
+- **`POST /api/zeroex-quote`:** Queries `GET https://api.0x.org/swap/allowance-holder/quote`, validates `allowanceTarget` vs `issues.allowance.spender`, and decodes the returned `AllowanceHolder.exec` transaction.
+- **`POST /api/zeroex-decode`:** Offline decoder for `AllowanceHolder.exec(address,address,uint256,address,bytes)` (`0x2213bc0b`) against canonical Base AllowanceHolder `0x0000000000001ff3684f28c67538d4d072c22734`, delegating standard ERC-20 selectors to `/api/inspect-calldata`.
+
+> **Known Limitation (Inner Settler Calldata):** The decoder strictly validates only the outer `AllowanceHolder.exec` envelope. Nested Settler execution bytes (`innerSelector`, e.g. `0x1fff991f`) are not decoded (`innerDataDecoded: false`), so decoded 0x payloads never establish execution safety (`safetyProof: false`, never `PASS`).

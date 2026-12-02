@@ -357,3 +357,6 @@ Queries `GET https://api.0x.org/swap/allowance-holder/quote` on Base Mainnet (`8
 Offline read-only decoder for 0x AllowanceHolder transactions (`exec(address,address,uint256,address,bytes)`, selector `0x2213bc0b`). Validates canonical Base AllowanceHolder (`0x0000000000001ff3684f28c67538d4d072c22734`), strict ABI offsets/lengths/padding, and delegates standard ERC-20 selectors to `payguard_inspect_calldata`.
 - **Required inputs:** `to`, `data`
 - **Optional inputs:** `value`, `chainId`
+
+> [!NOTE]
+> **Unresolved Inner Swap Calldata Limitation:** `payguard_decode_zeroex_tx` and `payguard_inspect_zeroex_quote` strictly decode only the outer `AllowanceHolder.exec(operator, token, amount, target, data)` envelope. The nested Settler execution `data` payload (for example, `0x1fff991f` observed on live Base Mainnet quotes) is **not** decoded (`innerDataDecoded: false`, `innerSelector` surfaced only for visibility). Because inner swap routing actions and slippage/recipient enforcement inside Settler bytes are not verified by ABI decoding, decoded 0x transactions always set `safetyProof: false` and never return `PASS`.
