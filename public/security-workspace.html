@@ -1415,6 +1415,18 @@
                         </div>
                     </div>
 
+                    <div class="tri-box" style="margin-top: 18px;" aria-live="polite" aria-label="Machine learning inference result">
+                        <div class="tri-box-title">
+                            <span>ML Inference (separate from rule-based verdict)</span>
+                        </div>
+                        <div class="tri-box-body" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; font-family: var(--font-mono); font-size: 0.75rem;">
+                            <div><span style="color: var(--text-secondary);">STATUS</span><br><strong id="mlStatus">UNAVAILABLE</strong></div>
+                            <div><span style="color: var(--text-secondary);">PREDICTION</span><br><strong id="mlPrediction">UNAVAILABLE</strong></div>
+                            <div><span style="color: var(--text-secondary);">LABEL</span><br><strong id="mlLabel">UNAVAILABLE</strong></div>
+                            <div><span style="color: var(--text-secondary);">PROBABILITY</span><br><strong id="mlProbability">UNAVAILABLE</strong></div>
+                        </div>
+                    </div>
+
                     <div class="tri-column-grid">
                         <!-- Diagnostic Column -->
                         <div class="tri-box">
@@ -1898,6 +1910,7 @@
                 verdict: isCrit ? 'CRITICAL' : (isWarn ? 'WARNING' : 'SAFE'),
                 score,
                 summary: apiResult.summary || apiResult.explanation || 'Evaluated through PayGuard API intelligence.',
+                ml: apiResult.ml && typeof apiResult.ml === 'object' ? apiResult.ml : null,
                 vectors: (apiResult.signals || apiResult.findings || []).map(s => ({
                     tag: isCrit ? 'CRIT' : (isWarn ? 'WARN' : 'PASS'),
                     text: typeof s === 'string' ? s : (s.name || s.detail || JSON.stringify(s))
@@ -2086,6 +2099,10 @@
         const vectorList = document.getElementById('vectorList');
         const advisoryAction = document.getElementById('advisoryAction');
         const advisoryExplanation = document.getElementById('advisoryExplanation');
+        const mlStatus = document.getElementById('mlStatus');
+        const mlPrediction = document.getElementById('mlPrediction');
+        const mlLabel = document.getElementById('mlLabel');
+        const mlProbability = document.getElementById('mlProbability');
 
         card.style.display = 'block';
 
@@ -2123,6 +2140,20 @@
         diagnosis.textContent = res.summary;
         advisoryAction.textContent = res.action;
         advisoryExplanation.textContent = res.explanation;
+
+        const ml = res.ml && typeof res.ml === 'object' ? res.ml : null;
+        const mlAvailable = ml && (ml.status === 'AVAILABLE' || ml.status === 'VERIFIED') &&
+            (ml.prediction === 0 || ml.prediction === 1) &&
+            typeof ml.label === 'string' && Number.isFinite(Number(ml.probability)) &&
+            Number(ml.probability) >= 0 && Number(ml.probability) <= 1;
+        mlStatus.textContent = mlAvailable ? 'VERIFIED PREDICTION' : 'UNVERIFIED / DEGRADED';
+        mlPrediction.textContent = mlAvailable ? String(ml.prediction) : 'UNAVAILABLE';
+        mlLabel.textContent = mlAvailable ? ml.label : 'UNAVAILABLE';
+        mlProbability.textContent = mlAvailable ? `${(Number(ml.probability) * 100).toFixed(2)}%` : 'UNAVAILABLE';
+        mlStatus.style.color = mlAvailable ? 'var(--accent-green)' : 'var(--accent-amber)';
+        mlPrediction.style.color = mlAvailable ? 'var(--text-primary)' : 'var(--text-secondary)';
+        mlLabel.style.color = mlAvailable ? 'var(--text-primary)' : 'var(--text-secondary)';
+        mlProbability.style.color = mlAvailable ? 'var(--text-primary)' : 'var(--text-secondary)';
 
         // Populate Vectors
         vectorList.innerHTML = '';
