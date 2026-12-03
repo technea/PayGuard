@@ -17,8 +17,7 @@ PayGuard exposes **seven Model Context Protocol (MCP) tools** that any AI agent 
 
 ### Capabilities Expanded During the Vibeathon:
 
-1. **Official Base Smart Wallet Integration:** Integrated `@coinbase/wallet-sdk@4.4.0` with pre-signing advisory guards that abort on `BLOCK` or `REVIEW` verdicts.
-2. **Base Token Security (Base Mainnet 8453):** Integrated comprehensive honeypot detection, buy/sell tax auditing, and arbitrary owner balance privileges.
+1. **Base Token Security (Base Mainnet 8453):** Integrated comprehensive honeypot detection, buy/sell tax auditing, and arbitrary owner balance privileges.
 3. **Base Address Security (Base Mainnet 8453):** Integrated entity reputation screening (phishing records, sanctions, cybercrime, mixer usage).
 4. **Base Wallet Token Scanner & Impersonation Engine:** Added the 7th MCP tool (`payguard_scan_wallet_tokens`) featuring a two-tier discovery architecture (on-chain asset indexer with on-chain RPC fallback) and lookalike token impersonation detection against canonical Base assets.
 5. **Calldata Inspector:** Decodes EVM calldata (`approve`, `transfer`, `transferFrom`) and flags unlimited token allowances (`uint256.max`).
@@ -61,7 +60,7 @@ Modern AI agents are granted financial autonomy to hire compute, execute swaps, 
 - **Repository:** `https://github.com/technea/PayGuard` (Branch: `main`)
 - **Automated Tests:** `npm test` (see the latest CI run for results)
 - **Tools Exposed:** **7 MCP tools** (`npm run build`)
-- **Runtime Dependencies:** Zero external HTTP frameworks; only `@coinbase/wallet-sdk@4.4.0` for smart wallet client.
+- **Runtime Dependencies:** Zero external HTTP frameworks; security analysis uses the published runtime dependencies listed in `package.json`.
 - **Fail-Closed Architecture:** All external API errors, timeouts, or unindexed tokens return `UNVERIFIED` — never `PASS`.
 - **No user-directed fetching:** URL Sentinel analyzes URL text and never initiates a connection to the submitted URL. Provider calls go only to fixed endpoints.
 - **Planned, not built:** an AI Security Agent. See [AI Security Agent](ai-security-agent.md).

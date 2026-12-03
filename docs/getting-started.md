@@ -19,7 +19,7 @@ cd PayGuard
 npm install
 ```
 
-The only runtime dependency is `@coinbase/wallet-sdk@4.4.0` (for the Base Smart Wallet integration). All security analysis modules operate with **zero external runtime dependencies**.
+The runtime dependencies are listed in `package.json`; all provider calls remain explicit and read-only.
 
 ---
 
@@ -170,7 +170,6 @@ curl -X POST http://localhost:8080/api/scan-wallet-tokens \
 | HTTP server | Node `http` module, no web framework (`server.mjs`) |
 | Hosting | Docker (`node:22-alpine`), or Vercel through `api/index.mjs` |
 | Frontend | Plain HTML, CSS and JavaScript; Tailwind CSS compiled by `npm run build:css` |
-| Runtime dependency | `@coinbase/wallet-sdk` 4.4.0 (smart-wallet wrapper) |
 | Dev dependency | `@x402/core` 2.29.0 (x402 SDK) |
 | Providers | Threat intelligence, on-chain indexers, Base public RPC, optional reputation |
 | Observability | Prometheus metrics at `/metrics`; Prometheus and Grafana in Docker Compose |
@@ -185,7 +184,6 @@ curl -X POST http://localhost:8080/api/scan-wallet-tokens \
 | `src/calldata-inspector.mjs` | Calldata decoding and policy checks |
 | `src/token-security.mjs`, `src/address-security.mjs` | Token and address security threat intelligence |
 | `src/wallet-token-scanner.mjs` | Wallet scan, canonical registry, impersonation check |
-| `src/smart-wallet.mjs` | Opt-in Base smart-wallet wrapper |
 | `server.mjs`, `api/index.mjs` | HTTP server and Vercel entry |
 | `paybox.mjs` | x402 challenge, Bazaar metadata, payment-proof verification |
 | `public/` | Landing page, dashboard, docs template |
@@ -202,7 +200,7 @@ curl -X POST http://localhost:8080/api/scan-wallet-tokens \
 npm test
 ```
 
-This runs `node --test test/*.test.mjs`. The suites need the installed dependencies; the smart-wallet and plugin suites fail if `@coinbase/wallet-sdk` is not installed. Provider-backed tests use mocked fetch implementations, so a passing run does not show that GoPlus, Blockscout or Base RPC behave as expected today. CI runs on every push and pull request. Check the latest CI run for the current result rather than relying on a number in this page.
+This runs `node --test test/*.test.mjs`. Provider-backed tests use mocked fetch implementations, so a passing run does not show that GoPlus, Blockscout or Base RPC behave as expected today. CI runs on every push and pull request. Check the latest CI run for the current result rather than relying on a number in this page.
 
 ---
 
@@ -224,5 +222,4 @@ This runs `node --test test/*.test.mjs`. The suites need the installed dependenc
 | HTTP 429 | Rate limit or concurrency cap | Slow down, or raise `MAX_REQUESTS_PER_WINDOW` |
 | HTTP 402 | `PAYGUARD_REQUIRE_X402=true` | Supply a payment header or disable the gate |
 | `Tailwind stylesheet is not built` at `/assets/css/tailwind.css` | CSS not built | Run `npm run build:css` |
-| `npm test` fails in smart-wallet or plugin suites | Dependencies not installed | Run `npm install` |
 | `require('./dist/index.cjs')` fails | Known CommonJS build issue | Use the ES module build (`dist/index.mjs`) |

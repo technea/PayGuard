@@ -42,12 +42,6 @@ flowchart TD
         D4["Base Mainnet Public RPC<br/>mainnet.base.org (Multicall)"]
     end
 
-    subgraph SmartWallet["Smart Wallet Integration"]
-        E1["createBaseSmartWalletClient()<br/>src/smart-wallet.mjs"]
-        E2["inspectCandidate() → inspectCalldata()"]
-        E3["requestTransaction()<br/>aborts on non-PASS"]
-        E4["Coinbase Base Smart Wallet<br/>eth_sendTransaction"]
-    end
 
     A1 -->|"stdin JSON-RPC"| B1
     A2 -->|"HTTP GET / POST"| Security
@@ -148,13 +142,6 @@ Interrogates multi-signal address security intelligence for Base Mainnet (Chain 
 
 ---
 
-### `src/smart-wallet.mjs` — Base Smart Wallet Pre-Signing Client
-
-Wraps `@coinbase/wallet-sdk@4.4.0` with PayGuard's pre-signing security perimeter:
-- Intercepts proposed transactions before `eth_sendTransaction` is called.
-- Decodes candidate calldata using `inspectCalldata()`.
-- Returns `{ aborted: true, verdict, riskLevel, reasons, checks, details }` and does not call the wallet if the verdict is not `PASS` (`BLOCK` or `REVIEW`).
-
 ---
 
 ### `server.mjs` — Operator Dashboard & HTTP REST Gateway
@@ -189,7 +176,6 @@ HTTP/1.1 microservice running with native Node.js ESM and zero external HTTP fra
 | Calldata inspector | Partially Supported | Three ERC-20 selectors |
 | Token and address security | Partially Supported | Multi-signal threat intelligence, Base 8453 only |
 | Wallet token scanner | Partially Supported | Full discovery depends on the public indexer |
-| Smart-wallet wrapper | Implemented (opt-in) | Blocks only inside the wrapper |
 | `paybox.mjs` x402 gate and Bazaar metadata | Partially Supported | Challenge format tested; live settlement not verified |
 | Threat-intelligence feeds, passive scanner | Planned for main | Exists on an unmerged branch |
 | AI Security Agent | Planned | See [AI Security Agent](ai-security-agent.md) |
