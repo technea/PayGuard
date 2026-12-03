@@ -169,7 +169,6 @@ Every discovered token with a non-zero balance is audited for honeypot mechanics
 PayGuard is an **advisory intelligence sentinel**. It delivers structured verdicts (`PASS`, `REVIEW`, `BLOCK`, `UNVERIFIED`) with human-readable guidance and machine-readable risk factors.
 
 - **In general dApps / wallets:** A `BLOCK` verdict informs the user or AI agent that a high-risk indicator was detected, but PayGuard cannot forcibly seize or block an external third-party wallet.
-- **In PayGuard's Base Smart Wallet SDK client (`src/smart-wallet.mjs`):** The client's `requestTransaction()` method enforces pre-signing inspection and automatically aborts if the calldata inspection verdict is not `PASS`.
 
 ---
 

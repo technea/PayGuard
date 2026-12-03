@@ -1,6 +1,7 @@
 try { process.loadEnvFile(); } catch { }
 
 import http from "node:http";
+import net from "node:net";
 import { readFileSync, existsSync } from "node:fs";
 import {
   analyzeUrlSecurity,
@@ -107,6 +108,12 @@ const MAX_BODY_BYTES = 64 * 1024;
 const MAX_CONCURRENT_REQUESTS = Number.parseInt(process.env.MAX_CONCURRENT_REQUESTS || "100", 10);
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const MAX_REQUESTS_PER_WINDOW = Number.parseInt(process.env.MAX_REQUESTS_PER_WINDOW || "120", 10);
+const TRUSTED_PROXY_IPS = new Set(
+  String(process.env.TRUSTED_PROXY_IPS || "")
+    .split(",")
+    .map(value => normalizeIp(value.trim()))
+    .filter(Boolean)
+);
 const rateLimitMap = new Map();
 let lastRateLimitCleanup = Date.now();
 
@@ -117,16 +124,31 @@ const toolVerdicts = new Map();
 let inFlight = 0;
 const startedAt = Date.now();
 
-function getClientIp(req) {
-  const forwarded = req.headers["x-forwarded-for"];
-  if (typeof forwarded === "string" && forwarded.trim()) {
-    return forwarded.split(",")[0].trim();
-  }
-  const realIp = req.headers["x-real-ip"];
-  if (typeof realIp === "string" && realIp.trim()) {
-    return realIp.trim();
-  }
-  return req.socket?.remoteAddress || "127.0.0.1";
+function normalizeIp(value) {
+  if (typeof value !== "string") return null;
+  const candidate = value.trim().toLowerCase();
+  if (!candidate || net.isIP(candidate) === 0) return null;
+  const mappedIpv4 = candidate.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/);
+  if (mappedIpv4 && net.isIP(mappedIpv4[1]) === 4) return mappedIpv4[1];
+  return candidate;
+}
+
+/**
+ * Resolve the rate-limit identity. Forwarded headers are accepted only from
+ * explicitly configured proxy peers, and X-Real-IP is the sole canonical
+ * client-IP header. X-Forwarded-For is intentionally ignored.
+ */
+function resolveClientIp(req, trustedProxyIps = TRUSTED_PROXY_IPS) {
+  const socketIp = normalizeIp(req?.socket?.remoteAddress) || "unknown";
+  const trustedPeers = trustedProxyIps instanceof Set
+    ? trustedProxyIps
+    : new Set(Array.from(trustedProxyIps || [], value => normalizeIp(value)).filter(Boolean));
+
+  if (!trustedPeers.has(socketIp)) return socketIp;
+
+  const canonicalClientIp = req?.headers?.["x-real-ip"];
+  if (typeof canonicalClientIp !== "string" || canonicalClientIp.includes(",")) return socketIp;
+  return normalizeIp(canonicalClientIp) || socketIp;
 }
 
 function checkRateLimit(ip) {
@@ -372,7 +394,7 @@ async function requestHandler(req, res) {
         statusCode = 429;
         return sendJson(res, statusCode, { error: "Server busy: maximum concurrency limit reached." });
       }
-      const clientIp = getClientIp(req);
+      const clientIp = resolveClientIp(req);
       if (!checkRateLimit(clientIp)) {
         statusCode = 429;
         return sendJson(res, statusCode, { error: "Rate limit exceeded. Try again later." });
@@ -669,7 +691,7 @@ async function requestHandler(req, res) {
       return sendJson(res, statusCode, { error: "Server busy: maximum concurrency limit reached." });
     }
 
-    const clientIp = getClientIp(req);
+    const clientIp = resolveClientIp(req);
     if (!checkRateLimit(clientIp)) {
       statusCode = 429;
       return sendJson(res, statusCode, { error: "Rate limit exceeded. Try again later." });
@@ -762,6 +784,6 @@ if (isDirectRun || process.env.PAYGUARD_START_LISTEN === "true") {
   process.on("SIGTERM", shutdown);
 }
 
-export { server, requestHandler, routes, checkRateLimit, sendJson, readJson, handleMcpHttpRequest };
+export { server, requestHandler, routes, checkRateLimit, resolveClientIp, sendJson, readJson, handleMcpHttpRequest };
 export default requestHandler;
 

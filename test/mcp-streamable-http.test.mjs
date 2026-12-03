@@ -366,6 +366,8 @@ test('MCP Streamable HTTP: tools/list returns all registered PayGuard tools', as
   assert.ok(toolNames.includes('payguard_check_address_security'));
   assert.ok(toolNames.includes('payguard_scan_wallet_tokens'));
   assert.ok(toolNames.includes('payguard_near_security_intelligence'));
+  assert.ok(!toolNames.some(name => /sendTransaction|sendRawTransaction|sign/i.test(name)),
+    'MCP tools/list must not expose transaction execution or signing tools');
 
   for (const t of data.result.tools) {
     assert.ok(t.name, 'Tool must have name');

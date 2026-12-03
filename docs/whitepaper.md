@@ -123,7 +123,6 @@ PayGuard is a Node.js (native ES modules) service and library with no web framew
 | REST API | `POST /api/*` endpoints plus health, capabilities and metrics | Implemented |
 | Dashboard and docs | Browser console, landing page, documentation viewer | Implemented |
 | x402 client hook | `createPayGuardX402Hook`, `registerPayGuardX402` | Implemented |
-| Smart-wallet wrapper | Opt-in client that aborts on non-`PASS` calldata verdicts | Implemented (opt-in) |
 | Paid-endpoint mode | Optional x402 payment gate on the API | Partially Supported (see 13) |
 
 ### Verdicts
@@ -236,7 +235,6 @@ PayGuard is Base-first because the risks above are concentrated where value and 
 | Canonical registry | WETH, native USDC, cbETH, VIRTUAL, DAI, USDbC, AERO addresses for impersonation checks | Implemented |
 | Official domain registry | Base and Coinbase domains for impersonation checks | Implemented |
 | Base RPC | `https://mainnet.base.org` for balance reads | Implemented |
-| Smart wallet | Wrapper around `@coinbase/wallet-sdk` 4.4.0 with pre-signing calldata inspection | Implemented (opt-in) |
 | x402 | Policy guard, client hook, discovery metadata at `/.well-known/x402-bazaar.json` | Implemented |
 | Base Sepolia (84532) | Provider checks return `UNVERIFIED / UNSUPPORTED_CHAIN` | Not supported for provider data |
 | Other chains | Not supported | Planned (Section 14) |
@@ -315,7 +313,7 @@ Schemas and examples are in [MCP Tools](mcp-tools.md). Because tools are read-on
 | Principle | What it means in practice |
 | :--- | :--- |
 | Non-custodial | No private keys, seed phrases or user funds. PayGuard never signs for users. |
-| Advisory | Verdicts do not block external wallets. They block only inside PayGuard-controlled paths (the opt-in smart-wallet wrapper and the x402 hook). |
+| Advisory | Verdicts are advisory and require user or agent review before external action. |
 | Minimal outbound surface | Fixed provider endpoints only. User-supplied URLs are never fetched by the current tools. |
 | Fail closed | Timeouts, rate limits and missing data return `UNVERIFIED`. |
 | Redaction | Credentials and sensitive query values are removed before any external lookup or report. |
@@ -341,7 +339,6 @@ Schemas and examples are in [MCP Tools](mcp-tools.md). Because tools are read-on
 | Wallet token scanner | Partially Supported | Full discovery depends on public indexer; fallback is partial |
 | MCP server (7 tools) | Implemented | stdio transport |
 | REST API and dashboard | Implemented | No authentication |
-| Smart-wallet wrapper | Implemented | Opt-in; blocks only inside the wrapper |
 | Paid-endpoint x402 mode | Partially Supported | Not verified against live settlement in this review |
 | Threat-intelligence feeds (OpenPhish, URLhaus) and passive scanner | Planned for main | Exists on an unmerged branch (PR 5); not part of main |
 | Permit, Permit2, EIP-712 inspection | Planned | |
