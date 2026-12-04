@@ -1508,6 +1508,7 @@
     </div>
 </div>
 
+<script src="/assets/js/url-sentinel-mapping.js"></script>
 <script>
     // Shifted Modules Registry
     const MODULES = [
@@ -1820,7 +1821,7 @@
 
             // Log event to autonomous feed
             appendLog(
-                evaluation.verdict === 'CRITICAL' ? 'CRIT' : (evaluation.verdict === 'WARNING' ? 'WARN' : 'PASS'),
+                evaluation.verdict === 'CRITICAL' ? 'CRIT' : (evaluation.verdict === 'SAFE' ? 'PASS' : 'WARN'),
                 `Audit [${evaluation.type}]: <code>${escapeHtml(query.slice(0, 36))}${query.length > 36 ? '...' : ''}</code> → <strong>${evaluation.verdict}</strong> (${evaluation.score}/100)`
             );
 
@@ -1888,25 +1889,9 @@
             };
         }
 
-        // If API returned a direct verdict, map it directly
+        // If API returned a direct verdict, map it via shared fail-safe URL Sentinel mapper
         if (apiResult && apiResult.verdict) {
-            const isCrit = apiResult.verdict === 'BLOCK' || apiResult.verdict === 'CRITICAL' || apiResult.verdict === 'MALICIOUS';
-            const isWarn = apiResult.verdict === 'REVIEW' || apiResult.verdict === 'WARNING' || apiResult.verdict === 'UNVERIFIED';
-            const score = isCrit ? 95 : (isWarn ? 55 : 5);
-            return {
-                target: query,
-                type: apiResult.threatType || activeMod.toUpperCase(),
-                verdict: isCrit ? 'CRITICAL' : (isWarn ? 'WARNING' : 'SAFE'),
-                score,
-                summary: apiResult.summary || apiResult.explanation || 'Evaluated through PayGuard API intelligence.',
-                ml: apiResult.ml && typeof apiResult.ml === 'object' ? apiResult.ml : null,
-                vectors: (apiResult.signals || apiResult.findings || []).map(s => ({
-                    tag: isCrit ? 'CRIT' : (isWarn ? 'WARN' : 'PASS'),
-                    text: typeof s === 'string' ? s : (s.name || s.detail || JSON.stringify(s))
-                })),
-                action: isCrit ? 'BLOCK TRANSACTION EXECUTION' : (isWarn ? 'REVIEW BEFORE PROCEEDING' : 'VERIFIED SAFE'),
-                explanation: apiResult.recommendation || 'Policy enforced by PayGuard multi-source telemetry.'
-            };
+            return globalThis.PayGuardUrlSentinel.mapDirectApiResult(apiResult, query, activeMod);
         }
 
         // 1. Phishing / Malicious URL Detection
@@ -2102,27 +2087,36 @@
         if (res.verdict === 'CRITICAL') {
             badge.classList.add('crit');
             badgeIcon.innerHTML = ICONS.block;
-            badgeText.textContent = 'CRITICAL THREAT INTERCEPTED';
+            badgeText.textContent = res.badgeText || 'CRITICAL THREAT INTERCEPTED';
             scoreLabel.textContent = `${res.score} / 100 [CRITICAL]`;
             scoreLabel.style.color = 'var(--accent-red)';
             scoreFill.style.backgroundColor = 'var(--accent-red)';
             advisoryAction.style.color = 'var(--accent-red)';
-        } else if (res.verdict === 'WARNING') {
+        } else if (res.verdict === 'WARNING' || res.verdict === 'ADVISORY' || res.verdict === 'UNVERIFIED') {
             badge.classList.add('warn');
             badgeIcon.innerHTML = ICONS.caution;
-            badgeText.textContent = 'ADVISORY WARNING';
-            scoreLabel.textContent = `${res.score} / 100 [MEDIUM]`;
+            badgeText.textContent = res.badgeText || (res.verdict === 'UNVERIFIED' ? 'UNVERIFIED — TREAT AS UNKNOWN RISK' : 'ADVISORY WARNING');
+            const labelTag = res.verdict === 'UNVERIFIED' ? 'UNVERIFIED' : (res.verdict === 'ADVISORY' ? 'ADVISORY' : 'MEDIUM');
+            scoreLabel.textContent = `${res.score} / 100 [${labelTag}]`;
             scoreLabel.style.color = 'var(--accent-amber)';
             scoreFill.style.backgroundColor = 'var(--accent-amber)';
             advisoryAction.style.color = 'var(--accent-amber)';
-        } else {
+        } else if (res.verdict === 'SAFE') {
             badge.classList.add('pass');
             badgeIcon.innerHTML = ICONS.pass;
-            badgeText.textContent = 'VERIFIED SECURE';
+            badgeText.textContent = res.badgeText || 'ADVISORY CHECKS PASSED';
             scoreLabel.textContent = `${res.score} / 100 [PASS]`;
             scoreLabel.style.color = 'var(--accent-green)';
             scoreFill.style.backgroundColor = 'var(--accent-green)';
             advisoryAction.style.color = 'var(--accent-green)';
+        } else {
+            badge.classList.add('warn');
+            badgeIcon.innerHTML = ICONS.caution;
+            badgeText.textContent = 'UNVERIFIED — TREAT AS UNKNOWN RISK';
+            scoreLabel.textContent = `${res.score} / 100 [UNVERIFIED]`;
+            scoreLabel.style.color = 'var(--accent-amber)';
+            scoreFill.style.backgroundColor = 'var(--accent-amber)';
+            advisoryAction.style.color = 'var(--accent-amber)';
         }
 
         scoreFill.style.width = `${res.score}%`;

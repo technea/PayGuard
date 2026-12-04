@@ -1,0 +1,25 @@
+{
+  "model_name": "LogisticRegression",
+  "feature_cols": [
+    "url_len",
+    "domain_len",
+    "dot_count",
+    "hyphen_count",
+    "at_count",
+    "digit_count",
+    "has_ip"
+  ],
+  "label_mapping": {
+    "benign": 0,
+    "malicious": 1
+  },
+  "sklearn_version": "1.6.1",
+  "test_metrics": {
+    "Model": "LogisticRegression",
+    "Accuracy": 0.9549,
+    "Precision": 0.923,
+    "Recall": 0.9439,
+    "F1": 0.9333,
+    "ROC_AUC": 0.9884
+  }
+}

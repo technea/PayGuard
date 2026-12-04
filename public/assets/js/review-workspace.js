@@ -150,12 +150,13 @@
     const verdict = String(result.verdict || "UNVERIFIED").toUpperCase();
     const domainVerdicts = {
       EXPECTED_DOMAIN_MATCH: "PASS",
-      NO_KNOWN_THREAT: "PASS",
+      NO_KNOWN_THREAT: "UNVERIFIED",
       CAUTION: "REVIEW",
       KNOWN_MALICIOUS: "BLOCK",
-      SUSPICIOUS: "BLOCK"
+      SUSPICIOUS: "REVIEW",
+      UNVERIFIED: "UNVERIFIED"
     };
-    const mappedVerdict = id === "domain" ? (domainVerdicts[verdict] || verdict) : verdict;
+    const mappedVerdict = id === "domain" ? (domainVerdicts[verdict] || "UNVERIFIED") : verdict;
     const allowed = ["PASS", "REVIEW", "BLOCK"];
     const normalized = allowed.includes(mappedVerdict) ? mappedVerdict : "UNVERIFIED";
     const row = root.querySelector('[aria-controls="pg-evidence-' + id + '"]');
