@@ -102,7 +102,7 @@ function decodeBool(data) {
 
 function decodeString(data) {
   const offset = Number(decodeWord(data, 0));
-  if (!Number.isSafeInteger(offset) || offset < 0 || offset % 32 !== 0) {
+  if (!Number.isSafeInteger(offset) || offset < 32 || offset % 32 !== 0) {
     throw new Error("Invalid ABI string offset.");
   }
   const body = data.slice(2);
@@ -206,13 +206,25 @@ export async function inspectBaseStockToken(input = {}, options = {}) {
     };
   }
 
-  if (String(BigInt(chainId)) !== STOCKSHIELD_CHAIN_ID) {
+  let normalizedChainId;
+  try { normalizedChainId = String(BigInt(chainId)); }
+  catch {
     return {
       status: "UNVERIFIED",
-      chainId: String(BigInt(chainId)),
+      chainId: null,
+      reasonCodes: ["INVALID_CHAIN_ID_RESPONSE"],
+      message: "Base RPC returned an invalid chain ID; no authenticity conclusion was made.",
+      evidence: [{ id: "chain_id", status: "UNAVAILABLE" }]
+    };
+  }
+
+  if (normalizedChainId !== STOCKSHIELD_CHAIN_ID) {
+    return {
+      status: "UNVERIFIED",
+      chainId: normalizedChainId,
       reasonCodes: ["UNSUPPORTED_CHAIN"],
       message: "StockShield authenticity checks are restricted to Base Mainnet (8453).",
-      evidence: [{ id: "chain_id", status: "FAIL", value: String(BigInt(chainId)), expected: STOCKSHIELD_CHAIN_ID }]
+      evidence: [{ id: "chain_id", status: "FAIL", value: normalizedChainId, expected: STOCKSHIELD_CHAIN_ID }]
     };
   }
   evidence.push({ id: "chain_id", status: "PASS", value: STOCKSHIELD_CHAIN_ID });
