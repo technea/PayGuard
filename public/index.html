@@ -1412,7 +1412,7 @@
                             <div><span style="color: var(--text-secondary);">STATUS</span><br><strong id="mlStatus">UNAVAILABLE</strong></div>
                             <div><span style="color: var(--text-secondary);">PREDICTION</span><br><strong id="mlPrediction">UNAVAILABLE</strong></div>
                             <div><span style="color: var(--text-secondary);">LABEL</span><br><strong id="mlLabel">UNAVAILABLE</strong></div>
-                            <div><span style="color: var(--text-secondary);">PROBABILITY</span><br><strong id="mlProbability">UNAVAILABLE</strong></div>
+                            <div><span id="mlScoreHeading" style="color: var(--text-secondary);">MODEL SCORE / PROBABILITY</span><br><strong id="mlProbability">UNAVAILABLE</strong></div>
                         </div>
                     </div>
 
@@ -2130,6 +2130,7 @@
         const mlPrediction = document.getElementById('mlPrediction');
         const mlLabel = document.getElementById('mlLabel');
         const mlProbability = document.getElementById('mlProbability');
+        const mlScoreHeading = document.getElementById('mlScoreHeading');
 
         card.style.display = 'block';
 
@@ -2170,15 +2171,22 @@
         advisoryExplanation.textContent = res.explanation;
 
         const ml = res.ml && typeof res.ml === 'object' ? res.ml : null;
-        const mlAvailable = ml && (ml.status === 'AVAILABLE' || ml.status === 'VERIFIED') &&
-            (ml.prediction === 0 || ml.prediction === 1) &&
-            typeof ml.label === 'string' && Number.isFinite(Number(ml.probability)) &&
+        const hasPrediction = ml && (ml.prediction === 0 || ml.prediction === 1) &&
+            typeof ml.label === 'string' && ml.label.length > 0;
+        const hasProbability = hasPrediction && Number.isFinite(Number(ml.probability)) &&
             Number(ml.probability) >= 0 && Number(ml.probability) <= 1;
-        mlStatus.textContent = mlAvailable ? 'VERIFIED PREDICTION' : 'UNVERIFIED / DEGRADED';
+        const hasDecisionScore = hasPrediction && Number.isFinite(Number(ml.decisionScore));
+        const mlAvailable = (ml?.status === 'AVAILABLE' || ml?.status === 'VERIFIED') && hasPrediction;
+        mlStatus.textContent = mlAvailable ? 'MODEL OUTPUT — EXPERIMENTAL' :
+            (ml?.status === 'NOT_CONFIGURED' ? 'NOT CONFIGURED' : 'UNAVAILABLE / DEGRADED');
         mlPrediction.textContent = mlAvailable ? String(ml.prediction) : 'UNAVAILABLE';
         mlLabel.textContent = mlAvailable ? ml.label : 'UNAVAILABLE';
-        mlProbability.textContent = mlAvailable ? `${(Number(ml.probability) * 100).toFixed(2)}%` : 'UNAVAILABLE';
-        mlStatus.style.color = mlAvailable ? 'var(--accent-green)' : 'var(--accent-amber)';
+        mlScoreHeading.textContent = hasProbability ? 'PROBABILITY' :
+            (hasDecisionScore ? 'DECISION MARGIN (NOT A PROBABILITY)' : 'PROBABILITY / SCORE');
+        mlProbability.textContent = hasProbability
+            ? `${(Number(ml.probability) * 100).toFixed(2)}%`
+            : (hasDecisionScore ? Number(ml.decisionScore).toFixed(5) : 'UNAVAILABLE');
+        mlStatus.style.color = mlAvailable ? 'var(--accent-cyan)' : 'var(--accent-amber)';
         mlPrediction.style.color = mlAvailable ? 'var(--text-primary)' : 'var(--text-secondary)';
         mlLabel.style.color = mlAvailable ? 'var(--text-primary)' : 'var(--text-secondary)';
         mlProbability.style.color = mlAvailable ? 'var(--text-primary)' : 'var(--text-secondary)';
