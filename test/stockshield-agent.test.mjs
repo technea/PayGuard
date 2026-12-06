@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { runStockShieldAgent } from "../src/stockshield/agent.mjs";
+import plugin from "../src/plugin.mjs";
 
 const TOKEN = "0xb20000000000000000000078ee7ce2fE4908108C";
 
@@ -86,4 +87,11 @@ test("fails closed when an existing PayGuard check throws", async () => {
   });
   assert.equal(result.status, "UNVERIFIED");
   assert.ok(result.reasonCodes.includes("PAYGUARD_ASSESSMENT_FAILED"));
+});
+
+test("registers StockShield security agent as a read-only MCP tool", () => {
+  const tool = plugin.tools.find(item => item.name === "payguard_stockshield_security_agent");
+  assert.ok(tool);
+  assert.equal(typeof tool.handler, "function");
+  assert.equal(tool.inputSchema.required[0], "contractAddress");
 });
