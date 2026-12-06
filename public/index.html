@@ -1912,7 +1912,7 @@
         if (apiResult && apiResult.verdict) {
             const rawVerdict = String(apiResult.verdict).toUpperCase();
             const isCrit = ['BLOCK', 'CRITICAL', 'MALICIOUS', 'KNOWN_MALICIOUS'].includes(rawVerdict);
-            const isWarn = ['REVIEW', 'WARNING', 'UNVERIFIED', 'SUSPICIOUS', 'CAUTION'].includes(rawVerdict);
+            const isWarn = ['REVIEW', 'WARNING', 'UNVERIFIED', 'SUSPICIOUS', 'CAUTION', 'NO_KNOWN_THREAT'].includes(rawVerdict);
             const checks = Array.isArray(apiResult.checks) ? apiResult.checks :
                 (Array.isArray(apiResult.findings) ? apiResult.findings : []);
             const severityWeight = { critical: 50, high: 35, medium: 20, low: 8, info: 0, informational: 0 };
@@ -2173,9 +2173,9 @@
         const ml = res.ml && typeof res.ml === 'object' ? res.ml : null;
         const hasPrediction = ml && (ml.prediction === 0 || ml.prediction === 1) &&
             typeof ml.label === 'string' && ml.label.length > 0;
-        const hasProbability = hasPrediction && Number.isFinite(Number(ml.probability)) &&
+        const hasProbability = hasPrediction && ml.probability !== null && ml.probability !== undefined && Number.isFinite(Number(ml.probability)) &&
             Number(ml.probability) >= 0 && Number(ml.probability) <= 1;
-        const hasDecisionScore = hasPrediction && Number.isFinite(Number(ml.decisionScore));
+        const hasDecisionScore = hasPrediction && ml.decisionScore !== null && ml.decisionScore !== undefined && Number.isFinite(Number(ml.decisionScore));
         const mlAvailable = (ml?.status === 'AVAILABLE' || ml?.status === 'VERIFIED') && hasPrediction;
         mlStatus.textContent = mlAvailable ? 'MODEL OUTPUT — EXPERIMENTAL' :
             (ml?.status === 'NOT_CONFIGURED' ? 'NOT CONFIGURED' : 'UNAVAILABLE / DEGRADED');
