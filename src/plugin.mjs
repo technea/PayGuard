@@ -20,7 +20,7 @@ import {
   getZeroExConfigStatus,
   sanitizeZeroExSwapInput
 } from "./zeroex-swap.mjs";
-import { runStockShieldAgent, STOCKSHIELD_AGENT_TOOL } from "./stockshield/agent.mjs";
+
 import {
   decodeZeroExTransaction,
   ZEROEX_ALLOWANCE_HOLDER_BASE,
@@ -1581,15 +1581,43 @@ export {
   ZEROEX_SELECTORS
 };
 
+const STOCKSHIELD_AGENT_TOOL = Object.freeze({
+  name: "payguard_stockshield_security_agent",
+  description: "Run StockShield's fixed read-only authenticity, oracle, liquidity, existing PayGuard token checks, and optional calldata inspection. AI may explain evidence but cannot change the verdict or execute transactions.",
+  inputSchema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["contractAddress"],
+    properties: {
+      contractAddress: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$" },
+      chainId: { type: "integer", const: 8453 },
+      transaction: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          to: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$" },
+          value: { type: "string", maxLength: 80 },
+          data: { type: "string", pattern: "^0x(?:[a-fA-F0-9]{2}){0,32000}$" }
+        }
+      }
+    }
+  }
+});
+
+async function payGuardRunStockShieldAgent(input) {
+  const agent = await import("./stockshield/agent.mjs");
+  return agent.runStockShieldAgent(input);
+}
+
 const payGuardStockShieldAgentTool = Object.freeze({
   id: STOCKSHIELD_AGENT_TOOL.name,
   name: STOCKSHIELD_AGENT_TOOL.name,
   title: "StockShield tokenized-stock security agent",
   description: STOCKSHIELD_AGENT_TOOL.description,
   inputSchema: STOCKSHIELD_AGENT_TOOL.inputSchema,
-  handler: runStockShieldAgent,
-  execute: runStockShieldAgent,
-  run: runStockShieldAgent
+  handler: payGuardRunStockShieldAgent,
+  execute: payGuardRunStockShieldAgent,
+  run: payGuardRunStockShieldAgent
 });
 
 export const tools = Object.freeze([
@@ -1634,7 +1662,7 @@ export const plugin = Object.freeze({
     if (name === "payguard_inspect_zeroex_price") return payGuardInspectZeroExPrice(input);
     if (name === "payguard_inspect_zeroex_quote") return payGuardInspectZeroExQuote(input);
     if (name === "payguard_decode_zeroex_tx") return payGuardDecodeZeroExTx(input);
-    if (name === STOCKSHIELD_AGENT_TOOL.name) return runStockShieldAgent(input);
+    if (name === STOCKSHIELD_AGENT_TOOL.name) return payGuardRunStockShieldAgent(input);
     throw new Error(`Unknown tool: ${String(name)}`);
   },
   execute(name, input) {
