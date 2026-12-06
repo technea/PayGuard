@@ -5,7 +5,7 @@ import { inspectBaseStockToken, STOCKSHIELD_B20_FACTORY } from "../src/stockshie
 const OFFICIAL_NVDA = "0xb20000000000000000000078ee7ce2fE4908108C";
 const UNKNOWN = "0x1111111111111111111111111111111111111111";
 
-function mockFetch({ chainId = "0x2105", fail = false, official = true } = {}) {
+function mockFetch({ chainId = "0x2105", fail = false, official = true, supply = 1 } = {}) {
   return async (_url, init) => {
     const request = JSON.parse(init.body);
     if (fail) throw new Error("simulated RPC outage");
@@ -27,7 +27,7 @@ function mockFetch({ chainId = "0x2105", fail = false, official = true } = {}) {
       const hex = Buffer.from(value).toString("hex");
       result = "0x" + (32n).toString(16).padStart(64, "0") + BigInt(value.length).toString(16).padStart(64, "0") + hex.padEnd(Math.ceil(hex.length / 64) * 64, "0");
     } else if (data === "0x313ce567") result = "0x" + "12".padStart(64, "0");
-    else if (data === "0x18160ddd") result = "0x" + "1".padStart(64, "0");
+    else if (data === "0x18160ddd") result = "0x" + BigInt(supply).toString(16).padStart(64, "0");
     else if (data === "0x8f770ad0") result = "0x" + "f".repeat(32).padStart(64, "0");
     else if (data === "0xe8a3d485") result = "0x" + (32n).toString(16).padStart(64, "0") + "0".repeat(64);
     else if (data === "0x1b3ed722") result = "0x" + "de0b6b3a7640000".padStart(64, "0");
@@ -81,4 +81,13 @@ test("does not treat an unknown token as an official stock", async () => {
   assert.equal(result.status, "SUSPICIOUS");
   assert.ok(result.reasonCodes.includes("OFFICIAL_TICKER_ADDRESS_MISMATCH"));
   assert.equal(result.officialStock, null);
+});
+
+test("does not mark an official but unissued zero-supply token as verified", async () => {
+  const result = await inspectBaseStockToken(
+    { contractAddress: OFFICIAL_NVDA },
+    { fetchImpl: mockFetch({ supply: 0 }) }
+  );
+  assert.equal(result.status, "UNVERIFIED");
+  assert.ok(result.reasonCodes.includes("TOKEN_NOT_ISSUED"));
 });
