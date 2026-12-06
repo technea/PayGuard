@@ -9,7 +9,7 @@ function word(value) {
   return BigInt(value).toString(16).padStart(64, "0");
 }
 
-function mockFetch({ liquidity = 80000, buy = true, sell = true, impact = 0.5, failKyber = false } = {}) {
+function mockFetch({ liquidity = 120000, buy = true, sell = true, impact = 0.5, failKyber = false } = {}) {
   return async (url, init) => {
     if (url === "https://mainnet.base.org/") {
       const request = JSON.parse(init.body);
