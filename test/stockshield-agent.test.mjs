@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { runStockShieldAgent } from "../src/stockshield/agent.mjs";
 import plugin from "../src/plugin.mjs";
+import { isAssessmentIncomplete } from "../src/stockshield/assessment-state.mjs";
 
 const TOKEN = "0xb20000000000000000000078ee7ce2fE4908108C";
 
@@ -94,4 +95,17 @@ test("registers StockShield security agent as a read-only MCP tool", () => {
   assert.ok(tool);
   assert.equal(typeof tool.handler, "function");
   assert.equal(tool.inputSchema.required[0], "contractAddress");
+});
+
+test("treats a degraded PayGuard report as incomplete even when its overall status is VERIFIED", () => {
+  assert.equal(isAssessmentIncomplete({ overallStatus: "VERIFIED", degraded: true, unresolved: [] }), true);
+});
+
+test("accepts a complete PayGuard report with no unresolved evidence", () => {
+  assert.equal(isAssessmentIncomplete({
+    overallStatus: "VERIFIED",
+    degraded: false,
+    unresolved: [],
+    metrics: { unresolvedRequiredCount: 0 }
+  }), false);
 });
