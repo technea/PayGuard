@@ -16,6 +16,10 @@ const srcCoreDir = new URL('../src/core/', import.meta.url);
 const destCoreDir = new URL('../dist/core/', import.meta.url);
 const srcMcpDir = new URL('../src/mcp/', import.meta.url);
 const destMcpDir = new URL('../dist/mcp/', import.meta.url);
+const srcAgentDir = new URL('../src/agent/', import.meta.url);
+const destAgentDir = new URL('../dist/agent/', import.meta.url);
+const srcStockShieldDir = new URL('../src/stockshield/', import.meta.url);
+const destStockShieldDir = new URL('../dist/stockshield/', import.meta.url);
 const destPluginMjs = new URL('../dist/plugin.mjs', import.meta.url);
 const destIndexMjs = new URL('../dist/index.mjs', import.meta.url);
 const destIndexJs = new URL('../dist/index.js', import.meta.url);
@@ -77,6 +81,8 @@ await writeFile(destZeroExSwapMjs, zeroExSwapContent, 'utf8');
 await cp(srcNearDir, destNearDir, { recursive: true });
 await cp(srcCoreDir, destCoreDir, { recursive: true });
 await cp(srcMcpDir, destMcpDir, { recursive: true });
+await cp(srcAgentDir, destAgentDir, { recursive: true });
+await cp(srcStockShieldDir, destStockShieldDir, { recursive: true });
 
 // 3. Generate CommonJS bundles (index.cjs, plugin.cjs, calldata-inspector.cjs, token-security.cjs, address-security.cjs, near-security.cjs)
 function toCommonJS(esmCode) {
@@ -89,6 +95,7 @@ function toCommonJS(esmCode) {
     .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/near-security\.mjs['"];?/gm, "const { analyzeNearSecurity, NEAR_AGENT_TOOL_NAME, NEAR_AGENT_TOOL_DESCRIPTION, NEAR_AGENT_INPUT_SCHEMA, payGuardNearSecurityTool } = require('./near-security.cjs');")
     .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/zeroex-swap\.mjs['"];?/gm, "const { inspectZeroExPrice, inspectZeroExQuote, getZeroExConfigStatus, sanitizeZeroExSwapInput } = require('./zeroex-swap.cjs');")
     .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/zeroex-decoder\.mjs['"];?/gm, "const { decodeZeroExTransaction, ZEROEX_ALLOWANCE_HOLDER_BASE, ZEROEX_SELECTORS } = require('./zeroex-decoder.cjs');")
+    .replace(/^import\s*\{\s*runStockShieldAgent,\s*STOCKSHIELD_AGENT_TOOL\s*\}\s*from\s*['"]\.\/stockshield\/agent\.mjs['"];?/gm, "const { runStockShieldAgent, STOCKSHIELD_AGENT_TOOL } = require('./stockshield/agent.cjs');")
     .replace(/^export\s*\{[\s\S]*?\};?/gm, '')
     .replace(/^export\s+async\s+function\s+([a-zA-Z0-9_$]+)/gm, 'async function $1')
     .replace(/^export\s+function\s+([a-zA-Z0-9_$]+)/gm, 'function $1')
