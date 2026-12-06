@@ -163,3 +163,19 @@ console.log(calldataResult.verdict); // "PASS"
 ## License & Community
 
 PayGuard is open-source under the MIT License. Built for the Base ecosystem and autonomous AI agent communities.
+
+
+## Optional VM-hosted URL ML inference
+
+The URL Sentinel Node.js API can call the separately operated Python ML service on the PayGuard VM. The Python model, virtual environment, and model artifacts remain on that VM; they are not bundled into this repository or the Vercel deployment.
+
+Configure these **server-side Vercel environment variables**:
+
+- `PAYGUARD_ML_API_URL`: the full public HTTPS URL of the VM's `/predict` endpoint.
+- `PAYGUARD_ML_API_TOKEN`: a long random bearer token.
+
+The VM's HTTPS reverse proxy or API gateway must validate the bearer token before forwarding requests to the Python service. Do not expose the unauthenticated Uvicorn port directly to the public internet. Keep the Python service bound to loopback behind that gateway.
+
+When the endpoint or token is absent, or the VM service is unavailable, URL analysis continues using the Node.js checks and returns an explicit ML `NOT_CONFIGURED` or `DEGRADED` status. ML failure does not turn a URL into a safe result.
+
+LinearSVC `decision_score` values are uncalibrated margins, not probabilities. The UI displays them as decision margins and does not convert them to percentages.

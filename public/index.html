@@ -1412,7 +1412,7 @@
                             <div><span style="color: var(--text-secondary);">STATUS</span><br><strong id="mlStatus">UNAVAILABLE</strong></div>
                             <div><span style="color: var(--text-secondary);">PREDICTION</span><br><strong id="mlPrediction">UNAVAILABLE</strong></div>
                             <div><span style="color: var(--text-secondary);">LABEL</span><br><strong id="mlLabel">UNAVAILABLE</strong></div>
-                            <div><span style="color: var(--text-secondary);">PROBABILITY</span><br><strong id="mlProbability">UNAVAILABLE</strong></div>
+                            <div><span id="mlScoreHeading" style="color: var(--text-secondary);">MODEL SCORE / PROBABILITY</span><br><strong id="mlProbability">UNAVAILABLE</strong></div>
                         </div>
                     </div>
 
@@ -1756,7 +1756,9 @@
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({ url: query })
                         });
-                        if (res.ok) apiResult = await res.json();
+                        const payload = await res.json().catch(() => ({}));
+                        if (!res.ok) throw new Error(payload.error || `URL analysis failed (HTTP ${res.status}).`);
+                        apiResult = payload;
                     } else if (activeMod === 'auto' && /^0x[0-9a-fA-F]{64}$/.test(query)) {
                         const res = await fetch('/api/assess', {
                             method: 'POST',
@@ -1810,12 +1812,29 @@
                         if (res.ok) apiResult = await res.json();
                     }
                 } catch (e) {
-                    console.warn('[PayGuard] Live API error, running local deterministic security engine.', e);
+                    console.error('[PayGuard] Live API request failed.', e);
+                    if (activeMod === 'url' || (activeMod === 'auto' && query.startsWith('http'))) {
+                        apiResult = {
+                            verdict: 'UNVERIFIED',
+                            riskLevel: 'UNKNOWN',
+                            summary: 'Live URL analysis is unavailable. No local fallback verdict was substituted.',
+                            checks: [],
+                            recommendation: 'Retry when the PayGuard API is available. Do not treat this result as safe.'
+                        };
+                    }
                 }
             }
 
-            // Evaluate through deterministic fallback engine (enhanced with API data if present)
-            const evaluation = evaluateTarget(query, activeMod, apiResult);
+            // URL scans must use the live API response; never replace an API outage
+            // with a fabricated local domain verdict.
+            const isUrlScan = activeMod === 'url' || (activeMod === 'auto' && query.startsWith('http'));
+            const evaluation = isUrlScan && !apiResult
+                ? { target: query, type: 'URL SENTINEL', verdict: 'WARNING', score: null,
+                    summary: 'Live URL analysis did not return a result.',
+                    vectors: [{ tag: 'WARN', text: 'No verified backend response was received.' }],
+                    action: 'DO NOT ASSUME THIS URL IS SAFE',
+                    explanation: 'The scan is incomplete because the API response is unavailable.' }
+                : evaluateTarget(query, activeMod, apiResult);
             renderScanResult(evaluation);
 
             // Log event to autonomous feed
@@ -1888,24 +1907,47 @@
             };
         }
 
-        // If API returned a direct verdict, map it directly
+        // Preserve the URL analyzer's actual verdict and derive a transparent
+        // evidence score from its findings. An UNVERIFIED verdict is not a fixed 55.
         if (apiResult && apiResult.verdict) {
-            const isCrit = apiResult.verdict === 'BLOCK' || apiResult.verdict === 'CRITICAL' || apiResult.verdict === 'MALICIOUS';
-            const isWarn = apiResult.verdict === 'REVIEW' || apiResult.verdict === 'WARNING' || apiResult.verdict === 'UNVERIFIED';
-            const score = isCrit ? 95 : (isWarn ? 55 : 5);
+            const rawVerdict = String(apiResult.verdict).toUpperCase();
+            const isCrit = ['BLOCK', 'CRITICAL', 'MALICIOUS', 'KNOWN_MALICIOUS'].includes(rawVerdict);
+            const isWarn = ['REVIEW', 'WARNING', 'UNVERIFIED', 'SUSPICIOUS', 'CAUTION', 'NO_KNOWN_THREAT'].includes(rawVerdict);
+            const checks = Array.isArray(apiResult.checks) ? apiResult.checks :
+                (Array.isArray(apiResult.findings) ? apiResult.findings : []);
+            const severityWeight = { critical: 50, high: 35, medium: 20, low: 8, info: 0, informational: 0 };
+            const evidenceScore = checks.reduce((total, item) => {
+                const severity = String(item?.severity || '').toLowerCase();
+                const failed = item?.status === 'fail' || item?.status === 'match';
+                return total + (severityWeight[severity] || 0) * (failed ? 1 : 0.5);
+            }, 0);
+            const score = checks.length ? Math.min(100, Math.round(evidenceScore)) : null;
+            const vectors = checks.map(item => {
+                const severity = String(item?.severity || 'info').toLowerCase();
+                const failed = item?.status === 'fail' || item?.status === 'match';
+                const tag = ['critical', 'high'].includes(severity) && failed ? 'CRIT' :
+                    (severity === 'info' || severity === 'informational' || item?.status === 'pass' ? 'PASS' : 'WARN');
+                return { tag, text: String(item?.detail || item?.message || item?.id || 'Security check returned no description.') };
+            });
+            if (!vectors.length) {
+                vectors.push({ tag: 'WARN', text: 'No detailed evidence checks were returned by the API.' });
+            }
             return {
                 target: query,
-                type: apiResult.threatType || activeMod.toUpperCase(),
+                type: apiResult.threatType || 'URL SENTINEL',
                 verdict: isCrit ? 'CRITICAL' : (isWarn ? 'WARNING' : 'SAFE'),
                 score,
-                summary: apiResult.summary || apiResult.explanation || 'Evaluated through PayGuard API intelligence.',
+                scoreLabel: score === null ? 'NOT SCORED' : 'EVIDENCE SCORE',
+                summary: apiResult.summary || apiResult.explanation || 'Evaluated through PayGuard URL intelligence.',
                 ml: apiResult.ml && typeof apiResult.ml === 'object' ? apiResult.ml : null,
-                vectors: (apiResult.signals || apiResult.findings || []).map(s => ({
-                    tag: isCrit ? 'CRIT' : (isWarn ? 'WARN' : 'PASS'),
-                    text: typeof s === 'string' ? s : (s.name || s.detail || JSON.stringify(s))
-                })),
-                action: isCrit ? 'BLOCK TRANSACTION EXECUTION' : (isWarn ? 'REVIEW BEFORE PROCEEDING' : 'VERIFIED SAFE'),
-                explanation: apiResult.recommendation || 'Policy enforced by PayGuard multi-source telemetry.'
+                vectors,
+                action: apiResult.recommendation || (isCrit ? 'DO NOT PROCEED' : (isWarn ? 'REVIEW BEFORE PROCEEDING' : 'VERIFY BEFORE TRUSTING')),
+                explanation: 'Verdict: ' + rawVerdict + ' | Risk level: ' + String(apiResult.riskLevel || 'UNKNOWN') +
+                    ' | Google Web Risk: ' + String(apiResult.reputation?.status || 'NOT_CHECKED') +
+                    ' | Phishunt: ' + String(apiResult.threatIntel?.status || 'NOT_RETURNED') +
+                    (apiResult.threatIntel?.status === 'MATCH'
+                        ? ' (' + String(apiResult.threatIntel.riskLevel || 'UNKNOWN') + ')'
+                        : '')
             };
         }
 
@@ -2092,6 +2134,7 @@
         const mlPrediction = document.getElementById('mlPrediction');
         const mlLabel = document.getElementById('mlLabel');
         const mlProbability = document.getElementById('mlProbability');
+        const mlScoreHeading = document.getElementById('mlScoreHeading');
 
         card.style.display = 'block';
 
@@ -2102,8 +2145,7 @@
         if (res.verdict === 'CRITICAL') {
             badge.classList.add('crit');
             badgeIcon.innerHTML = ICONS.block;
-            badgeText.textContent = 'CRITICAL THREAT INTERCEPTED';
-            scoreLabel.textContent = `${res.score} / 100 [CRITICAL]`;
+            badgeText.textContent = 'CRITICAL THREAT DETECTED';
             scoreLabel.style.color = 'var(--accent-red)';
             scoreFill.style.backgroundColor = 'var(--accent-red)';
             advisoryAction.style.color = 'var(--accent-red)';
@@ -2111,35 +2153,44 @@
             badge.classList.add('warn');
             badgeIcon.innerHTML = ICONS.caution;
             badgeText.textContent = 'ADVISORY WARNING';
-            scoreLabel.textContent = `${res.score} / 100 [MEDIUM]`;
             scoreLabel.style.color = 'var(--accent-amber)';
             scoreFill.style.backgroundColor = 'var(--accent-amber)';
             advisoryAction.style.color = 'var(--accent-amber)';
         } else {
             badge.classList.add('pass');
             badgeIcon.innerHTML = ICONS.pass;
-            badgeText.textContent = 'VERIFIED SECURE';
-            scoreLabel.textContent = `${res.score} / 100 [PASS]`;
+            badgeText.textContent = 'NO STRONG WARNING SIGNAL';
             scoreLabel.style.color = 'var(--accent-green)';
             scoreFill.style.backgroundColor = 'var(--accent-green)';
             advisoryAction.style.color = 'var(--accent-green)';
         }
 
-        scoreFill.style.width = `${res.score}%`;
+        const hasScore = Number.isFinite(res.score);
+        scoreLabel.textContent = hasScore
+            ? `${res.score} / 100 [${res.scoreLabel || "SIGNAL SCORE"}]`
+            : 'NOT SCORED — INSUFFICIENT EVIDENCE';
+        scoreFill.style.width = hasScore ? `${res.score}%` : '0%';
         diagnosis.textContent = res.summary;
         advisoryAction.textContent = res.action;
         advisoryExplanation.textContent = res.explanation;
 
         const ml = res.ml && typeof res.ml === 'object' ? res.ml : null;
-        const mlAvailable = ml && (ml.status === 'AVAILABLE' || ml.status === 'VERIFIED') &&
-            (ml.prediction === 0 || ml.prediction === 1) &&
-            typeof ml.label === 'string' && Number.isFinite(Number(ml.probability)) &&
+        const hasPrediction = ml && (ml.prediction === 0 || ml.prediction === 1) &&
+            typeof ml.label === 'string' && ml.label.length > 0;
+        const hasProbability = hasPrediction && ml.probability !== null && ml.probability !== undefined && Number.isFinite(Number(ml.probability)) &&
             Number(ml.probability) >= 0 && Number(ml.probability) <= 1;
-        mlStatus.textContent = mlAvailable ? 'VERIFIED PREDICTION' : 'UNVERIFIED / DEGRADED';
+        const hasDecisionScore = hasPrediction && ml.decisionScore !== null && ml.decisionScore !== undefined && Number.isFinite(Number(ml.decisionScore));
+        const mlAvailable = (ml?.status === 'AVAILABLE' || ml?.status === 'VERIFIED') && hasPrediction;
+        mlStatus.textContent = mlAvailable ? 'MODEL OUTPUT — EXPERIMENTAL' :
+            (ml?.status === 'NOT_CONFIGURED' ? 'NOT CONFIGURED' : 'UNAVAILABLE / DEGRADED');
         mlPrediction.textContent = mlAvailable ? String(ml.prediction) : 'UNAVAILABLE';
         mlLabel.textContent = mlAvailable ? ml.label : 'UNAVAILABLE';
-        mlProbability.textContent = mlAvailable ? `${(Number(ml.probability) * 100).toFixed(2)}%` : 'UNAVAILABLE';
-        mlStatus.style.color = mlAvailable ? 'var(--accent-green)' : 'var(--accent-amber)';
+        mlScoreHeading.textContent = hasProbability ? 'PROBABILITY' :
+            (hasDecisionScore ? 'DECISION MARGIN (NOT A PROBABILITY)' : 'PROBABILITY / SCORE');
+        mlProbability.textContent = hasProbability
+            ? `${(Number(ml.probability) * 100).toFixed(2)}%`
+            : (hasDecisionScore ? Number(ml.decisionScore).toFixed(5) : 'UNAVAILABLE');
+        mlStatus.style.color = mlAvailable ? 'var(--accent-cyan)' : 'var(--accent-amber)';
         mlPrediction.style.color = mlAvailable ? 'var(--text-primary)' : 'var(--text-secondary)';
         mlLabel.style.color = mlAvailable ? 'var(--text-primary)' : 'var(--text-secondary)';
         mlProbability.style.color = mlAvailable ? 'var(--text-primary)' : 'var(--text-secondary)';
