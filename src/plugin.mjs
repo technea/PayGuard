@@ -20,6 +20,7 @@ import {
   getZeroExConfigStatus,
   sanitizeZeroExSwapInput
 } from "./zeroex-swap.mjs";
+import { runStockShieldAgent, STOCKSHIELD_AGENT_TOOL } from "./stockshield/agent.mjs";
 import {
   decodeZeroExTransaction,
   ZEROEX_ALLOWANCE_HOLDER_BASE,
@@ -1580,6 +1581,17 @@ export {
   ZEROEX_SELECTORS
 };
 
+const payGuardStockShieldAgentTool = Object.freeze({
+  id: STOCKSHIELD_AGENT_TOOL.name,
+  name: STOCKSHIELD_AGENT_TOOL.name,
+  title: "StockShield tokenized-stock security agent",
+  description: STOCKSHIELD_AGENT_TOOL.description,
+  inputSchema: STOCKSHIELD_AGENT_TOOL.inputSchema,
+  handler: runStockShieldAgent,
+  execute: runStockShieldAgent,
+  run: runStockShieldAgent
+});
+
 export const tools = Object.freeze([
   payGuardTool,
   payGuardUrlSentinelTool,
@@ -1595,7 +1607,8 @@ export const tools = Object.freeze([
   payGuardVerifyWalletScanTool,
   payGuardInspectZeroExPriceTool,
   payGuardInspectZeroExQuoteTool,
-  payGuardDecodeZeroExTxTool
+  payGuardDecodeZeroExTxTool,
+  payGuardStockShieldAgentTool
 ]);
 
 export const plugin = Object.freeze({
@@ -1604,7 +1617,7 @@ export const plugin = Object.freeze({
   version: "0.1.0",
   category: "merchant-tools",
   protocol: "mcp",
-  description: "URL phishing and impersonation analysis, privacy-conscious threat-report drafts, NEAR Protocol intelligence, and read-only x402 payment-intent policy checks. Never opens URLs or executes payments.",
+  description: "URL phishing and impersonation analysis, token/address security, read-only StockShield tokenized-stock checks, privacy-conscious threat reports, and x402 payment-intent policy checks. Never signs or executes transactions.",
   tools,
   invokeTool(name, input) {
     if (name === TOOL_NAME) return evaluatePaymentIntent(input);
@@ -1621,6 +1634,7 @@ export const plugin = Object.freeze({
     if (name === "payguard_inspect_zeroex_price") return payGuardInspectZeroExPrice(input);
     if (name === "payguard_inspect_zeroex_quote") return payGuardInspectZeroExQuote(input);
     if (name === "payguard_decode_zeroex_tx") return payGuardDecodeZeroExTx(input);
+    if (name === STOCKSHIELD_AGENT_TOOL.name) return runStockShieldAgent(input);
     throw new Error(`Unknown tool: ${String(name)}`);
   },
   execute(name, input) {
