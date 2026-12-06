@@ -1943,7 +1943,11 @@
                 vectors,
                 action: apiResult.recommendation || (isCrit ? 'DO NOT PROCEED' : (isWarn ? 'REVIEW BEFORE PROCEEDING' : 'VERIFY BEFORE TRUSTING')),
                 explanation: 'Verdict: ' + rawVerdict + ' | Risk level: ' + String(apiResult.riskLevel || 'UNKNOWN') +
-                    ' | Reputation: ' + String(apiResult.reputation?.status || 'NOT_CHECKED')
+                    ' | Google Web Risk: ' + String(apiResult.reputation?.status || 'NOT_CHECKED') +
+                    ' | Phishunt: ' + String(apiResult.threatIntel?.status || 'NOT_RETURNED') +
+                    (apiResult.threatIntel?.status === 'MATCH'
+                        ? ' (' + String(apiResult.threatIntel.riskLevel || 'UNKNOWN') + ')'
+                        : '')
             };
         }
 
