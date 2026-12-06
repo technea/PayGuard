@@ -339,7 +339,7 @@ test('Bundled distribution artifacts export valid PayBox plugin contract and too
     assert.equal(mod.default.id, 'payguard');
     assert.equal(mod.default.name, 'PayGuard');
     assert.equal(mod.default.protocol, 'mcp');
-    assert.equal(mod.default.tools.length, 15);
+    assert.equal(mod.default.tools.length, 16);
     for (const tool of mod.default.tools) {
       assert.ok(tool.name);
       assert.ok(tool.description);
@@ -406,7 +406,7 @@ test('MCP stdio tool discovery discovers tools without running them', async () =
   const toolsMsg = responses.find(r => r.id === 2);
 
   assert.equal(initMsg?.result?.serverInfo?.name, 'PayGuard');
-  assert.equal(toolsMsg?.result?.tools?.length, 15);
+  assert.equal(toolsMsg?.result?.tools?.length, 16);
   const names = toolsMsg.result.tools.map(t => t.name);
   assert.ok(names.includes('payguard_check_payment_intent'));
   assert.ok(names.includes('payguard_analyze_url'));
