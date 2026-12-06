@@ -10,7 +10,7 @@ function word(value) {
   return BigInt(value).toString(16).padStart(64, "0");
 }
 
-function mockFetch({ price = 120, dexPrice = 120, liquidity = 50000, updatedAt = NOW - 60, chainId = "0x2105", failCoinbase = false, failDex = false } = {}) {
+function mockFetch({ price = 120, dexPrice = 120, liquidity = 50000, updatedAt = NOW - 60, chainId = "0x2105", failCoinbase = false, failDex = false, paused = false, registryMultiplier = 1000000000000000000n, tokenMultiplier = 1000000000000000000n } = {}) {
   return async (url, init) => {
     if (url === "https://api.coinbase.com/v1/tokenized-stocks/nav-feeds") {
       if (failCoinbase) return { ok: false, status: 503, json: async () => ({}) };
@@ -29,6 +29,8 @@ function mockFetch({ price = 120, dexPrice = 120, liquidity = 50000, updatedAt =
     const request = JSON.parse(init.body);
     if (request.method === "eth_chainId") return { ok: true, json: async () => ({ result: chainId }) };
     const data = request.params[0].data;
+    if (data.startsWith("0xd4197e82")) return { ok: true, json: async () => ({ result: "0x" + word(registryMultiplier) + word(paused ? 1 : 0) }) };
+    if (data === "0x1b3ed722") return { ok: true, json: async () => ({ result: "0x" + word(tokenMultiplier) }) };
     if (data === "0xfeaf968c") {
       const answer = BigInt(Math.round(price * 1e8));
       const encoded = "0x" + [100n, answer, BigInt(updatedAt), BigInt(updatedAt), 100n].map(word).join("");
@@ -74,4 +76,17 @@ test("fails closed on unsupported chain", async () => {
   const result = await inspectStockOracleRisk({ contractAddress: TOKEN }, { fetchImpl: mockFetch({ chainId: "0x1" }), nowMs: NOW * 1000 });
   assert.equal(result.status, "UNVERIFIED");
   assert.ok(result.reasonCodes.includes("UNSUPPORTED_CHAIN"));
+});
+
+test("does not compare prices while the Coinbase OracleRegistry pause flag is active", async () => {
+  const result = await inspectStockOracleRisk({ contractAddress: TOKEN }, { fetchImpl: mockFetch({ paused: true }), nowMs: NOW * 1000 });
+  assert.equal(result.status, "UNVERIFIED");
+  assert.ok(result.reasonCodes.includes("ORACLE_PAUSED_CORPORATE_ACTION"));
+  assert.equal(result.oracle, null);
+});
+
+test("detects a mismatch between B20 multiplier and Coinbase OracleRegistry", async () => {
+  const result = await inspectStockOracleRisk({ contractAddress: TOKEN }, { fetchImpl: mockFetch({ registryMultiplier: 2000000000000000000n, tokenMultiplier: 1000000000000000000n }), nowMs: NOW * 1000 });
+  assert.equal(result.status, "PRICE_ORACLE_RISK");
+  assert.ok(result.reasonCodes.includes("MULTIPLIER_MISMATCH"));
 });
