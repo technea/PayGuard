@@ -109,3 +109,12 @@ test("accepts a complete PayGuard report with no unresolved evidence", () => {
     metrics: { unresolvedRequiredCount: 0 }
   }), false);
 });
+
+test("rejects malformed transaction values before running any check", async () => {
+  const result = await runStockShieldAgent({ contractAddress: TOKEN, transaction: { value: "1e18" } }, {
+    inspectors: inspectors(),
+    assessmentOptions: { invokeTool: assessment() }
+  });
+  assert.equal(result.status, "UNVERIFIED");
+  assert.ok(result.reasonCodes.includes("INVALID_TRANSACTION_VALUE"));
+});
