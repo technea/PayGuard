@@ -78,3 +78,12 @@ test("unverified evidence prevents a clean conclusion", async () => {
   });
   assert.equal(result.status, "UNVERIFIED");
 });
+
+test("fails closed when an existing PayGuard check throws", async () => {
+  const result = await runStockShieldAgent({ contractAddress: TOKEN }, {
+    inspectors: inspectors(),
+    assessmentOptions: { invokeTool: async () => { throw new Error("simulated tool failure"); } }
+  });
+  assert.equal(result.status, "UNVERIFIED");
+  assert.ok(result.reasonCodes.includes("PAYGUARD_ASSESSMENT_FAILED"));
+});
