@@ -304,6 +304,17 @@ async function requestUrlMlPrediction(url) {
     };
   }
 
+  if (typeof url !== "string" || url.length < 8 || url.length > 2048) {
+    return {
+      status: "DEGRADED",
+      prediction: null,
+      label: null,
+      probability: null,
+      decisionScore: null,
+      reason: "A valid URL is required for ML inference."
+    };
+  }
+
   let target;
   try {
     target = new URL(endpoint);
