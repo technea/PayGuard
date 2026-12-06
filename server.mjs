@@ -290,6 +290,116 @@ async function readJson(req) {
     throw error;
   }
 }
+const PHISHUNT_SOURCE_FLAGS = new Set([
+  "malicious_google",
+  "malicious_openphish",
+  "malicious_phishtank",
+  "malicious_tweetfeed",
+  "malicious_urlscan"
+]);
+
+function normalizePhishuntThreatIntel(payload) {
+  const raw = payload?.threat_intel;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+
+  const allowedStatuses = new Set(["MATCH", "NO_MATCH", "UNAVAILABLE"]);
+  const allowedRiskLevels = new Set(["CRITICAL", "HIGH", "MEDIUM", "LOW", "NONE", "UNKNOWN"]);
+  const allowedVerdicts = new Set(["critical", "high", "medium", "low", "noise", "unknown"]);
+  const allowedScopes = new Set(["DOMAIN", "URL"]);
+
+  const sourceFlags = Array.isArray(raw.source_flags)
+    ? raw.source_flags.filter(value => typeof value === "string" && PHISHUNT_SOURCE_FLAGS.has(value)).slice(0, 5)
+    : [];
+  const topSignals = Array.isArray(raw.top_signals)
+    ? raw.top_signals.slice(0, 5).map(signal => {
+        if (!signal || typeof signal !== "object") return null;
+        const label = typeof signal.label === "string" ? signal.label.slice(0, 100) : null;
+        const name = typeof signal.signal === "string" ? signal.signal.slice(0, 80) : null;
+        const points = Number(signal.points);
+        return label || name
+          ? { signal: name, label, points: Number.isFinite(points) && points >= 0 && points <= 100 ? points : null }
+          : null;
+      }).filter(Boolean)
+    : [];
+  const score = Number(raw.score);
+
+  return {
+    provider: "Phishunt",
+    status: allowedStatuses.has(raw.status) ? raw.status : "UNAVAILABLE",
+    feedState: ["FRESH", "STALE", "UNAVAILABLE"].includes(raw.feed_state) ? raw.feed_state : "UNAVAILABLE",
+    matched: raw.matched === true,
+    matchScope: allowedScopes.has(raw.match_scope) ? raw.match_scope : null,
+    domain: typeof raw.domain === "string" ? raw.domain.slice(0, 253) : null,
+    verdict: allowedVerdicts.has(raw.verdict) ? raw.verdict : "unknown",
+    riskLevel: allowedRiskLevels.has(raw.risk_level) ? raw.risk_level : "UNKNOWN",
+    score: Number.isFinite(score) && score >= 0 && score <= 100 ? score : null,
+    sourceFlags,
+    topSignals
+  };
+}
+
+function applyPhishuntEvidence(analysis, threatIntel) {
+  const result = { ...analysis, threatIntel: threatIntel || null };
+  if (!threatIntel || threatIntel.status !== "MATCH" || threatIntel.matched !== true) return result;
+
+  const severityByRisk = {
+    CRITICAL: "critical",
+    HIGH: "high",
+    MEDIUM: "medium",
+    LOW: "low"
+  };
+  const severity = severityByRisk[threatIntel.riskLevel];
+  if (!severity) return result;
+
+  const sourceText = threatIntel.sourceFlags.length
+    ? threatIntel.sourceFlags.join(", ")
+    : "no corroborating source flag recorded";
+  const signalText = threatIntel.topSignals.length
+    ? threatIntel.topSignals.map(signal => signal.label || signal.signal).filter(Boolean).join(", ")
+    : "no additional signals supplied";
+  const scope = threatIntel.matchScope === "DOMAIN" ? "domain" : "URL";
+  const target = threatIntel.domain || analysis.hostname || "submitted URL";
+  const scoreText = threatIntel.score === null ? "not supplied" : String(threatIntel.score);
+
+  const checks = Array.isArray(analysis.checks) ? [...analysis.checks] : [];
+  checks.push({
+    id: "phishunt_feed_match",
+    severity,
+    status: "match",
+    detail: `Phishunt reports a ${threatIntel.verdict} ${scope} match for ${target} (Phishunt feed score: ${scoreText}). Source flags: ${sourceText}. Signals: ${signalText}. This is advisory feed evidence, not independent confirmation.`
+  });
+
+  result.checks = checks;
+
+  const currentPriority = {
+    KNOWN_MALICIOUS: 5,
+    SUSPICIOUS: 4,
+    CAUTION: 3,
+    UNVERIFIED: 2,
+    NO_KNOWN_THREAT: 1,
+    EXPECTED_DOMAIN_MATCH: 0
+  };
+  const currentVerdictPriority = currentPriority[result.verdict] ?? 2;
+
+  if (severity === "critical" || severity === "high") {
+    if (currentVerdictPriority < currentPriority.SUSPICIOUS) {
+      result.verdict = "SUSPICIOUS";
+      result.riskLevel = threatIntel.riskLevel;
+      result.statusCategory = "SUSPICIOUS";
+      result.summary = "Phishunt returned a high-risk match for this URL. Treat it as suspicious; the feed result is advisory and is not independent confirmation.";
+      result.recommendation = "Do not connect a wallet, sign a transaction, pay, or enter credentials until you independently verify the exact domain.";
+    }
+  } else if (currentVerdictPriority < currentPriority.CAUTION) {
+    result.verdict = "CAUTION";
+    result.riskLevel = threatIntel.riskLevel;
+    result.statusCategory = "CAUTION";
+    result.summary = `Phishunt returned a ${threatIntel.riskLevel.toLowerCase()}-risk match for this URL. Review this advisory signal and verify the exact domain independently.`;
+    result.recommendation = "Review the Phishunt match before proceeding. Do not connect a wallet, sign a transaction, pay, or enter credentials until you verify the exact domain independently.";
+  }
+
+  return result;
+}
+
 async function requestUrlMlPrediction(url) {
   const endpoint = process.env.PAYGUARD_ML_API_URL;
   const token = process.env.PAYGUARD_ML_API_TOKEN;
@@ -376,7 +486,8 @@ async function requestUrlMlPrediction(url) {
         ? probability : null,
       decisionScore: Number.isFinite(decisionScore) ? decisionScore : null,
       scoreType: typeof data.score_type === "string" ? data.score_type : "model_output",
-      modelStatus: typeof data.model_status === "string" ? data.model_status : "EXPERIMENTAL"
+      modelStatus: typeof data.model_status === "string" ? data.model_status : "EXPERIMENTAL",
+      threatIntel: normalizePhishuntThreatIntel(data)
     };
   } catch (error) {
     return {
@@ -394,10 +505,11 @@ async function requestUrlMlPrediction(url) {
 
 const routes = new Map([
   ["/api/analyze-url", async input => {
-    const [result, ml] = await Promise.all([
+    const [baseResult, ml] = await Promise.all([
       analyzeUrlSecurity(input),
       requestUrlMlPrediction(input?.url)
     ]);
+    const result = applyPhishuntEvidence(baseResult, ml?.threatIntel);
     recordVerdict("analyze_url", result.verdict);
     return { ...result, ml };
   }],
