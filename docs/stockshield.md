@@ -60,8 +60,9 @@ Unknown or unavailable data must never be silently converted into a clean result
 - Oracle divergence starts at 3%.
 - Liquidity thresholds start at $50,000 total observed pool liquidity and $25,000 in the top pool.
 - Route probes are 100 USDC to stock and 1 stock token to USDC. A quote at this size does not guarantee a larger order will fill.
-- Feed ages beyond 26 hours are treated as requiring market-calendar context; the system does not automatically call a weekend/holiday/corporate-action feed stale.
-- The official Base assets registry is currently a versioned snapshot. Automated refresh and issuer-creator verification are follow-up hardening.
+- The Coinbase OracleRegistry pause flag suspends price comparison during corporate actions; its multiplier is cross-checked against the B20 token multiplier.
+- Feed ages beyond 26 hours are treated as requiring market-calendar context; the system does not automatically call a weekend/holiday feed stale.
+- The official Base assets registry is currently a versioned snapshot. Automated refresh and issuer-creator verification are follow-up hardening; unknown addresses remain UNVERIFIED.
 - Current DEX data is a snapshot. Sudden liquidity-removal alerts require scheduled snapshots and shared persistence, which are not included in this first implementation.
 - Live provider smoke tests and threshold calibration are required before production claims.
 
