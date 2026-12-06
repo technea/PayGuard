@@ -68,7 +68,7 @@ function fallbackExplanation(status, authenticity, oracle, liquidity, assessment
   if (liquidity.status === "LOW_LIQUIDITY") {
     riskFactors.push({ title: "Available DEX depth or quote impact indicates liquidity risk.", severity: "MEDIUM", evidenceIds: ["dex_liquidity", "buy_route_probe", "sell_route_probe"] });
   }
-  if (assessment?.report?.overallStatus && !["PASS", "LOW"].includes(assessment.report.overallStatus)) {
+  if (assessment?.report?.overallStatus === "RISK_DETECTED") {
     riskFactors.push({ title: "Existing PayGuard checks reported additional security findings.", severity: "HIGH", evidenceIds: [] });
   }
   return {
