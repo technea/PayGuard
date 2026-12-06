@@ -367,6 +367,11 @@ export async function inspectBaseStockToken(input = {}, options = {}) {
   if (!hardMetadataAvailable) {
     status = "UNVERIFIED";
     reasonCodes.push("TOKEN_METADATA_INCOMPLETE");
+  } else if (registryAssessment.status === "SUSPICIOUS") {
+    status = "SUSPICIOUS";
+  } else if (supplyRead.value === "0") {
+    status = "UNVERIFIED";
+    reasonCodes.push("TOKEN_NOT_ISSUED");
   } else if (registryAssessment.status === "VERIFIED" && !isAssetVariant) {
     status = "SUSPICIOUS";
     reasonCodes.push("OFFICIAL_STOCK_VARIANT_MISMATCH");
@@ -378,7 +383,9 @@ export async function inspectBaseStockToken(input = {}, options = {}) {
     reasonCodes,
     message: status === "VERIFIED"
       ? "Official Base tokenized-stock address, initialized B20 factory state, and on-chain name/symbol match."
-      : registryAssessment.message,
+      : reasonCodes.includes("TOKEN_NOT_ISSUED")
+        ? "This address is listed as an official stock token, but its on-chain total supply is zero. It has not been issued yet; this does not prove it is fake or tradable."
+        : registryAssessment.message,
     officialStock: registryAssessment.officialStock,
     metadata,
     b20: { recognized: true, initialized: true, variant: isAssetVariant ? "ASSET" : variantByte === "01" ? "STABLECOIN" : "UNKNOWN" },
