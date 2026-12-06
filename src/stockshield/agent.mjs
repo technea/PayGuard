@@ -201,6 +201,10 @@ export async function runStockShieldAgent(input = {}, options = {}) {
     if (input.transaction.to !== undefined && !isAddress(input.transaction.to)) {
       return { status: "UNVERIFIED", reasonCodes: ["INVALID_TRANSACTION_TARGET"], message: "Transaction target must be a valid EVM address." };
     }
+    if (input.transaction.value !== undefined &&
+        (typeof input.transaction.value !== "string" || !/^(?:0x[0-9a-fA-F]+|[0-9]+)$/.test(input.transaction.value) || input.transaction.value.length > 80)) {
+      return { status: "UNVERIFIED", reasonCodes: ["INVALID_TRANSACTION_VALUE"], message: "Transaction value must be a bounded decimal or hex string." };
+    }
     if (input.transaction.data !== undefined &&
         (typeof input.transaction.data !== "string" || !/^0x(?:[0-9a-fA-F]{2}){0,32000}$/.test(input.transaction.data))) {
       return { status: "UNVERIFIED", reasonCodes: ["INVALID_TRANSACTION_CALLDATA"], message: "Transaction calldata must be bounded hex data." };
@@ -308,7 +312,7 @@ export const STOCKSHIELD_AGENT_TOOL = Object.freeze({
         properties: {
           to: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$" },
           value: { type: "string", maxLength: 80 },
-          data: { type: "string", pattern: "^0x(?:[a-fA-F0-9]{2}){0,65536}$" }
+          data: { type: "string", pattern: "^0x(?:[a-fA-F0-9]{2}){0,32000}$" }
         }
       }
     }
