@@ -78,7 +78,7 @@ test('malformed amount and recipient return BLOCK', () => {
   assert.equal(evaluatePaymentIntent(badRecipient).status, 'BLOCK');
 });
 test('plugin descriptor dispatches only the declared tool', () => {
-  assert.equal(plugin.tools.length, 15);
+  assert.equal(plugin.tools.length, 16);
   assert.equal(plugin.invokeTool('payguard_check_payment_intent', goodInput()).status, 'PASS');
   assert.throws(() => plugin.invokeTool('pay', {}), /Unknown tool/);
 });
@@ -154,7 +154,7 @@ test('Threat report redacts sensitive query values and is explicitly not submitt
   assert.ok(report.subject.url.includes('%5BREDACTED%5D') || report.subject.url.includes('%5BVALUE%20REDACTED%5D'));
 });
 test('plugin exposes the URL Sentinel and report tools', async () => {
-  assert.equal(plugin.tools.length, 15);
+  assert.equal(plugin.tools.length, 16);
   const result = await plugin.invokeTool('payguard_analyze_url', { url: 'https://paybox-login.attacker.example' });
   assert.equal(result.verdict, 'SUSPICIOUS');
   const report = await plugin.invokeTool('payguard_prepare_threat_report', { url: 'https://bad.example' });
