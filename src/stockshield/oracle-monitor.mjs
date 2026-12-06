@@ -234,7 +234,7 @@ export async function inspectStockOracleRisk(input = {}, options = {}) {
     };
     decimals = Number(decodeWord(rawDecimals));
   } catch (error) {
-    return { status: "UNVERIFIED", chainId, reasonCodes: ["CHAINLINK_FEED_READ_FAILED"], message: "Chainlink NAV feed could not be read or decoded.", officialStock, feedAddress, evidence: [...evidence, { id: "chainlink_feed", status: "UNAVAILABLE", detail: String(error?.message || error).slice(0, 160) }] };
+    return { status: "UNVERIFIED", chainId, reasonCodes: ["CHAINLINK_FEED_READ_FAILED"], message: "Chainlink NAV feed could not be read or decoded.", officialStock, feedAddress, oracleRegistry, evidence: [...evidence, { id: "chainlink_feed", status: "UNAVAILABLE", detail: String(error?.message || error).slice(0, 160) }] };
   }
 
   const updatedAtSeconds = Number(roundData.updatedAt);
@@ -251,6 +251,7 @@ export async function inspectStockOracleRisk(input = {}, options = {}) {
       message: "Chainlink returned an invalid, incomplete, non-positive, or future-dated price round.",
       officialStock,
       feedAddress,
+      oracleRegistry,
       oracle: { navPrice: answerValid ? navPrice : null, decimals, updatedAt: updatedAtSeconds, ageSeconds },
       evidence: [...evidence, { id: "chainlink_round", status: "FAIL", roundValid, answerValid, timestampValid }]
     };
@@ -302,6 +303,7 @@ export async function inspectStockOracleRisk(input = {}, options = {}) {
       reasonCodes: ["DEX_MARKET_DATA_UNAVAILABLE"],
       message: "The DEX market-price source is unavailable; no price divergence conclusion was made.",
       officialStock,
+      oracleRegistry,
       oracle,
       market: null,
       divergencePct: null,
