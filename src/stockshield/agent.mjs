@@ -238,7 +238,7 @@ export async function runStockShieldAgent(input = {}, options = {}) {
     assessment.report?.overallStatus === "RISK_DETECTED" ||
     assessment.report?.dimensions?.securityVerdict === "RISK_DETECTED";
   const hasUnverified = [authenticity, oracle, liquidity].some(item => item.status === "UNVERIFIED") ||
-    assessment.report?.overallStatus === "UNVERIFIED";
+    ["ERROR", "UNVERIFIED", "NOT_CHECKED", "PENDING"].includes(assessment.report?.overallStatus);
   const status = hardRisks ? "RISK_DETECTED" : hasUnverified ? "UNVERIFIED" : "NO_MATERIAL_RISK_DETECTED";
   const reasonCodes = [
     ...(authenticity.reasonCodes || []),
