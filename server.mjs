@@ -19,6 +19,7 @@ import {
 } from "./src/plugin.mjs";
 import { handleMcpHttpRequest } from "./src/mcp/streamable-http.mjs";
 import { inspectBaseStockToken } from "./src/stockshield/b20-inspector.mjs";
+import { inspectStockOracleRisk } from "./src/stockshield/oracle-monitor.mjs";
 import { runSecurityAssessment } from "./src/agent/orchestrator.mjs";
 import { BAZAAR_DISCOVERY_METADATA, build402Challenge, verifyPaymentProof } from "./paybox.mjs";
 
@@ -187,6 +188,7 @@ function routeLabel(path) {
   if (path === "/api/zeroex-quote") return "zeroex_quote";
   if (path === "/api/zeroex-decode") return "zeroex_decode";
   if (path === "/api/stockshield/inspect") return "stockshield_inspect";
+  if (path === "/api/stockshield/oracle-risk") return "stockshield_oracle_risk";
   if (path === "/api/assess") return "assess";
   if (path === "/mcp") return "mcp";
   if (path === "/api/capabilities") return "capabilities";
@@ -570,6 +572,11 @@ const routes = new Map([
     recordVerdict("stockshield_inspect", result.status === "VERIFIED" ? "PASS" : result.status);
     return result;
   }],
+  ["/api/stockshield/oracle-risk", async input => {
+    const result = await inspectStockOracleRisk(input);
+    recordVerdict("stockshield_oracle_risk", result.status === "NO_MATERIAL_DIVERGENCE" ? "PASS" : result.status);
+    return result;
+  }],
   ["/api/assess", async input => {
     if (!input || typeof input !== "object" || Array.isArray(input)) {
       const error = new Error("Assessment request body must be a JSON object.");
@@ -882,6 +889,7 @@ async function requestHandler(req, res) {
         ],
         stockShield: {
           inspectEndpoint: "/api/stockshield/inspect",
+          oracleRiskEndpoint: "/api/stockshield/oracle-risk",
           baseChainId: "8453",
           mode: "read-only",
           signingEnabled: false
