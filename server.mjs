@@ -18,6 +18,10 @@ import {
   getZeroExConfigStatus
 } from "./src/plugin.mjs";
 import { handleMcpHttpRequest } from "./src/mcp/streamable-http.mjs";
+import { inspectBaseStockToken } from "./src/stockshield/b20-inspector.mjs";
+import { inspectStockOracleRisk } from "./src/stockshield/oracle-monitor.mjs";
+import { inspectStockLiquidityRisk } from "./src/stockshield/liquidity-monitor.mjs";
+import { runStockShieldAgent } from "./src/stockshield/agent.mjs";
 import { runSecurityAssessment } from "./src/agent/orchestrator.mjs";
 import { BAZAAR_DISCOVERY_METADATA, build402Challenge, verifyPaymentProof } from "./paybox.mjs";
 
@@ -185,6 +189,10 @@ function routeLabel(path) {
   if (path === "/api/zeroex-price") return "zeroex_price";
   if (path === "/api/zeroex-quote") return "zeroex_quote";
   if (path === "/api/zeroex-decode") return "zeroex_decode";
+  if (path === "/api/stockshield/inspect") return "stockshield_inspect";
+  if (path === "/api/stockshield/oracle-risk") return "stockshield_oracle_risk";
+  if (path === "/api/stockshield/liquidity-risk") return "stockshield_liquidity_risk";
+  if (path === "/api/stockshield/agent") return "stockshield_agent";
   if (path === "/api/assess") return "assess";
   if (path === "/mcp") return "mcp";
   if (path === "/api/capabilities") return "capabilities";
@@ -563,6 +571,26 @@ const routes = new Map([
     recordVerdict("zeroex_decode", result.verdict);
     return result;
   }],
+  ["/api/stockshield/inspect", async input => {
+    const result = await inspectBaseStockToken(input);
+    recordVerdict("stockshield_inspect", result.status === "VERIFIED" ? "PASS" : result.status);
+    return result;
+  }],
+  ["/api/stockshield/oracle-risk", async input => {
+    const result = await inspectStockOracleRisk(input);
+    recordVerdict("stockshield_oracle_risk", result.status === "NO_MATERIAL_DIVERGENCE" ? "PASS" : result.status);
+    return result;
+  }],
+  ["/api/stockshield/liquidity-risk", async input => {
+    const result = await inspectStockLiquidityRisk(input);
+    recordVerdict("stockshield_liquidity_risk", result.status === "NO_MATERIAL_LIQUIDITY_RISK" ? "PASS" : result.status);
+    return result;
+  }],
+  ["/api/stockshield/agent", async input => {
+    const result = await runStockShieldAgent(input);
+    recordVerdict("stockshield_agent", result.status);
+    return result;
+  }],
   ["/api/assess", async input => {
     if (!input || typeof input !== "object" || Array.isArray(input)) {
       const error = new Error("Assessment request body must be a JSON object.");
@@ -870,8 +898,19 @@ async function requestHandler(req, res) {
           "wallet-token-scanner",
           "threat-report",
           "zeroex-swap-v2",
-          "zeroex-decoder"
-        ]
+          "zeroex-decoder",
+          "stockshield-token-authenticity"
+        ],
+        stockShield: {
+          inspectEndpoint: "/api/stockshield/inspect",
+          oracleRiskEndpoint: "/api/stockshield/oracle-risk",
+          liquidityRiskEndpoint: "/api/stockshield/liquidity-risk",
+          agentEndpoint: "/api/stockshield/agent",
+          aiExplanationConfigured: Boolean(process.env.STOCKSHIELD_AI_API_KEY || process.env.OPENAI_API_KEY),
+          baseChainId: "8453",
+          mode: "read-only",
+          signingEnabled: false
+        }
       });
     }
 
