@@ -86,7 +86,7 @@ test("fails closed when an existing PayGuard check throws", async () => {
     assessmentOptions: { invokeTool: async () => { throw new Error("simulated tool failure"); } }
   });
   assert.equal(result.status, "UNVERIFIED");
-  assert.ok(result.reasonCodes.includes("PAYGUARD_ASSESSMENT_FAILED"));
+  assert.ok(result.reasonCodes.includes("PAYGUARD_ASSESSMENT_UNRESOLVED"));
 });
 
 test("registers StockShield security agent as a read-only MCP tool", () => {
