@@ -32,7 +32,7 @@ function mockFetch({ chainId = "0x2105", fail = false, official = true, supply =
     else if (data === "0xe8a3d485") result = "0x" + (32n).toString(16).padStart(64, "0") + "0".repeat(64);
     else if (data === "0x1b3ed722") result = "0x" + "de0b6b3a7640000".padStart(64, "0");
     else if (data === "0x664808a8") result = "0x" + "de0b6b3a7640000".padStart(64, "0");
-    else if (data.startsWith("0x165c44bc")) result = "0x" + "0".repeat(64);
+    else if (data.startsWith("0xbc61e733")) result = "0x" + "0".repeat(64);
     else if (data.startsWith("0x")) result = "0x" + "0".repeat(64);
     return { ok: true, json: async () => ({ result }) };
   };
