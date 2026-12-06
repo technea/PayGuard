@@ -9,6 +9,7 @@ import { runSecurityAssessment } from "../agent/orchestrator.mjs";
 import { inspectBaseStockToken } from "./b20-inspector.mjs";
 import { inspectStockOracleRisk } from "./oracle-monitor.mjs";
 import { inspectStockLiquidityRisk } from "./liquidity-monitor.mjs";
+import { isAssessmentIncomplete } from "./assessment-state.mjs";
 
 const OPENAI_RESPONSES_URL = "https://api.openai.com/v1/responses";
 const EXPLANATION_SCHEMA = Object.freeze({
@@ -238,14 +239,14 @@ export async function runStockShieldAgent(input = {}, options = {}) {
     assessment.report?.overallStatus === "RISK_DETECTED" ||
     assessment.report?.dimensions?.securityVerdict === "RISK_DETECTED";
   const hasUnverified = [authenticity, oracle, liquidity].some(item => item.status === "UNVERIFIED") ||
-    ["ERROR", "UNVERIFIED", "NOT_CHECKED", "PENDING"].includes(assessment.report?.overallStatus);
+    isAssessmentIncomplete(assessment.report);
   const status = hardRisks ? "RISK_DETECTED" : hasUnverified ? "UNVERIFIED" : "NO_MATERIAL_RISK_DETECTED";
   const reasonCodes = [
     ...(authenticity.reasonCodes || []),
     ...(oracle.reasonCodes || []),
     ...(liquidity.reasonCodes || [])
   ];
-  if (["ERROR", "UNVERIFIED", "NOT_CHECKED", "PENDING"].includes(assessment.report?.overallStatus)) {
+  if (isAssessmentIncomplete(assessment.report)) {
     reasonCodes.push("PAYGUARD_ASSESSMENT_UNRESOLVED");
   }
   const evidence = [
