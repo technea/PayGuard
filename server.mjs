@@ -290,11 +290,103 @@ async function readJson(req) {
     throw error;
   }
 }
+async function requestUrlMlPrediction(url) {
+  const endpoint = process.env.PAYGUARD_ML_API_URL;
+  const token = process.env.PAYGUARD_ML_API_TOKEN;
+  if (!endpoint || !token) {
+    return {
+      status: "NOT_CONFIGURED",
+      prediction: null,
+      label: null,
+      probability: null,
+      decisionScore: null,
+      reason: "The VM-hosted ML endpoint and its access token are not configured."
+    };
+  }
+
+  let target;
+  try {
+    target = new URL(endpoint);
+    if (target.protocol !== "https:") throw new Error("HTTPS is required.");
+  } catch {
+    return {
+      status: "DEGRADED",
+      prediction: null,
+      label: null,
+      probability: null,
+      decisionScore: null,
+      reason: "The configured ML endpoint is invalid; HTTPS is required."
+    };
+  }
+
+  try {
+    const response = await fetch(target, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ url }),
+      signal: AbortSignal.timeout(4000)
+    });
+    if (!response.ok) {
+      return {
+        status: "DEGRADED",
+        prediction: null,
+        label: null,
+        probability: null,
+        decisionScore: null,
+        reason: `ML service returned HTTP ${response.status}.`
+      };
+    }
+
+    const data = await response.json();
+    const targetLabel = data?.target_label;
+    if (targetLabel !== 0 && targetLabel !== 1) {
+      return {
+        status: "DEGRADED",
+        prediction: null,
+        label: null,
+        probability: null,
+        decisionScore: null,
+        reason: "ML response did not contain a valid binary target_label."
+      };
+    }
+
+    const probability = Number(data.malicious_probability);
+    const decisionScore = Number(data.decision_score);
+    return {
+      status: "AVAILABLE",
+      prediction: targetLabel,
+      label: targetLabel === 1 ? "PHISHING" : "BENIGN",
+      probability: Number.isFinite(probability) && probability >= 0 && probability <= 1
+        ? probability : null,
+      decisionScore: Number.isFinite(decisionScore) ? decisionScore : null,
+      scoreType: typeof data.score_type === "string" ? data.score_type : "model_output",
+      modelStatus: typeof data.model_status === "string" ? data.model_status : "EXPERIMENTAL"
+    };
+  } catch (error) {
+    return {
+      status: "DEGRADED",
+      prediction: null,
+      label: null,
+      probability: null,
+      decisionScore: null,
+      reason: error?.name === "TimeoutError"
+        ? "ML service request timed out."
+        : "ML service could not be reached."
+    };
+  }
+}
+
 const routes = new Map([
   ["/api/analyze-url", async input => {
-    const result = await analyzeUrlSecurity(input);
+    const [result, ml] = await Promise.all([
+      analyzeUrlSecurity(input),
+      requestUrlMlPrediction(input?.url)
+    ]);
     recordVerdict("analyze_url", result.verdict);
-    return result;
+    return { ...result, ml };
   }],
   ["/api/check-payment", async input => {
     const result = evaluatePaymentIntent(input);
