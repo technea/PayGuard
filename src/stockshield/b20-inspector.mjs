@@ -24,7 +24,7 @@ const SELECTOR = Object.freeze({
   contractURI: "0xe8a3d485",
   hasRole: "0x91d14854",
   getRoleAdmin: "0x248a9ca3",
-  isPaused: "0x165c44bc",
+  isPaused: "0xbc61e733",
   policyId: "0xdb3de624",
   policyExists: "0x330f5637",
   policyAdmin: "0x09dd0a47",
