@@ -10,6 +10,8 @@ const srcWalletScannerFile = new URL('../src/wallet-token-scanner.mjs', import.m
 const srcNearSecurityFile = new URL('../src/near-security.mjs', import.meta.url);
 const srcZeroExDecoderFile = new URL('../src/zeroex-decoder.mjs', import.meta.url);
 const srcZeroExSwapFile = new URL('../src/zeroex-swap.mjs', import.meta.url);
+const srcContractVerificationFile = new URL('../src/contract-verification.mjs', import.meta.url);
+const srcTxInspectorFile = new URL('../src/tx-inspector.mjs', import.meta.url);
 const srcNearDir = new URL('../src/near/', import.meta.url);
 const destNearDir = new URL('../dist/near/', import.meta.url);
 const srcCoreDir = new URL('../src/core/', import.meta.url);
@@ -40,6 +42,8 @@ const destZeroExDecoderMjs = new URL('../dist/zeroex-decoder.mjs', import.meta.u
 const destZeroExDecoderCjs = new URL('../dist/zeroex-decoder.cjs', import.meta.url);
 const destZeroExSwapMjs = new URL('../dist/zeroex-swap.mjs', import.meta.url);
 const destZeroExSwapCjs = new URL('../dist/zeroex-swap.cjs', import.meta.url);
+const destContractVerificationMjs = new URL('../dist/contract-verification.mjs', import.meta.url);
+const destTxInspectorMjs = new URL('../dist/tx-inspector.mjs', import.meta.url);
 const destDts = new URL('../dist/index.d.ts', import.meta.url);
 const rootIndexJs = new URL('../index.js', import.meta.url);
 const rootIndexCjs = new URL('../index.cjs', import.meta.url);
@@ -55,6 +59,8 @@ const walletScannerContent = await readFile(srcWalletScannerFile, 'utf8');
 const nearSecurityContent = await readFile(srcNearSecurityFile, 'utf8');
 const zeroExDecoderContent = await readFile(srcZeroExDecoderFile, 'utf8');
 const zeroExSwapContent = await readFile(srcZeroExSwapFile, 'utf8');
+const contractVerificationContent = await readFile(srcContractVerificationFile, 'utf8');
+const txInspectorContent = await readFile(srcTxInspectorFile, 'utf8');
 
 // Verify that the source is self-contained with no external npm imports
 const importMatches = [...srcContent.matchAll(/^(?:import|export)\s+.*?\s+from\s+['"]([^'"]+)['"]/gm)].map(m => m[1]);
@@ -78,6 +84,8 @@ await writeFile(destWalletScannerMjs, walletScannerContent, 'utf8');
 await writeFile(destNearSecurityMjs, nearSecurityContent, 'utf8');
 await writeFile(destZeroExDecoderMjs, zeroExDecoderContent, 'utf8');
 await writeFile(destZeroExSwapMjs, zeroExSwapContent, 'utf8');
+await writeFile(destContractVerificationMjs, contractVerificationContent, 'utf8');
+await writeFile(destTxInspectorMjs, txInspectorContent, 'utf8');
 await cp(srcNearDir, destNearDir, { recursive: true });
 await cp(srcCoreDir, destCoreDir, { recursive: true });
 await cp(srcMcpDir, destMcpDir, { recursive: true });
