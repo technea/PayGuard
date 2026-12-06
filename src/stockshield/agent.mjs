@@ -245,6 +245,9 @@ export async function runStockShieldAgent(input = {}, options = {}) {
     ...(oracle.reasonCodes || []),
     ...(liquidity.reasonCodes || [])
   ];
+  if (["ERROR", "UNVERIFIED", "NOT_CHECKED", "PENDING"].includes(assessment.report?.overallStatus)) {
+    reasonCodes.push("PAYGUARD_ASSESSMENT_UNRESOLVED");
+  }
   const evidence = [
     ...(authenticity.evidence || []),
     ...(oracle.evidence || []),
