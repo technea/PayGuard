@@ -10,9 +10,12 @@ import { getOfficialBaseStockByAddress, STOCKSHIELD_CHAIN_ID } from "./registry.
 const COINBASE_NAV_FEEDS_URL = "https://api.coinbase.com/v1/tokenized-stocks/nav-feeds";
 const DEXSCREENER_TOKEN_PAIRS = "https://api.dexscreener.com/token-pairs/v1/base/";
 const BASE_RPC_URL = "https://mainnet.base.org";
+export const STOCKSHIELD_ORACLE_REGISTRY = "0x3f3E8cf41cdd3b1D118c16471aB0113DfDDd5CaD";
 const SELECTOR = Object.freeze({
   latestRoundData: "0xfeaf968c",
-  decimals: "0x313ce567"
+  decimals: "0x313ce567",
+  multiplier: "0x1b3ed722",
+  getOracleParams: "0xd4197e82"
 });
 
 function isAddress(value) {
@@ -143,6 +146,78 @@ export async function inspectStockOracleRisk(input = {}, options = {}) {
     return { status: "UNVERIFIED", chainId, reasonCodes: ["NAV_FEED_DIRECTORY_UNAVAILABLE"], message: "Coinbase NAV feed mapping could not be retrieved.", officialStock, evidence: [...evidence, { id: "coinbase_nav_feed_directory", status: "UNAVAILABLE", detail: String(error?.message || error).slice(0, 160) }] };
   }
 
+  let oracleRegistry;
+  try {
+    const [rawParams, rawTokenMultiplier] = await Promise.all([
+      rpcRequest(parsedRpc.toString(), "eth_call", [{
+        to: STOCKSHIELD_ORACLE_REGISTRY,
+        data: SELECTOR.getOracleParams + tokenAddress.slice(2).toLowerCase().padStart(64, "0")
+      }, "latest"], fetchImpl, timeoutMs),
+      rpcRequest(parsedRpc.toString(), "eth_call", [{
+        to: tokenAddress,
+        data: SELECTOR.multiplier
+      }, "latest"], fetchImpl, timeoutMs)
+    ]);
+    oracleRegistry = {
+      multiplierRaw: decodeWord(rawParams, 0).toString(),
+      paused: decodeWord(rawParams, 1) !== 0n,
+      tokenMultiplierRaw: decodeWord(rawTokenMultiplier, 0).toString()
+    };
+  } catch (error) {
+    return {
+      status: "UNVERIFIED",
+      chainId,
+      reasonCodes: ["ORACLE_REGISTRY_READ_FAILED"],
+      message: "The Coinbase OracleRegistry multiplier/pause state could not be read.",
+      officialStock,
+      feedAddress,
+      evidence: [...evidence, { id: "coinbase_oracle_registry", status: "UNAVAILABLE", detail: String(error?.message || error).slice(0, 160) }]
+    };
+  }
+  evidence.push({ id: "coinbase_oracle_registry", status: "AVAILABLE", ...oracleRegistry });
+  if (oracleRegistry.paused) {
+    return {
+      status: "UNVERIFIED",
+      chainId,
+      reasonCodes: ["ORACLE_PAUSED_CORPORATE_ACTION"],
+      message: "The issuer's OracleRegistry pause flag is active. Price comparison is suspended to avoid false manipulation alerts during a corporate action.",
+      officialStock,
+      feedAddress,
+      oracleRegistry,
+      oracle: null,
+      market: null,
+      divergencePct: null,
+      evidence,
+      readOnly: true
+    };
+  }
+  if (oracleRegistry.multiplierRaw === "0" || oracleRegistry.tokenMultiplierRaw === "0") {
+    return {
+      status: "UNVERIFIED",
+      chainId,
+      reasonCodes: ["INVALID_ORACLE_MULTIPLIER"],
+      message: "The B20 token or OracleRegistry returned a zero multiplier.",
+      officialStock,
+      feedAddress,
+      oracleRegistry,
+      evidence,
+      readOnly: true
+    };
+  }
+  if (oracleRegistry.multiplierRaw !== oracleRegistry.tokenMultiplierRaw) {
+    return {
+      status: "PRICE_ORACLE_RISK",
+      chainId,
+      reasonCodes: ["MULTIPLIER_MISMATCH"],
+      message: "The Coinbase OracleRegistry multiplier does not match the B20 token multiplier.",
+      officialStock,
+      feedAddress,
+      oracleRegistry,
+      evidence,
+      readOnly: true
+    };
+  }
+
   let roundData;
   let decimals;
   try {
@@ -207,6 +282,7 @@ export async function inspectStockOracleRisk(input = {}, options = {}) {
       reasonCodes: ["ORACLE_FRESHNESS_REQUIRES_MARKET_CONTEXT"],
       message: "The feed is older than the normal update window. Market hours, holidays, or a corporate-action pause must be checked before judging the price.",
       officialStock,
+      oracleRegistry,
       oracle,
       market: null,
       divergencePct: null,
@@ -242,6 +318,7 @@ export async function inspectStockOracleRisk(input = {}, options = {}) {
       reasonCodes: ["NO_QUALIFYING_LIQUIDITY_POOL"],
       message: "No Base DEX pool met the minimum liquidity threshold. Low liquidity is not proof of a fake token or manipulated oracle.",
       officialStock,
+      oracleRegistry,
       oracle,
       market: bestPool,
       divergencePct: null,
@@ -269,6 +346,7 @@ export async function inspectStockOracleRisk(input = {}, options = {}) {
       ? "Liquid Base DEX pricing diverges from the Chainlink total-return NAV reference beyond the configured threshold."
       : "No material divergence was detected between the Chainlink NAV reference and the highest-liquidity Base DEX pool. This is not a guarantee of safety.",
     officialStock,
+    oracleRegistry,
     oracle,
     market: { ...bestPool, qualifyingPoolCount: pairs.length, divergentPoolCount: divergentPools.length },
     divergencePct: Number(divergencePct.toFixed(4)),
