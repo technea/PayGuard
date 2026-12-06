@@ -5,7 +5,7 @@ StockShield is PayGuard's read-only security layer for Coinbase tokenized stocks
 ## Four capabilities
 
 1. **Authenticity** — exact contract-address match against the official Base assets snapshot; B20 factory recognition and initialization; on-chain metadata and supply; multiplier; role-admin configuration; pause features; and transfer-policy references.
-2. **Oracle and price risk** — Coinbase NAV feed discovery, Chainlink AggregatorV3 round validation, and comparison against liquid Base DEX spot prices.
+2. **Oracle and price risk** — Coinbase NAV feed discovery, Chainlink AggregatorV3 round validation, Coinbase OracleRegistry pause/multiplier checks, and comparison against liquid Base DEX spot prices.
 3. **Liquidity risk** — DEX pool depth, 24-hour volume and concentration, plus quote-only buy/sell route probes through KyberSwap.
 4. **AI security agent** — runs the deterministic checks and existing PayGuard token/calldata checks. An optional model explains the evidence but cannot call tools or change the deterministic status.
 
@@ -37,6 +37,7 @@ To inspect a proposed transaction without executing it, add a `transaction` obje
 | Base JSON-RPC (`https://mainnet.base.org`) | B20 and Chainlink read calls | Public endpoint; optional `STOCKSHIELD_BASE_RPC_URL` or `BASE_RPC_URL` |
 | Coinbase Tokenized Stocks API | NAV feed address mapping | Public read-only endpoint |
 | Chainlink AggregatorV3Interface | NAV reference rounds | Read through Base RPC |
+| Coinbase OracleRegistry (`0x3f3E8cf41cdd3b1D118c16471aB0113DfDDd5CaD`) | Corporate-action pause and multiplier cross-check | Read through Base RPC |
 | DEX Screener | Base token pool prices/liquidity | Public API |
 | KyberSwap Aggregator | Quote-only buy/sell route availability | `X-Client-Id` header; no transaction build call |
 | OpenAI Responses API | Optional explanation only | `STOCKSHIELD_AI_API_KEY` or `OPENAI_API_KEY`; optional `STOCKSHIELD_AI_MODEL` |
