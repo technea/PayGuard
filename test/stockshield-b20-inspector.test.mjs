@@ -8,8 +8,8 @@ const UNKNOWN = "0x1111111111111111111111111111111111111111";
 function mockFetch({ chainId = "0x2105", fail = false, official = true } = {}) {
   return async (_url, init) => {
     const request = JSON.parse(init.body);
-    if (request.method === "eth_chainId") return { ok: true, json: async () => ({ result: chainId }) };
     if (fail) throw new Error("simulated RPC outage");
+    if (request.method === "eth_chainId") return { ok: true, json: async () => ({ result: chainId }) };
     const call = request.params[0];
     const data = call.data;
     const to = call.to.toLowerCase();
@@ -78,6 +78,7 @@ test("does not treat an unknown token as an official stock", async () => {
     { contractAddress: UNKNOWN },
     { fetchImpl: mockFetch() }
   );
-  assert.equal(result.status, "UNVERIFIED");
+  assert.equal(result.status, "SUSPICIOUS");
+  assert.ok(result.reasonCodes.includes("OFFICIAL_TICKER_ADDRESS_MISMATCH"));
   assert.equal(result.officialStock, null);
 });
