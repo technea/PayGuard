@@ -364,8 +364,10 @@ async function requestUrlMlPrediction(url) {
       };
     }
 
-    const probability = Number(data.malicious_probability);
-    const decisionScore = Number(data.decision_score);
+    const probability = data.malicious_probability === null || data.malicious_probability === undefined
+      ? Number.NaN : Number(data.malicious_probability);
+    const decisionScore = data.decision_score === null || data.decision_score === undefined
+      ? Number.NaN : Number(data.decision_score);
     return {
       status: "AVAILABLE",
       prediction: targetLabel,
