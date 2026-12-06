@@ -29,7 +29,7 @@ function mockFetch({ chainId = "0x2105", fail = false, official = true } = {}) {
     } else if (data === "0x313ce567") result = "0x" + "12".padStart(64, "0");
     else if (data === "0x18160ddd") result = "0x" + "1".padStart(64, "0");
     else if (data === "0x8f770ad0") result = "0x" + "f".repeat(32).padStart(64, "0");
-    else if (data === "0xe8a3d485") result = "0x" + "0".repeat(64 * 2);
+    else if (data === "0xe8a3d485") result = "0x" + (32n).toString(16).padStart(64, "0") + "0".repeat(64);
     else if (data === "0x1b3ed722") result = "0x" + "de0b6b3a7640000".padStart(64, "0");
     else if (data === "0x664808a8") result = "0x" + "de0b6b3a7640000".padStart(64, "0");
     else if (data.startsWith("0x165c44bc")) result = "0x" + "0".repeat(64);
