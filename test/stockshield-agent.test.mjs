@@ -13,13 +13,9 @@ function inspectors({ authenticity = "VERIFIED", oracle = "NO_MATERIAL_DIVERGENC
 }
 
 function assessment(status = "PASS") {
-  return async () => ({
-    report: {
-      overallStatus: status,
-      dimensions: { securityVerdict: status === "RISK_DETECTED" ? "RISK_DETECTED" : "PASS" },
-      normalizedFindings: [{ id: "payguard_token_check", status }]
-    }
-  });
+  return async () => status === "RISK_DETECTED"
+    ? { verdict: "RISK_DETECTED", riskLevel: "HIGH", dataStatus: "AVAILABLE", reasonCodes: ["TEST_RISK"] }
+    : { verdict: "PASS", riskLevel: "LOW", dataStatus: "AVAILABLE", reasonCodes: [] };
 }
 
 test("returns a deterministic report when no model API key is configured", async () => {
