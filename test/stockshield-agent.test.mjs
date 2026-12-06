@@ -1,0 +1,84 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { runStockShieldAgent } from "../src/stockshield/agent.mjs";
+
+const TOKEN = "0xb20000000000000000000078ee7ce2fE4908108C";
+
+function inspectors({ authenticity = "VERIFIED", oracle = "NO_MATERIAL_DIVERGENCE", liquidity = "NO_MATERIAL_LIQUIDITY_RISK" } = {}) {
+  return {
+    authenticity: async () => ({ status: authenticity, reasonCodes: [], evidence: [{ id: "official_stock_registry", status: authenticity }] }),
+    oracle: async () => ({ status: oracle, reasonCodes: [], evidence: [{ id: "chainlink_round", status: "VALID" }, { id: "dex_vs_nav", status: oracle }] }),
+    liquidity: async () => ({ status: liquidity, reasonCodes: [], evidence: [{ id: "dex_liquidity", status: liquidity }] })
+  };
+}
+
+function assessment(status = "PASS") {
+  return async () => ({
+    report: {
+      overallStatus: status,
+      dimensions: { securityVerdict: status === "RISK_DETECTED" ? "RISK_DETECTED" : "PASS" },
+      normalizedFindings: [{ id: "payguard_token_check", status }]
+    }
+  });
+}
+
+test("returns a deterministic report when no model API key is configured", async () => {
+  const result = await runStockShieldAgent({ contractAddress: TOKEN }, {
+    inspectors: inspectors(),
+    assessmentOptions: { invokeTool: assessment() },
+    apiKey: ""
+  });
+  assert.equal(result.status, "NO_MATERIAL_RISK_DETECTED");
+  assert.equal(result.ai.status, "NOT_CONFIGURED");
+  assert.equal(result.signingEnabled, false);
+});
+
+test("deterministic oracle risk cannot be overridden by an AI explanation", async () => {
+  const aiFetchImpl = async () => ({
+    ok: true,
+    json: async () => ({
+      status: "completed",
+      output_text: JSON.stringify({
+        summary: "Everything is safe.",
+        riskFactors: [],
+        nextSteps: [],
+        limitations: []
+      })
+    })
+  });
+  const result = await runStockShieldAgent({ contractAddress: TOKEN }, {
+    inspectors: inspectors({ oracle: "PRICE_ORACLE_RISK" }),
+    assessmentOptions: { invokeTool: assessment() },
+    apiKey: "test-key",
+    aiFetchImpl
+  });
+  assert.equal(result.status, "RISK_DETECTED");
+  assert.equal(result.ai.status, "AVAILABLE");
+  assert.equal(result.dimensions.oracle, "PRICE_ORACLE_RISK");
+});
+
+test("preserves low liquidity as its own dimension, not fake-token status", async () => {
+  const result = await runStockShieldAgent({ contractAddress: TOKEN }, {
+    inspectors: inspectors({ liquidity: "LOW_LIQUIDITY" }),
+    assessmentOptions: { invokeTool: assessment() }
+  });
+  assert.equal(result.status, "NO_MATERIAL_RISK_DETECTED");
+  assert.equal(result.dimensions.liquidity, "LOW_LIQUIDITY");
+});
+
+test("rejects invalid transaction calldata before running any check", async () => {
+  const result = await runStockShieldAgent({ contractAddress: TOKEN, transaction: { data: "not-hex" } }, {
+    inspectors: inspectors(),
+    assessmentOptions: { invokeTool: assessment() }
+  });
+  assert.equal(result.status, "UNVERIFIED");
+  assert.ok(result.reasonCodes.includes("INVALID_TRANSACTION_CALLDATA"));
+});
+
+test("unverified evidence prevents a clean conclusion", async () => {
+  const result = await runStockShieldAgent({ contractAddress: TOKEN }, {
+    inspectors: inspectors({ oracle: "UNVERIFIED" }),
+    assessmentOptions: { invokeTool: assessment() }
+  });
+  assert.equal(result.status, "UNVERIFIED");
+});
