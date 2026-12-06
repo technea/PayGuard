@@ -39,6 +39,24 @@ function isAddress(value) {
   return typeof value === "string" && /^0x[0-9a-fA-F]{40}$/.test(value);
 }
 
+async function safeCheck(run, reasonCode) {
+  try {
+    const result = await run();
+    if (!result || typeof result !== "object" || typeof result.status !== "string") {
+      return { status: "UNVERIFIED", reasonCodes: [reasonCode], message: "Check returned an invalid result.", evidence: [] };
+    }
+    return result;
+  } catch (error) {
+    return {
+      status: "UNVERIFIED",
+      reasonCodes: [reasonCode],
+      message: "Check execution failed; no clean conclusion was made.",
+      evidence: [],
+      error: String(error?.message || error).slice(0, 160)
+    };
+  }
+}
+
 function fallbackExplanation(status, authenticity, oracle, liquidity, assessment) {
   const riskFactors = [];
   if (authenticity.status === "SUSPICIOUS") {
@@ -183,7 +201,7 @@ export async function runStockShieldAgent(input = {}, options = {}) {
       return { status: "UNVERIFIED", reasonCodes: ["INVALID_TRANSACTION_TARGET"], message: "Transaction target must be a valid EVM address." };
     }
     if (input.transaction.data !== undefined &&
-        (typeof input.transaction.data !== "string" || !/^0x(?:[0-9a-fA-F]{2}){0,65536}$/.test(input.transaction.data))) {
+        (typeof input.transaction.data !== "string" || !/^0x(?:[0-9a-fA-F]{2}){0,32000}$/.test(input.transaction.data))) {
       return { status: "UNVERIFIED", reasonCodes: ["INVALID_TRANSACTION_CALLDATA"], message: "Transaction calldata must be bounded hex data." };
     }
   }
@@ -200,16 +218,20 @@ export async function runStockShieldAgent(input = {}, options = {}) {
     liquidity: inspectStockLiquidityRisk
   };
 
-  const [authenticity, oracle, liquidity, assessment] = await Promise.all([
-    inspectors.authenticity({ contractAddress: input.contractAddress }, fetchOptions),
-    inspectors.oracle({ contractAddress: input.contractAddress }, fetchOptions),
-    inspectors.liquidity({ contractAddress: input.contractAddress }, fetchOptions),
-    runSecurityAssessment({
+  const [authenticity, oracle, liquidity, assessmentResult] = await Promise.all([
+    safeCheck(() => inspectors.authenticity({ contractAddress: input.contractAddress }, fetchOptions), "AUTHENTICITY_CHECK_FAILED"),
+    safeCheck(() => inspectors.oracle({ contractAddress: input.contractAddress }, fetchOptions), "ORACLE_CHECK_FAILED"),
+    safeCheck(() => inspectors.liquidity({ contractAddress: input.contractAddress }, fetchOptions), "LIQUIDITY_CHECK_FAILED"),
+    safeCheck(() => runSecurityAssessment({
       contractAddress: input.contractAddress,
       chainId: 8453,
       ...(input.transaction ? { transaction: input.transaction } : {})
-    }, options.assessmentOptions || {})
+    }, options.assessmentOptions || {}).then(report => ({
+      status: report?.report?.overallStatus || "UNVERIFIED",
+      report: report?.report || null
+    })), "PAYGUARD_ASSESSMENT_FAILED")
   ]);
+  const assessment = { report: assessmentResult.report || { overallStatus: "UNVERIFIED", normalizedFindings: [] } };
 
   const hardRisks = authenticity.status === "SUSPICIOUS" ||
     oracle.status === "PRICE_ORACLE_RISK" ||
