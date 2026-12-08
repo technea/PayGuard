@@ -49,7 +49,7 @@
       padding: 16px; margin-bottom: 16px; min-width: 0; overflow-wrap: anywhere;
     }
     .search-row { display: flex; flex-wrap: wrap; gap: 10px; }
-    input[type="text"] {
+    input[type="text"], select {
       flex: 1 1 220px; min-width: 0; width: 100%; background: var(--bg); color: var(--text);
       border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; font-size: 14px;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -362,6 +362,7 @@
           try { await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x2105" }] }); chainId = await window.ethereum.request({ method: "eth_chainId" }); }
           catch { throw new Error("Switch your wallet to Base Mainnet (8453) to continue."); }
         }
+        if (String(chainId).toLowerCase() !== "0x2105") throw new Error("Wallet is not connected to Base Mainnet (8453).");
         const address = accounts[0]; connectedWalletAddress = address; walletStatus.textContent = "Connected: " + address.slice(0, 6) + "..." + address.slice(-4) + " · Base Mainnet · Read-only"; connectWalletBtn.textContent = "Wallet Connected";
       } catch (error) { walletStatus.textContent = error.message || "Wallet connection was not completed."; }
       finally { connectWalletBtn.disabled = false; }
@@ -400,7 +401,11 @@
         const sellDecimals = stockToUsdc ? stock.decimals : 6;
         const buyDecimals = stockToUsdc ? 6 : stock.decimals;
         const sellAmount = parseUnits(amount, sellDecimals);
-        getSwapQuoteBtn.disabled = true; swapQuoteStatus.textContent = "Checking Base route and requesting an unsigned quote...";
+        getSwapQuoteBtn.disabled = true; swapQuoteStatus.textContent = "Verifying the stock contract before requesting a quote...";
+        const verificationResponse = await fetch("/api/stockshield/inspect?address=" + encodeURIComponent(stock.contract_address));
+        const verification = await verificationResponse.json();
+        if (!verificationResponse.ok || verification.evidence?.authenticity?.status !== "VERIFIED" || verification.evidence?.authenticity?.registered_asset?.address?.toLowerCase() !== stock.contract_address.toLowerCase()) throw new Error("PayGuard could not verify this exact stock contract. Swap quote blocked.");
+        swapQuoteStatus.textContent = "Stock contract reference matched. Requesting an unsigned 0x quote...";
         const response = await fetch("/api/zeroex-quote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chainId: "8453", sellToken, buyToken, sellAmount, taker: connectedWalletAddress, slippageBps: 100 }) });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Quote service unavailable.");
