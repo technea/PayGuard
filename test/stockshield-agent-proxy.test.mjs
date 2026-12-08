@@ -200,3 +200,155 @@ test("StockShield UI clears stale results, avoids innerHTML for evidence, and is
   }
 });
 
+test("StockShield dashboard renders untrusted values as text, never HTML", async () => {
+  const { readFileSync } = await import("node:fs");
+  const vm = await import("node:vm");
+  const html = readFileSync(new URL("../public/stockshield.html", import.meta.url), "utf8");
+  assert.doesNotMatch(html, /\.innerHTML\s*=/, "dynamic rendering must not use innerHTML");
+
+  const script = html.split("<script>")[1]?.split("</script>")[0];
+  assert.ok(script, "dashboard script should exist");
+  const xss = '<img src=x onerror="globalThis.__xss=1">';
+
+  class MockElement {
+    constructor(id = "") {
+      this.id = id;
+      this.value = id === "addressInput" ? TOKEN : "";
+      this.children = [];
+      this.handlers = {};
+      this.style = {};
+      this.classList = { toggle() {} };
+      this.className = "";
+      this.disabled = false;
+      this.scrollHeight = 0;
+      this.scrollTop = 0;
+      this._textContent = "";
+    }
+    get textContent() {
+      return this._textContent + this.children.map(child => typeof child === "string" ? child : child.textContent || "").join("");
+    }
+    set textContent(value) {
+      this._textContent = String(value ?? "");
+      this.children = [];
+    }
+    append(...nodes) { this.children.push(...nodes); }
+    appendChild(node) { this.children.push(node); return node; }
+    replaceChildren(...nodes) { this._textContent = ""; this.children = [...nodes]; }
+    addEventListener(name, callback) { this.handlers[name] = callback; }
+  }
+
+  const ids = ["addressInput", "analyzeBtn", "sampleBtn", "rpcBadge", "summaryCard", "evidenceGrid",
+    "chatLog", "chatForm", "chatInput", "summaryTitle", "summaryText", "timestampMeta",
+    "summaryLimitations", "overallBadge", "cardAuth", "cardLiq", "cardNav", "cardManip"];
+  const elements = Object.fromEntries(ids.map(id => [id, new MockElement(id)]));
+  const steps = Array.from({ length: 5 }, () => new MockElement("step"));
+  const requests = [];
+  const document = {
+    getElementById: id => elements[id] || (elements[id] = new MockElement(id)),
+    querySelectorAll: () => steps,
+    createElement: tag => new MockElement(tag),
+    createTextNode: text => ({ textContent: String(text) })
+  };
+  const fetch = async (url, init = {}) => {
+    if (url === "/api/stockshield/rpc-health") {
+      return { ok: true, json: async () => ({ status: "VERIFIED", latest_block: 1 }) };
+    }
+    if (url === "/api/stockshield/chat") {
+      const body = JSON.parse(init.body);
+      requests.push(body);
+      return {
+        ok: true,
+        json: async () => ({
+          status: "REVIEW", risk_level: "REVIEW", reply: xss,
+          tool_calls: [], ai_mode: "deterministic_fallback", checked_at: "test"
+        })
+      };
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  };
+  const context = { document, fetch, Date, console, URL, encodeURIComponent };
+  vm.runInNewContext(script, context);
+
+  context.appendMessage("agent", xss, xss);
+  const renderedMessage = elements.chatLog.children[0];
+  assert.equal(renderedMessage.children[0].textContent, xss);
+  assert.equal(renderedMessage.children[1].textContent, xss);
+  assert.equal(context.__xss, undefined);
+
+  context.renderCard("cardAuth", "Identity", { status: "UNVERIFIED", evidence: [xss], warnings: [xss] }, [
+    { label: "Asset", value: xss }
+  ]);
+  const cardText = elements.cardAuth.textContent;
+  assert.ok(cardText.includes(xss), "malicious-looking strings should remain visible as literal text");
+  assert.equal(context.__xss, undefined);
+});
+
+test("StockShield chat prefers an explicit message address and keeps it for follow-ups", async () => {
+  const { readFileSync } = await import("node:fs");
+  const vm = await import("node:vm");
+  const html = readFileSync(new URL("../public/stockshield.html", import.meta.url), "utf8");
+  const script = html.split("<script>")[1]?.split("</script>")[0];
+  assert.ok(script, "dashboard script should exist");
+
+  class MockElement {
+    constructor(id = "") {
+      this.id = id;
+      this.value = id === "addressInput" ? TOKEN : "";
+      this.children = [];
+      this.handlers = {};
+      this.style = {};
+      this.classList = { toggle() {} };
+      this.className = "";
+      this.disabled = false;
+      this.scrollHeight = 0;
+      this.scrollTop = 0;
+      this._textContent = "";
+    }
+    get textContent() { return this._textContent + this.children.map(child => typeof child === "string" ? child : child.textContent || "").join(""); }
+    set textContent(value) { this._textContent = String(value ?? ""); this.children = []; }
+    append(...nodes) { this.children.push(...nodes); }
+    appendChild(node) { this.children.push(node); return node; }
+    replaceChildren(...nodes) { this._textContent = ""; this.children = [...nodes]; }
+    addEventListener(name, callback) { this.handlers[name] = callback; }
+  }
+
+  const ids = ["addressInput", "analyzeBtn", "sampleBtn", "rpcBadge", "summaryCard", "evidenceGrid",
+    "chatLog", "chatForm", "chatInput", "summaryTitle", "summaryText", "timestampMeta",
+    "summaryLimitations", "overallBadge", "cardAuth", "cardLiq", "cardNav", "cardManip"];
+  const elements = Object.fromEntries(ids.map(id => [id, new MockElement(id)]));
+  const requests = [];
+  const document = {
+    getElementById: id => elements[id] || (elements[id] = new MockElement(id)),
+    querySelectorAll: () => Array.from({ length: 5 }, () => new MockElement("step")),
+    createElement: tag => new MockElement(tag),
+    createTextNode: text => ({ textContent: String(text) })
+  };
+  const fetch = async (url, init = {}) => {
+    if (url === "/api/stockshield/rpc-health") {
+      return { ok: true, json: async () => ({ status: "VERIFIED", latest_block: 1 }) };
+    }
+    if (url === "/api/stockshield/chat") {
+      requests.push(JSON.parse(init.body));
+      return {
+        ok: true,
+        json: async () => ({
+          status: "REVIEW", risk_level: "REVIEW", reply: "Advisory review",
+          tool_calls: [], ai_mode: "deterministic_fallback", checked_at: "test"
+        })
+      };
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  };
+  const context = { document, fetch, Date, console, URL, encodeURIComponent };
+  vm.runInNewContext(script, context);
+
+  const otherToken = "0x1111111111111111111111111111111111111111";
+  elements.chatInput.value = `Please inspect ${otherToken}`;
+  await elements.chatForm.handlers.submit({ preventDefault() {} });
+  assert.equal(requests[0].token_address, otherToken);
+  assert.equal(elements.addressInput.value, otherToken);
+
+  elements.chatInput.value = "Explain the liquidity findings";
+  await elements.chatForm.handlers.submit({ preventDefault() {} });
+  assert.equal(requests[1].token_address, otherToken, "follow-up should keep the newly selected contract");
+});
