@@ -22,6 +22,8 @@ import { inspectBaseStockToken } from "./src/stockshield/b20-inspector.mjs";
 import { inspectStockOracleRisk } from "./src/stockshield/oracle-monitor.mjs";
 import { inspectStockLiquidityRisk } from "./src/stockshield/liquidity-monitor.mjs";
 import { runStockShieldAgent } from "./src/stockshield/agent.mjs";
+import { inspectConnectedStockToken } from "./src/stockshield/connected-inspector.mjs";
+import { inspectFastApiStockToken, getFastApiBaseRpcHealth, getFastApiProxyConfig } from "./src/stockshield/fastapi-proxy.mjs";
 import { runSecurityAssessment } from "./src/agent/orchestrator.mjs";
 import { BAZAAR_DISCOVERY_METADATA, build402Challenge, verifyPaymentProof } from "./paybox.mjs";
 
@@ -193,6 +195,9 @@ function routeLabel(path) {
   if (path === "/api/stockshield/oracle-risk") return "stockshield_oracle_risk";
   if (path === "/api/stockshield/liquidity-risk") return "stockshield_liquidity_risk";
   if (path === "/api/stockshield/agent") return "stockshield_agent";
+  if (path === "/api/stockshield/fastapi-agent") return "stockshield_fastapi_agent";
+  if (path === "/api/stockshield/combined-inspect") return "stockshield_combined_inspect";
+  if (path === "/api/stockshield/base-rpc-health") return "stockshield_base_rpc_health";
   if (path === "/api/assess") return "assess";
   if (path === "/mcp") return "mcp";
   if (path === "/api/capabilities") return "capabilities";
@@ -591,6 +596,16 @@ const routes = new Map([
     recordVerdict("stockshield_agent", result.status);
     return result;
   }],
+  ["/api/stockshield/fastapi-agent", async input => {
+    const result = await inspectFastApiStockToken(input);
+    recordVerdict("stockshield_fastapi_agent", result.status);
+    return result;
+  }],
+  ["/api/stockshield/combined-inspect", async input => {
+    const result = await inspectConnectedStockToken(input);
+    recordVerdict("stockshield_combined_inspect", result.status);
+    return result;
+  }],
   ["/api/assess", async input => {
     if (!input || typeof input !== "object" || Array.isArray(input)) {
       const error = new Error("Assessment request body must be a JSON object.");
@@ -870,6 +885,9 @@ async function requestHandler(req, res) {
           tokenSecurity: "/api/token-security",
           addressSecurity: "/api/address-security",
           scanWalletTokens: "/api/scan-wallet-tokens",
+          stockShieldCombinedInspect: "/api/stockshield/combined-inspect",
+          stockShieldFastApiAgent: "/api/stockshield/fastapi-agent",
+          stockShieldBaseRpcHealth: "/api/stockshield/base-rpc-health",
           capabilities: "/api/capabilities",
           bazaar: "/.well-known/x402-bazaar.json",
           metrics: "/metrics"
@@ -906,12 +924,22 @@ async function requestHandler(req, res) {
           oracleRiskEndpoint: "/api/stockshield/oracle-risk",
           liquidityRiskEndpoint: "/api/stockshield/liquidity-risk",
           agentEndpoint: "/api/stockshield/agent",
+          fastApiAgentEndpoint: "/api/stockshield/fastapi-agent",
+          combinedInspectEndpoint: "/api/stockshield/combined-inspect",
+          baseRpcHealthEndpoint: "/api/stockshield/base-rpc-health",
+          fastApiBackend: getFastApiProxyConfig(),
           aiExplanationConfigured: Boolean(process.env.STOCKSHIELD_AI_API_KEY || process.env.OPENAI_API_KEY),
           baseChainId: "8453",
           mode: "read-only",
           signingEnabled: false
         }
       });
+    }
+
+    if (req.method === "GET" && parsed.pathname === "/api/stockshield/base-rpc-health") {
+      const result = await getFastApiBaseRpcHealth();
+      statusCode = 200;
+      return sendJson(res, statusCode, result);
     }
 
     if (req.method === "GET" && parsed.pathname === "/health") {
