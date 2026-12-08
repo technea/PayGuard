@@ -122,6 +122,20 @@
       <div class="wallet-row"><div style="flex:1;min-width:180px;"><h2 style="margin:0;font-size:16px;">Base Wallet</h2><div id="walletStatus" class="muted">Not connected · Read-only wallet view</div></div><button id="connectWalletBtn" type="button">Connect Wallet</button></div>
     </section>
 
+
+    <section class="card">
+      <h2 style="margin:0 0 4px;font-size:16px;">Tokenized Stock Swap · Quote Preview</h2>
+      <p class="muted" style="margin:0 0 12px;">Get a Base swap quote for a Coinbase-directory stock against USDC. Quote only: no approval, signing or transaction execution.</p>
+      <div class="search-row">
+        <select id="swapStock" aria-label="Tokenized stock"><option value="">Select a tokenized stock</option></select>
+        <select id="swapDirection" aria-label="Swap direction"><option value="stock_to_usdc">Sell stock for USDC</option><option value="usdc_to_stock">Buy stock with USDC</option></select>
+        <input id="swapAmount" type="text" inputmode="decimal" placeholder="Amount" aria-label="Swap amount" />
+        <button id="getSwapQuoteBtn" type="button">Get Quote</button>
+      </div>
+      <div id="swapQuoteStatus" class="muted" style="margin-top:10px;">Connect a Base wallet and select a stock to preview a quote.</div>
+      <div id="swapQuoteResult" class="muted" style="margin-top:8px;white-space:pre-line;"></div>
+    </section>
+
     <section class="card">
       <div class="search-row">
         <input id="addressInput" type="text" placeholder="Enter Base B20 token contract address (0x...)" value="0xb20000000000000000000078ee7ce2fE4908108C" />
@@ -176,6 +190,15 @@
     const refreshStocksBtn = document.getElementById("refreshStocksBtn");
     const connectWalletBtn = document.getElementById("connectWalletBtn");
     const walletStatus = document.getElementById("walletStatus");
+    const swapStock = document.getElementById("swapStock");
+    const swapDirection = document.getElementById("swapDirection");
+    const swapAmount = document.getElementById("swapAmount");
+    const getSwapQuoteBtn = document.getElementById("getSwapQuoteBtn");
+    const swapQuoteStatus = document.getElementById("swapQuoteStatus");
+    const swapQuoteResult = document.getElementById("swapQuoteResult");
+    const USDC_BASE = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
+    let connectedWalletAddress = null;
+    let discoveredStocks = [];
     const MAX_HISTORY_ENTRIES = 12;
     const addressInput = document.getElementById("addressInput");
     const analyzeBtn = document.getElementById("analyzeBtn");
@@ -297,6 +320,12 @@
         stockDiscoveryStatus.textContent = data?.status === "UNVERIFIED" ? "Stock reference or market data is unavailable. No authenticity conclusion can be made." : "No stocks were returned by the reference directory.";
         return;
       }
+      discoveredStocks = data.stocks.filter(stock => ADDRESS_RE.test(stock.contract_address));
+      const selected = swapStock.value;
+      swapStock.replaceChildren();
+      const placeholder = document.createElement("option"); placeholder.value = ""; placeholder.textContent = "Select a tokenized stock"; swapStock.appendChild(placeholder);
+      for (const stock of discoveredStocks) { const option = document.createElement("option"); option.value = stock.contract_address; option.textContent = stock.symbol + " · " + stock.name; swapStock.appendChild(option); }
+      if (discoveredStocks.some(stock => stock.contract_address.toLowerCase() === selected.toLowerCase())) swapStock.value = selected;
       stockDiscoveryStatus.textContent = String(data.count) + " Coinbase-directory stock reference(s) · Updated " + new Date(data.checked_at).toLocaleTimeString();
       for (const stock of data.stocks) {
         const market = stock.market || {};
@@ -333,9 +362,57 @@
           try { await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x2105" }] }); chainId = await window.ethereum.request({ method: "eth_chainId" }); }
           catch { throw new Error("Switch your wallet to Base Mainnet (8453) to continue."); }
         }
-        const address = accounts[0]; walletStatus.textContent = "Connected: " + address.slice(0, 6) + "..." + address.slice(-4) + " · Base Mainnet · Read-only"; connectWalletBtn.textContent = "Wallet Connected";
+        const address = accounts[0]; connectedWalletAddress = address; walletStatus.textContent = "Connected: " + address.slice(0, 6) + "..." + address.slice(-4) + " · Base Mainnet · Read-only"; connectWalletBtn.textContent = "Wallet Connected";
       } catch (error) { walletStatus.textContent = error.message || "Wallet connection was not completed."; }
       finally { connectWalletBtn.disabled = false; }
+    }
+
+    function parseUnits(value, decimals) {
+      const raw = String(value || "").trim();
+      if (!/^\d+(\.\d+)?$/.test(raw)) throw new Error("Enter a valid positive amount.");
+      const parts = raw.split("."); const fraction = parts[1] || "";
+      if (fraction.length > decimals) throw new Error("Amount supports at most " + decimals + " decimal places.");
+      const base = 10n ** BigInt(decimals);
+      const whole = BigInt(parts[0]);
+      const fractional = BigInt((fraction + "0".repeat(decimals)).slice(0, decimals) || "0");
+      const amount = whole * base + fractional;
+      if (amount <= 0n) throw new Error("Amount must be greater than zero.");
+      return amount.toString();
+    }
+
+    function formatUnits(value, decimals) {
+      if (typeof value !== "string" || !/^\d+$/.test(value)) return "Unavailable";
+      const base = 10n ** BigInt(decimals); const amount = BigInt(value);
+      const whole = amount / base; const fraction = (amount % base).toString().padStart(decimals, "0").replace(/0+$/, "");
+      return fraction ? whole.toString() + "." + fraction : whole.toString();
+    }
+
+    async function requestStockSwapQuote() {
+      swapQuoteResult.textContent = "";
+      try {
+        if (!connectedWalletAddress) throw new Error("Connect a Base wallet first.");
+        const stock = discoveredStocks.find(item => item.contract_address.toLowerCase() === swapStock.value.toLowerCase());
+        if (!stock) throw new Error("Select a stock from the Coinbase reference list.");
+        const amount = swapAmount.value.trim();
+        const stockToUsdc = swapDirection.value === "stock_to_usdc";
+        const sellToken = stockToUsdc ? stock.contract_address : USDC_BASE;
+        const buyToken = stockToUsdc ? USDC_BASE : stock.contract_address;
+        const sellDecimals = stockToUsdc ? stock.decimals : 6;
+        const buyDecimals = stockToUsdc ? 6 : stock.decimals;
+        const sellAmount = parseUnits(amount, sellDecimals);
+        getSwapQuoteBtn.disabled = true; swapQuoteStatus.textContent = "Checking Base route and requesting an unsigned quote...";
+        const response = await fetch("/api/zeroex-quote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chainId: "8453", sellToken, buyToken, sellAmount, taker: connectedWalletAddress, slippageBps: 100 }) });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Quote service unavailable.");
+        const normalized = data.normalized || {};
+        const buyAmount = formatUnits(normalized.buyAmount, buyDecimals);
+        const minBuyAmount = formatUnits(normalized.minBuyAmount, buyDecimals);
+        const findings = Array.isArray(data.findings) ? data.findings.map(item => item.message).filter(Boolean) : [];
+        swapQuoteStatus.textContent = "0x " + (data.verdict || "UNVERIFIED") + " · " + (data.dataStatus || "UNKNOWN") + " · " + (normalized.liquidityAvailable === false ? "Insufficient route liquidity" : normalized.liquidityAvailable === true ? "Route liquidity reported" : "Liquidity unconfirmed");
+        const lines = ["Estimated output: " + buyAmount, "Minimum output: " + minBuyAmount, "This is an unsigned quote only. No approval or transaction was sent.", ...findings];
+        swapQuoteResult.textContent = lines.join("\n");
+      } catch (error) { swapQuoteStatus.textContent = error.message || "Unable to obtain a swap quote."; }
+      finally { getSwapQuoteBtn.disabled = false; }
     }
 
     async function refreshRpcHealth() {
@@ -525,6 +602,7 @@
     refreshRpcHealth();
     refreshStocksBtn.addEventListener("click", loadStockDiscovery);
     connectWalletBtn.addEventListener("click", connectBaseWallet);
+    getSwapQuoteBtn.addEventListener("click", requestStockSwapQuote);
     loadStockDiscovery();
     if (typeof setInterval === "function") setInterval(loadStockDiscovery, 30000);
   </script>
