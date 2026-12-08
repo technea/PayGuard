@@ -1816,6 +1816,9 @@
                         });
                         if (res.ok) apiResult = await res.json();
                     }
+                    if (!apiResult) {
+                        throw new Error(`Live ${activeMod} analysis did not return a verified backend response.`);
+                    }
                 } catch (e) {
                     console.error('[PayGuard] Live API request failed.', e);
                     if (activeMod === 'url' || (activeMod === 'auto' && query.startsWith('http'))) {
@@ -1823,6 +1826,14 @@
                             verdict: 'UNVERIFIED',
                             riskLevel: 'UNKNOWN',
                             summary: 'Live URL analysis is unavailable. No local fallback verdict was substituted.',
+                            checks: [],
+                            recommendation: 'Retry when the PayGuard API is available. Do not treat this result as safe.'
+                        };
+                    } else {
+                        apiResult = {
+                            verdict: 'UNVERIFIED',
+                            riskLevel: 'UNKNOWN',
+                            summary: `Live ${activeMod} security analysis is unavailable. No local heuristic verdict was substituted.`,
                             checks: [],
                             recommendation: 'Retry when the PayGuard API is available. Do not treat this result as safe.'
                         };
