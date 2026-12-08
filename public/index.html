@@ -1148,6 +1148,92 @@
                 word-break: break-all !important;
             }
         }
+
+
+        /* Human-first PayGuard design layer */
+        :root {
+            --surface-card: #0b111b;
+            --surface-console: #080e17;
+            --border-hairline: #202d40;
+            --border-hover: rgba(0, 196, 218, .55);
+            --text-secondary: #a8b5c8;
+            --text-muted: #8190a5;
+            --accent-cyan: #42d8e8;
+            --accent-cyan-glow: rgba(66, 216, 232, .16);
+            --font-display: 'Space Grotesk', system-ui, sans-serif;
+        }
+        body { padding: clamp(12px, 2.2vw, 30px); line-height: 1.6; background-color:#070b12; }
+        .workspace-shell { max-width: 1500px; }
+        .brand-header { align-items:flex-start; gap:20px; padding-bottom:22px; }
+        .brand-subtitle { font-family:var(--font-display); font-size:.82rem; letter-spacing:.015em; text-transform:none; color:#a8b5c8; }
+        .tele-stat-pill, .shift-shortcut-pill { border-radius:9px; min-height:38px; }
+        .control-matrix { gap:16px; }
+        .module-card { background:linear-gradient(160deg,#101a29,#0a111c 72%); border:1px solid #243247; border-radius:13px; padding:clamp(17px,1.6vw,24px); box-shadow:0 12px 32px rgba(0,0,0,.22); }
+        .module-card:hover { transform:translateY(-1px); border-color:rgba(66,216,232,.42); }
+        .module-header { font-family:var(--font-display); font-size:.82rem; letter-spacing:.045em; text-transform:none; color:#b6c3d5; }
+        .header-label { font-family:var(--font-display); font-size:1rem; letter-spacing:-.015em; }
+        .header-tag, .kernel-pill { border-radius:999px; letter-spacing:.04em; }
+        .metric-readout { font-family:var(--font-display); font-size:clamp(1.7rem,3vw,2.7rem); letter-spacing:-.045em; }
+        .metric-caption { color:#a8b5c8; font-size:.9rem; line-height:1.55; max-width:38ch; }
+        .metric-footer { font-family:var(--font-display); font-size:.72rem; color:#8796aa; letter-spacing:.015em; }
+        .workspace-intro { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(280px,.85fr); gap:18px; align-items:stretch; margin:0 0 20px; }
+        .workspace-intro-copy { padding:clamp(20px,2.5vw,34px); border:1px solid #26384e; border-radius:15px; background:radial-gradient(circle at 100% 0,rgba(66,216,232,.12),transparent 45%),linear-gradient(145deg,#101b2b,#0a111b); }
+        .intro-kicker { display:block; color:#42d8e8; font:600 .68rem 'Fira Code',monospace; letter-spacing:.12em; margin-bottom:9px; }
+        .workspace-intro h2 { font-size:clamp(1.55rem,2.7vw,2.25rem); line-height:1.15; letter-spacing:-.045em; max-width:19ch; }
+        .workspace-intro p { margin-top:11px; color:#a8b5c8; max-width:62ch; font-size:.96rem; }
+        .intro-stock-link { display:flex; align-items:center; gap:13px; padding:20px; min-width:0; border:1px solid rgba(66,216,232,.25); border-radius:15px; background:#0c1623; color:#eef7ff; text-decoration:none; transition:transform .18s ease,border-color .18s ease,background .18s ease; }
+        .intro-stock-link:hover { transform:translateY(-2px); border-color:rgba(66,216,232,.55); background:#101e2e; }
+        .intro-stock-mark { display:grid; place-items:center; width:42px; height:42px; flex:0 0 42px; border-radius:12px; background:rgba(66,216,232,.1); border:1px solid rgba(66,216,232,.25); color:#42d8e8; font-weight:700; }
+        .intro-stock-link strong,.intro-stock-link small { display:block; }
+        .intro-stock-link strong { font-size:.92rem; }
+        .intro-stock-link small { margin-top:4px; color:#9aabc0; line-height:1.45; font-size:.8rem; }
+        .intro-link-arrow { margin-left:auto; color:#42d8e8; font-size:1.25rem; }
+        .module-nav-bar { gap:7px; padding:7px; border:1px solid #202d40; border-radius:12px; background:#080e17; }
+        .module-nav-btn { border-radius:8px; font-family:var(--font-display); font-size:.82rem; letter-spacing:0; padding:10px 13px; }
+        .module-nav-btn.active { background:rgba(66,216,232,.1); border-color:rgba(66,216,232,.36); box-shadow:none; }
+        .preset-title { font-family:var(--font-display); color:#a8b5c8; font-size:.78rem; letter-spacing:0; text-transform:none; }
+        .preset-pill { border-radius:8px; font-family:var(--font-display); font-size:.8rem; padding:8px 11px; }
+        .scanner-input-label { display:block; margin:2px 0 6px; color:#edf4ff; font-size:.88rem; font-weight:600; }
+        .scanner-help { color:#9aabc0; font-size:.82rem; margin:-8px 0 0; }
+        .terminal-input, .sub-input-field { min-height:50px; border-radius:9px; border-color:#2b3c54; font-size:.9rem; }
+        .terminal-input { font-family:var(--font-display); }
+        .audit-trigger-btn { min-height:50px; border-radius:9px; letter-spacing:.025em; font-family:var(--font-display); font-size:.86rem; }
+        .verdict-cockpit { border-radius:13px; border-color:#26384e; background:#080f19; }
+        .verdict-seal { border-radius:999px; letter-spacing:.035em; font-family:var(--font-display); }
+        .tri-column-grid { gap:13px; }
+        .tri-box { border-radius:10px; background:#0b1420; border-color:#26364b; }
+        .tri-box-title { color:#a8b5c8; font-family:var(--font-display); font-size:.78rem; letter-spacing:.035em; text-transform:none; }
+        .tri-box-body, .vector-row { font-family:var(--font-display); font-size:.88rem; line-height:1.6; word-break:normal; overflow-wrap:anywhere; }
+        .vector-row { border-radius:8px; padding:10px 12px; }
+        .risk-gauge-container { font-family:var(--font-display); }
+        .telemetry-console { border-radius:10px; border-color:#26364b; }
+        .log-line { word-break:normal; overflow-wrap:anywhere; }
+        .activity-disclaimer { margin:-5px 0 12px; color:#93a3b9; font-size:.82rem; line-height:1.5; }
+        button, a, input { -webkit-tap-highlight-color:transparent; }
+        button:focus-visible, a:focus-visible, input:focus-visible { outline:2px solid #42d8e8; outline-offset:3px; }
+        button:disabled { opacity:.55; cursor:not-allowed; transform:none; }
+        @media (max-width:900px) {
+            .workspace-intro { grid-template-columns:1fr; }
+            .brand-header { align-items:flex-start; }
+        }
+        @media (max-width:768px) {
+            body { padding:12px !important; }
+            .workspace-intro-copy { padding:20px; }
+            .workspace-intro h2 { max-width:unset; }
+            .module-card { border-radius:12px; }
+            .module-nav-btn { min-height:42px; }
+            .scanner-help { margin:0; }
+            .metric-footer { align-items:flex-start; }
+        }
+        @media (max-width:420px) {
+            .tele-stat-pill,.shift-shortcut-pill { flex-basis:100% !important; }
+            .intro-stock-link { padding:15px; }
+            .intro-stock-link small { font-size:.75rem; }
+        }
+        @media (prefers-reduced-motion:reduce) {
+            *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
+        }
+
     </style>
 </head>
 <body>
@@ -1220,22 +1306,35 @@
         </div>
     </header>
 
-    <!-- 3D Layered Modular Grid -->
+    <section class="workspace-intro" aria-labelledby="workspaceIntroTitle">
+        <div class="workspace-intro-copy">
+            <span class="intro-kicker">BASE SECURITY WORKSPACE</span>
+            <h2 id="workspaceIntroTitle">Check before you connect, approve, or sign.</h2>
+            <p>Choose a security tool, enter the URL, token, wallet, or transaction data, and review the evidence before taking action.</p>
+        </div>
+        <a class="intro-stock-link" href="/stockshield">
+            <span class="intro-stock-mark" aria-hidden="true">S</span>
+            <span><strong>Checking tokenized stocks?</strong><small>Open StockShield for issuer, liquidity, and price-risk checks</small></span>
+            <span class="intro-link-arrow" aria-hidden="true">→</span>
+        </a>
+    </section>
+
+    <!-- 3D Layered Grid -->
     <div class="control-matrix">
         <!-- Module 1: Active Threat Vectors -->
         <div class="module-card module-span-3 status-critical" id="threatCard">
             <div class="module-header">
                 <div class="header-label">
                     <svg viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-                    <span>Active Threat Vectors</span>
+                    <span>Security tools</span>
                 </div>
                 <span class="header-tag alert" id="threatTag">ELEVATED</span>
             </div>
-            <div class="metric-readout critical" id="activeThreatCount">01</div>
-            <div class="metric-caption" id="threatSummaryText">Honeypot transfer trap detected on monitored contract.</div>
+            <div class="metric-readout cyan" id="activeThreatCount">08</div>
+            <div class="metric-caption" id="threatSummaryText">Eight tools cover URLs, tokens, wallets, addresses, calldata, and payments.</div>
             <div class="metric-footer">
-                <span>DRAIN VECTORS: <strong style="color: var(--accent-red);">1 ACTIVE</strong></span>
-                <span>INTERCEPT: <strong style="color: var(--accent-cyan);">100%</strong></span>
+                <span>NETWORK: <strong>BASE</strong></span>
+                <span>MODE: <strong>ADVISORY</strong></span>
             </div>
         </div>
 
@@ -1244,15 +1343,15 @@
             <div class="module-header">
                 <div class="header-label">
                     <svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/><path d="M18 6h.01"/><path d="M18 18h.01"/><path d="M12 10v4"/></svg>
-                    <span>Node Consensus Health</span>
+                    <span>API availability</span>
                 </div>
                 <span class="header-tag" id="healthTag">GATEWAYS OK</span>
             </div>
             <div class="metric-readout pass" id="nodeHealthValue">200 OK</div>
-            <div class="metric-caption">All regional endpoints & RPC gateways fully operational.</div>
+            <div class="metric-caption">PayGuard checks its health endpoint. This does not represent every RPC provider.</div>
             <div class="metric-footer">
-                <span>LATENCY: <strong style="color: var(--accent-green);">14ms</strong></span>
-                <span>PEERS: <strong style="color: var(--text-primary);">64 ACTIVE</strong></span>
+                <span>SOURCE: <strong>/health</strong></span>
+                <span>STATUS: <strong>LAST CHECK</strong></span>
             </div>
         </div>
 
@@ -1261,15 +1360,15 @@
             <div class="module-header">
                 <div class="header-label">
                     <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-                    <span>Pre-Execution Audits</span>
+                    <span>Before you sign</span>
                 </div>
                 <span class="header-tag">CUMULATIVE</span>
             </div>
-            <div class="metric-readout cyan" id="totalScansCount">1,448</div>
-            <div class="metric-caption">Mempool signatures, bytecode, and URLs verified.</div>
+            <div class="metric-readout cyan" id="totalScansCount">READ-ONLY</div>
+            <div class="metric-caption">Review risk signals and transaction details. PayGuard does not sign or submit transactions.</div>
             <div class="metric-footer">
-                <span>FAIL-CLOSED: <strong style="color: var(--accent-green);">ARMED</strong></span>
-                <span>ACCURACY: <strong style="color: var(--accent-cyan);">99.4%</strong></span>
+                <span>SIGNING: <strong>DISABLED</strong></span>
+                <span>EXECUTION: <strong>NONE</strong></span>
             </div>
         </div>
 
@@ -1278,15 +1377,15 @@
             <div class="module-header">
                 <div class="header-label">
                     <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 6a6 6 0 1 0 6 6"/><circle cx="12" cy="12" r="2"/><line x1="12" y1="12" x2="19" y2="5"/></svg>
-                    <span>Ecosystem Sentinel</span>
+                    <span>Tokenized stocks</span>
                 </div>
                 <span class="header-tag">RADAR ACTIVE</span>
             </div>
-            <div class="metric-readout" style="color: var(--accent-amber);">LEVEL 2</div>
-            <div class="metric-caption">Permit2 drainer signatures tracked across global mempool.</div>
+            <div class="metric-readout" style="color: var(--accent-cyan);">STOCKSHIELD</div>
+            <div class="metric-caption">A focused workspace for token identity, liquidity, reference-price gaps, and manipulation signals.</div>
             <div class="metric-footer">
-                <span>INTEL SOURCE: <strong style="color: var(--text-primary);">MULTI-FEED</strong></span>
-                <span>ZERO-DAY: <strong style="color: var(--accent-amber);">DEFCON 2</strong></span>
+                <span>CHAIN: <strong>BASE</strong></span>
+                <span><a href="/stockshield" style="color:var(--accent-cyan);">OPEN WORKSPACE →</a></span>
             </div>
         </div>
 
@@ -1295,7 +1394,7 @@
             <div class="module-header">
                 <div class="header-label">
                     <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><circle cx="12" cy="11" r="3"/><line x1="12" y1="5" x2="12" y2="8"/><line x1="12" y1="14" x2="12" y2="17"/><line x1="6" y1="11" x2="9" y2="11"/><line x1="15" y1="11" x2="18" y2="11"/></svg>
-                    <span id="activeModuleHeader">Threat Scanner & Unified Security Engine</span>
+                    <span id="activeModuleHeader">Choose a security check</span>
                 </div>
                 <span class="header-tag" id="activeModeBadge">MODE: AUTO-DETECT</span>
             </div>
@@ -1338,7 +1437,7 @@
 
             <div class="scanner-body">
                 <div class="preset-strip" id="presetContainer">
-                    <span class="preset-title">Test Vectors:</span>
+                    <span class="preset-title">Try an example:</span>
                     <button type="button" class="preset-pill hazard" onclick="loadSample('honeypot')">
                         <svg viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                         <span>Honeypot Contract</span>
@@ -1361,12 +1460,15 @@
                     </button>
                 </div>
 
+                <label class="scanner-input-label" for="targetInput">What would you like to check?</label>
+                <p class="scanner-help">Paste a link, Base contract or wallet address, or transaction calldata. Choose a tool above if you want a specific type of check.</p>
                 <div class="scanner-entry-row">
                     <div class="input-carrier">
                         <input 
                             type="text" 
                             id="targetInput" 
-                            class="terminal-input" 
+                            class="terminal-input"
+                            aria-label="URL, Base contract address, wallet address, or transaction calldata" 
                             placeholder="Enter URL (https://...), contract address (0x...), or calldata (0x095ea7b3...)"
                             autocomplete="off"
                             spellcheck="false"
@@ -1377,7 +1479,7 @@
                     </div>
                     <button type="button" class="audit-trigger-btn" id="scanButton" onclick="executeScan()">
                         <svg viewBox="0 0 24 24" id="scanBtnSvg"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                        <span id="scanBtnText">SCAN TARGET</span>
+                        <span id="scanBtnText">CHECK NOW</span>
                     </button>
                 </div>
 
@@ -1426,7 +1528,7 @@
                         <div class="tri-box">
                             <div class="tri-box-title">
                                 <svg viewBox="0 0 24 24"><polygon points="12 2 2 7 2 17 12 22 22 17 22 7 12 2"/><polyline points="2 7 12 12 22 7"/><polyline points="12 22 12 12"/></svg>
-                                <span>Diagnostic Assessment</span>
+                                <span>What we found</span>
                             </div>
                             <div class="tri-box-body" id="resultDiagnosis">
                                 Bytecode matches known honeypot transfer-trap topology. Sell transactions are artificially restricted via hidden internal reverts.
@@ -1437,7 +1539,7 @@
                         <div class="tri-box">
                             <div class="tri-box-title">
                                 <svg viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
-                                <span>Threat Intelligence Vectors</span>
+                                <span>Signals detected</span>
                             </div>
                             <div class="threat-vector-stream" id="vectorList">
                                 <div class="vector-row crit"><span>[CRIT]</span> Non-standard fee on transfer (>90%)</div>
@@ -1450,7 +1552,7 @@
                         <div class="tri-box">
                             <div class="tri-box-title">
                                 <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></svg>
-                                <span>Action Directive</span>
+                                <span>Recommended next step</span>
                             </div>
                             <div class="tri-box-body">
                                 <strong style="color: var(--accent-red);" id="advisoryAction">BLOCK TRANSACTION EXECUTION</strong>
@@ -1469,7 +1571,7 @@
             <div class="module-header">
                 <div class="header-label">
                     <svg viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
-                    <span>Autonomous Agent Telemetry & Mempool Stream</span>
+                    <span>Example security activity</span>
                 </div>
                 <div class="telemetry-console-head">
                     <button type="button" class="console-tab-btn active" id="btnFilterAll" onclick="setLogFilter('ALL')">ALL</button>
@@ -1481,6 +1583,7 @@
                 </div>
             </div>
 
+            <p class="activity-disclaimer">Illustrative sample events for interface preview only. This feed is not a live mempool monitor or a record of actions taken against your wallet.</p>
             <div class="telemetry-console" id="logStream" role="log" aria-live="polite">
                 <!-- Pre-populated logs -->
                 <div class="log-line" data-type="PASS">
