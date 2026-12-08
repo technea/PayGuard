@@ -383,7 +383,7 @@ test("StockShield chat prefers an explicit message address and keeps it for foll
 
 test("proxy supports Base stock discovery and per-contract live market snapshots", async () => {
   const discoveryPayload = {
-    status: "VERIFIED",
+    status: "REFERENCE_DATA_AVAILABLE",
     chain_id: 8453,
     count: 1,
     stocks: [{ symbol: "NVDAc", name: "NVIDIA", contract_address: TOKEN, market: { status: "NO_ACTIVE_MARKET" } }]
