@@ -195,7 +195,7 @@ export async function proxyStockShieldRequest({ operation, address, body, client
       return { status: 502, body: { error: "StockShield service returned an invalid response. Evidence is unavailable." } };
     }
     const valid =
-      operation === "discovery" ? (isObject(parsed) && (parsed.status === "VERIFIED" || parsed.status === "UNVERIFIED") && parsed.chain_id === 8453 && Array.isArray(parsed.stocks) && parsed.stocks.length <= 50 && parsed.stocks.every(stock => isObject(stock) && isString(stock.symbol) && isString(stock.name) && isString(stock.contract_address) && ADDRESS_RE.test(stock.contract_address) && isObject(stock.market))) :
+      operation === "discovery" ? (isObject(parsed) && (parsed.status === "REFERENCE_DATA_AVAILABLE" || parsed.status === "UNVERIFIED") && parsed.chain_id === 8453 && Array.isArray(parsed.stocks) && parsed.stocks.length <= 50 && parsed.stocks.every(stock => isObject(stock) && isString(stock.symbol) && isString(stock.name) && isString(stock.contract_address) && ADDRESS_RE.test(stock.contract_address) && isObject(stock.market))) :
         operation === "market" ? (isObject(parsed) && isString(parsed.token_address) && parsed.token_address.toLowerCase() === address.toLowerCase() && parsed.chain_id === 8453 && isString(parsed.status) && isStringArray(parsed.evidence)) :
           operation === "inspect" ? validInspectionResponse(parsed, address) :
         operation === "rpcHealth" ? validRpcHealthResponse(parsed) :
