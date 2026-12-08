@@ -303,6 +303,75 @@
       body header h1 { font-size:1.35rem!important; }
     }
 
+
+
+    /* Human-first StockShield layout and interaction layer */
+    body { background:#070b12; color:#eef4ff; }
+    body .container { max-width:1540px; }
+    body .muted { color:#a8b5c8; font-family:'Space Grotesk',system-ui,sans-serif; font-size:13px; line-height:1.65; }
+    body .ws-section-kicker { color:#54dce9; font-family:'Fira Code',monospace; font-size:10px; letter-spacing:.12em; }
+    body .card { background:linear-gradient(150deg,#101a29,#0b121e 72%); border:1px solid #26364c; border-radius:14px; box-shadow:0 12px 30px rgba(0,0,0,.2); padding:clamp(18px,2vw,28px); }
+    body .card h2 { font-family:'Space Grotesk',sans-serif; letter-spacing:-.035em; }
+    body main { display:flex; flex-direction:column; gap:18px; }
+    body .page-intro { order:0; align-items:flex-start; margin:0 0 2px; }
+    body #analysisSection { order:1; }
+    body #summaryCard { order:2; }
+    body #evidenceGrid { order:3; }
+    body #marketSection { order:4; }
+    body #walletSection { order:5; }
+    body #quoteSection { order:6; }
+    body #agentSection { order:7; }
+    body .page-intro h2 { max-width:22ch; font-size:clamp(26px,3.2vw,38px)!important; line-height:1.12; }
+    body .page-intro p { max-width:70ch; margin-top:10px; font-size:14px; }
+    body .section-heading { gap:14px; }
+    body .section-heading .icon-wrap { width:42px; height:42px; border-radius:11px; background:rgba(66,216,232,.08); border-color:rgba(66,216,232,.22); }
+    body .scanner-card { background:radial-gradient(circle at 100% 0,rgba(66,216,232,.09),transparent 38%),linear-gradient(150deg,#101b2a,#0b121e 70%)!important; border-color:rgba(66,216,232,.34)!important; }
+    body .scanner-top { margin-bottom:22px; }
+    body .scanner-top h2 { font-size:clamp(21px,2.4vw,29px)!important; }
+    body .scanner-top p { max-width:72ch; }
+    body .scanner-input-label { color:#edf4ff; font:600 13px 'Space Grotesk',sans-serif; margin-bottom:9px; }
+    body .scanner-input-row { grid-template-columns:minmax(0,1fr) auto auto; gap:10px; }
+    body .scanner-input-row input { min-height:54px; border-radius:9px; border-color:#33465f; background:#080f1a; font-size:14px; }
+    body button { min-height:44px; border-radius:9px; font-family:'Space Grotesk',sans-serif; font-size:13px; letter-spacing:0; text-transform:none; }
+    body .scanner-input-row button { min-height:54px; padding:0 20px; }
+    body button.secondary { background:#172438; color:#e8f1ff; border-color:#30435d; }
+    body .input-hint { font-family:'Space Grotesk',sans-serif; font-size:12px; line-height:1.5; color:#a8b5c8; }
+    body .workflow-label { font-family:'Space Grotesk',sans-serif; font-size:12px; color:#a8b5c8; letter-spacing:0; text-transform:none; font-weight:600; }
+    body .progress-list { gap:9px; }
+    body .step { min-height:50px; border-radius:9px; padding:10px; font:500 11px/1.4 'Space Grotesk',sans-serif; color:#a8b5c8; }
+    body .step.active { background:rgba(66,216,232,.09); color:#6ce6f1; }
+    body .step.done { background:rgba(53,212,154,.07); color:#55dca8; }
+    body .stock-item { border-radius:11px; background:#0a121e; padding:18px; }
+    body .stock-price { font-variant-numeric:tabular-nums; }
+    body .section-heading p { max-width:68ch; }
+    body .chat-log { padding:4px; }
+    body input:focus-visible, body select:focus-visible, body button:focus-visible, body a:focus-visible { outline:2px solid #58dce9; outline-offset:3px; }
+    body button:disabled { opacity:.55; cursor:not-allowed; }
+    @media(max-width:1050px) {
+      body .scanner-input-row { grid-template-columns:minmax(0,1fr) auto; }
+      body .scanner-input-row #sampleBtn { grid-column:2; }
+    }
+    @media(max-width:700px) {
+      body .container { padding:16px 12px 44px; }
+      body .page-intro { display:block; }
+      body .page-intro h2 { max-width:none; }
+      body .scanner-input-row { grid-template-columns:1fr; }
+      body .scanner-input-row #sampleBtn { grid-column:auto; }
+      body .progress-list { grid-template-columns:1fr 1fr; }
+      body .section-heading { align-items:flex-start; }
+      body .section-heading .icon-wrap { width:38px; height:38px; flex-basis:38px; }
+      body .card { padding:17px; }
+      body .ws-nav { gap:5px; }
+      body .ws-nav a { min-width:40px; }
+    }
+    @media(max-width:390px) {
+      body .progress-list { grid-template-columns:1fr; }
+      body .page-intro .badge { margin-top:14px; }
+    }
+    @media(prefers-reduced-motion:reduce) {
+      *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
+    }
+
   </style>
 </head>
 <body>
@@ -339,7 +408,7 @@
 
 
     <main>
-    <div class="page-intro"><div><div class="ws-section-kicker">BASE MAINNET / SECURITY INTELLIGENCE</div><h2>StockShield Overview</h2><p class="muted">Monitor tokenized-stock markets, verify contract identity, and review liquidity and price-risk signals.</p></div><span class="badge blue"><i data-lucide="shield-check" class="ui-icon" aria-hidden="true"></i> READ-ONLY SECURITY</span></div>
+    <div class="page-intro"><div><div class="ws-section-kicker">PAYGUARD · BASE MAINNET</div><h2>Check a tokenized stock before you trust it.</h2><p class="muted">Paste a Base contract address to review who issued the token, whether there is enough liquidity to exit, how its price compares with reference NAV, and whether manipulation signals appear.</p></div><span class="badge blue"><i data-lucide="shield-check" class="ui-icon" aria-hidden="true"></i> READ-ONLY · NO SIGNING</span></div>
     <section id="marketSection" class="card">
       <div class="section-heading"><span class="icon-wrap"><i data-lucide="candlestick-chart" aria-hidden="true"></i></span><div class="section-copy"><h2>Tokenized stock market</h2><p class="muted">Live indexed prices and Coinbase reference directory · Base Mainnet</p></div><button id="refreshStocksBtn" class="secondary action-button" type="button"><i data-lucide="refresh-cw" class="ui-icon" aria-hidden="true"></i> Refresh prices</button></div>
       <div id="stockDiscoveryStatus" class="muted" style="margin:12px 0;">Loading stock market data...</div>
@@ -347,13 +416,13 @@
       <p class="muted" style="margin-bottom:0;">DEX prices and liquidity are indexed estimates, not guaranteed execution prices. Coinbase directory membership does not independently prove legal backing or custody.</p>
     </section>
     <section id="walletSection" class="card">
-      <div class="section-heading"><span class="icon-wrap"><i data-lucide="wallet-cards" aria-hidden="true"></i></span><div><h2>Base wallet</h2><p class="muted">Optional connection for read-only wallet context and quote preview</p></div></div>
+      <div class="section-heading"><span class="icon-wrap"><i data-lucide="wallet-cards" aria-hidden="true"></i></span><div><h2>Optional wallet view</h2><p class="muted">Connect only if you want a read-only view of your Base wallet. Scanning works without it.</p></div></div>
       <div class="wallet-row"><div style="flex:1;min-width:180px;"><h2 style="margin:0;font-size:16px;">Base Wallet</h2><div id="walletStatus" class="muted">Not connected · Read-only wallet view</div></div><button id="connectWalletBtn" type="button"><i data-lucide="wallet" class="ui-icon" aria-hidden="true"></i> Connect wallet</button></div>
     </section>
 
 
     <section id="quoteSection" class="card">
-      <div class="section-heading"><span class="icon-wrap"><i data-lucide="chart-no-axes-combined" aria-hidden="true"></i></span><div><h2>Swap quote preview</h2><p class="muted">Unsigned estimate only · No approval, signing, or transaction execution</p></div></div>
+      <div class="section-heading"><span class="icon-wrap"><i data-lucide="chart-no-axes-combined" aria-hidden="true"></i></span><div><h2>Check a possible exit price</h2><p class="muted">Optional quote preview · estimate only · nothing is approved, signed, or submitted</p></div></div>
       <h2 style="display:none;">Tokenized Stock Swap · Quote Preview</h2>
       <p class="muted" style="margin:0 0 12px;">Get a Base swap quote for a Coinbase-directory stock against USDC. Quote only: no approval, signing or transaction execution.</p>
       <div class="search-row">
@@ -362,26 +431,26 @@
         <input id="swapAmount" type="text" inputmode="decimal" placeholder="Amount" aria-label="Swap amount" />
         <button id="getSwapQuoteBtn" type="button"><i data-lucide="arrow-left-right" class="ui-icon" aria-hidden="true"></i> Get quote</button>
       </div>
-      <div id="swapQuoteStatus" class="muted" style="margin-top:10px;">Connect a Base wallet and select a stock to preview a quote.</div>
+      <div id="swapQuoteStatus" class="muted" style="margin-top:10px;">Choose a stock and amount to preview an indicative quote. Wallet connection is only used for read-only context.</div>
       <div id="swapQuoteResult" class="muted" style="margin-top:8px;white-space:pre-line;"></div>
     </section>
 
     <section id="analysisSection" class="card scanner-card">
-      <div class="scanner-top"><div><div class="ws-section-kicker">CONTRACT INVESTIGATION</div><h2>Scan a tokenized stock</h2><p class="muted">Paste a Base token contract address to check whether it matches a known stock, review available liquidity, compare market price with reference NAV, and inspect manipulation signals.</p></div><span class="badge blue"><i data-lucide="scan-eye" class="ui-icon" aria-hidden="true"></i> 5-CHECK SCAN</span></div>
-      <label class="scanner-input-label" for="addressInput">Base contract address</label>
+      <div class="scanner-top"><div><div class="ws-section-kicker">START HERE</div><h2>Analyze a stock token</h2><p class="muted">Enter the token contract from Base. You do not need to connect a wallet. We will explain what each check means and what it could mean for your ability to exit.</p></div><span class="badge blue"><i data-lucide="scan-eye" class="ui-icon" aria-hidden="true"></i> 5 SECURITY CHECKS</span></div>
+      <label class="scanner-input-label" for="addressInput">Token contract address on Base</label>
       <div class="scanner-input-row">
         <input id="addressInput" type="text" placeholder="0x… Paste the 42-character contract address" autocomplete="off" spellcheck="false" />
         <button id="analyzeBtn" type="button"><i data-lucide="scan-eye" class="ui-icon" aria-hidden="true"></i> Analyze token</button>
         <button id="sampleBtn" class="secondary" type="button"><i data-lucide="flask-conical" class="ui-icon"></i> Try sample</button>
       </div>
-      <div class="input-hint"><i data-lucide="info"></i><span>Only a Base contract address is needed. No wallet connection required.</span></div>
-      <div class="workflow-label">What StockShield checks</div>
+      <div class="input-hint"><i data-lucide="info" aria-hidden="true"></i><span>No wallet connection needed. Analysis is read-only; StockShield never signs or sends a transaction.</span></div>
+      <div class="workflow-label">What we check for you</div>
       <div id="progressBar" class="progress-list">
-        <span class="step" data-step="rpc">1. Base RPC &amp; Identity</span>
-        <span class="step" data-step="issuer">2. Coinbase Reference &amp; Supply</span>
-        <span class="step" data-step="liq">3. Liquidity Floor</span>
-        <span class="step" data-step="nav">4. Chainlink NAV &amp; Manipulation</span>
-        <span class="step" data-step="agent">5. Advisory Verdict</span>
+        <span class="step" data-step="rpc">1. Network &amp; token details</span>
+        <span class="step" data-step="issuer">2. Issuer / reference match</span>
+        <span class="step" data-step="liq">3. Liquidity &amp; exit risk</span>
+        <span class="step" data-step="nav">4. Price vs. reference NAV</span>
+        <span class="step" data-step="agent">5. Risk summary</span>
       </div>
       <div id="loadingBanner" class="muted" style="display:none;margin-top:10px;"></div>
     </section>
@@ -406,12 +475,12 @@
     </section>
 
     <section id="agentSection" class="card">
-      <div class="section-heading"><span class="icon-wrap"><i data-lucide="brain-circuit" aria-hidden="true"></i></span><div><h2>Ask the security agent</h2><p class="muted">Ask about contract identity, liquidity depth, NAV divergence, or manipulation signals</p></div></div>
+      <div class="section-heading"><span class="icon-wrap"><i data-lucide="brain-circuit" aria-hidden="true"></i></span><div><h2>Ask StockShield</h2><p class="muted">Get a plain-language explanation of a scan result, liquidity concern, or price gap</p></div></div>
       <h2 style="display:none;">Conversational AI Security Agent</h2>
-      <p class="muted" style="margin-top:0;">Ask follow-up questions or submit any Base contract address. The agent invokes controlled StockShield tools and never executes transactions.</p>
+      <p class="muted" style="margin-top:0;">Ask what a finding means, why liquidity may make an exit difficult, or how a price gap should be interpreted. The agent is advisory only and never executes transactions.</p>
       <div id="chatLog" class="chat-log"></div>
       <form id="chatForm" class="search-row">
-        <input id="chatInput" type="text" placeholder="Ask about identity, Coinbase NAV divergence, liquidity depth, or manipulation signals..." />
+        <input id="chatInput" type="text" aria-label="Ask StockShield a question" placeholder="What does low liquidity mean for my ability to sell?" />
         <button id="chatBtn" type="submit"><i data-lucide="send" class="ui-icon" aria-hidden="true"></i> Ask agent</button>
       </form>
       <div id="chatStatus" class="muted" style="display:none;margin-top:8px;"></div>
