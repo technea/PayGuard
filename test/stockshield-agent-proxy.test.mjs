@@ -298,6 +298,13 @@ test("StockShield dashboard renders untrusted values as text, never HTML", async
   assert.equal(context.__xss, undefined);
 });
 
+test("StockShield chat rejects malformed or multiple message addresses before using the selected sample", () => {
+  const html = readFileSync(path.join(process.cwd(), "public", "stockshield.html"), "utf8");
+  assert.match(html, /const addressLike = message\.match\(\/\\b0x\[a-zA-Z0-9\]\{1,64\}\\b\/g\)/);
+  assert.match(html, /addressLike\.length && addressLike\.length !== validAddresses\.length/);
+  assert.match(html, /validAddresses\.length > 1/);
+});
+
 test("StockShield chat prefers an explicit message address and keeps it for follow-ups", async () => {
   const { readFileSync } = await import("node:fs");
   const vm = await import("node:vm");
