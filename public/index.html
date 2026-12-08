@@ -1269,7 +1269,7 @@
                     <h1 class="brand-title">PAYGUARD</h1>
                     <span class="kernel-pill">
                         <span class="kernel-pulse" id="kernelStatusBeacon"></span>
-                        KERNEL // v2.4.0-PROD
+                        SECURITY WORKSPACE
                     </span>
                 </div>
                 <div class="brand-subtitle">Autonomous Web3 Security Workspace & Defense Matrix</div>
@@ -1289,14 +1289,9 @@
                 <strong>BASE [8453]</strong>
             </div>
             <div class="tele-stat-pill">
-                <svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
-                <span>BLOCK:</span>
-                <strong id="blockHeightDisplay">#22,481,948</strong>
-            </div>
-            <div class="tele-stat-pill">
                 <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 14 14"/></svg>
-                <span>CONSENSUS:</span>
-                <strong style="color: var(--accent-green);" id="consensusDisplay">SYNCHRONIZED (14ms)</strong>
+                <span>MODE:</span>
+                <strong style="color: var(--accent-cyan);" id="consensusDisplay">READ-ONLY · ADVISORY</strong>
             </div>
             <a href="/stockshield" class="tele-stat-pill" style="text-decoration:none;border-color:rgba(0,242,255,0.4);" title="Open Base Tokenized Stock AI Security Agent">
                 <svg viewBox="0 0 24 24"><path d="M12 2L3 7v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-9-5z"/></svg>
@@ -1322,13 +1317,13 @@
     <!-- 3D Layered Grid -->
     <div class="control-matrix">
         <!-- Module 1: Active Threat Vectors -->
-        <div class="module-card module-span-3 status-critical" id="threatCard">
+        <div class="module-card module-span-3" id="threatCard">
             <div class="module-header">
                 <div class="header-label">
                     <svg viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                     <span>Security tools</span>
                 </div>
-                <span class="header-tag alert" id="threatTag">ELEVATED</span>
+                <span class="header-tag" id="threatTag">8 TOOLS</span>
             </div>
             <div class="metric-readout cyan" id="activeThreatCount">08</div>
             <div class="metric-caption" id="threatSummaryText">Eight tools cover URLs, tokens, wallets, addresses, calldata, and payments.</div>
@@ -1339,15 +1334,15 @@
         </div>
 
         <!-- Module 2: Node Consensus Health -->
-        <div class="module-card module-span-3 status-pass">
+        <div class="module-card module-span-3">
             <div class="module-header">
                 <div class="header-label">
                     <svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/><path d="M18 6h.01"/><path d="M18 18h.01"/><path d="M12 10v4"/></svg>
                     <span>API availability</span>
                 </div>
-                <span class="header-tag" id="healthTag">GATEWAYS OK</span>
+                <span class="header-tag" id="healthTag">NOT CHECKED</span>
             </div>
-            <div class="metric-readout pass" id="nodeHealthValue">200 OK</div>
+            <div class="metric-readout" id="nodeHealthValue">CHECKING</div>
             <div class="metric-caption">PayGuard checks its health endpoint. This does not represent every RPC provider.</div>
             <div class="metric-footer">
                 <span>SOURCE: <strong>/health</strong></span>
@@ -1362,7 +1357,7 @@
                     <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
                     <span>Before you sign</span>
                 </div>
-                <span class="header-tag">CUMULATIVE</span>
+                <span class="header-tag">NO SIGNING</span>
             </div>
             <div class="metric-readout cyan" id="totalScansCount">READ-ONLY</div>
             <div class="metric-caption">Review risk signals and transaction details. PayGuard does not sign or submit transactions.</div>
@@ -1379,7 +1374,7 @@
                     <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 6a6 6 0 1 0 6 6"/><circle cx="12" cy="12" r="2"/><line x1="12" y1="12" x2="19" y2="5"/></svg>
                     <span>Tokenized stocks</span>
                 </div>
-                <span class="header-tag">RADAR ACTIVE</span>
+                <span class="header-tag">OPEN MODULE</span>
             </div>
             <div class="metric-readout" style="color: var(--accent-cyan);">STOCKSHIELD</div>
             <div class="metric-caption">A focused workspace for token identity, liquidity, reference-price gaps, and manipulation signals.</div>
