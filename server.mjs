@@ -1024,8 +1024,18 @@ async function requestHandler(req, res) {
   } catch (error) {
     console.error("[PayGuard Server Error]", error);
     statusCode = Number.isInteger(error && error.statusCode) ? error.statusCode : 500;
-    const message = statusCode >= 500 ? (process.env.NODE_ENV === "development" ? (error.stack || error.message) : "Internal error. Check server logs.") : error.message;
-    return sendJson(res, statusCode, { error: message });
+    const safeStockShieldProxyError = error?.name === "StockShieldProxyError" &&
+      typeof error.code === "string" &&
+      typeof error.message === "string";
+    const message = safeStockShieldProxyError
+      ? error.message
+      : statusCode >= 500
+        ? (process.env.NODE_ENV === "development" ? (error.stack || error.message) : "Internal error. Check server logs.")
+        : error.message;
+    return sendJson(res, statusCode, {
+      error: message,
+      ...(safeStockShieldProxyError ? { code: error.code } : {})
+    });
   } finally {
     inFlight = Math.max(0, inFlight - 1);
     if (!(route === "other" && req.url === "/metrics")) {
