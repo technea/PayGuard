@@ -75,6 +75,15 @@
     .msg.agent { background: var(--panel-2); border: 1px solid var(--border); align-self: flex-start; max-width: 94%; }
     .muted { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
     a { color: #8cb4ff; text-decoration: none; }
+
+    .stock-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+    .stock-item { background: var(--bg); border: 1px solid var(--border); border-radius: 11px; padding: 12px; min-width: 0; }
+    .stock-item-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+    .stock-price { font-size: 21px; font-weight: 700; margin: 8px 0 2px; }
+    .stock-item button { margin-top: 10px; width: 100%; }
+    .wallet-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .wallet-row button { flex: 0 0 auto; }
+    @media (max-width: 480px) { .wallet-row button { width: 100%; } }
     @media (max-width: 480px) {
       .container { padding: 14px 10px 48px; }
       button { width: 100%; }
@@ -98,6 +107,20 @@
         <a class="badge" href="/workspace">Security Workspace</a>
       </div>
     </header>
+
+
+    <section class="card">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+        <div><h2 style="margin:0;font-size:16px;">Base Tokenized Stocks</h2><p class="muted" style="margin:4px 0 0;">Live indexed market prices · Coinbase reference directory · Base Mainnet</p></div>
+        <button id="refreshStocksBtn" class="secondary" type="button">Refresh Prices</button>
+      </div>
+      <div id="stockDiscoveryStatus" class="muted" style="margin:12px 0;">Loading stock market data...</div>
+      <div id="stockGrid" class="stock-grid"></div>
+      <p class="muted" style="margin-bottom:0;">DEX prices and liquidity are indexed estimates, not guaranteed execution prices. Coinbase directory membership does not independently prove legal backing or custody.</p>
+    </section>
+    <section class="card">
+      <div class="wallet-row"><div style="flex:1;min-width:180px;"><h2 style="margin:0;font-size:16px;">Base Wallet</h2><div id="walletStatus" class="muted">Not connected · Read-only wallet view</div></div><button id="connectWalletBtn" type="button">Connect Wallet</button></div>
+    </section>
 
     <section class="card">
       <div class="search-row">
@@ -148,6 +171,11 @@
 
   <script>
     const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
+    const stockGrid = document.getElementById("stockGrid");
+    const stockDiscoveryStatus = document.getElementById("stockDiscoveryStatus");
+    const refreshStocksBtn = document.getElementById("refreshStocksBtn");
+    const connectWalletBtn = document.getElementById("connectWalletBtn");
+    const walletStatus = document.getElementById("walletStatus");
     const MAX_HISTORY_ENTRIES = 12;
     const addressInput = document.getElementById("addressInput");
     const analyzeBtn = document.getElementById("analyzeBtn");
@@ -256,6 +284,58 @@
         codeList.appendChild(empty);
       }
       el.appendChild(codeList);
+    }
+
+    function formatUsd(value) {
+      if (typeof value !== "number" || !Number.isFinite(value)) return "Unavailable";
+      return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: value < 1 ? 6 : 2 }).format(value);
+    }
+
+    function renderStockDiscovery(data) {
+      stockGrid.replaceChildren();
+      if (!Array.isArray(data?.stocks) || data.stocks.length === 0) {
+        stockDiscoveryStatus.textContent = data?.status === "UNVERIFIED" ? "Stock reference or market data is unavailable. No authenticity conclusion can be made." : "No stocks were returned by the reference directory.";
+        return;
+      }
+      stockDiscoveryStatus.textContent = String(data.count) + " Coinbase-directory stock reference(s) · Updated " + new Date(data.checked_at).toLocaleTimeString();
+      for (const stock of data.stocks) {
+        const market = stock.market || {};
+        const card = document.createElement("article"); card.className = "stock-item";
+        const head = document.createElement("div"); head.className = "stock-item-head";
+        const symbol = document.createElement("strong"); symbol.textContent = stock.symbol + " · " + stock.name;
+        const status = document.createElement("span"); status.className = badgeClass(market.status); status.textContent = market.status || "UNVERIFIED";
+        head.append(symbol, status);
+        const price = document.createElement("div"); price.className = "stock-price"; price.textContent = formatUsd(market.price_usd);
+        const change = document.createElement("div"); change.className = "kv"; change.textContent = "24h: " + (typeof market.price_change_24h_pct === "number" ? market.price_change_24h_pct + "%" : "Unavailable");
+        const total = market.liquidity?.reported_total_liquidity_usd;
+        const liquidity = document.createElement("div"); liquidity.className = "kv"; liquidity.textContent = "Reported liquidity: " + (typeof total === "number" ? formatUsd(total) : market.status === "NO_ACTIVE_MARKET" ? "$0 · no indexed pool" : "Unavailable");
+        const button = document.createElement("button"); button.className = "secondary"; button.type = "button"; button.textContent = "Analyze Stock";
+        button.addEventListener("click", () => { addressInput.value = stock.contract_address; analyzeStock(); window.scrollTo({ top: document.querySelector("#addressInput").getBoundingClientRect().top + window.scrollY - 24, behavior: "smooth" }); });
+        card.append(head, price, change, liquidity, button); stockGrid.appendChild(card);
+      }
+    }
+
+    async function loadStockDiscovery() {
+      refreshStocksBtn.disabled = true; stockDiscoveryStatus.textContent = "Refreshing Base tokenized-stock prices...";
+      try { const response = await fetch("/api/stockshield/discovery"); const data = await response.json(); if (!response.ok) throw new Error(data.error || "Market data unavailable"); renderStockDiscovery(data); }
+      catch (error) { stockDiscoveryStatus.textContent = "Unable to load stock market data: " + error.message; }
+      finally { refreshStocksBtn.disabled = false; }
+    }
+
+    async function connectBaseWallet() {
+      if (!window.ethereum || typeof window.ethereum.request !== "function") { walletStatus.textContent = "No compatible wallet detected. Install a Base-compatible wallet."; return; }
+      connectWalletBtn.disabled = true;
+      try {
+        const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+        if (!Array.isArray(accounts) || !accounts[0] || !ADDRESS_RE.test(accounts[0])) throw new Error("Wallet did not return a valid EVM address.");
+        let chainId = await window.ethereum.request({ method: "eth_chainId" });
+        if (String(chainId).toLowerCase() !== "0x2105") {
+          try { await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x2105" }] }); chainId = await window.ethereum.request({ method: "eth_chainId" }); }
+          catch { throw new Error("Switch your wallet to Base Mainnet (8453) to continue."); }
+        }
+        const address = accounts[0]; walletStatus.textContent = "Connected: " + address.slice(0, 6) + "..." + address.slice(-4) + " · Base Mainnet · Read-only"; connectWalletBtn.textContent = "Wallet Connected";
+      } catch (error) { walletStatus.textContent = error.message || "Wallet connection was not completed."; }
+      finally { connectWalletBtn.disabled = false; }
     }
 
     async function refreshRpcHealth() {
@@ -443,6 +523,10 @@
       analyzeStock();
     });
     refreshRpcHealth();
+    refreshStocksBtn.addEventListener("click", loadStockDiscovery);
+    connectWalletBtn.addEventListener("click", connectBaseWallet);
+    loadStockDiscovery();
+    setInterval(loadStockDiscovery, 30000);
   </script>
 </body>
 </html>
