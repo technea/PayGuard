@@ -334,13 +334,17 @@
         const symbol = document.createElement("strong"); symbol.textContent = stock.symbol + " · " + stock.name;
         const status = document.createElement("span"); status.className = badgeClass(market.status); status.textContent = market.status || "UNVERIFIED";
         head.append(symbol, status);
+        const priceLabel = document.createElement("div"); priceLabel.className = "kv"; priceLabel.textContent = "DEX market price";
         const price = document.createElement("div"); price.className = "stock-price"; price.textContent = formatUsd(market.price_usd);
+        const nav = document.createElement("div"); nav.className = "kv";
+        const navUpdated = stock.reference_price_updated_at ? " · updated " + new Date(stock.reference_price_updated_at).toLocaleString() : "";
+        nav.textContent = "Coinbase NAV reference: " + formatUsd(stock.reference_price_usd) + navUpdated;
         const change = document.createElement("div"); change.className = "kv"; change.textContent = "24h: " + (typeof market.price_change_24h_pct === "number" ? market.price_change_24h_pct + "%" : "Unavailable");
         const total = market.liquidity?.reported_total_liquidity_usd;
         const liquidity = document.createElement("div"); liquidity.className = "kv"; liquidity.textContent = "Reported liquidity: " + (typeof total === "number" ? formatUsd(total) : market.status === "NO_ACTIVE_MARKET" ? "$0 · no indexed pool" : "Unavailable");
         const button = document.createElement("button"); button.className = "secondary"; button.type = "button"; button.textContent = "Analyze Stock";
         button.addEventListener("click", () => { addressInput.value = stock.contract_address; analyzeStock(); window.scrollTo({ top: document.querySelector("#addressInput").getBoundingClientRect().top + window.scrollY - 24, behavior: "smooth" }); });
-        card.append(head, price, change, liquidity, button); stockGrid.appendChild(card);
+        card.append(head, priceLabel, price, nav, change, liquidity, button); stockGrid.appendChild(card);
       }
     }
 
