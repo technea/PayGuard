@@ -435,4 +435,7 @@ test("StockShield dashboard exposes live stock discovery and read-only Base wall
   assert.match(html, /eth_requestAccounts/);
   assert.match(html, /wallet_switchEthereumChain/);
   assert.match(html, /Base Mainnet · Read-only/);
+  assert.match(html, /\/api\/zeroex-quote/);
+  assert.match(html, /Swap quote blocked/);
+  assert.doesNotMatch(html, /eth_sendTransaction/, "StockShield quote preview must never submit a transaction");
 });
