@@ -526,7 +526,7 @@
     refreshStocksBtn.addEventListener("click", loadStockDiscovery);
     connectWalletBtn.addEventListener("click", connectBaseWallet);
     loadStockDiscovery();
-    setInterval(loadStockDiscovery, 30000);
+    if (typeof setInterval === "function") setInterval(loadStockDiscovery, 30000);
   </script>
 </body>
 </html>
