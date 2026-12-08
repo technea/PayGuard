@@ -164,22 +164,70 @@
       });
     }
 
-    function renderCard(elId, title, data, extraRows) {
+    function renderCard(elId, title, data, extraRows = []) {
       const el = document.getElementById(elId);
       const status = data?.status || "UNVERIFIED";
-      const codes = (data?.evidence || []).map(c => `<span class="code-pill">${c}</span>`).join("");
-      const warnings = (data?.warnings || []).map(w => `<div class="kv" style="color:var(--amber);">Warning: ${w}</div>`).join("");
-      const note = status === "UNVERIFIED" ? `<div class="kv" style="color:var(--amber);">Missing or unavailable evidence keeps this check UNVERIFIED.</div>` : "";
-      el.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
-          <strong style="font-size:15px;">${title}</strong>
-          <span class="${badgeClass(status)}">${status}</span>
-        </div>
-        ${extraRows}
-        ${warnings}
-        ${note}
-        <div class="code-list">${codes || '<span class="code-pill">NO_EVIDENCE_CODES</span>'}</div>
-      `;
+      el.replaceChildren();
+
+      const header = document.createElement("div");
+      header.style.display = "flex";
+      header.style.justifyContent = "space-between";
+      header.style.alignItems = "center";
+      header.style.gap = "8px";
+      header.style.marginBottom = "8px";
+
+      const heading = document.createElement("strong");
+      heading.style.fontSize = "15px";
+      heading.textContent = String(title);
+      const statusBadge = document.createElement("span");
+      statusBadge.className = badgeClass(status);
+      statusBadge.textContent = String(status);
+      header.append(heading, statusBadge);
+      el.appendChild(header);
+
+      for (const item of extraRows) {
+        const row = document.createElement("div");
+        row.className = "kv";
+        const label = document.createElement("span");
+        label.textContent = `${String(item.label)}: `;
+        const value = document.createElement("strong");
+        value.textContent = String(item.value ?? "Unavailable");
+        row.append(label, value);
+        el.appendChild(row);
+      }
+
+      for (const warning of (Array.isArray(data?.warnings) ? data.warnings : [])) {
+        const warningEl = document.createElement("div");
+        warningEl.className = "kv";
+        warningEl.style.color = "var(--amber)";
+        warningEl.textContent = `Warning: ${String(warning)}`;
+        el.appendChild(warningEl);
+      }
+
+      if (status === "UNVERIFIED") {
+        const note = document.createElement("div");
+        note.className = "kv";
+        note.style.color = "var(--amber)";
+        note.textContent = "Missing or unavailable evidence keeps this check UNVERIFIED.";
+        el.appendChild(note);
+      }
+
+      const codeList = document.createElement("div");
+      codeList.className = "code-list";
+      const evidence = Array.isArray(data?.evidence) ? data.evidence : [];
+      for (const code of evidence) {
+        const pill = document.createElement("span");
+        pill.className = "code-pill";
+        pill.textContent = String(code);
+        codeList.appendChild(pill);
+      }
+      if (evidence.length === 0) {
+        const empty = document.createElement("span");
+        empty.className = "code-pill";
+        empty.textContent = "NO_EVIDENCE_CODES";
+        codeList.appendChild(empty);
+      }
+      el.appendChild(codeList);
     }
 
     async function refreshRpcHealth() {
@@ -220,23 +268,23 @@
         const o = data.evidence.oracle;
         const m = data.evidence.market_manipulation;
 
-        renderCard("cardAuth", "Token Identity & Authenticity", a, `
-          <div class="kv">Asset: <strong>${a.registered_asset ? `${a.registered_asset.symbol} (${a.registered_asset.name})` : "Not in Coinbase directory"}</strong></div>
-          <div class="kv">Total Supply: <strong>${a.total_supply ?? "Unavailable"}</strong></div>
-        `);
-        renderCard("cardLiq", "Liquidity Intelligence", l, `
-          <div class="kv">Total Liquidity: <strong>${l.reported_total_liquidity_usd != null ? `$${Number(l.reported_total_liquidity_usd).toLocaleString()}` : "Unavailable"}</strong></div>
-          <div class="kv">Pools Found: <strong>${l.pool_count ?? 0}</strong></div>
-        `);
-        renderCard("cardNav", "NAV & Price Verification", o, `
-          <div class="kv">Reference NAV: <strong>${o.reference_price_usd != null ? `$${o.reference_price_usd}` : "Unavailable"}</strong></div>
-          <div class="kv">DEX Price: <strong>${o.dex_price_usd != null ? `$${o.dex_price_usd}` : "Unavailable"}</strong></div>
-          <div class="kv">Divergence: <strong>${o.divergence_pct != null ? `${o.divergence_pct}%` : "N/A"}</strong></div>
-        `);
-        renderCard("cardManip", "Market Manipulation Intelligence", m, `
-          <div class="kv">Signals: <strong>${(m.signals || []).length ? m.signals.join(", ") : "None detected"}</strong></div>
-          <div class="kv">Missing Fields: <strong>${(m.missing_fields || []).length ? m.missing_fields.join(", ") : "None"}</strong></div>
-        `);
+        renderCard("cardAuth", "Token Identity & Authenticity", a, [
+          { label: "Asset", value: a.registered_asset ? `${a.registered_asset.symbol} (${a.registered_asset.name})` : "Not in Coinbase directory" },
+          { label: "Total Supply", value: a.total_supply ?? "Unavailable" }
+        ]);
+        renderCard("cardLiq", "Liquidity Intelligence", l, [
+          { label: "Total Liquidity", value: l.reported_total_liquidity_usd != null ? `${Number(l.reported_total_liquidity_usd).toLocaleString()}` : "Unavailable" },
+          { label: "Pools Found", value: l.pool_count ?? 0 }
+        ]);
+        renderCard("cardNav", "NAV & Price Verification", o, [
+          { label: "Reference NAV", value: o.reference_price_usd != null ? `${o.reference_price_usd}` : "Unavailable" },
+          { label: "DEX Price", value: o.dex_price_usd != null ? `${o.dex_price_usd}` : "Unavailable" },
+          { label: "Divergence", value: o.divergence_pct != null ? `${o.divergence_pct}%` : "N/A" }
+        ]);
+        renderCard("cardManip", "Market Manipulation Intelligence", m, [
+          { label: "Signals", value: (m.signals || []).length ? m.signals.join(", ") : "None detected" },
+          { label: "Missing Fields", value: (m.missing_fields || []).length ? m.missing_fields.join(", ") : "None" }
+        ]);
       } catch (err) {
         summaryCard.style.display = "block";
         document.getElementById("overallBadge").textContent = "UNAVAILABLE";
@@ -251,9 +299,26 @@
     function appendMessage(role, text, meta = "") {
       const div = document.createElement("div");
       div.className = `msg ${role === "user" ? "user" : "agent"}`;
-      div.innerHTML = `<div>${text}</div>${meta ? `<div class="muted" style="margin-top:6px;font-size:11px;">${meta}</div>` : ""}`;
+      const messageText = document.createElement("div");
+      messageText.textContent = String(text ?? "");
+      div.appendChild(messageText);
+      if (meta) {
+        const metaText = document.createElement("div");
+        metaText.className = "muted";
+        metaText.style.marginTop = "6px";
+        metaText.style.fontSize = "11px";
+        metaText.textContent = String(meta);
+        div.appendChild(metaText);
+      }
       chatLog.appendChild(div);
       chatLog.scrollTop = chatLog.scrollHeight;
+    }
+
+    function resolveChatTokenAddress(message, selectedAddress) {
+      const explicitAddress = String(message || "").match(/\\b0x[a-fA-F0-9]{40}\\b/);
+      if (explicitAddress) return explicitAddress[0];
+      const selected = String(selectedAddress || "").trim();
+      return /^0x[a-fA-F0-9]{40}$/.test(selected) ? selected : null;
     }
 
     chatForm.addEventListener("submit", async (e) => {
@@ -263,10 +328,14 @@
       chatInput.value = "";
       appendMessage("user", message);
       try {
+        const tokenAddress = resolveChatTokenAddress(message, addressInput.value);
+        if (tokenAddress && message.match(/\\b0x[a-fA-F0-9]{40}\\b/)) {
+          addressInput.value = tokenAddress;
+        }
         const res = await fetch("/api/stockshield/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message, token_address: addressInput.value.trim() || null, history: chatHistory.slice(-6) })
+          body: JSON.stringify({ message, token_address: tokenAddress, history: chatHistory.slice(-6) })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Agent unavailable");
