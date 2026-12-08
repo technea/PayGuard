@@ -329,7 +329,7 @@
       appendMessage("user", message);
       try {
         const tokenAddress = resolveChatTokenAddress(message, addressInput.value);
-        if (tokenAddress && message.match(/\\b0x[a-fA-F0-9]{40}\\b/)) {
+        if (tokenAddress && message.match(/\b0x[a-fA-F0-9]{40}\b/)) {
           addressInput.value = tokenAddress;
         }
         const res = await fetch("/api/stockshield/chat", {
