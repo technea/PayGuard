@@ -18,6 +18,9 @@ import {
   getZeroExConfigStatus
 } from "./src/plugin.mjs";
 import { handleMcpHttpRequest } from "./src/mcp/streamable-http.mjs";
+import { inspectBaseStockToken } from "./src/stockshield/b20-inspector.mjs";
+import { inspectConnectedStockToken } from "./src/stockshield/connected-inspector.mjs";
+import { inspectFastApiStockToken, getFastApiBaseRpcHealth, getFastApiProxyConfig } from "./src/stockshield/fastapi-proxy.mjs";
 import { runSecurityAssessment } from "./src/agent/orchestrator.mjs";
 import { BAZAAR_DISCOVERY_METADATA, build402Challenge, verifyPaymentProof } from "./paybox.mjs";
 
@@ -185,6 +188,10 @@ function routeLabel(path) {
   if (path === "/api/zeroex-price") return "zeroex_price";
   if (path === "/api/zeroex-quote") return "zeroex_quote";
   if (path === "/api/zeroex-decode") return "zeroex_decode";
+  if (path === "/api/stockshield/inspect") return "stockshield_inspect";
+  if (path === "/api/stockshield/fastapi-agent") return "stockshield_fastapi_agent";
+  if (path === "/api/stockshield/combined-inspect") return "stockshield_combined_inspect";
+  if (path === "/api/stockshield/base-rpc-health") return "stockshield_base_rpc_health";
   if (path === "/api/assess") return "assess";
   if (path === "/mcp") return "mcp";
   if (path === "/api/capabilities") return "capabilities";
@@ -563,6 +570,21 @@ const routes = new Map([
     recordVerdict("zeroex_decode", result.verdict);
     return result;
   }],
+  ["/api/stockshield/inspect", async input => {
+    const result = await inspectBaseStockToken(input);
+    recordVerdict("stockshield_inspect", result.status === "VERIFIED" ? "PASS" : result.status);
+    return result;
+  }],
+  ["/api/stockshield/fastapi-agent", async input => {
+    const result = await inspectFastApiStockToken(input);
+    recordVerdict("stockshield_fastapi_agent", result.status);
+    return result;
+  }],
+  ["/api/stockshield/combined-inspect", async input => {
+    const result = await inspectConnectedStockToken(input);
+    recordVerdict("stockshield_combined_inspect", result.status);
+    return result;
+  }],
   ["/api/assess", async input => {
     if (!input || typeof input !== "object" || Array.isArray(input)) {
       const error = new Error("Assessment request body must be a JSON object.");
@@ -842,6 +864,10 @@ async function requestHandler(req, res) {
           tokenSecurity: "/api/token-security",
           addressSecurity: "/api/address-security",
           scanWalletTokens: "/api/scan-wallet-tokens",
+          stockShieldNodeInspect: "/api/stockshield/inspect",
+          stockShieldFastApiAgent: "/api/stockshield/fastapi-agent",
+          stockShieldCombinedInspect: "/api/stockshield/combined-inspect",
+          stockShieldBaseRpcHealth: "/api/stockshield/base-rpc-health",
           capabilities: "/api/capabilities",
           bazaar: "/.well-known/x402-bazaar.json",
           metrics: "/metrics"
@@ -870,9 +896,26 @@ async function requestHandler(req, res) {
           "wallet-token-scanner",
           "threat-report",
           "zeroex-swap-v2",
-          "zeroex-decoder"
-        ]
+          "zeroex-decoder",
+          "stockshield-token-authenticity"
+        ],
+        stockShield: {
+          inspectEndpoint: "/api/stockshield/inspect",
+          fastApiAgentEndpoint: "/api/stockshield/fastapi-agent",
+          combinedInspectEndpoint: "/api/stockshield/combined-inspect",
+          baseRpcHealthEndpoint: "/api/stockshield/base-rpc-health",
+          fastApiBackend: getFastApiProxyConfig(),
+          baseChainId: "8453",
+          mode: "read-only",
+          signingEnabled: false
+        }
       });
+    }
+
+    if (req.method === "GET" && parsed.pathname === "/api/stockshield/base-rpc-health") {
+      const result = await getFastApiBaseRpcHealth();
+      statusCode = 200;
+      return sendJson(res, statusCode, result);
     }
 
     if (req.method === "GET" && parsed.pathname === "/health") {
@@ -957,8 +1000,18 @@ async function requestHandler(req, res) {
   } catch (error) {
     console.error("[PayGuard Server Error]", error);
     statusCode = Number.isInteger(error && error.statusCode) ? error.statusCode : 500;
-    const message = statusCode >= 500 ? (process.env.NODE_ENV === "development" ? (error.stack || error.message) : "Internal error. Check server logs.") : error.message;
-    return sendJson(res, statusCode, { error: message });
+    const safeStockShieldProxyError = error?.name === "StockShieldProxyError" &&
+      typeof error.code === "string" &&
+      typeof error.message === "string";
+    const message = safeStockShieldProxyError
+      ? error.message
+      : statusCode >= 500
+        ? (process.env.NODE_ENV === "development" ? (error.stack || error.message) : "Internal error. Check server logs.")
+        : error.message;
+    return sendJson(res, statusCode, {
+      error: message,
+      ...(safeStockShieldProxyError ? { code: error.code } : {})
+    });
   } finally {
     inFlight = Math.max(0, inFlight - 1);
     if (!(route === "other" && req.url === "/metrics")) {
