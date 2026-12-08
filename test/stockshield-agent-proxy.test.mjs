@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import test from "node:test";
 
 import { proxyStockShieldRequest } from "../src/stockshield-proxy.mjs";
@@ -128,3 +130,73 @@ test("proxyStockShieldRequest forwards chat and handles upstream failures", asyn
   });
   assert.equal(upstream401.status, 401);
 });
+
+test("proxyStockShieldRequest rejects contradictory or tampered chat responses and forwards clientIp", async () => {
+  const baseChat = {
+    status: "UNVERIFIED",
+    risk_level: "UNVERIFIED",
+    token_address: TOKEN,
+    reply: "Advisory only.",
+    findings: [],
+    evidence: [],
+    limitations: [],
+    recommended_next_checks: [],
+    tool_calls: [{ tool: "identify_token", contract_address: TOKEN, status: "UNVERIFIED" }],
+    sources: {},
+    transaction_protection: {
+      advisory_only: true,
+      read_only: true,
+      signing_enabled: false,
+      transaction_execution_enabled: false,
+      approval_granted: false
+    }
+  };
+
+  let forwardedClientIp = null;
+  const ok = await proxyStockShieldRequest({
+    operation: "chat",
+    body: { message: "Check", token_address: TOKEN },
+    clientIp: "203.0.113.10",
+    env: ENV,
+    fetchImpl: async (_url, init) => {
+      forwardedClientIp = init.headers["X-PayGuard-Client-IP"];
+      return jsonResponse(baseChat);
+    }
+  });
+  assert.equal(ok.status, 200);
+  assert.equal(forwardedClientIp, "203.0.113.10");
+
+  const badPayloads = [
+    { ...baseChat, status: "NO_RISK_SIGNAL_DETECTED", findings: ["PRICE_ORACLE_RISK"] },
+    { ...baseChat, status: "RISK_DETECTED", findings: [] },
+    { ...baseChat, risk_level: "SAFE" },
+    { ...baseChat, tool_calls: [{ tool: "unknown_tool", contract_address: TOKEN, status: "VERIFIED" }] },
+    { ...baseChat, tool_calls: [{ tool: "identify_token", contract_address: "0x0000000000000000000000000000000000000001", status: "VERIFIED" }] },
+    { ...baseChat, sources: { authenticity: { status: "BOGUS", evidence: [] } } },
+    { ...baseChat, transaction_protection: { ...baseChat.transaction_protection, signing_enabled: true } }
+  ];
+
+  for (const bad of badPayloads) {
+    const res = await proxyStockShieldRequest({
+      operation: "chat",
+      body: { message: "Check", token_address: TOKEN },
+      env: ENV,
+      fetchImpl: async () => jsonResponse(bad)
+    });
+    assert.equal(res.status, 502);
+  }
+});
+
+test("StockShield UI clears stale results, avoids innerHTML for evidence, and is linked in workspace", () => {
+  const html = readFileSync(path.join(process.cwd(), "public", "stockshield.html"), "utf8");
+  assert.match(html, /clearAnalysisResults\(\)/);
+  assert.match(html, /analysisRunId/);
+  assert.match(html, /chatInFlight/);
+  assert.doesNotMatch(html, /\.innerHTML\s*=/);
+
+  for (const page of ["security-workspace.html", "index.html"]) {
+    const pageHtml = readFileSync(path.join(process.cwd(), "public", page), "utf8");
+    assert.match(pageHtml, /href="\/stockshield"/);
+  }
+});
+

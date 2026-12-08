@@ -9,6 +9,8 @@ const OPERATIONS = {
 };
 
 const OVERALL_STATUSES = new Set(["RISK_DETECTED", "REVIEW", "UNVERIFIED", "NO_RISK_SIGNAL_DETECTED"]);
+const RISK_LEVELS = new Set(["HIGH", "MEDIUM", "REVIEW", "UNVERIFIED", "LOW_NO_SIGNAL"]);
+const ALLOWED_TOOLS = new Set(["identify_token", "verify_issuer", "check_liquidity", "check_nav", "analyze_manipulation"]);
 const EVIDENCE_KEYS = ["authenticity", "oracle", "liquidity", "market_manipulation"];
 const SOURCE_STATUSES = {
   authenticity: ["VERIFIED", "SUSPICIOUS_SYMBOL_MISMATCH", "SUSPICIOUS_POSSIBLE_IMPERSONATION", "UNVERIFIED"],
@@ -27,8 +29,8 @@ function validEvidenceSource(name, value) {
   if (value.advisory_only !== undefined && typeof value.advisory_only !== "boolean") return false;
   if (name === "authenticity" && value.status === "VERIFIED") {
     if (value.chain_id !== 8453 || !isString(value.token_address) || !isObject(value.registered_asset) ||
-        !isString(value.registered_asset.symbol) || !isString(value.registered_asset.name) ||
-        !isString(value.registered_asset.address)) return false;
+      !isString(value.registered_asset.symbol) || !isString(value.registered_asset.name) ||
+      !isString(value.registered_asset.address)) return false;
   }
   if (name === "oracle") {
     for (const field of ["reference_price_usd", "dex_price_usd", "divergence_pct", "threshold_pct"]) {
@@ -53,16 +55,16 @@ function validEvidenceSource(name, value) {
 
 function validInspectionResponse(value) {
   if (!isObject(value) || !OVERALL_STATUSES.has(value.status) || !isString(value.token_address) ||
-      !(value.symbol === null || isString(value.symbol)) || !isStringArray(value.findings) ||
-      !isStringArray(value.data_quality) || !isString(value.recommendation) || !isObject(value.evidence) ||
-      !isObject(value.ai_explanation) || !isString(value.ai_explanation.status) ||
-      !(value.ai_explanation.text === null || isString(value.ai_explanation.text)) ||
-      !isObject(value.agent) || !isString(value.agent.mode) ||
-      typeof value.agent.ai_narrative_enabled !== "boolean" || typeof value.agent.can_override_deterministic_findings !== "boolean" ||
-      !isObject(value.transaction_protection)) return false;
+    !(value.symbol === null || isString(value.symbol)) || !isStringArray(value.findings) ||
+    !isStringArray(value.data_quality) || !isString(value.recommendation) || !isObject(value.evidence) ||
+    !isObject(value.ai_explanation) || !isString(value.ai_explanation.status) ||
+    !(value.ai_explanation.text === null || isString(value.ai_explanation.text)) ||
+    !isObject(value.agent) || !isString(value.agent.mode) ||
+    typeof value.agent.ai_narrative_enabled !== "boolean" || typeof value.agent.can_override_deterministic_findings !== "boolean" ||
+    !isObject(value.transaction_protection)) return false;
   if (value.transaction_protection.advisory_only !== true || value.transaction_protection.read_only !== true ||
-      value.transaction_protection.signing_enabled !== false || value.transaction_protection.transaction_execution_enabled !== false ||
-      value.transaction_protection.approval_granted !== false) return false;
+    value.transaction_protection.signing_enabled !== false || value.transaction_protection.transaction_execution_enabled !== false ||
+    value.transaction_protection.approval_granted !== false) return false;
   return EVIDENCE_KEYS.every(key => validEvidenceSource(key, value.evidence[key]));
 }
 
@@ -75,11 +77,41 @@ function validRpcHealthResponse(value) {
 }
 
 function validChatResponse(value) {
-  if (!isObject(value) || !OVERALL_STATUSES.has(value.status) || !isString(value.risk_level) ||
-      !isString(value.reply) || !isStringArray(value.findings) || !isStringArray(value.evidence) ||
-      !isStringArray(value.limitations) || !isStringArray(value.recommended_next_checks) ||
-      !Array.isArray(value.tool_calls) || !isObject(value.sources) ||
-      !isObject(value.transaction_protection)) return false;
+  if (!isObject(value) || !OVERALL_STATUSES.has(value.status) || !RISK_LEVELS.has(value.risk_level) ||
+    !(value.token_address === null || (isString(value.token_address) && ADDRESS_RE.test(value.token_address))) ||
+    !isString(value.reply) || !isStringArray(value.findings) || !isStringArray(value.evidence) ||
+    !isStringArray(value.limitations) || !isStringArray(value.recommended_next_checks) ||
+    !Array.isArray(value.tool_calls) || !isObject(value.sources) ||
+    !isObject(value.transaction_protection)) return false;
+
+  if (value.status === "NO_RISK_SIGNAL_DETECTED" && (value.findings.length > 0 || value.risk_level === "HIGH" || value.risk_level === "MEDIUM")) {
+    return false;
+  }
+  if (value.status === "RISK_DETECTED" && value.findings.length === 0) {
+    return false;
+  }
+
+  for (const call of value.tool_calls) {
+    if (!isObject(call) || !ALLOWED_TOOLS.has(call.tool) ||
+      !isString(call.contract_address) || !ADDRESS_RE.test(call.contract_address) ||
+      !isString(call.status)) return false;
+    if (value.token_address && call.contract_address.toLowerCase() !== value.token_address.toLowerCase()) {
+      return false;
+    }
+  }
+
+  const sourceMap = {
+    authenticity: "authenticity",
+    liquidity: "liquidity",
+    nav: "oracle",
+    manipulation: "market_manipulation"
+  };
+  for (const [key, sourceType] of Object.entries(sourceMap)) {
+    if (value.sources[key] !== undefined && !validEvidenceSource(sourceType, value.sources[key])) {
+      return false;
+    }
+  }
+
   return value.transaction_protection.advisory_only === true &&
     value.transaction_protection.read_only === true &&
     value.transaction_protection.signing_enabled === false &&
@@ -88,7 +120,7 @@ function validChatResponse(value) {
 }
 
 /** Server-side, read-only proxy for the sibling FastAPI StockShield service. */
-export async function proxyStockShieldRequest({ operation, address, body, env = process.env, fetchImpl = fetch }) {
+export async function proxyStockShieldRequest({ operation, address, body, clientIp, env = process.env, fetchImpl = fetch }) {
   const pathForOperation = OPERATIONS[operation];
   if (!pathForOperation) {
     return { status: 400, body: { error: "Unsupported StockShield operation." } };
@@ -101,7 +133,7 @@ export async function proxyStockShieldRequest({ operation, address, body, env = 
       return { status: 400, body: { error: "A message is required for the StockShield AI agent." } };
     }
     if (body.token_address !== undefined && body.token_address !== null && body.token_address !== "" &&
-        !ADDRESS_RE.test(String(body.token_address))) {
+      !ADDRESS_RE.test(String(body.token_address))) {
       return { status: 400, body: { error: "A valid Base token contract address is required." } };
     }
   }
@@ -128,6 +160,9 @@ export async function proxyStockShieldRequest({ operation, address, body, env = 
     const isPost = operation === "chat";
     const headers = { "X-API-Key": apiKey, Accept: "application/json" };
     if (isPost) headers["Content-Type"] = "application/json";
+    if (isString(clientIp) && clientIp && clientIp !== "unknown") {
+      headers["X-PayGuard-Client-IP"] = clientIp;
+    }
     const response = await fetchImpl(upstreamUrl, {
       method: isPost ? "POST" : "GET",
       headers,
@@ -157,9 +192,9 @@ export async function proxyStockShieldRequest({ operation, address, body, env = 
     }
     const valid =
       operation === "inspect" ? validInspectionResponse(parsed) :
-      operation === "rpcHealth" ? validRpcHealthResponse(parsed) :
-      operation === "nav" ? validEvidenceSource("oracle", parsed) :
-      validChatResponse(parsed);
+        operation === "rpcHealth" ? validRpcHealthResponse(parsed) :
+          operation === "nav" ? validEvidenceSource("oracle", parsed) :
+            validChatResponse(parsed);
     if (!valid) {
       return { status: 502, body: { error: "StockShield service returned an invalid response. Evidence is unavailable." } };
     }
@@ -173,3 +208,4 @@ export async function proxyStockShieldRequest({ operation, address, body, env = 
     clearTimeout(timeout);
   }
 }
+

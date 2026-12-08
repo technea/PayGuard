@@ -19,6 +19,7 @@
       --red: #ef4444;
     }
     * { box-sizing: border-box; }
+    html, body { max-width: 100%; overflow-x: hidden; }
     body {
       margin: 0;
       font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
@@ -26,17 +27,18 @@
       color: var(--text);
       line-height: 1.5;
     }
-    .container { max-width: 1180px; margin: 0 auto; padding: 24px 20px 64px; }
+    .container { max-width: 1180px; margin: 0 auto; padding: 20px 14px 64px; }
     header {
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-      gap: 12px; padding-bottom: 18px; border-bottom: 1px solid var(--border); margin-bottom: 24px;
+      gap: 12px; padding-bottom: 18px; border-bottom: 1px solid var(--border); margin-bottom: 20px;
     }
-    .brand { display: flex; align-items: center; gap: 12px; }
-    .dot { width: 12px; height: 12px; border-radius: 999px; background: var(--base-blue); box-shadow: 0 0 12px var(--base-blue); }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .dot { width: 12px; height: 12px; flex-shrink: 0; border-radius: 999px; background: var(--base-blue); box-shadow: 0 0 12px var(--base-blue); }
     .badges { display: flex; flex-wrap: wrap; gap: 8px; }
     .badge {
       font-size: 12px; padding: 4px 10px; border-radius: 999px;
       background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+      max-width: 100%; overflow-wrap: anywhere;
     }
     .badge.blue { background: var(--base-blue-soft); border-color: rgba(0, 82, 255, 0.45); color: #8cb4ff; }
     .badge.ok { color: var(--green); border-color: rgba(22, 199, 132, 0.35); }
@@ -44,35 +46,39 @@
     .badge.risk { color: var(--red); border-color: rgba(239, 68, 68, 0.45); }
     .card {
       background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
-      padding: 18px; margin-bottom: 16px;
+      padding: 16px; margin-bottom: 16px; min-width: 0; overflow-wrap: anywhere;
     }
     .search-row { display: flex; flex-wrap: wrap; gap: 10px; }
     input[type="text"] {
-      flex: 1; min-width: 260px; background: var(--bg); color: var(--text);
+      flex: 1 1 220px; min-width: 0; width: 100%; background: var(--bg); color: var(--text);
       border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; font-size: 14px;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     }
     button {
       background: var(--base-blue); color: #fff; border: 0; border-radius: 10px;
-      padding: 12px 20px; font-weight: 600; font-size: 14px; cursor: pointer;
+      padding: 12px 18px; font-weight: 600; font-size: 14px; cursor: pointer;
     }
     button.secondary { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); }
-    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button:disabled, input:disabled { opacity: 0.55; cursor: not-allowed; }
     .progress-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
     .step { font-size: 12px; padding: 5px 10px; border-radius: 8px; background: var(--panel-2); color: var(--muted); border: 1px solid var(--border); }
     .step.active { border-color: var(--base-blue); color: #fff; }
     .step.done { border-color: rgba(22, 199, 132, 0.4); color: var(--green); }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
-    .kv { font-size: 13px; color: var(--muted); margin: 4px 0; }
+    .kv { font-size: 13px; color: var(--muted); margin: 4px 0; overflow-wrap: anywhere; }
     .kv strong { color: var(--text); }
     .code-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-    .code-pill { font-size: 11px; font-family: ui-monospace, monospace; padding: 3px 7px; border-radius: 6px; background: var(--bg); border: 1px solid var(--border); color: #b7c6e1; }
+    .code-pill { font-size: 11px; font-family: ui-monospace, monospace; padding: 3px 7px; border-radius: 6px; background: var(--bg); border: 1px solid var(--border); color: #b7c6e1; overflow-wrap: anywhere; }
     .chat-log { max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
-    .msg { padding: 10px 12px; border-radius: 10px; font-size: 14px; }
-    .msg.user { background: var(--base-blue-soft); border: 1px solid rgba(0, 82, 255, 0.35); align-self: flex-end; max-width: 82%; }
-    .msg.agent { background: var(--panel-2); border: 1px solid var(--border); align-self: flex-start; max-width: 92%; }
-    .muted { color: var(--muted); font-size: 13px; }
+    .msg { padding: 10px 12px; border-radius: 10px; font-size: 14px; overflow-wrap: anywhere; }
+    .msg.user { background: var(--base-blue-soft); border: 1px solid rgba(0, 82, 255, 0.35); align-self: flex-end; max-width: 85%; }
+    .msg.agent { background: var(--panel-2); border: 1px solid var(--border); align-self: flex-start; max-width: 94%; }
+    .muted { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
     a { color: #8cb4ff; text-decoration: none; }
+    @media (max-width: 480px) {
+      .container { padding: 14px 10px 48px; }
+      button { width: 100%; }
+    }
   </style>
 </head>
 <body>
@@ -80,8 +86,8 @@
     <header>
       <div class="brand">
         <span class="dot"></span>
-        <div>
-          <h1 style="margin:0;font-size:20px;">PayGuard StockShield AI Agent</h1>
+        <div style="min-width:0;">
+          <h1 style="margin:0;font-size:19px;">PayGuard StockShield AI Agent</h1>
           <div class="muted">Base Tokenized Stock Security Intelligence · Read-Only &amp; Non-Custodial</div>
         </div>
       </div>
@@ -106,13 +112,14 @@
         <span class="step" data-step="nav">4. Chainlink NAV &amp; Manipulation</span>
         <span class="step" data-step="agent">5. Advisory Verdict</span>
       </div>
+      <div id="loadingBanner" class="muted" style="display:none;margin-top:10px;"></div>
     </section>
 
     <section id="summaryCard" class="card" style="display:none;">
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
-        <div>
+        <div style="min-width:0;">
           <span id="overallBadge" class="badge">UNVERIFIED</span>
-          <h2 id="summaryTitle" style="margin:8px 0 4px;font-size:18px;">Assessment</h2>
+          <h2 id="summaryTitle" style="margin:8px 0 4px;font-size:17px;overflow-wrap:anywhere;">Assessment</h2>
         </div>
         <div id="timestampMeta" class="muted"></div>
       </div>
@@ -135,20 +142,28 @@
         <input id="chatInput" type="text" placeholder="Ask about identity, Coinbase NAV divergence, liquidity depth, or manipulation signals..." />
         <button id="chatBtn" type="submit">Ask Agent</button>
       </form>
+      <div id="chatStatus" class="muted" style="display:none;margin-top:8px;"></div>
     </section>
   </div>
 
   <script>
+    const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
+    const MAX_HISTORY_ENTRIES = 12;
     const addressInput = document.getElementById("addressInput");
     const analyzeBtn = document.getElementById("analyzeBtn");
     const sampleBtn = document.getElementById("sampleBtn");
     const rpcBadge = document.getElementById("rpcBadge");
+    const loadingBanner = document.getElementById("loadingBanner");
     const summaryCard = document.getElementById("summaryCard");
     const evidenceGrid = document.getElementById("evidenceGrid");
     const chatLog = document.getElementById("chatLog");
     const chatForm = document.getElementById("chatForm");
     const chatInput = document.getElementById("chatInput");
+    const chatBtn = document.getElementById("chatBtn");
+    const chatStatus = document.getElementById("chatStatus");
     const chatHistory = [];
+    let analysisRunId = 0;
+    let chatInFlight = false;
 
     function badgeClass(status) {
       if (["VERIFIED", "NO_DIVERGENCE_DETECTED", "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS", "NO_ABNORMAL_MARKET_SIGNAL", "NO_RISK_SIGNAL_DETECTED"].includes(status)) return "badge ok";
@@ -159,27 +174,73 @@
     function setProgress(activeIndex) {
       const steps = document.querySelectorAll("#progressBar .step");
       steps.forEach((el, idx) => {
-        el.classList.toggle("done", idx < activeIndex);
+        el.classList.toggle("done", activeIndex >= 0 && idx < activeIndex);
         el.classList.toggle("active", idx === activeIndex);
       });
     }
 
-    function renderCard(elId, title, data, extraRows) {
+    function clearAnalysisResults() {
+      summaryCard.style.display = "none";
+      evidenceGrid.style.display = "none";
+      document.getElementById("summaryTitle").textContent = "";
+      document.getElementById("summaryText").textContent = "";
+      document.getElementById("timestampMeta").textContent = "";
+      document.getElementById("summaryLimitations").textContent = "";
+      for (const id of ["cardAuth", "cardLiq", "cardNav", "cardManip"]) {
+        document.getElementById(id).replaceChildren();
+      }
+    }
+
+    function makeKv(label, value, color) {
+      const row = document.createElement("div");
+      row.className = "kv";
+      if (color) row.style.color = color;
+      const prefix = document.createTextNode(`${label}: `);
+      const strong = document.createElement("strong");
+      strong.textContent = String(value);
+      row.append(prefix, strong);
+      return row;
+    }
+
+    function renderCard(elId, title, data, rows) {
       const el = document.getElementById(elId);
+      el.replaceChildren();
       const status = data?.status || "UNVERIFIED";
-      const codes = (data?.evidence || []).map(c => `<span class="code-pill">${c}</span>`).join("");
-      const warnings = (data?.warnings || []).map(w => `<div class="kv" style="color:var(--amber);">Warning: ${w}</div>`).join("");
-      const note = status === "UNVERIFIED" ? `<div class="kv" style="color:var(--amber);">Missing or unavailable evidence keeps this check UNVERIFIED.</div>` : "";
-      el.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
-          <strong style="font-size:15px;">${title}</strong>
-          <span class="${badgeClass(status)}">${status}</span>
-        </div>
-        ${extraRows}
-        ${warnings}
-        ${note}
-        <div class="code-list">${codes || '<span class="code-pill">NO_EVIDENCE_CODES</span>'}</div>
-      `;
+
+      const head = document.createElement("div");
+      head.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;";
+      const hTitle = document.createElement("strong");
+      hTitle.style.fontSize = "15px";
+      hTitle.textContent = title;
+      const badge = document.createElement("span");
+      badge.className = badgeClass(status);
+      badge.textContent = status;
+      head.append(hTitle, badge);
+      el.appendChild(head);
+
+      for (const [label, val] of rows) {
+        el.appendChild(makeKv(label, val));
+      }
+      for (const w of (data?.warnings || [])) {
+        el.appendChild(makeKv("Warning", w, "var(--amber)"));
+      }
+      if (status === "UNVERIFIED") {
+        const note = document.createElement("div");
+        note.className = "kv";
+        note.style.color = "var(--amber)";
+        note.textContent = "Missing or unavailable evidence keeps this check UNVERIFIED.";
+        el.appendChild(note);
+      }
+      const codeList = document.createElement("div");
+      codeList.className = "code-list";
+      const codes = (data?.evidence && data.evidence.length) ? data.evidence : ["NO_EVIDENCE_CODES"];
+      for (const c of codes) {
+        const pill = document.createElement("span");
+        pill.className = "code-pill";
+        pill.textContent = String(c);
+        codeList.appendChild(pill);
+      }
+      el.appendChild(codeList);
     }
 
     async function refreshRpcHealth() {
@@ -195,15 +256,35 @@
 
     async function analyzeStock() {
       const addr = addressInput.value.trim();
+      const currentRun = ++analysisRunId;
+      clearAnalysisResults();
+
+      if (!ADDRESS_RE.test(addr)) {
+        setProgress(-1);
+        loadingBanner.style.display = "none";
+        summaryCard.style.display = "block";
+        document.getElementById("overallBadge").textContent = "INVALID ADDRESS";
+        document.getElementById("overallBadge").className = "badge warn";
+        document.getElementById("summaryTitle").textContent = "Validation Error";
+        document.getElementById("summaryText").textContent = "Enter a valid 20-byte Base contract address (0x followed by 40 hex characters).";
+        return;
+      }
+
       analyzeBtn.disabled = true;
+      sampleBtn.disabled = true;
+      loadingBanner.style.display = "block";
+      loadingBanner.textContent = `Analyzing ${addr}...`;
       setProgress(0);
+
       try {
         setProgress(1);
         const res = await fetch(`/api/stockshield/inspect?address=${encodeURIComponent(addr)}`);
         setProgress(3);
         const data = await res.json();
+        if (currentRun !== analysisRunId) return;
         if (!res.ok) throw new Error(data.error || "Inspection failed");
         setProgress(5);
+        loadingBanner.style.display = "none";
 
         summaryCard.style.display = "block";
         evidenceGrid.style.display = "grid";
@@ -220,61 +301,103 @@
         const o = data.evidence.oracle;
         const m = data.evidence.market_manipulation;
 
-        renderCard("cardAuth", "Token Identity & Authenticity", a, `
-          <div class="kv">Asset: <strong>${a.registered_asset ? `${a.registered_asset.symbol} (${a.registered_asset.name})` : "Not in Coinbase directory"}</strong></div>
-          <div class="kv">Total Supply: <strong>${a.total_supply ?? "Unavailable"}</strong></div>
-        `);
-        renderCard("cardLiq", "Liquidity Intelligence", l, `
-          <div class="kv">Total Liquidity: <strong>${l.reported_total_liquidity_usd != null ? `$${Number(l.reported_total_liquidity_usd).toLocaleString()}` : "Unavailable"}</strong></div>
-          <div class="kv">Pools Found: <strong>${l.pool_count ?? 0}</strong></div>
-        `);
-        renderCard("cardNav", "NAV & Price Verification", o, `
-          <div class="kv">Reference NAV: <strong>${o.reference_price_usd != null ? `$${o.reference_price_usd}` : "Unavailable"}</strong></div>
-          <div class="kv">DEX Price: <strong>${o.dex_price_usd != null ? `$${o.dex_price_usd}` : "Unavailable"}</strong></div>
-          <div class="kv">Divergence: <strong>${o.divergence_pct != null ? `${o.divergence_pct}%` : "N/A"}</strong></div>
-        `);
-        renderCard("cardManip", "Market Manipulation Intelligence", m, `
-          <div class="kv">Signals: <strong>${(m.signals || []).length ? m.signals.join(", ") : "None detected"}</strong></div>
-          <div class="kv">Missing Fields: <strong>${(m.missing_fields || []).length ? m.missing_fields.join(", ") : "None"}</strong></div>
-        `);
+        renderCard("cardAuth", "Token Identity & Authenticity", a, [
+          ["Asset", a.registered_asset ? `${a.registered_asset.symbol} (${a.registered_asset.name})` : "Not in Coinbase directory"],
+          ["Total Supply", a.total_supply ?? "Unavailable"],
+          ["On-chain Code", a.onchain_identity?.has_contract_code === false ? "0x (B20 precompile / no bytecode)" : (a.onchain_identity?.has_contract_code ? "Present" : "Not read")]
+        ]);
+        renderCard("cardLiq", "Liquidity Intelligence", l, [
+          ["Total Liquidity", l.reported_total_liquidity_usd != null ? `$${Number(l.reported_total_liquidity_usd).toLocaleString()}` : "Unavailable"],
+          ["Top Pool", l.reported_top_pool_liquidity_usd != null ? `$${Number(l.reported_top_pool_liquidity_usd).toLocaleString()}` : "Unavailable"],
+          ["Pools Found", l.pool_count ?? 0]
+        ]);
+        renderCard("cardNav", "NAV & Price Verification", o, [
+          ["Reference NAV", o.reference_price_usd != null ? `$${o.reference_price_usd}` : "Unavailable"],
+          ["DEX Price", o.dex_price_usd != null ? `$${o.dex_price_usd}` : "Unavailable"],
+          ["Divergence", o.divergence_pct != null ? `${o.divergence_pct}%` : "N/A"]
+        ]);
+        renderCard("cardManip", "Market Manipulation Intelligence", m, [
+          ["Signals", (m.signals || []).length ? m.signals.join(", ") : "None detected"],
+          ["Missing Fields", (m.missing_fields || []).length ? m.missing_fields.join(", ") : "None"]
+        ]);
       } catch (err) {
+        if (currentRun !== analysisRunId) return;
+        clearAnalysisResults();
+        setProgress(-1);
+        loadingBanner.style.display = "none";
         summaryCard.style.display = "block";
         document.getElementById("overallBadge").textContent = "UNAVAILABLE";
         document.getElementById("overallBadge").className = "badge warn";
         document.getElementById("summaryTitle").textContent = "Analysis Unavailable";
         document.getElementById("summaryText").textContent = err.message;
       } finally {
-        analyzeBtn.disabled = false;
+        if (currentRun === analysisRunId) {
+          analyzeBtn.disabled = false;
+          sampleBtn.disabled = false;
+        }
       }
     }
 
     function appendMessage(role, text, meta = "") {
       const div = document.createElement("div");
       div.className = `msg ${role === "user" ? "user" : "agent"}`;
-      div.innerHTML = `<div>${text}</div>${meta ? `<div class="muted" style="margin-top:6px;font-size:11px;">${meta}</div>` : ""}`;
+      const body = document.createElement("div");
+      body.textContent = text;
+      div.appendChild(body);
+      if (meta) {
+        const m = document.createElement("div");
+        m.className = "muted";
+        m.style.cssText = "margin-top:6px;font-size:11px;";
+        m.textContent = meta;
+        div.appendChild(m);
+      }
       chatLog.appendChild(div);
       chatLog.scrollTop = chatLog.scrollHeight;
     }
 
     chatForm.addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (chatInFlight) return;
       const message = chatInput.value.trim();
       if (!message) return;
+
+      const selectedAddr = addressInput.value.trim();
+      const addrInMessage = /\b0x[a-fA-F0-9]{40}\b/.test(message);
+      if (selectedAddr && !ADDRESS_RE.test(selectedAddr) && !addrInMessage) {
+        appendMessage("agent", "Selected contract address is invalid. Enter a valid 0x40-hex Base address or include one in your message.");
+        return;
+      }
+
+      chatInFlight = true;
+      chatBtn.disabled = true;
+      chatInput.disabled = true;
+      chatStatus.style.display = "block";
+      chatStatus.textContent = "Running controlled StockShield security tools...";
       chatInput.value = "";
       appendMessage("user", message);
+
       try {
+        const tokenAddressPayload = ADDRESS_RE.test(selectedAddr) ? selectedAddr : null;
         const res = await fetch("/api/stockshield/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message, token_address: addressInput.value.trim() || null, history: chatHistory.slice(-6) })
+          body: JSON.stringify({ message, token_address: tokenAddressPayload, history: chatHistory.slice(-6) })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Agent unavailable");
         const tools = (data.tool_calls || []).map(t => `${t.tool}→${t.status}`).join(", ");
         appendMessage("agent", data.reply, `Risk: ${data.risk_level} · Mode: ${data.ai_mode} · Tools: ${tools || "none"} · ${data.checked_at || ""}`);
         chatHistory.push({ role: "user", content: message }, { role: "assistant", content: data.reply });
+        if (chatHistory.length > MAX_HISTORY_ENTRIES) {
+          chatHistory.splice(0, chatHistory.length - MAX_HISTORY_ENTRIES);
+        }
       } catch (err) {
         appendMessage("agent", `Unable to complete agent request: ${err.message}`);
+      } finally {
+        chatInFlight = false;
+        chatBtn.disabled = false;
+        chatInput.disabled = false;
+        chatStatus.style.display = "none";
       }
     });
 
