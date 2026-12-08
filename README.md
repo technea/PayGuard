@@ -87,6 +87,27 @@ When started, access:
 
 ---
 
+## StockShield Node.js ↔ FastAPI integration
+
+StockShield runs across two independent services:
+
+- **Node.js PayGuard (`technea/PayGuard`)** serves the dashboard/API and performs the B20 protocol-level inspection. It is the browser-facing gateway.
+- **Python FastAPI (`technea/PayGuard-backend`)** owns Coinbase issuer-reference, NAV/oracle, liquidity, market-manipulation, aggregate evidence, and Base RPC checks.
+
+The browser calls Node.js only. Node.js calls the separate FastAPI service server-to-server over HTTPS using `STOCKSHIELD_BACKEND_URL` and `STOCKSHIELD_API_KEY`. The same API key must be configured as `STOCKSHIELD_API_KEY` on FastAPI and is sent only as `X-API-Key`; it is never returned to the browser.
+
+- `POST /api/stockshield/inspect`: Node.js B20 protocol inspection.
+- `POST /api/stockshield/fastapi-agent`: forwards a security inspection to FastAPI.
+- `POST /api/stockshield/combined-inspect`: combines both services' independent evidence.
+- `GET /api/stockshield/base-rpc-health`: requests Base RPC health through FastAPI.
+- `GET /api/capabilities`: reports whether the FastAPI connection is configured, without exposing the upstream URL or key.
+
+The combined endpoint reports `RISK_DETECTED` when either source finds a deterministic risk, `UNVERIFIED` when either source is missing or incomplete, and `NO_RISK_SIGNAL_DETECTED` only when both complete cleanly. Both services remain read-only: no wallet signing, custody, or transaction execution.
+
+See [StockShield FastAPI Integration](docs/stockshield-fastapi-integration.md) for configuration and failure behavior.
+
+---
+
 ## MCP Agent Integration
 
 Run PayGuard as a JSON-RPC 2.0 stdio server:
