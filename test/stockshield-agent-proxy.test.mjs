@@ -6,6 +6,7 @@ import test from "node:test";
 import { proxyStockShieldRequest } from "../src/stockshield-proxy.mjs";
 
 const TOKEN = "0xb20000000000000000000078ee7ce2fE4908108C";
+const OTHER = "0x0000000000000000000000000000000000000001";
 const ENV = {
   STOCKSHIELD_BACKEND_URL: "https://stockshield.example.com",
   STOCKSHIELD_API_KEY: "secret-key"
@@ -74,6 +75,14 @@ test("proxyStockShieldRequest forwards inspect and verifies advisory schema", as
   assert.equal(res.status, 200);
   assert.equal(seenHeader, "secret-key");
   assert.equal(res.body.evidence.authenticity.status, "VERIFIED");
+
+  const wrongTokenResponse = await proxyStockShieldRequest({
+    operation: "inspect",
+    address: TOKEN,
+    env: ENV,
+    fetchImpl: async () => jsonResponse({ ...payload, token_address: OTHER })
+  });
+  assert.equal(wrongTokenResponse.status, 502, "inspection must be bound to the requested contract");
 });
 
 test("proxyStockShieldRequest forwards chat and handles upstream failures", async () => {
@@ -166,7 +175,13 @@ test("proxyStockShieldRequest rejects contradictory or tampered chat responses a
   assert.equal(ok.status, 200);
   assert.equal(forwardedClientIp, "203.0.113.10");
 
+  const mismatchedTokenResponse = {
+    ...baseChat,
+    token_address: OTHER,
+    tool_calls: baseChat.tool_calls.map(call => ({ ...call, contract_address: OTHER }))
+  };
   const badPayloads = [
+    mismatchedTokenResponse,
     { ...baseChat, status: "NO_RISK_SIGNAL_DETECTED", findings: ["PRICE_ORACLE_RISK"] },
     { ...baseChat, status: "RISK_DETECTED", findings: [] },
     { ...baseChat, risk_level: "SAFE" },
