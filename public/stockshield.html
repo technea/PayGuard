@@ -385,7 +385,17 @@
       if (!message) return;
 
       const selectedAddr = addressInput.value.trim();
-      const addrInMessage = /\b0x[a-fA-F0-9]{40}\b/.test(message);
+      const addressLike = message.match(/\b0x[a-zA-Z0-9]{1,64}\b/g) || [];
+      const validAddresses = message.match(/\b0x[a-fA-F0-9]{40}\b/g) || [];
+      if (addressLike.length && addressLike.length !== validAddresses.length) {
+        appendMessage("agent", "The contract address in your message is malformed. Provide a valid 20-byte Base address; the previously selected token will not be used.");
+        return;
+      }
+      if (validAddresses.length > 1) {
+        appendMessage("agent", "Please provide only one contract address per investigation.");
+        return;
+      }
+      const addrInMessage = validAddresses.length === 1;
       if (selectedAddr && !ADDRESS_RE.test(selectedAddr) && !addrInMessage) {
         appendMessage("agent", "Selected contract address is invalid. Enter a valid 0x40-hex Base address or include one in your message.");
         return;
