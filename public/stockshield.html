@@ -88,9 +88,159 @@
       .container { padding: 14px 10px 48px; }
       button { width: 100%; }
     }
+
+    /* StockShield workstation UI */
+    :root {
+      --bg:#070a12; --panel:#0c1220; --panel-2:#111b2d; --border:#1d2a40;
+      --text:#e8eef9; --muted:#8393ad; --base-blue:#3978ff;
+      --base-blue-soft:rgba(57,120,255,.13); --green:#35d49a; --amber:#f5b84b; --red:#ff657a;
+    }
+    body { background:radial-gradient(ellipse at 78% -10%,rgba(34,93,207,.19),transparent 38%),#070a12; }
+    .container { max-width:none; margin:0 0 0 244px; padding:24px clamp(18px,3vw,42px) 70px; }
+    .workstation-sidebar { position:fixed; inset:0 auto 0 0; width:224px; z-index:20; padding:22px 14px; background:#090f1b; border-right:1px solid #1b2940; display:flex; flex-direction:column; }
+    .ws-brand { display:flex; align-items:center; gap:11px; padding:5px 9px 25px; border-bottom:1px solid #1b2940; }
+    .ws-mark { width:34px;height:34px;border-radius:10px;background:linear-gradient(145deg,#3978ff,#1743a5);display:grid;place-items:center;color:white;font-weight:800;box-shadow:0 0 24px #245ed455; }
+    .ws-brand strong { display:block;font-size:14px;letter-spacing:.08em; }
+    .ws-brand small { color:#7385a2;font-size:10px;letter-spacing:.12em; }
+    .ws-label { color:#586a86;font-size:10px;font-weight:700;letter-spacing:.16em;padding:24px 10px 9px;text-transform:uppercase; }
+    .ws-nav { display:grid;gap:5px; }
+    .ws-nav a { display:flex;align-items:center;gap:11px;padding:10px 11px;border:1px solid transparent;border-radius:9px;color:#91a1bb;font-size:12px;font-weight:600;transition:.15s; }
+    .ws-nav a:hover,.ws-nav a.active { color:#eaf1ff;background:#12213b;border-color:#223b63; }
+    .ws-nav a.active { box-shadow:inset 2px 0 #4c86ff; }
+    .ws-nav .nav-icon { width:18px;text-align:center;color:#6f94d8;font-size:14px; }
+    .ws-sidebar-foot { margin-top:auto;padding:13px 10px;border:1px solid #1d2a40;border-radius:10px;background:#0d1625; }
+    .ws-live-dot { display:inline-block;width:7px;height:7px;border-radius:50%;background:#f0b64f;margin-right:7px;box-shadow:0 0 9px #f0b64f88; }
+    header { position:relative; padding:0 0 20px;margin-bottom:24px;border-bottom:1px solid #1d2a40; }
+    header h1 { font-size:22px!important;letter-spacing:-.035em; }
+    header .muted { font-size:11px; }
+    .badges { justify-content:flex-end; }
+    .badge { border-radius:6px;font-size:10px;letter-spacing:.04em;padding:5px 9px; }
+    .card { background:linear-gradient(145deg,rgba(16,25,42,.97),rgba(10,16,28,.98));border:1px solid #1d2a40;border-radius:12px;padding:19px;margin-bottom:16px;box-shadow:0 12px 34px rgba(0,0,0,.14); }
+    .card h2 { letter-spacing:-.02em; }
+    #stockGrid { grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px; }
+    .stock-item { background:#090f1a;border:1px solid #1d2a40;border-radius:10px;padding:15px;transition:border-color .15s,transform .15s; }
+    .stock-item:hover { border-color:#365d9c;transform:translateY(-2px); }
+    .stock-price { font-size:25px;letter-spacing:-.04em; }
+    input[type="text"],select { background:#080e19;border-color:#263650;border-radius:8px; }
+    input:focus,select:focus { outline:1px solid #3978ff;border-color:#3978ff; }
+    button { border-radius:8px;background:linear-gradient(135deg,#3978ff,#2457ca);box-shadow:0 5px 16px #2457ca25; }
+    button.secondary { background:#111d30;border-color:#2a3d5b;box-shadow:none; }
+    .step { border-radius:6px;background:#0a1220; }
+    .msg { border-radius:9px; }
+    #summaryCard { border-left:3px solid #3978ff; }
+    #evidenceGrid { grid-template-columns:repeat(2,minmax(0,1fr));gap:12px; }
+    #evidenceGrid .card { margin:0;min-height:190px; }
+    .ws-section-kicker { color:#6e86aa;font-size:10px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;margin-bottom:7px; }
+    @media(max-width:900px) {
+      .workstation-sidebar { width:70px;padding:18px 8px; }
+      .ws-brand { justify-content:center;padding:4px 0 20px; }
+      .ws-brand-copy,.ws-label,.ws-nav .nav-text,.ws-sidebar-foot { display:none; }
+      .ws-nav { margin-top:20px; }
+      .ws-nav a { justify-content:center;padding:12px 5px; }
+      .container { margin-left:70px;padding:20px 16px 54px; }
+    }
+    @media(max-width:600px) {
+      .workstation-sidebar { position:sticky;top:0;width:100%;height:auto;inset:auto;padding:8px 10px;flex-direction:row;align-items:center;border-right:0;border-bottom:1px solid #1b2940; }
+      .ws-brand { border:0;padding:0 7px 0 0; }
+      .ws-mark { width:30px;height:30px; }
+      .ws-nav { display:flex;flex:1;justify-content:flex-end;gap:3px;margin:0; }
+      .ws-nav a { padding:9px 10px; }
+      .ws-nav .nav-text,.ws-label,.ws-brand-copy,.ws-sidebar-foot { display:none; }
+      .container { margin:0;padding:17px 12px 46px; }
+      header { align-items:flex-start; }
+      header .badges { justify-content:flex-start; }
+      #evidenceGrid { grid-template-columns:1fr; }
+      .card { padding:15px; }
+      .search-row button { width:100%; }
+    }
+
+
+    /* PayGuard workstation design system — scoped to StockShield dashboard */
+    @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+    body {
+      --bg:#000; --panel:#0a0a0a; --panel-2:#050505; --border:#1a1a1a;
+      --text:#fff; --muted:#8a8a8a; --base-blue:#00f2ff;
+      --base-blue-soft:rgba(0,242,255,.09); --green:#10b981; --amber:#ffb703; --red:#e63946;
+      font-family:'Space Grotesk',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+      background-color:#000;
+      background-image:radial-gradient(circle at 15% 8%,rgba(0,242,255,.045),transparent 34%),radial-gradient(circle at 90% 90%,rgba(230,57,70,.025),transparent 38%);
+      color:#fff; line-height:1.55; -webkit-font-smoothing:antialiased;
+    }
+    body .container { max-width:1680px; padding:26px clamp(18px,2.2vw,36px) 70px; }
+    body .workstation-sidebar { background:#050505; border-right:1px solid #1a1a1a; box-shadow:12px 0 30px rgba(0,0,0,.5); }
+    body .ws-mark { background:#090909; border:1px solid rgba(0,242,255,.35); color:#00f2ff; border-radius:6px; box-shadow:0 0 22px rgba(0,242,255,.12); }
+    body .ws-brand strong { font-family:'Space Grotesk',sans-serif; letter-spacing:.1em; }
+    body .ws-brand small, body .ws-label, body .ws-section-kicker, body .ws-sidebar-foot,
+    body .badge, body .step, body .code-pill, body .kv, body .muted {
+      font-family:'Fira Code',ui-monospace,monospace;
+    }
+    body .ws-brand small { color:#00f2ff; font-size:9px; }
+    body .ws-label { color:#555; letter-spacing:.14em; }
+    body .ws-nav a { border-radius:4px; font-family:'Fira Code',monospace; font-size:11px; }
+    body .ws-nav a:hover, body .ws-nav a.active { background:rgba(0,242,255,.07); border-color:rgba(0,242,255,.24); color:#fff; }
+    body .ws-nav a.active { box-shadow:inset 2px 0 #00f2ff; }
+    body .ws-nav .nav-icon { color:#00f2ff; }
+    body .ws-sidebar-foot { border-radius:4px; background:#050505; border-color:#202020; }
+    body header { border-color:#1a1a1a; }
+    body header h1 { font-family:'Space Grotesk',sans-serif; font-size:clamp(1.45rem,2vw,2rem)!important; font-weight:700; letter-spacing:-.045em; }
+    body header .muted { font-size:10px; letter-spacing:.035em; }
+    body .card { background:#0a0a0a; border:1px solid #1a1a1a; border-radius:6px; padding:clamp(16px,1.5vw,24px); box-shadow:0 14px 28px -6px rgba(0,0,0,.95),0 6px 12px -3px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,255,255,.045); }
+    body .card h2 { font-family:'Space Grotesk',sans-serif; font-weight:600; font-size:clamp(1rem,1.15vw,1.2rem)!important; letter-spacing:-.025em; }
+    body .ws-section-kicker { color:#00f2ff; font-size:9px; letter-spacing:.16em; }
+    body .badge { border-radius:4px; font-size:9px; letter-spacing:.06em; }
+    body .badge.blue { color:#00f2ff; background:rgba(0,242,255,.07); border-color:rgba(0,242,255,.25); }
+    body .badge.ok { color:#10b981; border-color:rgba(16,185,129,.35); }
+    body .badge.warn { color:#ffb703; border-color:rgba(255,183,3,.35); }
+    body .badge.risk { color:#e63946; border-color:rgba(230,57,70,.4); }
+    body .stock-grid { grid-template-columns:repeat(12,minmax(0,1fr)); gap:14px; }
+    body .stock-item { grid-column:span 3; background:#050505; border:1px solid #1a1a1a; border-radius:5px; padding:17px; }
+    body .stock-item:hover { border-color:rgba(0,242,255,.4); transform:translateY(-2px); }
+    body .stock-price { font-family:'Space Grotesk',sans-serif; font-size:clamp(1.35rem,2vw,1.85rem); font-weight:700; letter-spacing:-.05em; font-variant-numeric:tabular-nums; }
+    body .kv { font-size:10px; line-height:1.8; color:#858585; }
+    body .kv strong { color:#fff; font-family:'Space Grotesk',sans-serif; font-size:12px; }
+    body input[type="text"], body select { background:#030303; border:1px solid #252525; border-radius:4px; color:#fff; font-family:'Fira Code',monospace; font-size:12px; }
+    body input:focus, body select:focus { outline:1px solid #00f2ff; border-color:#00f2ff; }
+    body button { background:#00dce8; color:#000; border:1px solid #00f2ff; border-radius:4px; box-shadow:0 0 18px rgba(0,242,255,.12); font-family:'Fira Code',monospace; font-size:11px; font-weight:700; letter-spacing:.035em; text-transform:uppercase; }
+    body button:hover { background:#65f7ff; }
+    body button.secondary { background:#101010; color:#ddd; border-color:#303030; box-shadow:none; }
+    body .step { border-radius:3px; background:#050505; border-color:#242424; font-family:'Fira Code',monospace; font-size:9px; }
+    body .step.active { border-color:#00f2ff; color:#00f2ff; }
+    body .step.done { border-color:rgba(16,185,129,.4); color:#10b981; }
+    body .msg { border-radius:4px; font-size:12px; }
+    body .msg.user { background:rgba(0,242,255,.07); border-color:rgba(0,242,255,.2); }
+    body .msg.agent { background:#050505; border-color:#202020; }
+    body #summaryCard { border-left:3px solid #00f2ff; }
+    body #evidenceGrid { grid-template-columns:repeat(12,minmax(0,1fr)); gap:14px; }
+    body #evidenceGrid > * { grid-column:span 6; }
+    body #evidenceGrid .card { min-height:180px; }
+    body .code-pill { border-radius:3px; background:#030303; border-color:#242424; color:#00dce8; font-size:9px; }
+    @media(max-width:1100px) { body .stock-item { grid-column:span 6; } }
+    @media(max-width:900px) { body .container { padding:20px 16px 54px; } }
+    @media(max-width:600px) {
+      body .container { padding:16px 12px 44px; }
+      body .stock-item, body #evidenceGrid > * { grid-column:span 12; }
+      body .card { padding:15px; }
+      body .ws-nav a { padding:9px 8px; }
+      body header h1 { font-size:1.35rem!important; }
+    }
+
   </style>
 </head>
 <body>
+
+  <aside class="workstation-sidebar" aria-label="StockShield navigation">
+    <div class="ws-brand"><div class="ws-mark">PG</div><div class="ws-brand-copy"><strong>PAYGUARD</strong><small>STOCKSHIELD / BASE</small></div></div>
+    <div class="ws-label">Workstation</div>
+    <nav class="ws-nav">
+      <a class="active" href="#marketSection" title="Market overview"><span class="nav-icon">▦</span><span class="nav-text">Market Overview</span></a>
+      <a href="#analysisSection" title="Stock scanner"><span class="nav-icon">⌕</span><span class="nav-text">Stock Scanner</span></a>
+      <a href="#evidenceGrid" title="Security evidence"><span class="nav-icon">⬡</span><span class="nav-text">Security Intel</span></a>
+      <a href="#walletSection" title="Base wallet"><span class="nav-icon">◈</span><span class="nav-text">Base Wallet</span></a>
+      <a href="#quoteSection" title="Quote preview"><span class="nav-icon">⇄</span><span class="nav-text">Quote Preview</span></a>
+      <a href="#agentSection" title="AI security agent"><span class="nav-icon">✳</span><span class="nav-text">AI Agent</span></a>
+    </nav>
+    <div class="ws-sidebar-foot"><div class="muted"><span class="ws-live-dot"></span>BASE MAINNET</div><div style="font-size:10px;color:#63748f;margin-top:5px;">8453 · READ ONLY MODE</div></div>
+  </aside>
   <div class="container">
     <header>
       <div class="brand">
