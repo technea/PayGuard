@@ -951,6 +951,16 @@ async function requestHandler(req, res) {
         statusCode = 429;
         return sendJson(res, statusCode, { error: "Rate limit exceeded. Try again later." });
       }
+      if (req.method === "GET" && parsed.pathname === "/api/stockshield/discovery") {
+        const upstream = await proxyStockShieldRequest({ operation: "discovery", clientIp });
+        statusCode = upstream.status;
+        return sendJson(res, statusCode, upstream.body);
+      }
+      if (req.method === "GET" && parsed.pathname === "/api/stockshield/market") {
+        const upstream = await proxyStockShieldRequest({ operation: "market", address: parsed.searchParams.get("address"), clientIp });
+        statusCode = upstream.status;
+        return sendJson(res, statusCode, upstream.body);
+      }
       if (req.method === "GET" && parsed.pathname === "/api/stockshield/rpc-health") {
         const upstream = await proxyStockShieldRequest({ operation: "rpcHealth", clientIp });
         statusCode = upstream.status;
