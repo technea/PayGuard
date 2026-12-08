@@ -53,8 +53,9 @@ function validEvidenceSource(name, value) {
   return true;
 }
 
-function validInspectionResponse(value) {
+function validInspectionResponse(value, expectedAddress) {
   if (!isObject(value) || !OVERALL_STATUSES.has(value.status) || !isString(value.token_address) ||
+    (expectedAddress && value.token_address.toLowerCase() !== expectedAddress.toLowerCase()) ||
     !(value.symbol === null || isString(value.symbol)) || !isStringArray(value.findings) ||
     !isStringArray(value.data_quality) || !isString(value.recommendation) || !isObject(value.evidence) ||
     !isObject(value.ai_explanation) || !isString(value.ai_explanation.status) ||
@@ -76,9 +77,10 @@ function validRpcHealthResponse(value) {
     value.read_only === true && (value.status !== "VERIFIED" || (value.rpc_available && value.chain_id === 8453));
 }
 
-function validChatResponse(value) {
+function validChatResponse(value, expectedAddress) {
   if (!isObject(value) || !OVERALL_STATUSES.has(value.status) || !RISK_LEVELS.has(value.risk_level) ||
     !(value.token_address === null || (isString(value.token_address) && ADDRESS_RE.test(value.token_address))) ||
+    (expectedAddress && (!isString(value.token_address) || value.token_address.toLowerCase() !== expectedAddress.toLowerCase())) ||
     !isString(value.reply) || !isStringArray(value.findings) || !isStringArray(value.evidence) ||
     !isStringArray(value.limitations) || !isStringArray(value.recommended_next_checks) ||
     !Array.isArray(value.tool_calls) || !isObject(value.sources) ||
@@ -191,10 +193,10 @@ export async function proxyStockShieldRequest({ operation, address, body, client
       return { status: 502, body: { error: "StockShield service returned an invalid response. Evidence is unavailable." } };
     }
     const valid =
-      operation === "inspect" ? validInspectionResponse(parsed) :
+      operation === "inspect" ? validInspectionResponse(parsed, address) :
         operation === "rpcHealth" ? validRpcHealthResponse(parsed) :
           operation === "nav" ? validEvidenceSource("oracle", parsed) :
-            validChatResponse(parsed);
+            validChatResponse(parsed, body?.token_address || null);
     if (!valid) {
       return { status: 502, body: { error: "StockShield service returned an invalid response. Evidence is unavailable." } };
     }
