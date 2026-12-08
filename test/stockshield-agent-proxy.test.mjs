@@ -19,6 +19,11 @@ function jsonResponse(payload, status = 200) {
   });
 }
 
+test("main dashboard fails closed instead of using local heuristic verdicts after API failure", () => {
+  const html = readFileSync(path.join(process.cwd(), "public", "index.html"), "utf8");
+  assert.ok(html.includes("if (!apiResult)"), "missing API results must not reach local heuristics");
+  assert.ok(html.includes("No local heuristic verdict was substituted"));
+});
 test("proxyStockShieldRequest validates address and server config", async () => {
   const badAddr = await proxyStockShieldRequest({ operation: "inspect", address: "0x123", env: ENV });
   assert.equal(badAddr.status, 400);
