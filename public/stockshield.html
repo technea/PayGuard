@@ -227,6 +227,23 @@
     body .ws-nav a { gap:12px; padding:12px 13px; font-size:12px; }
     body .ws-nav .nav-icon { width:18px; height:18px; display:grid; place-items:center; }
     .ws-nav svg, .ui-icon { width:17px; height:17px; stroke-width:1.8; }
+    /* Icon system: consistent optical sizing, baseline and spacing */
+    .ws-nav .nav-icon { width:22px; height:22px; flex:0 0 22px; display:grid; place-items:center; }
+    .ws-nav .nav-icon svg { width:18px; height:18px; stroke-width:1.8; }
+    .section-heading { display:flex; align-items:center; gap:13px; }
+    .section-heading .icon-wrap { width:42px; height:42px; flex:0 0 42px; display:grid; place-items:center; }
+    .section-heading .icon-wrap svg { width:20px; height:20px; stroke-width:1.8; }
+    .section-copy { flex:1; min-width:0; }
+    .section-copy h2 { margin:0!important; }
+    .section-copy p { margin:4px 0 0!important; }
+    .badge.blue { display:inline-flex; align-items:center; gap:7px; }
+    .ui-icon { width:16px; height:16px; flex:0 0 16px; vertical-align:middle; }
+    body button.action-button { width:auto; min-height:42px; flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; gap:9px; white-space:nowrap; }
+    body .scanner-input-row button { gap:9px; }
+    @media(max-width:700px) {
+      body #marketSection .section-heading { flex-wrap:wrap; }
+      body #marketSection .action-button { width:100%; }
+    }
     .page-intro { display:flex; justify-content:space-between; align-items:flex-end; gap:20px; margin:2px 0 22px; }
     .page-intro h2 { margin:0; font-size:clamp(24px,3vw,34px)!important; letter-spacing:-.045em; }
     .page-intro p { margin:7px 0 0; max-width:680px; }
@@ -294,12 +311,12 @@
     <div class="ws-brand"><div class="ws-mark">PG</div><div class="ws-brand-copy"><strong>PAYGUARD</strong><small>STOCKSHIELD / BASE</small></div></div>
     <div class="ws-label">Workstation</div>
     <nav class="ws-nav">
-      <a class="active" href="#marketSection" title="Market overview"><span class="nav-icon"><i data-lucide="chart-no-axes-combined"></i></span><span class="nav-text">Market Overview</span></a>
-      <a href="#analysisSection" title="Stock scanner"><span class="nav-icon"><i data-lucide="scan-search"></i></span><span class="nav-text">Stock Scanner</span></a>
+      <a class="active" href="#marketSection" title="Market overview"><span class="nav-icon"><i data-lucide="candlestick-chart" aria-hidden="true"></i></span><span class="nav-text">Market Overview</span></a>
+      <a href="#analysisSection" title="Stock scanner"><span class="nav-icon"><i data-lucide="scan-eye" aria-hidden="true"></i></span><span class="nav-text">Stock Scanner</span></a>
       <a href="#evidenceGrid" title="Security evidence"><span class="nav-icon"><i data-lucide="shield-check"></i></span><span class="nav-text">Security Intel</span></a>
-      <a href="#walletSection" title="Base wallet"><span class="nav-icon"><i data-lucide="wallet"></i></span><span class="nav-text">Base Wallet</span></a>
-      <a href="#quoteSection" title="Quote preview"><span class="nav-icon"><i data-lucide="arrow-left-right"></i></span><span class="nav-text">Quote Preview</span></a>
-      <a href="#agentSection" title="AI security agent"><span class="nav-icon"><i data-lucide="bot"></i></span><span class="nav-text">AI Agent</span></a>
+      <a href="#walletSection" title="Base wallet"><span class="nav-icon"><i data-lucide="wallet-cards" aria-hidden="true"></i></span><span class="nav-text">Base Wallet</span></a>
+      <a href="#quoteSection" title="Quote preview"><span class="nav-icon"><i data-lucide="chart-no-axes-combined" aria-hidden="true"></i></span><span class="nav-text">Quote Preview</span></a>
+      <a href="#agentSection" title="AI security agent"><span class="nav-icon"><i data-lucide="brain-circuit" aria-hidden="true"></i></span><span class="nav-text">AI Agent</span></a>
     </nav>
     <div class="ws-sidebar-foot"><div class="muted"><span class="ws-live-dot"></span>BASE MAINNET</div><div style="font-size:10px;color:#63748f;margin-top:5px;">8453 · READ ONLY MODE</div></div>
   </aside>
@@ -322,42 +339,39 @@
 
 
     <main>
-    <div class="page-intro"><div><div class="ws-section-kicker">BASE MAINNET / SECURITY INTELLIGENCE</div><h2>StockShield Overview</h2><p class="muted">Monitor tokenized-stock markets, verify contract identity, and review liquidity and price-risk signals.</p></div><span class="badge blue"><i data-lucide="shield-check" class="ui-icon"></i> READ-ONLY SECURITY</span></div>
+    <div class="page-intro"><div><div class="ws-section-kicker">BASE MAINNET / SECURITY INTELLIGENCE</div><h2>StockShield Overview</h2><p class="muted">Monitor tokenized-stock markets, verify contract identity, and review liquidity and price-risk signals.</p></div><span class="badge blue"><i data-lucide="shield-check" class="ui-icon" aria-hidden="true"></i> READ-ONLY SECURITY</span></div>
     <section id="marketSection" class="card">
-      <div class="section-heading"><span class="icon-wrap"><i data-lucide="chart-no-axes-combined"></i></span><div><h2>Tokenized stock market</h2><p class="muted">Live indexed prices and Coinbase reference directory · Base Mainnet</p></div></div>
-        <div style="display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:10px;"><p class="muted" style="margin:4px 0 0;">Live indexed market prices · Coinbase reference directory · Base Mainnet</p></div>
-        <button id="refreshStocksBtn" class="secondary" type="button">Refresh Prices</button>
-      </div>
+      <div class="section-heading"><span class="icon-wrap"><i data-lucide="candlestick-chart" aria-hidden="true"></i></span><div class="section-copy"><h2>Tokenized stock market</h2><p class="muted">Live indexed prices and Coinbase reference directory · Base Mainnet</p></div><button id="refreshStocksBtn" class="secondary action-button" type="button"><i data-lucide="refresh-cw" class="ui-icon" aria-hidden="true"></i> Refresh prices</button></div>
       <div id="stockDiscoveryStatus" class="muted" style="margin:12px 0;">Loading stock market data...</div>
       <div id="stockGrid" class="stock-grid"></div>
       <p class="muted" style="margin-bottom:0;">DEX prices and liquidity are indexed estimates, not guaranteed execution prices. Coinbase directory membership does not independently prove legal backing or custody.</p>
     </section>
     <section id="walletSection" class="card">
-      <div class="section-heading"><span class="icon-wrap"><i data-lucide="wallet"></i></span><div><h2>Base wallet</h2><p class="muted">Optional connection for read-only wallet context and quote preview</p></div></div>
-      <div class="wallet-row"><div style="flex:1;min-width:180px;"><h2 style="margin:0;font-size:16px;">Base Wallet</h2><div id="walletStatus" class="muted">Not connected · Read-only wallet view</div></div><button id="connectWalletBtn" type="button">Connect Wallet</button></div>
+      <div class="section-heading"><span class="icon-wrap"><i data-lucide="wallet-cards" aria-hidden="true"></i></span><div><h2>Base wallet</h2><p class="muted">Optional connection for read-only wallet context and quote preview</p></div></div>
+      <div class="wallet-row"><div style="flex:1;min-width:180px;"><h2 style="margin:0;font-size:16px;">Base Wallet</h2><div id="walletStatus" class="muted">Not connected · Read-only wallet view</div></div><button id="connectWalletBtn" type="button"><i data-lucide="wallet" class="ui-icon" aria-hidden="true"></i> Connect wallet</button></div>
     </section>
 
 
     <section id="quoteSection" class="card">
-      <div class="section-heading"><span class="icon-wrap"><i data-lucide="arrow-left-right"></i></span><div><h2>Swap quote preview</h2><p class="muted">Unsigned estimate only · No approval, signing, or transaction execution</p></div></div>
+      <div class="section-heading"><span class="icon-wrap"><i data-lucide="chart-no-axes-combined" aria-hidden="true"></i></span><div><h2>Swap quote preview</h2><p class="muted">Unsigned estimate only · No approval, signing, or transaction execution</p></div></div>
       <h2 style="display:none;">Tokenized Stock Swap · Quote Preview</h2>
       <p class="muted" style="margin:0 0 12px;">Get a Base swap quote for a Coinbase-directory stock against USDC. Quote only: no approval, signing or transaction execution.</p>
       <div class="search-row">
         <select id="swapStock" aria-label="Tokenized stock"><option value="">Select a tokenized stock</option></select>
         <select id="swapDirection" aria-label="Swap direction"><option value="stock_to_usdc">Sell stock for USDC</option><option value="usdc_to_stock">Buy stock with USDC</option></select>
         <input id="swapAmount" type="text" inputmode="decimal" placeholder="Amount" aria-label="Swap amount" />
-        <button id="getSwapQuoteBtn" type="button">Get Quote</button>
+        <button id="getSwapQuoteBtn" type="button"><i data-lucide="arrow-left-right" class="ui-icon" aria-hidden="true"></i> Get quote</button>
       </div>
       <div id="swapQuoteStatus" class="muted" style="margin-top:10px;">Connect a Base wallet and select a stock to preview a quote.</div>
       <div id="swapQuoteResult" class="muted" style="margin-top:8px;white-space:pre-line;"></div>
     </section>
 
     <section id="analysisSection" class="card scanner-card">
-      <div class="scanner-top"><div><div class="ws-section-kicker">CONTRACT INVESTIGATION</div><h2>Scan a tokenized stock</h2><p class="muted">Paste a Base token contract address to check whether it matches a known stock, review available liquidity, compare market price with reference NAV, and inspect manipulation signals.</p></div><span class="badge blue"><i data-lucide="scan-search" class="ui-icon"></i> 5-CHECK SCAN</span></div>
+      <div class="scanner-top"><div><div class="ws-section-kicker">CONTRACT INVESTIGATION</div><h2>Scan a tokenized stock</h2><p class="muted">Paste a Base token contract address to check whether it matches a known stock, review available liquidity, compare market price with reference NAV, and inspect manipulation signals.</p></div><span class="badge blue"><i data-lucide="scan-eye" class="ui-icon" aria-hidden="true"></i> 5-CHECK SCAN</span></div>
       <label class="scanner-input-label" for="addressInput">Base contract address</label>
       <div class="scanner-input-row">
         <input id="addressInput" type="text" placeholder="0x… Paste the 42-character contract address" autocomplete="off" spellcheck="false" />
-        <button id="analyzeBtn" type="button"><i data-lucide="scan-search" class="ui-icon"></i> Analyze token</button>
+        <button id="analyzeBtn" type="button"><i data-lucide="scan-eye" class="ui-icon" aria-hidden="true"></i> Analyze token</button>
         <button id="sampleBtn" class="secondary" type="button"><i data-lucide="flask-conical" class="ui-icon"></i> Try sample</button>
       </div>
       <div class="input-hint"><i data-lucide="info"></i><span>Only a Base contract address is needed. No wallet connection required.</span></div>
@@ -392,13 +406,13 @@
     </section>
 
     <section id="agentSection" class="card">
-      <div class="section-heading"><span class="icon-wrap"><i data-lucide="bot"></i></span><div><h2>Ask the security agent</h2><p class="muted">Ask about contract identity, liquidity depth, NAV divergence, or manipulation signals</p></div></div>
+      <div class="section-heading"><span class="icon-wrap"><i data-lucide="brain-circuit" aria-hidden="true"></i></span><div><h2>Ask the security agent</h2><p class="muted">Ask about contract identity, liquidity depth, NAV divergence, or manipulation signals</p></div></div>
       <h2 style="display:none;">Conversational AI Security Agent</h2>
       <p class="muted" style="margin-top:0;">Ask follow-up questions or submit any Base contract address. The agent invokes controlled StockShield tools and never executes transactions.</p>
       <div id="chatLog" class="chat-log"></div>
       <form id="chatForm" class="search-row">
         <input id="chatInput" type="text" placeholder="Ask about identity, Coinbase NAV divergence, liquidity depth, or manipulation signals..." />
-        <button id="chatBtn" type="submit">Ask Agent</button>
+        <button id="chatBtn" type="submit"><i data-lucide="send" class="ui-icon" aria-hidden="true"></i> Ask agent</button>
       </form>
       <div id="chatStatus" class="muted" style="display:none;margin-top:8px;"></div>
     </section>
