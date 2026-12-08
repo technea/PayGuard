@@ -134,7 +134,7 @@ test("StockShield dashboard renders untrusted values as text, never HTML", async
   const { readFileSync } = await import("node:fs");
   const vm = await import("node:vm");
   const html = readFileSync(new URL("../public/stockshield.html", import.meta.url), "utf8");
-  assert.doesNotMatch(html, /\\.innerHTML\\s*=/, "dynamic rendering must not use innerHTML");
+  assert.doesNotMatch(html, /\.innerHTML\s*=/, "dynamic rendering must not use innerHTML");
 
   const script = html.split("<script>")[1]?.split("</script>")[0];
   assert.ok(script, "dashboard script should exist");
