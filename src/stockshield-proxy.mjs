@@ -1,0 +1,213 @@
+const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
+const REQUEST_TIMEOUT_MS = 12_000;
+
+const OPERATIONS = {
+  inspect: address => `/stockshield/agent/inspect/${encodeURIComponent(address)}`,
+  nav: address => `/stockshield/nav/${encodeURIComponent(address)}`,
+  rpcHealth: () => "/stockshield/base/rpc-health",
+  chat: () => "/stockshield/agent/chat"
+};
+
+const OVERALL_STATUSES = new Set(["RISK_DETECTED", "REVIEW", "UNVERIFIED", "NO_RISK_SIGNAL_DETECTED"]);
+const RISK_LEVELS = new Set(["HIGH", "MEDIUM", "REVIEW", "UNVERIFIED", "LOW_NO_SIGNAL"]);
+const ALLOWED_TOOLS = new Set(["identify_token", "verify_issuer", "check_liquidity", "check_nav", "analyze_manipulation"]);
+const EVIDENCE_KEYS = ["authenticity", "oracle", "liquidity", "market_manipulation"];
+const SOURCE_STATUSES = {
+  authenticity: ["VERIFIED", "SUSPICIOUS_SYMBOL_MISMATCH", "SUSPICIOUS_POSSIBLE_IMPERSONATION", "UNVERIFIED"],
+  oracle: ["UNVERIFIED", "ORACLE_STALE", "PRICE_ORACLE_RISK", "NO_DIVERGENCE_DETECTED", "NOT_APPLICABLE"],
+  liquidity: ["UNVERIFIED", "LOW_LIQUIDITY", "ZERO_LIQUIDITY_REPORTED", "LIQUIDITY_CONCENTRATION_RISK", "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS"],
+  market_manipulation: ["UNVERIFIED", "POSSIBLE_MANIPULATION_SIGNAL", "NO_ABNORMAL_MARKET_SIGNAL"]
+};
+
+const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
+const isString = value => typeof value === "string";
+const isStringArray = value => Array.isArray(value) && value.every(isString);
+const isNumberOrNull = value => value === null || (typeof value === "number" && Number.isFinite(value));
+
+function validEvidenceSource(name, value) {
+  if (!isObject(value) || !SOURCE_STATUSES[name]?.includes(value.status) || !isStringArray(value.evidence)) return false;
+  if (value.advisory_only !== undefined && typeof value.advisory_only !== "boolean") return false;
+  if (name === "authenticity" && value.status === "VERIFIED") {
+    if (value.chain_id !== 8453 || !isString(value.token_address) || !isObject(value.registered_asset) ||
+      !isString(value.registered_asset.symbol) || !isString(value.registered_asset.name) ||
+      !isString(value.registered_asset.address)) return false;
+  }
+  if (name === "oracle") {
+    for (const field of ["reference_price_usd", "dex_price_usd", "divergence_pct", "threshold_pct"]) {
+      if (value[field] !== undefined && !isNumberOrNull(value[field])) return false;
+    }
+    if (value.reference_age_seconds !== undefined && (!Number.isInteger(value.reference_age_seconds) || value.reference_age_seconds < 0)) return false;
+  }
+  if (name === "liquidity") {
+    for (const field of ["reported_total_liquidity_usd", "reported_top_pool_liquidity_usd", "top_pool_share_pct",
+      "minimum_total_liquidity_usd", "minimum_top_pool_liquidity_usd", "deep_liquidity_usd"]) {
+      if (value[field] !== undefined && !isNumberOrNull(value[field])) return false;
+    }
+    if (value.pool_count !== undefined && (!Number.isInteger(value.pool_count) || value.pool_count < 0)) return false;
+  }
+  if (name === "market_manipulation") {
+    if (value.signals !== undefined && !isStringArray(value.signals)) return false;
+    if (value.missing_fields !== undefined && !isStringArray(value.missing_fields)) return false;
+    if (value.metrics !== undefined && (!isObject(value.metrics) || Object.values(value.metrics).some(metric => !isNumberOrNull(metric)))) return false;
+  }
+  return true;
+}
+
+function validInspectionResponse(value, expectedAddress) {
+  if (!isObject(value) || !OVERALL_STATUSES.has(value.status) || !isString(value.token_address) ||
+    (expectedAddress && value.token_address.toLowerCase() !== expectedAddress.toLowerCase()) ||
+    !(value.symbol === null || isString(value.symbol)) || !isStringArray(value.findings) ||
+    !isStringArray(value.data_quality) || !isString(value.recommendation) || !isObject(value.evidence) ||
+    !isObject(value.ai_explanation) || !isString(value.ai_explanation.status) ||
+    !(value.ai_explanation.text === null || isString(value.ai_explanation.text)) ||
+    !isObject(value.agent) || !isString(value.agent.mode) ||
+    typeof value.agent.ai_narrative_enabled !== "boolean" || typeof value.agent.can_override_deterministic_findings !== "boolean" ||
+    !isObject(value.transaction_protection)) return false;
+  if (value.transaction_protection.advisory_only !== true || value.transaction_protection.read_only !== true ||
+    value.transaction_protection.signing_enabled !== false || value.transaction_protection.transaction_execution_enabled !== false ||
+    value.transaction_protection.approval_granted !== false) return false;
+  return EVIDENCE_KEYS.every(key => validEvidenceSource(key, value.evidence[key]));
+}
+
+function validRpcHealthResponse(value) {
+  return isObject(value) && (value.status === "VERIFIED" || value.status === "UNVERIFIED") &&
+    typeof value.rpc_available === "boolean" && value.expected_chain_id === 8453 &&
+    (value.chain_id === null || (Number.isInteger(value.chain_id) && value.chain_id >= 0)) &&
+    (value.latest_block === null || (Number.isInteger(value.latest_block) && value.latest_block >= 0)) &&
+    value.read_only === true && (value.status !== "VERIFIED" || (value.rpc_available && value.chain_id === 8453));
+}
+
+function validChatResponse(value, expectedAddress) {
+  if (!isObject(value) || !OVERALL_STATUSES.has(value.status) || !RISK_LEVELS.has(value.risk_level) ||
+    !(value.token_address === null || (isString(value.token_address) && ADDRESS_RE.test(value.token_address))) ||
+    (expectedAddress && (!isString(value.token_address) || value.token_address.toLowerCase() !== expectedAddress.toLowerCase())) ||
+    !isString(value.reply) || !isStringArray(value.findings) || !isStringArray(value.evidence) ||
+    !isStringArray(value.limitations) || !isStringArray(value.recommended_next_checks) ||
+    !Array.isArray(value.tool_calls) || !isObject(value.sources) ||
+    !isObject(value.transaction_protection)) return false;
+
+  if (value.status === "NO_RISK_SIGNAL_DETECTED" && (value.findings.length > 0 || value.risk_level === "HIGH" || value.risk_level === "MEDIUM")) {
+    return false;
+  }
+  if (value.status === "RISK_DETECTED" && value.findings.length === 0) {
+    return false;
+  }
+
+  for (const call of value.tool_calls) {
+    if (!isObject(call) || !ALLOWED_TOOLS.has(call.tool) ||
+      !isString(call.contract_address) || !ADDRESS_RE.test(call.contract_address) ||
+      !isString(call.status)) return false;
+    if (value.token_address && call.contract_address.toLowerCase() !== value.token_address.toLowerCase()) {
+      return false;
+    }
+  }
+
+  const sourceMap = {
+    authenticity: "authenticity",
+    liquidity: "liquidity",
+    nav: "oracle",
+    manipulation: "market_manipulation"
+  };
+  for (const [key, sourceType] of Object.entries(sourceMap)) {
+    if (value.sources[key] !== undefined && !validEvidenceSource(sourceType, value.sources[key])) {
+      return false;
+    }
+  }
+
+  return value.transaction_protection.advisory_only === true &&
+    value.transaction_protection.read_only === true &&
+    value.transaction_protection.signing_enabled === false &&
+    value.transaction_protection.transaction_execution_enabled === false &&
+    value.transaction_protection.approval_granted === false;
+}
+
+/** Server-side, read-only proxy for the sibling FastAPI StockShield service. */
+export async function proxyStockShieldRequest({ operation, address, body, clientIp, env = process.env, fetchImpl = fetch }) {
+  const pathForOperation = OPERATIONS[operation];
+  if (!pathForOperation) {
+    return { status: 400, body: { error: "Unsupported StockShield operation." } };
+  }
+  if ((operation === "inspect" || operation === "nav") && !ADDRESS_RE.test(address || "")) {
+    return { status: 400, body: { error: "A valid Base token contract address is required." } };
+  }
+  if (operation === "chat") {
+    if (!isObject(body) || !isString(body.message) || !body.message.trim()) {
+      return { status: 400, body: { error: "A message is required for the StockShield AI agent." } };
+    }
+    if (body.token_address !== undefined && body.token_address !== null && body.token_address !== "" &&
+      !ADDRESS_RE.test(String(body.token_address))) {
+      return { status: 400, body: { error: "A valid Base token contract address is required." } };
+    }
+  }
+
+  const backend = String(env.STOCKSHIELD_BACKEND_URL || "").trim().replace(/\/+$/, "");
+  const apiKey = String(env.STOCKSHIELD_API_KEY || "");
+  if (!backend || !apiKey) {
+    return { status: 503, body: { error: "StockShield service is not configured." } };
+  }
+
+  let upstreamUrl;
+  try {
+    upstreamUrl = new URL(pathForOperation(address), backend);
+    if (upstreamUrl.protocol !== "https:" && upstreamUrl.hostname !== "localhost" && upstreamUrl.hostname !== "127.0.0.1") {
+      return { status: 503, body: { error: "StockShield service configuration is invalid." } };
+    }
+  } catch {
+    return { status: 503, body: { error: "StockShield service configuration is invalid." } };
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const isPost = operation === "chat";
+    const headers = { "X-API-Key": apiKey, Accept: "application/json" };
+    if (isPost) headers["Content-Type"] = "application/json";
+    if (isString(clientIp) && clientIp && clientIp !== "unknown") {
+      headers["X-PayGuard-Client-IP"] = clientIp;
+    }
+    const response = await fetchImpl(upstreamUrl, {
+      method: isPost ? "POST" : "GET",
+      headers,
+      body: isPost ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
+      redirect: "error"
+    });
+    if (!response.ok) {
+      const status = [401, 422, 429, 503].includes(response.status) ? response.status : 502;
+      const messages = {
+        401: "StockShield service authentication failed.",
+        422: "StockShield could not validate the inspection request.",
+        429: "StockShield request limit reached. Try again shortly.",
+        503: "StockShield service is unavailable or not configured."
+      };
+      return { status, body: { error: messages[status] || "StockShield service returned an error." } };
+    }
+    const contentType = response.headers?.get?.("content-type") || "";
+    if (!contentType.toLowerCase().includes("application/json")) {
+      return { status: 502, body: { error: "StockShield service returned an invalid response." } };
+    }
+    let parsed;
+    try {
+      parsed = await response.json();
+    } catch {
+      return { status: 502, body: { error: "StockShield service returned an invalid response. Evidence is unavailable." } };
+    }
+    const valid =
+      operation === "inspect" ? validInspectionResponse(parsed, address) :
+        operation === "rpcHealth" ? validRpcHealthResponse(parsed) :
+          operation === "nav" ? validEvidenceSource("oracle", parsed) :
+            validChatResponse(parsed, body?.token_address || null);
+    if (!valid) {
+      return { status: 502, body: { error: "StockShield service returned an invalid response. Evidence is unavailable." } };
+    }
+    return { status: 200, body: parsed };
+  } catch (error) {
+    if (error?.name === "AbortError") {
+      return { status: 504, body: { error: "StockShield inspection timed out. The evidence is unavailable." } };
+    }
+    return { status: 502, body: { error: "StockShield service could not be reached. The evidence is unavailable." } };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+

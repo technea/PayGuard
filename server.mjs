@@ -20,6 +20,24 @@ import {
 import { handleMcpHttpRequest } from "./src/mcp/streamable-http.mjs";
 import { runSecurityAssessment } from "./src/agent/orchestrator.mjs";
 import { BAZAAR_DISCOVERY_METADATA, build402Challenge, verifyPaymentProof } from "./paybox.mjs";
+import { proxyStockShieldRequest } from "./src/stockshield-proxy.mjs";
+
+function loadStockShieldHtml() {
+  const candidates = [
+    new URL("./public/stockshield.html", import.meta.url),
+    path.join(process.cwd(), "public", "stockshield.html")
+  ];
+  for (const candidate of candidates) {
+    try {
+      return readFileSync(candidate, "utf8");
+    } catch {
+      // Try next location.
+    }
+  }
+  return "";
+}
+
+let cachedStockShieldHtml = "";
 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -312,14 +330,14 @@ function normalizePhishuntThreatIntel(payload) {
     : [];
   const topSignals = Array.isArray(raw.top_signals)
     ? raw.top_signals.slice(0, 5).map(signal => {
-        if (!signal || typeof signal !== "object") return null;
-        const label = typeof signal.label === "string" ? signal.label.slice(0, 100) : null;
-        const name = typeof signal.signal === "string" ? signal.signal.slice(0, 80) : null;
-        const points = Number(signal.points);
-        return label || name
-          ? { signal: name, label, points: Number.isFinite(points) && points >= 0 && points <= 100 ? points : null }
-          : null;
-      }).filter(Boolean)
+      if (!signal || typeof signal !== "object") return null;
+      const label = typeof signal.label === "string" ? signal.label.slice(0, 100) : null;
+      const name = typeof signal.signal === "string" ? signal.signal.slice(0, 80) : null;
+      const points = Number(signal.points);
+      return label || name
+        ? { signal: name, label, points: Number.isFinite(points) && points >= 0 && points <= 100 ? points : null }
+        : null;
+    }).filter(Boolean)
     : [];
   const score = Number(raw.score);
 
@@ -789,6 +807,22 @@ async function requestHandler(req, res) {
       return res.end(responseHtml);
     }
 
+    // StockShield Base Tokenized Stock AI Agent Dashboard
+    if (req.method === "GET" && parsed.pathname === "/stockshield") {
+      statusCode = 200;
+      if (!cachedStockShieldHtml) {
+        cachedStockShieldHtml = loadStockShieldHtml();
+      }
+      const responseHtml = cachedStockShieldHtml || "<!DOCTYPE html><html><head><title>PayGuard StockShield</title></head><body><h1>PayGuard StockShield</h1></body></html>";
+      res.writeHead(statusCode, {
+        "content-type": "text/html; charset=utf-8",
+        "content-length": Buffer.byteLength(responseHtml),
+        "cache-control": "no-cache",
+        "access-control-allow-origin": "*"
+      });
+      return res.end(responseHtml);
+    }
+
     // Single-File Web3 Security Workspace
     if (req.method === "GET" && (parsed.pathname === "/workspace" || parsed.pathname === "/security-workspace")) {
       statusCode = 200;
@@ -861,6 +895,14 @@ async function requestHandler(req, res) {
         webRiskConfigured: Boolean(process.env.GOOGLE_WEB_RISK_API_KEY && process.env.GOOGLE_WEB_RISK_API_KEY.trim()),
         zeroexStatus: getZeroExConfigStatus(),
         supportedChains: ["8453"],
+        stockshieldConfigured: Boolean(process.env.STOCKSHIELD_BACKEND_URL && process.env.STOCKSHIELD_API_KEY),
+        endpoints: {
+          stockshield: "/stockshield",
+          stockshieldInspect: "/api/stockshield/inspect",
+          stockshieldNav: "/api/stockshield/nav",
+          stockshieldChat: "/api/stockshield/chat",
+          stockshieldRpcHealth: "/api/stockshield/rpc-health"
+        },
         modules: [
           "url-sentinel",
           "payment-guard",
@@ -870,7 +912,8 @@ async function requestHandler(req, res) {
           "wallet-token-scanner",
           "threat-report",
           "zeroex-swap-v2",
-          "zeroex-decoder"
+          "zeroex-decoder",
+          "stockshield-ai-agent"
         ]
       });
     }
@@ -896,6 +939,47 @@ async function requestHandler(req, res) {
         "x-content-type-options": "nosniff"
       });
       return res.end(body);
+    }
+
+    if (parsed.pathname.startsWith("/api/stockshield/")) {
+      if (inFlight > MAX_CONCURRENT_REQUESTS) {
+        statusCode = 429;
+        return sendJson(res, statusCode, { error: "Server busy: maximum concurrency limit reached." });
+      }
+      const clientIp = resolveClientIp(req);
+      if (!checkRateLimit(clientIp)) {
+        statusCode = 429;
+        return sendJson(res, statusCode, { error: "Rate limit exceeded. Try again later." });
+      }
+      if (req.method === "GET" && parsed.pathname === "/api/stockshield/rpc-health") {
+        const upstream = await proxyStockShieldRequest({ operation: "rpcHealth", clientIp });
+        statusCode = upstream.status;
+        return sendJson(res, statusCode, upstream.body);
+      }
+      if (req.method === "GET" && parsed.pathname === "/api/stockshield/inspect") {
+        const upstream = await proxyStockShieldRequest({
+          operation: "inspect",
+          address: parsed.searchParams.get("address"),
+          clientIp
+        });
+        statusCode = upstream.status;
+        return sendJson(res, statusCode, upstream.body);
+      }
+      if (req.method === "GET" && parsed.pathname === "/api/stockshield/nav") {
+        const upstream = await proxyStockShieldRequest({
+          operation: "nav",
+          address: parsed.searchParams.get("address"),
+          clientIp
+        });
+        statusCode = upstream.status;
+        return sendJson(res, statusCode, upstream.body);
+      }
+      if (req.method === "POST" && parsed.pathname === "/api/stockshield/chat") {
+        const input = await readJson(req);
+        const upstream = await proxyStockShieldRequest({ operation: "chat", body: input, clientIp });
+        statusCode = upstream.status;
+        return sendJson(res, statusCode, upstream.body);
+      }
     }
 
     if (req.method !== "POST" || !routes.has(parsed.pathname)) {
