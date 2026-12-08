@@ -379,3 +379,60 @@ test("StockShield chat prefers an explicit message address and keeps it for foll
   await elements.chatForm.handlers.submit({ preventDefault() {} });
   assert.equal(requests[1].token_address, otherToken, "follow-up should keep the newly selected contract");
 });
+
+
+test("proxy supports Base stock discovery and per-contract live market snapshots", async () => {
+  const discoveryPayload = {
+    status: "VERIFIED",
+    chain_id: 8453,
+    count: 1,
+    stocks: [{ symbol: "NVDAc", name: "NVIDIA", contract_address: TOKEN, market: { status: "NO_ACTIVE_MARKET" } }]
+  };
+  let discoveryUrl = "";
+  const discovery = await proxyStockShieldRequest({
+    operation: "discovery",
+    env: ENV,
+    fetchImpl: async url => { discoveryUrl = String(url); return jsonResponse(discoveryPayload); }
+  });
+  assert.equal(discovery.status, 200);
+  assert.match(discoveryUrl, /\/stockshield\/discovery\?limit=25$/);
+
+  const malformedDiscovery = await proxyStockShieldRequest({
+    operation: "discovery",
+    env: ENV,
+    fetchImpl: async () => jsonResponse({ ...discoveryPayload, stocks: [{ ...discoveryPayload.stocks[0], contract_address: "bad" }] })
+  });
+  assert.equal(malformedDiscovery.status, 502);
+
+  const marketPayload = {
+    status: "NO_ACTIVE_MARKET",
+    token_address: TOKEN,
+    chain_id: 8453,
+    evidence: ["NO_BASE_DEX_POOL_FOUND_BY_INDEXER"]
+  };
+  let marketUrl = "";
+  const market = await proxyStockShieldRequest({
+    operation: "market",
+    address: TOKEN,
+    env: ENV,
+    fetchImpl: async url => { marketUrl = String(url); return jsonResponse(marketPayload); }
+  });
+  assert.equal(market.status, 200);
+  assert.match(marketUrl, new RegExp("/stockshield/market/" + TOKEN));
+
+  const invalidAddress = await proxyStockShieldRequest({
+    operation: "market",
+    address: "not-an-address",
+    env: ENV
+  });
+  assert.equal(invalidAddress.status, 400);
+});
+
+test("StockShield dashboard exposes live stock discovery and read-only Base wallet connection", () => {
+  const html = readFileSync(path.join(process.cwd(), "public", "stockshield.html"), "utf8");
+  assert.match(html, /Base Tokenized Stocks/);
+  assert.match(html, /\/api\/stockshield\/discovery/);
+  assert.match(html, /eth_requestAccounts/);
+  assert.match(html, /wallet_switchEthereumChain/);
+  assert.match(html, /Base Mainnet · Read-only/);
+});
