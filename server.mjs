@@ -12,8 +12,6 @@ import {
   payGuardCheckAddressSecurity,
   payGuardScanWalletTokens,
   payGuardAnalyzeNearSecurity,
-  payGuardInspectZeroExPrice,
-  payGuardInspectZeroExQuote,
   payGuardDecodeZeroExTx,
   getZeroExConfigStatus
 } from "./src/plugin.mjs";
@@ -894,7 +892,14 @@ async function requestHandler(req, res) {
         externalReputationConfigured: Boolean(process.env.GOOGLE_WEB_RISK_API_KEY && process.env.GOOGLE_WEB_RISK_API_KEY.trim()),
         goPlusConfigured: Boolean(process.env.GOPLUS_API_KEY && process.env.GOPLUS_API_KEY.trim()),
         webRiskConfigured: Boolean(process.env.GOOGLE_WEB_RISK_API_KEY && process.env.GOOGLE_WEB_RISK_API_KEY.trim()),
-        zeroexStatus: getZeroExConfigStatus(),
+        zeroexStatus: {
+          ...getZeroExConfigStatus(),
+          transport: "azure-backend",
+          backendProxyConfigured: Boolean(
+            String(process.env.STOCKSHIELD_BACKEND_URL || "").trim() &&
+            String(process.env.STOCKSHIELD_API_KEY || "").trim()
+          )
+        },
         supportedChains: ["8453"],
         stockshieldConfigured: Boolean(process.env.STOCKSHIELD_BACKEND_URL && process.env.STOCKSHIELD_API_KEY),
         endpoints: {
