@@ -21,6 +21,7 @@ import { handleMcpHttpRequest } from "./src/mcp/streamable-http.mjs";
 import { runSecurityAssessment } from "./src/agent/orchestrator.mjs";
 import { BAZAAR_DISCOVERY_METADATA, build402Challenge, verifyPaymentProof } from "./paybox.mjs";
 import { proxyStockShieldRequest } from "./src/stockshield-proxy.mjs";
+import { proxyZeroExInspection } from "./src/zeroex-backend-proxy.mjs";
 
 function loadStockShieldHtml() {
   const candidates = [
@@ -567,12 +568,12 @@ const routes = new Map([
     return result;
   }],
   ["/api/zeroex-price", async input => {
-    const result = await payGuardInspectZeroExPrice(input);
+    const result = await proxyZeroExInspection("price", input);
     recordVerdict("zeroex_price", result.verdict);
     return result;
   }],
   ["/api/zeroex-quote", async input => {
-    const result = await payGuardInspectZeroExQuote(input);
+    const result = await proxyZeroExInspection("quote", input);
     recordVerdict("zeroex_quote", result.verdict);
     return result;
   }],
