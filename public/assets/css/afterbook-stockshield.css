@@ -57,7 +57,7 @@ h1,h2,h3{text-wrap:balance}
 .ss-search-row input,.ss-discovery-controls input,.ss-discovery-controls select{min-height:44px;border-radius:8px!important;color:var(--ss-text)!important;background:var(--ss-raised)!important;border-color:var(--ss-line)!important}
 .ss-search-row input::placeholder{color:var(--ss-muted)!important}
 .ss-table{color:var(--ss-text)!important;font-variant-numeric:tabular-nums;table-layout:auto}
-.ss-table th:last-child,.ss-table td:last-child{min-width:210px}
+.ss-table th:nth-child(3),.ss-table td:nth-child(3){min-width:210px;white-space:nowrap}
 .ss-table td{font-size:.875rem!important;font-weight:500;line-height:1.5}
 .ss-table th{font-size:.75rem!important;font-weight:600}
 .ss-table-wrap,.ss-results-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}

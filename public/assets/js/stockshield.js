@@ -357,8 +357,10 @@
       addressCode.textContent = stock.contract_address;
       address.appendChild(addressCode);
       const market = stock.market || {};
+      const formatStatusLabel = (raw) => String(raw || "UNVERIFIED").replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
       const marketStatus = document.createElement("td");
-      marketStatus.textContent = market.status || "UNVERIFIED";
+      marketStatus.textContent = formatStatusLabel(market.status || "UNVERIFIED");
+      marketStatus.title = market.status || "UNVERIFIED";
       const dex = document.createElement("td"); dex.className = "ss-number"; dex.textContent = money(market.price_usd) || "Unavailable";
       const reference = document.createElement("td"); reference.className = "ss-number"; reference.textContent = money(stock.reference_price_usd) || "Unavailable";
       const change = document.createElement("td"); change.className = "ss-number"; change.textContent = Number.isFinite(market.price_change_24h_pct) ? `${number(market.price_change_24h_pct, 4)}%` : "Unavailable";
