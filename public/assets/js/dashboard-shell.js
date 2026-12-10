@@ -14,6 +14,8 @@
       button.setAttribute("aria-label", theme === "dark" ? "Switch to light mode" : "Switch to dark mode");
       button.setAttribute("aria-pressed", String(theme === "dark"));
     });
+    const frame = document.querySelector(".pg-stockshield-frame");
+    if (frame?.contentWindow) frame.contentWindow.postMessage({ type: "payguard-theme", theme }, location.origin);
   };
   const addThemeButton = (host) => {
     if (!host || host.querySelector(".pg-theme-toggle")) return;
@@ -109,6 +111,11 @@
       if (document.readyState === "complete") notify();
       window.addEventListener("load", notify);
       if ("ResizeObserver" in window) new ResizeObserver(notify).observe(document.body);
+      window.addEventListener("message", (event) => {
+        if (event.origin === location.origin && event.data?.type === "payguard-theme") {
+          applyTheme(event.data.theme === "dark" ? "dark" : "light");
+        }
+      });
       applyTheme(readTheme());
       return;
     }
