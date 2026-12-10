@@ -210,10 +210,10 @@
     const fields = $("price-gap-fields");
     fields.replaceChildren();
     appendPair(fields, "Benchmark", gap.benchmark);
-    appendPair(fields, "Median reference price", money(Number(gap.benchmark_price_usd)));
-    appendPair(fields, "Lowest provider price", money(Number(gap.minimum_price_usd)));
-    appendPair(fields, "Highest provider price", money(Number(gap.maximum_price_usd)));
-    appendPair(fields, "Aggregator spread", Number.isFinite(Number(gap.spread_pct)) ? `${number(Number(gap.spread_pct), 4)}%` : null);
+    appendPair(fields, "Median reference price", gap.benchmark_price_usd != null ? money(Number(gap.benchmark_price_usd)) : null);
+    appendPair(fields, "Lowest provider price", gap.minimum_price_usd != null ? money(Number(gap.minimum_price_usd)) : null);
+    appendPair(fields, "Highest provider price", gap.maximum_price_usd != null ? money(Number(gap.maximum_price_usd)) : null);
+    appendPair(fields, "Aggregator spread", gap.spread_pct != null && Number.isFinite(Number(gap.spread_pct)) ? `${number(Number(gap.spread_pct), 4)}%` : null);
     appendPair(fields, "Sources compared", gap.providers_compared);
     const rows = $("price-gap-rows");
     rows.replaceChildren();
@@ -222,7 +222,7 @@
       const row = document.createElement("tr");
       const values = [
         item.provider || "Unknown source",
-        money(Number(item.price_usd)) || "Not reported",
+        item.price_usd != null ? money(Number(item.price_usd)) || "Not reported" : "Not reported",
         item.gap_vs_median_pct != null && Number.isFinite(Number(item.gap_vs_median_pct)) ? `${number(Number(item.gap_vs_median_pct), 4)}%` : "Not comparable",
         item.retrieved_at || "Not reported",
       ];
