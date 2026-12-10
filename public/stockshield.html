@@ -170,6 +170,17 @@
             <div class="ss-evidence-codes" id="provider-codes"></div>
           </section>
 
+          <section class="ss-evidence-section ss-evidence-wide" aria-labelledby="price-gap-title">
+            <div class="ss-section-title"><h3 id="price-gap-title">Multi-aggregator price gap</h3><span class="ss-status" data-status="UNVERIFIED" id="price-gap-status">UNVERIFIED</span></div>
+            <p class="ss-context-note">Base DEX spot reports are compared against their median. Issuer NAV and CEX prices remain separate unless price basis is compatible. Provider agreement is not proof of backing or an executable price.</p>
+            <div class="ss-pair-grid" id="price-gap-fields"></div>
+            <div class="ss-table-wrap" id="price-gap-table-wrap" hidden tabindex="0" role="region" aria-label="Aggregator price comparison">
+              <table class="ss-table"><thead><tr><th scope="col">Aggregator</th><th scope="col" class="ss-number">Reported price</th><th scope="col" class="ss-number">Gap vs median</th><th scope="col">Captured</th></tr></thead><tbody id="price-gap-rows"></tbody></table>
+            </div>
+            <p class="ss-empty" id="price-gap-empty">At least two compatible price sources are required to calculate a gap.</p>
+            <p class="ss-context-note" id="price-gap-warning"></p>
+          </section>
+
           <section class="ss-evidence-section ss-evidence-wide" aria-labelledby="finding-title">
             <div class="ss-section-title"><h3 id="finding-title">Findings and recommendation</h3><span id="finding-count" class="ss-muted">No findings returned</span></div>
             <div class="ss-findings-layout"><div><ul id="finding-list" class="ss-finding-list"></ul><p id="no-findings" class="ss-empty">No backend findings were returned.</p></div><p id="recommendation" class="ss-recommendation">No recommendation returned.</p></div>
