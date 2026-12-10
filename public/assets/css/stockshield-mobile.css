@@ -1,0 +1,102 @@
+/* StockShield responsive layout hardening.
+   Loaded after the shared theme so these layout rules also apply in embedded mode. */
+html, body {
+  width: 100%;
+  min-width: 320px;
+  max-width: 100%;
+  overflow-x: clip;
+}
+.ss-shell, .ss-main, .ss-intro, .ss-overview, .ss-discovery, .ss-lookup,
+.ss-results, .ss-evidence-layout, .ss-evidence-section, .ss-section-head,
+.ss-result-head, .ss-contract-line, .ss-findings-layout {
+  min-width: 0;
+  max-width: 100%;
+}
+.ss-shell { grid-template-columns: minmax(190px, 238px) minmax(0, 1fr); }
+.ss-main { width: 100%; }
+.ss-topbar, .ss-intro, .ss-section-head, .ss-result-head { min-width: 0; }
+.ss-brand, .ss-topnav, .ss-network, .ss-status { max-width: 100%; }
+.ss-brand { overflow-wrap: anywhere; }
+.ss-topnav { flex-wrap: wrap; row-gap: 8px; }
+.ss-overview-cell { min-width: 0; }
+.ss-overview-cell p { min-height: 0; }
+.ss-discovery-controls { grid-template-columns: auto minmax(0, 1fr) auto minmax(130px, 190px); }
+.ss-discovery-controls input, .ss-discovery-controls select { width: 100%; }
+.ss-table-wrap { display: block; width: 100%; max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; -webkit-overflow-scrolling: touch; }
+.ss-table { width: max-content; min-width: 100%; }
+.ss-discovery-table { min-width: 1000px; }
+.ss-contract-line { flex-wrap: wrap; }
+.ss-contract-line code { min-width: 0; max-width: 100%; overflow-wrap: anywhere; word-break: break-word; }
+.ss-pair-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ss-pair, .ss-pair dd, .ss-code, .ss-evidence-codes { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.ss-section-title { min-width: 0; }
+.ss-section-title h3 { min-width: 0; overflow-wrap: anywhere; }
+.ss-findings-layout { grid-template-columns: minmax(0, 1fr) minmax(0, .8fr); }
+.ss-button, .ss-copy { min-width: 0; white-space: normal; }
+
+@media (max-width: 1000px) {
+  .ss-shell { grid-template-columns: 190px minmax(0, 1fr); column-gap: 16px; padding-inline: 14px; }
+  .ss-topbar { gap: 12px; }
+  .ss-topnav { gap: 10px; }
+  .ss-main { padding-block-start: 20px; }
+  .ss-overview-cell { padding: 16px 13px; }
+  .ss-discovery { padding: 18px; }
+}
+
+@media (max-width: 760px) {
+  .ss-shell { display: flex !important; flex-direction: column; gap: 0; width: 100%; padding-inline: 12px; }
+  .ss-topbar { display: flex; position: relative; top: auto; width: 100%; min-height: 0; flex-wrap: wrap; padding-block: 12px; }
+  .ss-brand { flex: 1 1 100%; }
+  .ss-topnav { display: flex; width: 100%; flex-wrap: wrap; justify-content: flex-start; gap: 8px 14px; }
+  .ss-topnav a { display: inline-flex !important; min-height: 36px; align-items: center; }
+  .ss-main { width: 100%; padding: 20px 0 32px; }
+  .ss-intro { align-items: flex-start; flex-direction: column; gap: 12px; padding-block: 0 18px; }
+  .ss-intro > div { width: 100%; }
+  .ss-network { align-self: flex-start; }
+  .ss-overview { grid-template-columns: minmax(0, 1fr); }
+  .ss-overview-cell { padding: 15px; }
+  .ss-overview-cell + .ss-overview-cell { border-inline-start: 0; border-block-start: 1px solid var(--ss-line); }
+  .ss-overview-cell p { margin-block: 6px 10px; }
+  .ss-discovery, .ss-lookup { margin-block-start: 18px; }
+  .ss-discovery { padding: 15px 12px; }
+  .ss-section-head { align-items: stretch; flex-direction: column; gap: 10px; }
+  .ss-section-head > .ss-button { align-self: flex-start; width: auto; }
+  .ss-section-note { max-width: none; text-align: start; }
+  .ss-discovery-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; }
+  .ss-discovery-controls label { margin-block-start: 5px; }
+  .ss-discovery-controls input, .ss-discovery-controls select { grid-column: 1; grid-row: auto; min-height: 44px; width: 100%; font-size: 16px; }
+  .ss-search-row { display: flex; flex-direction: column; align-items: stretch; gap: 9px; }
+  .ss-search-row input { width: 100%; min-height: 46px; font-size: 16px; }
+  .ss-search-row .ss-button-primary, .ss-button-primary { width: 100%; min-height: 44px; }
+  .ss-result-head { align-items: flex-start; flex-direction: column; gap: 12px; }
+  .ss-result-status { align-items: flex-start; width: 100%; }
+  .ss-p0-warning { max-width: 100%; text-align: start; }
+  .ss-contract-line { align-items: flex-start; flex-direction: column; gap: 7px; padding-block: 10px; }
+  .ss-copy { align-self: flex-start; min-height: 40px; margin-inline-start: 0; padding-inline: 12px; }
+  .ss-evidence-layout { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .ss-evidence-wide { grid-column: auto; }
+  .ss-evidence-section { padding: 15px 13px; }
+  .ss-pair-grid { grid-template-columns: minmax(0, 1fr); }
+  .ss-findings-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .ss-table { min-width: 720px; }
+  .ss-discovery-table { min-width: 1000px; }
+  .ss-footer { flex-direction: column; gap: 5px; }
+  :root[data-embed="true"] .ss-main { padding: 8px 0 24px !important; }
+  :root[data-embed="true"] .ss-discovery { padding-inline: 12px; }
+}
+
+@media (max-width: 390px) {
+  .ss-shell { padding-inline: 9px; }
+  .ss-main { padding-block-start: 16px; }
+  h1 { font-size: clamp(25px, 8vw, 29px); }
+  .ss-lede { font-size: 13px; }
+  .ss-discovery { padding: 13px 9px; }
+  .ss-evidence-section { padding: 13px 10px; }
+  .ss-status { font-size: 10px !important; }
+  .ss-section-title { align-items: flex-start; flex-wrap: wrap; }
+  .ss-table-wrap { margin-inline: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ss-button { transition: none !important; }
+}
