@@ -214,10 +214,11 @@ test("StockShield UI clears stale results, avoids innerHTML for evidence, and is
   assert.match(html, /chatInFlight/);
   assert.doesNotMatch(html, /\.innerHTML\s*=/);
 
-  for (const page of ["security-workspace.html", "index.html"]) {
-    const pageHtml = readFileSync(path.join(process.cwd(), "public", page), "utf8");
-    assert.match(pageHtml, /href="\/stockshield"/);
-  }
+  const workspaceHtml = readFileSync(path.join(process.cwd(), "public", "security-workspace.html"), "utf8");
+  assert.match(workspaceHtml, /href="\/stockshield"/, "legacy workspace must retain its direct StockShield route");
+
+  const dashboardHtml = readFileSync(path.join(process.cwd(), "public", "index.html"), "utf8");
+  assert.match(dashboardHtml, /href="#stockshield"/, "unified dashboard must use its in-shell StockShield route");
 });
 
 test("StockShield dashboard renders untrusted values as text, never HTML", async () => {

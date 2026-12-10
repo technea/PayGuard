@@ -1,0 +1,121 @@
+(() => {
+  "use strict";
+  const root = document.documentElement;
+  const storageKey = "payguard-dashboard-theme";
+  const icon = (name) => name === "moon"
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>';
+  const readTheme = () => { try { return localStorage.getItem(storageKey) === "dark" ? "dark" : "light"; } catch { return "light"; } };
+  const applyTheme = (theme) => {
+    root.dataset.theme = theme;
+    try { localStorage.setItem(storageKey, theme); } catch {}
+    document.querySelectorAll(".pg-theme-toggle").forEach((button) => {
+      button.innerHTML = icon(theme === "dark" ? "sun" : "moon") + '<span>' + (theme === "dark" ? "Light mode" : "Dark mode") + '</span>';
+      button.setAttribute("aria-label", theme === "dark" ? "Switch to light mode" : "Switch to dark mode");
+      button.setAttribute("aria-pressed", String(theme === "dark"));
+    });
+  };
+  const addThemeButton = (host) => {
+    if (!host || host.querySelector(".pg-theme-toggle")) return;
+    const button = document.createElement("button");
+    button.type = "button"; button.className = "pg-theme-toggle";
+    button.addEventListener("click", () => applyTheme(root.dataset.theme === "dark" ? "light" : "dark"));
+    host.appendChild(button);
+  };
+  const sidebarMarkup = '<div class="pg-sidebar-brand"><span class="pg-sidebar-brand-mark">P</span><span><strong>PAYGUARD</strong><small>SECURITY WORKSPACE</small></span></div><div class="pg-sidebar-label">SECURITY MODULES</div>';
+  const makeDashboardShell = () => {
+    const shell = document.querySelector(".workspace-shell");
+    const header = shell?.querySelector(".brand-header");
+    const intro = shell?.querySelector(".workspace-intro");
+    const matrix = shell?.querySelector(".control-matrix");
+    if (!shell || !header || !intro || !matrix) return;
+    const nav = matrix.querySelector(".module-nav-bar");
+    if (!nav || shell.querySelector(".pg-sidebar")) return;
+    const aside = document.createElement("aside");
+    aside.className = "pg-sidebar"; aside.setAttribute("aria-label", "Security modules"); aside.innerHTML = sidebarMarkup;
+    aside.appendChild(nav);
+    const links = document.createElement("div");
+    links.className = "pg-sidebar-route-links";
+    links.innerHTML = '<button class="pg-sidebar-link pg-stockshield-tab" type="button" aria-controls="pg-stockshield-view" aria-pressed="false"><span class="pg-nav-symbol">S</span><span>StockShield</span></button>';
+    aside.appendChild(links);
+    const foot = document.createElement("div");
+    foot.className = "pg-sidebar-foot";
+    foot.innerHTML = "<strong>BASE MAINNET · 8453</strong>Read-only security intelligence. No signing or transaction execution.";
+    aside.appendChild(foot);
+    const main = document.createElement("main"); main.className = "pg-main-column"; main.append(intro, matrix);
+    const stockView = document.createElement("section");
+    stockView.className = "pg-stockshield-view"; stockView.id = "pg-stockshield-view"; stockView.hidden = true;
+    stockView.setAttribute("aria-label", "StockShield workspace");
+    const frame = document.createElement("iframe");
+    frame.className = "pg-stockshield-frame"; frame.title = "StockShield tokenized-stock security workspace";
+    frame.src = "/stockshield?embed=1"; frame.loading = "lazy";
+    frame.setAttribute("allow", "clipboard-write");
+    stockView.appendChild(frame); main.appendChild(stockView);
+    header.after(aside, main);
+    const stockTab = links.querySelector(".pg-stockshield-tab");
+    stockTab?.addEventListener("click", () => { if (location.hash !== "#stockshield") location.hash = "stockshield"; showStockShieldView(true); });
+    nav.querySelectorAll(".module-nav-btn").forEach((button) => {
+      button.addEventListener("click", () => {
+        if (location.hash === "#stockshield") history.replaceState(null, "", location.pathname + location.search + "#" + button.id);
+        showStockShieldView(false);
+      });
+    });
+    window.addEventListener("message", (event) => {
+      if (event.origin !== location.origin || event.source !== frame.contentWindow) return;
+      if (event.data?.type === "payguard-stockshield-height" && Number.isFinite(event.data.height)) {
+        frame.style.height = Math.max(900, Math.min(6000, event.data.height)) + "px";
+      }
+    });
+    addThemeButton(header.querySelector(".telemetry-bar"));
+    nav.setAttribute("aria-label", "Choose a security module");
+    activateModuleFromHash();
+  };
+  const makeStockShieldShell = () => {
+    const shell = document.querySelector(".ss-shell");
+    const header = shell?.querySelector(".ss-topbar");
+    const main = shell?.querySelector(".ss-main");
+    if (!shell || !header || !main || shell.querySelector(".pg-sidebar")) return;
+    const aside = document.createElement("aside");
+    aside.className = "pg-sidebar";
+    aside.innerHTML = sidebarMarkup + '<nav class="pg-route-nav" aria-label="Security modules"><a class="pg-sidebar-link" href="/dashboard#tabAuto"><span class="pg-nav-symbol">⌂</span><span>Overview</span></a><a class="pg-sidebar-link" href="/dashboard#tabUrl"><span class="pg-nav-symbol">◎</span><span>URL Security</span></a><a class="pg-sidebar-link" href="/dashboard#tabToken"><span class="pg-nav-symbol">◈</span><span>Token Security</span></a><a class="pg-sidebar-link" href="/dashboard#tabAddress"><span class="pg-nav-symbol">⌖</span><span>Address Security</span></a><a class="pg-sidebar-link" href="/dashboard#tabCalldata"><span class="pg-nav-symbol">⌘</span><span>Calldata Inspector</span></a><a class="pg-sidebar-link active" href="/stockshield" aria-current="page"><span class="pg-nav-symbol">S</span><span>StockShield</span></a></nav><div class="pg-sidebar-foot"><strong>BASE MAINNET · 8453</strong>Read-only security intelligence. No signing or transaction execution.</div>';
+    shell.insertBefore(aside, header);
+    addThemeButton(header.querySelector(".ss-topnav"));
+  };
+  const showStockShieldView = (show) => {
+    const main = document.querySelector(".pg-main-column");
+    const intro = main?.querySelector(".workspace-intro");
+    const matrix = main?.querySelector(".control-matrix");
+    const view = main?.querySelector(".pg-stockshield-view");
+    const tab = document.querySelector(".pg-stockshield-tab");
+    if (!main || !intro || !matrix || !view) return;
+    intro.hidden = show; matrix.hidden = show; view.hidden = !show;
+    tab?.classList.toggle("active", show);
+    tab?.setAttribute("aria-pressed", String(show));
+    document.querySelectorAll(".pg-sidebar .module-nav-btn").forEach((button) => {
+      button.classList.toggle("active", !show && button.id === "tab" + (location.hash.slice(4) || "Auto"));
+    });
+  };
+  const activateModuleFromHash = () => {
+    const id = location.hash.slice(1);
+    if (id === "stockshield") { showStockShieldView(true); return; }
+    showStockShieldView(false);
+    const map = { tabAuto:"auto",tabUrl:"url",tabToken:"token",tabAddress:"address",tabCalldata:"calldata",tabPayment:"payment",tabWallet:"wallet",tabNear:"near" };
+    if (map[id] && typeof window.selectModule === "function") window.selectModule(map[id]);
+  };
+  const start = () => {
+    if (new URLSearchParams(location.search).get("embed") === "1") {
+      root.dataset.embed = "true";
+      const notify = () => parent.postMessage({ type:"payguard-stockshield-height", height:document.documentElement.scrollHeight }, location.origin);
+      if (document.readyState === "complete") notify();
+      window.addEventListener("load", notify);
+      if ("ResizeObserver" in window) new ResizeObserver(notify).observe(document.body);
+      applyTheme(readTheme());
+      return;
+    }
+    makeDashboardShell(); makeStockShieldShell(); applyTheme(readTheme());
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once:true });
+  else start();
+  window.addEventListener("hashchange", activateModuleFromHash);
+  window.addEventListener("load", activateModuleFromHash, { once:true });
+})();
