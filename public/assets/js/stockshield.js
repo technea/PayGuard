@@ -365,7 +365,7 @@
       const reference = document.createElement("td"); reference.className = "ss-number"; reference.textContent = money(stock.reference_price_usd) || "Unavailable";
       const change = document.createElement("td"); change.className = "ss-number"; change.textContent = Number.isFinite(market.price_change_24h_pct) ? `${number(market.price_change_24h_pct, 4)}%` : "Unavailable";
       const liquidityValue = market.liquidity?.reported_total_liquidity_usd;
-      const liquidity = document.createElement("td"); liquidity.className = "ss-number"; liquidity.textContent = money(liquidityValue) || (market.status === "NO_ACTIVE_MARKET" ? "$0 · no indexed pool" : "Unavailable");
+      const liquidity = document.createElement("td"); liquidity.className = "ss-number"; liquidity.textContent = money(liquidityValue) || (market.status === "NO_ACTIVE_MARKET" ? "No indexed pool data" : "Unavailable");
       const action = document.createElement("td");
       const inspect = document.createElement("button"); inspect.type = "button"; inspect.className = "ss-button ss-button-secondary ss-discovery-inspect"; inspect.textContent = "Inspect";
       inspect.addEventListener("click", () => { $("token-address").value = stock.contract_address; $("inspection-form").requestSubmit(); });
