@@ -174,7 +174,8 @@ a { color:var(--pg-accent-strong); }
 :root[data-theme="dark"] .tri-box-body,
 :root[data-theme="dark"] .vector-row { color:var(--pg-body) !important; }
 :root[data-theme="dark"] .preset-pill { color:var(--pg-body) !important;background:var(--pg-surface-2) !important;border-color:var(--pg-border) !important; }
-.workspace-intro p,.tri-box-body,.metric-caption { line-height: 1.6; max-width: 65ch; }
+h1,h2,h3 { text-wrap: balance; }
+.workspace-intro p,.tri-box-body,.metric-caption { line-height: 1.6; max-width: 65ch; text-wrap: pretty; }
 .header-label { font-weight: 600 !important; }
 .tele-stat-pill,.metric-readout,.metric-footer,.telemetry-console,table,th,td,.mono { font-variant-numeric: tabular-nums; }
 table td { font-size: 0.875rem; font-weight: 500; line-height: 1.5; }
