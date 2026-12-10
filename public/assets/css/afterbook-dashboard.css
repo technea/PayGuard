@@ -184,7 +184,8 @@ a { color:var(--pg-accent-strong); }
   .pg-sidebar .module-nav-bar { display:grid !important;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px; }
   .pg-sidebar .module-nav-btn { min-height:38px;justify-content:center;padding:7px 5px;font-size:10px !important;text-align:center; }
   .pg-sidebar .module-nav-btn svg { display:none; }
-  .pg-sidebar-link { display:none; }
+  .pg-sidebar-route-links { display:flex; }
+  .pg-sidebar-link { display:flex; min-height:36px; justify-content:center; padding:7px 5px; font-size:10px; }
   .pg-main-column { width:100%; }
   .workspace-intro { display:block;margin-bottom:14px;padding:16px; }
   .intro-stock-link { margin-top:14px; }
