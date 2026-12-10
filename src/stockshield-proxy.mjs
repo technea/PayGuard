@@ -7,6 +7,7 @@ const OPERATIONS = {
   rpcHealth: () => "/stockshield/base/rpc-health",
   discovery: () => "/stockshield/discovery?limit=25",
   market: address => `/stockshield/market/${encodeURIComponent(address)}`,
+  contractSecurity: address => `/stockshield/contract-security/${encodeURIComponent(address)}`,
   chat: () => "/stockshield/agent/chat"
 };
 
@@ -79,6 +80,17 @@ function validRpcHealthResponse(value) {
     value.read_only === true && (value.status !== "VERIFIED" || (value.rpc_available && value.chain_id === 8453));
 }
 
+function validContractSecurityResponse(value, address) {
+  const statuses = new Set(["CONTRACT_SECURITY_RISK", "CONTRACT_SECURITY_CAUTION", "NO_CONTRACT_RISK_SIGNAL_DETECTED", "UNVERIFIED"]);
+  return isObject(value) && statuses.has(value.status) && value.chain_id === 8453 &&
+    isString(value.token_address) && value.token_address.toLowerCase() === address.toLowerCase() &&
+    isStringArray(value.evidence) &&
+    (value.buy_tax_pct === undefined || isNumberOrNull(value.buy_tax_pct)) &&
+    (value.sell_tax_pct === undefined || isNumberOrNull(value.sell_tax_pct)) &&
+    (value.hit_risks === undefined || isStringArray(value.hit_risks)) &&
+    (value.hit_cautions === undefined || isStringArray(value.hit_cautions));
+}
+
 function validChatResponse(value, expectedAddress) {
   if (!isObject(value) || !OVERALL_STATUSES.has(value.status) || !RISK_LEVELS.has(value.risk_level) ||
     !(value.token_address === null || (isString(value.token_address) && ADDRESS_RE.test(value.token_address))) ||
@@ -129,7 +141,7 @@ export async function proxyStockShieldRequest({ operation, address, body, client
   if (!pathForOperation) {
     return { status: 400, body: { error: "Unsupported StockShield operation." } };
   }
-  if ((operation === "inspect" || operation === "nav" || operation === "market") && !ADDRESS_RE.test(address || "")) {
+  if ((operation === "inspect" || operation === "nav" || operation === "market" || operation === "contractSecurity") && !ADDRESS_RE.test(address || "")) {
     return { status: 400, body: { error: "A valid Base token contract address is required." } };
   }
   if (operation === "chat") {
@@ -197,6 +209,7 @@ export async function proxyStockShieldRequest({ operation, address, body, client
     const valid =
       operation === "discovery" ? (isObject(parsed) && (parsed.status === "REFERENCE_DATA_AVAILABLE" || parsed.status === "UNVERIFIED") && parsed.chain_id === 8453 && Array.isArray(parsed.stocks) && parsed.stocks.length <= 50 && parsed.stocks.every(stock => isObject(stock) && isString(stock.symbol) && isString(stock.name) && isString(stock.contract_address) && ADDRESS_RE.test(stock.contract_address) && isObject(stock.market))) :
         operation === "market" ? (isObject(parsed) && isString(parsed.token_address) && parsed.token_address.toLowerCase() === address.toLowerCase() && parsed.chain_id === 8453 && isString(parsed.status) && isStringArray(parsed.evidence)) :
+        operation === "contractSecurity" ? validContractSecurityResponse(parsed, address) :
           operation === "inspect" ? validInspectionResponse(parsed, address) :
         operation === "rpcHealth" ? validRpcHealthResponse(parsed) :
           operation === "nav" ? validEvidenceSource("oracle", parsed) :

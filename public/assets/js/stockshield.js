@@ -1,0 +1,487 @@
+(() => {
+  "use strict";
+
+  const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
+  const $ = (id) => document.getElementById(id);
+  let discoveredStocks = [];
+  const number = (value, digits = 4) => Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: digits }) : null;
+  const money = (value) => Number.isFinite(value) ? `$${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 6 })}` : null;
+  const asText = (value) => {
+    if (value === null || value === undefined || value === "") return null;
+    if (typeof value === "boolean") return value ? "Yes" : "No";
+    if (typeof value === "number") return number(value, 6);
+    if (Array.isArray(value)) return value.length ? value.map(asText).filter(Boolean).join(", ") : "None reported";
+    if (typeof value === "object") return null;
+    return String(value);
+  };
+  const appendPair = (root, label, value, { mono = false, tone = "" } = {}) => {
+    const text = asText(value);
+    if (text === null) return;
+    const wrapper = document.createElement("div");
+    wrapper.className = "ss-pair";
+    const term = document.createElement("dt");
+    term.textContent = label;
+    const detail = document.createElement("dd");
+    detail.textContent = text;
+    if (mono) detail.classList.add("ss-mono");
+    if (tone) detail.classList.add(tone);
+    wrapper.append(term, detail);
+    root.appendChild(wrapper);
+  };
+  const appendCodes = (root, evidence) => {
+    root.replaceChildren();
+    if (!Array.isArray(evidence) || evidence.length === 0) return;
+    evidence.forEach((code) => {
+      const item = document.createElement("span");
+      item.className = "ss-code";
+      item.textContent = String(code);
+      root.appendChild(item);
+    });
+  };
+  const setStatus = (root, status) => {
+    const text = typeof status === "string" && status ? status : "UNVERIFIED";
+    root.textContent = text;
+    root.dataset.status = text;
+  };
+  const resetSection = (statusId, fieldsId, codesId, status = "UNVERIFIED") => {
+    setStatus($(statusId), status);
+    $(fieldsId).replaceChildren();
+    $(codesId).replaceChildren();
+  };
+  const ensureFieldState = (fieldsId, status) => {
+    if ($(fieldsId).childElementCount === 0) appendPair($(fieldsId), "Details", `${status || "UNVERIFIED"} evidence details were not returned.`);
+  };
+  const appendIdentity = (evidence) => {
+    const auth = evidence.authenticity || {};
+    const registryAsset = auth.registered_asset || {};
+    const registry = auth.registry || {};
+    const supply = evidence.supply_consistency || {};
+    setStatus($("identity-status"), auth.status === "VERIFIED" && supply.status === "SUPPLY_MISMATCH" ? "SUPPLY_MISMATCH" : auth.status);
+    const fields = $("identity-fields");
+    fields.replaceChildren();
+    appendPair(fields, "Name", registryAsset.name);
+    appendPair(fields, "Ticker", registryAsset.symbol, { mono: true });
+    appendPair(fields, "Underlying ticker", registryAsset.underlying_ticker || registryAsset.underlying_symbol || auth.underlying_ticker, { mono: true });
+    appendPair(fields, "Issuer", auth.issuer || registryAsset.issuer);
+    appendPair(fields, "Registry address", registryAsset.address || auth.token_address, { mono: true });
+    appendPair(fields, "Chain", auth.chain_id === 8453 ? "Base · 8453" : auth.chain_id);
+    appendPair(fields, "Registry source", registry.source);
+    appendPair(fields, "Registry snapshot", registry.snapshot_date, { mono: true });
+    appendPair(fields, "Registry completeness", registry.complete);
+    appendPair(fields, "Issuer-reported supply", supply.issuer_reported_supply);
+    appendPair(fields, "Base RPC normalized supply", supply.base_rpc_normalized_supply);
+    appendPair(fields, "Absolute supply difference", supply.absolute_difference);
+    appendCodes($("identity-codes"), [...(Array.isArray(auth.evidence) ? auth.evidence : []), ...(Array.isArray(supply.evidence) ? supply.evidence : [])]);
+  };
+  const appendB20 = (evidence) => {
+    const state = evidence.b20_state || {};
+    const multiplier = evidence.b20_multiplier_consistency || {};
+    setStatus($("b20-status"), state.status === "READ" ? multiplier.status || state.status : state.status);
+    const fields = $("b20-fields");
+    fields.replaceChildren();
+    appendPair(fields, "Chain", state.chain_id === 8453 ? "Base · 8453" : state.chain_id);
+    appendPair(fields, "Contract decimals", state.decimals);
+    appendPair(fields, "Multiplier (WAD)", state.multiplier_wad, { mono: true });
+    appendPair(fields, "Coinbase multiplier", multiplier.coinbase_multiplier);
+    appendPair(fields, "Base RPC multiplier", multiplier.base_rpc_multiplier);
+    appendPair(fields, "Pause state", state.pause_state?.status || "UNVERIFIED");
+    appendPair(fields, "Authorization state", state.authorization_state?.status || "UNVERIFIED");
+    appendPair(fields, "Evidence source", state.source);
+    appendCodes($("b20-codes"), [...(Array.isArray(state.evidence) ? state.evidence : []), ...(Array.isArray(multiplier.evidence) ? multiplier.evidence : [])]);
+  };
+  const appendOracle = (oracle) => {
+    setStatus($("oracle-status"), oracle.status);
+    const fields = $("oracle-fields");
+    fields.replaceChildren();
+    appendPair(fields, "Reference price", money(oracle.reference_price_usd));
+    appendPair(fields, "Reference basis", oracle.price_basis === "base_dex_minus_reference" ? "Base DEX minus reference" : oracle.price_basis);
+    appendPair(fields, "Base DEX price", money(oracle.dex_price_usd));
+    appendPair(fields, "Divergence", Number.isFinite(oracle.divergence_pct) ? `${number(oracle.divergence_pct, 4)}%` : null);
+    appendPair(fields, "Signed basis", Number.isFinite(oracle.basis_bps) ? `${number(oracle.basis_bps, 2)} bps` : null);
+    appendPair(fields, "Applied threshold", Number.isFinite(oracle.threshold_pct) ? `${number(oracle.threshold_pct, 4)}%` : oracle.thresholds?.applied_pct != null ? `${number(oracle.thresholds.applied_pct, 4)}%` : null);
+    appendPair(fields, "Reference age", Number.isFinite(oracle.reference_age_seconds) ? `${number(oracle.reference_age_seconds, 0)} seconds` : null);
+    appendPair(fields, "Market session", oracle.market_session?.state);
+    appendPair(fields, "New York time", oracle.market_session?.new_york_time, { mono: true });
+    appendPair(fields, "Reference source", oracle.reference_source || oracle.reference_label);
+    appendPair(fields, "Market source", oracle.market_source);
+    appendPair(fields, "Reference updated", oracle.reference_updated_at, { mono: true });
+    appendPair(fields, "Observed", oracle.observation_timestamp, { mono: true });
+    appendCodes($("oracle-codes"), oracle.evidence);
+  };
+  const appendLiquidity = (evidence) => {
+    const pools = evidence.liquidity || {};
+    const exit = evidence.executable_exit || {};
+    const quote = exit.best_quote || (Array.isArray(exit.quotes) ? exit.quotes[0] : null) || {};
+    const diagnostic = Array.isArray(exit.route_diagnostics) ? exit.route_diagnostics.find((item) => item && typeof item === "object") || {} : {};
+    const status = exit.status || pools.status;
+    setStatus($("liquidity-status"), status);
+    const fields = $("liquidity-fields");
+    fields.replaceChildren();
+    appendPair(fields, "Reported total liquidity", money(pools.reported_total_liquidity_usd));
+    appendPair(fields, "Largest reported pool", money(pools.reported_top_pool_liquidity_usd));
+    appendPair(fields, "Largest pool share", Number.isFinite(pools.top_pool_share_pct) ? `${number(pools.top_pool_share_pct, 2)}%` : null);
+    appendPair(fields, "Pools with liquidity data", pools.pool_count);
+    appendPair(fields, "Reported pool status", pools.status);
+    appendPair(fields, "Quote method", quote.quote_method || exit.quote_method);
+    appendPair(fields, "Quote status", quote.status || exit.status);
+    appendPair(fields, "Route scan status", diagnostic.reason || (exit.route_scan_complete === true ? "COMPLETE" : null));
+    appendPair(fields, "Venue", quote.venue);
+    appendPair(fields, "Pool", quote.pool, { mono: true });
+    appendPair(fields, "Requested exit value", money(exit.requested_exit_usd));
+    appendPair(fields, "Estimated USDC received", money(quote.expected_usdc_output));
+    appendPair(fields, "Slippage vs reference", Number.isFinite(quote.slippage_pct_vs_reference) ? `${number(quote.slippage_pct_vs_reference, 4)}%` : null);
+    const filledFraction = Number.isFinite(quote.filled_fraction) ? quote.filled_fraction : diagnostic.filled_fraction;
+    appendPair(fields, "Filled fraction", Number.isFinite(filledFraction) ? `${number(filledFraction * 100, 2)}%` : null);
+    appendPair(fields, "Scan window", Number.isFinite(quote.scan_window_pct) ? `±${number(quote.scan_window_pct * 100, 2)}%` : Number.isFinite(diagnostic.scan_window_pct) ? `±${number(diagnostic.scan_window_pct * 100, 2)}%` : null);
+    appendPair(fields, "Partial output (raw USDC units)", diagnostic.partial_output_raw, { mono: true });
+    appendPair(fields, "Input share equivalent", quote.input_share_equivalent);
+    appendPair(fields, "Input token amount", quote.input_token_amount);
+    appendPair(fields, "Block", quote.block_number ?? exit.block_number);
+    appendPair(fields, "Observed", quote.observation_timestamp || exit.observation_timestamp, { mono: true });
+    appendPair(fields, "Sizing reference source", exit.input_sizing_reference_source);
+
+    const body = $("pool-rows");
+    const poolRows = Array.isArray(pools.pool_evidence) ? pools.pool_evidence : [];
+    body.replaceChildren();
+    poolRows.forEach((pool) => {
+      const row = document.createElement("tr");
+      const values = [pool.dex_id || "Unknown venue", pool.pair_address || "Not reported", money(pool.liquidity_usd) || "Not reported", pool.liquidity_status || pool.reason || "UNVERIFIED"];
+      values.forEach((value, index) => {
+        const cell = document.createElement("td");
+        cell.textContent = value;
+        if (index === 1) { const code = document.createElement("code"); code.textContent = value; cell.replaceChildren(code); }
+        if (index === 2) cell.classList.add("ss-number");
+        row.appendChild(cell);
+      });
+      body.appendChild(row);
+    });
+    $("pool-table-wrap").hidden = poolRows.length === 0;
+    $("pool-empty").hidden = poolRows.length > 0;
+    appendCodes($("liquidity-codes"), [...(Array.isArray(pools.evidence) ? pools.evidence : []), ...(Array.isArray(exit.evidence) ? exit.evidence : [])]);
+  };
+  const appendIntegrity = (market) => {
+    setStatus($("integrity-status"), market.status);
+    const metrics = market.metrics || {};
+    const fields = $("integrity-fields");
+    fields.replaceChildren();
+    appendPair(fields, "1h price change", Number.isFinite(metrics.price_change_1h_pct) ? `${number(metrics.price_change_1h_pct, 4)}%` : null);
+    appendPair(fields, "24h price change", Number.isFinite(metrics.price_change_24h_pct) ? `${number(metrics.price_change_24h_pct, 4)}%` : null);
+    appendPair(fields, "1h volume", money(metrics.volume_1h_usd));
+    appendPair(fields, "24h volume", money(metrics.volume_24h_usd));
+    appendPair(fields, "Buy / sell imbalance", metrics.buy_sell_imbalance);
+    appendPair(fields, "Transactions", metrics.hourly_transaction_count);
+    appendPair(fields, "Observation source", market.source || market.market_source);
+    appendPair(fields, "Observed", market.observation_timestamp, { mono: true });
+    appendCodes($("integrity-codes"), [...(Array.isArray(market.signals) ? market.signals : []), ...(Array.isArray(market.evidence) ? market.evidence : [])]);
+  };
+  const appendContract = (contract) => {
+    if (!contract) {
+      resetSection("contract-status", "contract-fields", "contract-codes", "UNVERIFIED");
+      appendPair($("contract-fields"), "Result", "Contract audit result was not returned.");
+      return;
+    }
+    setStatus($("contract-status"), contract.status);
+    const fields = $("contract-fields");
+    fields.replaceChildren();
+    appendPair(fields, "Chain", contract.chain_id === 8453 ? "Base · 8453" : contract.chain_id);
+    appendPair(fields, "Provider risk", contract.risk_level_enum || contract.risk_level);
+    appendPair(fields, "Buy tax reported", Number.isFinite(contract.buy_tax_pct) ? `${number(contract.buy_tax_pct, 4)}%` : null);
+    appendPair(fields, "Sell tax reported", Number.isFinite(contract.sell_tax_pct) ? `${number(contract.sell_tax_pct, 4)}%` : null);
+    appendPair(fields, "Source verification claim", contract.is_contract_verified);
+    appendPair(fields, "Provider", contract.reference_source);
+    appendPair(fields, "Request result", contract.error_message);
+    appendCodes($("contract-codes"), [...(Array.isArray(contract.hit_risks) ? contract.hit_risks : []), ...(Array.isArray(contract.hit_cautions) ? contract.hit_cautions : []), ...(Array.isArray(contract.evidence) ? contract.evidence : [])]);
+  };
+  const appendProvider = (provider) => {
+    setStatus($("provider-status"), provider.status);
+    const fields = $("provider-fields");
+    fields.replaceChildren();
+    appendPair(fields, "Provider", provider.provider);
+    appendPair(fields, "Base supported", provider.base_chain_supported);
+    appendPair(fields, "Supported provider chains", provider.supported_chain_ids);
+    appendPair(fields, "Chain", provider.chain_id);
+    appendPair(fields, "Contract mapping", provider.contract_address, { mono: true });
+    appendPair(fields, "Provider claim only", provider.provider_claim_only);
+    appendCodes($("provider-codes"), provider.evidence);
+  };
+  const renderProvenance = (risk, evidence, contract) => {
+    const rows = $("provenance-rows");
+    rows.replaceChildren();
+    const entries = Array.isArray(risk?.evidence_provenance) ? risk.evidence_provenance.slice() : [];
+    if (contract) entries.push({ evidence_type: "contract_security", verification_status: contract.status, source: contract.reference_source, chain_id: contract.chain_id, timestamp: contract.observation_timestamp || null });
+    entries.forEach((entry) => {
+      const row = document.createElement("tr");
+      const chainBlock = [entry.chain_id != null ? `Chain ${entry.chain_id}` : null, entry.block_number != null ? `Block ${entry.block_number}` : null].filter(Boolean).join(" · ") || "Not reported";
+      [entry.evidence_type, entry.verification_status || "UNVERIFIED", entry.source || "Not reported", chainBlock, entry.timestamp || "Not reported"].forEach((value, index) => {
+        const cell = document.createElement("td");
+        cell.textContent = String(value);
+        if (index === 2 || index === 4) { const code = document.createElement("code"); code.textContent = String(value); cell.replaceChildren(code); }
+        row.appendChild(cell);
+      });
+      rows.appendChild(row);
+    });
+    $("provenance-empty").hidden = entries.length > 0;
+  };
+  const renderAssessment = (result, contract, address) => {
+    const status = typeof result.status === "string" ? result.status : "UNVERIFIED";
+    setStatus($("result-status"), status);
+    const classification = result.risk_assessment?.classification;
+    const severity = result.severity;
+    $("result-summary").textContent = status === "RISK_DETECTED"
+      ? `${severity || "Risk"} findings are present. Review the underlying evidence and provenance.`
+      : status === "NO_RISK_SIGNAL_DETECTED"
+        ? "No configured risk signal was detected. This is not a safety guarantee."
+        : status === "REVIEW"
+          ? "Review the reported findings and limitations before drawing a conclusion."
+        : status === "VERIFIED"
+          ? "The backend returned verified evidence. Review each source and its scope."
+          : "One or more checks are incomplete. Missing evidence is not a clean result.";
+    const risk = result.risk_assessment || {};
+    const score = $("backend-score");
+    score.hidden = !Number.isFinite(risk.risk_score) || classification === "UNVERIFIED" || status === "UNVERIFIED";
+    score.textContent = score.hidden ? "" : `Backend risk score · ${risk.risk_score} / 100`;
+    const breakers = Array.isArray(risk.circuit_breakers) ? risk.circuit_breakers : [];
+    $("p0-warning").hidden = breakers.length === 0;
+    $("p0-list").textContent = breakers.join(" · ");
+    $("result-address").textContent = address;
+    const evidence = result.evidence && typeof result.evidence === "object" ? result.evidence : {};
+    appendIdentity(evidence);
+    appendB20(evidence);
+    appendOracle(evidence.oracle || {});
+    appendLiquidity(evidence);
+    appendIntegrity(evidence.market_manipulation || {});
+    appendProvider(evidence.binance_reference || {});
+    appendContract(contract);
+    ensureFieldState("identity-fields", evidence.authenticity?.status);
+    ensureFieldState("b20-fields", evidence.b20_state?.status);
+    ensureFieldState("oracle-fields", evidence.oracle?.status);
+    ensureFieldState("liquidity-fields", evidence.executable_exit?.status || evidence.liquidity?.status);
+    ensureFieldState("integrity-fields", evidence.market_manipulation?.status);
+    ensureFieldState("provider-fields", evidence.binance_reference?.status);
+    $("pool-empty").hidden = Array.isArray(evidence.liquidity?.pool_evidence) && evidence.liquidity.pool_evidence.length > 0;
+
+    const findings = Array.isArray(result.finding_details) ? result.finding_details : [];
+    const findingList = $("finding-list");
+    findingList.replaceChildren();
+    findings.forEach((finding) => {
+      const item = document.createElement("li");
+      const label = finding.finding || "Finding";
+      const parts = [label, finding.severity, finding.source, finding.source_status].filter(Boolean);
+      item.textContent = parts.join(" · ");
+      if (Array.isArray(finding.evidence) && finding.evidence.length) item.textContent += ` — ${finding.evidence.join(", ")}`;
+      findingList.appendChild(item);
+    });
+    $("no-findings").hidden = findings.length > 0;
+    $("finding-count").textContent = findings.length ? `${findings.length} backend finding${findings.length === 1 ? "" : "s"}` : "No findings returned";
+    $("recommendation").textContent = typeof result.recommendation === "string" ? result.recommendation : "No recommendation returned. Treat the result as unverified.";
+    renderProvenance(risk, evidence, contract);
+    $("live-message").textContent = "Inspection complete. Provider-reported claims and Base RPC observations remain distinct.";
+  };
+  const renderFailure = (message, address) => {
+    setStatus($("result-status"), "ERROR");
+    $("result-summary").textContent = message;
+    $("result-address").textContent = address;
+    $("backend-score").hidden = true;
+    $("p0-warning").hidden = true;
+    $("p0-list").textContent = "";
+    resetSection("identity-status", "identity-fields", "identity-codes");
+    resetSection("b20-status", "b20-fields", "b20-codes");
+    resetSection("oracle-status", "oracle-fields", "oracle-codes");
+    resetSection("liquidity-status", "liquidity-fields", "liquidity-codes");
+    resetSection("integrity-status", "integrity-fields", "integrity-codes");
+    resetSection("provider-status", "provider-fields", "provider-codes");
+    appendContract(null);
+    $("pool-rows").replaceChildren();
+    $("pool-table-wrap").hidden = true;
+    $("pool-empty").hidden = false;
+    $("finding-list").replaceChildren();
+    $("no-findings").hidden = false;
+    $("finding-count").textContent = "No findings returned";
+    $("recommendation").textContent = "Evidence could not be retrieved. Do not interpret the error as a safe result.";
+    $("provenance-rows").replaceChildren();
+    $("provenance-empty").hidden = false;
+    $("live-message").textContent = "Request failed. Evidence is unavailable.";
+  };
+  const preparePending = (address) => {
+    setStatus($("result-status"), "PENDING");
+    $("result-summary").textContent = "Requesting read-only inspection evidence from the backend.";
+    $("result-address").textContent = address;
+    $("backend-score").hidden = true;
+    $("p0-warning").hidden = true;
+    $("p0-list").textContent = "";
+    $("finding-list").replaceChildren();
+    $("no-findings").hidden = false;
+    $("finding-count").textContent = "Inspection pending";
+    $("recommendation").textContent = "Pending backend evidence.";
+    resetSection("identity-status", "identity-fields", "identity-codes", "PENDING");
+    resetSection("b20-status", "b20-fields", "b20-codes", "PENDING");
+    resetSection("oracle-status", "oracle-fields", "oracle-codes", "PENDING");
+    resetSection("liquidity-status", "liquidity-fields", "liquidity-codes", "PENDING");
+    resetSection("integrity-status", "integrity-fields", "integrity-codes", "PENDING");
+    resetSection("provider-status", "provider-fields", "provider-codes", "PENDING");
+    resetSection("contract-status", "contract-fields", "contract-codes", "PENDING");
+    $("pool-rows").replaceChildren();
+    $("pool-table-wrap").hidden = true;
+    $("pool-empty").hidden = false;
+    $("provenance-rows").replaceChildren();
+    $("provenance-empty").hidden = false;
+    $("live-message").textContent = "Inspection pending.";
+  };
+  const requestJson = async (url, signal) => {
+    const response = await fetch(url, { method: "GET", headers: { Accept: "application/json" }, signal });
+    const body = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(typeof body?.error === "string" ? body.error : "StockShield service returned an unavailable response.");
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("StockShield service returned malformed evidence.");
+    return body;
+  };
+
+  const renderDiscovery = () => {
+    const query = $("discovery-search").value.trim().toLowerCase();
+    const sort = $("discovery-sort").value;
+    const rows = discoveredStocks.filter((stock) => `${stock.name} ${stock.symbol}`.toLowerCase().includes(query));
+    const numericValue = (stock, key) => {
+      const value = key === "price" ? stock.market?.price_usd : stock.market?.liquidity?.reported_total_liquidity_usd;
+      return Number.isFinite(value) ? value : Number.NEGATIVE_INFINITY;
+    };
+    rows.sort((a, b) => sort === "name"
+      ? a.name.localeCompare(b.name) || a.symbol.localeCompare(b.symbol)
+      : numericValue(b, sort) - numericValue(a, sort));
+    const body = $("discovery-rows");
+    body.replaceChildren();
+    rows.forEach((stock) => {
+      const row = document.createElement("tr");
+      const company = document.createElement("td");
+      company.textContent = `${stock.name} (${stock.symbol})`;
+      const address = document.createElement("td");
+      const addressCode = document.createElement("code");
+      addressCode.textContent = stock.contract_address;
+      address.appendChild(addressCode);
+      const market = stock.market || {};
+      const marketStatus = document.createElement("td");
+      marketStatus.textContent = market.status || "UNVERIFIED";
+      const dex = document.createElement("td"); dex.className = "ss-number"; dex.textContent = money(market.price_usd) || "Unavailable";
+      const reference = document.createElement("td"); reference.className = "ss-number"; reference.textContent = money(stock.reference_price_usd) || "Unavailable";
+      const change = document.createElement("td"); change.className = "ss-number"; change.textContent = Number.isFinite(market.price_change_24h_pct) ? `${number(market.price_change_24h_pct, 4)}%` : "Unavailable";
+      const liquidityValue = market.liquidity?.reported_total_liquidity_usd;
+      const liquidity = document.createElement("td"); liquidity.className = "ss-number"; liquidity.textContent = money(liquidityValue) || (market.status === "NO_ACTIVE_MARKET" ? "$0 · no indexed pool" : "Unavailable");
+      const action = document.createElement("td");
+      const inspect = document.createElement("button"); inspect.type = "button"; inspect.className = "ss-button ss-button-secondary ss-discovery-inspect"; inspect.textContent = "Inspect";
+      inspect.addEventListener("click", () => { $("token-address").value = stock.contract_address; $("inspection-form").requestSubmit(); });
+      action.appendChild(inspect);
+      row.append(company, address, marketStatus, dex, reference, change, liquidity, action);
+      body.appendChild(row);
+    });
+    $("discovery-table-wrap").hidden = rows.length === 0;
+    $("discovery-empty").hidden = discoveredStocks.length > 0;
+    if (discoveredStocks.length > 0 && rows.length === 0) $("discovery-empty").textContent = "No directory entries match this search.";
+  };
+  const loadDiscovery = async () => {
+    const button = $("discovery-refresh");
+    button.disabled = true;
+    $("discovery-status").textContent = "Loading Base reference directory and market snapshots.";
+    setStatus($("coverage-status"), "PENDING");
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10_000);
+    try {
+      const data = await requestJson("/api/stockshield/discovery", controller.signal);
+      if (!Array.isArray(data.stocks) || !Number.isInteger(data.chain_id) || data.chain_id !== 8453) throw new Error("Stock directory response did not match Base chain 8453.");
+      discoveredStocks = data.stocks.filter((stock) => stock && ADDRESS_RE.test(stock.contract_address || "") && typeof stock.symbol === "string" && typeof stock.name === "string");
+      setStatus($("coverage-status"), data.status || "UNVERIFIED");
+      $("discovery-status").textContent = `${discoveredStocks.length} Base address reference(s) · ${data.checked_at ? `checked ${data.checked_at}` : "time not reported"}. Directory membership is not proof of backing.`;
+      renderDiscovery();
+    } catch (error) {
+      discoveredStocks = [];
+      renderDiscovery();
+      setStatus($("coverage-status"), "UNVERIFIED");
+      $("discovery-empty").hidden = false;
+      $("discovery-empty").textContent = error?.name === "AbortError" ? "Stock discovery timed out. Coverage is unverified." : error instanceof Error ? `${error.message} Coverage is unverified.` : "Stock discovery is unavailable. Coverage is unverified.";
+      $("discovery-status").textContent = "Directory data unavailable. Exact-address inspection can still be attempted.";
+    } finally {
+      clearTimeout(timeout);
+      button.disabled = false;
+    }
+  };
+  $("discovery-search").addEventListener("input", renderDiscovery);
+  $("discovery-sort").addEventListener("change", renderDiscovery);
+  $("discovery-refresh").addEventListener("click", loadDiscovery);
+  loadDiscovery();
+
+  $("inspection-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const input = $("token-address");
+    const error = $("address-error");
+    const address = input.value.trim();
+    error.hidden = true;
+    input.removeAttribute("aria-invalid");
+    if (!ADDRESS_RE.test(address)) {
+      input.setAttribute("aria-invalid", "true");
+      error.textContent = "Enter a 20-byte EVM address: 0x followed by 40 hexadecimal characters.";
+      error.hidden = false;
+      input.focus();
+      return;
+    }
+
+    const button = $("inspect-button");
+    const results = $("inspection-results");
+    results.hidden = false;
+    results.setAttribute("aria-busy", "true");
+    preparePending(address);
+    button.disabled = true;
+    button.textContent = "Inspecting…";
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10_000);
+    try {
+      const [inspection, contract] = await Promise.all([
+        requestJson(`/api/stockshield/inspect?address=${encodeURIComponent(address)}`, controller.signal),
+        requestJson(`/api/stockshield/contract-security?address=${encodeURIComponent(address)}`, controller.signal)
+          .catch((error) => ({ status: "ERROR", token_address: address, chain_id: 8453, evidence: [], error_message: error instanceof Error ? error.message : "Contract audit evidence unavailable." }))
+      ]);
+      renderAssessment(inspection, contract, address);
+      results.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    } catch (requestError) {
+      const message = requestError?.name === "AbortError" ? "StockShield request timed out. Evidence is unavailable." : requestError instanceof Error ? requestError.message : "StockShield could not be reached. Evidence is unavailable.";
+      renderFailure(message, address);
+      results.scrollIntoView({ block: "start", behavior: "auto" });
+    } finally {
+      clearTimeout(timeout);
+      results.setAttribute("aria-busy", "false");
+      button.disabled = false;
+      button.textContent = "Inspect address";
+    }
+  });
+
+  $("rpc-check").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    const status = $("rpc-status");
+    button.disabled = true;
+    setStatus(status, "PENDING");
+    $("rpc-detail").textContent = "Checking the configured Base RPC connection.";
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 9_000);
+    try {
+      const result = await requestJson("/api/stockshield/rpc-health", controller.signal);
+      setStatus(status, result.status || "UNVERIFIED");
+      const details = [result.rpc_available ? "RPC reachable" : "RPC unavailable"];
+      if (Number.isInteger(result.chain_id)) details.push(`chain ${result.chain_id}`);
+      if (Number.isInteger(result.latest_block)) details.push(`block ${result.latest_block.toLocaleString()}`);
+      $("rpc-detail").textContent = details.join(" · ");
+    } catch (error) {
+      setStatus(status, "ERROR");
+      $("rpc-detail").textContent = error?.name === "AbortError" ? "RPC health check timed out." : error instanceof Error ? error.message : "RPC health is unavailable.";
+    } finally {
+      clearTimeout(timeout);
+      button.disabled = false;
+    }
+  });
+
+  $("copy-address").addEventListener("click", async () => {
+    const value = $("result-address").textContent;
+    if (!value || !ADDRESS_RE.test(value)) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      $("live-message").textContent = "Contract address copied.";
+    } catch {
+      $("live-message").textContent = "Copy is unavailable. Select the contract address to copy it.";
+    }
+  });
+})();

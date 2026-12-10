@@ -155,6 +155,31 @@ test("GET /dashboard serves interactive HTML web application", async () => {
   assert.ok(html.includes("Payment Guard"));
 });
 
+test("GET /stockshield serves the redesigned evidence and discovery dashboard", async () => {
+  const response = await fetch(baseUrl + "/stockshield");
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /Security evidence, by contract/);
+  assert.match(html, /Reference directory/);
+  assert.match(html, /\/assets\/js\/stockshield\.js/);
+  assert.match(html, /stockshield\/workstation/);
+
+  const css = await fetch(baseUrl + "/assets/css/stockshield.css");
+  assert.equal(css.status, 200);
+  assert.match(css.headers.get("content-type"), /text\/css/);
+  const js = await fetch(baseUrl + "/assets/js/stockshield.js");
+  assert.equal(js.status, 200);
+  assert.match(js.headers.get("content-type"), /javascript/);
+});
+
+test("GET /stockshield/workstation preserves the existing StockShield agent workspace", async () => {
+  const response = await fetch(baseUrl + "/stockshield/workstation");
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /Tokenized Stock Security on Base/);
+  assert.match(html, /api\/stockshield\/chat/);
+});
+
 test("GET /workspace serves single-file Web3 security workspace", async () => {
   const response = await fetch(baseUrl + "/workspace");
   assert.equal(response.status, 200);

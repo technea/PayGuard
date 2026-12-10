@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StockShield — Tokenized Stock Security on Base</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+    :root {
+      --bg: #070b14;
+      --panel: #0e1627;
+      --panel-2: #121d33;
+      --border: #1e2d4a;
+      --text: #e6edf8;
+      --muted: #8ea0bf;
+      --base-blue: #0052ff;
+      --base-blue-soft: rgba(0, 82, 255, 0.16);
+      --green: #16c784;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    html, body { max-width: 100%; overflow-x: hidden; }
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, rgba(0, 82, 255, 0.14), transparent 40%), var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1180px; margin: 0 auto; padding: 20px 14px 64px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; padding-bottom: 18px; border-bottom: 1px solid var(--border); margin-bottom: 20px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .dot { width: 12px; height: 12px; flex-shrink: 0; border-radius: 999px; background: var(--base-blue); box-shadow: 0 0 12px var(--base-blue); }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; }
+    .badge {
+      font-size: 12px; padding: 4px 10px; border-radius: 999px;
+      background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+      max-width: 100%; overflow-wrap: anywhere;
+    }
+    .badge.blue { background: var(--base-blue-soft); border-color: rgba(0, 82, 255, 0.45); color: #8cb4ff; }
+    .badge.ok { color: var(--green); border-color: rgba(22, 199, 132, 0.35); }
+    .badge.warn { color: var(--amber); border-color: rgba(245, 158, 11, 0.4); }
+    .badge.risk { color: var(--red); border-color: rgba(239, 68, 68, 0.45); }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px; margin-bottom: 16px; min-width: 0; overflow-wrap: anywhere;
+    }
+    .search-row { display: flex; flex-wrap: wrap; gap: 10px; }
+    input[type="text"], select {
+      flex: 1 1 220px; min-width: 0; width: 100%; background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; font-size: 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    button {
+      background: var(--base-blue); color: #fff; border: 0; border-radius: 10px;
+      padding: 12px 18px; font-weight: 600; font-size: 14px; cursor: pointer;
+    }
+    button.secondary { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); }
+    button:disabled, input:disabled { opacity: 0.55; cursor: not-allowed; }
+    .progress-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .step { font-size: 12px; padding: 5px 10px; border-radius: 8px; background: var(--panel-2); color: var(--muted); border: 1px solid var(--border); }
+    .step.active { border-color: var(--base-blue); color: #fff; }
+    .step.done { border-color: rgba(22, 199, 132, 0.4); color: var(--green); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+    .kv { font-size: 13px; color: var(--muted); margin: 4px 0; overflow-wrap: anywhere; }
+    .kv strong { color: var(--text); }
+    .code-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .code-pill { font-size: 11px; font-family: ui-monospace, monospace; padding: 3px 7px; border-radius: 6px; background: var(--bg); border: 1px solid var(--border); color: #b7c6e1; overflow-wrap: anywhere; }
+    .chat-log { max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+    .msg { padding: 10px 12px; border-radius: 10px; font-size: 14px; overflow-wrap: anywhere; }
+    .msg.user { background: var(--base-blue-soft); border: 1px solid rgba(0, 82, 255, 0.35); align-self: flex-end; max-width: 85%; }
+    .msg.agent { background: var(--panel-2); border: 1px solid var(--border); align-self: flex-start; max-width: 94%; }
+    .muted { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+    a { color: #8cb4ff; text-decoration: none; }
+
+    .stock-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+    .stock-item { background: var(--bg); border: 1px solid var(--border); border-radius: 11px; padding: 12px; min-width: 0; }
+    .stock-item-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+    .stock-price { font-size: 21px; font-weight: 700; margin: 8px 0 2px; }
+    .stock-item button { margin-top: 10px; width: 100%; }
+    .wallet-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .wallet-row button { flex: 0 0 auto; }
+    @media (max-width: 480px) { .wallet-row button { width: 100%; } }
+    @media (max-width: 480px) {
+      .container { padding: 14px 10px 48px; }
+      button { width: 100%; }
+    }
+
+    /* StockShield workstation UI */
+    :root {
+      --bg:#070a12; --panel:#0c1220; --panel-2:#111b2d; --border:#1d2a40;
+      --text:#e8eef9; --muted:#8393ad; --base-blue:#3978ff;
+      --base-blue-soft:rgba(57,120,255,.13); --green:#35d49a; --amber:#f5b84b; --red:#ff657a;
+    }
+    body { background:radial-gradient(ellipse at 78% -10%,rgba(34,93,207,.19),transparent 38%),#070a12; }
+    .container { max-width:none; margin:0 0 0 244px; padding:24px clamp(18px,3vw,42px) 70px; }
+    .workstation-sidebar { position:fixed; inset:0 auto 0 0; width:224px; z-index:20; padding:22px 14px; background:#090f1b; border-right:1px solid #1b2940; display:flex; flex-direction:column; }
+    .ws-brand { display:flex; align-items:center; gap:11px; padding:5px 9px 25px; border-bottom:1px solid #1b2940; }
+    .ws-mark { width:34px;height:34px;border-radius:10px;background:linear-gradient(145deg,#3978ff,#1743a5);display:grid;place-items:center;color:white;font-weight:800;box-shadow:0 0 24px #245ed455; }
+    .ws-brand strong { display:block;font-size:14px;letter-spacing:.08em; }
+    .ws-brand small { color:#7385a2;font-size:10px;letter-spacing:.12em; }
+    .ws-label { color:#586a86;font-size:10px;font-weight:700;letter-spacing:.16em;padding:24px 10px 9px;text-transform:uppercase; }
+    .ws-nav { display:grid;gap:5px; }
+    .ws-nav a { display:flex;align-items:center;gap:11px;padding:10px 11px;border:1px solid transparent;border-radius:9px;color:#91a1bb;font-size:12px;font-weight:600;transition:.15s; }
+    .ws-nav a:hover,.ws-nav a.active { color:#eaf1ff;background:#12213b;border-color:#223b63; }
+    .ws-nav a.active { box-shadow:inset 2px 0 #4c86ff; }
+    .ws-nav .nav-icon { width:18px;text-align:center;color:#6f94d8;font-size:14px; }
+    .ws-sidebar-foot { margin-top:auto;padding:13px 10px;border:1px solid #1d2a40;border-radius:10px;background:#0d1625; }
+    .ws-live-dot { display:inline-block;width:7px;height:7px;border-radius:50%;background:#f0b64f;margin-right:7px;box-shadow:0 0 9px #f0b64f88; }
+    header { position:relative; padding:0 0 20px;margin-bottom:24px;border-bottom:1px solid #1d2a40; }
+    header h1 { font-size:22px!important;letter-spacing:-.035em; }
+    header .muted { font-size:11px; }
+    .badges { justify-content:flex-end; }
+    .badge { border-radius:6px;font-size:10px;letter-spacing:.04em;padding:5px 9px; }
+    .card { background:linear-gradient(145deg,rgba(16,25,42,.97),rgba(10,16,28,.98));border:1px solid #1d2a40;border-radius:12px;padding:19px;margin-bottom:16px;box-shadow:0 12px 34px rgba(0,0,0,.14); }
+    .card h2 { letter-spacing:-.02em; }
+    #stockGrid { grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px; }
+    .stock-item { background:#090f1a;border:1px solid #1d2a40;border-radius:10px;padding:15px;transition:border-color .15s,transform .15s; }
+    .stock-item:hover { border-color:#365d9c;transform:translateY(-2px); }
+    .stock-price { font-size:25px;letter-spacing:-.04em; }
+    input[type="text"],select { background:#080e19;border-color:#263650;border-radius:8px; }
+    input:focus,select:focus { outline:1px solid #3978ff;border-color:#3978ff; }
+    button { border-radius:8px;background:linear-gradient(135deg,#3978ff,#2457ca);box-shadow:0 5px 16px #2457ca25; }
+    button.secondary { background:#111d30;border-color:#2a3d5b;box-shadow:none; }
+    .step { border-radius:6px;background:#0a1220; }
+    .msg { border-radius:9px; }
+    #summaryCard { border-left:3px solid #3978ff; }
+    #evidenceGrid { grid-template-columns:repeat(2,minmax(0,1fr));gap:12px; }
+    #evidenceGrid .card { margin:0;min-height:190px; }
+    .ws-section-kicker { color:#6e86aa;font-size:10px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;margin-bottom:7px; }
+    @media(max-width:900px) {
+      .workstation-sidebar { width:70px;padding:18px 8px; }
+      .ws-brand { justify-content:center;padding:4px 0 20px; }
+      .ws-brand-copy,.ws-label,.ws-nav .nav-text,.ws-sidebar-foot { display:none; }
+      .ws-nav { margin-top:20px; }
+      .ws-nav a { justify-content:center;padding:12px 5px; }
+      .container { margin-left:70px;padding:20px 16px 54px; }
+    }
+    @media(max-width:600px) {
+      .workstation-sidebar { position:sticky;top:0;width:100%;height:auto;inset:auto;padding:8px 10px;flex-direction:row;align-items:center;border-right:0;border-bottom:1px solid #1b2940; }
+      .ws-brand { border:0;padding:0 7px 0 0; }
+      .ws-mark { width:30px;height:30px; }
+      .ws-nav { display:flex;flex:1;justify-content:flex-end;gap:3px;margin:0; }
+      .ws-nav a { padding:9px 10px; }
+      .ws-nav .nav-text,.ws-label,.ws-brand-copy,.ws-sidebar-foot { display:none; }
+      .container { margin:0;padding:17px 12px 46px; }
+      header { align-items:flex-start; }
+      header .badges { justify-content:flex-start; }
+      #evidenceGrid { grid-template-columns:1fr; }
+      .card { padding:15px; }
+      .search-row button { width:100%; }
+    }
+
+
+    /* PayGuard workstation design system — scoped to StockShield dashboard */
+
+    body {
+      --bg:#000; --panel:#0a0a0a; --panel-2:#050505; --border:#1a1a1a;
+      --text:#fff; --muted:#8a8a8a; --base-blue:#00f2ff;
+      --base-blue-soft:rgba(0,242,255,.09); --green:#10b981; --amber:#ffb703; --red:#e63946;
+      font-family:'Space Grotesk',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+      background-color:#000;
+      background-image:radial-gradient(circle at 15% 8%,rgba(0,242,255,.045),transparent 34%),radial-gradient(circle at 90% 90%,rgba(230,57,70,.025),transparent 38%);
+      color:#fff; line-height:1.55; -webkit-font-smoothing:antialiased;
+    }
+    body .container { max-width:1680px; padding:26px clamp(18px,2.2vw,36px) 70px; }
+    body .workstation-sidebar { background:#050505; border-right:1px solid #1a1a1a; box-shadow:12px 0 30px rgba(0,0,0,.5); }
+    body .ws-mark { background:#090909; border:1px solid rgba(0,242,255,.35); color:#00f2ff; border-radius:6px; box-shadow:0 0 22px rgba(0,242,255,.12); }
+    body .ws-brand strong { font-family:'Space Grotesk',sans-serif; letter-spacing:.1em; }
+    body .ws-brand small, body .ws-label, body .ws-section-kicker, body .ws-sidebar-foot,
+    body .badge, body .step, body .code-pill, body .kv, body .muted {
+      font-family:'Fira Code',ui-monospace,monospace;
+    }
+    body .ws-brand small { color:#00f2ff; font-size:9px; }
+    body .ws-label { color:#555; letter-spacing:.14em; }
+    body .ws-nav a { border-radius:4px; font-family:'Fira Code',monospace; font-size:11px; }
+    body .ws-nav a:hover, body .ws-nav a.active { background:rgba(0,242,255,.07); border-color:rgba(0,242,255,.24); color:#fff; }
+    body .ws-nav a.active { box-shadow:inset 2px 0 #00f2ff; }
+    body .ws-nav .nav-icon { color:#00f2ff; }
+    body .ws-sidebar-foot { border-radius:4px; background:#050505; border-color:#202020; }
+    body header { border-color:#1a1a1a; }
+    body header h1 { font-family:'Space Grotesk',sans-serif; font-size:clamp(1.45rem,2vw,2rem)!important; font-weight:700; letter-spacing:-.045em; }
+    body header .muted { font-size:10px; letter-spacing:.035em; }
+    body .card { background:#0a0a0a; border:1px solid #1a1a1a; border-radius:6px; padding:clamp(16px,1.5vw,24px); box-shadow:0 14px 28px -6px rgba(0,0,0,.95),0 6px 12px -3px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,255,255,.045); }
+    body .card h2 { font-family:'Space Grotesk',sans-serif; font-weight:600; font-size:clamp(1rem,1.15vw,1.2rem)!important; letter-spacing:-.025em; }
+    body .ws-section-kicker { color:#00f2ff; font-size:9px; letter-spacing:.16em; }
+    body .badge { border-radius:4px; font-size:9px; letter-spacing:.06em; }
+    body .badge.blue { color:#00f2ff; background:rgba(0,242,255,.07); border-color:rgba(0,242,255,.25); }
+    body .badge.ok { color:#10b981; border-color:rgba(16,185,129,.35); }
+    body .badge.warn { color:#ffb703; border-color:rgba(255,183,3,.35); }
+    body .badge.risk { color:#e63946; border-color:rgba(230,57,70,.4); }
+    body .stock-grid { grid-template-columns:repeat(12,minmax(0,1fr)); gap:14px; }
+    body .stock-item { grid-column:span 3; background:#050505; border:1px solid #1a1a1a; border-radius:5px; padding:17px; }
+    body .stock-item:hover { border-color:rgba(0,242,255,.4); transform:translateY(-2px); }
+    body .stock-price { font-family:'Space Grotesk',sans-serif; font-size:clamp(1.35rem,2vw,1.85rem); font-weight:700; letter-spacing:-.05em; font-variant-numeric:tabular-nums; }
+    body .kv { font-size:10px; line-height:1.8; color:#858585; }
+    body .kv strong { color:#fff; font-family:'Space Grotesk',sans-serif; font-size:12px; }
+    body input[type="text"], body select { background:#030303; border:1px solid #252525; border-radius:4px; color:#fff; font-family:'Fira Code',monospace; font-size:12px; }
+    body input:focus, body select:focus { outline:1px solid #00f2ff; border-color:#00f2ff; }
+    body button { background:#00dce8; color:#000; border:1px solid #00f2ff; border-radius:4px; box-shadow:0 0 18px rgba(0,242,255,.12); font-family:'Fira Code',monospace; font-size:11px; font-weight:700; letter-spacing:.035em; text-transform:uppercase; }
+    body button:hover { background:#65f7ff; }
+    body button.secondary { background:#101010; color:#ddd; border-color:#303030; box-shadow:none; }
+    body .step { border-radius:3px; background:#050505; border-color:#242424; font-family:'Fira Code',monospace; font-size:9px; }
+    body .step.active { border-color:#00f2ff; color:#00f2ff; }
+    body .step.done { border-color:rgba(16,185,129,.4); color:#10b981; }
+    body .msg { border-radius:4px; font-size:12px; }
+    body .msg.user { background:rgba(0,242,255,.07); border-color:rgba(0,242,255,.2); }
+    body .msg.agent { background:#050505; border-color:#202020; }
+    body #summaryCard { border-left:3px solid #00f2ff; }
+    body #evidenceGrid { grid-template-columns:repeat(12,minmax(0,1fr)); gap:14px; }
+    body #evidenceGrid > * { grid-column:span 6; }
+    body #evidenceGrid .card { min-height:180px; }
+    body .code-pill { border-radius:3px; background:#030303; border-color:#242424; color:#00dce8; font-size:9px; }
+    @media(max-width:1100px) { body .stock-item { grid-column:span 6; } }
+    @media(max-width:900px) { body .container { padding:20px 16px 54px; } }
+    /* Refined StockShield UX layer */
+    body { font-family:'Space Grotesk',sans-serif; }
+    body .container { max-width:1540px; padding:30px clamp(18px,3vw,48px) 80px; }
+    body .card { border-radius:14px; padding:clamp(18px,2vw,28px); margin-bottom:20px; }
+    body .card h2 { line-height:1.25; }
+    body .muted { font-family:'Space Grotesk',sans-serif; font-size:13px; line-height:1.65; color:#9299a8; }
+    body .badge, body .step, body .code-pill { font-family:'Fira Code',monospace; }
+    body .ws-nav a { gap:12px; padding:12px 13px; font-size:12px; }
+    body .ws-nav .nav-icon { width:18px; height:18px; display:grid; place-items:center; }
+    .ws-nav svg, .ui-icon { width:17px; height:17px; stroke-width:1.8; }
+    /* Icon system: consistent optical sizing, baseline and spacing */
+    .ws-nav .nav-icon { width:22px; height:22px; flex:0 0 22px; display:grid; place-items:center; }
+    .ws-nav .nav-icon svg { width:18px; height:18px; stroke-width:1.8; }
+    .section-heading { display:flex; align-items:center; gap:13px; }
+    .section-heading .icon-wrap { width:42px; height:42px; flex:0 0 42px; display:grid; place-items:center; }
+    .section-heading .icon-wrap svg { width:20px; height:20px; stroke-width:1.8; }
+    .section-copy { flex:1; min-width:0; }
+    .section-copy h2 { margin:0!important; }
+    .section-copy p { margin:4px 0 0!important; }
+    .badge.blue { display:inline-flex; align-items:center; gap:7px; }
+    .ui-icon { width:16px; height:16px; flex:0 0 16px; vertical-align:middle; }
+    body button.action-button { width:auto; min-height:42px; flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; gap:9px; white-space:nowrap; }
+    body .scanner-input-row button { gap:9px; }
+    @media(max-width:700px) {
+      body #marketSection .section-heading { flex-wrap:wrap; }
+      body #marketSection .action-button { width:100%; }
+    }
+    .page-intro { display:flex; justify-content:space-between; align-items:flex-end; gap:20px; margin:2px 0 22px; }
+    .page-intro h2 { margin:0; font-size:clamp(24px,3vw,34px)!important; letter-spacing:-.045em; }
+    .page-intro p { margin:7px 0 0; max-width:680px; }
+    .section-heading { display:flex; align-items:center; gap:10px; margin-bottom:16px; }
+    .section-heading .icon-wrap { width:38px;height:38px;display:grid;place-items:center;border:1px solid rgba(0,242,255,.2);background:rgba(0,242,255,.06);border-radius:10px;color:#00f2ff;flex:none; }
+    .section-heading .icon-wrap svg { width:19px;height:19px; }
+    .section-heading h2 { margin:0!important; }
+    .section-heading p { margin:4px 0 0!important; }
+    .scanner-card { border-color:rgba(0,242,255,.24)!important; background:linear-gradient(145deg,rgba(0,242,255,.045),#090909 42%)!important; }
+    .scanner-top { display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:20px; }
+    .scanner-top h2 { font-size:clamp(20px,2.2vw,27px)!important;margin:0 0 6px!important; }
+    .scanner-input-label { display:block;color:#e9f1f7;font-size:12px;font-weight:600;margin:0 0 8px; }
+    .scanner-input-row { display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:stretch; }
+    body .scanner-input-row input { min-height:50px;padding:0 16px;font-family:'Fira Code',monospace;font-size:13px; }
+    body .scanner-input-row button { min-height:50px;padding:0 20px;display:inline-flex;align-items:center;justify-content:center;gap:9px;white-space:nowrap; }
+    .input-hint { display:flex;align-items:center;gap:7px;margin-top:9px;color:#7f8999;font-size:11px; }
+    .input-hint svg { width:14px;height:14px;color:#00f2ff; }
+    .sample-chip { color:#00f2ff;text-decoration:underline;text-underline-offset:3px;cursor:pointer;background:none;border:0;padding:0;font:inherit;box-shadow:none;text-transform:none;letter-spacing:0; }
+    .workflow-label { margin:20px 0 8px;color:#7c8797;font-size:10px;font-family:'Fira Code',monospace;letter-spacing:.12em;text-transform:uppercase; }
+    body .progress-list { display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:0; }
+    body .step { min-height:42px;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px 7px;line-height:1.35; }
+    body .stock-grid { gap:14px; }
+    body .stock-item { border-radius:10px;padding:17px; }
+    body .stock-item-head { align-items:flex-start; }
+    body .stock-item-head strong { line-height:1.35; }
+    body .stock-item button { min-height:40px; }
+    body #evidenceGrid .card { min-height:210px; }
+    body #summaryCard { border-radius:12px; }
+    body #summaryText { font-size:15px;line-height:1.7; }
+    body .search-row { align-items:stretch; }
+    body .search-row > * { min-height:46px; }
+    body button { min-height:44px; }
+    .empty-state { padding:22px;border:1px dashed #2a2a2a;border-radius:10px;color:#9299a8;text-align:center; }
+    @media(max-width:1050px) {
+      .scanner-input-row { grid-template-columns:minmax(0,1fr) auto; }
+      .scanner-input-row #sampleBtn { grid-column:2; }
+      body .progress-list { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    }
+    @media(max-width:700px) {
+      body .container { padding:18px 14px 48px; }
+      .page-intro { display:block; }
+      .scanner-top { display:block; }
+      .scanner-input-row { grid-template-columns:1fr; }
+      .scanner-input-row #sampleBtn { grid-column:auto; }
+      body .scanner-input-row button { width:100%; }
+      body .progress-list { grid-template-columns:1fr 1fr; }
+      body .ws-nav a { padding:10px; }
+      body .card { padding:17px; }
+    }
+    @media(max-width:380px) { body .progress-list { grid-template-columns:1fr; } }
+
+    @media(max-width:600px) {
+      body .container { padding:16px 12px 44px; }
+      body .stock-item, body #evidenceGrid > * { grid-column:span 12; }
+      body .card { padding:15px; }
+      body .ws-nav a { padding:9px 8px; }
+      body header h1 { font-size:1.35rem!important; }
+    }
+
+
+
+    /* Human-first StockShield layout and interaction layer */
+    body { background:#070b12; color:#eef4ff; }
+    body .container { max-width:1540px; }
+    body .muted { color:#a8b5c8; font-family:'Space Grotesk',system-ui,sans-serif; font-size:13px; line-height:1.65; }
+    body .ws-section-kicker { color:#54dce9; font-family:'Fira Code',monospace; font-size:10px; letter-spacing:.12em; }
+    body .card { background:linear-gradient(150deg,#101a29,#0b121e 72%); border:1px solid #26364c; border-radius:14px; box-shadow:0 12px 30px rgba(0,0,0,.2); padding:clamp(18px,2vw,28px); }
+    body .card h2 { font-family:'Space Grotesk',sans-serif; letter-spacing:-.035em; }
+    body main { display:flex; flex-direction:column; gap:18px; }
+    body .page-intro { order:0; align-items:flex-start; margin:0 0 2px; }
+    body #analysisSection { order:1; }
+    body #summaryCard { order:2; }
+    body #evidenceGrid { order:3; }
+    body #marketSection { order:4; }
+    body #walletSection { order:5; }
+    body #quoteSection { order:6; }
+    body #agentSection { order:7; }
+    body .page-intro h2 { max-width:22ch; font-size:clamp(26px,3.2vw,38px)!important; line-height:1.12; }
+    body .page-intro p { max-width:70ch; margin-top:10px; font-size:14px; }
+    body .section-heading { gap:14px; }
+    body .section-heading .icon-wrap { width:42px; height:42px; border-radius:11px; background:rgba(66,216,232,.08); border-color:rgba(66,216,232,.22); }
+    body .scanner-card { background:radial-gradient(circle at 100% 0,rgba(66,216,232,.09),transparent 38%),linear-gradient(150deg,#101b2a,#0b121e 70%)!important; border-color:rgba(66,216,232,.34)!important; }
+    body .scanner-top { margin-bottom:22px; }
+    body .scanner-top h2 { font-size:clamp(21px,2.4vw,29px)!important; }
+    body .scanner-top p { max-width:72ch; }
+    body .scanner-input-label { color:#edf4ff; font:600 13px 'Space Grotesk',sans-serif; margin-bottom:9px; }
+    body .scanner-input-row { grid-template-columns:minmax(0,1fr) auto auto; gap:10px; }
+    body .scanner-input-row input { min-height:54px; border-radius:9px; border-color:#33465f; background:#080f1a; font-size:14px; }
+    body button { min-height:44px; border-radius:9px; font-family:'Space Grotesk',sans-serif; font-size:13px; letter-spacing:0; text-transform:none; }
+    body .scanner-input-row button { min-height:54px; padding:0 20px; }
+    body button.secondary { background:#172438; color:#e8f1ff; border-color:#30435d; }
+    body .input-hint { font-family:'Space Grotesk',sans-serif; font-size:12px; line-height:1.5; color:#a8b5c8; }
+    body .workflow-label { font-family:'Space Grotesk',sans-serif; font-size:12px; color:#a8b5c8; letter-spacing:0; text-transform:none; font-weight:600; }
+    body .progress-list { gap:9px; }
+    body .step { min-height:50px; border-radius:9px; padding:10px; font:500 11px/1.4 'Space Grotesk',sans-serif; color:#a8b5c8; }
+    body .step.active { background:rgba(66,216,232,.09); color:#6ce6f1; }
+    body .step.done { background:rgba(53,212,154,.07); color:#55dca8; }
+    body .stock-item { border-radius:11px; background:#0a121e; padding:18px; }
+    body .stock-price { font-variant-numeric:tabular-nums; }
+    body .section-heading p { max-width:68ch; }
+    body .chat-log { padding:4px; }
+    body input:focus-visible, body select:focus-visible, body button:focus-visible, body a:focus-visible { outline:2px solid #58dce9; outline-offset:3px; }
+    body button:disabled { opacity:.55; cursor:not-allowed; }
+    @media(max-width:1050px) {
+      body .scanner-input-row { grid-template-columns:minmax(0,1fr) auto; }
+      body .scanner-input-row #sampleBtn { grid-column:2; }
+    }
+    @media(max-width:700px) {
+      body .container { padding:16px 12px 44px; }
+      body .page-intro { display:block; }
+      body .page-intro h2 { max-width:none; }
+      body .scanner-input-row { grid-template-columns:1fr; }
+      body .scanner-input-row #sampleBtn { grid-column:auto; }
+      body .progress-list { grid-template-columns:1fr 1fr; }
+      body .section-heading { align-items:flex-start; }
+      body .section-heading .icon-wrap { width:38px; height:38px; flex-basis:38px; }
+      body .card { padding:17px; }
+      body .ws-nav { gap:5px; }
+      body .ws-nav a { min-width:40px; }
+    }
+    @media(max-width:390px) {
+      body .progress-list { grid-template-columns:1fr; }
+      body .page-intro .badge { margin-top:14px; }
+    }
+    @media(prefers-reduced-motion:reduce) {
+      *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
+    }
+
+  </style>
+</head>
+<body>
+
+  <aside class="workstation-sidebar" aria-label="StockShield navigation">
+    <div class="ws-brand"><div class="ws-mark">PG</div><div class="ws-brand-copy"><strong>PAYGUARD</strong><small>STOCKSHIELD / BASE</small></div></div>
+    <div class="ws-label">Workstation</div>
+    <nav class="ws-nav">
+      <a class="active" href="#analysisSection" title="Stock scanner"><span class="nav-icon"><i data-lucide="scan-eye" aria-hidden="true"></i></span><span class="nav-text">Stock Scanner</span></a>
+      <a href="#marketSection" title="Market overview"><span class="nav-icon"><i data-lucide="candlestick-chart" aria-hidden="true"></i></span><span class="nav-text">Market Overview</span></a>
+      <a href="#evidenceGrid" title="Security evidence"><span class="nav-icon"><i data-lucide="shield-check" aria-hidden="true"></i></span><span class="nav-text">Security Intel</span></a>
+      <a href="#walletSection" title="Base wallet"><span class="nav-icon"><i data-lucide="wallet-cards" aria-hidden="true"></i></span><span class="nav-text">Base Wallet</span></a>
+      <a href="#quoteSection" title="Quote preview"><span class="nav-icon"><i data-lucide="chart-no-axes-combined" aria-hidden="true"></i></span><span class="nav-text">Quote Preview</span></a>
+      <a href="#agentSection" title="AI security agent"><span class="nav-icon"><i data-lucide="brain-circuit" aria-hidden="true"></i></span><span class="nav-text">AI Agent</span></a>
+    </nav>
+    <div class="ws-sidebar-foot"><div class="muted"><span class="ws-live-dot"></span>BASE MAINNET</div><div style="font-size:10px;color:#63748f;margin-top:5px;">8453 · READ ONLY MODE</div></div>
+  </aside>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <span class="dot"></span>
+        <div style="min-width:0;">
+          <h1 style="margin:0;font-size:19px;">PayGuard StockShield AI Agent</h1>
+          <div class="muted">Base Tokenized Stock Security Intelligence · Read-Only &amp; Non-Custodial</div>
+        </div>
+      </div>
+      <div class="badges">
+        <span class="badge blue">Base Mainnet (8453)</span>
+        <span id="rpcBadge" class="badge">RPC: checking...</span>
+        <span class="badge">Advisory Only · No Signing</span>
+        <a class="badge" href="/workspace">Security Workspace</a>
+      </div>
+    </header>
+
+
+    <main>
+    <div class="page-intro"><div><div class="ws-section-kicker">PAYGUARD · BASE MAINNET</div><h2>Check a tokenized stock before you trust it.</h2><p class="muted">Paste a Base contract address to review who issued the token, whether there is enough liquidity to exit, how its price compares with reference NAV, and whether manipulation signals appear.</p></div><span class="badge blue"><i data-lucide="shield-check" class="ui-icon" aria-hidden="true"></i> READ-ONLY · NO SIGNING</span></div>
+    <section id="marketSection" class="card">
+      <div class="section-heading"><span class="icon-wrap"><i data-lucide="candlestick-chart" aria-hidden="true"></i></span><div class="section-copy"><h2>Tokenized stock market</h2><p class="muted">Live indexed prices and Coinbase reference directory · Base Mainnet</p></div><button id="refreshStocksBtn" class="secondary action-button" type="button"><i data-lucide="refresh-cw" class="ui-icon" aria-hidden="true"></i> Refresh prices</button></div>
+      <div id="stockDiscoveryStatus" class="muted" style="margin:12px 0;">Loading stock market data...</div>
+      <div id="stockGrid" class="stock-grid"></div>
+      <p class="muted" style="margin-bottom:0;">DEX prices and liquidity are indexed estimates, not guaranteed execution prices. Coinbase directory membership does not independently prove legal backing or custody.</p>
+    </section>
+    <section id="walletSection" class="card">
+      <div class="section-heading"><span class="icon-wrap"><i data-lucide="wallet-cards" aria-hidden="true"></i></span><div><h2>Optional wallet view</h2><p class="muted">Connect only if you want a read-only view of your Base wallet. Scanning works without it.</p></div></div>
+      <div class="wallet-row"><div style="flex:1;min-width:180px;"><h2 style="margin:0;font-size:16px;">Base Wallet</h2><div id="walletStatus" class="muted">Not connected · Read-only wallet view</div></div><button id="connectWalletBtn" type="button"><i data-lucide="wallet" class="ui-icon" aria-hidden="true"></i> Connect wallet</button></div>
+    </section>
+
+
+    <section id="quoteSection" class="card">
+      <div class="section-heading"><span class="icon-wrap"><i data-lucide="chart-no-axes-combined" aria-hidden="true"></i></span><div><h2>Check a possible exit price</h2><p class="muted">Optional quote preview · estimate only · nothing is approved, signed, or submitted</p></div></div>
+      <h2 style="display:none;">Tokenized Stock Swap · Quote Preview</h2>
+      <p class="muted" style="margin:0 0 12px;">Get a Base swap quote for a Coinbase-directory stock against USDC. Quote only: no approval, signing or transaction execution.</p>
+      <div class="search-row">
+        <select id="swapStock" aria-label="Tokenized stock"><option value="">Select a tokenized stock</option></select>
+        <select id="swapDirection" aria-label="Swap direction"><option value="stock_to_usdc">Sell stock for USDC</option><option value="usdc_to_stock">Buy stock with USDC</option></select>
+        <input id="swapAmount" type="text" inputmode="decimal" placeholder="Amount" aria-label="Swap amount" />
+        <button id="getSwapQuoteBtn" type="button"><i data-lucide="arrow-left-right" class="ui-icon" aria-hidden="true"></i> Get quote</button>
+      </div>
+      <div id="swapQuoteStatus" class="muted" style="margin-top:10px;">Choose a stock and amount to preview an indicative quote. Wallet connection is only used for read-only context.</div>
+      <div id="swapQuoteResult" class="muted" style="margin-top:8px;white-space:pre-line;"></div>
+    </section>
+
+    <section id="analysisSection" class="card scanner-card">
+      <div class="scanner-top"><div><div class="ws-section-kicker">START HERE</div><h2>Analyze a stock token</h2><p class="muted">Enter the token contract from Base. You do not need to connect a wallet. We will explain what each check means and what it could mean for your ability to exit.</p></div><span class="badge blue"><i data-lucide="scan-eye" class="ui-icon" aria-hidden="true"></i> 5 SECURITY CHECKS</span></div>
+      <label class="scanner-input-label" for="addressInput">Token contract address on Base</label>
+      <div class="scanner-input-row">
+        <input id="addressInput" type="text" placeholder="0x… Paste the 42-character contract address" autocomplete="off" spellcheck="false" />
+        <button id="analyzeBtn" type="button"><i data-lucide="scan-eye" class="ui-icon" aria-hidden="true"></i> Analyze token</button>
+        <button id="sampleBtn" class="secondary" type="button"><i data-lucide="flask-conical" class="ui-icon"></i> Try sample</button>
+      </div>
+      <div class="input-hint"><i data-lucide="info" aria-hidden="true"></i><span>No wallet connection needed. Analysis is read-only; StockShield never signs or sends a transaction.</span></div>
+      <div class="workflow-label">What we check for you</div>
+      <div id="progressBar" class="progress-list">
+        <span class="step" data-step="rpc">1. Network &amp; token details</span>
+        <span class="step" data-step="issuer">2. Issuer / reference match</span>
+        <span class="step" data-step="liq">3. Liquidity &amp; exit risk</span>
+        <span class="step" data-step="nav">4. Price vs. reference NAV</span>
+        <span class="step" data-step="agent">5. Risk summary</span>
+      </div>
+      <div id="loadingBanner" class="muted" style="display:none;margin-top:10px;"></div>
+    </section>
+
+    <section id="summaryCard" class="card" style="display:none;">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+        <div style="min-width:0;">
+          <span id="overallBadge" class="badge">UNVERIFIED</span>
+          <h2 id="summaryTitle" style="margin:8px 0 4px;font-size:17px;overflow-wrap:anywhere;">Assessment</h2>
+        </div>
+        <div id="timestampMeta" class="muted"></div>
+      </div>
+      <p id="summaryText" style="margin:8px 0;"></p>
+      <div id="summaryLimitations" class="muted"></div>
+    </section>
+
+    <section id="evidenceGrid" class="grid" style="display:none;">
+      <article class="card" id="cardAuth"></article>
+      <article class="card" id="cardLiq"></article>
+      <article class="card" id="cardNav"></article>
+      <article class="card" id="cardManip"></article>
+    </section>
+
+    <section id="agentSection" class="card">
+      <div class="section-heading"><span class="icon-wrap"><i data-lucide="brain-circuit" aria-hidden="true"></i></span><div><h2>Ask StockShield</h2><p class="muted">Get a plain-language explanation of a scan result, liquidity concern, or price gap</p></div></div>
+      <h2 style="display:none;">Conversational AI Security Agent</h2>
+      <p class="muted" style="margin-top:0;">Ask what a finding means, why liquidity may make an exit difficult, or how a price gap should be interpreted. The agent is advisory only and never executes transactions.</p>
+      <div id="chatLog" class="chat-log"></div>
+      <form id="chatForm" class="search-row">
+        <input id="chatInput" type="text" aria-label="Ask StockShield a question" placeholder="What does low liquidity mean for my ability to sell?" />
+        <button id="chatBtn" type="submit"><i data-lucide="send" class="ui-icon" aria-hidden="true"></i> Ask agent</button>
+      </form>
+      <div id="chatStatus" class="muted" style="display:none;margin-top:8px;"></div>
+    </section>
+    </main>
+  </div>
+
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    if (window.lucide) window.lucide.createIcons();
+    const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
+    const stockGrid = document.getElementById("stockGrid");
+    const stockDiscoveryStatus = document.getElementById("stockDiscoveryStatus");
+    const refreshStocksBtn = document.getElementById("refreshStocksBtn");
+    const connectWalletBtn = document.getElementById("connectWalletBtn");
+    const walletStatus = document.getElementById("walletStatus");
+    const swapStock = document.getElementById("swapStock");
+    const swapDirection = document.getElementById("swapDirection");
+    const swapAmount = document.getElementById("swapAmount");
+    const getSwapQuoteBtn = document.getElementById("getSwapQuoteBtn");
+    const swapQuoteStatus = document.getElementById("swapQuoteStatus");
+    const swapQuoteResult = document.getElementById("swapQuoteResult");
+    const USDC_BASE = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
+    let connectedWalletAddress = null;
+    let discoveredStocks = [];
+    const MAX_HISTORY_ENTRIES = 12;
+    const addressInput = document.getElementById("addressInput");
+    const analyzeBtn = document.getElementById("analyzeBtn");
+    const sampleBtn = document.getElementById("sampleBtn");
+    const rpcBadge = document.getElementById("rpcBadge");
+    const loadingBanner = document.getElementById("loadingBanner");
+    const summaryCard = document.getElementById("summaryCard");
+    const evidenceGrid = document.getElementById("evidenceGrid");
+    const chatLog = document.getElementById("chatLog");
+    const chatForm = document.getElementById("chatForm");
+    const chatInput = document.getElementById("chatInput");
+    const chatBtn = document.getElementById("chatBtn");
+    const chatStatus = document.getElementById("chatStatus");
+    const chatHistory = [];
+    let analysisRunId = 0;
+    let chatInFlight = false;
+
+    function badgeClass(status) {
+      if (["VERIFIED", "LIVE_PRICE_AVAILABLE", "REFERENCE_DATA_AVAILABLE", "NO_DIVERGENCE_DETECTED", "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS", "NO_ABNORMAL_MARKET_SIGNAL", "NO_RISK_SIGNAL_DETECTED"].includes(status)) return "badge ok";
+      if (["RISK_DETECTED", "PRICE_ORACLE_RISK", "SUSPICIOUS_POSSIBLE_IMPERSONATION", "SUSPICIOUS_SYMBOL_MISMATCH", "ZERO_LIQUIDITY_REPORTED", "LOW_LIQUIDITY", "LIQUIDITY_CONCENTRATION_RISK"].includes(status)) return "badge risk";
+      return "badge warn";
+    }
+
+    function setProgress(activeIndex) {
+      const steps = document.querySelectorAll("#progressBar .step");
+      steps.forEach((el, idx) => {
+        el.classList.toggle("done", activeIndex >= 0 && idx < activeIndex);
+        el.classList.toggle("active", idx === activeIndex);
+      });
+    }
+
+    function clearAnalysisResults() {
+      summaryCard.style.display = "none";
+      evidenceGrid.style.display = "none";
+      document.getElementById("summaryTitle").textContent = "";
+      document.getElementById("summaryText").textContent = "";
+      document.getElementById("timestampMeta").textContent = "";
+      document.getElementById("summaryLimitations").textContent = "";
+      for (const id of ["cardAuth", "cardLiq", "cardNav", "cardManip"]) {
+        document.getElementById(id).replaceChildren();
+      }
+    }
+
+    function renderCard(elId, title, data, extraRows = []) {
+      const el = document.getElementById(elId);
+      el.replaceChildren();
+      const status = data?.status || "UNVERIFIED";
+
+      const header = document.createElement("div");
+      header.style.display = "flex";
+      header.style.justifyContent = "space-between";
+      header.style.alignItems = "center";
+      header.style.gap = "8px";
+      header.style.marginBottom = "8px";
+      header.style.flexWrap = "wrap";
+
+      const heading = document.createElement("strong");
+      heading.style.fontSize = "15px";
+      heading.textContent = String(title);
+      const statusBadge = document.createElement("span");
+      statusBadge.className = badgeClass(status);
+      statusBadge.textContent = String(status);
+      header.append(heading, statusBadge);
+      el.appendChild(header);
+
+      for (const item of extraRows) {
+        const row = document.createElement("div");
+        row.className = "kv";
+        const label = document.createElement("span");
+        label.textContent = `${String(item.label)}: `;
+        const value = document.createElement("strong");
+        value.textContent = String(item.value ?? "Unavailable");
+        row.append(label, value);
+        el.appendChild(row);
+      }
+
+      for (const warning of (Array.isArray(data?.warnings) ? data.warnings : [])) {
+        const warningEl = document.createElement("div");
+        warningEl.className = "kv";
+        warningEl.style.color = "var(--amber)";
+        warningEl.textContent = `Warning: ${String(warning)}`;
+        el.appendChild(warningEl);
+      }
+
+      if (status === "UNVERIFIED") {
+        const note = document.createElement("div");
+        note.className = "kv";
+        note.style.color = "var(--amber)";
+        note.textContent = "Missing or unavailable evidence keeps this check UNVERIFIED.";
+        el.appendChild(note);
+      }
+
+      const codeList = document.createElement("div");
+      codeList.className = "code-list";
+      const evidence = Array.isArray(data?.evidence) ? data.evidence : [];
+      for (const code of evidence) {
+        const pill = document.createElement("span");
+        pill.className = "code-pill";
+        pill.textContent = String(code);
+        codeList.appendChild(pill);
+      }
+      if (evidence.length === 0) {
+        const empty = document.createElement("span");
+        empty.className = "code-pill";
+        empty.textContent = "NO_EVIDENCE_CODES";
+        codeList.appendChild(empty);
+      }
+      el.appendChild(codeList);
+    }
+
+    function formatUsd(value) {
+      if (typeof value !== "number" || !Number.isFinite(value)) return "Unavailable";
+      return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: value < 1 ? 6 : 2 }).format(value);
+    }
+
+    function renderStockDiscovery(data) {
+      stockGrid.replaceChildren();
+      if (!Array.isArray(data?.stocks) || data.stocks.length === 0) {
+        stockDiscoveryStatus.textContent = data?.status === "UNVERIFIED" ? "Stock reference or market data is unavailable. No authenticity conclusion can be made." : "No stocks were returned by the reference directory.";
+        return;
+      }
+      discoveredStocks = data.stocks.filter(stock => ADDRESS_RE.test(stock.contract_address));
+      const selected = swapStock.value;
+      swapStock.replaceChildren();
+      const placeholder = document.createElement("option"); placeholder.value = ""; placeholder.textContent = "Select a tokenized stock"; swapStock.appendChild(placeholder);
+      for (const stock of discoveredStocks) { const option = document.createElement("option"); option.value = stock.contract_address; option.textContent = stock.symbol + " · " + stock.name; swapStock.appendChild(option); }
+      if (discoveredStocks.some(stock => stock.contract_address.toLowerCase() === selected.toLowerCase())) swapStock.value = selected;
+      stockDiscoveryStatus.textContent = String(data.count) + " Coinbase-directory stock reference(s) · Updated " + new Date(data.checked_at).toLocaleTimeString();
+      for (const stock of data.stocks) {
+        const market = stock.market || {};
+        const card = document.createElement("article"); card.className = "stock-item";
+        const head = document.createElement("div"); head.className = "stock-item-head";
+        const symbol = document.createElement("strong"); symbol.textContent = stock.symbol + " · " + stock.name;
+        const status = document.createElement("span"); status.className = badgeClass(market.status); status.textContent = market.status || "UNVERIFIED";
+        head.append(symbol, status);
+        const priceLabel = document.createElement("div"); priceLabel.className = "kv"; priceLabel.textContent = "DEX market price";
+        const price = document.createElement("div"); price.className = "stock-price"; price.textContent = formatUsd(market.price_usd);
+        const nav = document.createElement("div"); nav.className = "kv";
+        const navUpdated = stock.reference_price_updated_at ? " · updated " + new Date(stock.reference_price_updated_at).toLocaleString() : "";
+        nav.textContent = "Coinbase NAV reference: " + formatUsd(stock.reference_price_usd) + navUpdated;
+        const change = document.createElement("div"); change.className = "kv"; change.textContent = "24h: " + (typeof market.price_change_24h_pct === "number" ? market.price_change_24h_pct + "%" : "Unavailable");
+        const total = market.liquidity?.reported_total_liquidity_usd;
+        const liquidity = document.createElement("div"); liquidity.className = "kv"; liquidity.textContent = "Reported liquidity: " + (typeof total === "number" ? formatUsd(total) : market.status === "NO_ACTIVE_MARKET" ? "$0 · no indexed pool" : "Unavailable");
+        const button = document.createElement("button"); button.className = "secondary"; button.type = "button"; button.textContent = "Analyze Stock";
+        button.addEventListener("click", () => { addressInput.value = stock.contract_address; analyzeStock(); window.scrollTo({ top: document.querySelector("#addressInput").getBoundingClientRect().top + window.scrollY - 24, behavior: "smooth" }); });
+        card.append(head, priceLabel, price, nav, change, liquidity, button); stockGrid.appendChild(card);
+      }
+    }
+
+    async function loadStockDiscovery() {
+      refreshStocksBtn.disabled = true; stockDiscoveryStatus.textContent = "Refreshing Base tokenized-stock prices...";
+      try { const response = await fetch("/api/stockshield/discovery"); const data = await response.json(); if (!response.ok) throw new Error(data.error || "Market data unavailable"); renderStockDiscovery(data); }
+      catch (error) { stockDiscoveryStatus.textContent = "Unable to load stock market data: " + error.message; }
+      finally { refreshStocksBtn.disabled = false; }
+    }
+
+    async function connectBaseWallet() {
+      if (!window.ethereum || typeof window.ethereum.request !== "function") { walletStatus.textContent = "No compatible wallet detected. Install a Base-compatible wallet."; return; }
+      connectWalletBtn.disabled = true;
+      try {
+        const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+        if (!Array.isArray(accounts) || !accounts[0] || !ADDRESS_RE.test(accounts[0])) throw new Error("Wallet did not return a valid EVM address.");
+        let chainId = await window.ethereum.request({ method: "eth_chainId" });
+        if (String(chainId).toLowerCase() !== "0x2105") {
+          try { await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x2105" }] }); chainId = await window.ethereum.request({ method: "eth_chainId" }); }
+          catch { throw new Error("Switch your wallet to Base Mainnet (8453) to continue."); }
+        }
+        if (String(chainId).toLowerCase() !== "0x2105") throw new Error("Wallet is not connected to Base Mainnet (8453).");
+        const address = accounts[0]; connectedWalletAddress = address; walletStatus.textContent = "Connected: " + address.slice(0, 6) + "..." + address.slice(-4) + " · Base Mainnet · Read-only"; connectWalletBtn.textContent = "Wallet Connected";
+      } catch (error) { walletStatus.textContent = error.message || "Wallet connection was not completed."; }
+      finally { connectWalletBtn.disabled = false; }
+    }
+
+    function parseUnits(value, decimals) {
+      const raw = String(value || "").trim();
+      if (!/^\d+(\.\d+)?$/.test(raw)) throw new Error("Enter a valid positive amount.");
+      const parts = raw.split("."); const fraction = parts[1] || "";
+      if (fraction.length > decimals) throw new Error("Amount supports at most " + decimals + " decimal places.");
+      const base = 10n ** BigInt(decimals);
+      const whole = BigInt(parts[0]);
+      const fractional = BigInt((fraction + "0".repeat(decimals)).slice(0, decimals) || "0");
+      const amount = whole * base + fractional;
+      if (amount <= 0n) throw new Error("Amount must be greater than zero.");
+      return amount.toString();
+    }
+
+    function formatUnits(value, decimals) {
+      if (typeof value !== "string" || !/^\d+$/.test(value)) return "Unavailable";
+      const base = 10n ** BigInt(decimals); const amount = BigInt(value);
+      const whole = amount / base; const fraction = (amount % base).toString().padStart(decimals, "0").replace(/0+$/, "");
+      return fraction ? whole.toString() + "." + fraction : whole.toString();
+    }
+
+    async function requestStockSwapQuote() {
+      swapQuoteResult.textContent = "";
+      try {
+        if (!connectedWalletAddress) throw new Error("Connect a Base wallet first.");
+        const stock = discoveredStocks.find(item => item.contract_address.toLowerCase() === swapStock.value.toLowerCase());
+        if (!stock) throw new Error("Select a stock from the Coinbase reference list.");
+        const amount = swapAmount.value.trim();
+        const stockToUsdc = swapDirection.value === "stock_to_usdc";
+        const sellToken = stockToUsdc ? stock.contract_address : USDC_BASE;
+        const buyToken = stockToUsdc ? USDC_BASE : stock.contract_address;
+        const sellDecimals = stockToUsdc ? stock.decimals : 6;
+        const buyDecimals = stockToUsdc ? 6 : stock.decimals;
+        const sellAmount = parseUnits(amount, sellDecimals);
+        getSwapQuoteBtn.disabled = true; swapQuoteStatus.textContent = "Verifying the stock contract before requesting a quote...";
+        const verificationResponse = await fetch("/api/stockshield/inspect?address=" + encodeURIComponent(stock.contract_address));
+        const verification = await verificationResponse.json();
+        if (!verificationResponse.ok || verification.evidence?.authenticity?.status !== "VERIFIED" || verification.evidence?.authenticity?.registered_asset?.address?.toLowerCase() !== stock.contract_address.toLowerCase()) throw new Error("PayGuard could not verify this exact stock contract. Swap quote blocked.");
+        swapQuoteStatus.textContent = "Stock contract reference matched. Requesting an unsigned 0x quote...";
+        const response = await fetch("/api/zeroex-quote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chainId: "8453", sellToken, buyToken, sellAmount, taker: connectedWalletAddress, slippageBps: 100 }) });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Quote service unavailable.");
+        const normalized = data.normalized || {};
+        const buyAmount = formatUnits(normalized.buyAmount, buyDecimals);
+        const minBuyAmount = formatUnits(normalized.minBuyAmount, buyDecimals);
+        const findings = Array.isArray(data.findings) ? data.findings.map(item => item.message).filter(Boolean) : [];
+        swapQuoteStatus.textContent = "0x " + (data.verdict || "UNVERIFIED") + " · " + (data.dataStatus || "UNKNOWN") + " · " + (normalized.liquidityAvailable === false ? "Insufficient route liquidity" : normalized.liquidityAvailable === true ? "Route liquidity reported" : "Liquidity unconfirmed");
+        const lines = ["Estimated output: " + buyAmount, "Minimum output: " + minBuyAmount, "This is an unsigned quote only. No approval or transaction was sent.", ...findings];
+        swapQuoteResult.textContent = lines.join("\n");
+      } catch (error) { swapQuoteStatus.textContent = error.message || "Unable to obtain a swap quote."; }
+      finally { getSwapQuoteBtn.disabled = false; }
+    }
+
+    async function refreshRpcHealth() {
+      try {
+        const res = await fetch("/api/stockshield/rpc-health");
+        const data = await res.json();
+        rpcBadge.textContent = res.ok ? `RPC: ${data.status} (Block ${data.latest_block ?? "?"})` : "RPC: unavailable";
+        rpcBadge.className = res.ok ? badgeClass(data.status) : "badge warn";
+      } catch {
+        rpcBadge.textContent = "RPC: unavailable";
+      }
+    }
+
+    async function analyzeStock() {
+      const addr = addressInput.value.trim();
+      const currentRun = ++analysisRunId;
+      clearAnalysisResults();
+
+      if (!ADDRESS_RE.test(addr)) {
+        setProgress(-1);
+        loadingBanner.style.display = "none";
+        summaryCard.style.display = "block";
+        document.getElementById("overallBadge").textContent = "INVALID ADDRESS";
+        document.getElementById("overallBadge").className = "badge warn";
+        document.getElementById("summaryTitle").textContent = "Validation Error";
+        document.getElementById("summaryText").textContent = "Enter a valid 20-byte Base contract address (0x followed by 40 hex characters).";
+        return;
+      }
+
+      analyzeBtn.disabled = true;
+      sampleBtn.disabled = true;
+      loadingBanner.style.display = "block";
+      loadingBanner.textContent = `Analyzing ${addr}...`;
+      setProgress(0);
+
+      try {
+        setProgress(1);
+        const res = await fetch(`/api/stockshield/inspect?address=${encodeURIComponent(addr)}`);
+        setProgress(3);
+        const data = await res.json();
+        if (currentRun !== analysisRunId) return;
+        if (!res.ok) throw new Error(data.error || "Inspection failed");
+        setProgress(5);
+        loadingBanner.style.display = "none";
+
+        summaryCard.style.display = "block";
+        evidenceGrid.style.display = "grid";
+        const badge = document.getElementById("overallBadge");
+        badge.textContent = `${data.status} · ${data.severity || "UNKNOWN"}`;
+        badge.className = badgeClass(data.status);
+        document.getElementById("summaryTitle").textContent = `Contract ${data.token_address}`;
+        document.getElementById("summaryText").textContent = data.ai_explanation?.text || data.recommendation;
+        document.getElementById("timestampMeta").textContent = `Checked ${new Date().toISOString()}`;
+        document.getElementById("summaryLimitations").textContent = data.data_quality?.length ? `Data quality: ${data.data_quality.join(", ")}` : "";
+
+        const a = data.evidence.authenticity;
+        const l = data.evidence.liquidity;
+        const o = data.evidence.oracle;
+        const m = data.evidence.market_manipulation;
+
+        renderCard("cardAuth", "Token Identity & Authenticity", a, [
+          { label: "Asset", value: a.registered_asset ? `${a.registered_asset.symbol} (${a.registered_asset.name})` : "Not in Coinbase directory" },
+          { label: "Total Supply", value: a.total_supply ?? "Unavailable" },
+          { label: "On-chain Code", value: a.onchain_identity?.has_contract_code === false ? "0x (B20 precompile / no bytecode)" : (a.onchain_identity?.has_contract_code ? "Present" : "Not read") }
+        ]);
+        renderCard("cardLiq", "Liquidity Intelligence", l, [
+          { label: "Total Liquidity", value: l.reported_total_liquidity_usd != null ? `$${Number(l.reported_total_liquidity_usd).toLocaleString()}` : "Unavailable" },
+          { label: "Top Pool", value: l.reported_top_pool_liquidity_usd != null ? `$${Number(l.reported_top_pool_liquidity_usd).toLocaleString()}` : "Unavailable" },
+          { label: "Pools Found", value: l.pool_count ?? 0 }
+        ]);
+        renderCard("cardNav", "NAV & Price Verification", o, [
+          { label: "Reference NAV", value: o.reference_price_usd != null ? `$${o.reference_price_usd}` : "Unavailable" },
+          { label: "DEX Price", value: o.dex_price_usd != null ? `$${o.dex_price_usd}` : "Unavailable" },
+          { label: "Divergence", value: o.divergence_pct != null ? `${o.divergence_pct}%` : "N/A" }
+        ]);
+        renderCard("cardManip", "Market Manipulation Intelligence", m, [
+          { label: "Signals", value: (m.signals || []).length ? m.signals.join(", ") : "None detected" },
+          { label: "Missing Fields", value: (m.missing_fields || []).length ? m.missing_fields.join(", ") : "None" }
+        ]);
+      } catch (err) {
+        if (currentRun !== analysisRunId) return;
+        clearAnalysisResults();
+        setProgress(-1);
+        loadingBanner.style.display = "none";
+        summaryCard.style.display = "block";
+        document.getElementById("overallBadge").textContent = "UNAVAILABLE";
+        document.getElementById("overallBadge").className = "badge warn";
+        document.getElementById("summaryTitle").textContent = "Analysis Unavailable";
+        document.getElementById("summaryText").textContent = err.message;
+      } finally {
+        if (currentRun === analysisRunId) {
+          analyzeBtn.disabled = false;
+          sampleBtn.disabled = false;
+        }
+      }
+    }
+
+    function appendMessage(role, text, meta = "") {
+      const div = document.createElement("div");
+      div.className = `msg ${role === "user" ? "user" : "agent"}`;
+      const messageText = document.createElement("div");
+      messageText.textContent = String(text ?? "");
+      div.appendChild(messageText);
+      if (meta) {
+        const metaText = document.createElement("div");
+        metaText.className = "muted";
+        metaText.style.marginTop = "6px";
+        metaText.style.fontSize = "11px";
+        metaText.textContent = String(meta);
+        div.appendChild(metaText);
+      }
+      chatLog.appendChild(div);
+      chatLog.scrollTop = chatLog.scrollHeight;
+    }
+
+    function resolveChatTokenAddress(message, selectedAddress) {
+      const explicitAddress = String(message || "").match(/\b0x[a-fA-F0-9]{40}\b/);
+      if (explicitAddress) return explicitAddress[0];
+      const selected = String(selectedAddress || "").trim();
+      return /^0x[a-fA-F0-9]{40}$/.test(selected) ? selected : null;
+    }
+
+    chatForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (chatInFlight) return;
+      const message = chatInput.value.trim();
+      if (!message) return;
+
+      const selectedAddr = addressInput.value.trim();
+      const addressLike = message.match(/\b0x[a-zA-Z0-9]{1,64}\b/g) || [];
+      const validAddresses = message.match(/\b0x[a-fA-F0-9]{40}\b/g) || [];
+      if (addressLike.length && addressLike.length !== validAddresses.length) {
+        appendMessage("agent", "The contract address in your message is malformed. Provide a valid 20-byte Base address; the previously selected token will not be used.");
+        return;
+      }
+      if (validAddresses.length > 1) {
+        appendMessage("agent", "Please provide only one contract address per investigation.");
+        return;
+      }
+      const addrInMessage = validAddresses.length === 1;
+      if (selectedAddr && !ADDRESS_RE.test(selectedAddr) && !addrInMessage) {
+        appendMessage("agent", "Selected contract address is invalid. Enter a valid 0x40-hex Base address or include one in your message.");
+        return;
+      }
+
+      chatInFlight = true;
+      chatBtn.disabled = true;
+      chatInput.disabled = true;
+      chatStatus.style.display = "block";
+      chatStatus.textContent = "Running controlled StockShield security tools...";
+      chatInput.value = "";
+      appendMessage("user", message);
+
+      try {
+        const tokenAddress = resolveChatTokenAddress(message, addressInput.value);
+        if (tokenAddress && message.match(/\b0x[a-fA-F0-9]{40}\b/)) {
+          addressInput.value = tokenAddress;
+        }
+        const res = await fetch("/api/stockshield/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message, token_address: tokenAddress, history: chatHistory.slice(-6) })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Agent unavailable");
+        const tools = (data.tool_calls || []).map(t => `${t.tool}→${t.status}`).join(", ");
+        appendMessage("agent", data.reply, `Risk: ${data.risk_level} · Mode: ${data.ai_mode} · Tools: ${tools || "none"} · ${data.checked_at || ""}`);
+        chatHistory.push({ role: "user", content: message }, { role: "assistant", content: data.reply });
+        if (chatHistory.length > MAX_HISTORY_ENTRIES) {
+          chatHistory.splice(0, chatHistory.length - MAX_HISTORY_ENTRIES);
+        }
+      } catch (err) {
+        appendMessage("agent", `Unable to complete agent request: ${err.message}`);
+      } finally {
+        chatInFlight = false;
+        chatBtn.disabled = false;
+        chatInput.disabled = false;
+        chatStatus.style.display = "none";
+      }
+    });
+
+    analyzeBtn.addEventListener("click", analyzeStock);
+    sampleBtn.addEventListener("click", () => {
+      addressInput.value = "0xb20000000000000000000078ee7ce2fE4908108C";
+      analyzeStock();
+    });
+    refreshRpcHealth();
+    refreshStocksBtn.addEventListener("click", loadStockDiscovery);
+    connectWalletBtn.addEventListener("click", connectBaseWallet);
+    getSwapQuoteBtn.addEventListener("click", requestStockSwapQuote);
+    loadStockDiscovery();
+    if (typeof setInterval === "function") setInterval(loadStockDiscovery, 30000);
+  </script>
+</body>
+</html>

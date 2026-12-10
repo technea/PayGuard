@@ -39,6 +39,15 @@ function loadStockShieldHtml() {
 
 let cachedStockShieldHtml = "";
 
+function loadStockShieldWorkstationHtml() {
+  try {
+    return readFileSync(new URL("./public/stockshield-workstation.html", import.meta.url), "utf8");
+  } catch {
+    return "";
+  }
+}
+let cachedStockShieldWorkstationHtml = "";
+
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -192,6 +201,7 @@ function checkRateLimit(ip) {
 
 function inc(map, key, amount = 1) { map.set(key, (map.get(key) || 0) + amount); }
 function routeLabel(path) {
+  if (path === "/api/stockshield/contract-security") return "stockshield_contract_security";
   if (path === "/api/analyze-url") return "analyze_url";
   if (path === "/api/check-payment") return "check_payment";
   if (path === "/api/threat-report") return "threat_report";
@@ -823,6 +833,14 @@ async function requestHandler(req, res) {
       return res.end(responseHtml);
     }
 
+    if (req.method === "GET" && parsed.pathname === "/stockshield/workstation") {
+      statusCode = 200;
+      if (!cachedStockShieldWorkstationHtml) cachedStockShieldWorkstationHtml = loadStockShieldWorkstationHtml();
+      const responseHtml = cachedStockShieldWorkstationHtml || "<!DOCTYPE html><html lang='en'><title>StockShield workspace unavailable</title><body><h1>StockShield workspace unavailable</h1></body></html>";
+      res.writeHead(statusCode, { "content-type": "text/html; charset=utf-8", "content-length": Buffer.byteLength(responseHtml), "cache-control": "no-cache", "access-control-allow-origin": "*" });
+      return res.end(responseHtml);
+    }
+
     // Single-File Web3 Security Workspace
     if (req.method === "GET" && (parsed.pathname === "/workspace" || parsed.pathname === "/security-workspace")) {
       statusCode = 200;
@@ -958,6 +976,11 @@ async function requestHandler(req, res) {
       }
       if (req.method === "GET" && parsed.pathname === "/api/stockshield/market") {
         const upstream = await proxyStockShieldRequest({ operation: "market", address: parsed.searchParams.get("address"), clientIp });
+        statusCode = upstream.status;
+        return sendJson(res, statusCode, upstream.body);
+      }
+      if (req.method === "GET" && parsed.pathname === "/api/stockshield/contract-security") {
+        const upstream = await proxyStockShieldRequest({ operation: "contractSecurity", address: parsed.searchParams.get("address"), clientIp });
         statusCode = upstream.status;
         return sendJson(res, statusCode, upstream.body);
       }

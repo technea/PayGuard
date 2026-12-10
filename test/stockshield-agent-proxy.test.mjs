@@ -208,7 +208,7 @@ test("proxyStockShieldRequest rejects contradictory or tampered chat responses a
 });
 
 test("StockShield UI clears stale results, avoids innerHTML for evidence, and is linked in workspace", () => {
-  const html = readFileSync(path.join(process.cwd(), "public", "stockshield.html"), "utf8");
+  const html = readFileSync(path.join(process.cwd(), "public", "stockshield-workstation.html"), "utf8");
   assert.match(html, /clearAnalysisResults\(\)/);
   assert.match(html, /analysisRunId/);
   assert.match(html, /chatInFlight/);
@@ -223,7 +223,7 @@ test("StockShield UI clears stale results, avoids innerHTML for evidence, and is
 test("StockShield dashboard renders untrusted values as text, never HTML", async () => {
   const { readFileSync } = await import("node:fs");
   const vm = await import("node:vm");
-  const html = readFileSync(new URL("../public/stockshield.html", import.meta.url), "utf8");
+  const html = readFileSync(new URL("../public/stockshield-workstation.html", import.meta.url), "utf8");
   assert.doesNotMatch(html, /\.innerHTML\s*=/, "dynamic rendering must not use innerHTML");
 
   const script = html.split("<script>")[1]?.split("</script>")[0];
@@ -286,7 +286,7 @@ test("StockShield dashboard renders untrusted values as text, never HTML", async
     }
     throw new Error(`Unexpected request: ${url}`);
   };
-  const context = { document, fetch, Date, console, URL, encodeURIComponent };
+  const context = { document, fetch, Date, console, URL, encodeURIComponent, window: { lucide: null } };
   vm.runInNewContext(script, context);
 
   context.appendMessage("agent", xss, xss);
@@ -304,7 +304,7 @@ test("StockShield dashboard renders untrusted values as text, never HTML", async
 });
 
 test("StockShield chat rejects malformed or multiple message addresses before using the selected sample", () => {
-  const html = readFileSync(path.join(process.cwd(), "public", "stockshield.html"), "utf8");
+  const html = readFileSync(path.join(process.cwd(), "public", "stockshield-workstation.html"), "utf8");
   assert.match(html, /const addressLike = message\.match\(\/\\b0x\[a-zA-Z0-9\]\{1,64\}\\b\/g\)/);
   assert.match(html, /addressLike\.length && addressLike\.length !== validAddresses\.length/);
   assert.match(html, /validAddresses\.length > 1/);
@@ -313,7 +313,7 @@ test("StockShield chat rejects malformed or multiple message addresses before us
 test("StockShield chat prefers an explicit message address and keeps it for follow-ups", async () => {
   const { readFileSync } = await import("node:fs");
   const vm = await import("node:vm");
-  const html = readFileSync(new URL("../public/stockshield.html", import.meta.url), "utf8");
+  const html = readFileSync(new URL("../public/stockshield-workstation.html", import.meta.url), "utf8");
   const script = html.split("<script>")[1]?.split("</script>")[0];
   assert.ok(script, "dashboard script should exist");
 
@@ -366,7 +366,7 @@ test("StockShield chat prefers an explicit message address and keeps it for foll
     }
     throw new Error(`Unexpected request: ${url}`);
   };
-  const context = { document, fetch, Date, console, URL, encodeURIComponent };
+  const context = { document, fetch, Date, console, URL, encodeURIComponent, window: { lucide: null } };
   vm.runInNewContext(script, context);
 
   const otherToken = "0x1111111111111111111111111111111111111111";
@@ -428,14 +428,49 @@ test("proxy supports Base stock discovery and per-contract live market snapshots
   assert.equal(invalidAddress.status, 400);
 });
 
-test("StockShield dashboard exposes live stock discovery and read-only Base wallet connection", () => {
+test("contract-security proxy validates exact Base chain and token identity", async () => {
+  const payload = {
+    status: "UNVERIFIED",
+    token_address: TOKEN,
+    chain_id: 8453,
+    evidence: ["AUDIT_PROVIDER_UNAVAILABLE"],
+    reference_source: "Binance Web3 Token Security Audit"
+  };
+  let requestUrl = "";
+  const result = await proxyStockShieldRequest({
+    operation: "contractSecurity",
+    address: TOKEN,
+    env: ENV,
+    fetchImpl: async url => { requestUrl = String(url); return jsonResponse(payload); }
+  });
+  assert.equal(result.status, 200);
+  assert.match(requestUrl, new RegExp(`/stockshield/contract-security/${TOKEN}`));
+
+  const mismatch = await proxyStockShieldRequest({
+    operation: "contractSecurity",
+    address: TOKEN,
+    env: ENV,
+    fetchImpl: async () => jsonResponse({ ...payload, token_address: OTHER })
+  });
+  assert.equal(mismatch.status, 502);
+
+  const unsupportedChain = await proxyStockShieldRequest({
+    operation: "contractSecurity",
+    address: TOKEN,
+    env: ENV,
+    fetchImpl: async () => jsonResponse({ ...payload, chain_id: 1 })
+  });
+  assert.equal(unsupportedChain.status, 502);
+});
+
+test("redesigned StockShield dashboard exposes real discovery and links to the existing agent workspace", () => {
   const html = readFileSync(path.join(process.cwd(), "public", "stockshield.html"), "utf8");
-  assert.match(html, /Base Tokenized Stocks/);
-  assert.match(html, /\/api\/stockshield\/discovery/);
-  assert.match(html, /eth_requestAccounts/);
-  assert.match(html, /wallet_switchEthereumChain/);
-  assert.match(html, /Base Mainnet · Read-only/);
-  assert.match(html, /\/api\/zeroex-quote/);
-  assert.match(html, /Swap quote blocked/);
+  const clientScript = readFileSync(path.join(process.cwd(), "public", "assets", "js", "stockshield.js"), "utf8");
+  assert.match(html, /Reference directory/);
+  assert.match(clientScript, /\/api\/stockshield\/discovery/);
+  assert.match(clientScript, /contract-security/);
+  assert.match(html, /stockshield\/workstation/);
+  assert.match(html, /Coinbase directory membership is identity reference/);
+  assert.doesNotMatch(html, /eth_requestAccounts/);
   assert.doesNotMatch(html, /eth_sendTransaction/, "StockShield quote preview must never submit a transaction");
 });
