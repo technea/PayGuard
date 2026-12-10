@@ -53,7 +53,13 @@
     stockView.appendChild(frame); main.appendChild(stockView);
     header.after(aside, main);
     const stockTab = links.querySelector(".pg-stockshield-tab");
-    stockTab?.addEventListener("click", () => showStockShieldView(true));
+    stockTab?.addEventListener("click", () => { if (location.hash !== "#stockshield") location.hash = "stockshield"; showStockShieldView(true); });
+    nav.querySelectorAll(".module-nav-btn").forEach((button) => {
+      button.addEventListener("click", () => {
+        if (location.hash === "#stockshield") history.replaceState(null, "", location.pathname + location.search + "#" + button.id);
+        showStockShieldView(false);
+      });
+    });
     window.addEventListener("message", (event) => {
       if (event.origin !== location.origin || event.source !== frame.contentWindow) return;
       if (event.data?.type === "payguard-stockshield-height" && Number.isFinite(event.data.height)) {
