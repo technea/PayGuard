@@ -224,3 +224,5 @@ a { color:var(--pg-accent-strong); }
   .pg-stockshield-frame { min-height:1100px;height:2200px;border-radius:10px; }
   .pg-sidebar-route-links .pg-stockshield-tab { justify-content:center; }
 }
+
+.pg-main-column > [hidden] { display:none!important; }
