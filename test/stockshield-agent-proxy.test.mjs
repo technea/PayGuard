@@ -387,9 +387,9 @@ test("StockShield chat prefers an explicit message address and keeps it for foll
 
 test("proxy supports Base stock discovery and per-contract live market snapshots", async () => {
   const discoveryPayload = {
-    status: "AVAILABLE",
+    status: "REFERENCE_DATA_AVAILABLE",
     chain_id: 8453,
-    count: 1,
+    count: 2,
     stocks: [{ symbol: "NVDAc", name: "NVIDIA", contract_address: TOKEN, market: { status: "LIVE_PRICE_AVAILABLE", price_usd: 10, liquidity: { reported_total_liquidity_usd: 100, eligible_total_liquidity_usd: 100 } } }, { symbol: "MISSINGc", name: "Missing market data", contract_address: "0x" + "2".repeat(40), market: { status: "UNVERIFIED", price_usd: null, liquidity: { reported_total_liquidity_usd: null, eligible_total_liquidity_usd: null } } }]
   };
   let discoveryUrl = "";
@@ -470,36 +470,34 @@ test("contract-security proxy validates exact Base chain and token identity", as
   assert.equal(unsupportedChain.status, 502);
 });
 
-test("StockShield exposes contract identity and liquidity evidence without unrelated navigation", () => {
+test("StockShield Market uses the full issuer directory endpoint and Afterbook-style tape", () => {
   const html = readFileSync(path.join(process.cwd(), "public", "stockshield.html"), "utf8");
   const clientScript = readFileSync(path.join(process.cwd(), "public", "assets", "js", "stockshield.js"), "utf8");
-  assert.match(html, /Listed stock references/);
+  const proxy = readFileSync(path.join(process.cwd(), "src", "stockshield-proxy.mjs"), "utf8");
+  assert.match(html, /id="discovery-rows"/);
+  assert.match(html, /Base price/);
+  assert.match(html, /Pool liquidity/);
   assert.match(clientScript, /\/api\/stockshield\/discovery/);
-  assert.match(clientScript, /contract-security/);
+  assert.match(proxy, /stockshield\/discovery\?limit=50/);
   assert.match(html, /href="\/dashboard"/);
-  assert.doesNotMatch(html, /stockshield\/workstation/);
-  assert.match(html, /Directory entries are issuer-reference matches, not proof of backing/);
-  assert.doesNotMatch(html, /eth_requestAccounts/);
-  assert.doesNotMatch(html, /eth_sendTransaction/);
+  assert.match(html, /Directory membership does not prove legal backing/);
+  assert.doesNotMatch(html, /eth_requestAccounts|eth_sendTransaction/);
 });
-
 
 test("Market directory retains assets with missing price or liquidity and paginates the full response", () => {
   const html = readFileSync(path.join(process.cwd(), "public", "stockshield.html"), "utf8");
   const clientScript = readFileSync(path.join(process.cwd(), "public", "assets", "js", "stockshield.js"), "utf8");
   const proxy = readFileSync(path.join(process.cwd(), "src", "stockshield-proxy.mjs"), "utf8");
-  assert.match(html, /<h1 id="page-title">Market<\/h1>/);
-  assert.match(html, /missing price or liquidity never hides an asset/i);
   assert.match(html, /id="discovery-pager"/);
-  assert.match(clientScript, /stock\.market\?\.liquidity\?\.reported_total_liquidity_usd/);
-  assert.match(clientScript, /stock\.market\?\.price_usd/);
-  assert.match(clientScript, /DISCOVERY_PAGE_SIZE = 20/);
-  assert.match(clientScript, /data\.stocks\.length > 50/);
-  assert.match(clientScript, /No provider value reported/);
-  assert.match(clientScript, /No publishable price reported/);
-  assert.doesNotMatch(clientScript, /eligibleStocks/);
+  assert.match(html, /id="market-mobile-rows"/);
+  assert.match(clientScript, /market\.price_usd/);
+  assert.match(clientScript, /reported_total_liquidity_usd/);
+  assert.match(clientScript, /DISCOVERY_PAGE_SIZE = 25/);
+  assert.match(clientScript, /Not reported/);
+  assert.match(clientScript, /Data unavailable/);
   assert.match(proxy, /parsed\.stocks\.length <= 50/);
-  assert.match(clientScript, /Missing observations remain listed/);
+  assert.match(proxy, /REFERENCE_DATA_AVAILABLE/);
+  assert.doesNotMatch(clientScript, /eligibleStocks/);
 });
 
 test("optional contract audit transport and provider failures degrade to UNVERIFIED", async () => {
