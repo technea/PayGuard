@@ -165,6 +165,49 @@ export async function checkContractVerification({
     ? Math.min(timeoutMs, 15_000)
     : DEFAULT_VERIFICATION_TIMEOUT_MS;
 
+  // Classify the Base address before source verification. StockShield B20
+  // precompile handling remains in its separate identity path.
+  const rpcUrl = process.env.BASE_RPC_URL || process.env.STOCKSHIELD_BASE_RPC_URL || "https://mainnet.base.org";
+  let bytecode = null;
+  try {
+    const rpcController = new AbortController();
+    const rpcTimer = setTimeout(() => rpcController.abort(), safeTimeout);
+    try {
+      const rpcResponse = await fetchImpl(rpcUrl, {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_getCode", params: [normAddress, "latest"] }),
+        signal: rpcController.signal
+      });
+      if (rpcResponse?.ok) {
+        const rpcPayload = await rpcResponse.json();
+        if (rpcPayload?.jsonrpc === "2.0" && rpcPayload.id === 1 && typeof rpcPayload.result === "string" &&
+            /^0x[0-9a-fA-F]*$/.test(rpcPayload.result)) bytecode = rpcPayload.result;
+      }
+    } finally {
+      clearTimeout(rpcTimer);
+    }
+  } catch { /* Report RPC_UNAVAILABLE below; do not infer contract existence. */ }
+
+  if (bytecode === null) {
+    return buildResult({
+      contractAddress: normAddress, status: "UNVERIFIED", verificationStatus: "NOT_CHECKED",
+      dataStatus: "UNAVAILABLE", verified: false, addressType: "RPC_UNAVAILABLE",
+      reasonCodes: ["BASE_ETH_GET_CODE_UNAVAILABLE"],
+      findings: [{ code: "BASE_ETH_GET_CODE_UNAVAILABLE", severity: "medium",
+        message: "Base RPC could not determine whether this address contains contract bytecode." }]
+    });
+  }
+  if (bytecode === "0x") {
+    return buildResult({
+      contractAddress: normAddress, status: "UNVERIFIED", verificationStatus: "NOT_APPLICABLE",
+      dataStatus: "FRESH", verified: false, addressType: "EOA",
+      reasonCodes: ["ADDRESS_HAS_NO_CONTRACT_BYTECODE"],
+      findings: [{ code: "ADDRESS_HAS_NO_CONTRACT_BYTECODE", severity: "info",
+        message: "This Base address has no contract bytecode and is classified as an externally owned account (EOA)." }]
+    });
+  }
+
   // 1. Primary: Sourcify v2
   const sourcifyUrl = `${SOURCIFY_V2_BASE_URL}/${SUPPORTED_CHAIN_ID}/${normAddress}`;
   const sourcifyRes = await fetchJsonWithLimits(sourcifyUrl, fetchImpl, safeTimeout);
