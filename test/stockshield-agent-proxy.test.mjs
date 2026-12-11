@@ -390,7 +390,7 @@ test("proxy supports Base stock discovery and per-contract live market snapshots
     status: "AVAILABLE",
     chain_id: 8453,
     count: 1,
-    stocks: [{ symbol: "NVDAc", name: "NVIDIA", contract_address: TOKEN, market: { status: "LIVE_PRICE_AVAILABLE", price_usd: 10, liquidity: { reported_total_liquidity_usd: 100, eligible_total_liquidity_usd: 100 } } }]
+    stocks: [{ symbol: "NVDAc", name: "NVIDIA", contract_address: TOKEN, market: { status: "LIVE_PRICE_AVAILABLE", price_usd: 10, liquidity: { reported_total_liquidity_usd: 100, eligible_total_liquidity_usd: 100 } } }, { symbol: "MISSINGc", name: "Missing market data", contract_address: "0x" + "2".repeat(40), market: { status: "UNVERIFIED", price_usd: null, liquidity: { reported_total_liquidity_usd: null, eligible_total_liquidity_usd: null } } }]
   };
   let discoveryUrl = "";
   const discovery = await proxyStockShieldRequest({
@@ -399,6 +399,9 @@ test("proxy supports Base stock discovery and per-contract live market snapshots
     fetchImpl: async url => { discoveryUrl = String(url); return jsonResponse(discoveryPayload); }
   });
   assert.equal(discovery.status, 200);
+  assert.equal(discovery.body.stocks.length, 2);
+  assert.equal(discovery.body.stocks[1].market.price_usd, null);
+  assert.equal(discovery.body.stocks[1].market.liquidity.reported_total_liquidity_usd, null);
   assert.match(discoveryUrl, /\/stockshield\/discovery\/top10$/);
 
   const malformedDiscovery = await proxyStockShieldRequest({
