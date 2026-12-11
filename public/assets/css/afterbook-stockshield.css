@@ -312,3 +312,13 @@ h1,h2,h3,.ss-overview-value,.market-summary-card .ss-overview-value{font-family:
  .ss-section-nav{gap:15px!important}.ss-section-nav a{font-size:11px!important}
 }
 @media(max-width:420px){.market-controls{grid-template-columns:1fr!important}.market-tape-actions{flex-direction:column;align-items:flex-end}.market-mobile-metrics{gap:6px}.market-mobile-card{padding:11px}}
+
+/* Reference-versus-pool columns mirror Afterbook's cash/onchain comparison tape. */
+.market-table .market-stock-column{width:24%}
+.market-table th:nth-child(2),.market-table td:nth-child(2){width:14%}
+.market-table th:nth-child(3),.market-table td:nth-child(3){width:14%}
+.market-table th:nth-child(4),.market-table td:nth-child(4){width:10%}
+.market-table th:nth-child(5),.market-table td:nth-child(5){width:10%}
+.market-table th:nth-child(6),.market-table td:nth-child(6){width:18%}
+.market-table th:nth-child(7),.market-table td:nth-child(7){width:20%}
+.market-reference-cell,.market-price-cell{font-weight:600!important;font-variant-numeric:tabular-nums}
