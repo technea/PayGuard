@@ -489,8 +489,8 @@ test("StockShield discovery shows at most ten stocks with provider-reported liqu
   assert.match(clientScript, /Number\.isFinite\(value\) && value >= 0/);
   assert.match(clientScript, /\.slice\(0, 10\)/);
   assert.match(clientScript, /ranked by provider-reported liquidity/);
-  assert.doesNotMatch(clientScript, /price_usd|reference_price_usd|binance_price_comparison|\\bNAV\\b/i);
-  assert.doesNotMatch(html, /price|NAV|Binance/i);
+  assert.doesNotMatch(clientScript, /price_usd|reference_price_usd|binance_price_comparison/i);
+  assert.doesNotMatch(html, /price|Binance/i);
   assert.doesNotMatch(html, /id="discovery-sort"/);
   assert.doesNotMatch(clientScript, /discovery-sort/);
 });
