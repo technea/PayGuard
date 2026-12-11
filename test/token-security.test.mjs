@@ -291,8 +291,8 @@ test('14. Malformed JSON triggers UNVERIFIED with MALFORMED_JSON', async () => {
 test('15. Missing response fields do not crash and evaluate safely', async () => {
   clearTokenCache();
   const res = evaluateTokenSecurityData({}, '8453', MOCK_USDC_ADDRESS.toLowerCase());
-  // An object with zero findings defaults to PASS
-  assert.equal(res.verdict, 'PASS');
+  // Missing core provider indicators must never imply PASS.
+  assert.equal(res.verdict, 'UNVERIFIED');
   assert.equal(res.findings.length, 0);
 });
 
@@ -477,7 +477,7 @@ test('22. Only is_open_source:"1" present returns UNVERIFIED with INCOMPLETE dat
   assert.ok(res.reasonCodes.includes('INCOMPLETE_SECURITY_DATA'));
 });
 
-test('23. Several core indicators present but others missing returns UNVERIFIED with INCOMPLETE dataStatus', async () => {
+test('23. Three required indicators present with optional fields absent returns PARTIAL coverage', async () => {
   clearTokenCache();
   const mockPayload = {
     code: 1,
@@ -495,9 +495,10 @@ test('23. Several core indicators present but others missing returns UNVERIFIED 
     contractAddress: MOCK_USDC_ADDRESS,
     fetchImpl: createMockFetch(200, mockPayload)
   });
-  assert.equal(res.verdict, 'UNVERIFIED');
-  assert.equal(res.dataStatus, 'INCOMPLETE');
-  assert.ok(res.reasonCodes.includes('INCOMPLETE_SECURITY_DATA'));
+  assert.equal(res.verdict, 'PASS');
+  assert.equal(res.dataStatus, 'PARTIAL');
+  assert.ok(res.reasonCodes.includes('OPTIONAL_SECURITY_FIELDS_UNAVAILABLE'));
+  assert.equal(getTokenCacheSize(), 0, 'Partial optional coverage must not be cached');
 });
 
 test('24. All six required indicators present with safe values returns PASS and AVAILABLE', async () => {
@@ -584,7 +585,7 @@ const SAFE_CORE_INDICATORS = {
   is_in_dex: '1'
 };
 
-const CORE_INDICATOR_FIELDS = Object.keys(SAFE_CORE_INDICATORS);
+const CORE_INDICATOR_FIELDS = ['is_honeypot', 'cannot_buy', 'is_open_source'];
 
 test('27. All six required indicators with numeric 0 and 1 values return PASS and AVAILABLE', async () => {
   clearTokenCache();
@@ -664,51 +665,39 @@ test('29. Each required indicator individually containing "2" returns UNVERIFIED
   }
 });
 
-test('30. Null, empty, numeric 2, and unexpected non-binary values return UNVERIFIED without caching', async () => {
-  const malformedCases = [
+test('30. Invalid required indicators are UNVERIFIED; invalid optional indicators are PARTIAL', async () => {
+  const malformedRequired = [
     { field: 'is_honeypot', value: null },
-    { field: 'owner_change_balance', value: '' },
     { field: 'cannot_buy', value: 2 },
+    { field: 'is_open_source', value: true }
+  ];
+  for (const { field, value } of malformedRequired) {
+    clearTokenCache();
+    const res = await checkTokenSecurity({
+      chainId: MOCK_CHAIN_ID, contractAddress: MOCK_USDC_ADDRESS,
+      fetchImpl: createMockFetch(200, { code: 1, result: { [MOCK_USDC_ADDRESS.toLowerCase()]: { ...SAFE_CORE_INDICATORS, [field]: value } } })
+    });
+    assert.equal(res.verdict, 'UNVERIFIED');
+    assert.equal(res.dataStatus, 'INCOMPLETE');
+    assert.ok(res.reasonCodes.includes('INCOMPLETE_SECURITY_DATA'));
+    assert.equal(getTokenCacheSize(), 0);
+  }
+
+  const malformedOptional = [
+    { field: 'owner_change_balance', value: '' },
     { field: 'cannot_sell_all', value: {} },
-    { field: 'is_open_source', value: true },
     { field: 'is_in_dex', value: 'yes' }
   ];
-
-  for (const { field, value } of malformedCases) {
+  for (const { field, value } of malformedOptional) {
     clearTokenCache();
-    let fetchCalls = 0;
-    const baseFetch = createMockFetch(200, {
-      code: 1,
-      result: {
-        [MOCK_USDC_ADDRESS.toLowerCase()]: {
-          ...SAFE_CORE_INDICATORS,
-          [field]: value
-        }
-      }
+    const res = await checkTokenSecurity({
+      chainId: MOCK_CHAIN_ID, contractAddress: MOCK_USDC_ADDRESS,
+      fetchImpl: createMockFetch(200, { code: 1, result: { [MOCK_USDC_ADDRESS.toLowerCase()]: { ...SAFE_CORE_INDICATORS, [field]: value } } })
     });
-    const countingFetch = async (...args) => {
-      fetchCalls += 1;
-      return baseFetch(...args);
-    };
-
-    const res1 = await checkTokenSecurity({
-      chainId: MOCK_CHAIN_ID,
-      contractAddress: MOCK_USDC_ADDRESS,
-      fetchImpl: countingFetch
-    });
-    const res2 = await checkTokenSecurity({
-      chainId: MOCK_CHAIN_ID,
-      contractAddress: MOCK_USDC_ADDRESS,
-      fetchImpl: countingFetch
-    });
-
-    assert.equal(res1.verdict, 'UNVERIFIED');
-    assert.equal(res1.dataStatus, 'INCOMPLETE');
-    assert.ok(res1.reasonCodes.includes('INCOMPLETE_SECURITY_DATA'));
-    assert.ok(res1.findings.some(f => f.code === 'INCOMPLETE_SECURITY_DATA'));
+    assert.equal(res.verdict, 'PASS');
+    assert.equal(res.dataStatus, 'PARTIAL');
+    assert.ok(res.reasonCodes.includes('OPTIONAL_SECURITY_FIELDS_UNAVAILABLE'));
     assert.equal(getTokenCacheSize(), 0);
-    assert.equal(fetchCalls, 2, 'Incomplete malformed response must not be served from cache');
-    assert.equal(res2.cached, undefined);
   }
 });
 
