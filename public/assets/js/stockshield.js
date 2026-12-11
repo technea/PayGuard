@@ -186,6 +186,45 @@
     appendPair(fields, "Observed", market.observation_timestamp, { mono: true });
     appendCodes($("integrity-codes"), [...(Array.isArray(market.signals) ? market.signals : []), ...(Array.isArray(market.evidence) ? market.evidence : [])]);
   };
+  const appendAggregatorComparison = (evidence) => {
+    const reference = evidence.provider_reference_data || {};
+    const gap = evidence.price_gap || reference.price_gap || {};
+    const providers = reference.providers || {};
+    const observations = Array.isArray(gap.observations) ? gap.observations : [];
+    setStatus($("aggregator-status"), gap.status || "UNVERIFIED");
+    const summary = gap.status === "COMPARABLE"
+      ? `Median benchmark ${money(Number(gap.benchmark_price_usd)) || gap.benchmark_price_usd} · observed spread ${gap.spread_pct != null ? number(Number(gap.spread_pct), 4) + "%" : "unavailable"} · ${(gap.providers_compared || []).length} compatible provider observations.`
+      : `No comparable aggregator benchmark: ${(gap.evidence || ["MULTI_AGGREGATOR_DATA_NOT_RETURNED"]).join(", ")}.`;
+    $("aggregator-summary").textContent = summary + (gap.warning ? ` ${gap.warning}` : "");
+    const body = $("aggregator-rows");
+    body.replaceChildren();
+    observations.forEach((item) => {
+      const row = document.createElement("tr");
+      const values = [
+        item.provider || item.provider_name || "Provider",
+        item.price_usd != null ? money(Number(item.price_usd)) || String(item.price_usd) : "Unavailable",
+        item.gap_vs_median_pct != null ? `${Number(item.gap_vs_median_pct) > 0 ? "+" : ""}${number(Number(item.gap_vs_median_pct), 4)}%` : "Unavailable",
+        item.retrieved_at || item.timestamp || "Not reported",
+        item.timestamp_semantics || item.freshness || "Unknown"
+      ];
+      values.forEach((value) => { const cell = document.createElement("td"); cell.textContent = value; row.appendChild(cell); });
+      body.appendChild(row);
+    });
+    const binance = providers.binance_spot || evidence.binance_spot_reference || {};
+    const observation = binance.observation || {};
+    if (observation.reference_price != null) {
+      const row = document.createElement("tr");
+      ["Binance Spot · external CEX reference",
+       `${observation.reference_price} ${observation.original_currency || ""}`.trim(),
+       "Excluded from DEX median",
+       observation.retrieved_at || binance.retrieved_at || "Fetch time only",
+       "No exchange trade timestamp; compare only when explicit basis and currency match."
+      ].forEach((value) => { const cell = document.createElement("td"); cell.textContent = value; row.appendChild(cell); });
+      body.appendChild(row);
+    }
+    $("aggregator-empty").hidden = body.childElementCount > 0;
+    if (!body.childElementCount) $("aggregator-empty").textContent = "The current inspection response did not include comparable multi-aggregator price observations.";
+  };
   const appendContract = (contract) => {
     if (!contract) {
       resetSection("contract-status", "contract-fields", "contract-codes", "UNVERIFIED");
@@ -263,6 +302,7 @@
     appendLiquidity(evidence);
     appendIntegrity(evidence.market_manipulation || {});
     appendProvider(evidence.binance_reference || {});
+    appendAggregatorComparison(evidence);
     appendContract(contract);
     ensureFieldState("identity-fields", evidence.authenticity?.status);
     ensureFieldState("b20-fields", evidence.b20_state?.status);
@@ -359,74 +399,100 @@
       ? a.name.localeCompare(b.name) || a.symbol.localeCompare(b.symbol)
       : numericValue(b, sort) - numericValue(a, sort));
     const body = $("discovery-rows");
+    const comparisonBody = $("comparison-rows");
     body.replaceChildren();
+    comparisonBody.replaceChildren();
+    let indicativeComparisons = 0;
+    let aggregatorComparisons = 0;
     rows.forEach((stock) => {
-      const row = document.createElement("tr");
-      const company = document.createElement("td");
-      company.textContent = `${stock.name} (${stock.symbol})`;
-      const address = document.createElement("td");
-      const addressCode = document.createElement("code");
-      addressCode.textContent = stock.contract_address;
-      address.appendChild(addressCode);
       const market = stock.market || {};
-      const formatStatusLabel = (raw) => String(raw || "UNVERIFIED").replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
-      const marketStatus = document.createElement("td");
-      const marketState = market.status || "UNVERIFIED";
-      const marketBadge = document.createElement("span");
-      marketBadge.className = "ss-status";
-      marketBadge.dataset.status = marketState;
-      const statusLabels = { VERIFIED: "Verified evidence", RISK_DETECTED: "Risk detected", UNVERIFIED: "Not verified", NOT_CHECKED: "Not checked", PENDING: "Checking", PARTIAL: "Partial results", UPCOMING: "Not available yet", RPC_UNAVAILABLE: "Base network check unavailable", ERROR: "Check failed" };
-      marketBadge.textContent = statusLabels[marketState] || formatStatusLabel(marketState);
-      marketBadge.title = marketState;
-      marketStatus.appendChild(marketBadge);
-      const dex = document.createElement("td"); dex.className = "ss-number"; dex.textContent = money(market.price_usd) || "Unavailable";
-      const reference = document.createElement("td"); reference.className = "ss-number"; reference.textContent = money(stock.reference_price_usd) || "Unavailable";
-      const binanceObservation = market.binance_spot?.observation || {};
-      const binance = document.createElement("td"); binance.className = "ss-number";
-      binance.textContent = binanceObservation.reference_price != null
-        ? `${number(Number(binanceObservation.reference_price), 6) || binanceObservation.reference_price} ${binanceObservation.original_currency || ""}`.trim()
-        : "Unavailable";
+      const binance = market.binance_spot || {};
+      const binanceObservation = binance.observation || {};
       const comparison = market.binance_price_comparison || {};
-      const pair = document.createElement("td"); pair.textContent = market.binance_spot?.pair_symbol || "Not configured";
-      const comparisonStatus = document.createElement("td");
-      const evidence = [...(Array.isArray(comparison.evidence) ? comparison.evidence : []), ...(Array.isArray(market.binance_spot?.evidence) ? market.binance_spot.evidence : [])];
-      const stateLabels = {
-        NO_EXPLICIT_ADDRESS_MAPPING: "No Binance pair configured for this contract",
-        BINANCE_SYMBOL_MAPPING_MISSING: "No Binance pair configured for this contract",
-        BINANCE_SPOT_SYMBOL_NOT_LISTED: "Binance pair not available",
-        BINANCE_QUOTE_CURRENCY_IS_NOT_USD: "Quote currency is not USD",
-        BINANCE_PRICE_BASIS_NOT_EXPLICITLY_COMPATIBLE_WITH_BASE_TOKEN_UNIT: "Price units cannot be compared",
-        PRICE_SNAPSHOT_FETCH_TIMES_TOO_FAR_APART: "Price snapshots are too far apart",
-        BINANCE_SPOT_SOURCE_UNAVAILABLE_OR_MALFORMED: "Binance data unavailable",
-        BINANCE_SPOT_HTTP_ERROR: "Binance data unavailable",
-        BINANCE_SPOT_REFERENCE_UNAVAILABLE: "Binance data unavailable",
-        INDICATIVE_COMPARISON: "Indicative price comparison"
+      const priceGap = market.price_gap || market.provider_reference_data?.price_gap || {};
+      const card = document.createElement("article");
+      card.className = "ss-stock-card";
+      const head = document.createElement("div");
+      head.className = "ss-stock-card-head";
+      const identity = document.createElement("div");
+      const title = document.createElement("h3");
+      title.textContent = stock.name || "Unknown company";
+      const ticker = document.createElement("span");
+      ticker.className = "ss-stock-ticker";
+      ticker.textContent = stock.symbol || "—";
+      identity.append(title, ticker);
+      const badge = document.createElement("span");
+      badge.className = "ss-status";
+      badge.dataset.status = market.status || "UNVERIFIED";
+      badge.textContent = String(market.status || "UNVERIFIED").replace(/_/g, " ");
+      head.append(identity, badge);
+      const contract = document.createElement("code");
+      contract.className = "ss-stock-contract";
+      contract.textContent = stock.contract_address;
+      contract.title = stock.contract_address;
+      const metrics = document.createElement("div");
+      metrics.className = "ss-stock-metrics";
+      const metric = (label, value, note = "") => {
+        const item = document.createElement("div");
+        item.className = "ss-stock-metric";
+        const caption = document.createElement("span");
+        caption.textContent = label;
+        const strong = document.createElement("strong");
+        strong.textContent = value == null || value === "" ? "Unavailable" : String(value);
+        item.append(caption, strong);
+        if (note) { const small = document.createElement("small"); small.textContent = note; item.appendChild(small); }
+        metrics.appendChild(item);
       };
-      const reason = evidence.find((code) => stateLabels[code]) || comparison.status || market.binance_spot?.status || "UNVERIFIED";
-      comparisonStatus.textContent = stateLabels[reason] || String(reason).replace(/_/g, " ");
-      comparisonStatus.dataset.status = reason === "INDICATIVE_COMPARISON" ? "INDICATIVE_COMPARISON" : "UNVERIFIED";
-      if (comparison.warning) comparisonStatus.title = comparison.warning;
-      const gap = document.createElement("td"); gap.className = "ss-number";
-      gap.textContent = Number.isFinite(comparison.gap_percent) && comparison.status === "INDICATIVE_COMPARISON"
+      metric("Base DEX pool", money(market.price_usd), market.price_source || "DexScreener");
+      metric("Coinbase NAV", money(stock.reference_price_usd), stock.reference_price_status || "Issuer reference");
+      metric("Binance Spot", binanceObservation.reference_price != null
+        ? `${number(Number(binanceObservation.reference_price), 6) || binanceObservation.reference_price} ${binanceObservation.original_currency || ""}`.trim()
+        : "Unavailable", binance.pair_symbol || "No explicit pair mapping");
+      const gapLabel = comparison.status === "INDICATIVE_COMPARISON" && Number.isFinite(comparison.gap_percent)
         ? `${comparison.gap_percent > 0 ? "+" : ""}${number(comparison.gap_percent, 4)}%`
-        : "Unavailable";
-      gap.dataset.status = "INDICATIVE_COMPARISON";
-      if (comparison.warning) gap.title = comparison.warning;
-      const absoluteDifference = document.createElement("td"); absoluteDifference.className = "ss-number";
-      absoluteDifference.textContent = Number.isFinite(comparison.absolute_difference_usd) && comparison.status === "INDICATIVE_COMPARISON" ? money(comparison.absolute_difference_usd) : "Unavailable";
-      const change = document.createElement("td"); change.className = "ss-number"; change.textContent = Number.isFinite(market.price_change_24h_pct) ? `${number(market.price_change_24h_pct, 4)}%` : "Unavailable";
-      const liquidityValue = market.liquidity?.reported_total_liquidity_usd;
-      const liquidity = document.createElement("td"); liquidity.className = "ss-number"; liquidity.textContent = money(liquidityValue) || (market.status === "NO_ACTIVE_MARKET" ? "No indexed pool data" : "Unavailable");
-      const action = document.createElement("td");
-      const inspect = document.createElement("button"); inspect.type = "button"; inspect.className = "ss-button ss-button-secondary ss-discovery-inspect"; inspect.textContent = "Inspect";
-      inspect.addEventListener("click", () => { $("token-address").value = stock.contract_address; $("inspection-form").requestSubmit(); });
-      action.appendChild(inspect);
-      row.append(company, address, marketStatus, dex, reference, binance, pair, comparisonStatus, gap, absoluteDifference, change, liquidity, action);
-      body.appendChild(row);
+        : "Not comparable";
+      metric("Binance vs Base gap", gapLabel, comparison.status === "INDICATIVE_COMPARISON"
+        ? comparison.gap_direction || "Indicative snapshot"
+        : (comparison.evidence || binance.evidence || ["Comparison unavailable"])[0].replace(/_/g, " "));
+      metric("24h volume", money(market.volume_24h_usd), "Indexed Base pool data");
+      metric("Reported liquidity", money(market.liquidity?.reported_total_liquidity_usd), market.pair_count != null ? `${market.pair_count} indexed pool(s)` : "Pool count unavailable");
+      const actions = document.createElement("div");
+      actions.className = "ss-stock-card-actions";
+      const inspect = document.createElement("button");
+      inspect.type = "button"; inspect.className = "ss-button ss-button-primary";
+      inspect.textContent = "Investigate contract";
+      inspect.addEventListener("click", () => {
+        $("token-address").value = stock.contract_address;
+        $("inspection-form").requestSubmit();
+        $("contract-investigation").scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+      actions.appendChild(inspect);
+      card.append(head, contract, metrics, actions);
+      body.appendChild(card);
+
+      const row = document.createElement("tr");
+      const values = [
+        `${stock.symbol || "—"} · ${stock.name || "Unknown"}`,
+        money(market.price_usd) || "Unavailable",
+        money(stock.reference_price_usd) || "Unavailable",
+        binanceObservation.reference_price != null ? `${binanceObservation.reference_price} ${binanceObservation.original_currency || ""}`.trim() : "Unavailable",
+        comparison.status === "INDICATIVE_COMPARISON" && Number.isFinite(comparison.gap_percent) ? `${comparison.gap_percent > 0 ? "+" : ""}${number(comparison.gap_percent, 4)}%` : "Unavailable",
+        priceGap.status === "COMPARABLE" && Number.isFinite(Number(priceGap.spread_pct)) ? `${number(Number(priceGap.spread_pct), 4)}%` : "Not returned",
+        comparison.status === "INDICATIVE_COMPARISON" ? "Indicative" : (comparison.status || binance.status || "UNVERIFIED")
+      ];
+      values.forEach((value) => { const cell = document.createElement("td"); cell.textContent = value; row.appendChild(cell); });
+      comparisonBody.appendChild(row);
+      if (comparison.status === "INDICATIVE_COMPARISON") indicativeComparisons += 1;
+      if (priceGap.status === "COMPARABLE") aggregatorComparisons += 1;
     });
     $("discovery-table-wrap").hidden = rows.length === 0;
     $("discovery-empty").hidden = discoveredStocks.length > 0;
     if (discoveredStocks.length > 0 && rows.length === 0) $("discovery-empty").textContent = "No directory entries match this search.";
+    const overall = indicativeComparisons || aggregatorComparisons ? "REFERENCE_DATA_AVAILABLE" : "UNVERIFIED";
+    setStatus($("comparison-overall-status"), overall);
+    $("comparison-summary").textContent = rows.length
+      ? `${indicativeComparisons} indicative Binance/Base comparison(s) and ${aggregatorComparisons} comparable DEX aggregator result(s) in the current directory response. Missing mappings or incompatible prices are withheld, not estimated.`
+      : "No matching stock rows to compare.";
   };
   const loadDiscovery = async () => {
     const button = $("discovery-refresh");
