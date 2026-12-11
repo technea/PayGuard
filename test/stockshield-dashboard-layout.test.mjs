@@ -7,32 +7,35 @@ const script = readFileSync(new URL("../public/assets/js/stockshield.js", import
 const theme = readFileSync(new URL("../public/assets/css/afterbook-stockshield.css", import.meta.url), "utf8");
 const shell = readFileSync(new URL("../public/assets/js/dashboard-shell.js", import.meta.url), "utf8");
 
-test("Market keeps URL Analysis and StockShield route integrations while presenting a Market page", () => {
-  assert.match(html, /<h1 id="page-title">Market<\/h1>/);
+test("Market retains URL Analysis and token analysis routes", () => {
+  assert.match(html, /<h1 id="page-title">Tokenized stock market<\/h1>/);
   assert.match(html, /id="stock-directory"/);
   assert.match(html, /id="contract-investigation"/);
-  assert.match(html, /Reported liquidity/);
-  assert.match(html, /class="ss-section-nav"/);
+  assert.match(html, /Base price/);
+  assert.match(html, /Pool liquidity/);
   assert.match(shell, /<span>Market<\/span>/);
-  assert.doesNotMatch(html, /price-comparison|aggregator-comparison|Binance/i);
+  assert.doesNotMatch(html, /Trade now|eth_sendTransaction/i);
 });
 
-test("Market directory shows available price and liquidity without filtering missing observations", () => {
+test("Market renders an Afterbook-style searchable tape and keeps missing observations visible", () => {
   assert.match(html, /id="discovery-rows"/);
+  assert.match(html, /id="discovery-sort"/);
   assert.match(html, /id="discovery-pager"/);
-  assert.match(script, /className = "ss-stock-card"/);
+  assert.match(script, /className = "market-table-row"/);
   assert.match(script, /market\.price_usd/);
   assert.match(script, /reported_total_liquidity_usd/);
-  assert.match(script, /DISCOVERY_PAGE_SIZE = 20/);
-  assert.match(script, /No provider value reported/);
-  assert.match(script, /No publishable price reported/);
+  assert.match(script, /DISCOVERY_PAGE_SIZE = 25/);
+  assert.match(script, /Data unavailable/);
+  assert.match(script, /Not reported/);
   assert.doesNotMatch(script, /eligibleStocks/);
-  assert.match(theme, /grid-template-areas:"identity metrics actions"/);
-  assert.match(theme, /\.ss-discovery-pager/);
+  assert.match(theme, /font-family:"Poppins"/);
+  assert.match(theme, /\.market-table tbody td/);
+  assert.match(theme, /\.market-mobile-card/);
 });
 
-test("Market shows only real reported observations and does not add trading or comparison features", () => {
-  assert.doesNotMatch(html, /price-comparison|aggregator-comparison|Binance|Trade now/i);
-  assert.doesNotMatch(script, /appendOracle|appendAggregatorComparison|binance_price_comparison|executeTrade|eth_sendTransaction/i);
-  assert.match(html, /Missing prices and liquidity are never estimated/);
+test("Market UI does not add trading or fabricate observations", () => {
+  assert.doesNotMatch(html, /Trade now|Buy stock|Sell stock/i);
+  assert.doesNotMatch(script, /executeTrade|eth_sendTransaction/);
+  assert.match(html, /Missing observations stay visible/);
+  assert.match(script, /No market data is being shown until the backend responds/);
 });
