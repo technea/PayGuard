@@ -171,6 +171,15 @@ export function evaluateTokenSecurityData(rawToken, chainId, contractAddress) {
     riskLevel = "LOW";
   }
 
+  const coreIndicators = ["is_honeypot", "cannot_buy", "is_open_source"];
+  const coreComplete = coreIndicators.every(field =>
+    rawToken[field] === "0" || rawToken[field] === "1" || rawToken[field] === 0 || rawToken[field] === 1
+  );
+  if (!coreComplete && verdict === "PASS") {
+    verdict = "UNVERIFIED";
+    riskLevel = "UNKNOWN";
+  }
+
   return {
     verdict,
     riskLevel,
@@ -627,10 +636,12 @@ export async function checkTokenSecurity({
 
   // 12. In-memory Cache Store
   // Only cache complete evaluations, never incomplete or transient responses.
-  tokenCache.set(cacheKey, {
-    timestamp: now,
-    result: evaluated
-  });
+  if (evaluated.dataStatus === "AVAILABLE") {
+    tokenCache.set(cacheKey, {
+      timestamp: now,
+      result: evaluated
+    });
+  }
 
   return evaluated;
 }
