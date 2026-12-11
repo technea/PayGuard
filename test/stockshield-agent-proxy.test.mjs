@@ -396,7 +396,7 @@ test("proxy supports Base stock discovery and per-contract live market snapshots
     fetchImpl: async url => { discoveryUrl = String(url); return jsonResponse(discoveryPayload); }
   });
   assert.equal(discovery.status, 200);
-  assert.match(discoveryUrl, /\/stockshield\/discovery\?limit=25$/);
+  assert.match(discoveryUrl, /\/stockshield\/discovery\?limit=20$/);
 
   const malformedDiscovery = await proxyStockShieldRequest({
     operation: "discovery",
