@@ -164,7 +164,9 @@ test("GET /stockshield serves the Afterbook-style Market tape", async () => {
   assert.equal(response.status, 200);
   const html = await response.text();
   assert.match(html, /<h1 id="page-title">Tokenized stock market<\/h1>/);
+  assert.match(html, /Issuer reference/);
   assert.match(html, /Base price/);
+  assert.match(html, /Gap/);
   assert.match(html, /Pool liquidity/);
   assert.match(html, /id="discovery-pager"/);
   assert.match(html, /Poppins/);
@@ -175,6 +177,7 @@ test("GET /stockshield serves the Afterbook-style Market tape", async () => {
   const js = await fetch(baseUrl + "/assets/js/stockshield.js");
   assert.equal(js.status, 200);
   const jsText = await js.text();
+  assert.match(jsText, /reference_price_usd/);
   assert.match(jsText, /reported_total_liquidity_usd/);
   assert.match(jsText, /stock\.market\?\.price_usd/);
   assert.match(jsText, /DISCOVERY_PAGE_SIZE = 25/);
