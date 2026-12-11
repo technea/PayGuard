@@ -306,3 +306,13 @@ table th { font-size: 0.75rem; font-weight: 600; }
 .how-checks-grid strong { display:block;color:var(--pg-ink);font-size:14px;margin-bottom:6px; }
 .how-checks-grid p { margin:0;color:#475569;font-size:13px;line-height:1.6; }
 @media(max-width:760px) { .how-checks-grid { grid-template-columns:1fr; } }
+
+
+/* Keep the dashboard intro heading readable in light mode. */
+:root:not([data-theme="dark"]) .workspace-intro h2 {
+  display: table;
+  padding: 6px 10px;
+  border-radius: 8px;
+  color: #ffffff !important;
+  background: #0f172a;
+}
