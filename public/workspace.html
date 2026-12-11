@@ -1493,13 +1493,14 @@
             let apiResult = null;
             if (window.location.protocol.startsWith('http')) {
                 try {
-                    if (activeMod === 'url' || (activeMod === 'auto' && query.startsWith('http'))) {
+                    if (activeMod === 'url') {
                         const res = await fetch('/api/analyze-url', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({ url: query })
                         });
                         if (res.ok) apiResult = await res.json();
+                    }
                 } catch (e) {
                     console.warn('[PayGuard] Live API error, running local deterministic security engine.', e);
                 }
