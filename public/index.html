@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PayGuard | URL and Stock Security</title>
-    <meta name="description" content="Check websites, tokens, wallet addresses and transactions before you connect or send funds.">
+    <meta name="description" content="Analyze website URLs for phishing and malicious-site signals.">
     <link rel="icon" type="image/svg+xml" href="/assets/payguard-mark.svg">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1311,9 +1311,9 @@
             <div class="module-header">
                 <div class="header-label">
                     <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><circle cx="12" cy="11" r="3"/><line x1="12" y1="5" x2="12" y2="8"/><line x1="12" y1="14" x2="12" y2="17"/><line x1="6" y1="11" x2="9" y2="11"/><line x1="15" y1="11" x2="18" y2="11"/></svg>
-                    <span id="activeModuleHeader">Choose what you want to check</span>
+                    <span id="activeModuleHeader">URL Analysis</span>
                 </div>
-                <span class="header-tag" id="activeModeBadge">ACCESS: AUTO-DETECT</span>
+                <span class="header-tag" id="activeModeBadge">URL ANALYSIS</span>
             </div>
 
             <!-- Shifted Multi-Module Navigation Tabs -->
@@ -1322,7 +1322,7 @@
                     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
                     <span>URL Analysis</span>
                 </button>
-            </div>      </div>
+            </div>
 
             <div class="scanner-body">
                 <div class="preset-strip" id="presetContainer">
@@ -1366,20 +1366,20 @@
                 <div class="verdict-cockpit" id="scanResultCard">
                     <div class="verdict-bar">
                         <div>
-                            <div class="verdict-seal crit" id="verdictBadge">
+                            <div class="verdict-seal" id="verdictBadge">
                                 <span id="verdictIcon">
                                     <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></svg>
                                 </span>
-                                <span id="verdictText">High-risk warning</span>
+                                <span id="verdictText">NOT CHECKED</span>
                             </div>
                             <div style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-secondary); margin-top: 8px;">
-                                TARGET: <code id="resultTargetName">0xa0b8...eb48</code> (<span id="resultTargetType" style="color: var(--accent-cyan);">SMART CONTRACT</span>)
+                                TARGET: <code id="resultTargetName">No URL submitted</code> (<span id="resultTargetType" style="color: var(--accent-cyan);">URL ANALYSIS</span>)
                             </div>
                         </div>
                         <div class="risk-gauge-container">
-                            <span>RISK SCORE: <strong id="riskScoreLabel" style="color: var(--accent-red); font-variant-numeric: tabular-nums;">94 / 100</strong></span>
+                            <span>RISK SCORE: <strong id="riskScoreLabel" style="color: var(--text-secondary); font-variant-numeric: tabular-nums;">NOT SCORED</strong></span>
                             <div class="gauge-track">
-                                <div class="gauge-fill" id="scoreBarFill" style="width: 94%; background: var(--accent-red);"></div>
+                                <div class="gauge-fill" id="scoreBarFill" style="width: 0%;"></div>
                             </div>
                         </div>
                     </div>
@@ -1422,9 +1422,9 @@
                                 <span>What to do next</span>
                             </div>
                             <div class="tri-box-body">
-                                <strong style="color: var(--accent-red);" id="advisoryAction">Do not sign or send</strong>
+                                <strong style="color: var(--text-secondary);" id="advisoryAction">WAITING FOR URL ANALYSIS</strong>
                                 <p style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 8px;" id="advisoryExplanation">
-                                    Simulated execution results in irreversible asset loss. PayGuard security policy mandates rejecting signature approval.
+                                    Submit a website URL to receive results from the configured security checks.
                                 </p>
                             </div>
                         </div>
@@ -1439,9 +1439,9 @@
                 <div class="header-label"><span id="howChecksTitle">How PayGuard checks work</span></div>
             </div>
             <div class="how-checks-grid">
-                <article><strong>1. Enter an address or link</strong><p>Paste the website, token contract, wallet address or transaction data you want to review.</p></article>
-                <article><strong>2. Review the available evidence</strong><p>PayGuard checks connected data sources and shows what they report. Missing data is clearly marked.</p></article>
-                <article><strong>3. Decide before you act</strong><p>Read the warnings and verify important details yourself. PayGuard does not connect, sign or send transactions.</p></article>
+                <article><strong>1. Enter a website URL</strong><p>Paste the complete website address, including https://.</p></article>
+                <article><strong>2. Review the evidence</strong><p>PayGuard shows results returned by its configured URL checks. Missing data is clearly marked.</p></article>
+                <article><strong>3. Verify before you trust</strong><p>Review warnings and verify important details independently. PayGuard does not connect, sign or send transactions.</p></article>
             </div>
         </section>
     </div>
@@ -1473,11 +1473,6 @@
 
     // Select Active Module
     function selectModule(modId) {
-        const upcoming = new Set(['calldata', 'payment', 'wallet', 'near']);
-        if (upcoming.has(modId)) {
-            appendLog('INFO', 'This feature is UPCOMING and is not available in the current release.');
-            return;
-        }
         const idx = MODULES.findIndex(m => m.id === modId);
         if (idx !== -1) {
             currentModuleIndex = idx;
@@ -1491,7 +1486,8 @@
         const activeTab = document.getElementById('tab' + mod.id.charAt(0).toUpperCase() + mod.id.slice(1));
         if (activeTab) activeTab.classList.add('active');
 
-        document.getElementById('activeModulePill').textContent = mod.name.toUpperCase();
+        const activePill = document.getElementById('activeModulePill');
+        if (activePill) activePill.textContent = mod.name.toUpperCase();
         document.getElementById('activeModeBadge').textContent = mod.badge;
         document.getElementById('activeModuleHeader').textContent = mod.name;
         document.getElementById('targetInput').placeholder = mod.placeholder;
