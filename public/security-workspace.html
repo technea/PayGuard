@@ -1814,7 +1814,7 @@
                         const res = await fetch('/api/scan-wallet-tokens', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ address: query, network: 'base' })
+                            body: JSON.stringify({ walletAddress: query, network: 'base' })
                         });
                         if (res.ok) apiResult = await res.json();
                     } else if (activeMod === 'near' || query.endsWith('.near')) {
