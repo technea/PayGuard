@@ -387,17 +387,23 @@
     return body;
   };
 
+  const positiveMetric = (value) => {
+    if (value === null || value === undefined || value === "") return null;
+    const numeric = typeof value === "number" ? value : Number(value);
+    return Number.isFinite(numeric) && numeric > 0 ? numeric : null;
+  };
   const renderDiscovery = () => {
     const query = $("discovery-search").value.trim().toLowerCase();
-    const sort = $("discovery-sort").value;
-    const rows = discoveredStocks.filter((stock) => `${stock.name} ${stock.symbol}`.toLowerCase().includes(query));
-    const numericValue = (stock, key) => {
-      const value = key === "price" ? stock.market?.price_usd : stock.market?.liquidity?.reported_total_liquidity_usd;
-      return Number.isFinite(value) ? value : Number.NEGATIVE_INFINITY;
-    };
-    rows.sort((a, b) => sort === "name"
-      ? a.name.localeCompare(b.name) || a.symbol.localeCompare(b.symbol)
-      : numericValue(b, sort) - numericValue(a, sort));
+    const eligibleStocks = discoveredStocks.filter((stock) =>
+      positiveMetric(stock.market?.price_usd) !== null &&
+      positiveMetric(stock.market?.liquidity?.reported_total_liquidity_usd) !== null
+    );
+    const rows = eligibleStocks.filter((stock) => `${stock.name} ${stock.symbol}`.toLowerCase().includes(query));
+    rows.sort((a, b) =>
+      positiveMetric(b.market?.liquidity?.reported_total_liquidity_usd) - positiveMetric(a.market?.liquidity?.reported_total_liquidity_usd) ||
+      a.name.localeCompare(b.name) || a.symbol.localeCompare(b.symbol)
+    );
+    rows.splice(10);
     const body = $("discovery-rows");
     const comparisonBody = $("comparison-rows");
     body.replaceChildren();
@@ -502,13 +508,15 @@
       if (priceGap.status === "COMPARABLE") aggregatorComparisons += 1;
     });
     $("discovery-table-wrap").hidden = rows.length === 0;
-    $("discovery-empty").hidden = discoveredStocks.length > 0;
-    if (discoveredStocks.length > 0 && rows.length === 0) $("discovery-empty").textContent = "No directory entries match this search.";
+    $("discovery-empty").hidden = rows.length > 0;
+    $("discovery-empty").textContent = eligibleStocks.length === 0
+      ? "No Base stock currently has both a positive market price and reported liquidity. Missing values are not estimated."
+      : "No qualifying stocks match this search. Only stocks with both price and liquidity are shown.";
     const overall = indicativeComparisons || aggregatorComparisons ? "REFERENCE_DATA_AVAILABLE" : "UNVERIFIED";
     setStatus($("comparison-overall-status"), overall);
     $("comparison-summary").textContent = rows.length
-      ? `${indicativeComparisons} indicative Binance/Base comparison(s) and ${aggregatorComparisons} comparable DEX aggregator result(s) in the current directory response. Missing mappings or incompatible prices are withheld, not estimated.`
-      : "No matching stock rows to compare.";
+      ? `${rows.length} qualifying stock(s) shown (maximum 10), ranked by reported Base liquidity. ${indicativeComparisons} indicative Binance/Base comparison(s) and ${aggregatorComparisons} comparable DEX aggregator result(s). Missing mappings or incompatible prices are withheld, not estimated.`
+      : "No qualifying stock rows to compare.";
   };
   const loadDiscovery = async () => {
     const button = $("discovery-refresh");
@@ -537,7 +545,6 @@
     }
   };
   $("discovery-search").addEventListener("input", renderDiscovery);
-  $("discovery-sort").addEventListener("change", renderDiscovery);
   $("discovery-refresh").addEventListener("click", loadDiscovery);
   loadDiscovery();
 
