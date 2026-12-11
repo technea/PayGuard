@@ -1413,21 +1413,21 @@
                     <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                     <span>Address check</span>
                 </button>
-                <button type="button" class="module-nav-btn" id="tabCalldata" onclick="selectModule('calldata')">
+                <button type="button" class="module-nav-btn" id="tabCalldata" disabled aria-disabled="true" onclick="selectModule('calldata')">
                     <svg viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-                    <span>Transaction check</span>
+                    <span>Calldata Inspector · UPCOMING</span>
                 </button>
-                <button type="button" class="module-nav-btn" id="tabPayment" onclick="selectModule('payment')">
+                <button type="button" class="module-nav-btn" id="tabPayment" disabled aria-disabled="true" onclick="selectModule('payment')">
                     <svg viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
-                    <span>Payment check</span>
+                    <span>Payment Check · UPCOMING</span>
                 </button>
-                <button type="button" class="module-nav-btn" id="tabWallet" onclick="selectModule('wallet')">
+                <button type="button" class="module-nav-btn" id="tabWallet" disabled aria-disabled="true" onclick="selectModule('wallet')">
                     <svg viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>
-                    <span>Wallet holdings</span>
+                    <span>Wallet Holdings · UPCOMING</span>
                 </button>
-                <button type="button" class="module-nav-btn" id="tabNear" onclick="selectModule('near')">
+                <button type="button" class="module-nav-btn" id="tabNear" disabled aria-disabled="true" onclick="selectModule('near')">
                     <svg viewBox="0 0 24 24"><polygon points="12 2 2 7 2 17 12 22 22 17 22 7 12 2"/></svg>
-                    <span>NEAR check</span>
+                    <span>NEAR · UPCOMING</span>
                 </button>
             </div>
 
@@ -1523,7 +1523,7 @@
                                 <span>What the check found</span>
                             </div>
                             <div class="tri-box-body" id="resultDiagnosis">
-                                Bytecode matches known honeypot transfer-trap topology. Sell transactions are artificially restricted via hidden internal reverts.
+                                Results will appear here after a live security check.
                             </div>
                         </div>
 
@@ -1533,11 +1533,7 @@
                                 <svg viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
                                 <span>Risk signals</span>
                             </div>
-                            <div class="threat-vector-stream" id="vectorList">
-                                <div class="vector-row crit"><span>[CRIT]</span> Non-standard fee on transfer (>90%)</div>
-                                <div class="vector-row crit"><span>[CRIT]</span> Blacklist / owner-drain function present</div>
-                                <div class="vector-row warn"><span>[WARN]</span> Unverified contract source on BaseScan</div>
-                            </div>
+                            <div class="threat-vector-stream" id="vectorList"></div>
                         </div>
 
                         <!-- Directive Column -->
