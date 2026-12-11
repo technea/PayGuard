@@ -215,7 +215,7 @@ export async function proxyStockShieldRequest({ operation, address, body, client
       }
       return { status: 502, body: { error: "StockShield service returned an invalid response. Evidence is unavailable." } };
     }
-    if (operation === "contractSecurity" && ((parsed?.token_address && parsed.token_address.toLowerCase() !== address.toLowerCase()) || (parsed?.chain_id !== undefined && parsed.chain_id !== 8453))) {
+    if (operation === "contractSecurity" && ((typeof parsed?.token_address === "string" && parsed.token_address.toLowerCase() !== address.toLowerCase()) || (parsed?.chain_id !== undefined && parsed.chain_id !== 8453))) {
       return { status: 502, body: { error: "StockShield contract audit response did not match the requested Base contract." } };
     }
     const valid =
