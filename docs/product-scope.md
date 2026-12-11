@@ -53,6 +53,7 @@ PayGuard has two product areas. The general security workspace handles websites,
 - **Contract authenticity semantics:** source-code verification and official issuer/project address matching must be surfaced as separate results, not collapsed into a single "verified" badge.
 - **Wallet portfolio completeness:** the scanner reports scan completion status and ERC-20 holdings, but indexing fallbacks may be partial. Do not label the result a complete wallet inventory when provider coverage is partial. NFT holdings, transaction history, fiat valuation and allowance inventory are outside the current frozen scope unless separately approved.
 - **StockShield price-gap branch:** backend PR #21 is still open at this audit point; do not assume its multi-aggregator changes are merged or deployed. Existing main-branch StockShield routes remain separate.
+- **Web Risk environment naming:** frontend code expects `GOOGLE_WEB_RISK_API_KEY`. The Azure variable name previously reported was `GOOGLE_WEBRISK_API_KEY`; if that is still the deployed name, the frontend will not recognize it. Tracked separately in issue #90; no environment values were read or changed.
 
 ## Acceptance rules
 
