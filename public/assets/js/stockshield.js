@@ -371,8 +371,14 @@
       const market = stock.market || {};
       const formatStatusLabel = (raw) => String(raw || "UNVERIFIED").replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
       const marketStatus = document.createElement("td");
-      marketStatus.textContent = formatStatusLabel(market.status || "UNVERIFIED");
-      marketStatus.title = market.status || "UNVERIFIED";
+      const marketState = market.status || "UNVERIFIED";
+      const marketBadge = document.createElement("span");
+      marketBadge.className = "ss-status";
+      marketBadge.dataset.status = marketState;
+      const statusLabels = { VERIFIED: "Verified evidence", RISK_DETECTED: "Risk detected", UNVERIFIED: "Not verified", NOT_CHECKED: "Not checked", PENDING: "Checking", PARTIAL: "Partial results", UPCOMING: "Not available yet", RPC_UNAVAILABLE: "Base network check unavailable", ERROR: "Check failed" };
+      marketBadge.textContent = statusLabels[marketState] || formatStatusLabel(marketState);
+      marketBadge.title = marketState;
+      marketStatus.appendChild(marketBadge);
       const dex = document.createElement("td"); dex.className = "ss-number"; dex.textContent = money(market.price_usd) || "Unavailable";
       const reference = document.createElement("td"); reference.className = "ss-number"; reference.textContent = money(stock.reference_price_usd) || "Unavailable";
       const binanceObservation = market.binance_spot?.observation || {};
