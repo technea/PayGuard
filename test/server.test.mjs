@@ -151,16 +151,16 @@ test("GET /dashboard serves interactive HTML web application", async () => {
   assert.ok(response.headers.get("content-type")?.includes("text/html"));
   const html = await response.text();
   assert.ok(html.includes("PayGuard"));
-  assert.ok(html.includes("URL Sentinel"));
-  assert.ok(html.includes("Payment Guard"));
+  assert.ok(html.includes("Website check"));
+  assert.ok(html.includes("Payment check"));
 });
 
 test("GET /stockshield serves the redesigned evidence and discovery dashboard", async () => {
   const response = await fetch(baseUrl + "/stockshield");
   assert.equal(response.status, 200);
   const html = await response.text();
-  assert.match(html, /Security evidence, by contract/);
-  assert.match(html, /Reference directory/);
+  assert.match(html, /Check a tokenized stock before you trust it/);
+  assert.match(html, /Available stock references/);
   assert.match(html, /\/assets\/js\/stockshield\.js/);
   assert.match(html, /stockshield\/workstation/);
 

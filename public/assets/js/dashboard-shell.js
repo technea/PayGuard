@@ -5,7 +5,7 @@
   const icon = (name) => name === "moon"
     ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z"/></svg>'
     : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>';
-  const readTheme = () => { try { return localStorage.getItem(storageKey) === "dark" ? "dark" : "light"; } catch { return "light"; } };
+  const readTheme = () => "light";
   const applyTheme = (theme) => {
     root.dataset.theme = theme;
     try { localStorage.setItem(storageKey, theme); } catch {}
@@ -32,7 +32,7 @@
     calldata: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 9-4 3 4 3"/><path d="m16 9 4 3-4 3"/><path d="m13 7-2 10"/></svg>',
     stockshield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="M9 14v-3m3 3V9m3 5v-2"/></svg>'
   };
-  const sidebarMarkup = '<div class="pg-sidebar-brand"><span class="pg-sidebar-brand-mark">P</span><span><strong>PAYGUARD</strong><small>SECURITY WORKSPACE</small></span></div><div class="pg-sidebar-label">SECURITY MODULES</div>';
+  const sidebarMarkup = '<div class="pg-sidebar-brand"><span class="pg-sidebar-brand-mark">P</span><span><strong>PAYGUARD</strong><small>WEB3 SECURITY CHECKS</small></span></div><div class="pg-sidebar-label">CHECK A WEBSITE OR ADDRESS</div>';
   const makeDashboardShell = () => {
     const shell = document.querySelector(".workspace-shell");
     const header = shell?.querySelector(".brand-header");
@@ -50,7 +50,7 @@
     aside.appendChild(links);
     const foot = document.createElement("div");
     foot.className = "pg-sidebar-foot";
-    foot.innerHTML = "<strong>BASE MAINNET · 8453</strong>Read-only security intelligence. No signing or transaction execution.";
+    foot.innerHTML = "<strong>BASE MAINNET · 8453</strong>Checks public information only. PayGuard never signs or sends transactions.";
     aside.appendChild(foot);
     const main = document.createElement("main"); main.className = "pg-main-column"; main.append(intro, matrix);
     const stockView = document.createElement("section");
@@ -87,7 +87,7 @@
     if (!shell || !header || !main || shell.querySelector(".pg-sidebar")) return;
     const aside = document.createElement("aside");
     aside.className = "pg-sidebar";
-    aside.innerHTML = sidebarMarkup + '<nav class="pg-route-nav" aria-label="Security modules"><a class="pg-sidebar-link" href="/dashboard#tabAuto">' + navSvg.overview + '<span>Overview</span></a><a class="pg-sidebar-link" href="/dashboard#tabUrl">' + navSvg.url + '<span>URL Security</span></a><a class="pg-sidebar-link" href="/dashboard#tabToken">' + navSvg.token + '<span>Token Security</span></a><a class="pg-sidebar-link" href="/dashboard#tabAddress">' + navSvg.address + '<span>Address Security</span></a><a class="pg-sidebar-link" href="/dashboard#tabCalldata">' + navSvg.calldata + '<span>Calldata Inspector</span></a><a class="pg-sidebar-link active" href="/stockshield" aria-current="page">' + navSvg.stockshield + '<span>StockShield</span></a></nav><div class="pg-sidebar-foot"><strong>BASE MAINNET · 8453</strong>Read-only security intelligence. No signing or transaction execution.</div>';
+    aside.innerHTML = sidebarMarkup + '<nav class="pg-route-nav" aria-label="Security modules"><a class="pg-sidebar-link" href="/dashboard#tabAuto">' + navSvg.overview + '<span>All checks</span></a><a class="pg-sidebar-link" href="/dashboard#tabUrl">' + navSvg.url + '<span>Website check</span></a><a class="pg-sidebar-link" href="/dashboard#tabToken">' + navSvg.token + '<span>Token check</span></a><a class="pg-sidebar-link" href="/dashboard#tabAddress">' + navSvg.address + '<span>Wallet address</span></a><a class="pg-sidebar-link" href="/dashboard#tabCalldata">' + navSvg.calldata + '<span>Transaction check</span></a><a class="pg-sidebar-link active" href="/stockshield" aria-current="page">' + navSvg.stockshield + '<span>StockShield</span></a></nav><div class="pg-sidebar-foot"><strong>BASE MAINNET · 8453</strong>Read-only security intelligence. No signing or transaction execution.</div>';
     shell.insertBefore(aside, header);
     addThemeButton(header.querySelector(".ss-topnav"));
   };
