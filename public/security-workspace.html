@@ -1901,15 +1901,18 @@
 
 // URL and contract targets never use local keyword/address heuristics.
         if (isUrlTarget || isContractTarget) {
-            const raw = String(apiResult?.verdict || apiResult?.dimensions?.securityVerdict || apiResult?.status || 'UNVERIFIED').toUpperCase();
+            const findingCodes = (apiResult?.normalizedFindings || []).map(f => f?.evidence?.code || f?.code).filter(Boolean);
+            const isEoa = findingCodes.includes('ADDRESS_HAS_NO_CONTRACT_BYTECODE');
+            const rpcUnavailable = findingCodes.includes('BASE_ETH_GET_CODE_UNAVAILABLE');
+            const raw = rpcUnavailable ? 'RPC_UNAVAILABLE' : (isEoa ? 'NOT_CHECKED' : String(apiResult?.verdict || apiResult?.status || apiResult?.overallStatus || apiResult?.dimensions?.securityVerdict || 'UNVERIFIED').toUpperCase());
             const risk = ['KNOWN_MALICIOUS','SUSPICIOUS','BLOCK','CRITICAL','MALICIOUS','RISK_DETECTED'].includes(raw);
             const caution = ['CAUTION','REVIEW','WARNING'].includes(raw);
-            const noSignal = ['NO_KNOWN_THREAT','EXPECTED_DOMAIN_MATCH','PASS','NO_RISK_SIGNAL_DETECTED'].includes(raw);
+            const noSignal = ['NO_KNOWN_THREAT','EXPECTED_DOMAIN_MATCH','PASS','VERIFIED','NO_RISK_SIGNAL_DETECTED'].includes(raw);
             const verdict = risk ? 'RISK_DETECTED' : (caution ? 'WARNING' : (noSignal ? 'NO_RISK_SIGNAL' : (['ERROR','RPC_UNAVAILABLE'].includes(raw) ? raw : (['PARTIAL','UPCOMING','PENDING','NOT_CHECKED'].includes(raw) ? raw : 'UNVERIFIED'))));
             return { target: query, type: isUrlTarget ? 'Website Security' : 'Contract Security', verdict, score: risk ? 85 : (caution ? 45 : 0),
-                summary: apiResult?.summary || (noSignal ? 'No risk signal was detected. This is not a safety guarantee.' : 'The backend did not return enough evidence to verify this target.'),
+                summary: isEoa ? 'This Base address has no contract bytecode (EOA). Token security checks were not run.' : (rpcUnavailable ? 'Base RPC could not confirm contract bytecode. Token security checks were not run.' : (apiResult?.summary || (noSignal ? 'No risk signal was detected. This is not a safety guarantee.' : 'The backend did not return enough evidence to verify this target.'))),
                 ml: apiResult?.ml && typeof apiResult.ml === 'object' ? apiResult.ml : null,
-                vectors: (apiResult?.checks || apiResult?.signals || apiResult?.findings || []).map(s => ({tag:risk?'CRIT':'WARN',text:typeof s==='string'?s:(s.detail||s.name||JSON.stringify(s))})),
+                vectors: (apiResult?.normalizedFindings || apiResult?.checks || apiResult?.signals || apiResult?.findings || []).map(s => ({tag:risk?'CRIT':'WARN',text:typeof s==='string'?s:(s.description||s.detail||s.name||JSON.stringify(s))})),
                 action: risk ? 'STOP AND REVIEW THE DETECTED RISK' : (caution ? 'REVIEW THE FINDINGS BEFORE PROCEEDING' : 'VERIFY THROUGH INDEPENDENT TRUSTED SOURCES'),
                 explanation: noSignal ? 'No configured risk signal was found. This does not prove the website or contract is safe.' : (apiResult?.recommendation || 'Only backend security evidence is used for this result.') };
         }
