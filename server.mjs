@@ -542,6 +542,7 @@ const routes = new Map([
     return { ...baseResult, ml };
   }],
   ["/api/check-payment", async input => {
+    return { status: "UPCOMING", feature: "Payment Check", message: "Payment Check is on the roadmap and is not active in this release." };
     const result = evaluatePaymentIntent(input);
     recordVerdict("check_payment", result.status);
     return result;
@@ -552,6 +553,7 @@ const routes = new Map([
     return result;
   }],
   ["/api/inspect-calldata", async input => {
+    return { status: "UPCOMING", feature: "Calldata Inspector", message: "Calldata Inspector is on the roadmap and is not active in this release." };
     const result = await payGuardInspectCalldata(input);
     recordVerdict("inspect_calldata", result.verdict);
     return result;
@@ -567,11 +569,13 @@ const routes = new Map([
     return result;
   }],
   ["/api/scan-wallet-tokens", async input => {
+    return { status: "UPCOMING", feature: "Wallet Holdings", message: "Wallet Holdings is on the roadmap and is not active in this release." };
     const result = await payGuardScanWalletTokens(input);
     recordVerdict("scan_wallet_tokens", result.status === "SUCCESS" ? "PASS" : "UNVERIFIED");
     return result;
   }],
   ["/api/near-security", async input => {
+    return { status: "UPCOMING", feature: "NEAR Security", message: "NEAR Security is on the roadmap and is not active in this release." };
     const result = await payGuardAnalyzeNearSecurity(input);
     recordVerdict("near_security", result.verdict);
     return result;
