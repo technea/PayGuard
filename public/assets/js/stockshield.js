@@ -507,30 +507,6 @@
     }
   });
 
-  $("rpc-check").addEventListener("click", async (event) => {
-    const button = event.currentTarget;
-    const status = $("rpc-status");
-    button.disabled = true;
-    setStatus(status, "PENDING");
-    $("rpc-detail").textContent = "Checking the configured Base RPC connection.";
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 9_000);
-    try {
-      const result = await requestJson("/api/stockshield/rpc-health", controller.signal);
-      setStatus(status, result.status || "UNVERIFIED");
-      const details = [result.rpc_available ? "RPC reachable" : "RPC unavailable"];
-      if (Number.isInteger(result.chain_id)) details.push(`chain ${result.chain_id}`);
-      if (Number.isInteger(result.latest_block)) details.push(`block ${result.latest_block.toLocaleString()}`);
-      $("rpc-detail").textContent = details.join(" · ");
-    } catch (error) {
-      setStatus(status, "ERROR");
-      $("rpc-detail").textContent = error?.name === "AbortError" ? "RPC health check timed out." : error instanceof Error ? error.message : "RPC health is unavailable.";
-    } finally {
-      clearTimeout(timeout);
-      button.disabled = false;
-    }
-  });
-
   $("copy-address").addEventListener("click", async () => {
     const value = $("result-address").textContent;
     if (!value || !ADDRESS_RE.test(value)) return;
