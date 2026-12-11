@@ -55,7 +55,8 @@ test('bounded worker pool never exceeds configured concurrency', async () => {
 
   assert.equal(maximum, 2);
   assert.equal(result.report.overallStatus, 'VERIFIED');
-  assert.equal(result.report.evidence.length, 4);
+  assert.equal(result.report.evidence.length, 5, 'Base contract preflight adds one explicit evidence record');
+  assert.ok(result.report.evidence.some(item => item.source === 'payguard_verify_contract'));
 });
 
 test('tool timeout becomes ERROR and cannot be reported as VERIFIED', async () => {

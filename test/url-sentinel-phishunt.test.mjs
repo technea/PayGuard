@@ -49,17 +49,20 @@ test("URL Sentinel surfaces Phishunt feed matches as advisory evidence", async (
     assert.equal(result.ml.status, "AVAILABLE");
     assert.equal(result.ml.prediction, 1);
     assert.equal(result.ml.threatIntel.status, "MATCH");
-    assert.equal(result.threatIntel.provider, "Phishunt");
-    assert.equal(result.threatIntel.riskLevel, "LOW");
-    assert.equal(result.verdict, "CAUTION");
-    assert.equal(result.riskLevel, "LOW");
+    assert.equal(result.ml.threatIntel.riskLevel, "LOW");
+    assert.equal(result.threatIntel, undefined, "ML threat intelligence must remain inside the diagnostic field");
+    assert.equal(result.checks.some(check => check.id === "phishunt_feed_match"), false,
+      "ML feed matches must not be merged into primary URL evidence");
 
-    const finding = result.checks.find(check => check.id === "phishunt_feed_match");
-    assert.ok(finding);
-    assert.equal(finding.severity, "low");
-    assert.equal(finding.status, "match");
-    assert.match(finding.detail, /malicious_openphish/);
-    assert.match(finding.detail, /not independent confirmation/);
+    // Compare with the same URL when the optional ML service is disabled.
+    delete process.env.PAYGUARD_ML_API_URL;
+    delete process.env.PAYGUARD_ML_API_TOKEN;
+    const baseline = await routes.get("/api/analyze-url")({
+      url: "https://undian-whatsapp58.blogspot.com"
+    });
+    assert.equal(result.verdict, baseline.verdict, "ML phishing output must not change the primary verdict");
+    assert.equal(result.riskLevel, baseline.riskLevel, "ML risk output must not change the primary risk level");
+    assert.deepEqual(result.checks, baseline.checks, "ML findings must not be merged into primary checks");
   } finally {
     globalThis.fetch = oldFetch;
     if (oldUrl === undefined) delete process.env.PAYGUARD_ML_API_URL;

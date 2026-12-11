@@ -438,7 +438,7 @@
       const [inspection, contract] = await Promise.all([
         requestJson(`/api/stockshield/inspect?address=${encodeURIComponent(address)}`, controller.signal),
         requestJson(`/api/stockshield/contract-security?address=${encodeURIComponent(address)}`, controller.signal)
-          .catch((error) => ({ status: "ERROR", token_address: address, chain_id: 8453, evidence: [], error_message: error instanceof Error ? error.message : "Contract audit evidence unavailable." }))
+          .catch((error) => ({ status: "UNVERIFIED", token_address: address, chain_id: 8453, evidence: ["OPTIONAL_CONTRACT_AUDIT_UNAVAILABLE"], reason_code: "OPTIONAL_CONTRACT_AUDIT_UNAVAILABLE", error_message: error instanceof Error ? error.message : "Optional contract audit evidence is unavailable; the main inspection remains valid." }))
       ]);
       renderAssessment(inspection, contract, address);
       results.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });

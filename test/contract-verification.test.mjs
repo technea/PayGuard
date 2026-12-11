@@ -10,6 +10,19 @@ import { checkContractVerification } from "../src/contract-verification.mjs";
 const VALID_ADDRESS = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"; // Base USDC
 const CHAIN_ID = "8453";
 
+// Every contract-source scenario first answers the Base eth_getCode preflight.
+function withBaseContractCode(sourceFetch, bytecode = "0x6000") {
+  return async (url, options = {}) => {
+    if (options.method === "POST") {
+      const rpc = JSON.parse(options.body);
+      assert.equal(rpc.method, "eth_getCode");
+      assert.equal(rpc.params[1], "latest");
+      return { ok: true, status: 200, json: async () => ({ jsonrpc: "2.0", id: rpc.id, result: bytecode }) };
+    }
+    return sourceFetch(url, options);
+  };
+}
+
 // ── Sourcify v2 success (exact match) ──────────────────────────────────────
 test("1. Sourcify exact_match returns VERIFIED", async () => {
   const fetchImpl = async () => ({
@@ -26,7 +39,7 @@ test("1. Sourcify exact_match returns VERIFIED", async () => {
   const result = await checkContractVerification({
     contractAddress: VALID_ADDRESS,
     chainId: CHAIN_ID,
-    fetchImpl
+    fetchImpl: withBaseContractCode(fetchImpl)
   });
   assert.equal(result.verified, true);
   assert.equal(result.verificationStatus, "VERIFIED");
@@ -49,7 +62,7 @@ test("2. Sourcify partial_match returns VERIFIED", async () => {
   const result = await checkContractVerification({
     contractAddress: VALID_ADDRESS,
     chainId: CHAIN_ID,
-    fetchImpl
+    fetchImpl: withBaseContractCode(fetchImpl)
   });
   assert.equal(result.verified, true);
   assert.equal(result.verificationStatus, "VERIFIED");
@@ -65,7 +78,7 @@ test("3. Sourcify 404 returns UNVERIFIED with CONTRACT_SOURCE_UNVERIFIED", async
   const result = await checkContractVerification({
     contractAddress: VALID_ADDRESS,
     chainId: CHAIN_ID,
-    fetchImpl
+    fetchImpl: withBaseContractCode(fetchImpl)
   });
   assert.equal(result.verified, false);
   assert.equal(result.verificationStatus, "UNVERIFIED");
@@ -87,7 +100,7 @@ test("4. Sourcify 429 rate-limit returns UNVERIFIED with RATE_LIMITED", async ()
   const result = await checkContractVerification({
     contractAddress: VALID_ADDRESS,
     chainId: CHAIN_ID,
-    fetchImpl
+    fetchImpl: withBaseContractCode(fetchImpl)
   });
   assert.equal(result.verified, false);
   assert.equal(result.verificationStatus, "UNVERIFIED");
@@ -104,7 +117,7 @@ test("5. Request timeout returns UNVERIFIED with REQUEST_TIMEOUT", async () => {
   const result = await checkContractVerification({
     contractAddress: VALID_ADDRESS,
     chainId: CHAIN_ID,
-    fetchImpl,
+    fetchImpl: withBaseContractCode(fetchImpl),
     timeoutMs: 1
   });
   assert.equal(result.verified, false);
@@ -118,7 +131,7 @@ test("6. Invalid contract address returns ERROR", async () => {
   const result = await checkContractVerification({
     contractAddress: "not-an-address",
     chainId: CHAIN_ID,
-    fetchImpl
+    fetchImpl: withBaseContractCode(fetchImpl)
   });
   assert.equal(result.verified, false);
   assert.equal(result.status, "ERROR");
@@ -132,7 +145,7 @@ test("7. Unsupported chain ID returns NOT_CHECKED", async () => {
   const result = await checkContractVerification({
     contractAddress: VALID_ADDRESS,
     chainId: "1", // Ethereum mainnet — not supported by this integration
-    fetchImpl
+    fetchImpl: withBaseContractCode(fetchImpl)
   });
   assert.equal(result.verified, false);
   assert.ok(result.reasonCodes.includes("UNSUPPORTED_CHAIN"));
@@ -148,7 +161,7 @@ test("8. Oversized Sourcify response returns UNVERIFIED", async () => {
   const result = await checkContractVerification({
     contractAddress: VALID_ADDRESS,
     chainId: CHAIN_ID,
-    fetchImpl
+    fetchImpl: withBaseContractCode(fetchImpl)
   });
   assert.equal(result.verified, false);
   assert.equal(result.verificationStatus, "UNVERIFIED");
@@ -177,7 +190,7 @@ test("9. Etherscan fallback returns VERIFIED when Sourcify 404 and key present",
   const result = await checkContractVerification({
     contractAddress: VALID_ADDRESS,
     chainId: CHAIN_ID,
-    fetchImpl,
+    fetchImpl: withBaseContractCode(fetchImpl),
     etherscanApiKey: "FAKE_KEY_FOR_TESTING"
   });
   assert.equal(result.verified, true);
@@ -195,7 +208,7 @@ test("10. Sourcify 404 and no Etherscan key returns UNVERIFIED", async () => {
   const result = await checkContractVerification({
     contractAddress: VALID_ADDRESS,
     chainId: CHAIN_ID,
-    fetchImpl
+    fetchImpl: withBaseContractCode(fetchImpl)
     // No etherscanApiKey
   });
   assert.equal(result.verified, false);
@@ -214,7 +227,7 @@ test("11. verified===false never yields status===MALICIOUS or verdict===BLOCK fr
     const result = await checkContractVerification({
       contractAddress: VALID_ADDRESS,
       chainId: CHAIN_ID,
-      fetchImpl
+      fetchImpl: withBaseContractCode(fetchImpl)
     });
     assert.equal(result.verified, false, `verified must be false for status ${scenario.status}`);
     assert.notEqual(result.status, "MALICIOUS", `status must not be MALICIOUS for HTTP ${scenario.status}`);
@@ -234,8 +247,39 @@ test("12. Malformed JSON from Sourcify returns UNVERIFIED", async () => {
   const result = await checkContractVerification({
     contractAddress: VALID_ADDRESS,
     chainId: CHAIN_ID,
-    fetchImpl
+    fetchImpl: withBaseContractCode(fetchImpl)
   });
   assert.equal(result.verified, false);
   assert.equal(result.verificationStatus, "UNVERIFIED");
+});
+
+
+test("Base eth_getCode classifies an EOA and never calls Sourcify", async () => {
+  let sourceCalls = 0;
+  const result = await checkContractVerification({
+    contractAddress: VALID_ADDRESS, chainId: CHAIN_ID,
+    fetchImpl: async (_url, options = {}) => {
+      if (options.method === "POST") return { ok: true, status: 200, json: async () => ({ jsonrpc: "2.0", id: 1, result: "0x" }) };
+      sourceCalls += 1;
+      throw new Error("Sourcify must not be called for an EOA");
+    }
+  });
+  assert.equal(result.addressType, "EOA");
+  assert.ok(result.reasonCodes.includes("ADDRESS_HAS_NO_CONTRACT_BYTECODE"));
+  assert.equal(sourceCalls, 0);
+});
+
+test("Base eth_getCode RPC failure is UNVERIFIED and never falls through to Sourcify", async () => {
+  let sourceCalls = 0;
+  const result = await checkContractVerification({
+    contractAddress: VALID_ADDRESS, chainId: CHAIN_ID,
+    fetchImpl: async (_url, options = {}) => {
+      if (options.method === "POST") throw new Error("RPC offline");
+      sourceCalls += 1;
+      throw new Error("Sourcify must not be called when contract existence is unknown");
+    }
+  });
+  assert.equal(result.addressType, "RPC_UNAVAILABLE");
+  assert.ok(result.reasonCodes.includes("BASE_ETH_GET_CODE_UNAVAILABLE"));
+  assert.equal(sourceCalls, 0);
 });

@@ -258,3 +258,60 @@ test("12. runSecurityAssessment correlates 0x quote mismatch, token risk, and ti
   assert.ok(result.derivedChecks.some(c => c.source === "payguard_agent_zeroex_swap_correlation" && c.status === "RISK_DETECTED"));
 });
 
+
+
+test("Base EOA preflight prevents GoPlus token security invocation", async () => {
+  const calls = [];
+  const result = await runSecurityAssessment(
+    { contractAddress: CONTRACT, chainId: 8453 },
+    {
+      invokeTool: async (name) => {
+        calls.push(name);
+        if (name === "payguard_verify_contract") {
+          return { status: "UNVERIFIED", addressType: "EOA", reasonCodes: ["ADDRESS_HAS_NO_CONTRACT_BYTECODE"] };
+        }
+        throw new Error("GoPlus must not run for an EOA");
+      },
+      totalTimeoutMs: 5_000
+    }
+  );
+  assert.equal(calls.includes("payguard_check_token_security"), false);
+  assert.ok(result.report.evidence.some(item => item.source === "payguard_check_token_security" && item.status === "NOT_CHECKED"));
+  assert.ok(result.report.evidence.some(item => item.source === "payguard_verify_contract"));
+});
+
+test("Base eth_getCode RPC unavailable prevents GoPlus token security invocation", async () => {
+  const calls = [];
+  const result = await runSecurityAssessment(
+    { contractAddress: CONTRACT, chainId: 8453 },
+    {
+      invokeTool: async (name) => {
+        calls.push(name);
+        if (name === "payguard_verify_contract") {
+          return { status: "UNVERIFIED", addressType: "RPC_UNAVAILABLE", reasonCodes: ["BASE_ETH_GET_CODE_UNAVAILABLE"] };
+        }
+        throw new Error("GoPlus must not run when contract existence is unknown");
+      },
+      totalTimeoutMs: 5_000
+    }
+  );
+  assert.equal(calls.includes("payguard_check_token_security"), false);
+  assert.ok(result.report.evidence.some(item => item.source === "payguard_check_token_security" && item.status === "NOT_CHECKED"));
+});
+
+test("Confirmed Base contract bytecode allows GoPlus token security invocation", async () => {
+  const calls = [];
+  await runSecurityAssessment(
+    { contractAddress: CONTRACT, chainId: 8453 },
+    {
+      invokeTool: async (name) => {
+        calls.push(name);
+        if (name === "payguard_verify_contract") return { status: "UNVERIFIED", addressType: "CONTRACT", reasonCodes: ["CONTRACT_SOURCE_UNVERIFIED"] };
+        if (name === "payguard_check_token_security") return { verdict: "UNVERIFIED", dataStatus: "UNAVAILABLE", reasonCodes: ["PROVIDER_UNAVAILABLE"] };
+        return { verdict: "PASS" };
+      },
+      totalTimeoutMs: 5_000
+    }
+  );
+  assert.ok(calls.includes("payguard_check_token_security"));
+});
