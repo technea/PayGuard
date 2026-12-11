@@ -360,6 +360,9 @@ test("security workspace fails closed and keeps experimental ML diagnostic-only"
   assert.ok(html.includes("DECISION MARGIN (NOT A PROBABILITY)"));
   assert.ok(!html.includes("mlProbability") && !html.includes("VERIFIED PREDICTION"));
   assert.ok(!html.includes("isKnownPhish") && !html.includes("Honeypot transfer trap signature detected"));
+  assert.ok(html.includes("apiResult?.overallStatus"));
+  assert.ok(html.includes("ADDRESS_HAS_NO_CONTRACT_BYTECODE"));
+  assert.ok(html.includes("BASE_ETH_GET_CODE_UNAVAILABLE"));
 });
 
 test("StockShield displays explicit Binance comparison states and neutral gap", async () => {
