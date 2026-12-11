@@ -5,7 +5,10 @@
   const $ = (id) => document.getElementById(id);
   let discoveredStocks = [];
   const number = (value, digits = 4) => Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: digits }) : null;
-  const money = (value) => Number.isFinite(value) ? `$${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 6 })}` : null;
+  const money = (value) => {
+    const numeric = typeof value === "number" ? value : (typeof value === "string" && value.trim() !== "" ? Number(value) : NaN);
+    return Number.isFinite(numeric) ? `${numeric.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 6 })}` : null;
+  };
   const asText = (value) => {
     if (value === null || value === undefined || value === "") return null;
     if (typeof value === "boolean") return value ? "Yes" : "No";
