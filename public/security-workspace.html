@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PayGuard // Web3 Security Workspace</title>
-    <meta name="description" content="PayGuard Security Workspace — Production-grade Web3 Threat Detection, URL Sentinel, Payment Guard, Token Security, Calldata Inspector, and Live Autonomous Telemetry.">
+    <title>PayGuard | Web3 Security Dashboard</title>
+    <meta name="description" content="PayGuard helps verify websites and token contracts, scan wallet holdings, and inspect transactions for Web3 security risks.">
     <link rel="icon" type="image/svg+xml" href="/assets/payguard-mark.svg">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1197,7 +1197,7 @@
                         KERNEL // v2.4.0-PROD
                     </span>
                 </div>
-                <div class="brand-subtitle">Autonomous Web3 Security Workspace & Defense Matrix</div>
+                <div class="brand-subtitle">Check websites, tokens, wallets and transactions before you trust or interact.</div>
             </div>
         </div>
 
@@ -1306,7 +1306,7 @@
             <div class="module-header">
                 <div class="header-label">
                     <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><circle cx="12" cy="11" r="3"/><line x1="12" y1="5" x2="12" y2="8"/><line x1="12" y1="14" x2="12" y2="17"/><line x1="6" y1="11" x2="9" y2="11"/><line x1="15" y1="11" x2="18" y2="11"/></svg>
-                    <span id="activeModuleHeader">Threat Scanner & Unified Security Engine</span>
+                    <span id="activeModuleHeader">Web3 Security Checks</span>
                 </div>
                 <span class="header-tag" id="activeModeBadge">MODE: AUTO-DETECT</span>
             </div>
@@ -1315,11 +1315,11 @@
             <div class="module-nav-bar" role="tablist">
                 <button type="button" class="module-nav-btn active" id="tabAuto" onclick="selectModule('auto')">
                     <svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                    <span>Auto-Detector</span>
+                    <span>Auto Detect</span>
                 </button>
                 <button type="button" class="module-nav-btn" id="tabUrl" onclick="selectModule('url')">
                     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-                    <span>URL Sentinel</span>
+                    <span>Website Security</span>
                 </button>
                 <button type="button" class="module-nav-btn" id="tabToken" onclick="selectModule('token')">
                     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10"/><path d="M15 9.5H9.5a2 2 0 0 0 0 4h5a2 2 0 0 1 0 4H9"/></svg>
@@ -1331,15 +1331,15 @@
                 </button>
                 <button type="button" class="module-nav-btn" id="tabCalldata" onclick="selectModule('calldata')">
                     <svg viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-                    <span>Calldata Inspector</span>
+                    <span>Transaction Security</span>
                 </button>
                 <button type="button" class="module-nav-btn" id="tabPayment" onclick="selectModule('payment')">
                     <svg viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
-                    <span>Payment Guard</span>
+                    <span>Payment Security</span>
                 </button>
                 <button type="button" class="module-nav-btn" id="tabWallet" onclick="selectModule('wallet')">
                     <svg viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>
-                    <span>Wallet Token Scanner</span>
+                    <span>Wallet Security</span>
                 </button>
                 <button type="button" class="module-nav-btn" id="tabNear" onclick="selectModule('near')">
                     <svg viewBox="0 0 24 24"><polygon points="12 2 2 7 2 17 12 22 22 17 22 7 12 2"/></svg>
@@ -1348,27 +1348,28 @@
             </div>
 
             <div class="scanner-body">
+                <p id="moduleDescription" class="metric-caption" style="font-size:0.9rem;max-width:900px;" aria-live="polite">Choose a security check or use Auto Detect. PayGuard checks available evidence and reports risks or when a result cannot be verified.</p>
                 <div class="preset-strip" id="presetContainer">
-                    <span class="preset-title">Test Vectors:</span>
+                    <span class="preset-title">Try a sample check:</span>
                     <button type="button" class="preset-pill hazard" onclick="loadSample('honeypot')">
                         <svg viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                         <span>Honeypot Contract</span>
                     </button>
                     <button type="button" class="preset-pill hazard" onclick="loadSample('phish')">
                         <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-                        <span>Drainer Phishing URL</span>
+                        <span>Suspicious Website</span>
                     </button>
                     <button type="button" class="preset-pill hazard" onclick="loadSample('calldata')">
                         <svg viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-                        <span>Unlimited Permit / Drain Calldata</span>
+                        <span>Risky Transaction Data</span>
                     </button>
                     <button type="button" class="preset-pill" onclick="loadSample('safe-token')">
                         <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-                        <span>Safe Token (WETH)</span>
+                        <span>Example Token (WETH)</span>
                     </button>
                     <button type="button" class="preset-pill" onclick="loadSample('safe-url')">
                         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-                        <span>Verified Domain (Base.org)</span>
+                        <span>Example Website (Base.org)</span>
                     </button>
                 </div>
 
@@ -1388,7 +1389,7 @@
                     </div>
                     <button type="button" class="audit-trigger-btn" id="scanButton" onclick="executeScan()">
                         <svg viewBox="0 0 24 24" id="scanBtnSvg"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                        <span id="scanBtnText">SCAN TARGET</span>
+                        <span id="scanBtnText">CHECK SECURITY</span>
                     </button>
                 </div>
 
@@ -1527,14 +1528,14 @@
 <script>
     // Shifted Modules Registry
     const MODULES = [
-        { id: 'auto', name: 'Auto-Detector', placeholder: 'Enter URL, contract address (0x...), or calldata...', badge: 'MODE: AUTO-DETECT' },
-        { id: 'url', name: 'URL Sentinel', placeholder: 'Enter URL (e.g. https://aerodrome.finance or suspicious link)...', badge: 'MODE: URL SENTINEL' },
-        { id: 'token', name: 'Token Security', placeholder: 'Enter ERC-20 token address (0x... on Base)...', badge: 'MODE: TOKEN SECURITY' },
-        { id: 'address', name: 'Address Security', placeholder: 'Enter counterparty / EOA / smart contract address...', badge: 'MODE: ADDRESS SECURITY' },
-        { id: 'calldata', name: 'Calldata Inspector', placeholder: 'Enter raw hex calldata (0x095ea7b3...)...', badge: 'MODE: CALLDATA INSPECTOR' },
-        { id: 'payment', name: 'Payment Guard', placeholder: 'Enter payment target URL or invoice origin...', badge: 'MODE: PAYMENT GUARD' },
-        { id: 'wallet', name: 'Wallet Token Scanner', placeholder: 'Enter Base wallet address to scan all discovered token balances...', badge: 'MODE: WALLET PORTFOLIO' },
-        { id: 'near', name: 'NEAR Security', placeholder: 'Enter NEAR account ID (e.g. alice.near or 64-hex implicit)...', badge: 'MODE: NEAR PROTOCOL' }
+        { id: 'auto', name: 'Auto Detect', placeholder: 'Paste a website URL, token or wallet address, or transaction data...', badge: 'MODE: AUTO DETECT' },
+        { id: 'url', name: 'Website Security', placeholder: 'Paste the full website URL (https://example.com) to check for phishing and impersonation...', badge: 'MODE: WEBSITE SECURITY' },
+        { id: 'token', name: 'Token Security', placeholder: 'Paste the token contract address (0x...) on Base to check authenticity and honeypot risks...', badge: 'MODE: TOKEN SECURITY' },
+        { id: 'address', name: 'Address Security', placeholder: 'Paste a public wallet or contract address (0x...) to inspect its security signals...', badge: 'MODE: ADDRESS SECURITY' },
+        { id: 'calldata', name: 'Transaction Security', placeholder: 'Paste transaction calldata (0x...) to inspect what the contract call may do...', badge: 'MODE: TRANSACTION SECURITY' },
+        { id: 'payment', name: 'Payment Security', placeholder: 'Paste the payment website or invoice URL to check its destination...', badge: 'MODE: PAYMENT SECURITY' },
+        { id: 'wallet', name: 'Wallet Security', placeholder: 'Paste a public Base wallet address (0x...) to scan its discovered token holdings...', badge: 'MODE: WALLET SECURITY' },
+        { id: 'near', name: 'NEAR Security', placeholder: 'Enter a NEAR account ID (for NEAR network checks)...', badge: 'MODE: NEAR SECURITY' }
     ];
 
     let currentModuleIndex = 0;
@@ -1613,8 +1614,19 @@
 
         document.getElementById('activeModulePill').textContent = mod.name.toUpperCase();
         document.getElementById('activeModeBadge').textContent = mod.badge;
-        document.getElementById('activeModuleHeader').textContent = mod.name + ' // Security Engine';
+        document.getElementById('activeModuleHeader').textContent = mod.name;
         document.getElementById('targetInput').placeholder = mod.placeholder;
+        const descriptions = {
+            auto: 'Check a website, token contract, wallet address or transaction data. PayGuard selects the matching security check.',
+            url: 'Check whether a website matches a trusted domain and look for phishing, impersonation and reputation risks.',
+            token: 'Check a token contract address for identity mismatches, honeypot behavior, buy or sell restrictions and suspicious permissions.',
+            address: 'Inspect a public wallet or contract address for available security signals. An address match alone does not prove ownership.',
+            calldata: 'Review transaction data for suspicious methods, approvals and potentially dangerous contract interactions before signing.',
+            payment: 'Check the payment destination and invoice website for available warning signs before sending funds.',
+            wallet: 'Scan discovered public wallet holdings and flag tokens with available honeypot or contract-risk evidence. Results may be partial.',
+            near: 'Check a NEAR account using the available NEAR security signals.'
+        };
+        document.getElementById('moduleDescription').textContent = descriptions[mod.id] || descriptions.auto;
 
         // Toggle sub-inputs for payment guard
         const subRow = document.getElementById('subInputRow');
@@ -1754,7 +1766,7 @@
 
         // Loading State
         scanBtn.disabled = true;
-        scanBtnText.textContent = 'AUDITING...';
+        scanBtnText.textContent = 'CHECKING...';
 
         // Increment Scans Counter
         totalScans++;
@@ -1856,7 +1868,7 @@
             appendLog('WARN', `Scan Warning: Incomplete telemetry for target. Failed-closed for security.`);
         } finally {
             scanBtn.disabled = false;
-            scanBtnText.textContent = 'SCAN TARGET';
+            scanBtnText.textContent = 'CHECK SECURITY';
         }
     }
 
