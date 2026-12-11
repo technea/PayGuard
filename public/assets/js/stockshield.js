@@ -374,16 +374,16 @@
   const loadDiscovery = async () => {
     const button = $("discovery-refresh");
     button.disabled = true;
-    $("discovery-status").textContent = "Loading provider-reported Base stock liquidity.";
+    $("discovery-status").textContent = "Loading live Base market observations.";
     setStatus($("coverage-status"), "PENDING");
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10_000);
     try {
       const data = await requestJson("/api/stockshield/discovery", controller.signal);
-      if (!Array.isArray(data.stocks) || data.stocks.length > 50 || !Number.isInteger(data.chain_id) || data.chain_id !== 8453) throw new Error("Stock directory response did not match Base chain 8453.");
+      if (!Array.isArray(data.stocks) || data.stocks.length > 50 || !Number.isInteger(data.chain_id) || data.chain_id !== 8453) throw new Error("Market directory response did not match Base chain 8453.");
       discoveredStocks = data.stocks.filter((stock) => stock && ADDRESS_RE.test(stock.contract_address || "") && typeof stock.symbol === "string" && typeof stock.name === "string");
       setStatus($("coverage-status"), data.status || "UNVERIFIED");
-      $("discovery-status").textContent = `${discoveredStocks.length} qualified stock(s) · ${data.checked_at ? `checked ${data.checked_at}` : "time not reported"}. Directory membership is not proof of backing.`;
+      $("discovery-status").textContent = `${discoveredStocks.length} Market references loaded · ${data.checked_at ? `checked ${data.checked_at}` : "time not reported"}. Directory membership is not proof of backing.`;
       renderDiscovery();
     } catch (error) {
       discoveredStocks = [];
