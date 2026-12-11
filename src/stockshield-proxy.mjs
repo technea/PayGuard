@@ -187,6 +187,9 @@ export async function proxyStockShieldRequest({ operation, address, body, client
       redirect: "error"
     });
     if (!response.ok) {
+      if (operation === "contractSecurity" && ![401, 422, 429, 503].includes(response.status)) {
+        return { status: 200, body: { status: "UNVERIFIED", token_address: address, chain_id: 8453, evidence: ["OPTIONAL_CONTRACT_AUDIT_UPSTREAM_UNAVAILABLE"], reason_code: "OPTIONAL_CONTRACT_AUDIT_UPSTREAM_UNAVAILABLE", advisory_only: true } };
+      }
       const status = [401, 422, 429, 503].includes(response.status) ? response.status : 502;
       const messages = {
         401: "StockShield service authentication failed.",
@@ -215,6 +218,9 @@ export async function proxyStockShieldRequest({ operation, address, body, client
           operation === "nav" ? validEvidenceSource("oracle", parsed) :
             validChatResponse(parsed, body?.token_address || null);
     if (!valid) {
+      if (operation === "contractSecurity") {
+        return { status: 200, body: { status: "UNVERIFIED", token_address: address, chain_id: 8453, evidence: ["OPTIONAL_CONTRACT_AUDIT_INVALID_RESPONSE"], reason_code: "OPTIONAL_CONTRACT_AUDIT_INVALID_RESPONSE", advisory_only: true } };
+      }
       return { status: 502, body: { error: "StockShield service returned an invalid response. Evidence is unavailable." } };
     }
     return { status: 200, body: parsed };
