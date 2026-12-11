@@ -262,6 +262,8 @@
     return body;
   };
 
+  const DISCOVERY_PAGE_SIZE = 20;
+  let discoveryPage = 0;
   const renderDiscovery = () => {
     const query = $("discovery-search").value.trim().toLowerCase();
     const liquidityValue = (stock) => {
@@ -270,14 +272,27 @@
       const value = typeof raw === "number" ? raw : Number(raw);
       return Number.isFinite(value) && value >= 0 ? value : null;
     };
-    const eligibleStocks = discoveredStocks.filter((stock) => liquidityValue(stock) !== null);
-    const rows = eligibleStocks
+    const rows = discoveredStocks
       .filter((stock) => `${stock.name} ${stock.symbol}`.toLowerCase().includes(query))
-      .sort((a, b) => liquidityValue(b) - liquidityValue(a) || a.name.localeCompare(b.name) || a.symbol.localeCompare(b.symbol))
-      .slice(0, 10);
+      .sort((a, b) => {
+        const aLiquidity = liquidityValue(a);
+        const bLiquidity = liquidityValue(b);
+        if (aLiquidity === null && bLiquidity !== null) return 1;
+        if (aLiquidity !== null && bLiquidity === null) return -1;
+        if (aLiquidity !== null && bLiquidity !== null && aLiquidity !== bLiquidity) return bLiquidity - aLiquidity;
+        const aPrice = a.market?.price_usd;
+        const bPrice = b.market?.price_usd;
+        if (aPrice == null && bPrice != null) return 1;
+        if (aPrice != null && bPrice == null) return -1;
+        return a.name.localeCompare(b.name) || a.symbol.localeCompare(b.symbol);
+      });
+    const pageCount = Math.max(1, Math.ceil(rows.length / DISCOVERY_PAGE_SIZE));
+    discoveryPage = Math.min(discoveryPage, pageCount - 1);
+    const startIndex = discoveryPage * DISCOVERY_PAGE_SIZE;
+    const visibleRows = rows.slice(startIndex, startIndex + DISCOVERY_PAGE_SIZE);
     const body = $("discovery-rows");
     body.replaceChildren();
-    rows.forEach((stock) => {
+    visibleRows.forEach((stock) => {
       const market = stock.market || {};
       const liquidity = market.liquidity || {};
       const card = document.createElement("article");
@@ -293,8 +308,9 @@
       identity.append(title, ticker);
       const badge = document.createElement("span");
       badge.className = "ss-status";
-      badge.dataset.status = liquidity.status || "UNVERIFIED";
-      badge.textContent = String(liquidity.status || "UNVERIFIED").replace(/_/g, " ");
+      const marketStatus = market.status || liquidity.status || "UNVERIFIED";
+      badge.dataset.status = marketStatus;
+      badge.textContent = String(marketStatus).replace(/_/g, " ");
       head.append(identity, badge);
       const contract = document.createElement("code");
       contract.className = "ss-stock-contract";
@@ -313,10 +329,15 @@
         if (note) { const small = document.createElement("small"); small.textContent = note; item.appendChild(small); }
         metrics.appendChild(item);
       };
-      metric("Reported liquidity", money(liquidityValue(stock)), liquidity.source || market.liquidity_source || "Provider-reported");
-      metric("Eligible liquidity", money(liquidity.eligible_total_liquidity_usd), "Provider-qualified pool data");
-      metric("Pools with data", liquidity.pool_count ?? market.pair_count ?? "Unavailable");
-      metric("Data source status", liquidity.source_status || liquidity.status || "UNVERIFIED");
+      const price = market.price_usd;
+      const reportedLiquidity = liquidityValue(stock);
+      const eligibleLiquidity = liquidity.eligible_total_liquidity_usd;
+      const priceObserved = market.checked_at ? `Observed ${market.checked_at}` : market.price_source || "Base DEX price";
+      const liquidityObserved = liquidity.observation_timestamp || liquidity.checked_at || market.checked_at || "Observation time not reported";
+      metric("Base price", price == null ? null : `$${money(price)}`, price == null ? "No publishable price reported" : priceObserved);
+      metric("Reported liquidity", reportedLiquidity == null ? null : `$${money(reportedLiquidity)}`, reportedLiquidity == null ? "No provider value reported" : `${liquidity.source || market.liquidity_source || "Provider-reported"} · ${liquidityObserved}`);
+      metric("Eligible liquidity", eligibleLiquidity == null ? null : `$${money(eligibleLiquidity)}`, "Provider-qualified pool data");
+      metric("Pools", liquidity.pool_count ?? market.pair_count ?? null, "Base DEX pools returned");
       const actions = document.createElement("div");
       actions.className = "ss-stock-card-actions";
       const inspect = document.createElement("button");
@@ -334,12 +355,21 @@
     });
     $("discovery-table-wrap").hidden = rows.length === 0;
     $("discovery-empty").hidden = rows.length > 0;
-    $("discovery-empty").textContent = eligibleStocks.length === 0
-      ? "No stock entries currently have a numeric provider-reported liquidity value. Missing values are not estimated."
-      : "No stocks with reported liquidity match this search. Paste any Base contract address to investigate it.";
+    $("discovery-empty").textContent = discoveredStocks.length === 0
+      ? "No issuer-referenced Base stock entries were returned. Market coverage is unverified."
+      : "No listed stock matches this search. Try another ticker or company name.";
+    const pager = $("discovery-pager");
+    pager.hidden = rows.length <= DISCOVERY_PAGE_SIZE;
+    $("discovery-page-label").textContent = rows.length
+      ? `Showing ${startIndex + 1}–${Math.min(startIndex + visibleRows.length, rows.length)} of ${rows.length}`
+      : "0 stocks";
+    $("discovery-page-prev").disabled = discoveryPage === 0;
+    $("discovery-page-next").disabled = discoveryPage >= pageCount - 1;
+    const withPrice = rows.filter((stock) => stock.market?.price_usd != null).length;
+    const withLiquidity = rows.filter((stock) => liquidityValue(stock) !== null).length;
     $("discovery-status").textContent = rows.length
-      ? `${rows.length} stock(s) shown · ranked by provider-reported liquidity. Directory membership does not prove issuer backing.`
-      : "No liquidity-qualified stock entries are currently available.";
+      ? `${rows.length} stock(s) · ${withPrice} with a reported Base price · ${withLiquidity} with reported liquidity. Missing observations remain listed.`
+      : "No issuer-referenced stocks match this search.";
   };
   const loadDiscovery = async () => {
     const button = $("discovery-refresh");
@@ -350,7 +380,7 @@
     const timeout = setTimeout(() => controller.abort(), 10_000);
     try {
       const data = await requestJson("/api/stockshield/discovery", controller.signal);
-      if (!Array.isArray(data.stocks) || data.stocks.length > 10 || !Number.isInteger(data.chain_id) || data.chain_id !== 8453) throw new Error("Stock directory response did not match Base chain 8453.");
+      if (!Array.isArray(data.stocks) || data.stocks.length > 50 || !Number.isInteger(data.chain_id) || data.chain_id !== 8453) throw new Error("Stock directory response did not match Base chain 8453.");
       discoveredStocks = data.stocks.filter((stock) => stock && ADDRESS_RE.test(stock.contract_address || "") && typeof stock.symbol === "string" && typeof stock.name === "string");
       setStatus($("coverage-status"), data.status || "UNVERIFIED");
       $("discovery-status").textContent = `${discoveredStocks.length} qualified stock(s) · ${data.checked_at ? `checked ${data.checked_at}` : "time not reported"}. Directory membership is not proof of backing.`;
@@ -367,7 +397,9 @@
       button.disabled = false;
     }
   };
-  $("discovery-search").addEventListener("input", renderDiscovery);
+  $("discovery-search").addEventListener("input", () => { discoveryPage = 0; renderDiscovery(); });
+  $("discovery-page-prev").addEventListener("click", () => { discoveryPage = Math.max(0, discoveryPage - 1); renderDiscovery(); });
+  $("discovery-page-next").addEventListener("click", () => { discoveryPage += 1; renderDiscovery(); });
   $("discovery-refresh").addEventListener("click", loadDiscovery);
   loadDiscovery();
 
