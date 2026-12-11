@@ -190,7 +190,7 @@ test("9. Etherscan fallback returns VERIFIED when Sourcify 404 and key present",
   const result = await checkContractVerification({
     contractAddress: VALID_ADDRESS,
     chainId: CHAIN_ID,
-    fetchImpl: withBaseContractCode(fetchImpl)
+    fetchImpl: withBaseContractCode(fetchImpl),
     etherscanApiKey: "FAKE_KEY_FOR_TESTING"
   });
   assert.equal(result.verified, true);
