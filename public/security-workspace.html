@@ -2049,7 +2049,7 @@
             scoreLabel.textContent = 'NOT SCORED — INSUFFICIENT EVIDENCE'; scoreLabel.style.color = 'var(--text-secondary)';
             scoreFill.style.backgroundColor = 'var(--text-secondary)'; advisoryAction.style.color = 'var(--text-secondary)';
         } else if (res.verdict === 'NO_RISK_SIGNAL') {
-            badge.classList.add('warn'); badgeIcon.innerHTML = ICONS.caution; badgeText.textContent = 'NO RISK SIGNAL DETECTED';
+            badge.classList.add('neutral'); badgeIcon.innerHTML = ICONS.caution; badgeText.textContent = 'NO RISK SIGNAL DETECTED';
             scoreLabel.textContent = 'NOT A SAFETY GUARANTEE'; scoreLabel.style.color = 'var(--text-secondary)'; scoreFill.style.backgroundColor = 'var(--text-secondary)'; advisoryAction.style.color = 'var(--text-secondary)';
         } else if (res.verdict === 'WARNING') {
             badge.classList.add('warn');
