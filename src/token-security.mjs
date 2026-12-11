@@ -175,9 +175,17 @@ export function evaluateTokenSecurityData(rawToken, chainId, contractAddress) {
   const coreComplete = coreIndicators.every(field =>
     rawToken[field] === "0" || rawToken[field] === "1" || rawToken[field] === 0 || rawToken[field] === 1
   );
-  if (!coreComplete && verdict === "PASS") {
-    verdict = "UNVERIFIED";
-    riskLevel = "UNKNOWN";
+  if (!coreComplete) {
+    if (verdict === "PASS") {
+      verdict = "UNVERIFIED";
+      riskLevel = "UNKNOWN";
+    }
+    reasonCodes.push("INCOMPLETE_SECURITY_DATA");
+    findings.push({
+      code: "INCOMPLETE_SECURITY_DATA",
+      severity: "info",
+      message: "One or more required GoPlus indicators are missing or invalid; this result cannot establish complete token safety."
+    });
   }
 
   return {
@@ -191,7 +199,7 @@ export function evaluateTokenSecurityData(rawToken, chainId, contractAddress) {
     reasonCodes,
     provider: "goplus",
     timestamp: Date.now(),
-    dataStatus: "AVAILABLE"
+    dataStatus: coreComplete ? "AVAILABLE" : "INCOMPLETE"
   };
 }
 
@@ -609,14 +617,13 @@ export async function checkTokenSecurity({
       ...evaluated,
       verdict: evaluated.verdict === "BLOCK" ? "BLOCK" : "UNVERIFIED",
       riskLevel: evaluated.verdict === "BLOCK" ? evaluated.riskLevel : "UNKNOWN",
-      findings: [
-        ...evaluated.findings,
-        {
+      findings: evaluated.findings.some(finding => finding.code === "INCOMPLETE_SECURITY_DATA")
+        ? evaluated.findings
+        : [...evaluated.findings, {
           code: "INCOMPLETE_SECURITY_DATA",
           severity: "medium",
           message: `GoPlus response has missing or invalid core security indicators (${invalidOrMissingIndicators.join(", ")}); cannot fully verify token safety.`
-        }
-      ],
+        }],
       reasonCodes: [...new Set([...evaluated.reasonCodes, "INCOMPLETE_SECURITY_DATA"])],
       provider: "goplus",
       timestamp: now,
