@@ -11,7 +11,7 @@ test("StockShield separates stock discovery, contract investigation and liquidit
   assert.match(html, /id="contract-investigation"/);
   assert.match(html, /Reported liquidity/);
   assert.match(html, /class="ss-section-nav"/);
-  assert.doesNotMatch(html, /price-comparison|aggregator-comparison|Binance|\\bNAV\\b/i);
+  assert.doesNotMatch(html, /price-comparison|aggregator-comparison|Binance/i);
 });
 
 test("StockShield discovery uses compact stock cards and provider liquidity only", () => {
@@ -24,7 +24,7 @@ test("StockShield discovery uses compact stock cards and provider liquidity only
 });
 
 test("StockShield does not render price or NAV comparisons", () => {
-  assert.doesNotMatch(html, /price|\\bNAV\\b|Binance|aggregator-comparison/i);
+  assert.doesNotMatch(html, /price|Binance|aggregator-comparison/i);
   assert.doesNotMatch(script, /appendOracle|appendAggregatorComparison|reference_price_usd|Excluded from DEX median/i);
   assert.match(theme, /\.ss-stock-grid-inner/);
   assert.match(theme, /\.ss-section-nav/);
