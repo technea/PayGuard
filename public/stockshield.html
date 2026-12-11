@@ -55,7 +55,7 @@
         <article class="ss-overview-cell">
           <div class="ss-overview-label">Listed stock references</div>
           <div class="ss-overview-value"><span class="ss-status" data-status="PENDING" id="coverage-status">LOADING</span></div>
-          <p>Compare listed assets with Base market data. A directory match does not prove ownership or backing.</p>
+          <p>Search selected tokenized stocks, then open a full contract investigation. Directory membership is not proof of backing.</p>
         </article>
         <article class="ss-overview-cell">
           <div class="ss-overview-label">Past checks</div>
@@ -64,9 +64,16 @@
         </article>
       </section>
 
-      <section class="ss-evidence-section ss-discovery" aria-labelledby="discovery-title">
+      <nav class="ss-section-nav" aria-label="StockShield sections">
+        <a href="#stock-directory">Stock directory</a>
+        <a href="#price-comparison">Price comparison</a>
+        <a href="#contract-investigation">Investigate contract</a>
+        <a href="#inspection-results">Risk evidence</a>
+      </nav>
+
+      <section id="stock-directory" class="ss-evidence-section ss-discovery" aria-labelledby="discovery-title">
         <div class="ss-section-head">
-          <div><p class="ss-kicker">TOKENIZED STOCKS</p><h2 id="discovery-title">Available stock references</h2></div>
+          <div><p class="ss-kicker">TOKENIZED STOCKS</p><h2 id="discovery-title">Stock directory</h2></div>
           <button class="ss-button ss-button-secondary" id="discovery-refresh" type="button">Refresh directory</button>
         </div>
         <div class="ss-discovery-controls">
@@ -76,14 +83,29 @@
           <select id="discovery-sort"><option value="name">Company name</option><option value="price">Token market price</option><option value="liquidity">Available liquidity</option></select>
         </div>
         <p id="discovery-status" class="ss-help" role="status" aria-live="polite">Loading Base stock references…</p>
-        <div class="ss-table-wrap" id="discovery-table-wrap" tabindex="0" role="region" aria-label="Base tokenized stock reference directory" hidden>
-          <table class="ss-table ss-discovery-table"><thead><tr><th scope="col">Company / ticker</th><th scope="col">Base contract</th><th scope="col">Market</th><th scope="col" class="ss-number">Base pool price</th><th scope="col" class="ss-number">Coinbase reference</th><th scope="col" class="ss-number">Binance Spot</th><th scope="col">Binance pair</th><th scope="col">Binance comparison</th><th scope="col" class="ss-number">Price gap</th><th scope="col" class="ss-number">Absolute difference</th><th scope="col" class="ss-number">24h</th><th scope="col" class="ss-number">Available liquidity</th><th scope="col">Action</th></tr></thead><tbody id="discovery-rows"></tbody></table>
+        <div class="ss-stock-grid" id="discovery-table-wrap" hidden>
+          <div class="ss-stock-grid-inner" id="discovery-rows" aria-live="polite"></div>
         </div>
         <p id="discovery-empty" class="ss-empty" hidden>No listed stock references were found. This does not tell us whether an unlisted token is genuine.</p>
         <p class="ss-context-note">Prices and liquidity may be delayed. Binance comparisons require an explicit contract-to-pair mapping and a verified compatible USD-per-Base-token-unit basis. Binance ticker data has no exchange trade timestamp; any gap is an indicative fetch-time snapshot, not a synchronized oracle or executable quote. A listing match does not prove legal ownership, custody or redemption rights.</p>
       </section>
 
-      <section class="ss-lookup" aria-labelledby="lookup-title">
+
+      <section id="price-comparison" class="ss-evidence-section ss-price-comparison" aria-labelledby="price-comparison-title">
+        <div class="ss-section-head">
+          <div><p class="ss-kicker">CROSS-MARKET INTELLIGENCE</p><h2 id="price-comparison-title">Price comparison</h2>
+            <p class="ss-section-note">Compare Base DEX pool prices with Coinbase NAV and explicitly mapped Binance Spot references. DEX aggregator spreads are shown separately when the backend returns compatible observations.</p>
+          </div>
+          <span class="ss-status" data-status="PENDING" id="comparison-overall-status">WAITING FOR DATA</span>
+        </div>
+        <div class="ss-comparison-summary" id="comparison-summary">Price comparisons will appear when the directory response includes compatible market observations.</div>
+        <div class="ss-table-wrap" tabindex="0" role="region" aria-label="Cross-market stock price comparisons">
+          <table class="ss-table ss-comparison-table"><thead><tr><th scope="col">Stock</th><th scope="col">Base DEX</th><th scope="col">Coinbase NAV</th><th scope="col">Binance Spot</th><th scope="col">Binance vs Base gap</th><th scope="col">DEX aggregator spread</th><th scope="col">Evidence status</th></tr></thead><tbody id="comparison-rows"></tbody></table>
+        </div>
+        <p class="ss-context-note">Binance comparisons are indicative fetch-time snapshots, not synchronized exchange trades or executable quotes. A DEX aggregator spread compares compatible Base token spot observations only; it does not mix issuer NAV or Binance CEX prices.</p>
+      </section>
+
+      <section id="contract-investigation" class="ss-lookup" aria-labelledby="lookup-title">
         <div class="ss-section-head">
           <div>
             <p class="ss-kicker">CHECK A TOKEN ADDRESS</p>
@@ -163,6 +185,16 @@
             <p class="ss-context-note">External audit-provider claims are separate from Base RPC observations.</p>
             <div class="ss-pair-grid" id="contract-fields"></div>
             <div class="ss-evidence-codes" id="contract-codes"></div>
+          </section>
+
+
+          <section class="ss-evidence-section ss-evidence-wide ss-aggregator-evidence" aria-labelledby="aggregator-title">
+            <div class="ss-section-title"><h3 id="aggregator-title">Multi-aggregator price evidence</h3><span class="ss-status" data-status="UNVERIFIED" id="aggregator-status">UNVERIFIED</span></div>
+            <p class="ss-context-note" id="aggregator-summary">Compatible Base DEX spot observations from independent indexers will be compared against their median. Provider agreement is not proof of independent liquidity.</p>
+            <div class="ss-table-wrap" tabindex="0" role="region" aria-label="DEX aggregator price observations">
+              <table class="ss-table"><thead><tr><th scope="col">Provider</th><th scope="col">Price (USD)</th><th scope="col">Gap vs median</th><th scope="col">Retrieved / observed</th><th scope="col">Timestamp semantics</th></tr></thead><tbody id="aggregator-rows"></tbody></table>
+            </div>
+            <p class="ss-empty" id="aggregator-empty">The current inspection response did not include a comparable multi-aggregator result.</p>
           </section>
 
           <section class="ss-evidence-section ss-evidence-wide" aria-labelledby="provider-title">
