@@ -1833,7 +1833,7 @@
         if (apiResult && apiResult.verdict) {
             const isCrit = apiResult.verdict === 'BLOCK' || apiResult.verdict === 'CRITICAL' || apiResult.verdict === 'MALICIOUS';
             const isWarn = apiResult.verdict === 'REVIEW' || apiResult.verdict === 'WARNING' || apiResult.verdict === 'UNVERIFIED';
-            const score = isCrit ? 95 : (isWarn ? 55 : 5);
+            const score = isCrit ? 95 : (isWarn ? null : 5);
             return {
                 target: query,
                 type: apiResult.threatType || activeMod.toUpperCase(),
@@ -2047,7 +2047,7 @@
             badge.classList.add('warn');
             badgeIcon.innerHTML = ICONS.caution;
             badgeText.textContent = 'ADVISORY WARNING';
-            scoreLabel.textContent = `${res.score} / 100 [MEDIUM]`;
+            scoreLabel.textContent = Number.isFinite(res.score) ? `${res.score} / 100 [MEDIUM]` : 'NOT SCORED — INSUFFICIENT EVIDENCE';
             scoreLabel.style.color = 'var(--accent-amber)';
             scoreFill.style.backgroundColor = 'var(--accent-amber)';
             advisoryAction.style.color = 'var(--accent-amber)';
