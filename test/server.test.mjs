@@ -176,7 +176,7 @@ test("GET /stockshield serves the Afterbook-style Market tape", async () => {
   assert.equal(js.status, 200);
   const jsText = await js.text();
   assert.match(jsText, /reported_total_liquidity_usd/);
-  assert.match(jsText, /market\.price_usd/);
+  assert.match(jsText, /market\?\.price_usd/);
   assert.match(jsText, /DISCOVERY_PAGE_SIZE = 25/);
   assert.match(jsText, /Data unavailable/);
 });
