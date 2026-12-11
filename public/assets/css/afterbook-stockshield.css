@@ -145,3 +145,42 @@ h1,h2,h3{text-wrap:balance}
 .ss-pair dd,.ss-table td,.ss-result-summary,.ss-contract-line { color:#1e293b !important; }
 .ss-search-row input::placeholder { color:#64748b !important;opacity:1; }
 .ss-status { font-family:var(--ss-display) !important; font-size:12px !important; font-weight:600 !important; }
+
+/* StockShield market-intelligence dashboard sections */
+.ss-section-nav{position:sticky;top:76px;z-index:12;display:flex;gap:8px;overflow-x:auto;padding:10px 0 14px;margin:0 0 18px;background:var(--ss-canvas);border-bottom:1px solid var(--ss-line);scrollbar-width:thin}
+.ss-section-nav a{flex:none;display:inline-flex;align-items:center;min-height:36px;padding:0 13px;border:1px solid var(--ss-line);border-radius:8px;background:var(--ss-surface);color:var(--ss-secondary);text-decoration:none;font-size:12px;font-weight:600}
+.ss-section-nav a:hover,.ss-section-nav a:focus-visible{color:var(--ss-blue);border-color:var(--ss-blue)}
+.ss-stock-grid-inner{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.ss-stock-card{min-width:0;padding:18px;border:1px solid var(--ss-line);border-radius:12px;background:var(--ss-surface);box-shadow:0 5px 18px rgba(18,38,63,.035)}
+.ss-stock-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
+.ss-stock-card-head h3{margin:0 0 3px;font-size:16px;font-weight:650;letter-spacing:-.02em}
+.ss-stock-ticker{display:inline-flex;padding:2px 7px;border-radius:5px;background:var(--ss-blue-deep);color:var(--ss-blue);font:600 11px var(--ss-mono)}
+.ss-stock-contract{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:9px 10px;margin-bottom:14px;border:1px solid var(--ss-line);border-radius:7px;background:var(--ss-raised);color:var(--ss-muted);font-size:11px}
+.ss-stock-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ss-stock-metric{min-width:0;padding:10px;border:1px solid var(--ss-line-soft);border-radius:8px;background:var(--ss-raised)}
+.ss-stock-metric span,.ss-stock-metric small{display:block;color:var(--ss-muted);font-size:10px;line-height:1.4}
+.ss-stock-metric strong{display:block;overflow-wrap:anywhere;margin:5px 0;color:var(--ss-text);font:600 14px/1.35 "Inter",sans-serif;font-variant-numeric:tabular-nums}
+.ss-stock-metric small{font-size:10px}
+.ss-stock-card-actions{display:flex;justify-content:flex-end;margin-top:14px}
+.ss-stock-card-actions .ss-button{min-height:36px}
+.ss-comparison-summary{padding:12px 14px;margin:12px 0;border:1px solid var(--ss-line);border-left:3px solid var(--ss-blue);border-radius:8px;background:var(--ss-raised);color:var(--ss-secondary);font-size:13px;line-height:1.6}
+.ss-comparison-table{width:100%;min-width:850px}
+.ss-price-comparison,.ss-discovery,.ss-lookup{scroll-margin-top:104px}
+#inspection-results{scroll-margin-top:96px}
+.ss-aggregator-evidence{border-top:2px solid var(--ss-blue)!important}
+@media(max-width:1100px){.ss-stock-grid-inner{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.ss-section-nav{top:0;margin-inline:-12px;padding-inline:12px}.ss-stock-grid-inner{grid-template-columns:minmax(0,1fr)}.ss-stock-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.ss-stock-card{padding:14px}.ss-comparison-table{min-width:760px}}
+@media(max-width:390px){.ss-stock-metrics{grid-template-columns:minmax(0,1fr)}.ss-stock-card-head{flex-direction:column}.ss-stock-card-head .ss-status{align-self:flex-start}.ss-stock-card-actions .ss-button{width:100%}}
+
+
+/* Top-10 stock directory: explicit qualification and readable comparison table. */
+.ss-discovery-ranking{grid-column:1/-1;margin:0;color:var(--ss-secondary);font-size:12px;line-height:1.5}
+.ss-discovery-controls{align-items:center}
+.ss-comparison-table{min-width:1180px;table-layout:auto}
+.ss-comparison-table th,.ss-comparison-table td{white-space:nowrap;padding:11px 13px}
+.ss-comparison-table thead th{position:sticky;top:0;z-index:2;background:var(--ss-raised)}
+.ss-comparison-table th:first-child,.ss-comparison-table td:first-child{position:sticky;left:0;z-index:1;background:var(--ss-surface);font-weight:600}
+.ss-comparison-table thead th:first-child{z-index:3;background:var(--ss-raised)}
+.ss-comparison-table td:nth-child(2),.ss-comparison-table td:nth-child(3),.ss-comparison-table td:nth-child(4),.ss-comparison-table td:nth-child(6),.ss-comparison-table td:nth-child(7),.ss-comparison-table td:nth-child(8){font-variant-numeric:tabular-nums;text-align:right}
+.ss-table-wrap:focus-visible{outline:2px solid var(--ss-blue);outline-offset:3px}
+@media(max-width:760px){.ss-comparison-table{min-width:1120px}.ss-comparison-table th,.ss-comparison-table td{padding:10px 11px}}

@@ -396,7 +396,7 @@ test("proxy supports Base stock discovery and per-contract live market snapshots
     fetchImpl: async url => { discoveryUrl = String(url); return jsonResponse(discoveryPayload); }
   });
   assert.equal(discovery.status, 200);
-  assert.match(discoveryUrl, /\/stockshield\/discovery\?limit=25$/);
+  assert.match(discoveryUrl, /\/stockshield\/discovery\?limit=20$/);
 
   const malformedDiscovery = await proxyStockShieldRequest({
     operation: "discovery",
@@ -476,6 +476,18 @@ test("redesigned StockShield dashboard exposes real discovery and links to the e
   assert.doesNotMatch(html, /eth_sendTransaction/, "StockShield quote preview must never submit a transaction");
 });
 
+
+test("StockShield discovery shows at most ten stocks with both positive price and liquidity", () => {
+  const html = readFileSync(path.join(process.cwd(), "public", "stockshield.html"), "utf8");
+  const clientScript = readFileSync(path.join(process.cwd(), "public", "assets", "js", "stockshield.js"), "utf8");
+  assert.match(html, /Top 10 by reported Base liquidity/);
+  assert.match(clientScript, /positiveMetric\(stock\.market\?\.price_usd\) !== null/);
+  assert.match(clientScript, /positiveMetric\(stock\.market\?\.liquidity\?\.reported_total_liquidity_usd\) !== null/);
+  assert.match(clientScript, /rows\.splice\(10\)/);
+  assert.match(clientScript, /ranked by reported Base liquidity/);
+  assert.doesNotMatch(html, /id="discovery-sort"/);
+  assert.doesNotMatch(clientScript, /discovery-sort/);
+});
 
 test("optional contract audit transport and provider failures degrade to UNVERIFIED", async () => {
   const unavailable = await proxyStockShieldRequest({
