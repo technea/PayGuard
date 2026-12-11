@@ -216,6 +216,42 @@
     appendPair(fields, "Provider claim only", provider.provider_claim_only);
     appendCodes($("provider-codes"), provider.evidence);
   };
+  const appendPriceGap = (evidence) => {
+    const gap = evidence.price_gap || evidence.provider_reference_data?.price_gap || {};
+    setStatus($("price-gap-status"), gap.status);
+    const fields = $("price-gap-fields");
+    fields.replaceChildren();
+    appendPair(fields, "Benchmark", gap.benchmark);
+    appendPair(fields, "Median reference price", gap.benchmark_price_usd != null ? money(Number(gap.benchmark_price_usd)) : null);
+    appendPair(fields, "Lowest provider price", gap.minimum_price_usd != null ? money(Number(gap.minimum_price_usd)) : null);
+    appendPair(fields, "Highest provider price", gap.maximum_price_usd != null ? money(Number(gap.maximum_price_usd)) : null);
+    appendPair(fields, "Aggregator spread", gap.spread_pct != null && Number.isFinite(Number(gap.spread_pct)) ? `${number(Number(gap.spread_pct), 4)}%` : null);
+    appendPair(fields, "Sources compared", gap.providers_compared);
+    const rows = $("price-gap-rows");
+    rows.replaceChildren();
+    const observations = Array.isArray(gap.observations) ? gap.observations : [];
+    observations.forEach((item) => {
+      const row = document.createElement("tr");
+      const values = [
+        item.provider || "Unknown source",
+        item.price_usd != null ? money(Number(item.price_usd)) || "Not reported" : "Not reported",
+        item.gap_vs_median_pct != null && Number.isFinite(Number(item.gap_vs_median_pct)) ? `${number(Number(item.gap_vs_median_pct), 4)}%` : "Not comparable",
+        item.retrieved_at || "Not reported",
+      ];
+      values.forEach((value, index) => {
+        const cell = document.createElement("td");
+        cell.textContent = String(value);
+        if (index === 1 || index === 2) cell.classList.add("ss-number");
+        if (index === 3) { const code = document.createElement("code"); code.textContent = String(value); cell.replaceChildren(code); }
+        row.appendChild(cell);
+      });
+      rows.appendChild(row);
+    });
+    $("price-gap-table-wrap").hidden = observations.length === 0;
+    $("price-gap-empty").hidden = observations.length > 0;
+    $("price-gap-warning").textContent = gap.warning || "A price gap is a screening signal, not proof of manipulation.";
+    appendCodes($("price-gap-codes"), gap.evidence);
+  };
   const renderProvenance = (risk, evidence, contract) => {
     const rows = $("provenance-rows");
     rows.replaceChildren();
@@ -263,6 +299,7 @@
     appendLiquidity(evidence);
     appendIntegrity(evidence.market_manipulation || {});
     appendProvider(evidence.binance_reference || {});
+    appendPriceGap(evidence);
     appendContract(contract);
     ensureFieldState("identity-fields", evidence.authenticity?.status);
     ensureFieldState("b20-fields", evidence.b20_state?.status);
@@ -270,6 +307,7 @@
     ensureFieldState("liquidity-fields", evidence.executable_exit?.status || evidence.liquidity?.status);
     ensureFieldState("integrity-fields", evidence.market_manipulation?.status);
     ensureFieldState("provider-fields", evidence.binance_reference?.status);
+    ensureFieldState("price-gap-fields", evidence.price_gap?.status);
     $("pool-empty").hidden = Array.isArray(evidence.liquidity?.pool_evidence) && evidence.liquidity.pool_evidence.length > 0;
 
     const findings = Array.isArray(result.finding_details) ? result.finding_details : [];
@@ -302,6 +340,11 @@
     resetSection("liquidity-status", "liquidity-fields", "liquidity-codes");
     resetSection("integrity-status", "integrity-fields", "integrity-codes");
     resetSection("provider-status", "provider-fields", "provider-codes");
+    resetSection("price-gap-status", "price-gap-fields", "price-gap-codes");
+    $("price-gap-rows").replaceChildren();
+    $("price-gap-table-wrap").hidden = true;
+    $("price-gap-empty").hidden = false;
+    $("price-gap-warning").textContent = "";
     appendContract(null);
     $("pool-rows").replaceChildren();
     $("pool-table-wrap").hidden = true;
