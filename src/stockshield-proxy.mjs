@@ -187,7 +187,7 @@ export async function proxyStockShieldRequest({ operation, address, body, client
       redirect: "error"
     });
     if (!response.ok) {
-      if (operation === "contractSecurity" && ![401, 422, 429, 503].includes(response.status)) {
+      if (operation === "contractSecurity") {
         return { status: 200, body: { status: "UNVERIFIED", token_address: address, chain_id: 8453, evidence: ["OPTIONAL_CONTRACT_AUDIT_UPSTREAM_UNAVAILABLE"], reason_code: "OPTIONAL_CONTRACT_AUDIT_UPSTREAM_UNAVAILABLE", advisory_only: true } };
       }
       const status = [401, 422, 429, 503].includes(response.status) ? response.status : 502;
@@ -201,13 +201,22 @@ export async function proxyStockShieldRequest({ operation, address, body, client
     }
     const contentType = response.headers?.get?.("content-type") || "";
     if (!contentType.toLowerCase().includes("application/json")) {
+      if (operation === "contractSecurity") {
+        return { status: 200, body: { status: "UNVERIFIED", token_address: address, chain_id: 8453, evidence: ["OPTIONAL_CONTRACT_AUDIT_INVALID_RESPONSE"], reason_code: "OPTIONAL_CONTRACT_AUDIT_INVALID_RESPONSE", advisory_only: true } };
+      }
       return { status: 502, body: { error: "StockShield service returned an invalid response." } };
     }
     let parsed;
     try {
       parsed = await response.json();
     } catch {
+      if (operation === "contractSecurity") {
+        return { status: 200, body: { status: "UNVERIFIED", token_address: address, chain_id: 8453, evidence: ["OPTIONAL_CONTRACT_AUDIT_INVALID_RESPONSE"], reason_code: "OPTIONAL_CONTRACT_AUDIT_INVALID_RESPONSE", advisory_only: true } };
+      }
       return { status: 502, body: { error: "StockShield service returned an invalid response. Evidence is unavailable." } };
+    }
+    if (operation === "contractSecurity" && ((parsed?.token_address && parsed.token_address.toLowerCase() !== address.toLowerCase()) || (parsed?.chain_id !== undefined && parsed.chain_id !== 8453))) {
+      return { status: 502, body: { error: "StockShield contract audit response did not match the requested Base contract." } };
     }
     const valid =
       operation === "discovery" ? (isObject(parsed) && (parsed.status === "REFERENCE_DATA_AVAILABLE" || parsed.status === "UNVERIFIED") && parsed.chain_id === 8453 && Array.isArray(parsed.stocks) && parsed.stocks.length <= 50 && parsed.stocks.every(stock => isObject(stock) && isString(stock.symbol) && isString(stock.name) && isString(stock.contract_address) && ADDRESS_RE.test(stock.contract_address) && isObject(stock.market))) :
@@ -225,6 +234,10 @@ export async function proxyStockShieldRequest({ operation, address, body, client
     }
     return { status: 200, body: parsed };
   } catch (error) {
+    if (operation === "contractSecurity") {
+      const reason = error?.name === "AbortError" ? "OPTIONAL_CONTRACT_AUDIT_TIMEOUT" : "OPTIONAL_CONTRACT_AUDIT_UNAVAILABLE";
+      return { status: 200, body: { status: "UNVERIFIED", token_address: address, chain_id: 8453, evidence: [reason], reason_code: reason, advisory_only: true } };
+    }
     if (error?.name === "AbortError") {
       return { status: 504, body: { error: "StockShield inspection timed out. The evidence is unavailable." } };
     }
