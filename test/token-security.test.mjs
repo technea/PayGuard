@@ -293,7 +293,7 @@ test('15. Missing response fields do not crash and evaluate safely', async () =>
   const res = evaluateTokenSecurityData({}, '8453', MOCK_USDC_ADDRESS.toLowerCase());
   // Missing core provider indicators must never imply PASS.
   assert.equal(res.verdict, 'UNVERIFIED');
-  assert.equal(res.findings.length, 0);
+  assert.ok(res.findings.some(finding => finding.code === 'INCOMPLETE_SECURITY_DATA'));
 });
 
 test('16. Invalid contract address format returns UNVERIFIED with INVALID_CONTRACT_ADDRESS', async () => {
