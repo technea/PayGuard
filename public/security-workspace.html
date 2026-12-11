@@ -1888,7 +1888,22 @@
                 action: 'DO NOT TREAT THIS RESULT AS VERIFIED', explanation: 'PayGuard does not infer phishing or honeypot status from URL keywords or hard-coded contract addresses.' };
         }
 
-        // If Unified Security Intelligence Engine (/api/assess) returned dimensions
+// URL and contract targets never use local keyword/address heuristics.
+        if (isUrlTarget || isContractTarget) {
+            const raw = String(apiResult?.verdict || apiResult?.dimensions?.securityVerdict || 'UNVERIFIED').toUpperCase();
+            const risk = ['KNOWN_MALICIOUS','SUSPICIOUS','CAUTION','BLOCK','CRITICAL','MALICIOUS','RISK_DETECTED'].includes(raw);
+            const noSignal = ['NO_KNOWN_THREAT','EXPECTED_DOMAIN_MATCH','PASS','NO_RISK_SIGNAL_DETECTED'].includes(raw);
+            const verdict = risk ? 'RISK_DETECTED' : (noSignal ? 'NO_RISK_SIGNAL' : (raw === 'ERROR' ? 'ERROR' : 'UNVERIFIED'));
+            return { target: query, type: isUrlTarget ? 'Website Security' : 'Contract Security', verdict, score: risk ? 85 : 0,
+                summary: apiResult?.summary || (noSignal ? 'No risk signal was detected. This is not a safety guarantee.' : 'The backend did not return enough evidence to verify this target.'),
+                ml: apiResult?.ml && typeof apiResult.ml === 'object' ? apiResult.ml : null,
+                vectors: (apiResult?.checks || apiResult?.signals || apiResult?.findings || []).map(s => ({tag:risk?'CRIT':'WARN',text:typeof s==='string'?s:(s.detail||s.name||JSON.stringify(s))})),
+                action: risk ? 'STOP AND REVIEW THE DETECTED RISK' : 'VERIFY THROUGH INDEPENDENT TRUSTED SOURCES',
+                explanation: noSignal ? 'No configured risk signal was found. This does not prove the website or contract is safe.' : (apiResult?.recommendation || 'Only backend security evidence is used for this result.') };
+        }
+
+        
+                // If Unified Security Intelligence Engine (/api/assess) returned dimensions
         if (apiResult && apiResult.dimensions) {
             const dims = apiResult.dimensions;
             const isCrit = dims.securityVerdict === 'BLOCK';
@@ -1948,20 +1963,6 @@
                 action: isCrit ? 'BLOCK TRANSACTION EXECUTION' : (isWarn ? 'REVIEW BEFORE PROCEEDING' : 'VERIFIED SAFE'),
                 explanation: apiResult.recommendation || 'Policy enforced by PayGuard multi-source telemetry.'
             };
-        }
-
-        // URL and contract targets never use local keyword/address heuristics.
-        if (isUrlTarget || isContractTarget) {
-            const raw = String(apiResult?.verdict || apiResult?.dimensions?.securityVerdict || 'UNVERIFIED').toUpperCase();
-            const risk = ['KNOWN_MALICIOUS','SUSPICIOUS','CAUTION','BLOCK','CRITICAL','MALICIOUS','RISK_DETECTED'].includes(raw);
-            const noSignal = ['NO_KNOWN_THREAT','EXPECTED_DOMAIN_MATCH','PASS','NO_RISK_SIGNAL_DETECTED'].includes(raw);
-            const verdict = risk ? 'RISK_DETECTED' : (noSignal ? 'NO_RISK_SIGNAL' : (raw === 'ERROR' ? 'ERROR' : 'UNVERIFIED'));
-            return { target: query, type: isUrlTarget ? 'Website Security' : 'Contract Security', verdict, score: risk ? 85 : 0,
-                summary: apiResult?.summary || (noSignal ? 'No risk signal was detected. This is not a safety guarantee.' : 'The backend did not return enough evidence to verify this target.'),
-                ml: apiResult?.ml && typeof apiResult.ml === 'object' ? apiResult.ml : null,
-                vectors: (apiResult?.checks || apiResult?.signals || apiResult?.findings || []).map(s => ({tag:risk?'CRIT':'WARN',text:typeof s==='string'?s:(s.detail||s.name||JSON.stringify(s))})),
-                action: risk ? 'STOP AND REVIEW THE DETECTED RISK' : 'VERIFY THROUGH INDEPENDENT TRUSTED SOURCES',
-                explanation: noSignal ? 'No configured risk signal was found. This does not prove the website or contract is safe.' : (apiResult?.recommendation || 'Only backend security evidence is used for this result.') };
         }
 
         // Legacy local heuristic branch is unreachable for URL and contract requests.
