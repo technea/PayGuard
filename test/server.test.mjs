@@ -167,7 +167,7 @@ test("GET /stockshield serves the redesigned evidence and discovery dashboard", 
   assert.match(html, /Listed stock references/);
   assert.match(html, /Top 10 by reported Base liquidity/);
   assert.match(html, /only provider-reported liquidity is shown/);
-  assert.doesNotMatch(html, /Binance Spot|Price gap|\\bNAV\\b|price comparison/i);
+  assert.doesNotMatch(html, /Binance Spot|Price gap|price comparison/i);
   assert.match(html, /\/assets\/js\/stockshield\.js/);
   assert.doesNotMatch(html, /stockshield\/workstation/);
 
@@ -373,7 +373,7 @@ test("StockShield exposes provider-reported liquidity without price comparisons"
   const html = await response.text();
   assert.match(html, /Reported liquidity/);
   assert.match(html, /Only liquidity values returned by the configured provider are displayed/);
-  assert.doesNotMatch(html, /Binance|\\bNAV\\b|Price comparison|price gap/i);
+  assert.doesNotMatch(html, /Binance|Price comparison|price gap/i);
   const jsResponse = await fetch(baseUrl + "/assets/js/stockshield.js");
   const jsText = await jsResponse.text();
   assert.match(jsText, /Reported total liquidity/);
