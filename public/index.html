@@ -1434,10 +1434,6 @@
             <div class="scanner-body">
                 <div class="preset-strip" id="presetContainer">
                     <span class="preset-title">Try a sample:</span>
-                    <button type="button" class="preset-pill hazard" onclick="loadSample('honeypot')">
-                        <svg viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-                        <span>Sample token address</span>
-                    </button>
                     <button type="button" class="preset-pill hazard" onclick="loadSample('phish')">
                         <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
                         <span>Sample suspicious website</span>
@@ -1606,10 +1602,6 @@
 
     // Known Web3 Test Samples
     const SAMPLES = {
-        'honeypot': {
-            value: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
-            type: 'contract'
-        },
         'phish': {
             value: 'https://app-uniswap-v3-claim.finance/airdrop',
             type: 'url'
@@ -1630,6 +1622,11 @@
 
     // Select Active Module
     function selectModule(modId) {
+        const upcoming = new Set(['calldata', 'payment', 'wallet', 'near']);
+        if (upcoming.has(modId)) {
+            appendLog('INFO', 'This feature is UPCOMING and is not available in the current release.');
+            return;
+        }
         const idx = MODULES.findIndex(m => m.id === modId);
         if (idx !== -1) {
             currentModuleIndex = idx;
@@ -1806,7 +1803,11 @@
             let apiResult = null;
             if (window.location.protocol.startsWith('http')) {
                 try {
-                    if (activeMod === 'url' || (activeMod === 'auto' && query.startsWith('http'))) {
+                    if ((activeMod === 'url' || activeMod === 'auto') && /^0x[0-9a-fA-F]{8,}$/.test(query)) {
+                        throw new Error('This is hexadecimal transaction data or an address, not a website URL. Select Contract Address Verification for a 42-character Base address.');
+                    } else if ((activeMod === 'url' || activeMod === 'auto') && !/^https?:\/\//i.test(query) && !/^0x[0-9a-fA-F]{40}$/.test(query)) {
+                        throw new Error('Enter a full website URL beginning with https://.');
+                    } else if (activeMod === 'url' || (activeMod === 'auto' && query.startsWith('http'))) {
                         const res = await fetch('/api/analyze-url', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
@@ -1840,7 +1841,7 @@
                         const res = await fetch('/api/address-security', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ address: query, chainId: 8453 })
+                            body: JSON.stringify({ contractAddress: query, chainId: 8453, verifyContract: true })
                         });
                         if (res.ok) apiResult = await res.json();
                     } else if (activeMod === 'payment') {
@@ -1939,7 +1940,7 @@
             const dims = apiResult.dimensions;
             const isCrit = dims.securityVerdict === 'BLOCK';
             const isWarn = dims.securityVerdict === 'CAUTION' || dims.securityVerdict === 'UNKNOWN';
-            const score = isCrit ? 95 : (isWarn ? 55 : 5);
+            const score = isCrit ? 95 : (isWarn ? null : 5);
             const vectors = [
                 {
                     tag: dims.securityVerdict === 'BLOCK' ? 'CRIT' : (dims.securityVerdict === 'PASS' ? 'PASS' : 'WARN'),
