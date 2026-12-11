@@ -1183,7 +1183,7 @@
                     <h1 class="brand-title">PAYGUARD</h1>
                     <span class="kernel-pill">
                         <span class="kernel-pulse" id="kernelStatusBeacon"></span>
-                        KERNEL // v2.4.0-PROD
+                        READ-ONLY
                     </span>
                 </div>
                 <div class="brand-subtitle">Website and Base stock security checks</div>
@@ -1212,7 +1212,7 @@
                     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
                     <span>URL Analysis</span>
                 </button>
-            </div>      </div>
+            </div>
 
             <div class="scanner-body">
                 <div class="preset-strip" id="presetContainer">
@@ -1247,12 +1247,7 @@
                     </button>
                 </div>
 
-                <!-- Secondary Parameters (Revealed for Payment Guard or Spender verification) -->
-                <div class="sub-input-row" id="subInputRow">
-                    <input type="text" id="subRecipientInput" class="sub-input-field" placeholder="Recipient address (0x...)">
-                    <input type="text" id="subAmountInput" class="sub-input-field" placeholder="Amount / Max Gas / Value in ETH">
-                </div>
-
+      
                 <!-- Cockpit Results Panel -->
                 <div class="verdict-cockpit" id="scanResultCard">
                     <div class="verdict-bar">
@@ -1306,9 +1301,9 @@
                                 <span>Threat Intelligence Vectors</span>
                             </div>
                             <div class="threat-vector-stream" id="vectorList">
-                                <div class="vector-row crit"><span>[CRIT]</span> Non-standard fee on transfer (>90%)</div>
-                                <div class="vector-row crit"><span>[CRIT]</span> Blacklist / owner-drain function present</div>
-                                <div class="vector-row warn"><span>[WARN]</span> Unverified contract source on BaseScan</div>
+                                <div class="vector-row crit"><span>[CRIT]</span> </div>
+                                <div class="vector-row crit"><span>[CRIT]</span> </div>
+                                <div class="vector-row warn"><span>[WARN]</span> </div>
                             </div>
                         </div>
 
@@ -1389,13 +1384,6 @@
         document.getElementById('activeModuleHeader').textContent = mod.name + ' // Security Engine';
         document.getElementById('targetInput').placeholder = mod.placeholder;
 
-        // Toggle sub-inputs for payment guard
-        const subRow = document.getElementById('subInputRow');
-        if (mod.id === 'payment') {
-            subRow.style.display = 'grid';
-        } else {
-            subRow.style.display = 'none';
-        }
     }
 
     // Append Log Line to Telemetry Feed
@@ -1646,7 +1634,7 @@
                     tag: isCrit ? 'CRIT' : (isWarn ? 'WARN' : 'PASS'),
                     text: typeof s === 'string' ? s : (s.name || s.detail || JSON.stringify(s))
                 })),
-                action: isCrit ? 'BLOCK TRANSACTION EXECUTION' : (isWarn ? 'REVIEW BEFORE PROCEEDING' : 'VERIFIED SAFE'),
+                action: isCrit ? 'WAITING FOR URL ANALYSIS' : (isWarn ? 'REVIEW BEFORE PROCEEDING' : 'VERIFIED SAFE'),
                 explanation: apiResult.recommendation || 'Policy enforced by PayGuard multi-source telemetry.'
             };
         }
@@ -1910,10 +1898,7 @@
             .replace(/'/g, '&#039;');
     }
 
-    // Initialization on Page Load
-    window.addEventListener('DOMContentLoaded', () => {
-
-    });
+    // URL Analysis is selected by default; StockShield has its own focused workspace.
 </script>
 </body>
 </html>
