@@ -1810,7 +1810,7 @@
                         const res = await fetch('/api/analyze-url', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ url: query })
+                            body: JSON.stringify({ url: query, checkReputation: true })
                         });
                         const payload = await res.json().catch(() => ({}));
                         if (!res.ok) throw new Error(payload.error || `URL analysis failed (HTTP ${res.status}).`);
