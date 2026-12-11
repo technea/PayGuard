@@ -482,7 +482,8 @@ test("StockShield discovery shows at most ten stocks with both positive price an
   const clientScript = readFileSync(path.join(process.cwd(), "public", "assets", "js", "stockshield.js"), "utf8");
   assert.match(html, /Top 10 by reported Base liquidity/);
   assert.match(clientScript, /positiveMetric\(stock\.market\?\.price_usd\) !== null/);
-  assert.match(clientScript, /positiveMetric\(stock\.market\?\.liquidity\?\.reported_total_liquidity_usd\) !== null/);\n  assert.match(clientScript, /positiveMetric\(stock\.market\?\.liquidity\?\.eligible_total_liquidity_usd\) !== null/);
+  assert.match(clientScript, /positiveMetric\(stock\.market\?\.liquidity\?\.reported_total_liquidity_usd\) !== null/);
+  assert.match(clientScript, /positiveMetric\(stock\.market\?\.liquidity\?\.eligible_total_liquidity_usd\) !== null/);
   assert.match(clientScript, /rows\.splice\(10\)/);
   assert.match(clientScript, /ranked by reported Base liquidity/);
   assert.doesNotMatch(html, /id="discovery-sort"/);
