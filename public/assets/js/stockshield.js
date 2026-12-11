@@ -396,7 +396,8 @@
     const query = $("discovery-search").value.trim().toLowerCase();
     const eligibleStocks = discoveredStocks.filter((stock) =>
       positiveMetric(stock.market?.price_usd) !== null &&
-      positiveMetric(stock.market?.liquidity?.reported_total_liquidity_usd) !== null
+      positiveMetric(stock.market?.liquidity?.reported_total_liquidity_usd) !== null &&
+      positiveMetric(stock.market?.liquidity?.eligible_total_liquidity_usd) !== null
     );
     const rows = eligibleStocks.filter((stock) => `${stock.name} ${stock.symbol}`.toLowerCase().includes(query));
     rows.sort((a, b) =>
@@ -521,16 +522,16 @@
   const loadDiscovery = async () => {
     const button = $("discovery-refresh");
     button.disabled = true;
-    $("discovery-status").textContent = "Loading Base reference directory and market snapshots.";
+    $("discovery-status").textContent = "Loading liquidity-qualified Top 10 Base stocks.";
     setStatus($("coverage-status"), "PENDING");
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10_000);
     try {
       const data = await requestJson("/api/stockshield/discovery", controller.signal);
-      if (!Array.isArray(data.stocks) || !Number.isInteger(data.chain_id) || data.chain_id !== 8453) throw new Error("Stock directory response did not match Base chain 8453.");
+      if (!Array.isArray(data.stocks) || data.stocks.length > 10 || !Number.isInteger(data.chain_id) || data.chain_id !== 8453) throw new Error("Stock directory response did not match Base chain 8453.");
       discoveredStocks = data.stocks.filter((stock) => stock && ADDRESS_RE.test(stock.contract_address || "") && typeof stock.symbol === "string" && typeof stock.name === "string");
       setStatus($("coverage-status"), data.status || "UNVERIFIED");
-      $("discovery-status").textContent = `${discoveredStocks.length} Base address reference(s) · ${data.checked_at ? `checked ${data.checked_at}` : "time not reported"}. Directory membership is not proof of backing.`;
+      $("discovery-status").textContent = `${discoveredStocks.length} qualified stock(s) · ${data.checked_at ? `checked ${data.checked_at}` : "time not reported"}. Directory membership is not proof of backing.`;
       renderDiscovery();
     } catch (error) {
       discoveredStocks = [];
