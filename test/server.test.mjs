@@ -163,6 +163,9 @@ test("GET /stockshield serves the redesigned evidence and discovery dashboard", 
   const html = await response.text();
   assert.match(html, /Check a tokenized stock before you trust it/);
   assert.match(html, /Available stock references/);
+  assert.match(html, /Binance Spot/);
+  assert.match(html, /Binance gap/);
+  assert.match(html, /indicative fetch-time comparison/);
   assert.match(html, /\/assets\/js\/stockshield\.js/);
   assert.match(html, /stockshield\/workstation/);
 
@@ -172,6 +175,9 @@ test("GET /stockshield serves the redesigned evidence and discovery dashboard", 
   const js = await fetch(baseUrl + "/assets/js/stockshield.js");
   assert.equal(js.status, 200);
   assert.match(js.headers.get("content-type"), /javascript/);
+  const jsText = await js.text();
+  assert.match(jsText, /binance_price_comparison/);
+  assert.match(jsText, /Indicative Binance vs Base pool gap/);
 });
 
 test("GET /stockshield/workstation preserves the existing StockShield agent workspace", async () => {
