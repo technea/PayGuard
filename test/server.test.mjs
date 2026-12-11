@@ -236,6 +236,18 @@ test("POST /api/inspect-calldata is guarded as UPCOMING", async () => {
   assert.equal(data.feature, "Calldata Inspector");
 });
 
+
+test("POST /api/scan-wallet-tokens is guarded as UPCOMING", async () => {
+  const response = await fetch(baseUrl + "/api/scan-wallet-tokens", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ walletAddress: "0x2222222222222222222222222222222222222222" })
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.status, "UPCOMING");
+  assert.equal(body.feature, "Wallet Holdings");
+});
+
 test("POST /api/token-security returns UNVERIFIED on unsupported chain (fail-closed)", async () => {
   const response = await fetch(baseUrl + "/api/token-security", {
     method: "POST",
