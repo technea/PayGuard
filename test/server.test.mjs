@@ -346,3 +346,29 @@ test("server rate limiting rejects excessive requests with HTTP 429", async () =
   }
   assert.equal(got429, true, "Expected 429 rate limit response under rapid burst");
 });
+
+
+test("security workspace fails closed and keeps experimental ML diagnostic-only", async () => {
+  const response = await fetch(baseUrl + "/workspace");
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /checkReputation:\\s*true/);
+  assert.match(html, /AbortSignal\\.timeout\\(10000\\)/);
+  assert.match(html, /No local heuristic verdict was substituted/);
+  assert.match(html, /Experimental model output/);
+  assert.match(html, /does not determine the security result/);
+  assert.match(html, /DECISION MARGIN \\(NOT A PROBABILITY\\)/);
+  assert.doesNotMatch(html, /mlProbability|VERIFIED PREDICTION/);
+});
+
+test("StockShield displays explicit Binance comparison states and neutral gap", async () => {
+  const response = await fetch(baseUrl + "/stockshield");
+  const html = await response.text();
+  assert.match(html, /Binance pair/);
+  assert.match(html, /Binance comparison/);
+  assert.match(html, /Absolute difference/);
+  assert.match(html, /no exchange trade timestamp/);
+  const jsResponse = await fetch(baseUrl + "/assets/js/stockshield.js");
+  const jsText = await jsResponse.text();
+  for (const phrase of ["No Binance pair configured for this contract", "Binance pair not available", "Quote currency is not USD", "Price units cannot be compared", "Price snapshots are too far apart", "Binance data unavailable", "Indicative price comparison"]) assert.ok(jsText.includes(phrase), phrase);
+});
