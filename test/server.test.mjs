@@ -352,13 +352,14 @@ test("security workspace fails closed and keeps experimental ML diagnostic-only"
   const response = await fetch(baseUrl + "/workspace");
   assert.equal(response.status, 200);
   const html = await response.text();
-  assert.match(html, /checkReputation:\\s*true/);
-  assert.match(html, /AbortSignal\\.timeout\\(10000\\)/);
+  assert.ok(html.includes("checkReputation: true"));
+  assert.ok(html.includes("AbortSignal.timeout(10000)"));
   assert.match(html, /No local heuristic verdict was substituted/);
   assert.match(html, /Experimental model output/);
   assert.match(html, /does not determine the security result/);
-  assert.match(html, /DECISION MARGIN \\(NOT A PROBABILITY\\)/);
-  assert.doesNotMatch(html, /mlProbability|VERIFIED PREDICTION/);
+  assert.ok(html.includes("DECISION MARGIN (NOT A PROBABILITY)"));
+  assert.ok(!html.includes("mlProbability") && !html.includes("VERIFIED PREDICTION"));
+  assert.ok(!html.includes("isKnownPhish") && !html.includes("Honeypot transfer trap signature detected"));
 });
 
 test("StockShield displays explicit Binance comparison states and neutral gap", async () => {
