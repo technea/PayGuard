@@ -641,6 +641,13 @@
             box-shadow: 0 0 16px var(--accent-amber-glow);
         }
 
+        .verdict-seal.neutral {
+            background: rgba(138, 138, 138, 0.10);
+            color: var(--text-secondary);
+            border: 1px solid var(--border-hairline);
+            box-shadow: none;
+        }
+
         .verdict-seal.pass {
             background: rgba(16, 185, 129, 0.12);
             color: var(--accent-green);
@@ -1894,10 +1901,10 @@
 
 // URL and contract targets never use local keyword/address heuristics.
         if (isUrlTarget || isContractTarget) {
-            const raw = String(apiResult?.verdict || apiResult?.dimensions?.securityVerdict || 'UNVERIFIED').toUpperCase();
+            const raw = String(apiResult?.verdict || apiResult?.dimensions?.securityVerdict || apiResult?.status || 'UNVERIFIED').toUpperCase();
             const risk = ['KNOWN_MALICIOUS','SUSPICIOUS','CAUTION','BLOCK','CRITICAL','MALICIOUS','RISK_DETECTED'].includes(raw);
             const noSignal = ['NO_KNOWN_THREAT','EXPECTED_DOMAIN_MATCH','PASS','NO_RISK_SIGNAL_DETECTED'].includes(raw);
-            const verdict = risk ? 'RISK_DETECTED' : (noSignal ? 'NO_RISK_SIGNAL' : (raw === 'ERROR' ? 'ERROR' : 'UNVERIFIED'));
+            const verdict = risk ? 'RISK_DETECTED' : (noSignal ? 'NO_RISK_SIGNAL' : (['ERROR','RPC_UNAVAILABLE'].includes(raw) ? raw : (['PARTIAL','UPCOMING','PENDING','NOT_CHECKED'].includes(raw) ? raw : 'UNVERIFIED')));
             return { target: query, type: isUrlTarget ? 'Website Security' : 'Contract Security', verdict, score: risk ? 85 : 0,
                 summary: apiResult?.summary || (noSignal ? 'No risk signal was detected. This is not a safety guarantee.' : 'The backend did not return enough evidence to verify this target.'),
                 ml: apiResult?.ml && typeof apiResult.ml === 'object' ? apiResult.ml : null,
@@ -2167,9 +2174,10 @@
             scoreLabel.style.color = 'var(--accent-red)';
             scoreFill.style.backgroundColor = 'var(--accent-red)';
             advisoryAction.style.color = 'var(--accent-red)';
-        } else if (['ERROR','UNVERIFIED','NOT_CHECKED'].includes(res.verdict)) {
-            badge.classList.add('warn'); badgeIcon.innerHTML = ICONS.caution;
-            badgeText.textContent = res.verdict === 'ERROR' ? 'SECURITY CHECK UNAVAILABLE' : (res.verdict === 'NOT_CHECKED' ? 'CHECK NOT PERFORMED' : 'COULD NOT VERIFY');
+        } else if (['ERROR','UNVERIFIED','NOT_CHECKED','RPC_UNAVAILABLE','PARTIAL','UPCOMING','PENDING'].includes(res.verdict)) {
+            badge.classList.add(['PARTIAL','PENDING'].includes(res.verdict) ? 'warn' : 'neutral'); badgeIcon.innerHTML = ICONS.caution;
+            const stateLabels = { ERROR: 'SECURITY CHECK UNAVAILABLE', UNVERIFIED: 'COULD NOT VERIFY', NOT_CHECKED: 'CHECK NOT PERFORMED', RPC_UNAVAILABLE: 'BASE NETWORK CHECK UNAVAILABLE', PARTIAL: 'PARTIAL RESULTS', UPCOMING: 'NOT AVAILABLE YET', PENDING: 'CHECKING' };
+            badgeText.textContent = stateLabels[res.verdict];
             scoreLabel.textContent = 'NOT SCORED — INSUFFICIENT EVIDENCE'; scoreLabel.style.color = 'var(--text-secondary)';
             scoreFill.style.backgroundColor = 'var(--text-secondary)'; advisoryAction.style.color = 'var(--text-secondary)';
         } else if (res.verdict === 'NO_RISK_SIGNAL') {
