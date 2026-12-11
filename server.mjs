@@ -993,6 +993,26 @@ async function requestHandler(req, res) {
         statusCode = upstream.status;
         return sendJson(res, statusCode, upstream.body);
       }
+      const readOnlyRoutes = {
+        "/api/stockshield/liquidity": "liquidity",
+        "/api/stockshield/liquidity-probe": "liquidityProbe",
+        "/api/stockshield/oracle": "oracle",
+        "/api/stockshield/market-manipulation": "marketManipulation",
+        "/api/stockshield/authenticity": "authenticity",
+        "/api/stockshield/discovery/top10": "top10",
+        "/api/stockshield/afterbook/tape": "afterbookTape",
+        "/api/stockshield/afterbook/basis-stats": "afterbookBasisStats"
+      };
+      const readOnlyOperation = readOnlyRoutes[parsed.pathname];
+      if (req.method === "GET" && readOnlyOperation) {
+        const upstream = await proxyStockShieldRequest({
+          operation: readOnlyOperation,
+          address: parsed.searchParams.get("address"),
+          clientIp
+        });
+        statusCode = upstream.status;
+        return sendJson(res, statusCode, upstream.body);
+      }
       if (req.method === "GET" && parsed.pathname === "/api/stockshield/inspect") {
         const upstream = await proxyStockShieldRequest({
           operation: "inspect",

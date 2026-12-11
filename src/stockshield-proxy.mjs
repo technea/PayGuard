@@ -7,6 +7,14 @@ const OPERATIONS = {
   rpcHealth: () => "/stockshield/base/rpc-health",
   discovery: () => "/stockshield/discovery?limit=50",
   market: address => `/stockshield/market/${encodeURIComponent(address)}`,
+  liquidity: address => `/stockshield/liquidity/${encodeURIComponent(address)}`,
+  liquidityProbe: address => `/stockshield/liquidity-probe/${encodeURIComponent(address)}`,
+  oracle: address => `/stockshield/oracle/${encodeURIComponent(address)}`,
+  marketManipulation: address => `/stockshield/market-manipulation/${encodeURIComponent(address)}`,
+  authenticity: address => `/stockshield/authenticity/${encodeURIComponent(address)}`,
+  top10: () => "/stockshield/discovery/top10",
+  afterbookTape: () => "/stockshield/afterbook/tape",
+  afterbookBasisStats: () => "/stockshield/afterbook/basis-stats",
   contractSecurity: address => `/stockshield/contract-security/${encodeURIComponent(address)}`,
   chat: () => "/stockshield/agent/chat"
 };
@@ -141,7 +149,7 @@ export async function proxyStockShieldRequest({ operation, address, body, client
   if (!pathForOperation) {
     return { status: 400, body: { error: "Unsupported StockShield operation." } };
   }
-  if ((operation === "inspect" || operation === "nav" || operation === "market" || operation === "contractSecurity") && !ADDRESS_RE.test(address || "")) {
+  if ((operation === "inspect" || operation === "nav" || operation === "market" || operation === "contractSecurity" || operation === "liquidity" || operation === "liquidityProbe" || operation === "oracle" || operation === "marketManipulation" || operation === "authenticity") && !ADDRESS_RE.test(address || "")) {
     return { status: 400, body: { error: "A valid Base token contract address is required." } };
   }
   if (operation === "chat") {
@@ -221,6 +229,7 @@ export async function proxyStockShieldRequest({ operation, address, body, client
     const valid =
       operation === "discovery" ? (isObject(parsed) && (["AVAILABLE", "REFERENCE_DATA_AVAILABLE", "PARTIAL", "UNVERIFIED"].includes(parsed.status)) && parsed.chain_id === 8453 && Array.isArray(parsed.stocks) && parsed.stocks.length <= 50 && parsed.stocks.every(stock => isObject(stock) && isString(stock.symbol) && isString(stock.name) && isString(stock.contract_address) && ADDRESS_RE.test(stock.contract_address) && isObject(stock.market))) :
         operation === "market" ? (isObject(parsed) && isString(parsed.token_address) && parsed.token_address.toLowerCase() === address.toLowerCase() && parsed.chain_id === 8453 && isString(parsed.status) && isStringArray(parsed.evidence)) :
+        ["liquidity", "liquidityProbe", "oracle", "marketManipulation", "authenticity", "top10", "afterbookTape", "afterbookBasisStats"].includes(operation) ? isObject(parsed) :
         operation === "contractSecurity" ? validContractSecurityResponse(parsed, address) :
           operation === "inspect" ? validInspectionResponse(parsed, address) :
         operation === "rpcHealth" ? validRpcHealthResponse(parsed) :
@@ -246,4 +255,3 @@ export async function proxyStockShieldRequest({ operation, address, body, client
     clearTimeout(timeout);
   }
 }
-

@@ -12,7 +12,7 @@
   --ss-green:#5eead4;--ss-amber:#fbbf24;--ss-red:#fb7185;
 }
 html,body{background:var(--ss-canvas)!important;color:var(--ss-text)!important}
-body{font-family:"Inter","Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;font-size:.875rem;line-height:1.5;-webkit-font-smoothing:antialiased}
+body{font-family:"Space Grotesk",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;font-size:.875rem;line-height:1.5;-webkit-font-smoothing:antialiased}
 .ss-shell{display:grid;grid-template-columns:238px minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:24px;align-items:start;max-width:none;padding:0 clamp(16px,2vw,30px)}
 .ss-topbar{grid-column:2;grid-row:1;position:sticky;top:0;z-index:20;background:var(--ss-canvas);border-color:var(--ss-line);min-height:76px}
 .ss-main{grid-column:2;grid-row:2;min-width:0;padding-top:26px}
@@ -24,6 +24,14 @@ body{font-family:"Inter","Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"S
 .ss-lede,.ss-overview-cell p,.ss-section-note,.ss-help,.ss-context-note{color:var(--ss-muted)!important;line-height:1.6!important;max-width:65ch;text-wrap:pretty}
 h1,h2,h3{text-wrap:balance}
 .ss-overview,.ss-lookup,.ss-evidence-section,.ss-results{margin-bottom:24px}
+.market-context-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 24px}
+.market-context-card{min-width:0;padding:14px 16px;border:1px solid var(--ss-line);border-radius:12px;background:var(--ss-surface);box-shadow:0 8px 24px rgba(18,38,63,.035)}
+.market-context-label{display:block;color:var(--ss-muted);font:600 10px/1.4 "Fira Code",monospace;letter-spacing:.08em;text-transform:uppercase}
+.market-context-card strong{display:block;margin-top:7px;color:var(--ss-text);font-size:15px;font-weight:600}
+.market-context-card small{display:block;margin-top:4px;color:var(--ss-muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.market-context-card[data-state="ok"] strong{color:var(--ss-green)}
+.market-context-card[data-state="warn"] strong{color:var(--ss-amber)}
+.market-context-card[data-state="error"] strong{color:var(--ss-red)}
 .ss-overview{border-radius:12px}
 .ss-overview-cell+.ss-overview-cell{border-color:var(--ss-line)}
 .ss-status{display:inline-flex;align-items:center;gap:6px;padding:4px 10px!important;border-radius:6px!important;font-size:12px!important;font-weight:500;letter-spacing:.01em;background:var(--ss-raised)!important;border-color:var(--ss-line)!important;color:var(--ss-secondary)!important;white-space:nowrap}
@@ -311,6 +319,7 @@ h1,h2,h3,.ss-overview-value,.market-summary-card .ss-overview-value{font-family:
  .market-tape-heading{align-items:flex-start!important}.market-live-indicator{font-size:10px}.market-tape-actions{gap:8px}
  .ss-section-nav{gap:15px!important}.ss-section-nav a{font-size:11px!important}
 }
+@media(max-width:760px){.market-context-strip{grid-template-columns:1fr}}
 @media(max-width:420px){.market-controls{grid-template-columns:1fr!important}.market-tape-actions{flex-direction:column;align-items:flex-end}.market-mobile-metrics{gap:6px}.market-mobile-card{padding:11px}}
 
 /* Reference-versus-pool columns mirror Afterbook's cash/onchain comparison tape. */

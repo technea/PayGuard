@@ -262,6 +262,38 @@
     return body;
   };
 
+  const setContextCard = (prefix, state, title, detail) => {
+    const card = $(`${prefix}-context-status`)?.closest(".market-context-card");
+    const status = $(`${prefix}-context-status`);
+    const note = $(`${prefix}-context-detail`);
+    if (!status || !note) return;
+    if (card) card.dataset.state = state;
+    status.textContent = title;
+    note.textContent = detail;
+  };
+  const loadMarketContext = async () => {
+    const [rpc, basis, tape] = await Promise.all([
+      requestJson("/api/stockshield/rpc-health").catch(() => null),
+      requestJson("/api/stockshield/afterbook/basis-stats").catch(() => null),
+      requestJson("/api/stockshield/afterbook/tape").catch(() => null)
+    ]);
+    if (rpc?.status === "VERIFIED" && rpc?.chain_id === 8453) {
+      setContextCard("rpc", "ok", "Connected", rpc.latest_block ? `Base block ${rpc.latest_block.toLocaleString()}` : "Base mainnet · 8453");
+    } else {
+      setContextCard("rpc", "error", "Unavailable", "Chain health could not be verified");
+    }
+    if (basis?.status === "REFERENCE_AVAILABLE") {
+      setContextCard("basis", "ok", "Available", `${basis.freshness || "Provider reference"} · advisory only`);
+    } else {
+      setContextCard("basis", "warn", "Unverified", "Afterbook basis context is unavailable");
+    }
+    if (tape?.status === "REFERENCE_AVAILABLE") {
+      setContextCard("tape", "ok", "Available", `${tape.freshness || "Provider reference"} · market-wide`);
+    } else {
+      setContextCard("tape", "warn", "Unverified", "Afterbook tape context is unavailable");
+    }
+  };
+
   const DISCOVERY_PAGE_SIZE = 25;
   let discoveryPage = 0;
   const marketNumber = (value) => {
@@ -468,6 +500,7 @@
   $("discovery-page-prev").addEventListener("click", () => { discoveryPage = Math.max(0, discoveryPage - 1); renderDiscovery(); });
   $("discovery-page-next").addEventListener("click", () => { discoveryPage += 1; renderDiscovery(); });
   $("discovery-refresh").addEventListener("click", loadDiscovery);
+  loadMarketContext();
   loadDiscovery();
 
   $("inspection-form").addEventListener("submit", async (event) => {

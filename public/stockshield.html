@@ -9,7 +9,7 @@
   <link rel="icon" type="image/svg+xml" href="/assets/payguard-mark.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/css/stockshield.css">
   <link rel="stylesheet" href="/assets/css/afterbook-stockshield.css">
   <link rel="stylesheet" href="/assets/css/stockshield-mobile.css">
@@ -64,6 +64,12 @@
           <div class="ss-overview-value" id="market-missing-count">—</div>
           <p>Shown below, never silently removed</p>
         </article>
+      </section>
+
+      <section class="market-context-strip" aria-label="Live market context">
+        <article class="market-context-card"><span class="market-context-label">Base RPC</span><strong id="rpc-context-status">Checking</strong><small id="rpc-context-detail">Read-only chain health</small></article>
+        <article class="market-context-card"><span class="market-context-label">Afterbook basis</span><strong id="basis-context-status">Checking</strong><small id="basis-context-detail">Market-wide reference context</small></article>
+        <article class="market-context-card"><span class="market-context-label">Tape context</span><strong id="tape-context-status">Checking</strong><small id="tape-context-detail">Cached advisory observations</small></article>
       </section>
 
       <nav class="ss-section-nav" aria-label="Market sections">
