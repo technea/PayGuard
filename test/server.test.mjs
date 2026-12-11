@@ -77,8 +77,9 @@ test("payment checker returns advisory result and never sends payment", async ()
   });
   const body = await response.json();
   assert.equal(response.status, 200);
-  assert.equal(body.status, "PASS");
-  assert.equal(body.paymentExecuted, false);
+  assert.equal(body.status, "UPCOMING");
+  assert.equal(body.feature, "Payment Check");
+  assert.equal(body.paymentExecuted, undefined);
 });
 test("threat report is a redacted draft and never transmits free-form notes", async () => {
   const response = await fetch(baseUrl + "/api/threat-report", {
@@ -152,7 +153,8 @@ test("GET /dashboard serves interactive HTML web application", async () => {
   const html = await response.text();
   assert.ok(html.includes("PayGuard"));
   assert.ok(html.includes("Website check"));
-  assert.ok(html.includes("Payment check"));
+  assert.ok(html.includes("Payment Check"));
+  assert.ok(html.includes("UPCOMING"));
 });
 
 test("GET /stockshield serves the redesigned evidence and discovery dashboard", async () => {
@@ -214,7 +216,7 @@ test("GET /api/capabilities reports configured features and supported chains", a
   assert.ok(data.modules.includes("calldata-inspector"));
 });
 
-test("POST /api/inspect-calldata decodes ERC-20 calldata and provides policy verdict", async () => {
+test("POST /api/inspect-calldata is guarded as UPCOMING", async () => {
   const response = await fetch(baseUrl + "/api/inspect-calldata", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -230,8 +232,8 @@ test("POST /api/inspect-calldata decodes ERC-20 calldata and provides policy ver
   });
   assert.equal(response.status, 200);
   const data = await response.json();
-  assert.equal(data.verdict, "PASS");
-  assert.equal(data.operation, "ERC20_TRANSFER");
+  assert.equal(data.status, "UPCOMING");
+  assert.equal(data.feature, "Calldata Inspector");
 });
 
 test("POST /api/token-security returns UNVERIFIED on unsupported chain (fail-closed)", async () => {
@@ -264,7 +266,7 @@ test("POST /api/address-security rejects malformed address input fail-closed", a
   assert.equal(data.dataStatus, "MALFORMED_INPUT");
 });
 
-test("POST /api/near-security handles valid, invalid, and unregistered account requests", async () => {
+test("POST /api/near-security is guarded as UPCOMING for valid and invalid input", async () => {
   // 1. Invalid input
   const resInvalid = await fetch(baseUrl + "/api/near-security", {
     method: "POST",
@@ -275,8 +277,8 @@ test("POST /api/near-security handles valid, invalid, and unregistered account r
   });
   assert.equal(resInvalid.status, 200);
   const dataInvalid = await resInvalid.json();
-  assert.equal(dataInvalid.status, "INVALID_ACCOUNT_ID");
-  assert.equal(dataInvalid.verdict, "HIGH");
+  assert.equal(dataInvalid.status, "UPCOMING");
+  assert.equal(dataInvalid.feature, "NEAR Security");
 
   // 2. Valid input targeting canonical account (wrap.near)
   const resValid = await fetch(baseUrl + "/api/near-security", {
@@ -288,9 +290,8 @@ test("POST /api/near-security handles valid, invalid, and unregistered account r
   });
   assert.equal(resValid.status, 200);
   const dataValid = await resValid.json();
-  assert.ok(["AVAILABLE", "UNVERIFIED"].includes(dataValid.status));
-  assert.ok(["LOW", "MEDIUM", "HIGH", "UNVERIFIED"].includes(dataValid.verdict));
-  assert.equal(dataValid.target, "wrap.near");
+  assert.equal(dataValid.status, "UPCOMING");
+  assert.equal(dataValid.feature, "NEAR Security");
 });
 
 test("GET /whitepaper and /faq serve browser-readable documentation", async () => {
