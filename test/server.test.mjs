@@ -165,7 +165,7 @@ test("GET /stockshield serves the redesigned evidence and discovery dashboard", 
   assert.match(html, /Available stock references/);
   assert.match(html, /Binance Spot/);
   assert.match(html, /Price gap/);
-  assert.match(html, /indicative fetch-time comparison/);
+  assert.match(html, /indicative fetch-time snapshot/);
   assert.match(html, /\/assets\/js\/stockshield\.js/);
   assert.match(html, /stockshield\/workstation/);
 
