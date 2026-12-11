@@ -16,7 +16,7 @@ test("StockShield separates directory, price comparison and contract investigati
 test("StockShield discovery uses compact stock cards instead of the wide 13-column table", () => {
   assert.match(html, /id="discovery-rows"/);
   assert.match(script, /className = "ss-stock-card"/);
-  assert.match(script, /id\("comparison-rows"\)/);
+  assert.match(script, /\$\("comparison-rows"\)/);
   assert.doesNotMatch(html, /ss-discovery-table/);
 });
 
