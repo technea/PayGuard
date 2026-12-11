@@ -1806,16 +1806,20 @@
                         const res = await fetch('/api/assess', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ contractAddress: query, chainId: 8453, verifyContract: true })
+                            body: JSON.stringify({ contractAddress: query, chainId: 8453, verifyContract: true }),
+                            signal: AbortSignal.timeout(10000)
                         });
-                        if (res.ok) apiResult = await res.json();
+                        if (!res.ok) throw new Error('Contract security API returned HTTP ' + res.status);
+                        apiResult = await res.json();
                     } else if (activeMod === 'address' || (activeMod === 'auto' && query.startsWith('0x') && query.length === 42)) {
                         const res = await fetch('/api/address-security', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ address: query, chainId: 8453 })
+                            body: JSON.stringify({ address: query, chainId: 8453 }),
+                            signal: AbortSignal.timeout(10000)
                         });
-                        if (res.ok) apiResult = await res.json();
+                        if (!res.ok) throw new Error('Address security API returned HTTP ' + res.status);
+                        apiResult = await res.json();
                     } else if (activeMod === 'payment') {
                         const recipient = document.getElementById('subRecipientInput').value.trim() || '0x000000000000000000000000000000000000dead';
                         const amount = document.getElementById('subAmountInput').value.trim() || '0.1';
