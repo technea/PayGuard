@@ -410,6 +410,20 @@
       const binanceObservation = binance.observation || {};
       const comparison = market.binance_price_comparison || {};
       const priceGap = market.price_gap || market.provider_reference_data?.price_gap || {};
+      const stateLabels = {
+        NO_EXPLICIT_ADDRESS_MAPPING: "No Binance pair configured for this contract",
+        BINANCE_SYMBOL_MAPPING_MISSING: "No Binance pair configured for this contract",
+        BINANCE_SPOT_SYMBOL_NOT_LISTED: "Binance pair not available",
+        BINANCE_QUOTE_CURRENCY_IS_NOT_USD: "Quote currency is not USD",
+        BINANCE_PRICE_BASIS_NOT_EXPLICITLY_COMPATIBLE_WITH_BASE_TOKEN_UNIT: "Price units cannot be compared",
+        PRICE_SNAPSHOT_FETCH_TIMES_TOO_FAR_APART: "Price snapshots are too far apart",
+        BINANCE_SPOT_SOURCE_UNAVAILABLE_OR_MALFORMED: "Binance data unavailable",
+        BINANCE_SPOT_HTTP_ERROR: "Binance data unavailable",
+        BINANCE_SPOT_REFERENCE_UNAVAILABLE: "Binance data unavailable",
+        INDICATIVE_COMPARISON: "Indicative price comparison"
+      };
+      const reasonCode = (comparison.evidence || binance.evidence || ["BINANCE_SPOT_REFERENCE_UNAVAILABLE"])[0];
+      const comparisonNote = stateLabels[reasonCode] || comparison.status || binance.status || "UNVERIFIED";
       const card = document.createElement("article");
       card.className = "ss-stock-card";
       const head = document.createElement("div");
@@ -453,7 +467,7 @@
         : "Not comparable";
       metric("Binance vs Base gap", gapLabel, comparison.status === "INDICATIVE_COMPARISON"
         ? comparison.gap_direction || "Indicative snapshot"
-        : (comparison.evidence || binance.evidence || ["Comparison unavailable"])[0].replace(/_/g, " "));
+        : comparisonNote);
       metric("24h volume", money(market.volume_24h_usd), "Indexed Base pool data");
       metric("Reported liquidity", money(market.liquidity?.reported_total_liquidity_usd), market.pair_count != null ? `${market.pair_count} indexed pool(s)` : "Pool count unavailable");
       const actions = document.createElement("div");
@@ -476,7 +490,9 @@
         money(market.price_usd) || "Unavailable",
         money(stock.reference_price_usd) || "Unavailable",
         binanceObservation.reference_price != null ? `${binanceObservation.reference_price} ${binanceObservation.original_currency || ""}`.trim() : "Unavailable",
-        comparison.status === "INDICATIVE_COMPARISON" && Number.isFinite(comparison.gap_percent) ? `${comparison.gap_percent > 0 ? "+" : ""}${number(comparison.gap_percent, 4)}%` : "Unavailable",
+        binance.pair_symbol || "Not configured",
+        comparison.status === "INDICATIVE_COMPARISON" && Number.isFinite(comparison.gap_percent) ? `${comparison.gap_percent > 0 ? "+" : ""}${number(comparison.gap_percent, 4)}%` : comparisonNote,
+        comparison.status === "INDICATIVE_COMPARISON" && Number.isFinite(comparison.absolute_difference_usd) ? money(comparison.absolute_difference_usd) || "Unavailable" : "Unavailable",
         priceGap.status === "COMPARABLE" && Number.isFinite(Number(priceGap.spread_pct)) ? `${number(Number(priceGap.spread_pct), 4)}%` : "Not returned",
         comparison.status === "INDICATIVE_COMPARISON" ? "Indicative" : (comparison.status || binance.status || "UNVERIFIED")
       ];
