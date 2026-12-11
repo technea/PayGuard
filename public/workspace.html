@@ -555,29 +555,6 @@
             transform: translateY(1px);
         }
 
-        /* Specialized Sub-Inputs (e.g. For Payment Guard or Spender) */
-        .sub-input-row {
-            display: none;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 12px;
-            animation: fadeIn 0.2s ease;
-        }
-
-        .sub-input-field {
-            background-color: var(--surface-console);
-            border: 1px solid var(--border-hairline);
-            border-radius: 4px;
-            padding: 10px 14px;
-            font-family: var(--font-mono);
-            font-size: 0.8rem;
-            color: var(--text-primary);
-            outline: none;
-        }
-
-        .sub-input-field:focus {
-            border-color: var(--accent-cyan);
-        }
-
         /* Scan Evaluation Cockpit */
         .verdict-cockpit {
             background-color: var(--surface-console);
@@ -1182,8 +1159,7 @@
                 <div class="brand-title-row">
                     <h1 class="brand-title">PAYGUARD</h1>
                     <span class="kernel-pill">
-                        <span class="kernel-pulse" id="kernelStatusBeacon"></span>
-                        READ-ONLY
+                                    READ-ONLY
                     </span>
                 </div>
                 <div class="brand-subtitle">Website and Base stock security checks</div>
@@ -1336,12 +1312,6 @@
     ];
 
     let currentModuleIndex = 0;
-    let currentFilter = 'ALL';
-    let isStreamPaused = false;
-    let streamTimer = null;
-    let activeThreats = 1;
-    let totalScans = 1448;
-    let currentBlock = 22481948;
 
     // SVG Icons
     const ICONS = {
@@ -1517,10 +1487,6 @@
         scanBtn.disabled = true;
         scanBtnText.textContent = 'AUDITING...';
 
-        // Increment Scans Counter
-        totalScans++;
-        document.getElementById('totalScansCount').textContent = totalScans.toLocaleString();
-
         const activeMod = MODULES[currentModuleIndex].id;
 
         try {
@@ -1534,51 +1500,6 @@
                             body: JSON.stringify({ url: query })
                         });
                         if (res.ok) apiResult = await res.json();
-                    } else if (activeMod === 'calldata' || (activeMod === 'auto' && query.startsWith('0x') && query.length > 42)) {
-                        const res = await fetch('/api/inspect-calldata', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ calldata: query })
-                        });
-                        if (res.ok) apiResult = await res.json();
-                    } else if (activeMod === 'token') {
-                        const res = await fetch('/api/token-security', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ address: query, chainId: 8453 })
-                        });
-                        if (res.ok) apiResult = await res.json();
-                    } else if (activeMod === 'address' || (activeMod === 'auto' && query.startsWith('0x') && query.length === 42)) {
-                        const res = await fetch('/api/address-security', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ address: query, chainId: 8453 })
-                        });
-                        if (res.ok) apiResult = await res.json();
-                    } else if (activeMod === 'payment') {
-                        const recipient = document.getElementById('subRecipientInput').value.trim() || '0x000000000000000000000000000000000000dead';
-                        const amount = document.getElementById('subAmountInput').value.trim() || '0.1';
-                        const res = await fetch('/api/check-payment', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ url: query, recipient, amount })
-                        });
-                        if (res.ok) apiResult = await res.json();
-                    } else if (activeMod === 'wallet') {
-                        const res = await fetch('/api/scan-wallet-tokens', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ address: query, network: 'base' })
-                        });
-                        if (res.ok) apiResult = await res.json();
-                    } else if (activeMod === 'near' || query.endsWith('.near')) {
-                        const res = await fetch('/api/near-security', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ accountId: query })
-                        });
-                        if (res.ok) apiResult = await res.json();
-                    }
                 } catch (e) {
                     console.warn('[PayGuard] Live API error, running local deterministic security engine.', e);
                 }
@@ -1593,17 +1514,6 @@
                 evaluation.verdict === 'CRITICAL' ? 'CRIT' : (evaluation.verdict === 'WARNING' ? 'WARN' : 'PASS'),
                 `Audit [${evaluation.type}]: <code>${escapeHtml(query.slice(0, 36))}${query.length > 36 ? '...' : ''}</code> → <strong>${evaluation.verdict}</strong> (${evaluation.score}/100)`
             );
-
-            // Update Threat Metric
-            if (evaluation.verdict === 'CRITICAL') {
-                activeThreats++;
-                const countDisplay = document.getElementById('activeThreatCount');
-                countDisplay.textContent = String(activeThreats).padStart(2, '0');
-                countDisplay.className = 'metric-readout critical';
-                document.getElementById('threatTag').textContent = 'CRITICAL ALERT';
-                document.getElementById('threatSummaryText').textContent = evaluation.summary;
-                document.getElementById('threatCard').classList.add('status-critical');
-            }
 
         } catch (err) {
             console.error('Scan Error:', err);
