@@ -89,13 +89,23 @@
     appendPair(fields, "Evidence source", state.source);
     appendCodes($("b20-codes"), [...(Array.isArray(state.evidence) ? state.evidence : []), ...(Array.isArray(multiplier.evidence) ? multiplier.evidence : [])]);
   };
-  const appendOracle = (oracle) => {
+  const appendOracle = (oracle, binanceMarket = {}) => {
     setStatus($("oracle-status"), oracle.status);
     const fields = $("oracle-fields");
     fields.replaceChildren();
     appendPair(fields, "Reference price", money(oracle.reference_price_usd));
     appendPair(fields, "Reference basis", oracle.price_basis === "base_dex_minus_reference" ? "Base DEX minus reference" : oracle.price_basis);
     appendPair(fields, "Base DEX price", money(oracle.dex_price_usd));
+    const binanceSpot = binanceMarket.binance_spot || {};
+    const binanceObservation = binanceSpot.observation || {};
+    const binanceComparison = binanceMarket.binance_price_comparison || {};
+    appendPair(fields, "Binance Spot price", binanceObservation.reference_price != null ? `${binanceObservation.reference_price} ${binanceObservation.original_currency || ""}`.trim() : null);
+    appendPair(fields, "Binance trading pair", binanceSpot.pair_symbol);
+    appendPair(fields, "Binance price-gap status", binanceComparison.status || binanceSpot.status || "UNVERIFIED");
+    appendPair(fields, "Indicative Binance vs Base pool gap", Number.isFinite(binanceComparison.gap_percent) ? `${binanceComparison.gap_percent > 0 ? "+" : ""}${number(binanceComparison.gap_percent, 4)}%` : null);
+    appendPair(fields, "Absolute price difference", money(binanceComparison.absolute_difference_usd));
+    appendPair(fields, "Comparison timing", binanceComparison.comparison_method === "FETCH_TIME_SNAPSHOT_ONLY" ? "Fetch-time snapshot only" : binanceComparison.comparison_method);
+    appendPair(fields, "Binance comparison note", binanceComparison.warning || binanceSpot.note);
     appendPair(fields, "Divergence", Number.isFinite(oracle.divergence_pct) ? `${number(oracle.divergence_pct, 4)}%` : null);
     appendPair(fields, "Signed basis", Number.isFinite(oracle.basis_bps) ? `${number(oracle.basis_bps, 2)} bps` : null);
     appendPair(fields, "Applied threshold", Number.isFinite(oracle.threshold_pct) ? `${number(oracle.threshold_pct, 4)}%` : oracle.thresholds?.applied_pct != null ? `${number(oracle.thresholds.applied_pct, 4)}%` : null);
@@ -249,7 +259,7 @@
     const evidence = result.evidence && typeof result.evidence === "object" ? result.evidence : {};
     appendIdentity(evidence);
     appendB20(evidence);
-    appendOracle(evidence.oracle || {});
+    appendOracle(evidence.oracle || {}, evidence.binance_spot_market_comparison || {});
     appendLiquidity(evidence);
     appendIntegrity(evidence.market_manipulation || {});
     appendProvider(evidence.binance_reference || {});
@@ -365,6 +375,17 @@
       marketStatus.title = market.status || "UNVERIFIED";
       const dex = document.createElement("td"); dex.className = "ss-number"; dex.textContent = money(market.price_usd) || "Unavailable";
       const reference = document.createElement("td"); reference.className = "ss-number"; reference.textContent = money(stock.reference_price_usd) || "Unavailable";
+      const binanceObservation = market.binance_spot?.observation || {};
+      const binance = document.createElement("td"); binance.className = "ss-number";
+      binance.textContent = binanceObservation.reference_price != null
+        ? `${number(Number(binanceObservation.reference_price), 6) || binanceObservation.reference_price} ${binanceObservation.original_currency || ""}`.trim()
+        : "Unavailable";
+      const comparison = market.binance_price_comparison || {};
+      const gap = document.createElement("td"); gap.className = "ss-number";
+      gap.textContent = Number.isFinite(comparison.gap_percent) && comparison.status === "INDICATIVE_COMPARISON"
+        ? `${comparison.gap_percent > 0 ? "+" : ""}${number(comparison.gap_percent, 4)}%`
+        : "Not comparable";
+      if (comparison.warning) gap.title = comparison.warning;
       const change = document.createElement("td"); change.className = "ss-number"; change.textContent = Number.isFinite(market.price_change_24h_pct) ? `${number(market.price_change_24h_pct, 4)}%` : "Unavailable";
       const liquidityValue = market.liquidity?.reported_total_liquidity_usd;
       const liquidity = document.createElement("td"); liquidity.className = "ss-number"; liquidity.textContent = money(liquidityValue) || (market.status === "NO_ACTIVE_MARKET" ? "No indexed pool data" : "Unavailable");
@@ -372,7 +393,7 @@
       const inspect = document.createElement("button"); inspect.type = "button"; inspect.className = "ss-button ss-button-secondary ss-discovery-inspect"; inspect.textContent = "Inspect";
       inspect.addEventListener("click", () => { $("token-address").value = stock.contract_address; $("inspection-form").requestSubmit(); });
       action.appendChild(inspect);
-      row.append(company, address, marketStatus, dex, reference, change, liquidity, action);
+      row.append(company, address, marketStatus, dex, reference, binance, gap, change, liquidity, action);
       body.appendChild(row);
     });
     $("discovery-table-wrap").hidden = rows.length === 0;
