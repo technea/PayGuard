@@ -475,3 +475,29 @@ test("redesigned StockShield dashboard exposes real discovery and links to the e
   assert.doesNotMatch(html, /eth_requestAccounts/);
   assert.doesNotMatch(html, /eth_sendTransaction/, "StockShield quote preview must never submit a transaction");
 });
+
+
+test("optional contract audit transport and provider failures degrade to UNVERIFIED", async () => {
+  const unavailable = await proxyStockShieldRequest({
+    operation: "contractSecurity", address: TOKEN, env: ENV,
+    fetchImpl: async () => { throw new Error("provider offline"); }
+  });
+  assert.equal(unavailable.status, 200);
+  assert.equal(unavailable.body.status, "UNVERIFIED");
+  assert.equal(unavailable.body.reason_code, "OPTIONAL_CONTRACT_AUDIT_UNAVAILABLE");
+
+  const upstreamFailure = await proxyStockShieldRequest({
+    operation: "contractSecurity", address: TOKEN, env: ENV,
+    fetchImpl: async () => jsonResponse({ error: "temporarily unavailable" }, 503)
+  });
+  assert.equal(upstreamFailure.status, 200);
+  assert.equal(upstreamFailure.body.status, "UNVERIFIED");
+
+  const malformed = await proxyStockShieldRequest({
+    operation: "contractSecurity", address: TOKEN, env: ENV,
+    fetchImpl: async () => new Response("not-json", { status: 200, headers: { "content-type": "text/plain" } })
+  });
+  assert.equal(malformed.status, 200);
+  assert.equal(malformed.body.status, "UNVERIFIED");
+  assert.equal(malformed.body.reason_code, "OPTIONAL_CONTRACT_AUDIT_INVALID_RESPONSE");
+});
