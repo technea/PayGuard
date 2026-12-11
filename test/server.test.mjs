@@ -185,7 +185,7 @@ test("GET /workspace serves single-file Web3 security workspace", async () => {
   assert.equal(response.status, 200);
   assert.ok(response.headers.get("content-type")?.includes("text/html"));
   const html = await response.text();
-  assert.ok(html.includes("PayGuard Security Workspace"));
+  assert.ok(html.includes("PAYGUARD"), "workspace should render the PayGuard brand");
   assert.ok(html.includes("Active Threat Vectors"));
   assert.ok(html.includes("Node Consensus Health"));
   assert.ok(html.includes("logStream"));
