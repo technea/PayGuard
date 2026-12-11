@@ -641,6 +641,13 @@
             box-shadow: 0 0 16px var(--accent-amber-glow);
         }
 
+        .verdict-seal.neutral {
+            background: rgba(138, 138, 138, 0.10);
+            color: var(--text-secondary);
+            border: 1px solid var(--border-hairline);
+            box-shadow: none;
+        }
+
         .verdict-seal.pass {
             background: rgba(16, 185, 129, 0.12);
             color: var(--accent-green);
@@ -1421,15 +1428,16 @@
                         </div>
                     </div>
 
-                    <div class="tri-box" style="margin-top: 18px;" aria-live="polite" aria-label="Machine learning inference result">
+                    <div class="tri-box" style="margin-top: 18px;" aria-live="polite" aria-label="Experimental model diagnostic">
                         <div class="tri-box-title">
-                            <span>ML Inference (separate from rule-based verdict)</span>
+                            <span>Experimental model output</span>
                         </div>
+                        <p class="tri-box-body" style="margin-bottom: 10px;">This model is experimental and does not determine the security result.</p>
                         <div class="tri-box-body" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; font-family: var(--font-mono); font-size: 0.75rem;">
-                            <div><span style="color: var(--text-secondary);">STATUS</span><br><strong id="mlStatus">UNAVAILABLE</strong></div>
-                            <div><span style="color: var(--text-secondary);">PREDICTION</span><br><strong id="mlPrediction">UNAVAILABLE</strong></div>
-                            <div><span style="color: var(--text-secondary);">LABEL</span><br><strong id="mlLabel">UNAVAILABLE</strong></div>
-                            <div><span style="color: var(--text-secondary);">PROBABILITY</span><br><strong id="mlProbability">UNAVAILABLE</strong></div>
+                            <div><span style="color: var(--text-secondary);">MODEL STATUS</span><br><strong id="mlStatus">UNAVAILABLE</strong></div>
+                            <div><span style="color: var(--text-secondary);">MODEL PREDICTION</span><br><strong id="mlPrediction">UNAVAILABLE</strong></div>
+                            <div><span style="color: var(--text-secondary);">MODEL LABEL</span><br><strong id="mlLabel">UNAVAILABLE</strong></div>
+                            <div><span style="color: var(--text-secondary);">DECISION MARGIN (NOT A PROBABILITY)</span><br><strong id="mlDecisionMargin">UNAVAILABLE</strong></div>
                         </div>
                     </div>
 
@@ -1782,9 +1790,11 @@
                         const res = await fetch('/api/analyze-url', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ url: query })
+                            body: JSON.stringify({ url: query, checkReputation: true }),
+                            signal: AbortSignal.timeout(10000)
                         });
-                        if (res.ok) apiResult = await res.json();
+                        if (!res.ok) throw new Error('URL security API returned HTTP ' + res.status);
+                        apiResult = await res.json();
                     } else if (activeMod === 'auto' && /^0x[0-9a-fA-F]{64}$/.test(query)) {
                         const res = await fetch('/api/assess', {
                             method: 'POST',
@@ -1803,16 +1813,20 @@
                         const res = await fetch('/api/assess', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ contractAddress: query, chainId: 8453, verifyContract: true })
+                            body: JSON.stringify({ contractAddress: query, chainId: 8453, verifyContract: true }),
+                            signal: AbortSignal.timeout(10000)
                         });
-                        if (res.ok) apiResult = await res.json();
+                        if (!res.ok) throw new Error('Contract security API returned HTTP ' + res.status);
+                        apiResult = await res.json();
                     } else if (activeMod === 'address' || (activeMod === 'auto' && query.startsWith('0x') && query.length === 42)) {
                         const res = await fetch('/api/address-security', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ address: query, chainId: 8453 })
+                            body: JSON.stringify({ address: query, chainId: 8453 }),
+                            signal: AbortSignal.timeout(10000)
                         });
-                        if (res.ok) apiResult = await res.json();
+                        if (!res.ok) throw new Error('Address security API returned HTTP ' + res.status);
+                        apiResult = await res.json();
                     } else if (activeMod === 'payment') {
                         const recipient = document.getElementById('subRecipientInput').value.trim() || '0x000000000000000000000000000000000000dead';
                         const amount = document.getElementById('subAmountInput').value.trim() || '0.1';
@@ -1838,7 +1852,8 @@
                         if (res.ok) apiResult = await res.json();
                     }
                 } catch (e) {
-                    console.warn('[PayGuard] Live API error, running local deterministic security engine.', e);
+                    console.warn('[PayGuard] Live API unavailable; returning an unverified result.', e);
+                    apiResult = { __requestError: true, errorName: e?.name || 'Error' };
                 }
             }
 
@@ -1875,8 +1890,32 @@
     // Deterministic Security Evaluator (Covers all 8 shifted security modules)
     function evaluateTarget(query, activeMod, apiResult) {
         const lower = query.toLowerCase();
+        const isUrlTarget = activeMod === 'url' || (activeMod === 'auto' && (query.startsWith('http://') || query.startsWith('https://')));
+        const isContractTarget = activeMod === 'token' || activeMod === 'address' || (activeMod === 'auto' && /^0x[0-9a-fA-F]{40}$/.test(query));
+        if ((isUrlTarget || isContractTarget) && (!apiResult || apiResult.__requestError)) {
+            return { target: query, type: isUrlTarget ? 'Website Security' : 'Contract Security', verdict: apiResult?.__requestError ? 'ERROR' : 'UNVERIFIED', score: 0,
+                summary: apiResult?.__requestError ? 'The security service could not complete this check. No local heuristic verdict was substituted.' : 'No backend security evidence was returned. This target remains unverified.',
+                vectors: [{ tag: 'WARN', text: apiResult?.__requestError ? 'Backend check unavailable' : 'No security evidence returned' }],
+                action: 'DO NOT TREAT THIS RESULT AS VERIFIED', explanation: 'PayGuard does not infer phishing or honeypot status from URL keywords or hard-coded contract addresses.' };
+        }
 
-        // If Unified Security Intelligence Engine (/api/assess) returned dimensions
+// URL and contract targets never use local keyword/address heuristics.
+        if (isUrlTarget || isContractTarget) {
+            const raw = String(apiResult?.verdict || apiResult?.dimensions?.securityVerdict || apiResult?.status || 'UNVERIFIED').toUpperCase();
+            const risk = ['KNOWN_MALICIOUS','SUSPICIOUS','BLOCK','CRITICAL','MALICIOUS','RISK_DETECTED'].includes(raw);
+            const caution = ['CAUTION','REVIEW','WARNING'].includes(raw);
+            const noSignal = ['NO_KNOWN_THREAT','EXPECTED_DOMAIN_MATCH','PASS','NO_RISK_SIGNAL_DETECTED'].includes(raw);
+            const verdict = risk ? 'RISK_DETECTED' : (caution ? 'WARNING' : (noSignal ? 'NO_RISK_SIGNAL' : (['ERROR','RPC_UNAVAILABLE'].includes(raw) ? raw : (['PARTIAL','UPCOMING','PENDING','NOT_CHECKED'].includes(raw) ? raw : 'UNVERIFIED'))));
+            return { target: query, type: isUrlTarget ? 'Website Security' : 'Contract Security', verdict, score: risk ? 85 : (caution ? 45 : 0),
+                summary: apiResult?.summary || (noSignal ? 'No risk signal was detected. This is not a safety guarantee.' : 'The backend did not return enough evidence to verify this target.'),
+                ml: apiResult?.ml && typeof apiResult.ml === 'object' ? apiResult.ml : null,
+                vectors: (apiResult?.checks || apiResult?.signals || apiResult?.findings || []).map(s => ({tag:risk?'CRIT':'WARN',text:typeof s==='string'?s:(s.detail||s.name||JSON.stringify(s))})),
+                action: risk ? 'STOP AND REVIEW THE DETECTED RISK' : (caution ? 'REVIEW THE FINDINGS BEFORE PROCEEDING' : 'VERIFY THROUGH INDEPENDENT TRUSTED SOURCES'),
+                explanation: noSignal ? 'No configured risk signal was found. This does not prove the website or contract is safe.' : (apiResult?.recommendation || 'Only backend security evidence is used for this result.') };
+        }
+
+        
+                // If Unified Security Intelligence Engine (/api/assess) returned dimensions
         if (apiResult && apiResult.dimensions) {
             const dims = apiResult.dimensions;
             const isCrit = dims.securityVerdict === 'BLOCK';
@@ -1910,6 +1949,7 @@
                 verdict: isCrit ? 'CRITICAL' : (isWarn ? 'WARNING' : 'SAFE'),
                 score,
                 summary: apiResult.summary || 'Evaluated through PayGuard Security Intelligence Engine.',
+                ml: apiResult.ml && typeof apiResult.ml === 'object' ? apiResult.ml : null,
                 vectors,
                 action: isCrit ? 'BLOCK TRANSACTION EXECUTION' : (isWarn ? 'REVIEW BEFORE PROCEEDING' : 'ADVISORY CHECKS PASSED'),
                 explanation: `Assessment Schema: ${apiResult.assessmentSchemaVersion || 'v1'} | Sources: ${(apiResult.evidenceSources || []).join(', ') || 'multi-source'}`
@@ -1934,138 +1974,6 @@
                 })),
                 action: isCrit ? 'BLOCK TRANSACTION EXECUTION' : (isWarn ? 'REVIEW BEFORE PROCEEDING' : 'VERIFIED SAFE'),
                 explanation: apiResult.recommendation || 'Policy enforced by PayGuard multi-source telemetry.'
-            };
-        }
-
-        // 1. Phishing / Malicious URL Detection
-        if (lower.startsWith('http://') || lower.startsWith('https://')) {
-            const isKnownPhish = lower.includes('claim') || lower.includes('airdrop') || 
-                                 lower.includes('uniswap-v3-claim') || lower.includes('free-mint') ||
-                                 lower.includes('sync-wallet') || lower.includes('.xyz') || lower.includes('.finance');
-            const isSafeCanonical = lower.includes('base.org') || lower.includes('ethereum.org') || 
-                                    lower.includes('uniswap.org') || lower.includes('aerodrome.finance');
-
-            if (isSafeCanonical && !lower.includes('claim')) {
-                return {
-                    target: query,
-                    type: 'URL Sentinel',
-                    verdict: 'SAFE',
-                    score: 4,
-                    summary: 'Canonical domain verified against trusted web3 registries.',
-                    vectors: [
-                        { tag: 'PASS', text: 'TLS certificate authentic & valid' },
-                        { tag: 'PASS', text: 'Matches canonical ecosystem registry' },
-                        { tag: 'PASS', text: 'Zero homoglyph or zero-width character manipulation' }
-                    ],
-                    action: 'SAFE TO BROWSE',
-                    explanation: 'The target destination is a recognized, official ecosystem resource with zero malicious signatures.'
-                };
-            }
-
-            if (isKnownPhish) {
-                return {
-                    target: query,
-                    type: 'Phishing URL',
-                    verdict: 'CRITICAL',
-                    score: 96,
-                    summary: 'Drainer phishing site spoofing decentralized application interface.',
-                    vectors: [
-                        { tag: 'CRIT', text: 'Impersonation of decentralized protocol branding' },
-                        { tag: 'CRIT', text: 'High-risk keyword match: "claim" / "airdrop"' },
-                        { tag: 'WARN', text: 'Domain registered within past 14 days' }
-                    ],
-                    action: 'TERMINATE CONNECTION IMMEDIATELY',
-                    explanation: 'Site attempts to initiate unverified wallet approvals designed to drain native ETH and ERC-20 balances.'
-                };
-            }
-
-            return {
-                target: query,
-                type: 'Unindexed URL',
-                verdict: 'WARNING',
-                score: 52,
-                summary: 'Domain lacks canonical verification history. Proceed with caution.',
-                vectors: [
-                    { tag: 'WARN', text: 'Unverified external third-party domain' },
-                    { tag: 'PASS', text: 'No active blacklisting records' }
-                ],
-                action: 'PROCEED WITH VIGILANCE',
-                explanation: 'Inspect any requested transaction payload thoroughly before confirming in your wallet.'
-            };
-        }
-
-        // 2. Calldata Inspection
-        if (query.startsWith('0x') && query.length > 42) {
-            const selector = query.slice(0, 10).toLowerCase();
-            const isUnlimitedApprove = selector === '0x095ea7b3' && query.includes('ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff');
-
-            if (isUnlimitedApprove) {
-                return {
-                    target: query.slice(0, 42) + '...',
-                    type: 'ERC-20 Calldata',
-                    verdict: 'CRITICAL',
-                    score: 98,
-                    summary: 'Unlimited token approval (MAX_UINT256) granting total asset custody.',
-                    vectors: [
-                        { tag: 'CRIT', text: 'Selector 0x095ea7b3: approve(address, uint256)' },
-                        { tag: 'CRIT', text: 'Spender granted unrestricted allowance (2^256 - 1)' },
-                        { tag: 'CRIT', text: 'Target spender is unverified in Base router registry' }
-                    ],
-                    action: 'REJECT WALLET SIGNING REQUEST',
-                    explanation: 'Signing this payload grants the counterparty contract unrestricted authority to withdraw all tokens without future consent.'
-                };
-            }
-
-            return {
-                target: query.slice(0, 42) + '...',
-                type: 'Transaction Calldata',
-                verdict: 'WARNING',
-                score: 45,
-                summary: 'Custom contract execution payload detected. Verify gas limits.',
-                vectors: [
-                    { tag: 'WARN', text: `Method selector identified: ${selector}` },
-                    { tag: 'PASS', text: 'Payload length conforms to ABI specification' }
-                ],
-                action: 'SIMULATE TRANSACTION DIFF',
-                explanation: 'Execute local simulation to preview state changes before broadcasting to the Base mempool.'
-            };
-        }
-
-        // 3. Contract / Token / Address Assessment
-        if (query.startsWith('0x') && query.length === 42) {
-            const isKnownSafe = lower === '0x4200000000000000000000000000000000000006' || 
-                                lower === '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
-
-            if (isKnownSafe) {
-                return {
-                    target: query,
-                    type: 'Verified Smart Contract',
-                    verdict: 'SAFE',
-                    score: 0,
-                    summary: 'Verified Base canonical contract (Canonical System Address).',
-                    vectors: [
-                        { tag: 'PASS', text: 'Bytecode verified on BaseScan' },
-                        { tag: 'PASS', text: 'Official system contract / canonical bridge' },
-                        { tag: 'PASS', text: 'Zero honeypot or transfer-restriction logic' }
-                    ],
-                    action: 'VERIFIED SAFE FOR INTERACTION',
-                    explanation: 'Contract is part of the core Base ecosystem infrastructure with established audit pedigree.'
-                };
-            }
-
-            return {
-                target: query,
-                type: 'Smart Contract',
-                verdict: 'CRITICAL',
-                score: 92,
-                summary: 'Honeypot transfer trap signature detected. Reverts on secondary transfer attempts.',
-                vectors: [
-                    { tag: 'CRIT', text: 'Bytecode incorporates asymmetric sell-fee trap (>95%)' },
-                    { tag: 'CRIT', text: 'Owner can arbitrarily pause trading and freeze transfers' },
-                    { tag: 'WARN', text: 'Unverified source bytecode deployment' }
-                ],
-                action: 'BLOCK CONTRACT INTERACTION',
-                explanation: 'Purchasing tokens from this contract will result in locked assets that cannot be liquidated or transferred.'
             };
         }
 
@@ -2119,7 +2027,7 @@
         const mlStatus = document.getElementById('mlStatus');
         const mlPrediction = document.getElementById('mlPrediction');
         const mlLabel = document.getElementById('mlLabel');
-        const mlProbability = document.getElementById('mlProbability');
+        const mlDecisionMargin = document.getElementById('mlDecisionMargin');
 
         card.style.display = 'block';
 
@@ -2127,14 +2035,23 @@
         targetType.textContent = res.type.toUpperCase();
 
         badge.className = 'verdict-seal';
-        if (res.verdict === 'CRITICAL') {
+        if (res.verdict === 'RISK_DETECTED' || res.verdict === 'CRITICAL') {
             badge.classList.add('crit');
             badgeIcon.innerHTML = ICONS.block;
-            badgeText.textContent = 'CRITICAL THREAT INTERCEPTED';
+            badgeText.textContent = 'RISK DETECTED';
             scoreLabel.textContent = `${res.score} / 100 [CRITICAL]`;
             scoreLabel.style.color = 'var(--accent-red)';
             scoreFill.style.backgroundColor = 'var(--accent-red)';
             advisoryAction.style.color = 'var(--accent-red)';
+        } else if (['ERROR','UNVERIFIED','NOT_CHECKED','RPC_UNAVAILABLE','PARTIAL','UPCOMING','PENDING'].includes(res.verdict)) {
+            badge.classList.add(['PARTIAL','PENDING'].includes(res.verdict) ? 'warn' : 'neutral'); badgeIcon.innerHTML = ICONS.caution;
+            const stateLabels = { ERROR: 'SECURITY CHECK UNAVAILABLE', UNVERIFIED: 'COULD NOT VERIFY', NOT_CHECKED: 'CHECK NOT PERFORMED', RPC_UNAVAILABLE: 'BASE NETWORK CHECK UNAVAILABLE', PARTIAL: 'PARTIAL RESULTS', UPCOMING: 'NOT AVAILABLE YET', PENDING: 'CHECKING' };
+            badgeText.textContent = stateLabels[res.verdict];
+            scoreLabel.textContent = 'NOT SCORED — INSUFFICIENT EVIDENCE'; scoreLabel.style.color = 'var(--text-secondary)';
+            scoreFill.style.backgroundColor = 'var(--text-secondary)'; advisoryAction.style.color = 'var(--text-secondary)';
+        } else if (res.verdict === 'NO_RISK_SIGNAL') {
+            badge.classList.add('neutral'); badgeIcon.innerHTML = ICONS.caution; badgeText.textContent = 'NO RISK SIGNAL DETECTED';
+            scoreLabel.textContent = 'NOT A SAFETY GUARANTEE'; scoreLabel.style.color = 'var(--text-secondary)'; scoreFill.style.backgroundColor = 'var(--text-secondary)'; advisoryAction.style.color = 'var(--text-secondary)';
         } else if (res.verdict === 'WARNING') {
             badge.classList.add('warn');
             badgeIcon.innerHTML = ICONS.caution;
@@ -2144,13 +2061,13 @@
             scoreFill.style.backgroundColor = 'var(--accent-amber)';
             advisoryAction.style.color = 'var(--accent-amber)';
         } else {
-            badge.classList.add('pass');
-            badgeIcon.innerHTML = ICONS.pass;
-            badgeText.textContent = 'VERIFIED SECURE';
-            scoreLabel.textContent = `${res.score} / 100 [PASS]`;
-            scoreLabel.style.color = 'var(--accent-green)';
-            scoreFill.style.backgroundColor = 'var(--accent-green)';
-            advisoryAction.style.color = 'var(--accent-green)';
+            badge.classList.add('neutral');
+            badgeIcon.innerHTML = ICONS.caution;
+            badgeText.textContent = 'NO RISK SIGNAL DETECTED';
+            scoreLabel.textContent = 'NOT A SAFETY GUARANTEE';
+            scoreLabel.style.color = 'var(--text-secondary)';
+            scoreFill.style.backgroundColor = 'var(--text-secondary)';
+            advisoryAction.style.color = 'var(--text-secondary)';
         }
 
         scoreFill.style.width = `${res.score}%`;
@@ -2159,18 +2076,14 @@
         advisoryExplanation.textContent = res.explanation;
 
         const ml = res.ml && typeof res.ml === 'object' ? res.ml : null;
-        const mlAvailable = ml && (ml.status === 'AVAILABLE' || ml.status === 'VERIFIED') &&
-            (ml.prediction === 0 || ml.prediction === 1) &&
-            typeof ml.label === 'string' && Number.isFinite(Number(ml.probability)) &&
-            Number(ml.probability) >= 0 && Number(ml.probability) <= 1;
-        mlStatus.textContent = mlAvailable ? 'VERIFIED PREDICTION' : 'UNVERIFIED / DEGRADED';
+        const mlAvailable = ml && (ml.status === 'AVAILABLE' || ml.status === 'DEGRADED') && (ml.prediction === 0 || ml.prediction === 1) && typeof ml.label === 'string';
+        const decisionMargin = ml?.decisionScore ?? ml?.decision_margin ?? ml?.decisionMargin;
+        mlStatus.textContent = mlAvailable ? 'EXPERIMENTAL — DIAGNOSTIC ONLY' : (ml?.status || 'UNAVAILABLE');
         mlPrediction.textContent = mlAvailable ? String(ml.prediction) : 'UNAVAILABLE';
         mlLabel.textContent = mlAvailable ? ml.label : 'UNAVAILABLE';
-        mlProbability.textContent = mlAvailable ? `${(Number(ml.probability) * 100).toFixed(2)}%` : 'UNAVAILABLE';
-        mlStatus.style.color = mlAvailable ? 'var(--accent-green)' : 'var(--accent-amber)';
-        mlPrediction.style.color = mlAvailable ? 'var(--text-primary)' : 'var(--text-secondary)';
-        mlLabel.style.color = mlAvailable ? 'var(--text-primary)' : 'var(--text-secondary)';
-        mlProbability.style.color = mlAvailable ? 'var(--text-primary)' : 'var(--text-secondary)';
+        mlDecisionMargin.textContent = mlAvailable && Number.isFinite(Number(decisionMargin)) ? Number(decisionMargin).toFixed(5) : 'UNAVAILABLE';
+        mlStatus.style.color = 'var(--text-secondary)'; mlPrediction.style.color = 'var(--text-primary)';
+        mlLabel.style.color = 'var(--text-primary)'; mlDecisionMargin.style.color = 'var(--text-primary)';
 
         // Populate Vectors
         vectorList.innerHTML = '';

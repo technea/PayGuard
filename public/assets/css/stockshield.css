@@ -54,11 +54,10 @@ h1 { max-width: 840px; margin-block-end: 8px; font-size: clamp(28px, 3vw, 40px);
 .ss-overview-cell p { min-height: 40px; margin-block: 8px 13px; color: var(--ss-muted); font-size: 12px; line-height: 1.5; }
 
 .ss-status { display: inline-flex; align-items: center; min-height: 23px; padding: 3px 7px; border: 1px solid #46515f; border-radius: 3px; color: #cad2dc; background: #1a212a; font: 500 10px/1.4 var(--ss-mono); letter-spacing: .025em; white-space: nowrap; }
-.ss-status[data-status="VERIFIED"], .ss-status[data-status="NO_RISK_SIGNAL_DETECTED"], .ss-status[data-status="NO_DIVERGENCE_DETECTED"], .ss-status[data-status="NO_ABNORMAL_MARKET_SIGNAL"], .ss-status[data-status="NO_CONTRACT_RISK_SIGNAL_DETECTED"], .ss-status[data-status="SUPPLY_MATCH"], .ss-status[data-status="READ"] { color: var(--ss-green); border-color: #315b47; background: #14221b; }
+.ss-status[data-status="VERIFIED"], .ss-status[data-status="NO_DIVERGENCE_DETECTED"], .ss-status[data-status="NO_ABNORMAL_MARKET_SIGNAL"], .ss-status[data-status="NO_CONTRACT_RISK_SIGNAL_DETECTED"], .ss-status[data-status="SUPPLY_MATCH"], .ss-status[data-status="READ"] { color: var(--ss-green); border-color: #315b47; background: #14221b; }
 .ss-status[data-status="RISK_DETECTED"], .ss-status[data-status="PRICE_ORACLE_RISK"], .ss-status[data-status="CONTRACT_SECURITY_RISK"], .ss-status[data-status="SUPPLY_MISMATCH"] { color: var(--ss-red); border-color: #704044; background: #29191b; }
 .ss-status[data-status="LOW_LIQUIDITY"], .ss-status[data-status="ZERO_LIQUIDITY_REPORTED"], .ss-status[data-status="LIQUIDITY_CONCENTRATION_RISK"], .ss-status[data-status="ORACLE_STALE"], .ss-status[data-status="POSSIBLE_MANIPULATION_SIGNAL"], .ss-status[data-status="CONTRACT_SECURITY_CAUTION"], .ss-status[data-status="REVIEW"] { color: var(--ss-amber); border-color: #66552f; background: #282216; }
 .ss-status[data-status="PENDING"] { color: var(--ss-blue); border-color: #365680; background: #16243a; }
-.ss-status[data-status="ERROR"] { color: var(--ss-red); border-color: #704044; background: #29191b; }
 .ss-status-large { min-height: 30px; padding: 5px 10px; font-size: 11px; }
 
 .ss-button { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; padding: 9px 14px; border: 1px solid transparent; border-radius: 4px; cursor: pointer; font-size: 13px; font-weight: 600; transition: background-color 140ms var(--ss-ease), border-color 140ms var(--ss-ease), color 140ms var(--ss-ease), transform 120ms var(--ss-ease); }
@@ -335,3 +334,20 @@ html, body { max-width: 100%; overflow-x: clip; }
   .ss-evidence-section { padding-inline: 10px; }
   .ss-button { max-width: 100%; }
 }
+
+
+/* Explicit evidence-state colors: unknown is neutral, incomplete is amber, risk is red. */
+.ss-status[data-status="UNVERIFIED"],
+.ss-status[data-status="NOT_CHECKED"],
+.ss-status[data-status="UPCOMING"],
+.ss-status[data-status="RPC_UNAVAILABLE"] { color: var(--ss-secondary); border-color: var(--ss-line); background: var(--ss-raised); }
+.ss-status[data-status="PARTIAL"],
+.ss-status[data-status="PENDING"],
+.ss-status[data-status="REVIEW"],
+.ss-status[data-status="LOW_LIQUIDITY"],
+.ss-status[data-status="ORACLE_STALE"] { color: var(--ss-amber); border-color: #66552f; background: #282216; }
+.ss-status[data-status="RISK_DETECTED"] { color: var(--ss-red); border-color: #704044; background: #29191b; }
+.ss-status[data-status="ERROR"],
+.ss-status[data-status="NO_RISK_SIGNAL_DETECTED"] { color: var(--ss-secondary); border-color: var(--ss-line); background: var(--ss-raised); }
+.ss-status[data-status="INDICATIVE_COMPARISON"],
+.ss-number[data-status="INDICATIVE_COMPARISON"] { color: var(--ss-secondary); }
