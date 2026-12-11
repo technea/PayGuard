@@ -43,6 +43,9 @@
     if (!nav || shell.querySelector(".pg-sidebar")) return;
     const aside = document.createElement("aside");
     aside.className = "pg-sidebar"; aside.setAttribute("aria-label", "Security modules"); aside.innerHTML = sidebarMarkup;
+    nav.querySelectorAll('.module-nav-btn').forEach((button) => { if (button.id !== 'tabUrl') button.remove(); });
+    const urlTab = nav.querySelector('#tabUrl');
+    if (urlTab) urlTab.querySelector('span').textContent = 'URL Analysis';
     aside.appendChild(nav);
     const links = document.createElement("div");
     links.className = "pg-sidebar-route-links";
@@ -87,7 +90,7 @@
     if (!shell || !header || !main || shell.querySelector(".pg-sidebar")) return;
     const aside = document.createElement("aside");
     aside.className = "pg-sidebar";
-    aside.innerHTML = sidebarMarkup + '<nav class="pg-route-nav" aria-label="Security modules"><a class="pg-sidebar-link" href="/dashboard#tabAuto">' + navSvg.overview + '<span>All checks</span></a><a class="pg-sidebar-link" href="/dashboard#tabUrl">' + navSvg.url + '<span>Website check</span></a><a class="pg-sidebar-link" href="/dashboard#tabToken">' + navSvg.token + '<span>Token check</span></a><a class="pg-sidebar-link" href="/dashboard#tabAddress">' + navSvg.address + '<span>Wallet address</span></a><a class="pg-sidebar-link" href="/dashboard#tabCalldata">' + navSvg.calldata + '<span>Transaction check</span></a><a class="pg-sidebar-link active" href="/stockshield" aria-current="page">' + navSvg.stockshield + '<span>StockShield</span></a></nav><div class="pg-sidebar-foot"><strong>BASE MAINNET · 8453</strong>Read-only security intelligence. No signing or transaction execution.</div>';
+    aside.innerHTML = sidebarMarkup + '<nav class="pg-route-nav" aria-label="Security modules"><a class="pg-sidebar-link" href="/dashboard#tabUrl">' + navSvg.url + '<span>URL Analysis</span></a><a class="pg-sidebar-link active" href="/stockshield" aria-current="page">' + navSvg.stockshield + '<span>Stock Analysis</span></a></nav><div class="pg-sidebar-foot"><strong>BASE MAINNET · 8453</strong>Read-only checks. No signing or transaction execution.</div>';
     shell.insertBefore(aside, header);
     addThemeButton(header.querySelector(".ss-topnav"));
   };
@@ -109,7 +112,7 @@
     const id = location.hash.slice(1);
     if (id === "stockshield") { showStockShieldView(true); return; }
     showStockShieldView(false);
-    const map = { tabAuto:"auto",tabUrl:"url",tabToken:"token",tabAddress:"address",tabCalldata:"calldata",tabPayment:"payment",tabWallet:"wallet",tabNear:"near" };
+    const map = { tabUrl:"url" };
     if (map[id] && typeof window.selectModule === "function") window.selectModule(map[id]);
   };
   const start = () => {
