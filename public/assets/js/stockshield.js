@@ -91,6 +91,17 @@
   };
   const appendLiquidity = (evidence) => {
     const pools = evidence.liquidity || {};
+    setStatus($("liquidity-status"), pools.status || "UNVERIFIED");
+    const fields = $("liquidity-fields");
+    fields.replaceChildren();
+    appendPair(fields, "Reported total liquidity", money(pools.reported_total_liquidity_usd));
+    appendPair(fields, "Largest reported pool", money(pools.reported_top_pool_liquidity_usd));
+    appendPair(fields, "Largest pool share", Number.isFinite(pools.top_pool_share_pct) ? `${number(pools.top_pool_share_pct, 2)}%` : null);
+    appendPair(fields, "Pools with liquidity data", pools.pool_count);
+    appendPair(fields, "Pool source status", pools.source_status);
+    appendPair(fields, "Provider error type", pools.provider_error_type);
+    appendPair(fields, "Data source", pools.source || pools.provider);
+    appendPair(fields, "Observed", pools.observation_timestamp || pools.checked_at, { mono: true });
 
     const body = $("pool-rows");
     const poolRows = Array.isArray(pools.pool_evidence) ? pools.pool_evidence : [];
@@ -189,9 +200,7 @@
     appendContract(contract);
     ensureFieldState("identity-fields", evidence.authenticity?.status);
     ensureFieldState("b20-fields", evidence.b20_state?.status);
-    ensureFieldState("oracle-fields", evidence.oracle?.status);
-    ensureFieldState("liquidity-fields", evidence.executable_exit?.status || evidence.liquidity?.status);
-    ensureFieldState("integrity-fields", evidence.market_manipulation?.status);
+    ensureFieldState("liquidity-fields", evidence.liquidity?.status);
     ensureFieldState("provider-fields", evidence.binance_reference?.status);
     $("pool-empty").hidden = Array.isArray(evidence.liquidity?.pool_evidence) && evidence.liquidity.pool_evidence.length > 0;
 
