@@ -19,10 +19,13 @@ function jsonResponse(payload, status = 200) {
   });
 }
 
-test("main dashboard fails closed instead of using local heuristic verdicts after API failure", () => {
+test("main dashboard is URL-only and fails closed when live analysis is unavailable", () => {
   const html = readFileSync(path.join(process.cwd(), "public", "index.html"), "utf8");
-  assert.ok(html.includes("if (!apiResult)"), "missing API results must not reach local heuristics");
-  assert.ok(html.includes("No local heuristic verdict was substituted"));
+  assert.ok(html.includes("fetch('/api/analyze-url'"));
+  assert.ok(html.includes("verdict: 'UNVERIFIED'"));
+  assert.ok(html.includes("No local fallback verdict was substituted"));
+  assert.doesNotMatch(html, /isKnownPhish|isSafeCanonical|Honeypot transfer trap signature detected/);
+  assert.doesNotMatch(html, /\/api\/(assess|inspect-calldata|check-payment|scan-wallet-tokens|near-security)/);
 });
 test("proxyStockShieldRequest validates address and server config", async () => {
   const badAddr = await proxyStockShieldRequest({ operation: "inspect", address: "0x123", env: ENV });
@@ -464,28 +467,30 @@ test("contract-security proxy validates exact Base chain and token identity", as
   assert.equal(unsupportedChain.status, 502);
 });
 
-test("redesigned StockShield dashboard exposes real discovery and links to the existing agent workspace", () => {
+test("StockShield exposes contract identity and liquidity evidence without unrelated navigation", () => {
   const html = readFileSync(path.join(process.cwd(), "public", "stockshield.html"), "utf8");
   const clientScript = readFileSync(path.join(process.cwd(), "public", "assets", "js", "stockshield.js"), "utf8");
-  assert.match(html, /Available stock references/);
+  assert.match(html, /Listed stock references/);
   assert.match(clientScript, /\/api\/stockshield\/discovery/);
   assert.match(clientScript, /contract-security/);
-  assert.match(html, /stockshield\/workstation/);
-  assert.match(html, /A listing match does not prove legal ownership/);
+  assert.match(html, /href="\/dashboard"/);
+  assert.doesNotMatch(html, /stockshield\/workstation/);
+  assert.match(html, /Directory entries are issuer-reference matches, not proof of backing/);
   assert.doesNotMatch(html, /eth_requestAccounts/);
-  assert.doesNotMatch(html, /eth_sendTransaction/, "StockShield quote preview must never submit a transaction");
+  assert.doesNotMatch(html, /eth_sendTransaction/);
 });
 
 
-test("StockShield discovery shows at most ten stocks with both positive price and liquidity", () => {
+test("StockShield discovery shows at most ten stocks with provider-reported liquidity only", () => {
   const html = readFileSync(path.join(process.cwd(), "public", "stockshield.html"), "utf8");
   const clientScript = readFileSync(path.join(process.cwd(), "public", "assets", "js", "stockshield.js"), "utf8");
   assert.match(html, /Top 10 by reported Base liquidity/);
-  assert.match(clientScript, /positiveMetric\(stock\.market\?\.price_usd\) !== null/);
-  assert.match(clientScript, /positiveMetric\(stock\.market\?\.liquidity\?\.reported_total_liquidity_usd\) !== null/);
-  assert.match(clientScript, /positiveMetric\(stock\.market\?\.liquidity\?\.eligible_total_liquidity_usd\) !== null/);
-  assert.match(clientScript, /rows\.splice\(10\)/);
-  assert.match(clientScript, /ranked by reported Base liquidity/);
+  assert.match(clientScript, /stock\.market\?\.liquidity\?\.reported_total_liquidity_usd/);
+  assert.match(clientScript, /Number\.isFinite\(value\) && value >= 0/);
+  assert.match(clientScript, /\.slice\(0, 10\)/);
+  assert.match(clientScript, /ranked by provider-reported liquidity/);
+  assert.doesNotMatch(clientScript, /price_usd|reference_price_usd|binance_price_comparison|NAV/i);
+  assert.doesNotMatch(html, /price|NAV|Binance/i);
   assert.doesNotMatch(html, /id="discovery-sort"/);
   assert.doesNotMatch(clientScript, /discovery-sort/);
 });
