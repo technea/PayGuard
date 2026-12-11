@@ -140,18 +140,6 @@
     appendPair(fields, "Request result", contract.error_message);
     appendCodes($("contract-codes"), [...(Array.isArray(contract.hit_risks) ? contract.hit_risks : []), ...(Array.isArray(contract.hit_cautions) ? contract.hit_cautions : []), ...(Array.isArray(contract.evidence) ? contract.evidence : [])]);
   };
-  const appendProvider = (provider) => {
-    setStatus($("provider-status"), provider.status);
-    const fields = $("provider-fields");
-    fields.replaceChildren();
-    appendPair(fields, "Provider", provider.provider);
-    appendPair(fields, "Base supported", provider.base_chain_supported);
-    appendPair(fields, "Supported provider chains", provider.supported_chain_ids);
-    appendPair(fields, "Chain", provider.chain_id);
-    appendPair(fields, "Contract mapping", provider.contract_address, { mono: true });
-    appendPair(fields, "Provider claim only", provider.provider_claim_only);
-    appendCodes($("provider-codes"), provider.evidence);
-  };
   const renderProvenance = (risk, evidence, contract) => {
     const rows = $("provenance-rows");
     rows.replaceChildren();
@@ -196,12 +184,10 @@
     appendIdentity(evidence);
     appendB20(evidence);
     appendLiquidity(evidence);
-    appendProvider(evidence.binance_reference || {});
     appendContract(contract);
     ensureFieldState("identity-fields", evidence.authenticity?.status);
     ensureFieldState("b20-fields", evidence.b20_state?.status);
     ensureFieldState("liquidity-fields", evidence.liquidity?.status);
-    ensureFieldState("provider-fields", evidence.binance_reference?.status);
     $("pool-empty").hidden = Array.isArray(evidence.liquidity?.pool_evidence) && evidence.liquidity.pool_evidence.length > 0;
 
     const findings = Array.isArray(result.finding_details) ? result.finding_details : [];
@@ -231,7 +217,6 @@
     resetSection("identity-status", "identity-fields", "identity-codes");
     resetSection("b20-status", "b20-fields", "b20-codes");
     resetSection("liquidity-status", "liquidity-fields", "liquidity-codes");
-    resetSection("provider-status", "provider-fields", "provider-codes");
     appendContract(null);
     $("pool-rows").replaceChildren();
     $("pool-table-wrap").hidden = true;
@@ -258,7 +243,6 @@
     resetSection("identity-status", "identity-fields", "identity-codes", "PENDING");
     resetSection("b20-status", "b20-fields", "b20-codes", "PENDING");
     resetSection("liquidity-status", "liquidity-fields", "liquidity-codes", "PENDING");
-    resetSection("provider-status", "provider-fields", "provider-codes", "PENDING");
     resetSection("contract-status", "contract-fields", "contract-codes", "PENDING");
     $("pool-rows").replaceChildren();
     $("pool-table-wrap").hidden = true;
