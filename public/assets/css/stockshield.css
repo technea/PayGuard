@@ -335,3 +335,19 @@ html, body { max-width: 100%; overflow-x: clip; }
   .ss-evidence-section { padding-inline: 10px; }
   .ss-button { max-width: 100%; }
 }
+
+
+/* Explicit evidence-state colors: unknown is neutral, incomplete is amber, risk is red. */
+.ss-status[data-status="UNVERIFIED"],
+.ss-status[data-status="NOT_CHECKED"],
+.ss-status[data-status="UPCOMING"],
+.ss-status[data-status="RPC_UNAVAILABLE"] { color: var(--ss-secondary); border-color: var(--ss-line); background: var(--ss-raised); }
+.ss-status[data-status="PARTIAL"],
+.ss-status[data-status="PENDING"],
+.ss-status[data-status="REVIEW"],
+.ss-status[data-status="LOW_LIQUIDITY"],
+.ss-status[data-status="ORACLE_STALE"] { color: var(--ss-amber); border-color: #66552f; background: #282216; }
+.ss-status[data-status="RISK_DETECTED"],
+.ss-status[data-status="ERROR"] { color: var(--ss-red); border-color: #704044; background: #29191b; }
+.ss-status[data-status="INDICATIVE_COMPARISON"],
+.ss-number[data-status="INDICATIVE_COMPARISON"] { color: var(--ss-secondary); }
