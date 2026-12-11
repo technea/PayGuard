@@ -2192,13 +2192,13 @@
             scoreFill.style.backgroundColor = 'var(--accent-amber)';
             advisoryAction.style.color = 'var(--accent-amber)';
         } else {
-            badge.classList.add('pass');
-            badgeIcon.innerHTML = ICONS.pass;
+            badge.classList.add('neutral');
+            badgeIcon.innerHTML = ICONS.caution;
             badgeText.textContent = 'NO RISK SIGNAL DETECTED';
             scoreLabel.textContent = 'NOT A SAFETY GUARANTEE';
-            scoreLabel.style.color = 'var(--accent-green)';
-            scoreFill.style.backgroundColor = 'var(--accent-green)';
-            advisoryAction.style.color = 'var(--accent-green)';
+            scoreLabel.style.color = 'var(--text-secondary)';
+            scoreFill.style.backgroundColor = 'var(--text-secondary)';
+            advisoryAction.style.color = 'var(--text-secondary)';
         }
 
         scoreFill.style.width = `${res.score}%`;
