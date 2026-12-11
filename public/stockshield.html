@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Read-only Base tokenized-stock security evidence from StockShield.">
   <meta name="theme-color" content="#0b0e12">
-  <title>StockShield | PayGuard</title>
+  <title>Market | PayGuard</title>
   <link rel="icon" type="image/svg+xml" href="/assets/payguard-mark.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -32,9 +32,9 @@
     <main id="main" class="ss-main" tabindex="-1">
       <section class="ss-intro" aria-labelledby="page-title">
         <div>
-          <p class="ss-kicker">TOKENIZED STOCK CHECKS ON BASE</p>
-          <h1 id="page-title">Check a tokenized stock before you trust it</h1>
-          <p class="ss-lede">Check the exact Base contract against available issuer references, review contract security evidence and inspect reported liquidity.</p>
+          <p class="ss-kicker">BASE TOKENIZED STOCK MARKET</p>
+          <h1 id="page-title">Market</h1>
+          <p class="ss-lede">Live Base market observations for issuer-referenced tokenized stocks. Compare reported prices and liquidity where available; assets with missing observations stay visible and are never filled with estimates.</p>
         </div>
         <div class="ss-network" aria-label="Network scope">
           <span class="ss-network-dot" aria-hidden="true"></span>
@@ -58,27 +58,32 @@
 </section>
 
       <nav class="ss-section-nav" aria-label="StockShield sections">
-        <a href="#stock-directory">Stock directory</a>
+        <a href="#stock-directory">Market</a>
         <a href="#contract-investigation">Investigate contract</a>
         <a href="#inspection-results">Risk evidence</a>
       </nav>
 
       <section id="stock-directory" class="ss-evidence-section ss-discovery" aria-labelledby="discovery-title">
         <div class="ss-section-head">
-          <div><p class="ss-kicker">TOKENIZED STOCKS</p><h2 id="discovery-title">Stock directory</h2></div>
+          <div><p class="ss-kicker">LIVE MARKET COVERAGE</p><h2 id="discovery-title">Tokenized stocks</h2></div>
           <button class="ss-button ss-button-secondary" id="discovery-refresh" type="button">Refresh directory</button>
         </div>
         <div class="ss-discovery-controls">
           <label for="discovery-search">Find a company or ticker</label>
           <input id="discovery-search" type="search" autocomplete="off" placeholder="Search company or ticker">
-          <p class="ss-discovery-ranking">Top 10 by reported Base liquidity · only provider-reported liquidity is shown.</p>
+          <p class="ss-discovery-ranking">Issuer-referenced Base stocks · ranked by reported liquidity when available · missing price or liquidity never hides an asset.</p>
         </div>
         <p id="discovery-status" class="ss-help" role="status" aria-live="polite">Loading Base stock references…</p>
         <div class="ss-stock-grid" id="discovery-table-wrap" hidden>
           <div class="ss-stock-grid-inner" id="discovery-rows" aria-live="polite"></div>
         </div>
+        <nav class="ss-discovery-pager" id="discovery-pager" aria-label="Market pages" hidden>
+          <button class="ss-button ss-button-secondary" id="discovery-page-prev" type="button" disabled>Previous</button>
+          <span id="discovery-page-label">0 stocks</span>
+          <button class="ss-button ss-button-secondary" id="discovery-page-next" type="button" disabled>Next</button>
+        </nav>
         <p id="discovery-empty" class="ss-empty" hidden>No listed stock references were found. This does not tell us whether an unlisted token is genuine.</p>
-        <p class="ss-context-note">Directory entries are issuer-reference matches, not proof of backing. Missing or unavailable liquidity is never estimated.</p>
+        <p class="ss-context-note">Directory entries are issuer-reference matches, not proof of backing. A reported zero, unavailable value and missing observation are different states. Missing prices and liquidity are never estimated.</p>
       </section>
 
 

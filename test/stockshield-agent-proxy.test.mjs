@@ -390,7 +390,7 @@ test("proxy supports Base stock discovery and per-contract live market snapshots
     status: "AVAILABLE",
     chain_id: 8453,
     count: 1,
-    stocks: [{ symbol: "NVDAc", name: "NVIDIA", contract_address: TOKEN, market: { status: "LIVE_PRICE_AVAILABLE", price_usd: 10, liquidity: { reported_total_liquidity_usd: 100, eligible_total_liquidity_usd: 100 } } }]
+    stocks: [{ symbol: "NVDAc", name: "NVIDIA", contract_address: TOKEN, market: { status: "LIVE_PRICE_AVAILABLE", price_usd: 10, liquidity: { reported_total_liquidity_usd: 100, eligible_total_liquidity_usd: 100 } } }, { symbol: "MISSINGc", name: "Missing market data", contract_address: "0x" + "2".repeat(40), market: { status: "UNVERIFIED", price_usd: null, liquidity: { reported_total_liquidity_usd: null, eligible_total_liquidity_usd: null } } }]
   };
   let discoveryUrl = "";
   const discovery = await proxyStockShieldRequest({
@@ -399,6 +399,9 @@ test("proxy supports Base stock discovery and per-contract live market snapshots
     fetchImpl: async url => { discoveryUrl = String(url); return jsonResponse(discoveryPayload); }
   });
   assert.equal(discovery.status, 200);
+  assert.equal(discovery.body.stocks.length, 2);
+  assert.equal(discovery.body.stocks[1].market.price_usd, null);
+  assert.equal(discovery.body.stocks[1].market.liquidity.reported_total_liquidity_usd, null);
   assert.match(discoveryUrl, /\/stockshield\/discovery\/top10$/);
 
   const malformedDiscovery = await proxyStockShieldRequest({
@@ -481,18 +484,22 @@ test("StockShield exposes contract identity and liquidity evidence without unrel
 });
 
 
-test("StockShield discovery shows at most ten stocks with provider-reported liquidity only", () => {
+test("Market directory retains assets with missing price or liquidity and paginates the full response", () => {
   const html = readFileSync(path.join(process.cwd(), "public", "stockshield.html"), "utf8");
   const clientScript = readFileSync(path.join(process.cwd(), "public", "assets", "js", "stockshield.js"), "utf8");
-  assert.match(html, /Top 10 by reported Base liquidity/);
+  const proxy = readFileSync(path.join(process.cwd(), "src", "stockshield-proxy.mjs"), "utf8");
+  assert.match(html, /<h1 id="page-title">Market<\/h1>/);
+  assert.match(html, /missing price or liquidity never hides an asset/i);
+  assert.match(html, /id="discovery-pager"/);
   assert.match(clientScript, /stock\.market\?\.liquidity\?\.reported_total_liquidity_usd/);
-  assert.match(clientScript, /Number\.isFinite\(value\) && value >= 0/);
-  assert.match(clientScript, /\.slice\(0, 10\)/);
-  assert.match(clientScript, /ranked by provider-reported liquidity/);
-  assert.doesNotMatch(clientScript, /price_usd|reference_price_usd|binance_price_comparison/i);
-  assert.doesNotMatch(html, /price|Binance/i);
-  assert.doesNotMatch(html, /id="discovery-sort"/);
-  assert.doesNotMatch(clientScript, /discovery-sort/);
+  assert.match(clientScript, /stock\.market\?\.price_usd/);
+  assert.match(clientScript, /DISCOVERY_PAGE_SIZE = 20/);
+  assert.match(clientScript, /data\.stocks\.length > 50/);
+  assert.match(clientScript, /No provider value reported/);
+  assert.match(clientScript, /No publishable price reported/);
+  assert.doesNotMatch(clientScript, /eligibleStocks/);
+  assert.match(proxy, /parsed\.stocks\.length <= 50/);
+  assert.match(clientScript, /Missing observations remain listed/);
 });
 
 test("optional contract audit transport and provider failures degrade to UNVERIFIED", async () => {
