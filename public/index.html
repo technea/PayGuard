@@ -1579,14 +1579,14 @@
 <script>
     // Shifted Modules Registry
     const MODULES = [
-        { id: 'auto', name: 'Automatic check', placeholder: 'Paste a website link, token or wallet address, or transaction data', badge: 'ACCESS: AUTO-DETECT' },
-        { id: 'url', name: 'Website check', placeholder: 'Paste the full website link, including https://', badge: 'ACCESS: URL SENTINEL' },
-        { id: 'token', name: 'Token check', placeholder: 'Paste a Base token contract address (0x...)', badge: 'ACCESS: TOKEN SECURITY' },
-        { id: 'address', name: 'Address check', placeholder: 'Paste a wallet or contract address (0x...)', badge: 'ACCESS: ADDRESS SECURITY' },
-        { id: 'calldata', name: 'Transaction check', placeholder: 'Paste transaction data (0x...)', badge: 'ACCESS: CALLDATA INSPECTOR' },
-        { id: 'payment', name: 'Payment check', placeholder: 'Paste the payment website or invoice link', badge: 'ACCESS: PAYMENT GUARD' },
-        { id: 'wallet', name: 'Wallet holdings', placeholder: 'Paste a Base wallet address to review its discovered token balances', badge: 'ACCESS: WALLET PORTFOLIO' },
-        { id: 'near', name: 'NEAR check', placeholder: 'Paste a NEAR account name or address', badge: 'ACCESS: NEAR PROTOCOL' }
+        { id: 'auto', name: 'Automatic check', placeholder: 'Paste a website link, token or wallet address, or transaction data', badge: 'AUTOMATIC CHECK' },
+        { id: 'url', name: 'Website check', placeholder: 'Paste the full website link, including https://', badge: 'WEBSITE CHECK' },
+        { id: 'token', name: 'Token check', placeholder: 'Paste a Base token contract address (0x...)', badge: 'TOKEN CHECK' },
+        { id: 'address', name: 'Address check', placeholder: 'Paste a wallet or contract address (0x...)', badge: 'ADDRESS CHECK' },
+        { id: 'calldata', name: 'Transaction check', placeholder: 'Paste transaction data (0x...)', badge: 'TRANSACTION CHECK' },
+        { id: 'payment', name: 'Payment check', placeholder: 'Paste the payment website or invoice link', badge: 'PAYMENT CHECK' },
+        { id: 'wallet', name: 'Wallet holdings', placeholder: 'Paste a Base wallet address to review its discovered token balances', badge: 'WALLET HOLDINGS' },
+        { id: 'near', name: 'NEAR check', placeholder: 'Paste a NEAR account name or address', badge: 'NEAR CHECK' }
     ];
 
     let currentModuleIndex = 0;
@@ -1627,18 +1627,6 @@
             type: 'url'
         }
     };
-
-    // Simulated Autonomous Agent Telemetry Pool
-    const TELEMETRY_POOL = [
-        { type: 'PASS', body: 'Base RPC Consensus: Block verification clean. 0 reorg anomalies detected.' },
-        { type: 'CRIT', body: 'Permit2 Drain Radar: Intercepted batch permit targeting victim wallet <code>0x892a...19ef</code>.' },
-        { type: 'WARN', body: 'Token Inspector: Contract <code>0x388c...90bb</code> displays unverified proxy delegatecall pattern.' },
-        { type: 'PASS', body: 'Address Sentinel: Counterparty <code>0x4200...0006</code> verified as Base canonical WETH bridge.' },
-        { type: 'CRIT', body: 'Phishing Intercept: Newly indexed domain <code>coinbase-wallet-sync-claim.xyz</code> blocked.' },
-        { type: 'AGENT', body: 'Autonomous Inspector: Calldata selector <code>0x23b872dd</code> (transferFrom) verified against user policy.' },
-        { type: 'WARN', body: 'Gas Anomaly: Spurious gas spike (410,000 units) on standard ERC-20 transfer.' },
-        { type: 'PASS', body: 'Domain Lexical Audit: Zero homoglyph or zero-width character manipulation detected.' }
-    ];
 
     // Select Active Module
     function selectModule(modId) {
@@ -2296,27 +2284,6 @@
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;')
             .replace(/'/g, '&#039;');
-    }
-
-    // Autonomous Background Telemetry Simulator
-    function startTelemetryStream() {
-        if (streamTimer) clearInterval(streamTimer);
-
-        streamTimer = setInterval(() => {
-            if (isStreamPaused) return;
-
-            const randomEvent = TELEMETRY_POOL[Math.floor(Math.random() * TELEMETRY_POOL.length)];
-            appendLog(randomEvent.type, randomEvent.body);
-
-            // Dynamically increment block height occasionally
-            if (Math.random() > 0.4) {
-                currentBlock++;
-                const display = document.getElementById('blockHeightDisplay');
-                if (display) {
-                    display.textContent = '#' + currentBlock.toLocaleString();
-                }
-            }
-        }, 3200);
     }
 
     // Real-Time Health & Metrics Poller
