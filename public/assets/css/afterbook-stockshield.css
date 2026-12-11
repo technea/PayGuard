@@ -184,3 +184,42 @@ h1,h2,h3{text-wrap:balance}
 .ss-comparison-table td:nth-child(2),.ss-comparison-table td:nth-child(3),.ss-comparison-table td:nth-child(4),.ss-comparison-table td:nth-child(6),.ss-comparison-table td:nth-child(7),.ss-comparison-table td:nth-child(8){font-variant-numeric:tabular-nums;text-align:right}
 .ss-table-wrap:focus-visible{outline:2px solid var(--ss-blue);outline-offset:3px}
 @media(max-width:760px){.ss-comparison-table{min-width:1120px}.ss-comparison-table th,.ss-comparison-table td{padding:10px 11px}}
+
+/* Market directory: Afterbook-inspired tape rows with explicit data coverage. */
+.ss-discovery-ranking{max-width:78ch}
+.ss-stock-grid-inner{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.ss-stock-card{
+  display:grid;grid-template-columns:minmax(190px,1fr) minmax(0,2.5fr) auto;
+  grid-template-areas:"identity metrics actions" "contract metrics actions";
+  align-items:center;column-gap:20px;row-gap:8px;
+  padding:16px 18px;border:1px solid var(--ss-line);border-radius:12px;
+  background:var(--ss-surface);box-shadow:0 4px 14px rgba(18,38,63,.025);
+  transition:border-color .15s ease,background-color .15s ease,box-shadow .15s ease;
+}
+.ss-stock-card:hover{border-color:color-mix(in srgb,var(--ss-blue) 38%,var(--ss-line));box-shadow:0 8px 22px rgba(18,38,63,.055)}
+.ss-stock-card-head{grid-area:identity;margin:0;align-items:flex-start}
+.ss-stock-card-head h3{font-size:15px;line-height:1.35}
+.ss-stock-contract{grid-area:contract;margin:0;max-width:100%;font-size:10px}
+.ss-stock-metrics{grid-area:metrics;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.ss-stock-metric{padding:9px 10px}
+.ss-stock-metric strong{font-size:13px}
+.ss-stock-metric small{overflow-wrap:anywhere}
+.ss-stock-card-actions{grid-area:actions;align-self:center;margin:0}
+.ss-stock-card-actions .ss-button{white-space:nowrap}
+.ss-discovery-pager{display:flex;align-items:center;justify-content:center;gap:14px;margin:18px 0 6px;color:var(--ss-muted);font-size:12px;font-variant-numeric:tabular-nums}
+.ss-discovery-pager[hidden]{display:none}
+.ss-discovery-pager button{min-height:34px;padding:0 13px}
+@media(max-width:1120px){
+  .ss-stock-card{grid-template-columns:minmax(160px,1fr) minmax(0,2fr);grid-template-areas:"identity metrics" "contract metrics" "actions actions"}
+  .ss-stock-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ss-stock-card-actions{justify-self:end}
+}
+@media(max-width:760px){
+  .ss-stock-card{grid-template-columns:minmax(0,1fr);grid-template-areas:"identity" "contract" "metrics" "actions";padding:14px}
+  .ss-stock-card-head{flex-direction:row}
+  .ss-stock-card-actions{justify-self:stretch}
+  .ss-stock-card-actions .ss-button{width:100%}
+  .ss-discovery-pager{gap:8px}
+  .ss-discovery-pager button{padding-inline:9px}
+}
+@media(prefers-reduced-motion:reduce){.ss-stock-card{transition:none}}
