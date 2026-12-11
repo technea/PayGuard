@@ -403,7 +403,7 @@
         INDICATIVE_COMPARISON: "Indicative price comparison"
       };
       const reason = evidence.find((code) => stateLabels[code]) || comparison.status || market.binance_spot?.status || "UNVERIFIED";
-      comparisonStatus.textContent = stateLabels[reason] || String(reason).replace(/_/g, " ").toLowerCase().replace(/\\b\\w/g, (c) => c.toUpperCase());
+      comparisonStatus.textContent = stateLabels[reason] || String(reason).replace(/_/g, " ");
       comparisonStatus.dataset.status = reason === "INDICATIVE_COMPARISON" ? "INDICATIVE_COMPARISON" : "UNVERIFIED";
       if (comparison.warning) comparisonStatus.title = comparison.warning;
       const gap = document.createElement("td"); gap.className = "ss-number";
