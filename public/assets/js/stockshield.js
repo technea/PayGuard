@@ -422,7 +422,6 @@
     button.disabled = true;
     $("discovery-status").textContent = "Loading live Base market data…";
     $("market-live-indicator").innerHTML = "<span></span> Updating";
-    setStatus($("coverage-status"), "PENDING");
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15_000);
     try {
@@ -434,7 +433,6 @@
         stock && ADDRESS_RE.test(stock.contract_address || "") &&
         typeof stock.symbol === "string" && typeof stock.name === "string"
       );
-      setStatus($("coverage-status"), discoveredStocks.length ? "AVAILABLE" : "UNVERIFIED");
       $("market-live-indicator").innerHTML = "<span></span> " + (discoveredStocks.length ? "Market data connected" : "No stock references");
       $("market-live-indicator").classList.toggle("market-live-error", discoveredStocks.length === 0);
       renderDiscovery();
@@ -442,7 +440,6 @@
     } catch (error) {
       discoveredStocks = [];
       renderDiscovery();
-      setStatus($("coverage-status"), "UNVERIFIED");
       $("market-live-indicator").innerHTML = "<span></span> Connection unavailable";
       $("market-live-indicator").classList.add("market-live-error");
       $("discovery-empty").hidden = false;
@@ -493,20 +490,17 @@
     const button = $("discovery-refresh");
     button.disabled = true;
     $("discovery-status").textContent = "Loading live Base market observations.";
-    setStatus($("coverage-status"), "PENDING");
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10_000);
     try {
       const data = await requestJson("/api/stockshield/discovery", controller.signal);
       if (!Array.isArray(data.stocks) || data.stocks.length > 50 || !Number.isInteger(data.chain_id) || data.chain_id !== 8453) throw new Error("Market directory response did not match Base chain 8453.");
       discoveredStocks = data.stocks.filter((stock) => stock && ADDRESS_RE.test(stock.contract_address || "") && typeof stock.symbol === "string" && typeof stock.name === "string");
-      setStatus($("coverage-status"), data.status || "UNVERIFIED");
       $("discovery-status").textContent = `${discoveredStocks.length} Market references loaded · ${data.checked_at ? `checked ${data.checked_at}` : "time not reported"}. Directory membership is not proof of backing.`;
       renderDiscovery();
     } catch (error) {
       discoveredStocks = [];
       renderDiscovery();
-      setStatus($("coverage-status"), "UNVERIFIED");
       $("discovery-empty").hidden = false;
       $("discovery-empty").textContent = error?.name === "AbortError" ? "Stock discovery timed out. Coverage is unverified." : error instanceof Error ? `${error.message} Coverage is unverified.` : "Stock discovery is unavailable. Coverage is unverified.";
       $("discovery-status").textContent = "Directory data unavailable. Exact-address inspection can still be attempted.";
