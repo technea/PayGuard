@@ -277,7 +277,6 @@
   const marketLiquidity = (stock) => marketNumber(stock.market?.liquidity?.reported_total_liquidity_usd);
   const marketStatusLabel = (stock) => {
     const market = stock.market || {};
-    const liquidity = market.liquidity || {};
     if (market.price_usd != null && marketLiquidity(stock) != null) return "Price + liquidity";
     if (market.price_usd != null) return "Price available";
     if (marketLiquidity(stock) != null) return "Liquidity available";
@@ -328,6 +327,7 @@
       const poolCount = marketNumber(liquidity.pool_count ?? market.pair_count);
       const status = marketStatusLabel(stock);
       const ticker = stock.underlying_ticker || stock.symbol.replace(/c$/i, "");
+
       const tr = document.createElement("tr");
       tr.className = "market-table-row";
       const identity = document.createElement("td");
@@ -346,8 +346,10 @@
       textWrap.append(symbol, name);
       identityWrap.append(icon, textWrap);
       identity.appendChild(identityWrap);
+
       const priceCell = makeCell(price === null ? "—" : marketMoney(price), "ss-number market-price-cell");
-      const changeCell = makeCell(change === null ? "—" : `${change > 0 ? "+" : ""}${change.toFixed(2)}%`, `ss-number ${change === null ? "market-muted" : change >= 0 ? "market-positive" : "market-negative"}`);
+      const changeCell = makeCell(change === null ? "—" : `${change > 0 ? "+" : ""}${change.toFixed(2)}%`,
+        `ss-number ${change === null ? "market-muted" : change >= 0 ? "market-positive" : "market-negative"}`);
       const liquidityCell = makeCell(totalLiquidity === null ? "Not reported" : marketMoney(totalLiquidity), "ss-number market-liquidity-cell");
       const poolsCell = makeCell(poolCount === null ? "—" : String(poolCount), "ss-number");
       const statusCell = document.createElement("td");
@@ -368,7 +370,6 @@
       cardHead.className = "market-mobile-head";
       const cardIdentity = identityWrap.cloneNode(true);
       const cardStatus = statusPill.cloneNode(true);
-      cardStatus.textContent = status;
       cardHead.append(cardIdentity, cardStatus);
       const metrics = document.createElement("div");
       metrics.className = "market-mobile-metrics";
@@ -385,7 +386,8 @@
       };
       addMetric("Base price", price === null ? "Unavailable" : marketMoney(price));
       addMetric("24h change", change === null ? "—" : `${change > 0 ? "+" : ""}${change.toFixed(2)}%`);
-      addMetric("Pool liquidity", totalLiquidity === null ? "Not reported" : marketMoney(totalLiquidity), liquidity.observation_timestamp || liquidity.checked_at || market.checked_at || "Observation time not reported");
+      addMetric("Pool liquidity", totalLiquidity === null ? "Not reported" : marketMoney(totalLiquidity),
+        liquidity.observation_timestamp || liquidity.checked_at || market.checked_at || "Observation time not reported");
       addMetric("Pools", poolCount === null ? "—" : String(poolCount));
       const address = document.createElement("code");
       address.className = "market-contract";
@@ -456,60 +458,6 @@
   };
   $("discovery-search").addEventListener("input", () => { discoveryPage = 0; renderDiscovery(); });
   $("discovery-sort").addEventListener("change", () => { discoveryPage = 0; renderDiscovery(); });
-  $("discovery-page-prev").addEventListener("click", () => { discoveryPage = Math.max(0, discoveryPage - 1); renderDiscovery(); });
-  $("discovery-page-next").addEventListener("click", () => { discoveryPage += 1; renderDiscovery(); });
-  $("discovery-refresh").addEventListener("click", loadDiscovery);
-  loadDiscovery();
-
-  $("inspection-form").requestSubmit();
-        $("contract-investigation").scrollIntoView({ behavior: "smooth", block: "start" });
-      });
-      actions.appendChild(inspect);
-      card.append(head, contract, metrics, actions);
-      body.appendChild(card);
-    });
-    $("discovery-table-wrap").hidden = rows.length === 0;
-    $("discovery-empty").hidden = rows.length > 0;
-    $("discovery-empty").textContent = discoveredStocks.length === 0
-      ? "No issuer-referenced Base stock entries were returned. Market coverage is unverified."
-      : "No listed stock matches this search. Try another ticker or company name.";
-    const pager = $("discovery-pager");
-    pager.hidden = rows.length <= DISCOVERY_PAGE_SIZE;
-    $("discovery-page-label").textContent = rows.length
-      ? `Showing ${startIndex + 1}–${Math.min(startIndex + visibleRows.length, rows.length)} of ${rows.length}`
-      : "0 stocks";
-    $("discovery-page-prev").disabled = discoveryPage === 0;
-    $("discovery-page-next").disabled = discoveryPage >= pageCount - 1;
-    const withPrice = rows.filter((stock) => stock.market?.price_usd != null).length;
-    const withLiquidity = rows.filter((stock) => liquidityValue(stock) !== null).length;
-    $("discovery-status").textContent = rows.length
-      ? `${rows.length} stock(s) · ${withPrice} with a reported Base price · ${withLiquidity} with reported liquidity. Missing observations remain listed.`
-      : "No issuer-referenced stocks match this search.";
-  };
-  const loadDiscovery = async () => {
-    const button = $("discovery-refresh");
-    button.disabled = true;
-    $("discovery-status").textContent = "Loading live Base market observations.";
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 10_000);
-    try {
-      const data = await requestJson("/api/stockshield/discovery", controller.signal);
-      if (!Array.isArray(data.stocks) || data.stocks.length > 50 || !Number.isInteger(data.chain_id) || data.chain_id !== 8453) throw new Error("Market directory response did not match Base chain 8453.");
-      discoveredStocks = data.stocks.filter((stock) => stock && ADDRESS_RE.test(stock.contract_address || "") && typeof stock.symbol === "string" && typeof stock.name === "string");
-      $("discovery-status").textContent = `${discoveredStocks.length} Market references loaded · ${data.checked_at ? `checked ${data.checked_at}` : "time not reported"}. Directory membership is not proof of backing.`;
-      renderDiscovery();
-    } catch (error) {
-      discoveredStocks = [];
-      renderDiscovery();
-      $("discovery-empty").hidden = false;
-      $("discovery-empty").textContent = error?.name === "AbortError" ? "Stock discovery timed out. Coverage is unverified." : error instanceof Error ? `${error.message} Coverage is unverified.` : "Stock discovery is unavailable. Coverage is unverified.";
-      $("discovery-status").textContent = "Directory data unavailable. Exact-address inspection can still be attempted.";
-    } finally {
-      clearTimeout(timeout);
-      button.disabled = false;
-    }
-  };
-  $("discovery-search").addEventListener("input", () => { discoveryPage = 0; renderDiscovery(); });
   $("discovery-page-prev").addEventListener("click", () => { discoveryPage = Math.max(0, discoveryPage - 1); renderDiscovery(); });
   $("discovery-page-next").addEventListener("click", () => { discoveryPage += 1; renderDiscovery(); });
   $("discovery-refresh").addEventListener("click", loadDiscovery);
