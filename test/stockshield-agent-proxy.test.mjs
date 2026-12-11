@@ -471,7 +471,7 @@ test("redesigned StockShield dashboard exposes real discovery and links to the e
   assert.match(clientScript, /\/api\/stockshield\/discovery/);
   assert.match(clientScript, /contract-security/);
   assert.match(html, /stockshield\/workstation/);
-  assert.match(html, /Coinbase directory membership is identity reference/);
+  assert.match(html, /A listing match does not prove legal ownership/);
   assert.doesNotMatch(html, /eth_requestAccounts/);
   assert.doesNotMatch(html, /eth_sendTransaction/, "StockShield quote preview must never submit a transaction");
 });
