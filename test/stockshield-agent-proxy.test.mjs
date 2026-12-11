@@ -467,7 +467,7 @@ test("contract-security proxy validates exact Base chain and token identity", as
 test("redesigned StockShield dashboard exposes real discovery and links to the existing agent workspace", () => {
   const html = readFileSync(path.join(process.cwd(), "public", "stockshield.html"), "utf8");
   const clientScript = readFileSync(path.join(process.cwd(), "public", "assets", "js", "stockshield.js"), "utf8");
-  assert.match(html, /Reference directory/);
+  assert.match(html, /Available stock references/);
   assert.match(clientScript, /\/api\/stockshield\/discovery/);
   assert.match(clientScript, /contract-security/);
   assert.match(html, /stockshield\/workstation/);
