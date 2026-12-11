@@ -316,3 +316,79 @@ table th { font-size: 0.75rem; font-weight: 600; }
   color: #ffffff !important;
   background: #0f172a;
 }
+
+
+/* Security result panel: improve legibility of evidence, model output and verdict details. */
+:root:not([data-theme="dark"]) .verdict-cockpit {
+  color: #0f172a !important;
+}
+:root:not([data-theme="dark"]) .verdict-cockpit .risk-gauge-container {
+  color: #0f172a !important;
+  font: 600 14px/1.5 var(--pg-display) !important;
+  flex-wrap: wrap;
+}
+:root:not([data-theme="dark"]) .verdict-cockpit .risk-gauge-container strong {
+  color: #0f172a !important;
+  font-size: 16px !important;
+  font-weight: 750 !important;
+}
+:root:not([data-theme="dark"]) .verdict-cockpit > .tri-box {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+}
+:root:not([data-theme="dark"]) .verdict-cockpit .tri-box-title {
+  color: #1e293b !important;
+  font: 700 13px/1.45 var(--pg-display) !important;
+  letter-spacing: .035em !important;
+}
+:root:not([data-theme="dark"]) .verdict-cockpit .tri-box-body,
+:root:not([data-theme="dark"]) .verdict-cockpit .tri-box-body p {
+  color: #1e293b !important;
+  font: 500 14px/1.7 var(--pg-display) !important;
+  letter-spacing: 0 !important;
+  word-break: normal !important;
+  overflow-wrap: anywhere;
+}
+:root:not([data-theme="dark"]) .verdict-cockpit .vector-row {
+  color: #1e293b !important;
+  background: #f8fafc !important;
+  border-top-color: #cbd5e1 !important;
+  border-right-color: #cbd5e1 !important;
+  border-bottom-color: #cbd5e1 !important;
+  font: 500 13px/1.6 var(--pg-display) !important;
+  padding: 10px 12px !important;
+}
+:root:not([data-theme="dark"]) .verdict-cockpit .vector-row.crit { color: #9f1239 !important; }
+:root:not([data-theme="dark"]) .verdict-cockpit .vector-row.warn { color: #92400e !important; }
+:root:not([data-theme="dark"]) .verdict-cockpit .vector-row.pass { color: #065f46 !important; }
+:root:not([data-theme="dark"]) .verdict-cockpit [id^="ml"] {
+  color: #0f172a !important;
+}
+:root:not([data-theme="dark"]) .verdict-cockpit #mlStatus,
+:root:not([data-theme="dark"]) .verdict-cockpit #mlPrediction,
+:root:not([data-theme="dark"]) .verdict-cockpit #mlLabel,
+:root:not([data-theme="dark"]) .verdict-cockpit #mlProbability {
+  display: inline-block;
+  margin-top: 4px;
+  color: #0f172a !important;
+  font: 700 14px/1.5 var(--pg-display) !important;
+  overflow-wrap: anywhere;
+}
+:root:not([data-theme="dark"]) .verdict-cockpit #mlScoreHeading,
+:root:not([data-theme="dark"]) .verdict-cockpit [style*="color: var(--text-secondary)"] {
+  color: #475569 !important;
+  font: 600 12px/1.5 var(--pg-display) !important;
+}
+:root:not([data-theme="dark"]) .verdict-cockpit #advisoryExplanation {
+  color: #334155 !important;
+  font: 500 13px/1.65 var(--pg-display) !important;
+}
+@media (max-width: 760px) {
+  :root:not([data-theme="dark"]) .verdict-cockpit .tri-column-grid {
+    grid-template-columns: 1fr !important;
+  }
+  :root:not([data-theme="dark"]) .verdict-cockpit .tri-box-body[style*="grid-template-columns"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    font-size: 13px !important;
+  }
+}
