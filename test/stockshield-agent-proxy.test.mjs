@@ -402,7 +402,7 @@ test("proxy supports Base stock discovery and per-contract live market snapshots
   assert.equal(discovery.body.stocks.length, 2);
   assert.equal(discovery.body.stocks[1].market.price_usd, null);
   assert.equal(discovery.body.stocks[1].market.liquidity.reported_total_liquidity_usd, null);
-  assert.match(discoveryUrl, /\/stockshield\/discovery\/top10$/);
+  assert.match(discoveryUrl, /\\/stockshield\\/discovery\\?limit=50$/);
 
   const malformedDiscovery = await proxyStockShieldRequest({
     operation: "discovery",
@@ -489,7 +489,7 @@ test("Market directory retains assets with missing price or liquidity and pagina
   const clientScript = readFileSync(path.join(process.cwd(), "public", "assets", "js", "stockshield.js"), "utf8");
   const proxy = readFileSync(path.join(process.cwd(), "src", "stockshield-proxy.mjs"), "utf8");
   assert.match(html, /id="discovery-pager"/);
-  assert.match(html, /id="market-mobile-rows"/);
+  assert.match(html, /id="discovery-mobile-rows"/);
   assert.match(clientScript, /market\.price_usd/);
   assert.match(clientScript, /reported_total_liquidity_usd/);
   assert.match(clientScript, /DISCOVERY_PAGE_SIZE = 25/);
