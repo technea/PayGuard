@@ -152,9 +152,11 @@ test("GET /dashboard serves interactive HTML web application", async () => {
   assert.ok(response.headers.get("content-type")?.includes("text/html"));
   const html = await response.text();
   assert.ok(html.includes("PayGuard"));
-  assert.ok(html.includes("Website check"));
-  assert.ok(html.includes("Payment Check"));
-  assert.ok(html.includes("UPCOMING"));
+  assert.ok(html.includes("URL Analysis"));
+  assert.ok(html.includes("StockShield"));
+  assert.ok(!html.includes("Payment Check"));
+  assert.ok(!html.includes("Calldata Inspector"));
+  assert.ok(!html.includes("Wallet Holdings"));
 });
 
 test("GET /stockshield serves the redesigned evidence and discovery dashboard", async () => {
@@ -162,12 +164,12 @@ test("GET /stockshield serves the redesigned evidence and discovery dashboard", 
   assert.equal(response.status, 200);
   const html = await response.text();
   assert.match(html, /Check a tokenized stock before you trust it/);
-  assert.match(html, /Available stock references/);
-  assert.match(html, /Binance Spot/);
-  assert.match(html, /Price gap/);
-  assert.match(html, /indicative fetch-time snapshot/);
+  assert.match(html, /Listed stock references/);
+  assert.match(html, /Top 10 by reported Base liquidity/);
+  assert.match(html, /only provider-reported liquidity is shown/);
+  assert.doesNotMatch(html, /Binance Spot|Price gap|price comparison/i);
   assert.match(html, /\/assets\/js\/stockshield\.js/);
-  assert.match(html, /stockshield\/workstation/);
+  assert.doesNotMatch(html, /stockshield\/workstation/);
 
   const css = await fetch(baseUrl + "/assets/css/stockshield.css");
   assert.equal(css.status, 200);
@@ -176,8 +178,9 @@ test("GET /stockshield serves the redesigned evidence and discovery dashboard", 
   assert.equal(js.status, 200);
   assert.match(js.headers.get("content-type"), /javascript/);
   const jsText = await js.text();
-  assert.match(jsText, /binance_price_comparison/);
-  assert.match(jsText, /Indicative Binance vs Base pool gap/);
+  assert.match(jsText, /Reported total liquidity/);
+  assert.match(jsText, /provider-reported Base stock liquidity/);
+  assert.doesNotMatch(jsText, /binance_price_comparison|price_gap|reference_price_usd/);
 });
 
 test("GET /stockshield/workstation preserves the existing StockShield agent workspace", async () => {
@@ -365,14 +368,15 @@ test("security workspace fails closed and keeps experimental ML diagnostic-only"
   assert.ok(html.includes("BASE_ETH_GET_CODE_UNAVAILABLE"));
 });
 
-test("StockShield displays explicit Binance comparison states and neutral gap", async () => {
+test("StockShield exposes provider-reported liquidity without price comparisons", async () => {
   const response = await fetch(baseUrl + "/stockshield");
   const html = await response.text();
-  assert.match(html, /Binance pair/);
-  assert.match(html, /Binance comparison/);
-  assert.match(html, /Absolute difference/);
-  assert.match(html, /no exchange trade timestamp/);
+  assert.match(html, /Reported liquidity/);
+  assert.match(html, /Only liquidity values returned by the configured provider are displayed/);
+  assert.doesNotMatch(html, /Binance|Price comparison|price gap/i);
   const jsResponse = await fetch(baseUrl + "/assets/js/stockshield.js");
   const jsText = await jsResponse.text();
-  for (const phrase of ["No Binance pair configured for this contract", "Binance pair not available", "Quote currency is not USD", "Price units cannot be compared", "Price snapshots are too far apart", "Binance data unavailable", "Indicative price comparison"]) assert.ok(jsText.includes(phrase), phrase);
+  assert.match(jsText, /Reported total liquidity/);
+  assert.match(jsText, /pool_evidence/);
+  assert.doesNotMatch(jsText, /binance_price_comparison|price_gap|reference_price_usd/);
 });

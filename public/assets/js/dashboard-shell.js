@@ -32,7 +32,7 @@
     calldata: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 9-4 3 4 3"/><path d="m16 9 4 3-4 3"/><path d="m13 7-2 10"/></svg>',
     stockshield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="M9 14v-3m3 3V9m3 5v-2"/></svg>'
   };
-  const sidebarMarkup = '<div class="pg-sidebar-brand"><span class="pg-sidebar-brand-mark">P</span><span><strong>PAYGUARD</strong><small>WEB3 SECURITY CHECKS</small></span></div><div class="pg-sidebar-label">CHECK A WEBSITE OR ADDRESS</div>';
+  const sidebarMarkup = '<div class="pg-sidebar-brand"><span class="pg-sidebar-brand-mark">P</span><span><strong>PAYGUARD</strong><small>WEB3 SECURITY CHECKS</small></span></div><div class="pg-sidebar-label">URL AND STOCK SECURITY</div>';
   const makeDashboardShell = () => {
     const shell = document.querySelector(".workspace-shell");
     const header = shell?.querySelector(".brand-header");
@@ -43,6 +43,9 @@
     if (!nav || shell.querySelector(".pg-sidebar")) return;
     const aside = document.createElement("aside");
     aside.className = "pg-sidebar"; aside.setAttribute("aria-label", "Security modules"); aside.innerHTML = sidebarMarkup;
+    nav.querySelectorAll('.module-nav-btn').forEach((button) => { if (button.id !== 'tabUrl') button.remove(); });
+    const urlTab = nav.querySelector('#tabUrl');
+    if (urlTab) urlTab.querySelector('span').textContent = 'URL Analysis';
     aside.appendChild(nav);
     const links = document.createElement("div");
     links.className = "pg-sidebar-route-links";
@@ -87,7 +90,7 @@
     if (!shell || !header || !main || shell.querySelector(".pg-sidebar")) return;
     const aside = document.createElement("aside");
     aside.className = "pg-sidebar";
-    aside.innerHTML = sidebarMarkup + '<nav class="pg-route-nav" aria-label="Security modules"><a class="pg-sidebar-link" href="/dashboard#tabAuto">' + navSvg.overview + '<span>All checks</span></a><a class="pg-sidebar-link" href="/dashboard#tabUrl">' + navSvg.url + '<span>Website check</span></a><a class="pg-sidebar-link" href="/dashboard#tabToken">' + navSvg.token + '<span>Token check</span></a><a class="pg-sidebar-link" href="/dashboard#tabAddress">' + navSvg.address + '<span>Wallet address</span></a><a class="pg-sidebar-link" href="/dashboard#tabCalldata">' + navSvg.calldata + '<span>Transaction check</span></a><a class="pg-sidebar-link active" href="/stockshield" aria-current="page">' + navSvg.stockshield + '<span>StockShield</span></a></nav><div class="pg-sidebar-foot"><strong>BASE MAINNET · 8453</strong>Read-only security intelligence. No signing or transaction execution.</div>';
+    aside.innerHTML = sidebarMarkup + '<nav class="pg-route-nav" aria-label="Security modules"><a class="pg-sidebar-link" href="/dashboard#tabUrl">' + navSvg.url + '<span>URL Analysis</span></a><a class="pg-sidebar-link active" href="/stockshield" aria-current="page">' + navSvg.stockshield + '<span>Stock Analysis</span></a></nav><div class="pg-sidebar-foot"><strong>BASE MAINNET · 8453</strong>Read-only checks. No signing or transaction execution.</div>';
     shell.insertBefore(aside, header);
     addThemeButton(header.querySelector(".ss-topnav"));
   };
@@ -109,7 +112,7 @@
     const id = location.hash.slice(1);
     if (id === "stockshield") { showStockShieldView(true); return; }
     showStockShieldView(false);
-    const map = { tabAuto:"auto",tabUrl:"url",tabToken:"token",tabAddress:"address",tabCalldata:"calldata",tabPayment:"payment",tabWallet:"wallet",tabNear:"near" };
+    const map = { tabUrl:"url" };
     if (map[id] && typeof window.selectModule === "function") window.selectModule(map[id]);
   };
   const start = () => {

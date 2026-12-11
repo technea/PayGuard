@@ -5,7 +5,10 @@
   const $ = (id) => document.getElementById(id);
   let discoveredStocks = [];
   const number = (value, digits = 4) => Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: digits }) : null;
-  const money = (value) => Number.isFinite(value) ? `$${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 6 })}` : null;
+  const money = (value) => {
+    const numeric = typeof value === "number" ? value : (typeof value === "string" && value.trim() !== "" ? Number(value) : NaN);
+    return Number.isFinite(numeric) ? `${numeric.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 6 })}` : null;
+  };
   const asText = (value) => {
     if (value === null || value === undefined || value === "") return null;
     if (typeof value === "boolean") return value ? "Yes" : "No";
@@ -89,68 +92,19 @@
     appendPair(fields, "Evidence source", state.source);
     appendCodes($("b20-codes"), [...(Array.isArray(state.evidence) ? state.evidence : []), ...(Array.isArray(multiplier.evidence) ? multiplier.evidence : [])]);
   };
-  const appendOracle = (oracle, binanceMarket = {}) => {
-    setStatus($("oracle-status"), oracle.status);
-    const fields = $("oracle-fields");
-    fields.replaceChildren();
-    appendPair(fields, "Reference price", money(oracle.reference_price_usd));
-    appendPair(fields, "Reference basis", oracle.price_basis === "base_dex_minus_reference" ? "Base DEX minus reference" : oracle.price_basis);
-    appendPair(fields, "Base DEX price", money(oracle.dex_price_usd));
-    const binanceSpot = binanceMarket.binance_spot || {};
-    const binanceObservation = binanceSpot.observation || {};
-    const binanceComparison = binanceMarket.binance_price_comparison || {};
-    appendPair(fields, "Binance Spot price", binanceObservation.reference_price != null ? `${binanceObservation.reference_price} ${binanceObservation.original_currency || ""}`.trim() : null);
-    appendPair(fields, "Binance trading pair", binanceSpot.pair_symbol);
-    appendPair(fields, "Binance price-gap status", binanceComparison.status || binanceSpot.status || "UNVERIFIED");
-    appendPair(fields, "Indicative Binance vs Base pool gap", Number.isFinite(binanceComparison.gap_percent) ? `${binanceComparison.gap_percent > 0 ? "+" : ""}${number(binanceComparison.gap_percent, 4)}%` : null);
-    appendPair(fields, "Absolute price difference", money(binanceComparison.absolute_difference_usd));
-    appendPair(fields, "Comparison timing", binanceComparison.comparison_method === "FETCH_TIME_SNAPSHOT_ONLY" ? "Fetch-time snapshot only" : binanceComparison.comparison_method);
-    appendPair(fields, "Binance comparison note", binanceComparison.warning || binanceSpot.note);
-    appendPair(fields, "Divergence", Number.isFinite(oracle.divergence_pct) ? `${number(oracle.divergence_pct, 4)}%` : null);
-    appendPair(fields, "Signed basis", Number.isFinite(oracle.basis_bps) ? `${number(oracle.basis_bps, 2)} bps` : null);
-    appendPair(fields, "Applied threshold", Number.isFinite(oracle.threshold_pct) ? `${number(oracle.threshold_pct, 4)}%` : oracle.thresholds?.applied_pct != null ? `${number(oracle.thresholds.applied_pct, 4)}%` : null);
-    appendPair(fields, "Reference age", Number.isFinite(oracle.reference_age_seconds) ? `${number(oracle.reference_age_seconds, 0)} seconds` : null);
-    appendPair(fields, "Market session", oracle.market_session?.state);
-    appendPair(fields, "New York time", oracle.market_session?.new_york_time, { mono: true });
-    appendPair(fields, "Reference source", oracle.reference_source || oracle.reference_label);
-    appendPair(fields, "Market source", oracle.market_source);
-    appendPair(fields, "Reference updated", oracle.reference_updated_at, { mono: true });
-    appendPair(fields, "Observed", oracle.observation_timestamp, { mono: true });
-    appendCodes($("oracle-codes"), oracle.evidence);
-  };
   const appendLiquidity = (evidence) => {
     const pools = evidence.liquidity || {};
-    const exit = evidence.executable_exit || {};
-    const quote = exit.best_quote || (Array.isArray(exit.quotes) ? exit.quotes[0] : null) || {};
-    const diagnostic = Array.isArray(exit.route_diagnostics) ? exit.route_diagnostics.find((item) => item && typeof item === "object") || {} : {};
-    const status = exit.status || pools.status;
-    setStatus($("liquidity-status"), status);
+    setStatus($("liquidity-status"), pools.status || "UNVERIFIED");
     const fields = $("liquidity-fields");
     fields.replaceChildren();
     appendPair(fields, "Reported total liquidity", money(pools.reported_total_liquidity_usd));
     appendPair(fields, "Largest reported pool", money(pools.reported_top_pool_liquidity_usd));
     appendPair(fields, "Largest pool share", Number.isFinite(pools.top_pool_share_pct) ? `${number(pools.top_pool_share_pct, 2)}%` : null);
     appendPair(fields, "Pools with liquidity data", pools.pool_count);
-    appendPair(fields, "Reported pool status", pools.status);
-    appendPair(fields, "Pool index result", pools.source_status);
+    appendPair(fields, "Pool source status", pools.source_status);
     appendPair(fields, "Provider error type", pools.provider_error_type);
-    appendPair(fields, "Quote method", quote.quote_method || exit.quote_method);
-    appendPair(fields, "Quote status", quote.status || exit.status);
-    appendPair(fields, "Route scan status", diagnostic.reason || (exit.route_scan_complete === true ? "COMPLETE" : null));
-    appendPair(fields, "Venue", quote.venue);
-    appendPair(fields, "Pool", quote.pool, { mono: true });
-    appendPair(fields, "Requested exit value", money(exit.requested_exit_usd));
-    appendPair(fields, "Estimated USDC received", money(quote.expected_usdc_output));
-    appendPair(fields, "Slippage vs reference", Number.isFinite(quote.slippage_pct_vs_reference) ? `${number(quote.slippage_pct_vs_reference, 4)}%` : null);
-    const filledFraction = Number.isFinite(quote.filled_fraction) ? quote.filled_fraction : diagnostic.filled_fraction;
-    appendPair(fields, "Filled fraction", Number.isFinite(filledFraction) ? `${number(filledFraction * 100, 2)}%` : null);
-    appendPair(fields, "Scan window", Number.isFinite(quote.scan_window_pct) ? `±${number(quote.scan_window_pct * 100, 2)}%` : Number.isFinite(diagnostic.scan_window_pct) ? `±${number(diagnostic.scan_window_pct * 100, 2)}%` : null);
-    appendPair(fields, "Partial output (raw USDC units)", diagnostic.partial_output_raw, { mono: true });
-    appendPair(fields, "Input share equivalent", quote.input_share_equivalent);
-    appendPair(fields, "Input token amount", quote.input_token_amount);
-    appendPair(fields, "Block", quote.block_number ?? exit.block_number);
-    appendPair(fields, "Observed", quote.observation_timestamp || exit.observation_timestamp, { mono: true });
-    appendPair(fields, "Sizing reference source", exit.input_sizing_reference_source);
+    appendPair(fields, "Data source", pools.source || pools.provider);
+    appendPair(fields, "Observed", pools.observation_timestamp || pools.checked_at, { mono: true });
 
     const body = $("pool-rows");
     const poolRows = Array.isArray(pools.pool_evidence) ? pools.pool_evidence : [];
@@ -169,61 +123,7 @@
     });
     $("pool-table-wrap").hidden = poolRows.length === 0;
     $("pool-empty").hidden = poolRows.length > 0;
-    appendCodes($("liquidity-codes"), [...(Array.isArray(pools.evidence) ? pools.evidence : []), ...(Array.isArray(exit.evidence) ? exit.evidence : [])]);
-  };
-  const appendIntegrity = (market) => {
-    setStatus($("integrity-status"), market.status);
-    const metrics = market.metrics || {};
-    const fields = $("integrity-fields");
-    fields.replaceChildren();
-    appendPair(fields, "1h price change", Number.isFinite(metrics.price_change_1h_pct) ? `${number(metrics.price_change_1h_pct, 4)}%` : null);
-    appendPair(fields, "24h price change", Number.isFinite(metrics.price_change_24h_pct) ? `${number(metrics.price_change_24h_pct, 4)}%` : null);
-    appendPair(fields, "1h volume", money(metrics.volume_1h_usd));
-    appendPair(fields, "24h volume", money(metrics.volume_24h_usd));
-    appendPair(fields, "Buy / sell imbalance", metrics.buy_sell_imbalance);
-    appendPair(fields, "Transactions", metrics.hourly_transaction_count);
-    appendPair(fields, "Observation source", market.source || market.market_source);
-    appendPair(fields, "Observed", market.observation_timestamp, { mono: true });
-    appendCodes($("integrity-codes"), [...(Array.isArray(market.signals) ? market.signals : []), ...(Array.isArray(market.evidence) ? market.evidence : [])]);
-  };
-  const appendAggregatorComparison = (evidence) => {
-    const reference = evidence.provider_reference_data || {};
-    const gap = evidence.price_gap || reference.price_gap || {};
-    const providers = reference.providers || {};
-    const observations = Array.isArray(gap.observations) ? gap.observations : [];
-    setStatus($("aggregator-status"), gap.status || "UNVERIFIED");
-    const summary = gap.status === "COMPARABLE"
-      ? `Median benchmark ${money(Number(gap.benchmark_price_usd)) || gap.benchmark_price_usd} · observed spread ${gap.spread_pct != null ? number(Number(gap.spread_pct), 4) + "%" : "unavailable"} · ${(gap.providers_compared || []).length} compatible provider observations.`
-      : `No comparable aggregator benchmark: ${(gap.evidence || ["MULTI_AGGREGATOR_DATA_NOT_RETURNED"]).join(", ")}.`;
-    $("aggregator-summary").textContent = summary + (gap.warning ? ` ${gap.warning}` : "");
-    const body = $("aggregator-rows");
-    body.replaceChildren();
-    observations.forEach((item) => {
-      const row = document.createElement("tr");
-      const values = [
-        item.provider || item.provider_name || "Provider",
-        item.price_usd != null ? money(Number(item.price_usd)) || String(item.price_usd) : "Unavailable",
-        item.gap_vs_median_pct != null ? `${Number(item.gap_vs_median_pct) > 0 ? "+" : ""}${number(Number(item.gap_vs_median_pct), 4)}%` : "Unavailable",
-        item.retrieved_at || item.timestamp || "Not reported",
-        item.timestamp_semantics || item.freshness || "Unknown"
-      ];
-      values.forEach((value) => { const cell = document.createElement("td"); cell.textContent = value; row.appendChild(cell); });
-      body.appendChild(row);
-    });
-    const binance = providers.binance_spot || evidence.binance_spot_reference || {};
-    const observation = binance.observation || {};
-    if (observation.reference_price != null) {
-      const row = document.createElement("tr");
-      ["Binance Spot · external CEX reference",
-       `${observation.reference_price} ${observation.original_currency || ""}`.trim(),
-       "Excluded from DEX median",
-       observation.retrieved_at || binance.retrieved_at || "Fetch time only",
-       "No exchange trade timestamp; compare only when explicit basis and currency match."
-      ].forEach((value) => { const cell = document.createElement("td"); cell.textContent = value; row.appendChild(cell); });
-      body.appendChild(row);
-    }
-    $("aggregator-empty").hidden = body.childElementCount > 0;
-    if (!body.childElementCount) $("aggregator-empty").textContent = "The current inspection response did not include comparable multi-aggregator price observations.";
+    appendCodes($("liquidity-codes"), Array.isArray(pools.evidence) ? pools.evidence : []);
   };
   const appendContract = (contract) => {
     if (!contract) {
@@ -242,18 +142,6 @@
     appendPair(fields, "Provider", contract.reference_source);
     appendPair(fields, "Request result", contract.error_message);
     appendCodes($("contract-codes"), [...(Array.isArray(contract.hit_risks) ? contract.hit_risks : []), ...(Array.isArray(contract.hit_cautions) ? contract.hit_cautions : []), ...(Array.isArray(contract.evidence) ? contract.evidence : [])]);
-  };
-  const appendProvider = (provider) => {
-    setStatus($("provider-status"), provider.status);
-    const fields = $("provider-fields");
-    fields.replaceChildren();
-    appendPair(fields, "Provider", provider.provider);
-    appendPair(fields, "Base supported", provider.base_chain_supported);
-    appendPair(fields, "Supported provider chains", provider.supported_chain_ids);
-    appendPair(fields, "Chain", provider.chain_id);
-    appendPair(fields, "Contract mapping", provider.contract_address, { mono: true });
-    appendPair(fields, "Provider claim only", provider.provider_claim_only);
-    appendCodes($("provider-codes"), provider.evidence);
   };
   const renderProvenance = (risk, evidence, contract) => {
     const rows = $("provenance-rows");
@@ -298,18 +186,11 @@
     const evidence = result.evidence && typeof result.evidence === "object" ? result.evidence : {};
     appendIdentity(evidence);
     appendB20(evidence);
-    appendOracle(evidence.oracle || {}, evidence.binance_spot_market_comparison || {});
     appendLiquidity(evidence);
-    appendIntegrity(evidence.market_manipulation || {});
-    appendProvider(evidence.binance_reference || {});
-    appendAggregatorComparison(evidence);
     appendContract(contract);
     ensureFieldState("identity-fields", evidence.authenticity?.status);
     ensureFieldState("b20-fields", evidence.b20_state?.status);
-    ensureFieldState("oracle-fields", evidence.oracle?.status);
-    ensureFieldState("liquidity-fields", evidence.executable_exit?.status || evidence.liquidity?.status);
-    ensureFieldState("integrity-fields", evidence.market_manipulation?.status);
-    ensureFieldState("provider-fields", evidence.binance_reference?.status);
+    ensureFieldState("liquidity-fields", evidence.liquidity?.status);
     $("pool-empty").hidden = Array.isArray(evidence.liquidity?.pool_evidence) && evidence.liquidity.pool_evidence.length > 0;
 
     const findings = Array.isArray(result.finding_details) ? result.finding_details : [];
@@ -338,10 +219,7 @@
     $("p0-list").textContent = "";
     resetSection("identity-status", "identity-fields", "identity-codes");
     resetSection("b20-status", "b20-fields", "b20-codes");
-    resetSection("oracle-status", "oracle-fields", "oracle-codes");
     resetSection("liquidity-status", "liquidity-fields", "liquidity-codes");
-    resetSection("integrity-status", "integrity-fields", "integrity-codes");
-    resetSection("provider-status", "provider-fields", "provider-codes");
     appendContract(null);
     $("pool-rows").replaceChildren();
     $("pool-table-wrap").hidden = true;
@@ -367,10 +245,7 @@
     $("recommendation").textContent = "Pending backend evidence.";
     resetSection("identity-status", "identity-fields", "identity-codes", "PENDING");
     resetSection("b20-status", "b20-fields", "b20-codes", "PENDING");
-    resetSection("oracle-status", "oracle-fields", "oracle-codes", "PENDING");
     resetSection("liquidity-status", "liquidity-fields", "liquidity-codes", "PENDING");
-    resetSection("integrity-status", "integrity-fields", "integrity-codes", "PENDING");
-    resetSection("provider-status", "provider-fields", "provider-codes", "PENDING");
     resetSection("contract-status", "contract-fields", "contract-codes", "PENDING");
     $("pool-rows").replaceChildren();
     $("pool-table-wrap").hidden = true;
@@ -387,50 +262,24 @@
     return body;
   };
 
-  const positiveMetric = (value) => {
-    if (value === null || value === undefined || value === "") return null;
-    const numeric = typeof value === "number" ? value : Number(value);
-    return Number.isFinite(numeric) && numeric > 0 ? numeric : null;
-  };
   const renderDiscovery = () => {
     const query = $("discovery-search").value.trim().toLowerCase();
-    const eligibleStocks = discoveredStocks.filter((stock) =>
-      positiveMetric(stock.market?.price_usd) !== null &&
-      positiveMetric(stock.market?.liquidity?.reported_total_liquidity_usd) !== null &&
-      positiveMetric(stock.market?.liquidity?.eligible_total_liquidity_usd) !== null
-    );
-    const rows = eligibleStocks.filter((stock) => `${stock.name} ${stock.symbol}`.toLowerCase().includes(query));
-    rows.sort((a, b) =>
-      positiveMetric(b.market?.liquidity?.reported_total_liquidity_usd) - positiveMetric(a.market?.liquidity?.reported_total_liquidity_usd) ||
-      a.name.localeCompare(b.name) || a.symbol.localeCompare(b.symbol)
-    );
-    rows.splice(10);
+    const liquidityValue = (stock) => {
+      const raw = stock.market?.liquidity?.reported_total_liquidity_usd;
+      if (raw === null || raw === undefined || raw === "") return null;
+      const value = typeof raw === "number" ? raw : Number(raw);
+      return Number.isFinite(value) && value >= 0 ? value : null;
+    };
+    const eligibleStocks = discoveredStocks.filter((stock) => liquidityValue(stock) !== null);
+    const rows = eligibleStocks
+      .filter((stock) => `${stock.name} ${stock.symbol}`.toLowerCase().includes(query))
+      .sort((a, b) => liquidityValue(b) - liquidityValue(a) || a.name.localeCompare(b.name) || a.symbol.localeCompare(b.symbol))
+      .slice(0, 10);
     const body = $("discovery-rows");
-    const comparisonBody = $("comparison-rows");
     body.replaceChildren();
-    comparisonBody.replaceChildren();
-    let indicativeComparisons = 0;
-    let aggregatorComparisons = 0;
     rows.forEach((stock) => {
       const market = stock.market || {};
-      const binance = market.binance_spot || {};
-      const binanceObservation = binance.observation || {};
-      const comparison = market.binance_price_comparison || {};
-      const priceGap = market.price_gap || market.provider_reference_data?.price_gap || {};
-      const stateLabels = {
-        NO_EXPLICIT_ADDRESS_MAPPING: "No Binance pair configured for this contract",
-        BINANCE_SYMBOL_MAPPING_MISSING: "No Binance pair configured for this contract",
-        BINANCE_SPOT_SYMBOL_NOT_LISTED: "Binance pair not available",
-        BINANCE_QUOTE_CURRENCY_IS_NOT_USD: "Quote currency is not USD",
-        BINANCE_PRICE_BASIS_NOT_EXPLICITLY_COMPATIBLE_WITH_BASE_TOKEN_UNIT: "Price units cannot be compared",
-        PRICE_SNAPSHOT_FETCH_TIMES_TOO_FAR_APART: "Price snapshots are too far apart",
-        BINANCE_SPOT_SOURCE_UNAVAILABLE_OR_MALFORMED: "Binance data unavailable",
-        BINANCE_SPOT_HTTP_ERROR: "Binance data unavailable",
-        BINANCE_SPOT_REFERENCE_UNAVAILABLE: "Binance data unavailable",
-        INDICATIVE_COMPARISON: "Indicative price comparison"
-      };
-      const reasonCode = (comparison.evidence || binance.evidence || ["BINANCE_SPOT_REFERENCE_UNAVAILABLE"])[0];
-      const comparisonNote = stateLabels[reasonCode] || comparison.status || binance.status || "UNVERIFIED";
+      const liquidity = market.liquidity || {};
       const card = document.createElement("article");
       card.className = "ss-stock-card";
       const head = document.createElement("div");
@@ -444,8 +293,8 @@
       identity.append(title, ticker);
       const badge = document.createElement("span");
       badge.className = "ss-status";
-      badge.dataset.status = market.status || "UNVERIFIED";
-      badge.textContent = String(market.status || "UNVERIFIED").replace(/_/g, " ");
+      badge.dataset.status = liquidity.status || "UNVERIFIED";
+      badge.textContent = String(liquidity.status || "UNVERIFIED").replace(/_/g, " ");
       head.append(identity, badge);
       const contract = document.createElement("code");
       contract.className = "ss-stock-contract";
@@ -464,23 +313,15 @@
         if (note) { const small = document.createElement("small"); small.textContent = note; item.appendChild(small); }
         metrics.appendChild(item);
       };
-      metric("Base DEX pool", money(market.price_usd), market.price_source || "DexScreener");
-      metric("Coinbase NAV", money(stock.reference_price_usd), stock.reference_price_status || "Issuer reference");
-      metric("Binance Spot", binanceObservation.reference_price != null
-        ? `${number(Number(binanceObservation.reference_price), 6) || binanceObservation.reference_price} ${binanceObservation.original_currency || ""}`.trim()
-        : "Unavailable", binance.pair_symbol || "No explicit pair mapping");
-      const gapLabel = comparison.status === "INDICATIVE_COMPARISON" && Number.isFinite(comparison.gap_percent)
-        ? `${comparison.gap_percent > 0 ? "+" : ""}${number(comparison.gap_percent, 4)}%`
-        : "Not comparable";
-      metric("Binance vs Base gap", gapLabel, comparison.status === "INDICATIVE_COMPARISON"
-        ? comparison.gap_direction || "Indicative snapshot"
-        : comparisonNote);
-      metric("24h volume", money(market.volume_24h_usd), "Indexed Base pool data");
-      metric("Reported liquidity", money(market.liquidity?.reported_total_liquidity_usd), market.pair_count != null ? `${market.pair_count} indexed pool(s)` : "Pool count unavailable");
+      metric("Reported liquidity", money(liquidityValue(stock)), liquidity.source || market.liquidity_source || "Provider-reported");
+      metric("Eligible liquidity", money(liquidity.eligible_total_liquidity_usd), "Provider-qualified pool data");
+      metric("Pools with data", liquidity.pool_count ?? market.pair_count ?? "Unavailable");
+      metric("Data source status", liquidity.source_status || liquidity.status || "UNVERIFIED");
       const actions = document.createElement("div");
       actions.className = "ss-stock-card-actions";
       const inspect = document.createElement("button");
-      inspect.type = "button"; inspect.className = "ss-button ss-button-primary";
+      inspect.type = "button";
+      inspect.className = "ss-button ss-button-primary";
       inspect.textContent = "Investigate contract";
       inspect.addEventListener("click", () => {
         $("token-address").value = stock.contract_address;
@@ -490,39 +331,20 @@
       actions.appendChild(inspect);
       card.append(head, contract, metrics, actions);
       body.appendChild(card);
-
-      const row = document.createElement("tr");
-      const values = [
-        `${stock.symbol || "—"} · ${stock.name || "Unknown"}`,
-        money(market.price_usd) || "Unavailable",
-        money(stock.reference_price_usd) || "Unavailable",
-        binanceObservation.reference_price != null ? `${binanceObservation.reference_price} ${binanceObservation.original_currency || ""}`.trim() : "Unavailable",
-        binance.pair_symbol || "Not configured",
-        comparison.status === "INDICATIVE_COMPARISON" && Number.isFinite(comparison.gap_percent) ? `${comparison.gap_percent > 0 ? "+" : ""}${number(comparison.gap_percent, 4)}%` : comparisonNote,
-        comparison.status === "INDICATIVE_COMPARISON" && Number.isFinite(comparison.absolute_difference_usd) ? money(comparison.absolute_difference_usd) || "Unavailable" : "Unavailable",
-        priceGap.status === "COMPARABLE" && Number.isFinite(Number(priceGap.spread_pct)) ? `${number(Number(priceGap.spread_pct), 4)}%` : "Not returned",
-        comparison.status === "INDICATIVE_COMPARISON" ? "Indicative" : (comparison.status || binance.status || "UNVERIFIED")
-      ];
-      values.forEach((value) => { const cell = document.createElement("td"); cell.textContent = value; row.appendChild(cell); });
-      comparisonBody.appendChild(row);
-      if (comparison.status === "INDICATIVE_COMPARISON") indicativeComparisons += 1;
-      if (priceGap.status === "COMPARABLE") aggregatorComparisons += 1;
     });
     $("discovery-table-wrap").hidden = rows.length === 0;
     $("discovery-empty").hidden = rows.length > 0;
     $("discovery-empty").textContent = eligibleStocks.length === 0
-      ? "No Base stock currently has both a positive market price and reported liquidity. Missing values are not estimated."
-      : "No qualifying stocks match this search. Only stocks with both price and liquidity are shown.";
-    const overall = indicativeComparisons || aggregatorComparisons ? "REFERENCE_DATA_AVAILABLE" : "UNVERIFIED";
-    setStatus($("comparison-overall-status"), overall);
-    $("comparison-summary").textContent = rows.length
-      ? `${rows.length} qualifying stock(s) shown (maximum 10), ranked by reported Base liquidity. ${indicativeComparisons} indicative Binance/Base comparison(s) and ${aggregatorComparisons} comparable DEX aggregator result(s). Missing mappings or incompatible prices are withheld, not estimated.`
-      : "No qualifying stock rows to compare.";
+      ? "No stock entries currently have a numeric provider-reported liquidity value. Missing values are not estimated."
+      : "No stocks with reported liquidity match this search. Paste any Base contract address to investigate it.";
+    $("discovery-status").textContent = rows.length
+      ? `${rows.length} stock(s) shown · ranked by provider-reported liquidity. Directory membership does not prove issuer backing.`
+      : "No liquidity-qualified stock entries are currently available.";
   };
   const loadDiscovery = async () => {
     const button = $("discovery-refresh");
     button.disabled = true;
-    $("discovery-status").textContent = "Loading liquidity-qualified Top 10 Base stocks.";
+    $("discovery-status").textContent = "Loading provider-reported Base stock liquidity.";
     setStatus($("coverage-status"), "PENDING");
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10_000);
