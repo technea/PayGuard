@@ -163,10 +163,10 @@ test("GET /stockshield serves the redesigned evidence and discovery dashboard", 
   const response = await fetch(baseUrl + "/stockshield");
   assert.equal(response.status, 200);
   const html = await response.text();
-  assert.match(html, /Check a tokenized stock before you trust it/);
+  assert.match(html, /<h1 id="page-title">Market<\/h1>/);
   assert.match(html, /Listed stock references/);
-  assert.match(html, /Top 10 by reported Base liquidity/);
-  assert.match(html, /only provider-reported liquidity is shown/);
+  assert.match(html, /missing price or liquidity never hides an asset/i);
+  assert.match(html, /id="discovery-pager"/);
   assert.doesNotMatch(html, /Binance Spot|Price gap|price comparison/i);
   assert.match(html, /\/assets\/js\/stockshield\.js/);
   assert.doesNotMatch(html, /stockshield\/workstation/);
@@ -179,7 +179,9 @@ test("GET /stockshield serves the redesigned evidence and discovery dashboard", 
   assert.match(js.headers.get("content-type"), /javascript/);
   const jsText = await js.text();
   assert.match(jsText, /Reported total liquidity/);
-  assert.match(jsText, /provider-reported Base stock liquidity/);
+  assert.match(jsText, /live Base market observations/);
+  assert.match(jsText, /DISCOVERY_PAGE_SIZE = 20/);
+  assert.match(jsText, /No provider value reported/);
   assert.doesNotMatch(jsText, /binance_price_comparison|price_gap|reference_price_usd/);
 });
 
