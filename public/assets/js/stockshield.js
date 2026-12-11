@@ -322,6 +322,9 @@
       const market = stock.market || {};
       const liquidity = market.liquidity || {};
       const price = marketNumber(market.price_usd);
+      const referencePrice = marketNumber(stock.reference_price_usd);
+      const gapPct = price !== null && referencePrice !== null && referencePrice > 0
+        ? ((price - referencePrice) / referencePrice) * 100 : null;
       const change = marketNumber(market.price_change_24h_pct);
       const totalLiquidity = marketLiquidity(stock);
       const poolCount = marketNumber(liquidity.pool_count ?? market.pair_count);
@@ -347,11 +350,13 @@
       identityWrap.append(icon, textWrap);
       identity.appendChild(identityWrap);
 
+      const referenceCell = makeCell(referencePrice === null ? "—" : marketMoney(referencePrice), "ss-number market-reference-cell");
       const priceCell = makeCell(price === null ? "—" : marketMoney(price), "ss-number market-price-cell");
+      const gapCell = makeCell(gapPct === null ? "—" : `${gapPct > 0 ? "+" : ""}${gapPct.toFixed(2)}%`,
+        `ss-number ${gapPct === null ? "market-muted" : gapPct >= 0 ? "market-positive" : "market-negative"}`);
       const changeCell = makeCell(change === null ? "—" : `${change > 0 ? "+" : ""}${change.toFixed(2)}%`,
         `ss-number ${change === null ? "market-muted" : change >= 0 ? "market-positive" : "market-negative"}`);
       const liquidityCell = makeCell(totalLiquidity === null ? "Not reported" : marketMoney(totalLiquidity), "ss-number market-liquidity-cell");
-      const poolsCell = makeCell(poolCount === null ? "—" : String(poolCount), "ss-number");
       const statusCell = document.createElement("td");
       const statusPill = document.createElement("span");
       statusPill.className = "market-data-pill";
@@ -359,9 +364,9 @@
       statusPill.textContent = status;
       const source = document.createElement("small");
       source.className = "market-source-note";
-      source.textContent = liquidity.source || market.price_source || "Provider source not reported";
+      source.textContent = [stock.reference_price_source, market.price_source, liquidity.source, liquidity.observation_timestamp || liquidity.checked_at || market.checked_at].filter(Boolean).join(" · ") || "Provider source not reported";
       statusCell.append(statusPill, source);
-      tr.append(identity, priceCell, changeCell, liquidityCell, poolsCell, statusCell);
+      tr.append(identity, referenceCell, priceCell, gapCell, changeCell, liquidityCell, statusCell);
       body.appendChild(tr);
 
       const card = document.createElement("article");
@@ -384,7 +389,9 @@
         if (note) { const small = document.createElement("small"); small.textContent = note; item.appendChild(small); }
         metrics.appendChild(item);
       };
+      addMetric("Issuer reference", referencePrice === null ? "Unavailable" : marketMoney(referencePrice));
       addMetric("Base price", price === null ? "Unavailable" : marketMoney(price));
+      addMetric("Gap", gapPct === null ? "—" : `${gapPct > 0 ? "+" : ""}${gapPct.toFixed(2)}%`);
       addMetric("24h change", change === null ? "—" : `${change > 0 ? "+" : ""}${change.toFixed(2)}%`);
       addMetric("Pool liquidity", totalLiquidity === null ? "Not reported" : marketMoney(totalLiquidity),
         liquidity.observation_timestamp || liquidity.checked_at || market.checked_at || "Observation time not reported");
