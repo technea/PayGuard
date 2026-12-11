@@ -11,7 +11,9 @@ test("Market retains URL Analysis and token analysis routes", () => {
   assert.match(html, /<h1 id="page-title">Tokenized stock market<\/h1>/);
   assert.match(html, /id="stock-directory"/);
   assert.match(html, /id="contract-investigation"/);
+  assert.match(html, /Issuer reference/);
   assert.match(html, /Base price/);
+  assert.match(html, /Gap/);
   assert.match(html, /Pool liquidity/);
   assert.match(shell, /<span>Market<\/span>/);
   assert.doesNotMatch(html, /Trade now|eth_sendTransaction/i);
