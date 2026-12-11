@@ -381,11 +381,33 @@
         ? `${number(Number(binanceObservation.reference_price), 6) || binanceObservation.reference_price} ${binanceObservation.original_currency || ""}`.trim()
         : "Unavailable";
       const comparison = market.binance_price_comparison || {};
+      const pair = document.createElement("td"); pair.textContent = market.binance_spot?.pair_symbol || "Not configured";
+      const comparisonStatus = document.createElement("td");
+      const evidence = [...(Array.isArray(comparison.evidence) ? comparison.evidence : []), ...(Array.isArray(market.binance_spot?.evidence) ? market.binance_spot.evidence : [])];
+      const stateLabels = {
+        NO_EXPLICIT_ADDRESS_MAPPING: "No Binance pair configured for this contract",
+        BINANCE_SYMBOL_MAPPING_MISSING: "No Binance pair configured for this contract",
+        BINANCE_SPOT_SYMBOL_NOT_LISTED: "Binance pair not available",
+        BINANCE_QUOTE_CURRENCY_IS_NOT_USD: "Quote currency is not USD",
+        BINANCE_PRICE_BASIS_NOT_EXPLICITLY_COMPATIBLE_WITH_BASE_TOKEN_UNIT: "Price units cannot be compared",
+        PRICE_SNAPSHOT_FETCH_TIMES_TOO_FAR_APART: "Price snapshots are too far apart",
+        BINANCE_SPOT_SOURCE_UNAVAILABLE_OR_MALFORMED: "Binance data unavailable",
+        BINANCE_SPOT_HTTP_ERROR: "Binance data unavailable",
+        BINANCE_SPOT_REFERENCE_UNAVAILABLE: "Binance data unavailable",
+        INDICATIVE_COMPARISON: "Indicative price comparison"
+      };
+      const reason = evidence.find((code) => stateLabels[code]) || comparison.status || market.binance_spot?.status || "UNVERIFIED";
+      comparisonStatus.textContent = stateLabels[reason] || String(reason).replace(/_/g, " ").toLowerCase().replace(/\\b\\w/g, (c) => c.toUpperCase());
+      comparisonStatus.dataset.status = reason === "INDICATIVE_COMPARISON" ? "INDICATIVE_COMPARISON" : "UNVERIFIED";
+      if (comparison.warning) comparisonStatus.title = comparison.warning;
       const gap = document.createElement("td"); gap.className = "ss-number";
       gap.textContent = Number.isFinite(comparison.gap_percent) && comparison.status === "INDICATIVE_COMPARISON"
         ? `${comparison.gap_percent > 0 ? "+" : ""}${number(comparison.gap_percent, 4)}%`
-        : "Not comparable";
+        : "Unavailable";
+      gap.dataset.status = "INDICATIVE_COMPARISON";
       if (comparison.warning) gap.title = comparison.warning;
+      const absoluteDifference = document.createElement("td"); absoluteDifference.className = "ss-number";
+      absoluteDifference.textContent = Number.isFinite(comparison.absolute_difference_usd) && comparison.status === "INDICATIVE_COMPARISON" ? money(comparison.absolute_difference_usd) : "Unavailable";
       const change = document.createElement("td"); change.className = "ss-number"; change.textContent = Number.isFinite(market.price_change_24h_pct) ? `${number(market.price_change_24h_pct, 4)}%` : "Unavailable";
       const liquidityValue = market.liquidity?.reported_total_liquidity_usd;
       const liquidity = document.createElement("td"); liquidity.className = "ss-number"; liquidity.textContent = money(liquidityValue) || (market.status === "NO_ACTIVE_MARKET" ? "No indexed pool data" : "Unavailable");
@@ -393,7 +415,7 @@
       const inspect = document.createElement("button"); inspect.type = "button"; inspect.className = "ss-button ss-button-secondary ss-discovery-inspect"; inspect.textContent = "Inspect";
       inspect.addEventListener("click", () => { $("token-address").value = stock.contract_address; $("inspection-form").requestSubmit(); });
       action.appendChild(inspect);
-      row.append(company, address, marketStatus, dex, reference, binance, gap, change, liquidity, action);
+      row.append(company, address, marketStatus, dex, reference, binance, pair, comparisonStatus, gap, absoluteDifference, change, liquidity, action);
       body.appendChild(row);
     });
     $("discovery-table-wrap").hidden = rows.length === 0;
