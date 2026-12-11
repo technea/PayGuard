@@ -117,7 +117,7 @@ test("5. Request timeout returns UNVERIFIED with REQUEST_TIMEOUT", async () => {
   const result = await checkContractVerification({
     contractAddress: VALID_ADDRESS,
     chainId: CHAIN_ID,
-    fetchImpl: withBaseContractCode(fetchImpl)
+    fetchImpl: withBaseContractCode(fetchImpl),
     timeoutMs: 1
   });
   assert.equal(result.verified, false);
