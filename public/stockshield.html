@@ -55,7 +55,7 @@
         <article class="ss-overview-cell">
           <div class="ss-overview-label">Listed stock references</div>
           <div class="ss-overview-value"><span class="ss-status" data-status="PENDING" id="coverage-status">LOADING</span></div>
-          <p>Search selected tokenized stocks, then open a full contract investigation. Directory membership is not proof of backing.</p>
+          <p>Search selected tokenized stocks, then open a full contract investigation. Available stock references are issuer-directory matches, not proof of backing.</p>
         </article>
         <article class="ss-overview-cell">
           <div class="ss-overview-label">Past checks</div>
@@ -100,9 +100,9 @@
         </div>
         <div class="ss-comparison-summary" id="comparison-summary">Price comparisons will appear when the directory response includes compatible market observations.</div>
         <div class="ss-table-wrap" tabindex="0" role="region" aria-label="Cross-market stock price comparisons">
-          <table class="ss-table ss-comparison-table"><thead><tr><th scope="col">Stock</th><th scope="col">Base DEX</th><th scope="col">Coinbase NAV</th><th scope="col">Binance Spot</th><th scope="col">Binance vs Base gap</th><th scope="col">DEX aggregator spread</th><th scope="col">Evidence status</th></tr></thead><tbody id="comparison-rows"></tbody></table>
+          <table class="ss-table ss-comparison-table"><thead><tr><th scope="col">Stock</th><th scope="col">Base DEX</th><th scope="col">Coinbase NAV</th><th scope="col">Binance pair / Spot</th><th scope="col">Binance comparison · Price gap</th><th scope="col">Absolute difference</th><th scope="col">DEX aggregator spread</th><th scope="col">Evidence status</th></tr></thead><tbody id="comparison-rows"></tbody></table>
         </div>
-        <p class="ss-context-note">Binance comparisons are indicative fetch-time snapshots, not synchronized exchange trades or executable quotes. A DEX aggregator spread compares compatible Base token spot observations only; it does not mix issuer NAV or Binance CEX prices.</p>
+        <p class="ss-context-note">Binance comparisons are indicative fetch-time snapshots. The Binance Spot endpoint has no exchange trade timestamp, so this is not a synchronized exchange trade or executable quote. A DEX aggregator spread compares compatible Base token spot observations only; it does not mix issuer NAV or Binance CEX prices.</p>
       </section>
 
       <section id="contract-investigation" class="ss-lookup" aria-labelledby="lookup-title">
