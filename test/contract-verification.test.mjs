@@ -39,7 +39,7 @@ test("1. Sourcify exact_match returns VERIFIED", async () => {
   const result = await checkContractVerification({
     contractAddress: VALID_ADDRESS,
     chainId: CHAIN_ID,
-    fetchImpl
+    fetchImpl: withBaseContractCode(fetchImpl)
   });
   assert.equal(result.verified, true);
   assert.equal(result.verificationStatus, "VERIFIED");
@@ -62,7 +62,7 @@ test("2. Sourcify partial_match returns VERIFIED", async () => {
   const result = await checkContractVerification({
     contractAddress: VALID_ADDRESS,
     chainId: CHAIN_ID,
-    fetchImpl
+    fetchImpl: withBaseContractCode(fetchImpl)
   });
   assert.equal(result.verified, true);
   assert.equal(result.verificationStatus, "VERIFIED");
@@ -78,7 +78,7 @@ test("3. Sourcify 404 returns UNVERIFIED with CONTRACT_SOURCE_UNVERIFIED", async
   const result = await checkContractVerification({
     contractAddress: VALID_ADDRESS,
     chainId: CHAIN_ID,
-    fetchImpl
+    fetchImpl: withBaseContractCode(fetchImpl)
   });
   assert.equal(result.verified, false);
   assert.equal(result.verificationStatus, "UNVERIFIED");
@@ -100,7 +100,7 @@ test("4. Sourcify 429 rate-limit returns UNVERIFIED with RATE_LIMITED", async ()
   const result = await checkContractVerification({
     contractAddress: VALID_ADDRESS,
     chainId: CHAIN_ID,
-    fetchImpl
+    fetchImpl: withBaseContractCode(fetchImpl)
   });
   assert.equal(result.verified, false);
   assert.equal(result.verificationStatus, "UNVERIFIED");
@@ -117,7 +117,7 @@ test("5. Request timeout returns UNVERIFIED with REQUEST_TIMEOUT", async () => {
   const result = await checkContractVerification({
     contractAddress: VALID_ADDRESS,
     chainId: CHAIN_ID,
-    fetchImpl,
+    fetchImpl: withBaseContractCode(fetchImpl)
     timeoutMs: 1
   });
   assert.equal(result.verified, false);
@@ -131,7 +131,7 @@ test("6. Invalid contract address returns ERROR", async () => {
   const result = await checkContractVerification({
     contractAddress: "not-an-address",
     chainId: CHAIN_ID,
-    fetchImpl
+    fetchImpl: withBaseContractCode(fetchImpl)
   });
   assert.equal(result.verified, false);
   assert.equal(result.status, "ERROR");
@@ -145,7 +145,7 @@ test("7. Unsupported chain ID returns NOT_CHECKED", async () => {
   const result = await checkContractVerification({
     contractAddress: VALID_ADDRESS,
     chainId: "1", // Ethereum mainnet — not supported by this integration
-    fetchImpl
+    fetchImpl: withBaseContractCode(fetchImpl)
   });
   assert.equal(result.verified, false);
   assert.ok(result.reasonCodes.includes("UNSUPPORTED_CHAIN"));
@@ -161,7 +161,7 @@ test("8. Oversized Sourcify response returns UNVERIFIED", async () => {
   const result = await checkContractVerification({
     contractAddress: VALID_ADDRESS,
     chainId: CHAIN_ID,
-    fetchImpl
+    fetchImpl: withBaseContractCode(fetchImpl)
   });
   assert.equal(result.verified, false);
   assert.equal(result.verificationStatus, "UNVERIFIED");
@@ -190,7 +190,7 @@ test("9. Etherscan fallback returns VERIFIED when Sourcify 404 and key present",
   const result = await checkContractVerification({
     contractAddress: VALID_ADDRESS,
     chainId: CHAIN_ID,
-    fetchImpl,
+    fetchImpl: withBaseContractCode(fetchImpl)
     etherscanApiKey: "FAKE_KEY_FOR_TESTING"
   });
   assert.equal(result.verified, true);
@@ -208,7 +208,7 @@ test("10. Sourcify 404 and no Etherscan key returns UNVERIFIED", async () => {
   const result = await checkContractVerification({
     contractAddress: VALID_ADDRESS,
     chainId: CHAIN_ID,
-    fetchImpl
+    fetchImpl: withBaseContractCode(fetchImpl)
     // No etherscanApiKey
   });
   assert.equal(result.verified, false);
@@ -227,7 +227,7 @@ test("11. verified===false never yields status===MALICIOUS or verdict===BLOCK fr
     const result = await checkContractVerification({
       contractAddress: VALID_ADDRESS,
       chainId: CHAIN_ID,
-      fetchImpl
+      fetchImpl: withBaseContractCode(fetchImpl)
     });
     assert.equal(result.verified, false, `verified must be false for status ${scenario.status}`);
     assert.notEqual(result.status, "MALICIOUS", `status must not be MALICIOUS for HTTP ${scenario.status}`);
@@ -247,7 +247,7 @@ test("12. Malformed JSON from Sourcify returns UNVERIFIED", async () => {
   const result = await checkContractVerification({
     contractAddress: VALID_ADDRESS,
     chainId: CHAIN_ID,
-    fetchImpl
+    fetchImpl: withBaseContractCode(fetchImpl)
   });
   assert.equal(result.verified, false);
   assert.equal(result.verificationStatus, "UNVERIFIED");
