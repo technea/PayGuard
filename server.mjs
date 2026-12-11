@@ -537,9 +537,9 @@ const routes = new Map([
       analyzeUrlSecurity(input),
       requestUrlMlPrediction(input?.url)
     ]);
-    const result = applyPhishuntEvidence(baseResult, ml?.threatIntel);
-    recordVerdict("analyze_url", result.verdict);
-    return { ...result, ml };
+    // Experimental URL ML is diagnostic only and cannot change the primary verdict.
+    recordVerdict("analyze_url", baseResult.verdict);
+    return { ...baseResult, ml };
   }],
   ["/api/check-payment", async input => {
     const result = evaluatePaymentIntent(input);
