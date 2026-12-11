@@ -1890,7 +1890,7 @@
     // Deterministic Security Evaluator (Covers all 8 shifted security modules)
     function evaluateTarget(query, activeMod, apiResult) {
         const lower = query.toLowerCase();
-        const isUrlTarget = activeMod === 'url' || (activeMod === 'auto' && /^https?:\\/\\//i.test(query));
+        const isUrlTarget = activeMod === 'url' || (activeMod === 'auto' && (query.startsWith('http://') || query.startsWith('https://')));
         const isContractTarget = activeMod === 'token' || activeMod === 'address' || (activeMod === 'auto' && /^0x[0-9a-fA-F]{40}$/.test(query));
         if ((isUrlTarget || isContractTarget) && (!apiResult || apiResult.__requestError)) {
             return { target: query, type: isUrlTarget ? 'Website Security' : 'Contract Security', verdict: apiResult?.__requestError ? 'ERROR' : 'UNVERIFIED', score: 0,
