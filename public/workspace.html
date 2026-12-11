@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PayGuard // Web3 Security Workspace</title>
-    <meta name="description" content="PayGuard Security Workspace — Production-grade Web3 Threat Detection, URL Sentinel, Payment Guard, Token Security, Calldata Inspector, and Live Autonomous Telemetry.">
+    <meta name="description" content="PayGuard Security Workspace — URL Analysis and Base tokenized-stock security.">
     <link rel="icon" type="image/svg+xml" href="/assets/payguard-mark.svg">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1186,171 +1186,42 @@
                         KERNEL // v2.4.0-PROD
                     </span>
                 </div>
-                <div class="brand-subtitle">Autonomous Web3 Security Workspace & Defense Matrix</div>
+                <div class="brand-subtitle">Website and Base stock security checks</div>
             </div>
         </div>
 
         <div class="telemetry-bar">
-            <!-- Shift+M Hotkey Pill -->
-            <button type="button" class="shift-shortcut-pill" onclick="cycleModule()" title="Press Shift + M to switch active module">
-                <span>MODULE:</span>
-                <kbd>SHIFT</kbd> + <kbd>M</kbd>
-                <strong id="activeModulePill">AUTO DETECT</strong>
-            </button>
-            <div class="tele-stat-pill">
-                <svg viewBox="0 0 24 24"><polygon points="12 2 2 7 2 17 12 22 22 17 22 7 12 2"/><polyline points="2 7 12 12 22 7"/><polyline points="12 22 12 12"/></svg>
-                <span>CHAIN:</span>
-                <strong>BASE [8453]</strong>
-            </div>
-            <div class="tele-stat-pill">
-                <svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
-                <span>BLOCK:</span>
-                <strong id="blockHeightDisplay">#22,481,948</strong>
-            </div>
-            <div class="tele-stat-pill">
-                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 14 14"/></svg>
-                <span>CONSENSUS:</span>
-                <strong style="color: var(--accent-green);" id="consensusDisplay">SYNCHRONIZED (14ms)</strong>
-            </div>
         </div>
     </header>
 
     <!-- 3D Layered Modular Grid -->
     <div class="control-matrix">
-        <!-- Module 1: Active Threat Vectors -->
-        <div class="module-card module-span-3 status-critical" id="threatCard">
-            <div class="module-header">
-                <div class="header-label">
-                    <svg viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-                    <span>Active Threat Vectors</span>
-                </div>
-                <span class="header-tag alert" id="threatTag">ELEVATED</span>
-            </div>
-            <div class="metric-readout critical" id="activeThreatCount">01</div>
-            <div class="metric-caption" id="threatSummaryText">Honeypot transfer trap detected on monitored contract.</div>
-            <div class="metric-footer">
-                <span>DRAIN VECTORS: <strong style="color: var(--accent-red);">1 ACTIVE</strong></span>
-                <span>INTERCEPT: <strong style="color: var(--accent-cyan);">100%</strong></span>
-            </div>
-        </div>
-
-        <!-- Module 2: Node Consensus Health -->
-        <div class="module-card module-span-3 status-pass">
-            <div class="module-header">
-                <div class="header-label">
-                    <svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/><path d="M18 6h.01"/><path d="M18 18h.01"/><path d="M12 10v4"/></svg>
-                    <span>Node Consensus Health</span>
-                </div>
-                <span class="header-tag" id="healthTag">GATEWAYS OK</span>
-            </div>
-            <div class="metric-readout pass" id="nodeHealthValue">200 OK</div>
-            <div class="metric-caption">All regional endpoints & RPC gateways fully operational.</div>
-            <div class="metric-footer">
-                <span>LATENCY: <strong style="color: var(--accent-green);">14ms</strong></span>
-                <span>PEERS: <strong style="color: var(--text-primary);">64 ACTIVE</strong></span>
-            </div>
-        </div>
-
-        <!-- Module 3: Pre-Execution Audits -->
-        <div class="module-card module-span-3">
-            <div class="module-header">
-                <div class="header-label">
-                    <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-                    <span>Pre-Execution Audits</span>
-                </div>
-                <span class="header-tag">CUMULATIVE</span>
-            </div>
-            <div class="metric-readout cyan" id="totalScansCount">1,448</div>
-            <div class="metric-caption">Mempool signatures, bytecode, and URLs verified.</div>
-            <div class="metric-footer">
-                <span>FAIL-CLOSED: <strong style="color: var(--accent-green);">ARMED</strong></span>
-                <span>ACCURACY: <strong style="color: var(--accent-cyan);">99.4%</strong></span>
-            </div>
-        </div>
-
-        <!-- Module 4: Ecosystem Sentinel -->
-        <div class="module-card module-span-3">
-            <div class="module-header">
-                <div class="header-label">
-                    <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 6a6 6 0 1 0 6 6"/><circle cx="12" cy="12" r="2"/><line x1="12" y1="12" x2="19" y2="5"/></svg>
-                    <span>Ecosystem Sentinel</span>
-                </div>
-                <span class="header-tag">RADAR ACTIVE</span>
-            </div>
-            <div class="metric-readout" style="color: var(--accent-amber);">LEVEL 2</div>
-            <div class="metric-caption">Permit2 drainer signatures tracked across global mempool.</div>
-            <div class="metric-footer">
-                <span>INTEL SOURCE: <strong style="color: var(--text-primary);">MULTI-FEED</strong></span>
-                <span>ZERO-DAY: <strong style="color: var(--accent-amber);">DEFCON 2</strong></span>
-            </div>
-        </div>
-
-        <!-- Module 5: Shifted Interactive Security Engine (12-Column Span) -->
+        <!-- URL Analysis -->
         <div class="module-card module-span-12">
             <div class="module-header">
                 <div class="header-label">
                     <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><circle cx="12" cy="11" r="3"/><line x1="12" y1="5" x2="12" y2="8"/><line x1="12" y1="14" x2="12" y2="17"/><line x1="6" y1="11" x2="9" y2="11"/><line x1="15" y1="11" x2="18" y2="11"/></svg>
-                    <span id="activeModuleHeader">Threat Scanner & Unified Security Engine</span>
+                    <span id="activeModuleHeader">URL Analysis</span>
                 </div>
-                <span class="header-tag" id="activeModeBadge">MODE: AUTO-DETECT</span>
+                <span class="header-tag" id="activeModeBadge">MODE: URL ANALYSIS</span>
             </div>
 
             <!-- Shifted Multi-Module Navigation Tabs -->
             <div class="module-nav-bar" role="tablist">
-                <button type="button" class="module-nav-btn active" id="tabAuto" onclick="selectModule('auto')">
-                    <svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                    <span>Auto-Detector</span>
-                </button>
-                <button type="button" class="module-nav-btn" id="tabUrl" onclick="selectModule('url')">
+                <button type="button" class="module-nav-btn active" id="tabUrl" onclick="selectModule('url')">
                     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-                    <span>URL Sentinel</span>
+                    <span>URL Analysis</span>
                 </button>
-                <button type="button" class="module-nav-btn" id="tabToken" onclick="selectModule('token')">
-                    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10"/><path d="M15 9.5H9.5a2 2 0 0 0 0 4h5a2 2 0 0 1 0 4H9"/></svg>
-                    <span>Token Security</span>
-                </button>
-                <button type="button" class="module-nav-btn" id="tabAddress" onclick="selectModule('address')">
-                    <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                    <span>Address Security</span>
-                </button>
-                <button type="button" class="module-nav-btn" id="tabCalldata" onclick="selectModule('calldata')">
-                    <svg viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-                    <span>Calldata Inspector</span>
-                </button>
-                <button type="button" class="module-nav-btn" id="tabPayment" onclick="selectModule('payment')">
-                    <svg viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
-                    <span>Payment Guard</span>
-                </button>
-                <button type="button" class="module-nav-btn" id="tabWallet" onclick="selectModule('wallet')">
-                    <svg viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>
-                    <span>Wallet Token Scanner</span>
-                </button>
-                <button type="button" class="module-nav-btn" id="tabNear" onclick="selectModule('near')">
-                    <svg viewBox="0 0 24 24"><polygon points="12 2 2 7 2 17 12 22 22 17 22 7 12 2"/></svg>
-                    <span>NEAR Security</span>
-                </button>
-            </div>
+            </div>      </div>
 
             <div class="scanner-body">
                 <div class="preset-strip" id="presetContainer">
-                    <span class="preset-title">Test Vectors:</span>
-                    <button type="button" class="preset-pill hazard" onclick="loadSample('honeypot')">
-                        <svg viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-                        <span>Honeypot Contract</span>
-                    </button>
-                    <button type="button" class="preset-pill hazard" onclick="loadSample('phish')">
+                    <span class="preset-title">URL examples:</span>
+                                <button type="button" class="preset-pill hazard" onclick="loadSample('phish')">
                         <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
                         <span>Drainer Phishing URL</span>
                     </button>
-                    <button type="button" class="preset-pill hazard" onclick="loadSample('calldata')">
-                        <svg viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-                        <span>Unlimited Permit / Drain Calldata</span>
-                    </button>
-                    <button type="button" class="preset-pill" onclick="loadSample('safe-token')">
-                        <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-                        <span>Safe Token (WETH)</span>
-                    </button>
-                    <button type="button" class="preset-pill" onclick="loadSample('safe-url')">
+                                            <button type="button" class="preset-pill" onclick="loadSample('safe-url')">
                         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
                         <span>Verified Domain (Base.org)</span>
                     </button>
@@ -1424,7 +1295,7 @@
                                 <span>Diagnostic Assessment</span>
                             </div>
                             <div class="tri-box-body" id="resultDiagnosis">
-                                Bytecode matches known honeypot transfer-trap topology. Sell transactions are artificially restricted via hidden internal reverts.
+                                No URL analysis has been run yet.
                             </div>
                         </div>
 
@@ -1448,9 +1319,9 @@
                                 <span>Action Directive</span>
                             </div>
                             <div class="tri-box-body">
-                                <strong style="color: var(--accent-red);" id="advisoryAction">BLOCK TRANSACTION EXECUTION</strong>
+                                <strong style="color: var(--accent-red);" id="advisoryAction">WAITING FOR URL ANALYSIS</strong>
                                 <p style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 8px;" id="advisoryExplanation">
-                                    Simulated execution results in irreversible asset loss. PayGuard security policy mandates rejecting signature approval.
+                                    Submit a URL to receive evidence from the configured security checks.
                                 </p>
                             </div>
                         </div>
@@ -1459,66 +1330,14 @@
             </div>
         </div>
 
-        <!-- Module 6: Live Autonomous Agent Telemetry (12-Column Span) -->
-        <div class="module-card module-span-12">
-            <div class="module-header">
-                <div class="header-label">
-                    <svg viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
-                    <span>Autonomous Agent Telemetry & Mempool Stream</span>
-                </div>
-                <div class="telemetry-console-head">
-                    <button type="button" class="console-tab-btn active" id="btnFilterAll" onclick="setLogFilter('ALL')">ALL</button>
-                    <button type="button" class="console-tab-btn" id="btnFilterCrit" onclick="setLogFilter('CRIT')">CRIT ONLY</button>
-                    <button type="button" class="console-tab-btn" id="btnFilterWarn" onclick="setLogFilter('WARN')">WARN</button>
-                    <button type="button" class="console-tab-btn" id="btnFilterPass" onclick="setLogFilter('PASS')">PASS</button>
-                    <button type="button" class="console-tab-btn" onclick="toggleStream()" id="pauseToggleBtn">PAUSE</button>
-                    <button type="button" class="console-tab-btn" onclick="clearLogs()">CLEAR</button>
-                </div>
-            </div>
 
-            <div class="telemetry-console" id="logStream" role="log" aria-live="polite">
-                <!-- Pre-populated logs -->
-                <div class="log-line" data-type="PASS">
-                    <span class="log-timestamp">[20:00:12]</span>
-                    <span class="log-tag tag-pass">PASS</span>
-                    <span class="log-body">Consensus: Zero credential exposure detected on origin. Base Mainnet state verified.</span>
-                </div>
-                <div class="log-line" data-type="CRIT">
-                    <span class="log-timestamp">[20:00:19]</span>
-                    <span class="log-tag tag-crit">CRIT</span>
-                    <span class="log-body">Mempool Intercept: Honeypot trap signature intercepted on target contract <code>0xa0b8...eb48</code>.</span>
-                </div>
-                <div class="log-line" data-type="WARN">
-                    <span class="log-timestamp">[20:00:27]</span>
-                    <span class="log-tag tag-warn">WARN</span>
-                    <span class="log-body">Gas Anomaly: Spurious execution limit spike detected on block <code>#22481938</code>.</span>
-                </div>
-                <div class="log-line" data-type="PASS">
-                    <span class="log-timestamp">[20:00:36]</span>
-                    <span class="log-tag tag-pass">PASS</span>
-                    <span class="log-body">Integrity: Advisory verdict confirmed. Pre-execution calldata policy passed clean.</span>
-                </div>
-                <div class="log-line" data-type="AGENT">
-                    <span class="log-timestamp">[20:00:44]</span>
-                    <span class="log-tag tag-agent">AGENT</span>
-                    <span class="log-body">Autonomous Sentinel: Verified canonical origin <code>https://base.org</code> against PhishFort & local threat indices.</span>
-                </div>
-            </div>
-        </div>
     </div>
 </div>
 
 <script>
     // Shifted Modules Registry
     const MODULES = [
-        { id: 'auto', name: 'Auto-Detector', placeholder: 'Enter URL, contract address (0x...), or calldata...', badge: 'MODE: AUTO-DETECT' },
-        { id: 'url', name: 'URL Sentinel', placeholder: 'Enter URL (e.g. https://aerodrome.finance or suspicious link)...', badge: 'MODE: URL SENTINEL' },
-        { id: 'token', name: 'Token Security', placeholder: 'Enter ERC-20 token address (0x... on Base)...', badge: 'MODE: TOKEN SECURITY' },
-        { id: 'address', name: 'Address Security', placeholder: 'Enter counterparty / EOA / smart contract address...', badge: 'MODE: ADDRESS SECURITY' },
-        { id: 'calldata', name: 'Calldata Inspector', placeholder: 'Enter raw hex calldata (0x095ea7b3...)...', badge: 'MODE: CALLDATA INSPECTOR' },
-        { id: 'payment', name: 'Payment Guard', placeholder: 'Enter payment target URL or invoice origin...', badge: 'MODE: PAYMENT GUARD' },
-        { id: 'wallet', name: 'Wallet Token Scanner', placeholder: 'Enter Base wallet address to scan all discovered token balances...', badge: 'MODE: WALLET PORTFOLIO' },
-        { id: 'near', name: 'NEAR Security', placeholder: 'Enter NEAR account ID (e.g. alice.near or 64-hex implicit)...', badge: 'MODE: NEAR PROTOCOL' }
+        { id: 'url', name: 'URL Analysis', placeholder: 'Enter a website URL to analyze...', badge: 'MODE: URL ANALYSIS' }
     ];
 
     let currentModuleIndex = 0;
@@ -1538,21 +1357,9 @@
 
     // Known Web3 Test Samples
     const SAMPLES = {
-        'honeypot': {
-            value: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
-            type: 'contract'
-        },
         'phish': {
             value: 'https://app-uniswap-v3-claim.finance/airdrop',
             type: 'url'
-        },
-        'calldata': {
-            value: '0x095ea7b3000000000000000000000000deadbeef1234567890abcdef1234567890abcdefffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff',
-            type: 'calldata'
-        },
-        'safe-token': {
-            value: '0x4200000000000000000000000000000000000006',
-            type: 'contract'
         },
         'safe-url': {
             value: 'https://base.org',
@@ -1560,17 +1367,6 @@
         }
     };
 
-    // Simulated Autonomous Agent Telemetry Pool
-    const TELEMETRY_POOL = [
-        { type: 'PASS', body: 'Base RPC Consensus: Block verification clean. 0 reorg anomalies detected.' },
-        { type: 'CRIT', body: 'Permit2 Drain Radar: Intercepted batch permit targeting victim wallet <code>0x892a...19ef</code>.' },
-        { type: 'WARN', body: 'Token Inspector: Contract <code>0x388c...90bb</code> displays unverified proxy delegatecall pattern.' },
-        { type: 'PASS', body: 'Address Sentinel: Counterparty <code>0x4200...0006</code> verified as Base canonical WETH bridge.' },
-        { type: 'CRIT', body: 'Phishing Intercept: Newly indexed domain <code>coinbase-wallet-sync-claim.xyz</code> blocked.' },
-        { type: 'AGENT', body: 'Autonomous Inspector: Calldata selector <code>0x23b872dd</code> (transferFrom) verified against user policy.' },
-        { type: 'WARN', body: 'Gas Anomaly: Spurious gas spike (410,000 units) on standard ERC-20 transfer.' },
-        { type: 'PASS', body: 'Domain Lexical Audit: Zero homoglyph or zero-width character manipulation detected.' }
-    ];
 
     // Select Active Module
     function selectModule(modId) {
@@ -1581,21 +1377,14 @@
         }
     }
 
-    // Shift+M Cycler Function
-    function cycleModule() {
-        currentModuleIndex = (currentModuleIndex + 1) % MODULES.length;
-        applyCurrentModule();
-        const mod = MODULES[currentModuleIndex];
-        appendLog('AGENT', `Hotkey <code>Shift + M</code> triggered: Switched active engine mode to <strong>[${mod.name.toUpperCase()}]</strong>.`);
-    }
-
     function applyCurrentModule() {
         const mod = MODULES[currentModuleIndex];
         document.querySelectorAll('.module-nav-btn').forEach(btn => btn.classList.remove('active'));
         const activeTab = document.getElementById('tab' + mod.id.charAt(0).toUpperCase() + mod.id.slice(1));
         if (activeTab) activeTab.classList.add('active');
 
-        document.getElementById('activeModulePill').textContent = mod.name.toUpperCase();
+        const activePill = document.getElementById('activeModulePill');
+        if (activePill) activePill.textContent = mod.name.toUpperCase();
         document.getElementById('activeModeBadge').textContent = mod.badge;
         document.getElementById('activeModuleHeader').textContent = mod.name + ' // Security Engine';
         document.getElementById('targetInput').placeholder = mod.placeholder;
@@ -1873,7 +1662,7 @@
             if (isSafeCanonical && !lower.includes('claim')) {
                 return {
                     target: query,
-                    type: 'URL Sentinel',
+                    type: 'URL Analysis',
                     verdict: 'SAFE',
                     score: 4,
                     summary: 'Canonical domain verified against trusted web3 registries.',
@@ -2121,53 +1910,9 @@
             .replace(/'/g, '&#039;');
     }
 
-    // Autonomous Background Telemetry Simulator
-    function startTelemetryStream() {
-        if (streamTimer) clearInterval(streamTimer);
-
-        streamTimer = setInterval(() => {
-            if (isStreamPaused) return;
-
-            const randomEvent = TELEMETRY_POOL[Math.floor(Math.random() * TELEMETRY_POOL.length)];
-            appendLog(randomEvent.type, randomEvent.body);
-
-            // Dynamically increment block height occasionally
-            if (Math.random() > 0.4) {
-                currentBlock++;
-                const display = document.getElementById('blockHeightDisplay');
-                if (display) {
-                    display.textContent = '#' + currentBlock.toLocaleString();
-                }
-            }
-        }, 3200);
-    }
-
-    // Real-Time Health & Metrics Poller
-    async function checkHealthAndMetrics() {
-        if (window.location.protocol.startsWith('http')) {
-            try {
-                const res = await fetch('/health');
-                if (res.ok) {
-                    const data = await res.json();
-                    document.getElementById('nodeHealthValue').textContent = '200 OK';
-                    document.getElementById('healthTag').textContent = 'SERVICE: ONLINE';
-                }
-            } catch (e) {}
-        }
-    }
-
-    // Global Keyboard Shortcut: Shift + M to cycle security modules
-    document.addEventListener('keydown', (e) => {
-        if (e.shiftKey && (e.key === 'M' || e.key === 'm')) {
-            e.preventDefault();
-            cycleModule();
-        }
-    });
-
     // Initialization on Page Load
     window.addEventListener('DOMContentLoaded', () => {
-        startTelemetryStream();
-        checkHealthAndMetrics();
+
     });
 </script>
 </body>
