@@ -16,7 +16,7 @@
     const supplied = [stock.logo_url, stock.image_url, stock.logo].find((value) => typeof value === "string" && value.startsWith("https://"));
     if (supplied) return supplied;
     const domain = STOCK_LOGO_DOMAINS[String(ticker || "").toUpperCase()];
-    return domain ? "https://www.google.com/s2/favicons?domain=" + encodeURIComponent(domain) + "&sz=64" : null;
+    return domain ? "https://www.google.com/s2/favicons?domain=" + encodeURIComponent(domain) + "&sz=64" : (ticker ? "https://assets.parqet.com/logos/symbol/" + encodeURIComponent(String(ticker).toUpperCase()) + "?format=png" : null);
   };
   const attachStockLogo = (host, stock, ticker) => {
     const fallback = document.createElement("span");
