@@ -1326,7 +1326,7 @@
                 </button>
                 <button type="button" class="module-nav-btn" id="tabUrl" onclick="selectModule('url')">
                     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-                    <span>Website Security</span>
+                    <span>URL Analysis</span>
                 </button>
                 <button type="button" class="module-nav-btn" id="tabToken" onclick="selectModule('token')">
                     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10"/><path d="M15 9.5H9.5a2 2 0 0 0 0 4h5a2 2 0 0 1 0 4H9"/></svg>
@@ -1352,10 +1352,6 @@
                     <svg viewBox="0 0 24 24"><polygon points="12 2 2 7 2 17 12 22 22 17 22 7 12 2"/></svg>
                     <span>NEAR Security</span>
                 </button>
-                <a class="module-nav-btn" id="tabStockUrl" href="/stock-url-analysis" style="text-decoration:none">
-                    <svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 6-7"/></svg>
-                    <span>StockShield URL</span>
-                </a>
             </div>
 
             <div class="scanner-body">
@@ -1370,6 +1366,10 @@
                         <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
                         <span>Suspicious Website</span>
                     </button>
+                    <a class="preset-pill" id="stockWebsiteAnalysisButton" href="/stock-url-analysis" style="display:none;text-decoration:none;border-color:rgba(0,242,255,.35);color:var(--accent-cyan)">
+                        <svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 6-7"/></svg>
+                        <span>Stock Website Analysis</span>
+                    </a>
                     <button type="button" class="preset-pill hazard" onclick="loadSample('calldata')">
                         <svg viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
                         <span>Risky Transaction Data</span>
@@ -1639,6 +1639,10 @@
             near: 'Check a NEAR account using the available NEAR security signals.'
         };
         document.getElementById('moduleDescription').textContent = descriptions[mod.id] || descriptions.auto;
+
+        // Stock website checks belong inside URL Analysis, beside the existing URL samples.
+        const stockWebsiteButton = document.getElementById('stockWebsiteAnalysisButton');
+        if (stockWebsiteButton) stockWebsiteButton.style.display = mod.id === 'url' ? 'inline-flex' : 'none';
 
         // Toggle sub-inputs for payment guard
         const subRow = document.getElementById('subInputRow');
