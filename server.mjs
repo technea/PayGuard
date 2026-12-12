@@ -509,7 +509,10 @@ async function requestUrlMlPrediction(url) {
     return {
       status: "AVAILABLE",
       prediction: targetLabel,
-      label: targetLabel === 1 ? "PHISHING" : "BENIGN",
+      // url_model_v2 returns a verdict headline; a bare 0/1 cannot express "uncertain" or "verified".
+      label: typeof data.headline === "string" && data.model_version === "url_model_v2" && data.headline.length <= 120
+        ? data.headline
+        : (targetLabel === 1 ? "PHISHING" : "BENIGN"),
       probability: Number.isFinite(probability) && probability >= 0 && probability <= 1
         ? probability : null,
       decisionScore: Number.isFinite(decisionScore) ? decisionScore : null,
