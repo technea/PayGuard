@@ -402,7 +402,7 @@ test("proxy supports Base stock discovery and per-contract live market snapshots
   assert.equal(discovery.body.stocks.length, 2);
   assert.equal(discovery.body.stocks[1].market.price_usd, null);
   assert.equal(discovery.body.stocks[1].market.liquidity.reported_total_liquidity_usd, null);
-  assert.match(discoveryUrl, /\/stockshield\/discovery\?limit=50$/);
+  assert.match(discoveryUrl, /\/stockshield\/discovery\?limit=500$/);
 
   const malformedDiscovery = await proxyStockShieldRequest({
     operation: "discovery",

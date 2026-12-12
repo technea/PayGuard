@@ -259,6 +259,19 @@ h1,h2,h3,.ss-overview-value,.market-summary-card .ss-overview-value{font-family:
 .market-summary-card .ss-overview-label{font-size:11px!important;font-weight:500!important;color:var(--ss-muted)!important}
 .market-summary-card .ss-overview-value{font-size:25px!important;font-weight:600!important;line-height:1.25!important;margin-top:5px!important}
 .market-summary-card p{font-size:11px!important;margin:4px 0 0!important;color:var(--ss-muted)!important}
+.market-insight-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 24px}
+.market-insight-card{min-width:0;padding:16px 17px;border:1px solid var(--ss-line);border-radius:14px;background:var(--ss-surface);box-shadow:none}
+.market-insight-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.market-insight-head h2{font-size:16px!important;margin:2px 0 0!important}
+.market-chart-note{color:var(--ss-muted);font:500 10px/1.4 "Fira Code",monospace;text-align:right}
+.market-bar-chart{display:grid;gap:12px;margin-top:18px;min-height:116px;align-content:center}
+.market-bar-row{display:grid;grid-template-columns:108px minmax(0,1fr) 48px;gap:8px;align-items:center;font-size:11px}
+.market-bar-label{color:var(--ss-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.market-bar-track{display:block;height:8px;border-radius:99px;background:var(--ss-line);overflow:hidden}
+.market-bar-fill{display:block;height:100%;min-width:0;border-radius:inherit;background:#5c8df6}
+.market-bar-fill[data-tone="green"]{background:#2da878}.market-bar-fill[data-tone="purple"]{background:#8b6ee8}.market-bar-fill[data-tone="amber"]{background:#d69a35}
+.market-bar-value{color:var(--ss-text);font:600 11px/1.2 "Fira Code",monospace;text-align:right}
+.market-chart-footnote{margin:14px 0 0;color:var(--ss-muted);font-size:10px;line-height:1.45}
 .ss-section-nav{position:static!important;top:auto!important;display:flex!important;gap:20px!important;padding:0 0 12px!important;margin:0 0 18px!important;background:transparent!important;border-bottom:1px solid var(--ss-line)!important}
 .ss-section-nav a{min-height:32px!important;padding:0 2px!important;border:0!important;border-radius:0!important;background:transparent!important;color:var(--ss-muted)!important;font-size:12px!important;font-weight:500!important}
 .ss-section-nav a[aria-current="page"],.ss-section-nav a:hover{color:var(--ss-text)!important;border-bottom:2px solid var(--ss-blue)!important}
@@ -320,6 +333,8 @@ h1,h2,h3,.ss-overview-value,.market-summary-card .ss-overview-value{font-family:
  .ss-section-nav{gap:15px!important}.ss-section-nav a{font-size:11px!important}
 }
 @media(max-width:760px){.market-context-strip{grid-template-columns:1fr}}
+@media(max-width:900px){.market-insight-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.market-insight-grid{grid-template-columns:1fr}.market-bar-row{grid-template-columns:100px minmax(0,1fr) 42px}}
 @media(max-width:420px){.market-controls{grid-template-columns:1fr!important}.market-tape-actions{flex-direction:column;align-items:flex-end}.market-mobile-metrics{gap:6px}.market-mobile-card{padding:11px}}
 
 /* Reference-versus-pool columns mirror Afterbook's cash/onchain comparison tape. */
