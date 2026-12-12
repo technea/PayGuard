@@ -411,6 +411,7 @@
     <div class="page-intro"><div><div class="ws-section-kicker">PAYGUARD · BASE MAINNET</div><h2>Check a tokenized stock before you trust it.</h2><p class="muted">Paste a Base contract address to review who issued the token, whether there is enough liquidity to exit, how its price compares with reference NAV, and whether manipulation signals appear.</p></div><span class="badge blue"><i data-lucide="shield-check" class="ui-icon" aria-hidden="true"></i> READ-ONLY · NO SIGNING</span></div>
     <section id="marketSection" class="card">
       <div class="section-heading"><span class="icon-wrap"><i data-lucide="candlestick-chart" aria-hidden="true"></i></span><div class="section-copy"><h2>Tokenized stock market</h2><p class="muted">Live indexed prices and Coinbase reference directory · Base Mainnet</p></div><button id="refreshStocksBtn" class="secondary action-button" type="button"><i data-lucide="refresh-cw" class="ui-icon" aria-hidden="true"></i> Refresh prices</button></div>
+      <div class="search-row" style="margin:14px 0 8px;"><input id="tokenizedStockSearch" type="text" autocomplete="off" placeholder="Search all Coinbase tokenized stocks by name, ticker, or contract address..." aria-label="Search all Coinbase tokenized stocks" /></div><div id="tokenizedStockSearchResults" class="muted" aria-live="polite" style="margin:6px 0 12px;"></div>
       <div id="stockDiscoveryStatus" class="muted" style="margin:12px 0;">Loading stock market data...</div>
       <div id="stockGrid" class="stock-grid"></div>
       <p class="muted" style="margin-bottom:0;">DEX prices and liquidity are indexed estimates, not guaranteed execution prices. Coinbase directory membership does not independently prove legal backing or custody.</p>
@@ -495,6 +496,11 @@
     const stockGrid = document.getElementById("stockGrid");
     const stockDiscoveryStatus = document.getElementById("stockDiscoveryStatus");
     const refreshStocksBtn = document.getElementById("refreshStocksBtn");
+    const tokenizedStockSearch = document.getElementById("tokenizedStockSearch");
+    const tokenizedStockSearchResults = document.getElementById("tokenizedStockSearchResults");
+    let tokenizedStockDirectory = [];
+    let stockSearchTimer = null;
+    let stockSearchSequence = 0;
     const connectWalletBtn = document.getElementById("connectWalletBtn");
     const walletStatus = document.getElementById("walletStatus");
     const swapStock = document.getElementById("swapStock");
@@ -631,10 +637,12 @@
       const selected = swapStock.value;
       swapStock.replaceChildren();
       const placeholder = document.createElement("option"); placeholder.value = ""; placeholder.textContent = "Select a tokenized stock"; swapStock.appendChild(placeholder);
-      for (const stock of discoveredStocks) { const option = document.createElement("option"); option.value = stock.contract_address; option.textContent = stock.symbol + " · " + stock.name; swapStock.appendChild(option); }
+      const selectableStocks = tokenizedStockDirectory.length ? tokenizedStockDirectory : discoveredStocks;
+      for (const stock of selectableStocks) { const option = document.createElement("option"); option.value = stock.contract_address; option.textContent = stock.symbol + " · " + stock.name; swapStock.appendChild(option); }
       if (discoveredStocks.some(stock => stock.contract_address.toLowerCase() === selected.toLowerCase())) swapStock.value = selected;
-      stockDiscoveryStatus.textContent = String(data.count) + " Coinbase-directory stock reference(s) · Updated " + new Date(data.checked_at).toLocaleTimeString();
-      for (const stock of data.stocks) {
+      const marketReady = data.stocks.filter(stock => { const market = stock.market || {}; const liquidity = market.liquidity?.reported_total_liquidity_usd; return typeof market.price_usd === "number" && market.price_usd > 0 && typeof liquidity === "number" && liquidity > 0; }).slice(0, 30);
+      stockDiscoveryStatus.textContent = (tokenizedStockDirectory.length || data.count) + " official Coinbase stock records indexed · " + marketReady.length + " stocks with both price and liquidity shown · Updated " + new Date(data.checked_at).toLocaleTimeString();
+      for (const stock of marketReady) {
         const market = stock.market || {};
         const card = document.createElement("article"); card.className = "stock-item";
         const head = document.createElement("div"); head.className = "stock-item-head";
@@ -653,6 +661,67 @@
         button.addEventListener("click", () => { addressInput.value = stock.contract_address; analyzeStock(); window.scrollTo({ top: document.querySelector("#addressInput").getBoundingClientRect().top + window.scrollY - 24, behavior: "smooth" }); });
         card.append(head, priceLabel, price, nav, change, liquidity, button); stockGrid.appendChild(card);
       }
+    }
+
+    async function loadTokenizedStockDirectory() {
+      try {
+        const response = await fetch("/api/stockshield/tokenized-stocks", { headers: { accept: "application/json" } });
+        const data = await response.json();
+        if (!response.ok || !Array.isArray(data.tokens)) throw new Error(data.error || "Official stock directory unavailable");
+        tokenizedStockDirectory = data.tokens;
+        const selected = swapStock.value;
+        swapStock.replaceChildren();
+        const placeholder = document.createElement("option"); placeholder.value = ""; placeholder.textContent = "Select a tokenized stock"; swapStock.appendChild(placeholder);
+        for (const stock of tokenizedStockDirectory) { const option = document.createElement("option"); option.value = stock.contract_address; option.textContent = stock.symbol + " · " + stock.name; swapStock.appendChild(option); }
+        if (selected && tokenizedStockDirectory.some(stock => stock.contract_address.toLowerCase() === selected.toLowerCase())) swapStock.value = selected;
+        stockDiscoveryStatus.textContent = data.count + " official Coinbase tokenized stocks indexed. Live market cards require both price + liquidity.";
+      } catch (error) { tokenizedStockSearchResults.textContent = "Official stock search unavailable: " + error.message; }
+    }
+
+    async function searchTokenizedStocks() {
+      const query = tokenizedStockSearch.value.trim().toLowerCase();
+      ++stockSearchSequence;
+      tokenizedStockSearchResults.replaceChildren();
+      if (!query) { tokenizedStockSearchResults.textContent = tokenizedStockDirectory.length ? "Search across " + tokenizedStockDirectory.length + " official Base tokenized stocks." : ""; return; }
+      if (!tokenizedStockDirectory.length) { tokenizedStockSearchResults.textContent = "Loading official stock directory..."; return; }
+      const matches = tokenizedStockDirectory.filter(stock => stock.symbol.toLowerCase().includes(query) || stock.name.toLowerCase().includes(query) || stock.contract_address.toLowerCase() === query).slice(0, 8);
+      if (!matches.length) { tokenizedStockSearchResults.textContent = "No official Coinbase tokenized stock matches this search."; return; }
+      const list = document.createElement("div"); list.className = "stock-grid";
+      for (const stock of matches) {
+        const item = document.createElement("article"); item.className = "stock-item";
+        const title = document.createElement("strong"); title.textContent = stock.symbol + " · " + stock.name;
+        const address = document.createElement("div"); address.className = "kv"; address.textContent = stock.contract_address;
+        const action = document.createElement("button"); action.className = "secondary"; action.type = "button"; action.textContent = "Load price + liquidity";
+        action.addEventListener("click", async () => {
+          action.disabled = true; action.textContent = "Checking live market...";
+          try {
+            const response = await fetch("/api/stockshield/market?address=" + encodeURIComponent(stock.contract_address));
+            const payload = await response.json();
+            if (!response.ok) throw new Error(payload.error || "Market data unavailable");
+            const market = payload.market || payload;
+            const priceValue = market.price_usd ?? market.dex_price_usd;
+            const liquidityValue = market.liquidity?.reported_total_liquidity_usd ?? market.reported_total_liquidity_usd ?? payload.liquidity?.reported_total_liquidity_usd;
+            if (typeof priceValue !== "number" || priceValue <= 0 || typeof liquidityValue !== "number" || liquidityValue <= 0) {
+              tokenizedStockSearchResults.textContent = stock.symbol + ": live DEX price and positive liquidity are not both available. No placeholder values shown.";
+              return;
+            }
+            tokenizedStockSearchResults.replaceChildren();
+            const card = document.createElement("article"); card.className = "stock-item";
+            const heading = document.createElement("strong"); heading.textContent = stock.symbol + " · " + stock.name;
+            const price = document.createElement("div"); price.className = "stock-price"; price.textContent = formatUsd(priceValue);
+            const priceLabel = document.createElement("div"); priceLabel.className = "kv"; priceLabel.textContent = "Live DEX market price";
+            const liquidity = document.createElement("div"); liquidity.className = "kv"; liquidity.textContent = "Reported liquidity: " + formatUsd(liquidityValue);
+            const analyze = document.createElement("button"); analyze.type = "button"; analyze.textContent = "Analyze Stock";
+            analyze.addEventListener("click", () => { addressInput.value = stock.contract_address; analyzeStock(); document.querySelector("#analysisSection").scrollIntoView({ behavior: "smooth" }); });
+            card.append(heading, priceLabel, price, liquidity, analyze); tokenizedStockSearchResults.appendChild(card);
+          } catch (error) { tokenizedStockSearchResults.textContent = stock.symbol + ": " + error.message; }
+          finally { action.disabled = false; action.textContent = "Load price + liquidity"; }
+        });
+        item.append(title, address, action); list.appendChild(item);
+      }
+      tokenizedStockSearchResults.appendChild(list);
+      // Automatically fetch and display the best ticker/name match; no extra submit step.
+      list.querySelector("button")?.click();
     }
 
     async function loadStockDiscovery() {
@@ -917,6 +986,8 @@
     });
     refreshRpcHealth();
     refreshStocksBtn.addEventListener("click", loadStockDiscovery);
+    tokenizedStockSearch.addEventListener("input", () => { clearTimeout(stockSearchTimer); stockSearchTimer = setTimeout(searchTokenizedStocks, 250); });
+    loadTokenizedStockDirectory();
     connectWalletBtn.addEventListener("click", connectBaseWallet);
     getSwapQuoteBtn.addEventListener("click", requestStockSwapQuote);
     loadStockDiscovery();
