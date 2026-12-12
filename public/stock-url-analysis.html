@@ -16,6 +16,11 @@ button{border:0;border-radius:10px;padding:0 22px;background:var(--cyan);color:#
 .hint,.notice{color:var(--muted);font-size:13px;line-height:1.6;margin-top:13px}.status{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:7px 11px;font:11px 'DM Mono';letter-spacing:.08em;color:var(--amber)}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}.field{padding:15px;background:#0a111a;border:1px solid var(--line);border-radius:12px;min-width:0}.field small{display:block;color:var(--muted);font:10px 'DM Mono';letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px}.field strong{font-size:14px;overflow-wrap:anywhere}.wide{grid-column:1/-1}.list{margin:8px 0 0;padding-left:18px;color:#c3d0df;font-size:13px;line-height:1.8}.good{color:var(--green)}.warn{color:var(--amber)}.bad{color:var(--red)}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#b8c7d8;font:12px 'DM Mono';line-height:1.6}
 @media(max-width:680px){body{padding:18px}.entry{flex-direction:column}button{padding:15px}.grid{grid-template-columns:1fr}.wide{grid-column:auto}.top{align-items:flex-start}}
+body.embedded{padding:20px;background:transparent}
+body.embedded main{max-width:none}
+body.embedded .top:first-child{display:none}
+body.embedded .panel:first-of-type{margin-top:0}
+
 </style></head>
 <body><main>
 <header class="top"><div><div class="brand">PAYGUARD / STOCKSHIELD</div><h1>Stock URL Analysis</h1><p class="sub">Check whether a company website matches an independently verified issuer domain. Lookalike signals, threat intelligence and model output are shown separately.</p></div><a class="back" href="/workspace">← Security workspace</a></header>
@@ -24,6 +29,7 @@ button{border:0;border-radius:10px;padding:0 22px;background:var(--cyan);color:#
 <p class="notice">Evidence-first policy: only records with VERIFIED status and a verification timestamp can establish an official domain. Unknown domains remain UNVERIFIED; ML alone never confirms phishing.</p>
 </main>
 <script>
+if(new URLSearchParams(location.search).has('embedded'))document.body.classList.add('embedded');
 const form=document.getElementById('scanForm'),btn=document.getElementById('scanBtn'),panel=document.getElementById('resultPanel');
 const esc=s=>String(s??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function card(label,value,wide=false){return '<div class="field'+(wide?' wide':'')+'"><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong></div>'}

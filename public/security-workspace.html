@@ -416,6 +416,13 @@
             gap: 16px;
         }
 
+        .url-analysis-tabs { display:none; gap:8px; border-bottom:1px solid var(--border-hairline); padding-bottom:10px; }
+        .url-analysis-tabs button { background:var(--surface-console); color:var(--text-secondary); border:1px solid var(--border-hairline); border-radius:4px; padding:9px 14px; font:600 .74rem var(--font-mono); cursor:pointer; }
+        .url-analysis-tabs button[aria-selected="true"] { color:var(--accent-cyan); border-color:rgba(0,242,255,.45); background:rgba(0,242,255,.07); }
+        .url-analysis-pane[hidden] { display:none !important; }
+        #stockUrlAnalysisFrame { display:block; width:100%; height:1050px; border:1px solid var(--border-hairline); border-radius:6px; background:#070b12; }
+        @media(max-width:680px) { #stockUrlAnalysisFrame { height:1250px; } .url-analysis-tabs { flex-wrap:wrap; } }
+
         .preset-strip {
             display: flex;
             align-items: center;
@@ -1326,7 +1333,7 @@
                 </button>
                 <button type="button" class="module-nav-btn" id="tabUrl" onclick="selectModule('url')">
                     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-                    <span>Website Security</span>
+                    <span>URL Analysis</span>
                 </button>
                 <button type="button" class="module-nav-btn" id="tabToken" onclick="selectModule('token')">
                     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10"/><path d="M15 9.5H9.5a2 2 0 0 0 0 4h5a2 2 0 0 1 0 4H9"/></svg>
@@ -1352,14 +1359,15 @@
                     <svg viewBox="0 0 24 24"><polygon points="12 2 2 7 2 17 12 22 22 17 22 7 12 2"/></svg>
                     <span>NEAR Security</span>
                 </button>
-                <a class="module-nav-btn" id="tabStockUrl" href="/stock-url-analysis" style="text-decoration:none">
-                    <svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 6-7"/></svg>
-                    <span>StockShield URL</span>
-                </a>
             </div>
 
             <div class="scanner-body">
                 <p id="moduleDescription" class="metric-caption" style="font-size:0.9rem;max-width:900px;" aria-live="polite">Choose a security check or use Auto Detect. PayGuard checks available evidence and reports risks or when a result cannot be verified.</p>
+                <div class="url-analysis-tabs" id="urlAnalysisTabs" role="tablist" aria-label="URL analysis modes">
+                    <button type="button" id="websiteSecurityTab" role="tab" aria-selected="true" aria-controls="websiteSecurityPane" onclick="switchUrlAnalysisTab('website')">Suspicious Website</button>
+                    <button type="button" id="stockUrlAnalysisTab" role="tab" aria-selected="false" aria-controls="stockUrlAnalysisPane" onclick="switchUrlAnalysisTab('stock')">Stock URL Analysis</button>
+                </div>
+                <section class="url-analysis-pane" id="websiteSecurityPane" role="tabpanel" aria-labelledby="websiteSecurityTab">
                 <div class="preset-strip" id="presetContainer">
                     <span class="preset-title">Try a sample check:</span>
                     <button type="button" class="preset-pill hazard" onclick="loadSample('honeypot')">
@@ -1487,6 +1495,11 @@
                 </div>
             </div>
         </div>
+
+                </section>
+                <section class="url-analysis-pane" id="stockUrlAnalysisPane" role="tabpanel" aria-labelledby="stockUrlAnalysisTab" hidden>
+                    <iframe id="stockUrlAnalysisFrame" src="/stock-url-analysis?embedded=1" title="Stock URL Analysis detailed checker" loading="lazy"></iframe>
+                </section>
 
         <!-- Module 6: Live Autonomous Agent Telemetry (12-Column Span) -->
         <div class="module-card module-span-12">
@@ -1618,6 +1631,14 @@
         appendLog('AGENT', `Hotkey <code>Shift + M</code> triggered: Switched active engine mode to <strong>[${mod.name.toUpperCase()}]</strong>.`);
     }
 
+    function switchUrlAnalysisTab(tab) {
+        const stock = tab === 'stock';
+        document.getElementById('websiteSecurityTab').setAttribute('aria-selected', String(!stock));
+        document.getElementById('stockUrlAnalysisTab').setAttribute('aria-selected', String(stock));
+        document.getElementById('websiteSecurityPane').hidden = stock;
+        document.getElementById('stockUrlAnalysisPane').hidden = !stock;
+    }
+
     function applyCurrentModule() {
         const mod = MODULES[currentModuleIndex];
         document.querySelectorAll('.module-nav-btn').forEach(btn => btn.classList.remove('active'));
@@ -1639,6 +1660,10 @@
             near: 'Check a NEAR account using the available NEAR security signals.'
         };
         document.getElementById('moduleDescription').textContent = descriptions[mod.id] || descriptions.auto;
+
+        const urlTabs = document.getElementById('urlAnalysisTabs');
+        if (urlTabs) urlTabs.style.display = mod.id === 'url' ? 'flex' : 'none';
+        if (mod.id !== 'url') switchUrlAnalysisTab('website');
 
         // Toggle sub-inputs for payment guard
         const subRow = document.getElementById('subInputRow');
