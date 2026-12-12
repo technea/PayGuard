@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Live Base tokenized-stock market data and security evidence from PayGuard.">
   <meta name="theme-color" content="#0b0e12">
-  <title>Market | PayGuard</title>
+  <title>Stock Market | PayGuard</title>
   <link rel="icon" type="image/svg+xml" href="/assets/payguard-mark.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -68,19 +68,19 @@
 
       <section class="market-context-strip" aria-label="Live market context">
         <article class="market-context-card"><span class="market-context-label">Base RPC</span><strong id="rpc-context-status">Checking</strong><small id="rpc-context-detail">Read-only chain health</small></article>
-        <article class="market-context-card"><span class="market-context-label">Afterbook basis</span><strong id="basis-context-status">Checking</strong><small id="basis-context-detail">Market-wide reference context</small></article>
+        <article class="market-context-card"><span class="market-context-label">Market reference</span><strong id="basis-context-status">Checking</strong><small id="basis-context-detail">Market-wide reference context</small></article>
         <article class="market-context-card"><span class="market-context-label">Tape context</span><strong id="tape-context-status">Checking</strong><small id="tape-context-detail">Cached advisory observations</small></article>
       </section>
 
-      <nav class="ss-section-nav" aria-label="Market sections">
-        <a href="#stock-directory" aria-current="page">Market</a>
+      <nav class="ss-section-nav" aria-label="Stock Market sections">
+        <a href="#stock-directory" aria-current="page">Stock Market</a>
         <a href="#contract-investigation">Token analysis</a>
         <a href="#inspection-results">Risk evidence</a>
       </nav>
 
       <section id="stock-directory" class="ss-evidence-section ss-discovery market-tape-panel" aria-labelledby="discovery-title">
         <div class="ss-section-head market-tape-heading">
-          <div><p class="ss-kicker">BASE MARKET · LIVE TAPE</p><h2 id="discovery-title">Market</h2></div>
+          <div><p class="ss-kicker">BASE MARKET · LIVE TAPE</p><h2 id="discovery-title">Stock Market</h2></div>
           <div class="market-tape-actions">
             <span class="market-live-indicator" id="market-live-indicator"><span></span> Waiting for data</span>
             <button class="ss-button ss-button-secondary" id="discovery-refresh" type="button">Refresh</button>
@@ -88,7 +88,7 @@
         </div>
         <div class="ss-discovery-controls market-controls">
           <input id="discovery-search" type="search" autocomplete="off" placeholder="Search stocks or ticker…" aria-label="Search stocks or ticker">
-          <select id="discovery-sort" aria-label="Sort market rows">
+          <select id="discovery-sort" aria-label="Sort stock market rows">
             <option value="liquidity">Most liquidity</option>
             <option value="price">Price available first</option>
             <option value="ticker">Ticker A–Z</option>
