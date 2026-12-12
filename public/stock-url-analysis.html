@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StockShield URL Analysis | PayGuard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#070b12;--panel:#101722;--line:#202c3b;--muted:#91a0b4;--text:#eef5ff;--cyan:#55d8e8;--green:#47d7a0;--amber:#f5bd55;--red:#ff687b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0,#102b3a 0,transparent 42%),var(--bg);color:var(--text);font-family:'Space Grotesk',sans-serif;min-height:100vh;padding:28px}
+main{max-width:1100px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;gap:18px;margin-bottom:30px}.brand{font:500 12px 'DM Mono';letter-spacing:.16em;color:var(--cyan)}a{color:var(--cyan);text-decoration:none}.back{border:1px solid var(--line);padding:9px 13px;border-radius:9px;color:var(--muted)}
+h1{font-size:clamp(30px,5vw,48px);line-height:1.04;margin:12px 0}.sub{color:var(--muted);max-width:720px;line-height:1.65}
+.panel{background:linear-gradient(145deg,#121d2a,#0d141e);border:1px solid var(--line);border-radius:18px;padding:24px;margin-top:22px;box-shadow:0 20px 60px #0005}
+label{display:block;font:12px 'DM Mono';color:var(--muted);letter-spacing:.1em;margin-bottom:10px;text-transform:uppercase}
+.entry{display:flex;gap:10px}input{flex:1;min-width:0;background:#080e16;border:1px solid #2a3b4d;border-radius:10px;padding:16px;color:var(--text);font:14px 'DM Mono';outline:none}input:focus{border-color:var(--cyan)}
+button{border:0;border-radius:10px;padding:0 22px;background:var(--cyan);color:#061015;font-weight:700;cursor:pointer}button:disabled{opacity:.55;cursor:wait}
+.hint,.notice{color:var(--muted);font-size:13px;line-height:1.6;margin-top:13px}.status{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:7px 11px;font:11px 'DM Mono';letter-spacing:.08em;color:var(--amber)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}.field{padding:15px;background:#0a111a;border:1px solid var(--line);border-radius:12px;min-width:0}.field small{display:block;color:var(--muted);font:10px 'DM Mono';letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px}.field strong{font-size:14px;overflow-wrap:anywhere}.wide{grid-column:1/-1}.list{margin:8px 0 0;padding-left:18px;color:#c3d0df;font-size:13px;line-height:1.8}.good{color:var(--green)}.warn{color:var(--amber)}.bad{color:var(--red)}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#b8c7d8;font:12px 'DM Mono';line-height:1.6}
+@media(max-width:680px){body{padding:18px}.entry{flex-direction:column}button{padding:15px}.grid{grid-template-columns:1fr}.wide{grid-column:auto}.top{align-items:flex-start}}
+</style></head>
+<body><main>
+<header class="top"><div><div class="brand">PAYGUARD / STOCKSHIELD</div><h1>Stock URL Analysis</h1><p class="sub">Check whether a company website matches an independently verified issuer domain. Lookalike signals, threat intelligence and model output are shown separately.</p></div><a class="back" href="/workspace">← Security workspace</a></header>
+<section class="panel"><form id="scanForm"><label for="stockUrl">Company / investor-relations URL</label><div class="entry"><input id="stockUrl" name="url" type="url" maxlength="2048" placeholder="https://www.company.com" autocomplete="url" required><button id="scanBtn" type="submit">Analyze URL →</button></div><p class="hint">A verified company website does not prove that a stock token, investment offer or contract is genuine.</p></form></section>
+<section class="panel" id="resultPanel" hidden aria-live="polite"><div class="top"><div><div class="brand">ANALYSIS RESULT</div><h2 id="verdictTitle">—</h2></div><span class="status" id="verdictStatus">WAITING</span></div><p id="reason" class="sub"></p><div class="grid" id="resultGrid"></div><p class="notice" id="notice"></p></section>
+<p class="notice">Evidence-first policy: only records with VERIFIED status and a verification timestamp can establish an official domain. Unknown domains remain UNVERIFIED; ML alone never confirms phishing.</p>
+</main>
+<script>
+const form=document.getElementById('scanForm'),btn=document.getElementById('scanBtn'),panel=document.getElementById('resultPanel');
+const esc=s=>String(s??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function card(label,value,wide=false){return '<div class="field'+(wide?' wide':'')+'"><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong></div>'}
+form.addEventListener('submit',async e=>{e.preventDefault();const url=document.getElementById('stockUrl').value.trim();if(!url)return;btn.disabled=true;btn.textContent='Analyzing…';panel.hidden=false;document.getElementById('verdictTitle').textContent='Checking evidence';document.getElementById('verdictStatus').textContent='PENDING';document.getElementById('reason').textContent='Connecting to Stock URL Analysis service…';document.getElementById('resultGrid').innerHTML='';document.getElementById('notice').textContent='';
+try{const r=await fetch('/api/stock-url-analysis',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url})});const data=await r.json();if(!r.ok)throw new Error(data.detail||data.error||'Analysis service returned HTTP '+r.status);
+const v=data.verdict||'UNVERIFIED';document.getElementById('verdictTitle').textContent=v.replaceAll('_',' ');document.getElementById('verdictStatus').textContent=v;
+document.getElementById('verdictStatus').className='status '+(v.includes('PHISHING')||v.includes('SUSPICIOUS')?'bad':v.includes('VERIFIED')?'good':'warn');
+document.getElementById('reason').textContent=data.reason||'No additional reason supplied.';
+const dv=data.domain_verification||{},ti=data.threat_intelligence||{},ml=data.ml||{},rd=data.redirect||{};
+const fields=[['Submitted URL',data.submitted_url],['Normalized URL',data.normalized_url],['Hostname',data.host],['Registered domain',data.registered_domain],['Domain match',dv.status],['Threat intelligence',ti.status|| (ti.listed===true?'LISTED':ti.listed===false?'NOT LISTED':'UNAVAILABLE')],['ML prediction (supplementary)',ml.prediction||'Unavailable'],['ML score',ml.score],['Redirect destination',rd.final_url||'Not resolved'],['Cross-domain redirect',rd.crosses_domain]];
+document.getElementById('resultGrid').innerHTML=fields.map(x=>card(x[0],x[1])).join('')+card('Evidence',Array.isArray(data.evidence)?data.evidence.join(' · '):'No evidence details',true);
+document.getElementById('notice').textContent=data.notice||'Company domain verification does not validate a tokenized stock or investment offer.';
+}catch(err){document.getElementById('verdictTitle').textContent='Analysis unavailable';document.getElementById('verdictStatus').textContent='SERVICE ERROR';document.getElementById('verdictStatus').className='status bad';document.getElementById('reason').textContent=err.message;document.getElementById('resultGrid').innerHTML=card('Submitted URL',url,true);document.getElementById('notice').textContent='No verdict was fabricated. Try again when the backend service is configured.'}
+finally{btn.disabled=false;btn.textContent='Analyze URL →'}});
+</script></body></html>
