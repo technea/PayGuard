@@ -42,7 +42,10 @@ const hostToAscii = host => {
 };
 function parseStockUrl(raw) {
   if(typeof raw!=="string" || !raw.trim() || raw.length>2048 || /[\u0000-\u0020\u007f]/.test(raw)) throw new TypeError("Enter a valid HTTP or HTTPS URL.");
-  const candidate=/^https?:\/\//i.test(raw.trim())?raw.trim():"https://"+raw.trim();
+  const trimmed=raw.trim();
+  const explicitScheme=trimmed.match(/^([a-z][a-z0-9+.-]*):/i);
+  if(explicitScheme && !/^https?$/i.test(explicitScheme[1])) throw new TypeError("Only HTTP and HTTPS URLs are accepted.");
+  const candidate=/^https?:\/\//i.test(trimmed)?trimmed:"https://"+trimmed;
   let url;
   try { url=new URL(candidate); } catch { throw new TypeError("Enter a valid HTTP or HTTPS URL."); }
   if(!["http:","https:"].includes(url.protocol) || !url.hostname || url.username || url.password) throw new TypeError("Only public HTTP/HTTPS URLs without embedded credentials are accepted.");
