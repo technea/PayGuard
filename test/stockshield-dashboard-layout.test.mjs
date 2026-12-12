@@ -36,7 +36,7 @@ test("Stock Market renders a searchable tape and keeps missing observations visi
   assert.match(shell, /pg-agent-tab pg-sidebar-sub-link/);
   assert.match(shell, /<span>Agent<\\/span>/);
   assert.match(shell, /pg-agent-view/);
-  assert.match(shell, /\/stockshield\/workstation\?embed=1/);
+  assert.match(shell, /\/assets\/stockshield-agent\.html\?embed=1/);
   assert.match(shell, /id === "stockshield" \|\| id === "agent"/);
   assert.match(readFileSync(new URL("../public/stockshield-workstation.html", import.meta.url), "utf8"), /embeddedInDashboard/);
 });
