@@ -39,6 +39,12 @@ function loadStockShieldHtml() {
 
 let cachedStockShieldHtml = "";
 
+function loadStockUrlAnalysisHtml() {
+  try { return readFileSync(new URL("./public/stock-url-analysis.html", import.meta.url), "utf8"); }
+  catch { return ""; }
+}
+let cachedStockUrlAnalysisHtml = "";
+
 function loadCalculatorsHtml() {
   const candidates = [
     new URL("./public/calculators.html", import.meta.url),
@@ -835,6 +841,47 @@ async function requestHandler(req, res) {
         "access-control-allow-origin": "*"
       });
       return res.end(responseHtml);
+    }
+
+    if (req.method === "GET" && parsed.pathname === "/stock-url-analysis") {
+      if (!cachedStockUrlAnalysisHtml) cachedStockUrlAnalysisHtml = loadStockUrlAnalysisHtml();
+      const page = cachedStockUrlAnalysisHtml || "<!doctype html><title>StockShield unavailable</title><h1>StockShield page unavailable</h1>";
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" });
+      return res.end(page);
+    }
+
+    if (req.method === "POST" && parsed.pathname === "/api/stock-url-analysis") {
+      if (inFlight > MAX_CONCURRENT_REQUESTS) return sendJson(res, 429, { error: "Server busy. Try again shortly." });
+      const input = await readJson(req);
+      if (!input || typeof input.url !== "string" || !input.url.trim() || input.url.length > 2048) {
+        return sendJson(res, 422, { error: "Enter a valid stock/company website URL." });
+      }
+      const endpoint = String(process.env.STOCK_URL_ANALYSIS_BACKEND_URL || "").trim();
+      if (!endpoint) return sendJson(res, 503, { error: "Stock URL Analysis backend is not configured yet." });
+      let target;
+      try {
+        target = new URL(endpoint);
+        if (target.protocol !== "https:") throw new Error("HTTPS required");
+      } catch {
+        return sendJson(res, 503, { error: "Stock URL Analysis backend configuration is invalid." });
+      }
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 12000);
+      try {
+        const upstream = await fetch(target, {
+          method: "POST",
+          headers: { "content-type": "application/json", "accept": "application/json" },
+          body: JSON.stringify({ url: input.url.trim() }),
+          signal: controller.signal,
+          redirect: "error"
+        });
+        const body = await upstream.json().catch(() => ({ error: "Invalid backend response." }));
+        return sendJson(res, upstream.status, body);
+      } catch (error) {
+        return sendJson(res, error?.name === "AbortError" ? 504 : 502, {
+          error: error?.name === "AbortError" ? "Stock URL Analysis timed out." : "Stock URL Analysis service is unavailable."
+        });
+      } finally { clearTimeout(timer); }
     }
 
     // StockShield Base Tokenized Stock AI Agent Dashboard
