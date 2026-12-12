@@ -90,6 +90,25 @@
     appendPair(fields, "Pause state", state.pause_state?.status || "UNVERIFIED");
     appendPair(fields, "Authorization state", state.authorization_state?.status || "UNVERIFIED");
     appendPair(fields, "Evidence source", state.source);
+    // Always show why a value is UNVERIFIED, and any free on-chain observation beside it.
+    const unverifiedReason = (nested) => (nested?.status === "UNVERIFIED" ? nested.reason || nested.reason_code || "NO_REASON_RETURNED" : null);
+    appendPair(fields, "Pause state reason", unverifiedReason(state.pause_state), { mono: true });
+    appendPair(fields, "Authorization state reason", unverifiedReason(state.authorization_state), { mono: true });
+    const observed = evidence.onchain_inspection || {};
+    const pauseObs = state.pause_state?.onchain_observation;
+    if (pauseObs?.status === "OBSERVED") appendPair(fields, "Observed pause (bytecode, not an audit)", pauseObs.paused === true ? "paused" : "not paused");
+    if (pauseObs?.status === "NOT_EXPOSED_BY_CONTRACT") appendPair(fields, "Observed pause (bytecode, not an audit)", "Not exposed by contract");
+    const authObs = state.authorization_state?.onchain_observation;
+    if (authObs?.status === "OBSERVED") {
+      appendPair(fields, "Observed owner (not an audit)", authObs.owner ? `${authObs.owner} (${authObs.owner_type || "UNVERIFIED"})` : authObs.owner_type);
+      appendPair(fields, "Observed roles / blacklist", `${authObs.has_role_system ? "role system" : "no role system"} / ${authObs.has_blacklist ? "blacklist function" : "no blacklist function"}`);
+    }
+    if (authObs?.status === "NOT_EXPOSED_BY_CONTRACT") appendPair(fields, "Observed authorization (not an audit)", "Not exposed by contract");
+    appendPair(fields, "On-chain inspection", observed.status === "UNVERIFIED" ? `UNVERIFIED (${observed.reason_code || "NO_REASON_RETURNED"})` : observed.status);
+    if (Array.isArray(observed.risk_observations) && observed.risk_observations.length) {
+      appendPair(fields, "Observed from bytecode. Not an audit.", observed.risk_observations.join(", "), { mono: true });
+    }
+    if (observed.stale_data === true) appendPair(fields, "Cached data", "Showing cached on-chain data; the live read failed");
     appendCodes($("b20-codes"), [...(Array.isArray(state.evidence) ? state.evidence : []), ...(Array.isArray(multiplier.evidence) ? multiplier.evidence : [])]);
   };
   const appendLiquidity = (evidence) => {
