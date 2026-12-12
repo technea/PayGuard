@@ -183,6 +183,28 @@ test("proxyStockShieldRequest rejects contradictory or tampered chat responses a
   assert.equal(ok.status, 200);
   assert.equal(forwardedClientIp, "203.0.113.10");
 
+  const auditToolResponse = {
+    ...baseChat,
+    tool_calls: [{ tool: "audit_contract", contract_address: TOKEN, status: "CONTRACT_SECURITY_RISK" }],
+    sources: {
+      contract_security: {
+        status: "CONTRACT_SECURITY_RISK",
+        token_address: TOKEN,
+        chain_id: 8453,
+        evidence: ["GOPLUS_HONEYPOT_REPORTED"],
+        hit_risks: ["honeypot"],
+        hit_cautions: []
+      }
+    }
+  };
+  const auditAccepted = await proxyStockShieldRequest({
+    operation: "chat",
+    body: { message: "Audit contract", token_address: TOKEN },
+    env: ENV,
+    fetchImpl: async () => jsonResponse(auditToolResponse)
+  });
+  assert.equal(auditAccepted.status, 200, "audit_contract tool and its contract-security evidence must pass schema validation");
+
   const mismatchedTokenResponse = {
     ...baseChat,
     token_address: OTHER,
