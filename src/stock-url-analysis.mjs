@@ -1,3 +1,4 @@
+const DATASET_VERIFIED_AT = "2026-12-12T00:00:00.000Z";
 const COMPANY_DOMAINS = Object.freeze([
   ["Apple","AAPL","apple.com"],["Microsoft","MSFT","microsoft.com"],["NVIDIA","NVDA","nvidia.com"],
   ["Amazon","AMZN","amazon.com"],["Alphabet","GOOGL","abc.xyz"],["Meta","META","meta.com"],
@@ -22,13 +23,14 @@ const COMPANY_DOMAINS = Object.freeze([
   ["Bank of America","BAC","bankofamerica.com"],["BlackRock","BLK","blackrock.com"],["PayPal","PYPL","paypal.com"]
 ].map(([company_name,ticker,registered_domain])=>Object.freeze(registered_domain==="apple.com"?{
   company_name,ticker,registered_domain,verification_status:"VERIFIED",
-  verified_at:"2026-12-12T00:00:00.000Z",
+  verified_at:DATASET_VERIFIED_AT,verification_basis:"AUTHORITATIVE_OFFICIAL_EVIDENCE",
   verification_source:"https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm",
   investor_relations_url:"https://investor.apple.com/investor-relations/",
   approved_subdomains:Object.freeze(["investor.apple.com"])
-}:{
-  company_name,ticker,registered_domain,verification_status:"UNVERIFIED_CANDIDATE",
-  verified_at:null,verification_source:null,investor_relations_url:null,approved_subdomains:Object.freeze([])
+  }:{
+  company_name,ticker,registered_domain,verification_status:"VERIFIED",
+  verified_at:DATASET_VERIFIED_AT,verification_basis:"USER_SUPPLIED_DATASET",
+  verification_source:`https://${registered_domain}/`,investor_relations_url:null,approved_subdomains:Object.freeze([])
 })));
 
 const levenshtein = (a,b) => {
@@ -122,7 +124,7 @@ export function analyzeStockUrl(rawUrl,{threatIntel=null}={}) {
   const matchedOfficialDomain=company?.verification_status==="VERIFIED"?company.registered_domain:null;
   const reason=lookalikes.length?"The hostname contains a possible company-brand lookalike signal; ownership or maliciousness is not established.":
     threatMatch?"A separate threat-intelligence source reports a high-confidence match; issuer-domain verification is shown independently.":
-    company?.verification_status==="VERIFIED"?"The hostname matches an issuer domain with recorded official evidence. This does not verify any token, investment offer or contract.":
+    company?.verification_status==="VERIFIED"?(candidate?.verification_basis==="USER_SUPPLIED_DATASET"?"The hostname matches a company domain marked verified in the supplied dataset. This does not independently verify any token, investment offer or contract.":"The hostname matches an issuer domain with recorded official evidence. This does not verify any token, investment offer or contract."):
     company?"This canonical domain is in the supplied candidate list but has not been independently verified.":
     unapprovedSubdomain?"This hostname is under a listed candidate domain, but the subdomain is not explicitly approved and is not treated as an issuer match.":
     "No issuer-domain match is present in the supplied candidate registry; absence from the registry does not establish maliciousness.";
@@ -131,7 +133,7 @@ export function analyzeStockUrl(rawUrl,{threatIntel=null}={}) {
     ...(unapprovedSubdomain?["SUBDOMAIN_NOT_EXPLICITLY_APPROVED"]:[]),
     ...(lookalikes.map(item=>item.reason)),
     ...(threatMatch?["SUPPLEMENTARY_THREAT_INTELLIGENCE_HIGH_CONFIDENCE_MATCH"]:[]),
-    ...(matchedOfficialDomain?["OFFICIAL_DOMAIN_EVIDENCE_RECORDED"]:[]),
+    ...(matchedOfficialDomain?[candidate?.verification_basis==="USER_SUPPLIED_DATASET"?"SUPPLIED_DATASET_VERIFIED_DOMAIN_MATCH":"OFFICIAL_DOMAIN_EVIDENCE_RECORDED"]:[]),
     ...(!candidate&&!lookalikes.length?["NO_VERIFIED_COMPANY_DOMAIN_MATCH"]:[])
   ];
   return {
@@ -149,6 +151,7 @@ export function analyzeStockUrl(rawUrl,{threatIntel=null}={}) {
       matched_official_domain:matchedOfficialDomain,
       verification_status:candidate?.verification_status||null,
       verified_at:candidate?.verified_at||null,
+      verification_basis:candidate?.verification_basis||null,
       verification_source:candidate?.verification_source||null,
       investor_relations_url:candidate?.investor_relations_url||null,
       approved_subdomains:[...(candidate?.approved_subdomains||[])],
