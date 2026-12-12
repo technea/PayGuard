@@ -2,6 +2,25 @@
   "use strict";
 
   const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
+  const COINBASE_ICON_PREFIX = "https://metadata.coinbase.com/equity_icons/";
+  const stockLogoUrl = (stock) => {
+    const value = stock && typeof stock.icon_url === "string" ? stock.icon_url : "";
+    return value.startsWith(COINBASE_ICON_PREFIX) ? value : null;
+  };
+  const attachStockLogo = (host, stock, ticker) => {
+    const fallback = document.createElement("span");
+    fallback.className = "market-token-fallback";
+    fallback.textContent = String(ticker || stock.symbol || "?").slice(0, 3).toUpperCase();
+    host.appendChild(fallback);
+    const src = stockLogoUrl(stock);
+    if (!src) return;
+    const image = document.createElement("img");
+    image.className = "market-token-logo"; image.alt = ""; image.loading = "lazy"; image.decoding = "async"; image.referrerPolicy = "no-referrer"; image.src = src;
+    image.addEventListener("load", () => { fallback.hidden = true; }, { once: true });
+    image.addEventListener("error", () => { image.remove(); }, { once: true });
+    host.appendChild(image);
+  };
+
   const $ = (id) => document.getElementById(id);
   let discoveredStocks = [];
   const number = (value, digits = 4) => Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: digits }) : null;
@@ -371,7 +390,7 @@
       identityWrap.className = "market-stock-identity";
       const icon = document.createElement("span");
       icon.className = "market-token-icon";
-      icon.textContent = String(ticker || stock.symbol).slice(0, 3).toUpperCase();
+      attachStockLogo(icon, stock, ticker);
       const textWrap = document.createElement("span");
       textWrap.className = "market-stock-copy";
       const symbol = document.createElement("strong");
@@ -406,6 +425,8 @@
       const cardHead = document.createElement("div");
       cardHead.className = "market-mobile-head";
       const cardIdentity = identityWrap.cloneNode(true);
+      const cardIcon = cardIdentity.querySelector(".market-token-icon");
+      if (cardIcon) { cardIcon.replaceChildren(); attachStockLogo(cardIcon, stock, ticker); }
       const cardStatus = statusPill.cloneNode(true);
       cardHead.append(cardIdentity, cardStatus);
       const metrics = document.createElement("div");

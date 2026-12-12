@@ -38,7 +38,7 @@
     calldata: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 9-4 3 4 3"/><path d="m16 9 4 3-4 3"/><path d="m13 7-2 10"/></svg>',
     stockshield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="M9 14v-3m3 3V9m3 5v-2"/></svg>'
   };
-  const sidebarMarkup = '<div class="pg-sidebar-brand"><span class="pg-sidebar-brand-mark">P</span><span><strong>PAYGUARD</strong><small>WEB3 SECURITY CHECKS</small></span></div><div class="pg-sidebar-label">URL AND STOCK SECURITY</div>';
+  const sidebarMarkup = '<div class="pg-sidebar-brand"><img class="pg-sidebar-brand-logo" src="/assets/payguard-mark.svg" alt="PayGuard logo" width="32" height="32"><span><strong>PAYGUARD</strong><small>WEB3 SECURITY CHECKS</small></span></div><div class="pg-sidebar-label">URL AND STOCK SECURITY</div>';
   const makeDashboardShell = () => {
     const shell = document.querySelector(".workspace-shell");
     const header = shell?.querySelector(".brand-header");
