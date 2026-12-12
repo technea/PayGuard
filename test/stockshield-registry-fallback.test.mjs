@@ -45,3 +45,16 @@ test("Coinbase-only fallback remains fail-closed when BaseStocks is unavailable"
   assert.equal(result.stocks[0].market.price_usd, null);
   assert.equal(result.stocks[0].market.liquidity.reported_total_liquidity_usd, null);
 });
+
+
+test("fallback keeps null BStocks observations unavailable instead of coercing them to zero", () => {
+  const result = buildStockShieldRegistryFallback(directory, 503, {
+    checked_at: "2026-12-12T02:00:00.000Z",
+    stocks: [{ address: "0xab00000000000000000000000000000000000001", dexPriceUsd: null, liquidityUsd: null, dexChange24hPct: null, volume24hUsd: null }],
+  });
+  const market = result.stocks[0].market;
+  assert.equal(market.price_usd, null);
+  assert.equal(market.liquidity.reported_total_liquidity_usd, null);
+  assert.equal(market.price_change_24h_pct, null);
+  assert.equal(market.volume_24h_usd, null);
+});
