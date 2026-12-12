@@ -555,10 +555,12 @@
         stock && ADDRESS_RE.test(stock.contract_address || "") &&
         typeof stock.symbol === "string" && typeof stock.name === "string"
       );
-      $("market-live-indicator").innerHTML = "<span></span> " + (discoveredStocks.length ? "Market data connected" : "No stock references");
+      const fallbackMode = data.market_data_status === "UNVERIFIED" || data.source?.includes("registry fallback");
+      $("market-live-indicator").innerHTML = "<span></span> " + (discoveredStocks.length ? (fallbackMode ? "Registry connected · market data unavailable" : "Market data connected") : "No stock references");
       $("market-live-indicator").classList.toggle("market-live-error", discoveredStocks.length === 0);
       renderDiscovery();
       if (data.checked_at) $("discovery-status").textContent += ` · checked ${data.checked_at}`;
+      if (fallbackMode) $("discovery-status").textContent += " · prices and liquidity withheld until StockShield backend is configured";
     } catch (error) {
       discoveredStocks = [];
       renderDiscovery();

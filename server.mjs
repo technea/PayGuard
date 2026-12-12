@@ -24,6 +24,54 @@ import { proxyStockShieldRequest } from "./src/stockshield-proxy.mjs";
 import { analyzeStockUrl } from "./src/stock-url-analysis.mjs";
 import { listBaseTokenizedStocks } from "./src/tokenized-stock-directory.mjs";
 
+function buildStockShieldRegistryFallback(directory, backendStatus) {
+  const stocks = (Array.isArray(directory?.tokens) ? directory.tokens : []).map((token) => {
+    const nav = Number(token.nav_price);
+    const hasNav = Number.isFinite(nav) && nav > 0;
+    return {
+      symbol: token.symbol,
+      name: token.name,
+      underlying_ticker: token.underlying_ticker || token.underlying_symbol || null,
+      contract_address: token.contract_address,
+      decimals: token.decimals ?? null,
+      issuer_reference: "COINBASE_DIRECTORY_MATCH",
+      issuer_reference_freshness: "FRESH",
+      issuer_reference_name: "Coinbase Tokenized Stocks reference directory",
+      reference_data_source: "COINBASE_TOKENIZED_STOCKS_API",
+      coinbase_api_exact_match: true,
+      reference_price_usd: hasNav ? nav : null,
+      reference_price_updated_at: typeof token.nav_price_updated_at === "string" ? token.nav_price_updated_at : null,
+      reference_price_status: hasNav ? "REFERENCE_AVAILABLE" : "NOT_REPORTED",
+      reference_price_source: hasNav ? "Coinbase Tokenized Stocks API (Chainlink-based NAV)" : null,
+      market: {
+        status: "UNVERIFIED",
+        token_address: token.contract_address,
+        chain_id: 8453,
+        price_usd: null,
+        observed_price_usd: null,
+        pair_count: 0,
+        liquidity: { reported_total_liquidity_usd: null, pool_count: 0 },
+        evidence: ["STOCKSHIELD_BACKEND_UNAVAILABLE_MARKET_OBSERVATION_WITHHELD"],
+        advisory_only: true,
+      },
+    };
+  });
+  return {
+    status: "PARTIAL",
+    source: "Coinbase Tokenized Stocks API (registry fallback)",
+    chain_id: 8453,
+    count: stocks.length,
+    stocks,
+    market_data_status: "UNVERIFIED",
+    market_data_summary: { total: stocks.length, live_price_available: 0, unverified: stocks.length },
+    checked_at: directory?.checked_at || new Date().toISOString(),
+    evidence: ["COINBASE_DIRECTORY_REFERENCE_READ", "STOCKSHIELD_BACKEND_UNAVAILABLE"],
+    backend_status: backendStatus,
+    warning: "The StockShield market backend is unavailable. Registry assets are shown, but price and liquidity observations are withheld rather than estimated.",
+    advisory_only: true,
+  };
+}
+
 function loadStockShieldHtml() {
   const candidates = [
     new URL("./public/stockshield.html", import.meta.url),
@@ -1069,6 +1117,15 @@ async function requestHandler(req, res) {
       }
       if (req.method === "GET" && parsed.pathname === "/api/stockshield/discovery") {
         const upstream = await proxyStockShieldRequest({ operation: "discovery", clientIp });
+        if ([401, 502, 503, 504].includes(upstream.status)) {
+          try {
+            const directory = await listBaseTokenizedStocks();
+            statusCode = 200;
+            return sendJson(res, statusCode, buildStockShieldRegistryFallback(directory, upstream.status), { "cache-control": "public, max-age=60, stale-while-revalidate=300" });
+          } catch {
+            // Preserve the precise upstream error if the public registry is also unavailable.
+          }
+        }
         statusCode = upstream.status;
         return sendJson(res, statusCode, upstream.body);
       }
