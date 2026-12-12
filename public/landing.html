@@ -1375,6 +1375,34 @@
       nav .nav-actions { margin-left: 0; }
     }
 
+
+    /* StockShield Agent showcase: presentation-only 3D visual using the landing page type system. */
+    .agent-showcase-section { position:relative; z-index:10; max-width:1320px; margin:0 auto; padding:4.5rem 3rem 5rem; display:grid; grid-template-columns:minmax(0,1fr) minmax(420px,.9fr); gap:4rem; align-items:center; }
+    .agent-showcase-kicker { display:inline-flex; align-items:center; gap:.55rem; color:var(--cyan-neon); font:600 .7rem/1 'JetBrains Mono',monospace; letter-spacing:.12em; text-transform:uppercase; }
+    .agent-showcase-kicker::before { content:""; width:7px; height:7px; border-radius:50%; background:var(--cyan-neon); box-shadow:0 0 10px var(--cyan-neon); }
+    .agent-showcase-title { margin:1rem 0 1.1rem; color:#fff; font-size:clamp(2rem,4vw,3.35rem); line-height:1.08; letter-spacing:-.045em; }
+    .agent-showcase-title span { display:block; background:linear-gradient(90deg,#00f5d4,#38bdf8 60%,#818cf8); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+    .agent-showcase-copy { max-width:58ch; color:var(--text-muted); font-size:1rem; line-height:1.8; }
+    .agent-showcase-points { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.7rem; margin:1.7rem 0 0; padding:0; list-style:none; }
+    .agent-showcase-points li { padding:.8rem .75rem; border:1px solid rgba(0,245,212,.14); border-radius:8px; background:rgba(255,255,255,.025); color:#cbd5e1; font:500 .68rem/1.45 'JetBrains Mono',monospace; }
+    .agent-showcase-points strong { display:block; margin-bottom:.25rem; color:var(--cyan-neon); font-size:.62rem; letter-spacing:.08em; text-transform:uppercase; }
+    .agent-stage-3d { position:relative; min-height:370px; display:grid; place-items:center; perspective:1100px; }
+    .agent-stage-3d::before { content:""; position:absolute; width:280px; height:280px; border-radius:50%; background:rgba(0,245,212,.1); filter:blur(44px); }
+    .agent-stage-3d .stage-grid { position:absolute; width:410px; height:220px; border:1px solid rgba(0,245,212,.13); transform:rotateX(64deg) rotateZ(-12deg); background-image:linear-gradient(rgba(0,245,212,.09) 1px,transparent 1px),linear-gradient(90deg,rgba(0,245,212,.09) 1px,transparent 1px); background-size:28px 28px; mask-image:linear-gradient(to bottom,transparent,#000 25%,#000 75%,transparent); }
+    .agent-orbit-3d { position:absolute; width:280px; height:120px; border:1px solid rgba(0,245,212,.35); border-radius:50%; transform-style:preserve-3d; transform:rotateX(66deg) rotateZ(-18deg); animation:landingAgentOrbit 13s linear infinite; }
+    .agent-orbit-3d::after { content:""; position:absolute; top:-5px; left:50%; width:9px; height:9px; border-radius:50%; background:var(--cyan-neon); box-shadow:0 0 18px var(--cyan-neon); }
+    .agent-orbit-3d.orbit-b { width:350px; height:150px; transform:rotateX(66deg) rotateZ(58deg); animation-duration:17s; animation-direction:reverse; border-color:rgba(56,189,248,.3); }
+    .agent-orbit-3d.orbit-c { width:420px; height:180px; transform:rotateX(66deg) rotateZ(120deg); animation-duration:21s; border-color:rgba(129,140,248,.28); }
+    .agent-core-3d { position:relative; z-index:3; display:grid; place-items:center; width:106px; height:106px; border:1px solid rgba(255,255,255,.55); border-radius:30px; color:#031516; background:radial-gradient(circle at 30% 24%,#fff 0 8%,#00f5d4 34%,#1474ba 100%); box-shadow:0 0 46px rgba(0,245,212,.34),inset 0 2px 4px rgba(255,255,255,.9); transform:rotateX(8deg) rotateZ(-6deg); font:800 .78rem/1 'JetBrains Mono',monospace; letter-spacing:.12em; }
+    .agent-core-3d::before { content:""; position:absolute; inset:18px; border:1px solid rgba(255,255,255,.7); border-radius:22px; clip-path:polygon(50% 0,94% 18%,88% 73%,50% 100%,12% 73%,6% 18%); }
+    .agent-node-3d { position:absolute; z-index:4; padding:.48rem .65rem; border:1px solid rgba(0,245,212,.28); border-radius:6px; background:rgba(5,8,10,.84); color:#d9fffb; font:500 .63rem/1 'JetBrains Mono',monospace; letter-spacing:.04em; box-shadow:0 8px 22px rgba(0,0,0,.3); }
+    .agent-node-3d.evidence { top:2%; left:2%; } .agent-node-3d.policy { top:44%; right:-2%; } .agent-node-3d.advisory { bottom:3%; left:11%; }
+    .agent-stage-caption { position:absolute; bottom:-.2rem; right:0; color:#64748b; font:500 .62rem/1 'JetBrains Mono',monospace; letter-spacing:.07em; text-transform:uppercase; }
+    @keyframes landingAgentOrbit { from { transform:rotateX(66deg) rotateZ(0deg); } to { transform:rotateX(66deg) rotateZ(360deg); } }
+    @media (prefers-reduced-motion:reduce) { .agent-orbit-3d { animation:none; } }
+    @media(max-width:900px) { .agent-showcase-section { grid-template-columns:1fr; gap:2rem; padding-top:3.5rem; } .agent-stage-3d { min-height:330px; } }
+    @media(max-width:560px) { .agent-showcase-section { padding:3rem 1.1rem 4rem; } .agent-showcase-points { grid-template-columns:1fr; } .agent-stage-3d { min-height:280px; transform:scale(.86); margin:-1rem 0; } .agent-stage-3d .stage-grid { width:330px; } .agent-orbit-3d.orbit-c { width:360px; } }
+
   </style>
 </head>
 <body>
@@ -1398,6 +1426,7 @@
     </button>
     <ul class="nav-links" id="landingNavLinks">
       <li><a href="#products">Products</a></li>
+      <li><a href="#agent">Agent</a></li>
       <li><a href="#features">Agent flow</a></li>
       <li><a href="/dashboard">Dashboard</a></li>
       <li><a href="/whitepaper">Whitepaper</a></li>
@@ -1506,6 +1535,24 @@
         </div>
         <a href="/dashboard" class="card-btn">Inspect the Agent &rarr;</a>
       </div>
+    </div>
+  </section>
+
+  <!-- StockShield Agent Showcase -->
+  <section class="agent-showcase-section" id="agent" aria-labelledby="agent-showcase-title">
+    <div>
+      <div class="agent-showcase-kicker">STOCKSHIELD AGENT · BASE 8453</div>
+      <h2 class="agent-showcase-title" id="agent-showcase-title">A security Agent that <span>shows its work.</span></h2>
+      <p class="agent-showcase-copy">The Agent workspace turns issuer references, contract identity, liquidity, price freshness, and policy outcomes into a readable evidence trail. It can explain a blocked condition before action. It cannot sign, settle, transfer, or trade.</p>
+      <ul class="agent-showcase-points">
+        <li><strong>Input</strong>Base observations</li>
+        <li><strong>Policy</strong>Deterministic checks</li>
+        <li><strong>Output</strong>Advisory evidence</li>
+      </ul>
+      <div class="cta-group" style="margin-top:1.7rem;"><a href="/dashboard#stockshield" class="btn-primary">Open Agent Workspace <span>&rarr;</span></a><a href="/whitepaper#agent-security-shipped-boundary-and-future-coordination" class="btn-secondary">Read the boundary</a></div>
+    </div>
+    <div class="agent-stage-3d" aria-label="Decorative 3D visualization of evidence flowing through the StockShield Agent">
+      <span class="stage-grid" aria-hidden="true"></span><span class="agent-orbit-3d" aria-hidden="true"></span><span class="agent-orbit-3d orbit-b" aria-hidden="true"></span><span class="agent-orbit-3d orbit-c" aria-hidden="true"></span><span class="agent-core-3d">AGENT</span><span class="agent-node-3d evidence">evidence</span><span class="agent-node-3d policy">policy</span><span class="agent-node-3d advisory">advisory only</span><span class="agent-stage-caption">execution disabled</span>
     </div>
   </section>
 

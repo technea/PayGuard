@@ -2,7 +2,7 @@
 
 **Read-only evidence and policy preflight for Base tokenized markets**
 
-**Version 1.3.0 | December 2026**
+**Version 1.4.0 | December 2026**
 
 **Operating principle:** Verify before you trust.
 
@@ -53,7 +53,7 @@ The checks are available through a REST API, a browser dashboard and seven Model
 
 The implementation has four explicit boundaries: **non-custodial** (it does not hold keys or sign transactions), **fail-closed** (missing or unavailable evidence is reported as `UNVERIFIED`), **advisory** (results inform a decision but cannot guarantee safety), and **Base-first** (provider-backed checks currently target Base Mainnet, chain ID 8453).
 
-A coordinating AI Security Agent is a proposed next phase, not a shipped capability. Its intended role and limitations are set out in Section 10 and the [design document](ai-security-agent.md).
+The StockShield Agent workspace is shipped as a read-only policy and explanation surface. A general coordinating AI Security Agent remains future work. Its intended role and limitations are set out in Section 10 and the [design document](ai-security-agent.md).
 
 ---
 
@@ -249,6 +249,8 @@ Registry addresses should be re-verified against official sources before each re
 
 The dashboard includes a dedicated **StockShield Agent** section for tokenized-stock policy review on Base. It displays the agent identity and version, allowed capabilities, the latest blocked policy event, machine-readable error codes, x402 preflight availability, and the advisory-only boundary.
 
+The public PayGuard landing page presents the same boundary through an Agent showcase. Its 3D orbit is a presentation-only visualization of evidence, policy, and advisory output. It does not represent a live execution path or an on-chain control loop.
+
 The agent can:
 
 - evaluate a deterministic guarded paper portfolio against a mandate;
@@ -333,7 +335,7 @@ Schemas and examples are in [MCP Tools](mcp-tools.md). Because tools are read-on
 | EIP-7702 delegation inspection | Planned | |
 | Transaction simulation | Planned | |
 | Authentication, quotas | Planned | |
-| StockShield Agent dashboard section | Implemented | Deterministic policy checks, blocked events, evidence trail, and advisory-only boundary |
+| StockShield Agent dashboard section | Implemented | Deterministic policy checks, blocked events, evidence trail, theme control, and advisory-only boundary |
 | Coordinating AI Security Agent | Planned | Cross-tool investigation and evidence correlation |
 
 ### 13.2 Known limitations
@@ -361,7 +363,7 @@ This is a development proposal, ordered by dependency. It is not a commitment, a
 | 2. Production safety | Operating the API safely | API-key or JWT authentication, quotas, trusted-proxy handling, egress controls | Tests for auth and quota paths, documented deployment |
 | 3. Threat intelligence | Evidence beyond one provider | Live feed refresh with secure storage, URL Sentinel integration, passive scanner review | Live-feed run recorded; tests |
 | 4. Coverage | Close known gaps | Permit and Permit2, EIP-712, EIP-7702, multicall decoding, simulation, NEAR adapter | Per-feature tests and documented limits |
-| 5. AI Security Agent | Investigation and correlation | Agent over existing tools, evidence correlation, reporting, evaluation suite | Evaluation results published with method |
+| 5. Coordinating AI Agent | Investigation and correlation | Cross-tool agent, evidence correlation, reporting, evaluation suite | Evaluation results published with method |
 | 6. Assurance | Independent validation | External security review, testnet demonstration | Review report and findings addressed |
 
 ---
@@ -393,4 +395,4 @@ PayGuard has not received a grant. If a grant is sought, the work above can be o
 
 PayGuard currently provides read-only checks for supported URLs, token and address signals, wallet holdings, selected ERC-20 calldata and x402 payment requirements. Results include the evidence available to the relevant module and disclose where coverage ends. The present boundaries matter: calldata support is limited to three selectors; token and address findings depend on external providers; provider-backed checks target Base Mainnet; and the public API has no authentication.
 
-The next engineering priorities are to close documented coverage and deployment gaps, validate provider integrations under live conditions, and publish independent assurance evidence. The StockShield Agent now organizes deterministic portfolio and payment-policy evidence in the dashboard. The next agent milestone is cross-tool coordination, with the same read-only and fail-closed boundaries.
+The next engineering priorities are to close documented coverage and deployment gaps, validate provider integrations under live conditions, and publish independent assurance evidence. The StockShield Agent now organizes deterministic portfolio and payment-policy evidence in the dashboard, while the landing page explains the same boundary without implying execution. The next agent milestone is cross-tool coordination, with the same read-only and fail-closed boundaries.
