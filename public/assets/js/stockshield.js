@@ -290,6 +290,36 @@
     status.textContent = title;
     note.textContent = detail;
   };
+  // Fallback context built only from data this page already received (DexScreener prices and
+  // volume, Coinbase NAV). Shown as "Available (advisory)", never "Verified"; absent data stays Unverified.
+  const contextFlags = { basis: false, tape: false };
+  const deriveContextFromDiscovery = () => {
+    const stocks = Array.isArray(discoveredStocks) ? discoveredStocks : [];
+    const gaps = stocks.flatMap((stock) => {
+      const dex = marketNumber(stock.market?.price_usd);
+      const reference = marketNumber(stock.reference_price_usd);
+      return dex !== null && dex > 0 && reference !== null && reference > 0 ? [Math.abs(dex - reference) / reference * 100] : [];
+    }).sort((a, b) => a - b);
+    const volumes = stocks.map((stock) => marketNumber(stock.market?.volume_24h_usd)).filter((value) => value !== null);
+    if (!contextFlags.basis) {
+      if (gaps.length) {
+        const median = gaps[Math.floor(gaps.length / 2)];
+        setContextCard("basis", "ok", "Available (advisory)",
+          `DEX price vs Coinbase NAV · ${gaps.length} of ${stocks.length} stocks · median gap ${median.toFixed(2)}% (not an alert; NAV is held while the market is closed)`);
+      } else {
+        setContextCard("basis", "warn", "Unverified", "Market reference context is unavailable. No stock has both a DEX price and a Coinbase NAV reference yet.");
+      }
+    }
+    if (!contextFlags.tape) {
+      if (volumes.length) {
+        const total = volumes.reduce((sum, value) => sum + value, 0);
+        setContextCard("tape", "ok", "Available (advisory)",
+          `DexScreener 24h volume · ${volumes.length} of ${stocks.length} stocks · ${marketMoney(total)} total · provider-reported`);
+      } else {
+        setContextCard("tape", "warn", "Unverified", "Tape context is unavailable. No DEX volume has been reported yet.");
+      }
+    }
+  };
   const loadMarketContext = async () => {
     const [rpc, basis, tape] = await Promise.all([
       requestJson("/api/stockshield/rpc-health").catch(() => null),
@@ -301,16 +331,11 @@
     } else {
       setContextCard("rpc", "error", "Unavailable", "Chain health could not be verified");
     }
-    if (basis?.status === "REFERENCE_AVAILABLE") {
-      setContextCard("basis", "ok", "Available", `${basis.freshness || "Provider reference"} · advisory only`);
-    } else {
-      setContextCard("basis", "warn", "Unverified", "Market reference context is unavailable");
-    }
-    if (tape?.status === "REFERENCE_AVAILABLE") {
-      setContextCard("tape", "ok", "Available", `${tape.freshness || "Provider reference"} · market-wide`);
-    } else {
-      setContextCard("tape", "warn", "Unverified", "Tape context is unavailable");
-    }
+    contextFlags.basis = basis?.status === "REFERENCE_AVAILABLE";
+    contextFlags.tape = tape?.status === "REFERENCE_AVAILABLE";
+    if (contextFlags.basis) setContextCard("basis", "ok", "Available", `${basis.freshness || "Provider reference"} · advisory only`);
+    if (contextFlags.tape) setContextCard("tape", "ok", "Available", `${tape.freshness || "Provider reference"} · market-wide`);
+    deriveContextFromDiscovery();
   };
 
   const DISCOVERY_PAGE_SIZE = 25;
@@ -579,6 +604,7 @@
       $("market-live-indicator").innerHTML = "<span></span> " + (discoveredStocks.length ? (fallbackMode ? fallbackLabel : "Market data connected") : "No stock references");
       $("market-live-indicator").classList.toggle("market-live-error", discoveredStocks.length === 0);
       renderDiscovery();
+      deriveContextFromDiscovery();
       if (data.checked_at) $("discovery-status").textContent += ` · checked ${data.checked_at}`;
       if (fallbackMode) $("discovery-status").textContent += " · prices and liquidity withheld until StockShield backend is configured";
     } catch (error) {
