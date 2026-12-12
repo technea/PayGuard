@@ -720,6 +720,8 @@
         item.append(title, address, action); list.appendChild(item);
       }
       tokenizedStockSearchResults.appendChild(list);
+      // Automatically fetch and display the best ticker/name match; no extra submit step.
+      list.querySelector("button")?.click();
     }
 
     async function loadStockDiscovery() {
