@@ -376,6 +376,7 @@ test("security workspace fails closed and keeps experimental ML diagnostic-only"
   assert.ok(html.includes("AbortSignal.timeout(10000)"));
   assert.match(html, /No local heuristic verdict was substituted/);
   assert.match(html, /Experimental model output/);
+  assert.match(html, /<div hidden class="tri-box"[^>]*aria-label="Experimental model diagnostic"/);
   assert.match(html, /does not determine the security result/);
   assert.ok(html.includes("DECISION MARGIN (NOT A PROBABILITY)"));
   assert.ok(!html.includes("mlProbability") && !html.includes("VERIFIED PREDICTION"));
@@ -383,6 +384,13 @@ test("security workspace fails closed and keeps experimental ML diagnostic-only"
   assert.ok(html.includes("apiResult?.overallStatus"));
   assert.ok(html.includes("ADDRESS_HAS_NO_CONTRACT_BYTECODE"));
   assert.ok(html.includes("BASE_ETH_GET_CODE_UNAVAILABLE"));
+});
+
+test("dashboard hides unvalidated optional phishing-model output", async () => {
+  const response = await fetch(baseUrl + "/");
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /<div hidden class="tri-box"[^>]*aria-label="Machine learning inference result"/);
 });
 
 test("StockShield Market displays real price and liquidity observations without trading", async () => {
