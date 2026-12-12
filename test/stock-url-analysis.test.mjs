@@ -2,11 +2,17 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {analyzeStockUrl,stockUrlCompanyCount} from "../src/stock-url-analysis.mjs";
 
-test("ships 60 candidate issuer domains and trusts none by default",()=>{
+test("verifies Apple only from recorded SEC evidence while leaving other candidates unverified",()=>{
   assert.equal(stockUrlCompanyCount,60);
-  const result=analyzeStockUrl("https://apple.com");
-  assert.equal(result.verdict,"UNVERIFIED");
-  assert.equal(result.domain_verification.verification_status,"UNVERIFIED_CANDIDATE");
+  const apple=analyzeStockUrl("https://apple.com");
+  assert.equal(apple.verdict,"UNVERIFIED");
+  assert.equal(apple.domain_verification.status,"VERIFIED");
+  assert.equal(apple.domain_verification.verification_status,"VERIFIED");
+  assert.match(apple.domain_verification.verification_source,/sec.gov/);
+  assert.equal(apple.evidence.includes("COMPANY_DOMAIN_VERIFIED"),true);
+  assert.match(apple.reason,/does not verify any token/i);
+  const microsoft=analyzeStockUrl("https://microsoft.com");
+  assert.equal(microsoft.domain_verification.status,"UNVERIFIED_CANDIDATE");
 });
 test("detects lookalike domains without claiming confirmed phishing",()=>{
   for(const url of ["https://apple.net","https://amaz0n.com","https://paypa1.com","https://apple.com.evil.io","https://apple-login.com"])
