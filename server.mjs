@@ -1071,7 +1071,7 @@ async function requestHandler(req, res) {
       }
       if (req.method === "GET" && parsed.pathname === "/api/stockshield/discovery") {
         const upstream = await proxyStockShieldRequest({ operation: "discovery", clientIp });
-        // Older Azure backends may reject limit=500 with HTTP 422; use the
+        // Older Azure backends may reject the bounded discovery limit with HTTP 422; use the
         // safe public-directory fallback rather than failing the whole Market page.
         if ([401, 422, 502, 503, 504].includes(upstream.status)) {
           try {
