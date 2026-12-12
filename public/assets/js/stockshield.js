@@ -321,6 +321,16 @@
     if (className) cell.className = className;
     return cell;
   };
+  const calculatorUrl = (stock, ticker, price, market) => {
+    const params = new URLSearchParams();
+    params.set("asset", String(ticker || stock.symbol || ""));
+    if (stock.name) params.set("name", String(stock.name));
+    if (price !== null) params.set("price", String(price));
+    params.set("source", String(market.price_source || "Provider source not reported"));
+    const observed = market.observation_timestamp || market.checked_at;
+    if (observed) params.set("updated", String(observed));
+    return `/calculators?${params.toString()}`;
+  };
   const renderDiscovery = () => {
     const query = $("discovery-search").value.trim().toLowerCase();
     const sort = $("discovery-sort").value;
@@ -397,7 +407,12 @@
       const source = document.createElement("small");
       source.className = "market-source-note";
       source.textContent = [stock.reference_price_source, market.price_source, liquidity.source, liquidity.observation_timestamp || liquidity.checked_at || market.checked_at].filter(Boolean).join(" · ") || "Provider source not reported";
-      statusCell.append(statusPill, source);
+      const calculatorLink = document.createElement("a");
+      calculatorLink.className = "market-calculator-link";
+      calculatorLink.href = calculatorUrl(stock, ticker, price, market);
+      calculatorLink.textContent = "Calculate";
+      calculatorLink.setAttribute("aria-label", `Open calculators for ${ticker || stock.symbol}`);
+      statusCell.append(statusPill, source, calculatorLink);
       tr.append(identity, referenceCell, priceCell, gapCell, changeCell, liquidityCell, statusCell);
       body.appendChild(tr);
 
@@ -431,7 +446,8 @@
       const address = document.createElement("code");
       address.className = "market-contract";
       address.textContent = stock.contract_address;
-      card.append(cardHead, metrics, address);
+      const mobileCalculatorLink = calculatorLink.cloneNode(true);
+      card.append(cardHead, metrics, address, mobileCalculatorLink);
       mobile.appendChild(card);
     });
 
