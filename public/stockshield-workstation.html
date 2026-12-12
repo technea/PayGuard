@@ -372,6 +372,80 @@
       *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
     }
 
+
+    /* Agent workspace theme layer: readable light mode, focused dark mode, and a restrained 3D evidence view. */
+    body[data-theme="light"] {
+      color-scheme: light;
+      --bg:#f6f8fb; --panel:#ffffff; --panel-2:#f1f5f9; --border:#dbe3ee;
+      --text:#142033; --muted:#607089; --base-blue:#2563eb; --base-blue-soft:rgba(37,99,235,.09);
+      --green:#087f5b; --amber:#a15c00; --red:#c2415b;
+      background:#f6f8fb;
+      background-image:radial-gradient(circle at 12% 0%,rgba(37,99,235,.08),transparent 34%),linear-gradient(180deg,#fff 0%,#f6f8fb 65%);
+    }
+    body[data-theme="light"] .workstation-sidebar { background:#fff; border-right-color:#dbe3ee; box-shadow:12px 0 30px rgba(30,55,90,.06); }
+    body[data-theme="light"] .ws-brand { border-color:#e6ebf2; }
+    body[data-theme="light"] .ws-brand strong { color:#142033; }
+    body[data-theme="light"] .ws-brand small, body[data-theme="light"] .ws-label { color:#6b7b91; }
+    body[data-theme="light"] .ws-nav a { color:#52637b; }
+    body[data-theme="light"] .ws-nav a:hover, body[data-theme="light"] .ws-nav a.active { color:#1d4ed8; background:#eff6ff; border-color:#bfdbfe; }
+    body[data-theme="light"] .ws-sidebar-foot { background:#f8fafc; border-color:#dbe3ee; }
+    body[data-theme="light"] .ws-sidebar-foot .muted, body[data-theme="light"] .ws-sidebar-foot div:last-child { color:#607089 !important; }
+    body[data-theme="light"] header { border-color:#dbe3ee; }
+    body[data-theme="light"] .card { background:#fff; border-color:#dbe3ee; box-shadow:0 10px 28px rgba(30,55,90,.055), inset 0 1px 0 rgba(255,255,255,.9); }
+    body[data-theme="light"] .stock-item { background:#f8fafc; border-color:#dbe3ee; }
+    body[data-theme="light"] input[type="text"], body[data-theme="light"] select { background:#fff; color:#142033; border-color:#b8c5d6; }
+    body[data-theme="light"] button.secondary { background:#f8fafc; color:#1d4ed8; border-color:#b8c5d6; }
+    body[data-theme="light"] .step, body[data-theme="light"] .code-pill { background:#f8fafc; border-color:#dbe3ee; color:#52637b; }
+    body[data-theme="light"] .msg.agent { background:#f8fafc; border-color:#dbe3ee; }
+    body[data-theme="light"] .section-heading .icon-wrap { background:#eff6ff; border-color:#bfdbfe; color:#2563eb; }
+    body[data-theme="light"] .scanner-card { background:linear-gradient(145deg,#eff6ff,#fff 48%) !important; border-color:#bfdbfe !important; }
+    body[data-theme="light"] .agent-control-plane { background:linear-gradient(135deg,#f8fbff,#fff 62%); border-color:#c7d7ee; }
+    body[data-theme="light"] .agent-orbit { border-color:rgba(37,99,235,.2); }
+    body[data-theme="light"] .agent-orbit::after { background:#2563eb; box-shadow:0 0 16px rgba(37,99,235,.35); }
+    body[data-theme="light"] .agent-core { background:radial-gradient(circle at 35% 28%,#fff 0 12%,#dbeafe 42%,#2563eb 100%); color:#12336e; box-shadow:0 12px 30px rgba(37,99,235,.22), inset 0 1px 2px rgba(255,255,255,.9); }
+    body[data-theme="light"] .agent-node { background:#fff; border-color:#c7d7ee; color:#355071; box-shadow:0 8px 20px rgba(30,55,90,.1); }
+
+    body[data-theme="dark"] {
+      color-scheme: dark;
+      --bg:#070a12; --panel:#0b111d; --panel-2:#111b2d; --border:#21314a;
+      --text:#edf3ff; --muted:#91a0b8; --base-blue:#42d8e8; --base-blue-soft:rgba(66,216,232,.1);
+      --green:#35d49a; --amber:#f5b84b; --red:#ff7185;
+      background:#070a12;
+      background-image:radial-gradient(circle at 12% 0%,rgba(66,216,232,.08),transparent 34%),radial-gradient(circle at 92% 92%,rgba(71,87,255,.08),transparent 38%);
+    }
+    body[data-theme="dark"] .agent-control-plane { background:linear-gradient(145deg,rgba(66,216,232,.07),#0a101c 48%); border-color:rgba(66,216,232,.24); }
+    body[data-theme="dark"] .agent-orbit { border-color:rgba(66,216,232,.22); }
+    body[data-theme="dark"] .agent-orbit::after { background:#42d8e8; box-shadow:0 0 18px rgba(66,216,232,.6); }
+    body[data-theme="dark"] .agent-core { background:radial-gradient(circle at 35% 28%,#d9ffff 0 10%,#42d8e8 34%,#164c83 100%); color:#06232b; box-shadow:0 0 34px rgba(66,216,232,.2), inset 0 1px 2px rgba(255,255,255,.8); }
+    body[data-theme="dark"] .agent-node { background:#0d1727; border-color:#2a4568; color:#b9c8df; box-shadow:0 8px 24px rgba(0,0,0,.32); }
+
+    .theme-toggle { display:inline-flex; align-items:center; gap:8px; min-height:34px; padding:6px 10px; border:1px solid var(--border); border-radius:999px; background:var(--panel); color:var(--text); box-shadow:none; font-family:'Space Grotesk',sans-serif; font-size:12px; font-weight:600; letter-spacing:0; text-transform:none; }
+    .theme-toggle:hover { background:var(--base-blue-soft); border-color:var(--base-blue); }
+    .theme-toggle svg { width:15px; height:15px; }
+    .type-display { font-family:'Space Grotesk',sans-serif; letter-spacing:-.035em; }
+    body .page-intro h2 { font-family:'Space Grotesk',sans-serif; font-size:clamp(28px,3.6vw,46px)!important; line-height:1.04; letter-spacing:-.055em; }
+    body .page-intro p { max-width:66ch; font-size:14px; }
+    body .card h2 { font-family:'Space Grotesk',sans-serif; }
+    body .kv, body .badge, body .step, body .code-pill, body .ws-section-kicker { letter-spacing:.01em; }
+    .agent-control-plane { position:relative; display:grid; grid-template-columns:minmax(220px,.82fr) minmax(260px,1.18fr); gap:18px; align-items:center; margin:0 0 18px; padding:18px; overflow:hidden; border:1px solid var(--border); border-radius:12px; background:var(--panel-2); }
+    .agent-control-copy { position:relative; z-index:2; }
+    .agent-control-copy h3 { margin:0 0 6px; font:600 18px/1.2 'Space Grotesk',sans-serif; letter-spacing:-.025em; color:var(--text); }
+    .agent-control-copy p { margin:0; max-width:43ch; color:var(--muted); font-size:13px; line-height:1.65; }
+    .agent-control-meta { display:flex; flex-wrap:wrap; gap:7px; margin-top:12px; }
+    .agent-control-meta span { padding:4px 7px; border:1px solid var(--border); border-radius:5px; color:var(--muted); font:10px/1.2 'Fira Code',monospace; }
+    .agent-stage { position:relative; min-height:190px; display:grid; place-items:center; perspective:900px; }
+    .agent-orbit { position:absolute; width:178px; height:82px; border:1px solid var(--border); border-radius:50%; transform:rotateX(62deg) rotateZ(-14deg); transform-style:preserve-3d; animation:agent-orbit 12s linear infinite; }
+    .agent-orbit::after { content:""; position:absolute; top:-4px; left:50%; width:7px; height:7px; border-radius:50%; transform:translateX(-50%); }
+    .agent-orbit.orbit-two { width:230px; height:104px; transform:rotateX(62deg) rotateZ(52deg); animation-duration:16s; animation-direction:reverse; }
+    .agent-orbit.orbit-three { width:270px; height:124px; transform:rotateX(62deg) rotateZ(112deg); animation-duration:20s; }
+    .agent-core { position:relative; z-index:2; display:grid; place-items:center; width:74px; height:74px; border-radius:24px; transform:rotateX(4deg) rotateZ(-4deg); font:700 12px/1 'Space Grotesk',sans-serif; letter-spacing:.08em; }
+    .agent-core::before { content:""; position:absolute; inset:12px; border:1px solid rgba(255,255,255,.52); border-radius:15px; clip-path:polygon(50% 0,94% 18%,88% 73%,50% 100%,12% 73%,6% 18%); }
+    .agent-node { position:absolute; z-index:3; padding:6px 8px; border:1px solid var(--border); border-radius:6px; font:10px/1 'Fira Code',monospace; white-space:nowrap; }
+    .agent-node.node-evidence { top:10px; left:2%; } .agent-node.node-policy { right:0; top:42%; } .agent-node.node-advisory { bottom:8px; left:8%; }
+    @keyframes agent-orbit { from { transform:rotateX(62deg) rotateZ(0deg); } to { transform:rotateX(62deg) rotateZ(360deg); } }
+    @media (prefers-reduced-motion:reduce) { .agent-orbit { animation:none; } }
+    @media(max-width:760px) { .agent-control-plane { grid-template-columns:1fr; } .agent-stage { min-height:180px; } .theme-toggle span { display:none; } }
+
   </style>
 </head>
 <body>
@@ -401,6 +475,7 @@
       <div class="badges">
         <span class="badge blue">Base Mainnet (8453)</span>
         <span id="rpcBadge" class="badge">RPC: checking...</span>
+        <button id="themeToggle" class="theme-toggle" type="button" aria-label="Switch theme" aria-pressed="false"><i data-lucide="sun-moon" aria-hidden="true"></i><span>Light mode</span></button>
         <span class="badge">Advisory Only · No Signing</span>
         <a class="badge" href="/workspace">Security Workspace</a>
       </div>
@@ -478,6 +553,10 @@
     <section id="agentSection" class="card">
       <div class="section-heading"><span class="icon-wrap"><i data-lucide="brain-circuit" aria-hidden="true"></i></span><div><h2>Ask StockShield</h2><p class="muted">Get a plain-language explanation of a scan result, liquidity concern, or price gap</p></div></div>
       <h2 style="display:none;">Conversational AI Security Agent</h2>
+      <div class="agent-control-plane" aria-label="StockShield Agent control plane visualization">
+        <div class="agent-control-copy"><div class="ws-section-kicker">AGENT CONTROL PLANE · ADVISORY</div><h3>Evidence in. Policy explained. No execution.</h3><p>StockShield turns Base observations into a traceable explanation. The Agent can surface blocked conditions, but it cannot sign, settle, transfer, or trade.</p><div class="agent-control-meta"><span>READ ONLY</span><span>FAIL CLOSED</span><span>BASE 8453</span></div></div>
+        <div class="agent-stage" aria-hidden="true"><span class="agent-node node-evidence">evidence</span><span class="agent-node node-policy">policy</span><span class="agent-node node-advisory">advisory</span><span class="agent-orbit"></span><span class="agent-orbit orbit-two"></span><span class="agent-orbit orbit-three"></span><span class="agent-core">AGENT</span></div>
+      </div>
       <p class="muted" style="margin-top:0;">Ask what a finding means, why liquidity may make an exit difficult, or how a price gap should be interpreted. The agent is advisory only and never executes transactions.</p>
       <div id="chatLog" class="chat-log"></div>
       <form id="chatForm" class="search-row">
@@ -491,7 +570,27 @@
 
   <script src="https://unpkg.com/lucide@latest"></script>
   <script>
+    const themeToggle = document.getElementById("themeToggle");
+    const themeIcon = () => document.querySelector("#themeToggle svg");
+    function applyTheme(theme) {
+      const next = theme === "dark" ? "dark" : "light";
+      if (document.body) document.body.dataset.theme = next;
+      try { localStorage.setItem("payguard-theme", next); localStorage.setItem("payguard-dashboard-theme", next); } catch {}
+      if (themeToggle && typeof themeToggle.setAttribute === "function") {
+        themeToggle.setAttribute("aria-pressed", String(next === "dark"));
+        themeToggle.setAttribute("aria-label", next === "dark" ? "Switch to light mode" : "Switch to dark mode");
+        const label = typeof themeToggle.querySelector === "function" ? themeToggle.querySelector("span") : null; if (label) label.textContent = next === "dark" ? "Light mode" : "Dark mode";
+        const icon = themeIcon(); if (icon && typeof icon.setAttribute === "function") icon.setAttribute("data-lucide", next === "dark" ? "sun" : "moon");
+        if (window.lucide) window.lucide.createIcons();
+      }
+    }
+    function readTheme() {
+      try { const saved = localStorage.getItem("payguard-theme") || localStorage.getItem("payguard-dashboard-theme"); if (saved === "dark" || saved === "light") return saved; } catch {}
+      return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    }
+    applyTheme(readTheme());
     if (window.lucide) window.lucide.createIcons();
+    if (themeToggle && typeof themeToggle.addEventListener === "function") themeToggle.addEventListener("click", () => applyTheme(document.body?.dataset?.theme === "dark" ? "light" : "dark"));
     const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
     const stockGrid = document.getElementById("stockGrid");
     const stockDiscoveryStatus = document.getElementById("stockDiscoveryStatus");
