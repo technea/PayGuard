@@ -22,6 +22,7 @@ import { runSecurityAssessment } from "./src/agent/orchestrator.mjs";
 import { BAZAAR_DISCOVERY_METADATA, build402Challenge, verifyPaymentProof } from "./paybox.mjs";
 import { proxyStockShieldRequest } from "./src/stockshield-proxy.mjs";
 import { analyzeStockUrl } from "./src/stock-url-analysis.mjs";
+import { listBaseTokenizedStocks } from "./src/tokenized-stock-directory.mjs";
 
 function loadStockShieldHtml() {
   const candidates = [
@@ -1040,6 +1041,16 @@ async function requestHandler(req, res) {
       if (!checkRateLimit(clientIp)) {
         statusCode = 429;
         return sendJson(res, statusCode, { error: "Rate limit exceeded. Try again later." });
+      }
+      if (req.method === "GET" && parsed.pathname === "/api/stockshield/tokenized-stocks") {
+        try {
+          const directory = await listBaseTokenizedStocks();
+          statusCode = 200;
+          return sendJson(res, statusCode, directory, { "cache-control": "public, max-age=60, stale-while-revalidate=300" });
+        } catch (error) {
+          statusCode = 503;
+          return sendJson(res, statusCode, { status: "UNVERIFIED", error: error.message || "Official Coinbase tokenized-stock directory unavailable." });
+        }
       }
       if (req.method === "GET" && parsed.pathname === "/api/stockshield/discovery") {
         const upstream = await proxyStockShieldRequest({ operation: "discovery", clientIp });
