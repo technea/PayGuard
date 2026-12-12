@@ -290,11 +290,15 @@
     status.textContent = title;
     note.textContent = detail;
   };
+  const contextReason = (value) => {
+    const reason = typeof value?.reason === "string" ? value.reason.replace(/\s+/g, " ").trim().slice(0, 100) : "";
+    return reason ? ` Reason: ${reason}` : "";
+  };
   const loadMarketContext = async () => {
     const [rpc, basis, tape] = await Promise.all([
       requestJson("/api/stockshield/rpc-health").catch(() => null),
-      requestJson("/api/stockshield/afterbook/basis-stats").catch(() => null),
-      requestJson("/api/stockshield/afterbook/tape").catch(() => null)
+      requestJson("/api/stockshield/afterbook/basis-stats").catch((error) => ({ status: "ERROR", reason: error?.message })),
+      requestJson("/api/stockshield/afterbook/tape").catch((error) => ({ status: "ERROR", reason: error?.message }))
     ]);
     if (rpc?.status === "VERIFIED" && rpc?.chain_id === 8453) {
       setContextCard("rpc", "ok", "Connected", rpc.latest_block ? `Base block ${rpc.latest_block.toLocaleString()}` : "Base mainnet · 8453");
@@ -304,12 +308,12 @@
     if (basis?.status === "REFERENCE_AVAILABLE") {
       setContextCard("basis", "ok", "Available", `${basis.freshness || "Provider reference"} · advisory only`);
     } else {
-      setContextCard("basis", "warn", "Unverified", "Market reference context is unavailable");
+      setContextCard("basis", "warn", "Unverified", "Market reference context is unavailable." + contextReason(basis));
     }
     if (tape?.status === "REFERENCE_AVAILABLE") {
       setContextCard("tape", "ok", "Available", `${tape.freshness || "Provider reference"} · market-wide`);
     } else {
-      setContextCard("tape", "warn", "Unverified", "Tape context is unavailable");
+      setContextCard("tape", "warn", "Unverified", "Tape context is unavailable." + contextReason(tape));
     }
   };
 
