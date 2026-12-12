@@ -34,7 +34,7 @@ test("Stock Market renders a searchable tape and keeps missing observations visi
   assert.match(theme, /\.market-table tbody td/);
   assert.match(theme, /\.market-mobile-card/);
   assert.match(shell, /pg-agent-tab pg-sidebar-sub-link/);
-  assert.match(shell, /<span>Agent<\\/span>/);
+  assert.match(shell, /<span>Agent<\/span>/);
   assert.match(shell, /pg-agent-view/);
   assert.match(shell, /\/assets\/stockshield-agent\.html\?embed=1/);
   assert.match(shell, /id === "stockshield" \|\| id === "agent"/);
