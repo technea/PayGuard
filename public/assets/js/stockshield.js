@@ -555,8 +555,9 @@
         stock && ADDRESS_RE.test(stock.contract_address || "") &&
         typeof stock.symbol === "string" && typeof stock.name === "string"
       );
-      const fallbackMode = data.market_data_status === "UNVERIFIED" || data.source?.includes("registry fallback");
-      $("market-live-indicator").innerHTML = "<span></span> " + (discoveredStocks.length ? (fallbackMode ? "Registry connected · market data unavailable" : "Market data connected") : "No stock references");
+      const fallbackMode = Array.isArray(data.evidence) && data.evidence.includes("STOCKSHIELD_BACKEND_UNAVAILABLE");
+      const fallbackLabel = data.market_data_status === "UNVERIFIED" ? "Registry connected · market data unavailable" : "Market data fallback · backend unavailable";
+      $("market-live-indicator").innerHTML = "<span></span> " + (discoveredStocks.length ? (fallbackMode ? fallbackLabel : "Market data connected") : "No stock references");
       $("market-live-indicator").classList.toggle("market-live-error", discoveredStocks.length === 0);
       renderDiscovery();
       if (data.checked_at) $("discovery-status").textContent += ` · checked ${data.checked_at}`;
