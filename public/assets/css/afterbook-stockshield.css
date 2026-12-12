@@ -6,7 +6,7 @@
   --ss-green:#0f766e;--ss-amber:#b45309;--ss-red:#be123c;
 }
 :root[data-theme="dark"] {
-  color-scheme:dark;
+  color-scheme:dark;\n  --ss-sidebar:#0b1220;--ss-sidebar-2:#162338;--ss-sidebar-ink:#f8fafc;--ss-sidebar-muted:#a7b4c8;
   --ss-canvas:#090807;--ss-surface:#12100e;--ss-raised:#191614;--ss-line:#28231f;--ss-line-soft:#1f1b18;
   --ss-text:#faf8f5;--ss-secondary:#e2dcd5;--ss-muted:#b8afa6;--ss-blue:#d4a373;--ss-blue-deep:#231d18;
   --ss-green:#5eead4;--ss-amber:#fbbf24;--ss-red:#fb7185;
@@ -87,18 +87,18 @@ h1,h2,h3{text-wrap:balance}
 :root[data-theme="dark"] .ss-catalog-note{background:#1e1815!important;border-color:#362b25!important;border-left:3px solid #78350f!important;color:#f5efea!important}
 .pg-sidebar{grid-column:1;grid-row:1/3;position:sticky;top:16px;align-self:start;height:calc(100vh - 32px);min-height:560px;overflow:auto;margin-top:16px;padding:18px 12px;border-radius:14px;color:#e9f0f9;background:#111315;display:flex;flex-direction:column;box-shadow:0 8px 26px rgba(0,0,0,.18)}
 :root[data-theme="dark"] .pg-sidebar{background:#0d0b0a;border:1px solid var(--ss-line)}
-.pg-sidebar-brand{display:flex;align-items:center;gap:10px;padding:3px 8px 17px;border-bottom:1px solid rgba(225,237,255,.12)}
+.pg-sidebar-brand{display:flex;align-items:center;gap:10px;padding:3px 8px 17px;border-bottom:1px solid var(--ss-line)}\n.pg-sidebar-brand-logo{display:block;width:32px;height:32px;flex:0 0 32px;object-fit:contain}
 .pg-sidebar-brand-mark{width:29px;height:29px;display:grid;place-items:center;border-radius:8px;color:#fff;background:#527bbd;font-weight:800;font-size:13px}
-.pg-sidebar-brand strong{display:block;font-size:12px;letter-spacing:.08em}
-.pg-sidebar-brand small{display:block;margin-top:2px;color:#9fb0c7;font-size:10px}
-.pg-sidebar-label{margin:20px 8px 8px;color:#8295af;font:600 9px "Fira Code",monospace;letter-spacing:.13em;text-transform:uppercase}
+.pg-sidebar-brand strong{display:block;font-size:12px;letter-spacing:.08em;color:var(--ss-sidebar-ink)}
+.pg-sidebar-brand small{display:block;margin-top:2px;color:var(--ss-sidebar-muted);font-size:10px}
+.pg-sidebar-label{margin:20px 8px 8px;color:var(--ss-sidebar-muted);font:600 9px "Fira Code",monospace;letter-spacing:.13em;text-transform:uppercase}
 .pg-route-nav{display:grid;gap:4px}
-.pg-sidebar-link{display:flex;align-items:center;gap:10px;min-height:40px;padding:9px 11px;border:1px solid transparent;border-radius:8px;color:#aebbd0;text-decoration:none;font-size:12px;font-weight:500}
-.pg-sidebar-link:hover,.pg-sidebar-link.active{color:#fff;background:#172c49;border-color:rgba(151,184,232,.2)}
+.pg-sidebar-link{display:flex;align-items:center;gap:10px;min-height:40px;padding:9px 11px;border:1px solid transparent;border-radius:8px;color:var(--ss-sidebar-muted);text-decoration:none;font-size:12px;font-weight:500}
+.pg-sidebar-link:hover,.pg-sidebar-link.active{color:var(--ss-sidebar-ink);background:var(--ss-sidebar-2);border-color:var(--ss-line)}
 .pg-sidebar-link.active{box-shadow:inset 3px 0 #8db3ef}
 .pg-nav-symbol{width:17px;text-align:center;color:#a9c7f0;font-size:14px}
-.pg-sidebar-foot{margin-top:auto;padding:12px 10px;border:1px solid rgba(225,237,255,.12);border-radius:9px;color:#aebbd0;font-size:10px;line-height:1.6}
-.pg-sidebar-foot strong{display:block;color:#e8eff8;font-size:11px;margin-bottom:3px}
+.pg-sidebar-foot{margin-top:auto;padding:12px 10px;border:1px solid var(--ss-line);border-radius:9px;color:var(--ss-sidebar-muted);font-size:10px;line-height:1.6}
+.pg-sidebar-foot strong{display:block;color:var(--ss-sidebar-ink);font-size:11px;margin-bottom:3px}
 .pg-theme-toggle{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:36px;padding:0 11px;color:var(--ss-text);background:var(--ss-surface);border:1px solid var(--ss-line);border-radius:8px;cursor:pointer;font:600 11px "Space Grotesk",sans-serif}
 .pg-theme-toggle svg{width:15px;height:15px}
 .ss-topnav{gap:12px}
@@ -234,7 +234,7 @@ h1,h2,h3{text-wrap:balance}
 
 /* Afterbook Markets visual language: Poppins, restrained surfaces, rounded tape rows. */
 :root{
-  color-scheme:light;
+  color-scheme:light;\n  --ss-sidebar:#ffffff;--ss-sidebar-2:#f1f5f9;--ss-sidebar-ink:#172033;--ss-sidebar-muted:#64748b;
   --ss-canvas:#fafaf9;--ss-surface:#ffffff;--ss-raised:#f1f1ee;--ss-line:#e4e4e1;--ss-line-soft:#eeeeeb;
   --ss-text:#111318;--ss-secondary:#3e4451;--ss-muted:#4b5261;--ss-blue:#1f4fe0;--ss-blue-deep:#eaf0ff;
   --ss-green:#15803d;--ss-amber:#b45309;--ss-red:#dc2626;--ss-display:"Poppins",sans-serif;--ss-mono:ui-monospace,"SFMono-Regular",Consolas,monospace;
@@ -331,3 +331,10 @@ h1,h2,h3,.ss-overview-value,.market-summary-card .ss-overview-value{font-family:
 .market-table th:nth-child(6),.market-table td:nth-child(6){width:18%}
 .market-table th:nth-child(7),.market-table td:nth-child(7){width:20%}
 .market-reference-cell,.market-price-cell{font-weight:600!important;font-variant-numeric:tabular-nums}
+
+/* Official token issuer marks with readable initials when no logo is available. */
+.market-token-icon{position:relative;overflow:hidden}
+.market-token-logo{position:absolute;inset:0;width:100%;height:100%;padding:5px;object-fit:contain;border-radius:50%;background:var(--ss-surface)}
+.market-token-fallback{display:grid;place-items:center;width:100%;height:100%;font-size:10px;font-weight:700}
+.ss-brand-mark{display:grid;place-items:center}
+.ss-brand-mark img{display:block;width:28px;height:28px;object-fit:contain}
