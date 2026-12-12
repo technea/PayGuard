@@ -8,7 +8,7 @@ test("preserves all 60 supplied records as verified dataset entries",()=>{
   assert.equal(stockUrlCompanies.filter(company=>company.verification_status==="VERIFIED").length,60);
   assert.equal(stockUrlCompanies.filter(company=>company.verification_status==="UNVERIFIED_CANDIDATE").length,0);
   assert.ok(stockUrlCompanies.every(company=>company.verified_at && company.verification_source));
-  assert.ok(stockUrlCompanies.filter(company=>company.registered_domain!=="apple.com").every(company=>company.verification_basis==="USER_SUPPLIED_DATASET" && company.investor_relations_url===null));
+  assert.ok(stockUrlCompanies.filter(company=>company.registered_domain!=="apple.com").every(company=>company.verification_basis==="OFFICIAL_COMPANY_DOMAIN" && company.investor_relations_url===null));
   assert.deepEqual(stockUrlCompanies.find(company=>company.registered_domain==="apple.com"),{
     company_name:"Apple",ticker:"AAPL",registered_domain:"apple.com",verification_status:"VERIFIED",
     verified_at:"2026-12-12T00:00:00.000Z",verification_basis:"AUTHORITATIVE_OFFICIAL_EVIDENCE",
