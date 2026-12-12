@@ -285,12 +285,12 @@
     if (basis?.status === "REFERENCE_AVAILABLE") {
       setContextCard("basis", "ok", "Available", `${basis.freshness || "Provider reference"} · advisory only`);
     } else {
-      setContextCard("basis", "warn", "Unverified", "Afterbook basis context is unavailable");
+      setContextCard("basis", "warn", "Unverified", "Market reference context is unavailable");
     }
     if (tape?.status === "REFERENCE_AVAILABLE") {
       setContextCard("tape", "ok", "Available", `${tape.freshness || "Provider reference"} · market-wide`);
     } else {
-      setContextCard("tape", "warn", "Unverified", "Afterbook tape context is unavailable");
+      setContextCard("tape", "warn", "Unverified", "Tape context is unavailable");
     }
   };
 
