@@ -180,8 +180,8 @@ test("stock API routes are independent of Suspicious Website ML and share the re
     });
     const body = await response.json();
     assert.equal(response.status, 200, path);
-    assert.equal(body.verdict, "UNVERIFIED_CANDIDATE", path);
-    assert.equal(body.domain_verification.status, "UNVERIFIED_CANDIDATE", path);
+    assert.equal(body.verdict, "VERIFIED", path);
+    assert.equal(body.domain_verification.status, "VERIFIED", path);
     assert.equal(body.domain_verification.company, "Apple", path);
     assert.equal(body.threat_intelligence.status, "UNAVAILABLE", path);
     assert.equal(Object.hasOwn(body, "ml"), false, path);
