@@ -58,11 +58,13 @@ export function matchStockCompanyDomain(host, registry=COMPANY_DOMAINS) {
   const normalized=hostToAscii(host);
   if(!normalized) return null;
   return registry.find(company=>normalized===company.registered_domain ||
+    normalized==="www."+company.registered_domain ||
     (company.approved_subdomains||[]).some(subdomain=>normalized===hostToAscii(subdomain))) || null;
 }
 
 function findUnapprovedSubdomain(host, registry=COMPANY_DOMAINS) {
   return registry.find(company=>host.endsWith("."+company.registered_domain) &&
+    host!=="www."+company.registered_domain &&
     !(company.approved_subdomains||[]).some(subdomain=>host===hostToAscii(subdomain))) || null;
 }
 

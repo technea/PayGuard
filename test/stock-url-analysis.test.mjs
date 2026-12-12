@@ -21,22 +21,29 @@ test("preserves all 60 supplied candidate records without unsupported verificati
 
 test("matches canonical domains and only explicitly approved subdomains",()=>{
   assert.equal(matchStockCompanyDomain("APPLE.COM")?.ticker,"AAPL");
-  assert.equal(matchStockCompanyDomain("www.apple.com"),null);
+  assert.equal(matchStockCompanyDomain("www.apple.com")?.ticker,"AAPL");
   const fixture=[{company_name:"Example Issuer",ticker:"EXM",registered_domain:"example.test",approved_subdomains:["investor.example.test"]}];
   assert.equal(matchStockCompanyDomain("investor.example.test",fixture),fixture[0]);
+  assert.equal(matchStockCompanyDomain("www.example.test",fixture),fixture[0]);
   assert.equal(matchStockCompanyDomain("news.example.test",fixture),null);
   assert.equal(matchStockCompanyDomain("other-example.test",fixture),null);
 });
 
-test("does not treat an unapproved subdomain as an issuer-domain match",()=>{
+test("accepts www while keeping other unapproved subdomains out of issuer matching",()=>{
   const result=analyzeStockUrl("https://www.apple.com");
-  assert.equal(result.verdict,"NO_VERIFIED_MATCH");
-  assert.equal(result.domain_verification.status,"NO_VERIFIED_MATCH");
+  assert.equal(result.verdict,"UNVERIFIED_CANDIDATE");
+  assert.equal(result.domain_verification.status,"UNVERIFIED_CANDIDATE");
   assert.equal(result.domain_verification.company,"Apple");
   assert.equal(result.domain_verification.matched_official_domain,null);
-  assert.equal(result.domain_verification.subdomain_authorized,false);
-  assert.ok(result.domain_verification.structural_flags.includes("UNAPPROVED_SUBDOMAIN"));
-  assert.ok(result.evidence.includes("SUBDOMAIN_NOT_EXPLICITLY_APPROVED"));
+  assert.equal(result.domain_verification.subdomain_authorized,true);
+  assert.deepEqual(result.domain_verification.structural_flags,[]);
+  assert.ok(result.evidence.includes("CANONICAL_CANDIDATE_DOMAIN_MATCH"));
+
+  const unapproved=analyzeStockUrl("https://news.apple.com");
+  assert.equal(unapproved.verdict,"NO_VERIFIED_MATCH");
+  assert.equal(unapproved.domain_verification.subdomain_authorized,false);
+  assert.ok(unapproved.domain_verification.structural_flags.includes("UNAPPROVED_SUBDOMAIN"));
+  assert.ok(unapproved.evidence.includes("SUBDOMAIN_NOT_EXPLICITLY_APPROVED"));
 });
 
 test("unknown domains are not called malicious solely for lacking a registry match",()=>{
