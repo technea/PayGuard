@@ -453,3 +453,10 @@ body,.brand-subtitle,.tele-stat-pill,.shift-shortcut-pill,.module-header,.header
 :root[data-theme="light"] .telemetry-console { background:#f1f4f8 !important;border-color:var(--pg-border) !important;color:var(--pg-ink) !important; }
 :root[data-theme="light"] .telemetry-console .log-line,:root[data-theme="light"] .telemetry-console-head { color:var(--pg-body) !important; }
 @media(max-width:760px){.theme-toggle,.pg-theme-toggle{min-height:38px;padding:0 9px !important;font-size:11px !important;}.telemetry-bar{gap:7px !important;}}
+
+
+/* StockShield Agent is a nested destination within the StockShield workspace. */
+.pg-stockshield-group{display:grid;gap:3px;width:100%}
+.pg-stockshield-group .pg-sidebar-sub-link{margin-left:16px;width:calc(100% - 16px);padding-top:9px;padding-bottom:9px;font-size:12px;opacity:.9;border-left:2px solid var(--pg-border,#334155)}
+.pg-stockshield-group .pg-sidebar-sub-link svg{width:15px;height:15px}
+.pg-stockshield-group .pg-sidebar-sub-link.active{border-left-color:#42d8e8}
