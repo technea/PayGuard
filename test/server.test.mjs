@@ -159,6 +159,46 @@ test("GET /dashboard serves interactive HTML web application", async () => {
   assert.ok(!html.includes("Wallet Holdings"));
 });
 
+test("GET /stock-url-analysis serves issuer-specific results without general ML fields", async () => {
+  const response = await fetch(baseUrl + "/stock-url-analysis?embedded=1");
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /Matched official domain/);
+  assert.match(html, /Verification source/);
+  assert.match(html, /Investor Relations/);
+  assert.match(html, /Lookalike warnings/);
+  assert.match(html, /Threat intelligence \(supplementary\)/);
+  assert.doesNotMatch(html, /ML prediction|ml\.prediction|Experimental ML/i);
+  assert.match(html, /\/api\/stock-url-analysis/);
+});
+
+test("stock API routes are independent of Suspicious Website ML and share the response schema", async () => {
+  for (const path of ["/api/stock-url-analysis", "/stock-url-analysis"]) {
+    const response = await fetch(baseUrl + path, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ url: "https://apple.com", ml: { status: "AVAILABLE", label: "PHISHING", probability: 0.999 } })
+    });
+    const body = await response.json();
+    assert.equal(response.status, 200, path);
+    assert.equal(body.verdict, "UNVERIFIED_CANDIDATE", path);
+    assert.equal(body.domain_verification.status, "UNVERIFIED_CANDIDATE", path);
+    assert.equal(body.domain_verification.company, "Apple", path);
+    assert.equal(body.threat_intelligence.status, "UNAVAILABLE", path);
+    assert.equal(Object.hasOwn(body, "ml"), false, path);
+  }
+});
+
+test("stock API reports invalid URLs as ANALYSIS_ERROR rather than a fabricated verdict", async () => {
+  const response = await fetch(baseUrl + "/api/stock-url-analysis", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ url: "http://localhost" })
+  });
+  const body = await response.json();
+  assert.equal(response.status, 422);
+  assert.equal(body.status, "ANALYSIS_ERROR");
+  assert.equal(body.verdict, undefined);
+});
+
 test("GET /stockshield serves the Stock Market tape", async () => {
   const response = await fetch(baseUrl + "/stockshield");
   assert.equal(response.status, 200);

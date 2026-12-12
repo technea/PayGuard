@@ -1,26 +1,108 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {analyzeStockUrl,stockUrlCompanyCount} from "../src/stock-url-analysis.mjs";
+import {analyzeStockUrl,matchStockCompanyDomain,stockUrlCompanies,stockUrlCompanyCount} from "../src/stock-url-analysis.mjs";
 
-test("ships 60 candidate issuer domains and trusts none by default",()=>{
+test("preserves all 60 supplied candidate records without unsupported verification",()=>{
   assert.equal(stockUrlCompanyCount,60);
+  assert.equal(stockUrlCompanies.length,60);
+  assert.ok(stockUrlCompanies.every(company=>company.verification_status==="UNVERIFIED_CANDIDATE"));
+  assert.ok(stockUrlCompanies.every(company=>company.verified_at===null && company.verification_source===null && company.investor_relations_url===null));
+  assert.ok(stockUrlCompanies.every(company=>company.approved_subdomains.length===0));
+  assert.ok(stockUrlCompanies.every(Object.isFrozen));
   const result=analyzeStockUrl("https://apple.com");
-  assert.equal(result.verdict,"UNVERIFIED");
-  assert.equal(result.domain_verification.verification_status,"UNVERIFIED_CANDIDATE");
+  assert.equal(result.verdict,"UNVERIFIED_CANDIDATE");
+  assert.equal(result.domain_verification.status,"UNVERIFIED_CANDIDATE");
+  assert.equal(result.domain_verification.company,"Apple");
+  assert.equal(result.domain_verification.ticker,"AAPL");
+  assert.equal(result.domain_verification.canonical_domain,"apple.com");
+  assert.equal(result.domain_verification.matched_official_domain,null);
+  assert.equal(result.domain_verification.verification_source,null);
 });
-test("detects lookalike domains without claiming confirmed phishing",()=>{
-  for(const url of ["https://apple.net","https://amaz0n.com","https://paypa1.com","https://apple.com.evil.io","https://apple-login.com"])
-    assert.equal(analyzeStockUrl(url).verdict,"SUSPICIOUS_LOOKALIKE",url);
+
+test("matches canonical domains and only explicitly approved subdomains",()=>{
+  assert.equal(matchStockCompanyDomain("APPLE.COM")?.ticker,"AAPL");
+  assert.equal(matchStockCompanyDomain("www.apple.com"),null);
+  const fixture=[{company_name:"Example Issuer",ticker:"EXM",registered_domain:"example.test",approved_subdomains:["investor.example.test"]}];
+  assert.equal(matchStockCompanyDomain("investor.example.test",fixture),fixture[0]);
+  assert.equal(matchStockCompanyDomain("news.example.test",fixture),null);
+  assert.equal(matchStockCompanyDomain("other-example.test",fixture),null);
 });
-test("ML phishing prediction never changes the verdict",()=>{
-  const result=analyzeStockUrl("https://unknown-site.io",{ml:{status:"AVAILABLE",label:"PHISHING",probability:.999}});
-  assert.equal(result.verdict,"UNVERIFIED");
+
+test("does not treat an unapproved subdomain as an issuer-domain match",()=>{
+  const result=analyzeStockUrl("https://www.apple.com");
+  assert.equal(result.verdict,"NO_VERIFIED_MATCH");
+  assert.equal(result.domain_verification.status,"NO_VERIFIED_MATCH");
+  assert.equal(result.domain_verification.company,"Apple");
+  assert.equal(result.domain_verification.matched_official_domain,null);
+  assert.equal(result.domain_verification.subdomain_authorized,false);
+  assert.ok(result.domain_verification.structural_flags.includes("UNAPPROVED_SUBDOMAIN"));
+  assert.ok(result.evidence.includes("SUBDOMAIN_NOT_EXPLICITLY_APPROVED"));
 });
-test("only high confidence URL Sentinel match confirms phishing",()=>{
-  assert.equal(analyzeStockUrl("https://unknown-site.io",{threatIntel:{status:"MATCH",matched:true,riskLevel:"HIGH"}}).verdict,"PHISHING_CONFIRMED");
-  assert.equal(analyzeStockUrl("https://unknown-site.io",{threatIntel:{status:"MATCH",matched:true,riskLevel:"LOW"}}).verdict,"UNVERIFIED");
+
+test("unknown domains are not called malicious solely for lacking a registry match",()=>{
+  const result=analyzeStockUrl("https://unlisted-company.example");
+  assert.equal(result.verdict,"NO_VERIFIED_MATCH");
+  assert.equal(result.domain_verification.status,"NO_VERIFIED_MATCH");
+  assert.equal(result.domain_verification.company,null);
+  assert.equal(result.domain_verification.matched_official_domain,null);
+  assert.match(result.reason,/does not establish maliciousness/i);
+  assert.equal(result.lookalike_warnings.length,0);
 });
-test("rejects credentials, localhost and invalid schemes",()=>{
-  for(const url of ["https://apple.com@evil.io","http://localhost","ftp://example.com","javascript:alert(1)",""])
-    assert.throws(()=>analyzeStockUrl(url));
+
+test("detects likely lookalikes without asserting that they are malicious",()=>{
+  for(const url of ["https://apple.net","https://amaz0n.com","https://paypa1.com","https://apple.com.evil.io","https://apple-login.com"]){
+    const result=analyzeStockUrl(url);
+    assert.equal(result.verdict,"SUSPICIOUS_LOOKALIKE",url);
+    assert.equal(result.domain_verification.status,"SUSPICIOUS_LOOKALIKE",url);
+    assert.ok(result.lookalike_warnings.length>0,url);
+    assert.doesNotMatch(result.reason,/confirmed phishing|is malicious/i,url);
+  }
+});
+
+test("reports HTTP and punycode structural warnings separately from issuer matching",()=>{
+  const insecure=analyzeStockUrl("http://apple.com");
+  assert.equal(insecure.verdict,"UNVERIFIED_CANDIDATE");
+  assert.ok(insecure.domain_verification.structural_flags.includes("NOT_HTTPS"));
+  const internationalized=analyzeStockUrl("https://xn--e1afmkfd.example");
+  assert.ok(internationalized.domain_verification.structural_flags.includes("PUNYCODE_HOSTNAME"));
+  assert.equal(internationalized.verdict,"NO_VERIFIED_MATCH");
+});
+
+test("threat intelligence is separate supplementary evidence and does not change domain verification",()=>{
+  const low=analyzeStockUrl("https://microsoft.com",{threatIntel:{provider:"Test feed",status:"MATCH",matched:true,riskLevel:"LOW",sourceFlags:["feed-a"],matchScope:"domain"}});
+  assert.equal(low.verdict,"UNVERIFIED_CANDIDATE");
+  assert.equal(low.domain_verification.status,"UNVERIFIED_CANDIDATE");
+  assert.equal(low.threat_intelligence.status,"MATCH");
+  assert.equal(low.threat_intelligence.matched,true);
+  assert.equal(low.threat_intelligence.high_confidence_match,false);
+  assert.deepEqual(low.threat_intelligence.sources,["feed-a"]);
+  const high=analyzeStockUrl("https://microsoft.com",{threatIntel:{status:"MATCH",matched:true,riskLevel:"HIGH",sourceFlags:["feed-b"]}});
+  assert.equal(high.verdict,"THREAT_MATCH");
+  assert.equal(high.domain_verification.status,"UNVERIFIED_CANDIDATE");
+  assert.equal(high.domain_verification.company,"Microsoft");
+  assert.equal(high.threat_intelligence.high_confidence_match,true);
+  assert.ok(high.evidence.includes("SUPPLEMENTARY_THREAT_INTELLIGENCE_HIGH_CONFIDENCE_MATCH"));
+  assert.match(high.reason,/issuer-domain verification is shown independently/i);
+});
+
+test("general ML output cannot override stock analysis or enter its result schema",()=>{
+  const result=analyzeStockUrl("https://microsoft.com",{ml:{status:"AVAILABLE",label:"PHISHING",probability:.999}});
+  assert.equal(result.verdict,"UNVERIFIED_CANDIDATE");
+  assert.equal(result.domain_verification.status,"UNVERIFIED_CANDIDATE");
+  assert.equal(Object.hasOwn(result,"ml"),false);
+  assert.equal(JSON.stringify(result).includes("PHISHING"),false);
+});
+
+test("issuer-domain matching does not authenticate a token, offer, wallet or contract",()=>{
+  const result=analyzeStockUrl("https://apple.com");
+  assert.match(result.notice,/does not authenticate a tokenized stock, investment offer, wallet, smart contract, or transaction/i);
+  assert.equal(result.advisory_only,true);
+});
+
+test("normalizes valid URL input and rejects unsupported schemes, credentials and local hosts",()=>{
+  const normalized=analyzeStockUrl("APPLE.COM");
+  assert.equal(normalized.normalized_url,"https://apple.com/");
+  for(const url of ["https://apple.com@evil.io","http://localhost","ftp://example.com","javascript:alert(1)","","http://127.0.0.1","https://user:pass@apple.com"]){
+    assert.throws(()=>analyzeStockUrl(url),TypeError,url);
+  }
 });
