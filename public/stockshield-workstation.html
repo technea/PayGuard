@@ -591,6 +591,18 @@
     applyTheme(readTheme());
     if (window.lucide) window.lucide.createIcons();
     if (themeToggle && typeof themeToggle.addEventListener === "function") themeToggle.addEventListener("click", () => applyTheme(document.body?.dataset?.theme === "dark" ? "light" : "dark"));
+    const embeddedInDashboard = typeof location !== "undefined" && typeof URLSearchParams === "function" && new URLSearchParams(location.search || "").get("embed") === "1";
+    if (embeddedInDashboard) {
+      const notifyDashboard = () => {
+        if (window.parent && window.parent !== window) window.parent.postMessage({ type: "payguard-stockshield-height", height: document.documentElement.scrollHeight }, location.origin);
+      };
+      window.addEventListener("message", (event) => {
+        if (event.origin === location.origin && event.data?.type === "payguard-theme") applyTheme(event.data.theme === "dark" ? "dark" : "light");
+      });
+      if (document.readyState === "complete") notifyDashboard();
+      window.addEventListener("load", notifyDashboard, { once: true });
+      if ("ResizeObserver" in window && document.body) new ResizeObserver(notifyDashboard).observe(document.body);
+    }
     const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
     const stockGrid = document.getElementById("stockGrid");
     const stockDiscoveryStatus = document.getElementById("stockDiscoveryStatus");

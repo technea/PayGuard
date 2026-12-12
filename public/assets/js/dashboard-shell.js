@@ -22,8 +22,9 @@
       button.setAttribute("aria-label", theme === "dark" ? "Switch to light mode" : "Switch to dark mode");
       button.setAttribute("aria-pressed", String(theme === "dark"));
     });
-    const frame = document.querySelector(".pg-stockshield-frame");
-    if (frame?.contentWindow) frame.contentWindow.postMessage({ type: "payguard-theme", theme }, location.origin);
+    document.querySelectorAll(".pg-stockshield-frame").forEach((frame) => {
+      if (frame.contentWindow) frame.contentWindow.postMessage({ type: "payguard-theme", theme }, location.origin);
+    });
   };
   const addThemeButton = (host) => {
     if (!host || host.querySelector(".pg-theme-toggle")) return;
@@ -58,7 +59,7 @@
     aside.appendChild(nav);
     const links = document.createElement("div");
     links.className = "pg-sidebar-route-links";
-    links.innerHTML = '<button class="pg-sidebar-link pg-stockshield-tab" type="button" aria-controls="pg-stockshield-view" aria-pressed="false">' + navSvg.stockshield + '<span>Stock Market</span></button><a class="pg-sidebar-link pg-calculators-link" href="/calculators">' + navSvg.calculator + '<span>Calculators</span></a>';
+    links.innerHTML = '<button class="pg-sidebar-link pg-stockshield-tab" type="button" aria-controls="pg-stockshield-view" aria-pressed="false">' + navSvg.stockshield + '<span>Stock Market</span></button><button class="pg-sidebar-link pg-agent-tab" type="button" aria-controls="pg-agent-view" aria-pressed="false">' + navSvg.overview + '<span>AI Agent</span></button><a class="pg-sidebar-link pg-calculators-link" href="/calculators">' + navSvg.calculator + '<span>Calculators</span></a>';
     aside.appendChild(links);
     const foot = document.createElement("div");
     foot.className = "pg-sidebar-foot";
@@ -73,19 +74,30 @@
     frame.src = "/stockshield?embed=1"; frame.loading = "lazy";
     frame.setAttribute("allow", "clipboard-write");
     stockView.appendChild(frame); main.appendChild(stockView);
+    const agentView = document.createElement("section");
+    agentView.className = "pg-stockshield-view"; agentView.id = "pg-agent-view"; agentView.hidden = true;
+    agentView.setAttribute("aria-label", "StockShield AI Agent workspace");
+    const agentFrame = document.createElement("iframe");
+    agentFrame.className = "pg-stockshield-frame pg-agent-frame"; agentFrame.title = "StockShield AI Agent security workspace";
+    agentFrame.src = "/stockshield/workstation?embed=1"; agentFrame.loading = "lazy";
+    agentFrame.setAttribute("allow", "clipboard-write");
+    agentView.appendChild(agentFrame); main.appendChild(agentView);
     header.after(aside, main);
     const stockTab = links.querySelector(".pg-stockshield-tab");
-    stockTab?.addEventListener("click", () => { if (location.hash !== "#stockshield") location.hash = "stockshield"; showStockShieldView(true); });
+    const agentTab = links.querySelector(".pg-agent-tab");
+    stockTab?.addEventListener("click", () => { if (location.hash !== "#stockshield") location.hash = "stockshield"; showWorkspaceView("stockshield"); });
+    agentTab?.addEventListener("click", () => { if (location.hash !== "#agent") location.hash = "agent"; showWorkspaceView("agent"); });
     nav.querySelectorAll(".module-nav-btn").forEach((button) => {
       button.addEventListener("click", () => {
-        if (location.hash === "#stockshield") history.replaceState(null, "", location.pathname + location.search + "#" + button.id);
-        showStockShieldView(false);
+        if (location.hash === "#stockshield" || location.hash === "#agent") history.replaceState(null, "", location.pathname + location.search + "#" + button.id);
+        showWorkspaceView(null);
       });
     });
     window.addEventListener("message", (event) => {
-      if (event.origin !== location.origin || event.source !== frame.contentWindow) return;
+      if (event.origin !== location.origin || (event.source !== frame.contentWindow && event.source !== agentFrame.contentWindow)) return;
       if (event.data?.type === "payguard-stockshield-height" && Number.isFinite(event.data.height)) {
-        frame.style.height = Math.max(900, Math.min(6000, event.data.height)) + "px";
+        const sourceFrame = event.source === agentFrame.contentWindow ? agentFrame : frame;
+        sourceFrame.style.height = Math.max(900, Math.min(6000, event.data.height)) + "px";
       }
     });
     addThemeButton(header.querySelector(".telemetry-bar"));
@@ -103,24 +115,29 @@
     shell.insertBefore(aside, header);
     addThemeButton(header.querySelector(".ss-topnav"));
   };
-  const showStockShieldView = (show) => {
+  const showWorkspaceView = (viewName) => {
     const main = document.querySelector(".pg-main-column");
     const intro = main?.querySelector(".workspace-intro");
     const matrix = main?.querySelector(".control-matrix");
-    const view = main?.querySelector(".pg-stockshield-view");
+    const stockView = main?.querySelector("#pg-stockshield-view");
+    const agentView = main?.querySelector("#pg-agent-view");
     const tab = document.querySelector(".pg-stockshield-tab");
-    if (!main || !intro || !matrix || !view) return;
-    intro.hidden = show; matrix.hidden = show; view.hidden = !show;
-    tab?.classList.toggle("active", show);
-    tab?.setAttribute("aria-pressed", String(show));
+    const agentTab = document.querySelector(".pg-agent-tab");
+    if (!main || !intro || !matrix || !stockView || !agentView) return;
+    const showStock = viewName === "stockshield";
+    const showAgent = viewName === "agent";
+    intro.hidden = showStock || showAgent; matrix.hidden = showStock || showAgent;
+    stockView.hidden = !showStock; agentView.hidden = !showAgent;
+    tab?.classList.toggle("active", showStock); tab?.setAttribute("aria-pressed", String(showStock));
+    agentTab?.classList.toggle("active", showAgent); agentTab?.setAttribute("aria-pressed", String(showAgent));
     document.querySelectorAll(".pg-sidebar .module-nav-btn").forEach((button) => {
-      button.classList.toggle("active", !show && button.id === "tab" + (location.hash.slice(4) || "Auto"));
+      button.classList.toggle("active", !showStock && !showAgent && button.id === "tab" + (location.hash.slice(4) || "Auto"));
     });
   };
   const activateModuleFromHash = () => {
     const id = location.hash.slice(1);
-    if (id === "stockshield") { showStockShieldView(true); return; }
-    showStockShieldView(false);
+    if (id === "stockshield" || id === "agent") { showWorkspaceView(id); return; }
+    showWorkspaceView(null);
     const map = { tabUrl:"url" };
     if (map[id] && typeof window.selectModule === "function") window.selectModule(map[id]);
   };

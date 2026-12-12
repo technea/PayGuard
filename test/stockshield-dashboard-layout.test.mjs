@@ -33,6 +33,11 @@ test("Stock Market renders a searchable tape and keeps missing observations visi
   assert.match(theme, /font-family:"Poppins"/);
   assert.match(theme, /\.market-table tbody td/);
   assert.match(theme, /\.market-mobile-card/);
+  assert.match(shell, /pg-agent-tab/);
+  assert.match(shell, /pg-agent-view/);
+  assert.match(shell, /\/stockshield\/workstation\?embed=1/);
+  assert.match(shell, /id === "stockshield" \|\| id === "agent"/);
+  assert.match(readFileSync(new URL("../public/stockshield-workstation.html", import.meta.url), "utf8"), /embeddedInDashboard/);
 });
 
 test("Market UI does not add trading or fabricate observations", () => {
