@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Read-only trade, liquidity-pool, and carry scenario analysis with transparent assumptions.">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>Calculators | PayGuard</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/payguard-mark.svg">
+  <link rel="stylesheet" href="/assets/css/calculators.css">
+  <script type="module" src="/assets/js/calculators-ui.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#calculator-main">Skip to calculators</a>
+  <div class="calc-app">
+    <aside class="calc-sidebar" aria-label="PayGuard navigation">
+      <a class="sidebar-brand" href="/dashboard" aria-label="PayGuard dashboard">
+        <span class="brand-mark" aria-hidden="true">P</span>
+        <span><strong>PAYGUARD</strong><small>ANALYTICS WORKSPACE</small></span>
+      </a>
+      <div class="sidebar-label">WORKSPACES</div>
+      <nav class="route-nav" aria-label="Workspaces">
+        <a class="route-link" href="/stockshield">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V6m0 12h16M7 15l4-5 3 2 5-7"/></svg><span>Stock Market</span>
+        </a>
+        <a class="route-link active" href="/calculators" aria-current="page">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2m4 0h2M8 15h2m4 0h2M8 18h2m4 0h2"/></svg><span>Calculators</span>
+        </a>
+      </nav>
+      <div class="sidebar-note"><strong>READ-ONLY ANALYSIS</strong><span>Inputs stay in this browser session. No trades, wallet connections, signatures, or transactions.</span></div>
+    </aside>
+
+    <main id="calculator-main" class="calc-main">
+      <header class="topbar">
+        <div class="topbar-title"><span class="eyebrow">PAYGUARD / SCENARIO ANALYSIS</span><h1>Calculators</h1></div>
+        <div class="topbar-actions"><span class="readonly-pill"><span></span>READ ONLY</span><button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">Dark theme</button></div>
+      </header>
+
+      <section class="page-intro" aria-labelledby="intro-title">
+        <div><p class="eyebrow">RISK · POSITION · CARRY</p><h2 id="intro-title">Model the inputs. Inspect the trade-offs.</h2><p>Use editable assumptions to compare position risk, pool fee scenarios, and funding carry. Outputs are estimates, not advice or guaranteed returns.</p></div>
+        <div class="scope-chip">No execution path</div>
+      </section>
+
+      <section class="data-notice" id="data-notice" aria-live="polite">
+        <span class="notice-mark" aria-hidden="true">i</span>
+        <div><strong id="data-origin-title">Manual scenario inputs</strong><p id="data-origin-detail">No live market values are loaded here. A zero fee or cost is treated as an explicit zero assumption; all assumptions remain editable.</p></div>
+      </section>
+
+      <nav class="calculator-tabs" role="tablist" aria-label="Choose calculator">
+        <button class="calculator-tab active" type="button" role="tab" id="tab-trade" aria-controls="panel-trade" aria-selected="true" data-tab="trade"><span class="tab-index">01</span>Trade</button>
+        <button class="calculator-tab" type="button" role="tab" id="tab-liquidity" aria-controls="panel-liquidity" aria-selected="false" data-tab="liquidity"><span class="tab-index">02</span>Liquidity Pool</button>
+        <button class="calculator-tab" type="button" role="tab" id="tab-carry" aria-controls="panel-carry" aria-selected="false" data-tab="carry"><span class="tab-index">03</span>Carry</button>
+      </nav>
+
+      <section class="calculator-panel" id="panel-trade" role="tabpanel" aria-labelledby="tab-trade" data-panel="trade">
+        <div class="panel-heading"><div><p class="eyebrow">POSITION & RISK</p><h2>Trade calculator</h2><p>Long-position cash-flow model. Fees and slippage are applied at entry and estimated exit.</p></div><span class="model-tag">LONG POSITION</span></div>
+        <div class="calculator-layout">
+          <form class="input-card" data-form="trade" novalidate>
+            <div class="card-heading"><h3>Position inputs</h3><span>All fields editable</span></div>
+            <div class="field-grid two-col">
+              <label class="field full"><span>Stock or token <small>optional</small></span><input id="trade-asset" name="asset" type="text" autocomplete="off" placeholder="e.g. ABC" maxlength="80"></label>
+              <div class="field full"><span class="label-line"><span>Entry lots</span><small>Quantity and price per lot</small></span><div id="trade-lots" class="lot-list"></div><button class="text-button" id="add-entry-lot" type="button">+ Add entry lot</button></div>
+              <label class="field"><span>Current / exit price <small>USD</small></span><input id="trade-current-price" name="currentPrice" type="number" min="0" step="any" inputmode="decimal" placeholder="Required"></label>
+              <label class="field"><span>Account / portfolio equity <small>USD</small></span><input id="trade-equity" name="equity" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional"></label>
+              <label class="field"><span>Buy fee <small>%</small></span><input id="trade-buy-fee" name="buyFeePct" type="number" min="0" max="99.999" step="any" value="0"></label>
+              <label class="field"><span>Sell fee <small>%</small></span><input id="trade-sell-fee" name="sellFeePct" type="number" min="0" max="99.999" step="any" value="0"></label>
+              <label class="field"><span>Buy slippage <small>%</small></span><input id="trade-buy-slip" name="buySlippagePct" type="number" min="0" max="99.999" step="any" value="0"></label>
+              <label class="field"><span>Sell slippage <small>%</small></span><input id="trade-sell-slip" name="sellSlippagePct" type="number" min="0" max="99.999" step="any" value="0"></label>
+              <label class="field"><span>Stop-loss price <small>USD</small></span><input id="trade-stop" name="stopLoss" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional"></label>
+              <label class="field"><span>Take-profit price <small>USD</small></span><input id="trade-take-profit" name="takeProfit" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional"></label>
+              <label class="field"><span>Risk budget mode</span><select id="trade-risk-mode" name="riskMode"><option value="percent">Percent of equity</option><option value="fixed">Fixed amount</option></select></label>
+              <label class="field" data-risk-field="percent"><span>Risk percentage <small>% of equity</small></span><input id="trade-risk-pct" name="riskPct" type="number" min="0" max="100" step="any" placeholder="Optional"></label>
+              <label class="field hidden" data-risk-field="fixed"><span>Fixed risk amount <small>USD</small></span><input id="trade-fixed-risk" name="fixedRisk" type="number" min="0" step="any" placeholder="Optional"></label>
+              <label class="field"><span>Max portfolio concentration <small>%</small></span><input id="trade-concentration-limit" name="concentrationLimitPct" type="number" min="0" max="100" step="any" value="20"></label>
+              <label class="field"><span>Minimum risk / reward <small>ratio</small></span><input id="trade-minimum-rr" name="minimumRiskReward" type="number" min="0" step="any" value="1.5"></label>
+              <label class="field"><span>Leverage scenario <small>optional · notional multiplier</small></span><input id="trade-leverage" name="leverage" type="number" min="1" max="1000" step="any" placeholder="Not applied to P&amp;L"></label>
+            </div>
+            <p class="inline-note">Leverage is displayed as a scenario only and does not alter the P&amp;L calculation. Leverage can magnify losses and trigger liquidation. This calculator does not estimate a venue-specific liquidation price.</p>
+          </form>
+          <div class="analysis-column">
+            <section class="output-card" aria-live="polite"><div class="card-heading"><h3>Position metrics</h3><span id="trade-result-status">Enter inputs to calculate</span></div><div id="trade-errors" class="message-list" hidden></div><div class="metric-grid" id="trade-metrics"></div><div class="detail-table-wrap"><table class="detail-table"><caption>Partial-exit scenarios</caption><thead><tr><th>Sell now</th><th>Remainder exits at</th><th>Estimated P&amp;L</th></tr></thead><tbody id="trade-partials"><tr><td colspan="3">Enter a valid position to see scenarios.</td></tr></tbody></table></div></section>
+            <section class="risk-card" data-risk-summary="trade" aria-labelledby="trade-risk-title"><div class="card-heading"><h3 id="trade-risk-title">Risk summary</h3><span>Scenario-based</span></div><div class="risk-metrics"></div><div class="scenario-strip"></div><div class="warning-list"></div></section>
+            <section class="output-card sensitivity-card"><div class="card-heading"><h3>Exit-price sensitivity</h3><span>Relative to current price</span></div><div class="sensitivity-bars" id="trade-sensitivity"></div></section>
+            <details class="formula-card"><summary>Assumptions and formulas</summary><div class="formula-copy"><p>Weighted average entry equals total entry notional divided by total quantity. Invested capital includes buy fees and buy slippage. Unrealized P&amp;L marks the position at the entered current price; estimated realized P&amp;L deducts sell fees and sell slippage from a full-position exit at that price.</p><p>Break-even price is invested capital divided by quantity after exit costs. Stop risk is entry capital less net stop proceeds. Risk sizing divides the selected risk budget by estimated loss per unit at the stop.</p><p>Long-only model. Taxes, funding, market impact beyond entered slippage, and venue-specific rules are not included.</p></div></details>
+          </div>
+        </div>
+      </section>
+
+      <section class="calculator-panel" id="panel-liquidity" role="tabpanel" aria-labelledby="tab-liquidity" data-panel="liquidity" hidden>
+        <div class="panel-heading"><div><p class="eyebrow">POOL FEES & PRICE SCENARIOS</p><h2>Liquidity pool calculator</h2><p>Choose a pool model; estimates use only the values entered below.</p></div><span class="model-tag">ASSUMPTION-DRIVEN</span></div>
+        <div class="calculator-layout">
+          <form class="input-card" data-form="liquidity" novalidate>
+            <div class="card-heading"><h3>Pool inputs</h3><span>Manual values only</span></div>
+            <div class="field-grid two-col">
+              <label class="field full"><span>Pool / token pair</span><input id="lp-pair" name="pair" type="text" autocomplete="off" placeholder="e.g. Token A / Token B" maxlength="100"></label>
+              <label class="field full"><span>Pool model</span><select id="lp-model" name="model"><option value="constant-product">Constant-product · full range</option><option value="concentrated">Concentrated-liquidity range</option></select></label>
+              <label class="field"><span>Deposit amount <small>USD</small></span><input id="lp-deposit" name="depositUsd" type="number" min="0" step="any" placeholder="Required"></label>
+              <label class="field"><span>Pool TVL <small>USD</small></span><input id="lp-tvl" name="poolTvl" type="number" min="0" step="any" placeholder="Required"></label>
+              <label class="field"><span>Token A price <small>USD</small></span><input id="lp-price-a" name="priceA" type="number" min="0" step="any" placeholder="Required"></label>
+              <label class="field"><span>Token B price <small>USD</small></span><input id="lp-price-b" name="priceB" type="number" min="0" step="any" placeholder="Required"></label>
+              <label class="field"><span>Pool fee <small>% of volume</small></span><input id="lp-fee" name="feePct" type="number" min="0" max="99.999" step="any" placeholder="Required"></label>
+              <label class="field"><span>Estimated 24-hour volume <small>USD</small></span><input id="lp-volume" name="dailyVolume" type="number" min="0" step="any" placeholder="Required"></label>
+              <label class="field"><span>Holding period <small>days</small></span><input id="lp-days" name="holdingDays" type="number" min="0" step="any" placeholder="Required"></label>
+              <label class="field"><span>Estimated pool share <small>% · optional override</small></span><input id="lp-share" name="poolSharePct" type="number" min="0" max="100" step="any" placeholder="Estimate from TVL"></label>
+              <label class="field"><span>Token A price movement <small>%</small></span><input id="lp-move-a" name="movementAPct" type="number" min="-99.999" step="any" value="0"></label>
+              <label class="field"><span>Token B price movement <small>%</small></span><input id="lp-move-b" name="movementBPct" type="number" min="-99.999" step="any" value="0"></label>
+              <label class="field" data-range-field hidden><span>Range width around current pair price <small>±%</small></span><input id="lp-range" name="rangePct" type="number" min="0" max="99.999" step="any" value="20"></label>
+              <label class="field"><span>Gas costs <small>USD · enter 0 if none</small></span><input id="lp-gas" name="gasCostUsd" type="number" min="0" step="any" value="0"></label>
+              <label class="field"><span>Other transaction costs <small>USD · enter 0 if none</small></span><input id="lp-tx-cost" name="transactionCostUsd" type="number" min="0" step="any" value="0"></label>
+            </div>
+            <p class="inline-note">The pool-share estimate uses deposit ÷ (TVL + deposit), unless you enter a share override. Check whether your TVL snapshot already includes the deposit.</p>
+          </form>
+          <div class="analysis-column">
+            <section class="output-card" aria-live="polite"><div class="card-heading"><h3>Pool metrics</h3><span id="liquidity-result-status">Enter inputs to calculate</span></div><div id="liquidity-errors" class="message-list" hidden></div><div class="metric-grid" id="liquidity-metrics"></div><div class="detail-table-wrap"><table class="detail-table"><caption>Price-movement scenarios · Token B unchanged</caption><thead><tr><th>Token A move</th><th>Net return</th><th>Range status</th></tr></thead><tbody id="liquidity-scenarios"><tr><td colspan="3">Enter a valid pool scenario to see sensitivity.</td></tr></tbody></table></div></section>
+            <section class="risk-card" data-risk-summary="liquidity" aria-labelledby="liquidity-risk-title"><div class="card-heading"><h3 id="liquidity-risk-title">Risk summary</h3><span>Scenario-based</span></div><div class="risk-metrics"></div><div class="scenario-strip"></div><div class="warning-list"></div></section>
+            <section class="output-card sensitivity-card"><div class="card-heading"><h3>Fee vs. price-loss context</h3><span id="liquidity-fee-context">No fee estimate yet</span></div><div class="sensitivity-bars" id="liquidity-sensitivity"></div></section>
+            <details class="formula-card"><summary>Assumptions and formulas</summary><div class="formula-copy"><p>Constant-product mode assumes a 50/50 starting value, continuous rebalancing, and no pool-specific fee-share changes. Impermanent loss compares the modeled pool value with holding the initial token allocation.</p><p>Concentrated mode uses a simplified symmetric range around the entered pair price. In-range status uses the ratio of Token A price to Token B price; out-of-range positions are shown as single-asset exposure and may stop accruing fees.</p><p>Daily fee income = daily volume × pool fee × estimated share. APR is simple. APY compounds that daily estimate for 365 days at a constant rate; it is not a forecast or guarantee. Gas and transaction costs are deducted from net return.</p></div></details>
+          </div>
+        </div>
+      </section>
+
+      <section class="calculator-panel" id="panel-carry" role="tabpanel" aria-labelledby="tab-carry" data-panel="carry" hidden>
+        <div class="panel-heading"><div><p class="eyebrow">FUNDING & BASIS SCENARIOS</p><h2>Carry calculator</h2><p>Estimate spot/perpetual funding, basis, financing, and entry/exit costs.</p></div><span class="model-tag">VARIABLE FUNDING</span></div>
+        <div class="calculator-layout">
+          <form class="input-card" data-form="carry" novalidate>
+            <div class="card-heading"><h3>Carry inputs</h3><span>Manual values only</span></div>
+            <div class="field-grid two-col">
+              <label class="field full"><span>Asset / market pair</span><input id="carry-pair" name="pair" type="text" autocomplete="off" placeholder="e.g. Asset / USD" maxlength="100"></label>
+              <label class="field full"><span>Carry direction</span><select id="carry-direction" name="direction"><option value="short_perp">Long spot / short perpetual</option><option value="long_perp">Short spot / long perpetual</option></select></label>
+              <label class="field"><span>Spot price <small>USD</small></span><input id="carry-spot" name="spotPrice" type="number" min="0" step="any" placeholder="Required"></label>
+              <label class="field"><span>Perpetual price <small>USD</small></span><input id="carry-perp" name="perpetualPrice" type="number" min="0" step="any" placeholder="Required"></label>
+              <label class="field"><span>Position notional <small>USD</small></span><input id="carry-notional" name="notional" type="number" min="0" step="any" placeholder="Required"></label>
+              <label class="field"><span>Funding rate per interval <small>%</small></span><input id="carry-funding" name="fundingRatePct" type="number" step="any" placeholder="Required · may be negative"></label>
+              <label class="field"><span>Funding interval <small>hours</small></span><input id="carry-interval" name="intervalHours" type="number" min="0" step="any" placeholder="Required"></label>
+              <label class="field"><span>Holding duration <small>days</small></span><input id="carry-days" name="holdingDays" type="number" min="0" step="any" placeholder="Required"></label>
+              <label class="field"><span>Borrowing / financing APR <small>%</small></span><input id="carry-borrow" name="borrowAprPct" type="number" min="0" step="any" value="0"></label>
+              <label class="field"><span>Trading fee per side <small>%</small></span><input id="carry-fee" name="tradeFeePct" type="number" min="0" max="99.999" step="any" value="0"></label>
+              <label class="field"><span>Slippage per side <small>%</small></span><input id="carry-slip" name="slippagePct" type="number" min="0" max="99.999" step="any" value="0"></label>
+              <label class="field"><span>Collateral / equity <small>USD · optional</small></span><input id="carry-collateral" name="collateral" type="number" min="0" step="any" placeholder="Optional"></label>
+              <label class="field"><span>Maintenance margin assumption <small>% · needed with collateral</small></span><input id="carry-maintenance" name="maintenanceMarginPct" type="number" min="0" max="100" step="any" placeholder="Optional without collateral"></label>
+              <label class="field"><span>Funding scenario change <small>percentage points per interval</small></span><input id="carry-shock" name="fundingShockPct" type="number" min="0" step="any" value="0"></label>
+              <label class="field"><span>Assumed exit basis <small>% · blank = unchanged</small></span><input id="carry-exit-basis" name="exitBasisPct" type="number" step="any" placeholder="Unchanged from entry"></label>
+            </div>
+            <p class="inline-note">Positive funding pays the short-perpetual side; negative funding reverses who pays. The exit-basis field is an explicit scenario assumption; blank means no basis change.</p>
+          </form>
+          <div class="analysis-column">
+            <section class="output-card" aria-live="polite"><div class="card-heading"><h3>Carry metrics</h3><span id="carry-result-status">Enter inputs to calculate</span></div><div id="carry-errors" class="message-list" hidden></div><div class="metric-grid" id="carry-metrics"></div><div class="detail-table-wrap"><table class="detail-table"><caption>Funding-rate scenarios · other inputs held constant</caption><thead><tr><th>Rate per interval</th><th>Estimated net P&amp;L</th></tr></thead><tbody id="carry-scenarios"><tr><td colspan="2">Enter a valid carry scenario to see sensitivity.</td></tr></tbody></table></div></section>
+            <section class="risk-card" data-risk-summary="carry" aria-labelledby="carry-risk-title"><div class="card-heading"><h3 id="carry-risk-title">Risk summary</h3><span>Scenario-based</span></div><div class="risk-metrics"></div><div class="scenario-strip"></div><div class="warning-list"></div></section>
+            <section class="output-card sensitivity-card"><div class="card-heading"><h3>Funding sensitivity</h3><span>Funding changes; other inputs held constant</span></div><div class="sensitivity-bars" id="carry-sensitivity"></div></section>
+            <details class="formula-card"><summary>Assumptions and formulas</summary><div class="formula-copy"><p>Funding transfers are counted only for complete funding intervals in the holding period. Positive funding is income for a short perpetual and a cost for a long perpetual; future rates can change.</p><p>Basis P&amp;L assumes the entered position direction and the assumed exit basis. If exit basis is blank, it is held equal to the entry basis, so no basis change is modeled. Annualized basis scales the current basis over the selected holding horizon and is not a forecast.</p><p>Borrowing cost applies the entered APR to the full notional. Round-trip trading fees and slippage apply to both legs at entry and exit. Any collateral buffer is a simplified ratio-based estimate, not a venue liquidation price.</p></div></details>
+          </div>
+        </div>
+      </section>
+
+      <footer class="page-footer"><span>Calculations are analytical estimates, not investment advice.</span><span>No trade placement, wallet connection, signing, or transaction submission.</span></footer>
+    </main>
+  </div>
+</body>
+</html>

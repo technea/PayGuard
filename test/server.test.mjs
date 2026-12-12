@@ -184,6 +184,22 @@ test("GET /stockshield serves the Stock Market tape", async () => {
   assert.match(jsText, /Data unavailable/);
 });
 
+test("GET /calculators serves the read-only calculator workspace and its modules", async () => {
+  const response = await fetch(baseUrl + "/calculators");
+  assert.equal(response.status, 200);
+  assert.ok(response.headers.get("content-type")?.includes("text/html"));
+  const html = await response.text();
+  assert.match(html, /<h1>Calculators<\/h1>/);
+  assert.match(html, /data-tab="trade"/);
+  assert.match(html, /data-tab="liquidity"/);
+  assert.match(html, /data-tab="carry"/);
+  assert.match(html, /No trades, wallet connections, signatures, or transactions/);
+
+  const script = await fetch(baseUrl + "/assets/js/calculators-ui.js");
+  assert.equal(script.status, 200);
+  assert.match(await script.text(), /applyMarketPrefill/);
+});
+
 test("GET /stockshield/workstation preserves the existing StockShield agent workspace", async () => {
   const response = await fetch(baseUrl + "/stockshield/workstation");
   assert.equal(response.status, 200);

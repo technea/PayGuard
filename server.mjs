@@ -39,6 +39,22 @@ function loadStockShieldHtml() {
 
 let cachedStockShieldHtml = "";
 
+function loadCalculatorsHtml() {
+  const candidates = [
+    new URL("./public/calculators.html", import.meta.url),
+    path.join(process.cwd(), "public", "calculators.html")
+  ];
+  for (const candidate of candidates) {
+    try {
+      return readFileSync(candidate, "utf8");
+    } catch {
+      // Try next location.
+    }
+  }
+  return "";
+}
+let cachedCalculatorsHtml = "";
+
 function loadStockShieldWorkstationHtml() {
   try {
     return readFileSync(new URL("./public/stockshield-workstation.html", import.meta.url), "utf8");
@@ -837,6 +853,19 @@ async function requestHandler(req, res) {
       return res.end(responseHtml);
     }
 
+    if (req.method === "GET" && parsed.pathname === "/calculators") {
+      statusCode = 200;
+      if (!cachedCalculatorsHtml) cachedCalculatorsHtml = loadCalculatorsHtml();
+      const responseHtml = cachedCalculatorsHtml || "<!DOCTYPE html><html lang='en'><title>Calculators unavailable</title><body><h1>Calculators workspace unavailable</h1></body></html>";
+      res.writeHead(statusCode, {
+        "content-type": "text/html; charset=utf-8",
+        "content-length": Buffer.byteLength(responseHtml),
+        "cache-control": "no-cache",
+        "access-control-allow-origin": "*"
+      });
+      return res.end(responseHtml);
+    }
+
     if (req.method === "GET" && parsed.pathname === "/stockshield/workstation") {
       statusCode = 200;
       if (!cachedStockShieldWorkstationHtml) cachedStockShieldWorkstationHtml = loadStockShieldWorkstationHtml();
@@ -1144,4 +1173,3 @@ if (isDirectRun || process.env.PAYGUARD_START_LISTEN === "true") {
 
 export { server, requestHandler, routes, checkRateLimit, resolveClientIp, sendJson, readJson, handleMcpHttpRequest };
 export default requestHandler;
-

@@ -235,13 +235,18 @@ table th { font-size: 0.75rem; font-weight: 600; }
 }
 .pg-stockshield-view { grid-column:1 / -1; min-width:0; width:100%; }
 .pg-stockshield-view[hidden] { display:none !important; }
+.pg-sidebar-route-links { display:grid; gap:4px; margin-top:4px; }
+.pg-sidebar-route-links .pg-stockshield-tab,
+.pg-sidebar-route-links .pg-calculators-link { width:100%; margin-top:0; }
 .pg-stockshield-frame {
   display:block;width:100%;min-height:900px;height:1800px;border:0;
   border-radius:14px;background:var(--pg-canvas);
 }
 @media(max-width:760px) {
   .pg-stockshield-frame { min-height:1100px;height:2200px;border-radius:10px; }
-  .pg-sidebar-route-links .pg-stockshield-tab { justify-content:center; }
+  .pg-sidebar-route-links { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .pg-sidebar-route-links .pg-stockshield-tab,
+  .pg-sidebar-route-links .pg-calculators-link { min-height:36px;justify-content:center;text-align:center; }
 }
 
 .pg-main-column > [hidden] { display:none!important; }
