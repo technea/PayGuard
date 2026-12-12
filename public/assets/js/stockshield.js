@@ -2,6 +2,36 @@
   "use strict";
 
   const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
+  const STOCK_LOGO_DOMAINS = {
+    NVDA:"nvidia.com", AAPL:"apple.com", META:"meta.com", GOOGL:"google.com", AMZN:"amazon.com",
+    MSFT:"microsoft.com", MSTR:"strategy.com", SNDK:"sandisk.com", SPCX:"spacex.com", TSLA:"tesla.com",
+    PLTR:"palantir.com", MU:"micron.com", NFLX:"netflix.com", SKHY:"skhynix.com", HIMS:"hims.com",
+    ORCL:"oracle.com", AMD:"amd.com", AVGO:"broadcom.com", LLY:"lilly.com", MRVL:"marvell.com",
+    SONY:"sony.com", BILI:"bilibili.com", SAP:"sap.com", SAN:"santander.com", NOK:"nokia.com",
+    PDD:"pddholdings.com", LI:"lixiang.com", BIDU:"baidu.com", VALE:"vale.com", BUD:"ab-inbev.com",
+    NIO:"nio.com", ARM:"arm.com", INFY:"infosys.com", UL:"unilever.com", NVO:"novonordisk.com",
+    SE:"sea.com", HSAI:"hesaitech.com", ANT:"antgroup.com"
+  };
+  const stockLogoUrl = (stock, ticker) => {
+    const supplied = [stock.logo_url, stock.image_url, stock.logo].find((value) => typeof value === "string" && value.startsWith("https://"));
+    if (supplied) return supplied;
+    const domain = STOCK_LOGO_DOMAINS[String(ticker || "").toUpperCase()];
+    return domain ? "https://www.google.com/s2/favicons?domain=" + encodeURIComponent(domain) + "&sz=64" : null;
+  };
+  const attachStockLogo = (host, stock, ticker) => {
+    const fallback = document.createElement("span");
+    fallback.className = "market-token-fallback";
+    fallback.textContent = String(ticker || stock.symbol || "?").slice(0, 3).toUpperCase();
+    host.appendChild(fallback);
+    const src = stockLogoUrl(stock, ticker);
+    if (!src) return;
+    const image = document.createElement("img");
+    image.className = "market-token-logo"; image.alt = ""; image.loading = "lazy"; image.decoding = "async"; image.referrerPolicy = "no-referrer"; image.src = src;
+    image.addEventListener("load", () => { fallback.hidden = true; }, { once: true });
+    image.addEventListener("error", () => { image.remove(); }, { once: true });
+    host.appendChild(image);
+  };
+
   const $ = (id) => document.getElementById(id);
   let discoveredStocks = [];
   const number = (value, digits = 4) => Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: digits }) : null;
@@ -371,7 +401,7 @@
       identityWrap.className = "market-stock-identity";
       const icon = document.createElement("span");
       icon.className = "market-token-icon";
-      icon.textContent = String(ticker || stock.symbol).slice(0, 3).toUpperCase();
+      attachStockLogo(icon, stock, ticker);
       const textWrap = document.createElement("span");
       textWrap.className = "market-stock-copy";
       const symbol = document.createElement("strong");
