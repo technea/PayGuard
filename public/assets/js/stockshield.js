@@ -436,6 +436,8 @@
       const cardHead = document.createElement("div");
       cardHead.className = "market-mobile-head";
       const cardIdentity = identityWrap.cloneNode(true);
+      const cardIcon = cardIdentity.querySelector(".market-token-icon");
+      if (cardIcon) { cardIcon.replaceChildren(); attachStockLogo(cardIcon, stock, ticker); }
       const cardStatus = statusPill.cloneNode(true);
       cardHead.append(cardIdentity, cardStatus);
       const metrics = document.createElement("div");
