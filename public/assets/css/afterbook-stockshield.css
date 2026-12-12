@@ -243,6 +243,7 @@ h1,h2,h3{text-wrap:balance}
 }
 :root[data-theme="dark"]{
   color-scheme:dark;
+  --ss-sidebar:#0b1220;--ss-sidebar-2:#162338;--ss-sidebar-ink:#f8fafc;--ss-sidebar-muted:#a7b4c8;
   --ss-canvas:#121214;--ss-surface:#171719;--ss-raised:#101012;--ss-line:#2a2a2e;--ss-line-soft:#222226;
   --ss-text:#ffffff;--ss-secondary:#b8b8c0;--ss-muted:#ababb4;--ss-blue:#9cd6ff;--ss-blue-deep:#1c2933;
   --ss-green:#3dd68c;--ss-amber:#e2b15a;--ss-red:#ff5d6c;
