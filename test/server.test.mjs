@@ -159,7 +159,7 @@ test("GET /dashboard serves interactive HTML web application", async () => {
   assert.ok(!html.includes("Wallet Holdings"));
 });
 
-test("GET /stockshield serves the Afterbook-style Market tape", async () => {
+test("GET /stockshield serves the Stock Market tape", async () => {
   const response = await fetch(baseUrl + "/stockshield");
   assert.equal(response.status, 200);
   const html = await response.text();
