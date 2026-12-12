@@ -478,7 +478,7 @@ test("StockShield Market uses the full issuer directory endpoint and Stock Marke
   assert.match(html, /Base price/);
   assert.match(html, /Pool liquidity/);
   assert.match(clientScript, /\/api\/stockshield\/discovery/);
-  assert.match(proxy, /stockshield\/discovery\?limit=50/);
+  assert.match(proxy, /stockshield\/discovery\?limit=500/);
   assert.match(html, /href="\/dashboard"/);
   assert.match(html, /Directory membership does not prove legal backing/);
   assert.doesNotMatch(html, /eth_requestAccounts|eth_sendTransaction/);
