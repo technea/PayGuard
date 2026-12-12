@@ -20,10 +20,17 @@ const COMPANY_DOMAINS = [
   ["GE Aerospace","GE","geaerospace.com"],["Boeing","BA","boeing.com"],["Lockheed Martin","LMT","lockheedmartin.com"],
   ["Goldman Sachs","GS","goldmansachs.com"],["Morgan Stanley","MS","morganstanley.com"],
   ["Bank of America","BAC","bankofamerica.com"],["BlackRock","BLK","blackrock.com"],["PayPal","PYPL","paypal.com"]
-].map(([company_name,ticker,registered_domain])=>({
-  company_name,ticker,registered_domain,verification_status:"UNVERIFIED_CANDIDATE",
-  verified_at:null,verification_source:null,investor_relations_url:null,approved_subdomains:[]
-}));
+].map(([company_name,ticker,registered_domain])=>{
+  if(registered_domain==="apple.com") return {
+    company_name,ticker,registered_domain,verification_status:"VERIFIED",
+    verified_at:"2026-12-12T00:00:00.000Z",
+    verification_source:"https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm",
+    investor_relations_url:"https://investor.apple.com/investor-relations/",
+    approved_subdomains:["investor.apple.com"]
+  };
+  return {company_name,ticker,registered_domain,verification_status:"UNVERIFIED_CANDIDATE",
+    verified_at:null,verification_source:null,investor_relations_url:null,approved_subdomains:[]};
+});
 
 const levenshtein = (a,b) => {
   const row = Array.from({length:b.length+1},(_,i)=>i);
@@ -82,9 +89,10 @@ export function analyzeStockUrl(rawUrl,{threatIntel=null,ml=null}={}) {
     submitted_url:rawUrl,normalized_url:parsed.url.toString(),host:parsed.host,registered_domain:parsed.registeredDomain,
     verdict,reason:listed?"Existing URL Sentinel threat-intelligence feed reports a high-confidence match.":
       lookalikes.length?"The hostname contains a company-brand lookalike signal; ownership is not established.":
-      company?"This company domain is in the candidate list but has not been independently verified.":"No independently verified issuer-domain match is available.",
-    domain_verification:{status:company?"UNVERIFIED_CANDIDATE":"NO_VERIFIED_MATCH",company:company?.company_name||null,
-      ticker:company?.ticker||null,verification_status:company?.verification_status||null,verified_at:null,
+      company?.verification_status==="VERIFIED"?"This is an independently verified official company domain. This does not verify any token, investment offer or contract.":company?"This company domain is in the candidate list but has not been independently verified.":"No independently verified issuer-domain match is available.",
+    domain_verification:{status:company?.verification_status==="VERIFIED"?"VERIFIED":company?"UNVERIFIED_CANDIDATE":"NO_VERIFIED_MATCH",company:company?.company_name||null,
+      ticker:company?.ticker||null,verification_status:company?.verification_status||null,verified_at:company?.verified_at||null,
+      verification_source:company?.verification_source||null,investor_relations_url:company?.investor_relations_url||null,
       structural_flags:[...(parsed.url.protocol==="http:"?["not_https"]:[]),...(parsed.host.startsWith("xn--")?["punycode_hostname"]:[])],
       lookalikes},
     threat_intelligence:threatIntel?{provider:threatIntel.provider||"URL Sentinel",status:threatIntel.status,
@@ -95,7 +103,7 @@ export function analyzeStockUrl(rawUrl,{threatIntel=null,ml=null}={}) {
       {available:false,prediction:null,score:null,status:"UNAVAILABLE"},
     redirect:{status:"NOT_RESOLVED",final_url:null,crosses_domain:false},
     evidence:[...(lookalikes.map(x=>x.reason)),...(listed?["URL_SENTINEL_HIGH_CONFIDENCE_THREAT_MATCH"]:[]),
-      ...(company?["COMPANY_DOMAIN_IS_UNVERIFIED_CANDIDATE"]:["NO_VERIFIED_COMPANY_DOMAIN_MATCH"])],
+      ...(company?.verification_status==="VERIFIED"?["COMPANY_DOMAIN_VERIFIED"]:company?["COMPANY_DOMAIN_IS_UNVERIFIED_CANDIDATE"]:["NO_VERIFIED_COMPANY_DOMAIN_MATCH"])],
     notice:"A legitimate company website does not prove that a stock token, investment offer or contract is genuine.",
     advisory_only:true
   };
