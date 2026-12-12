@@ -1,15 +1,15 @@
-# PayGuard — Technical Whitepaper
+# PayGuard — Technical Whitepaper: Security Agent
 
-**Pre-transaction security analysis for the Base ecosystem**
+**Read-only evidence and policy preflight for Base tokenized markets**
 
-**Version 1.2.0 | November 2026**
+**Version 1.3.0 | December 2026**
 
 **Operating principle:** Verify before you trust.
 
 Repository: [github.com/technea/PayGuard](https://github.com/technea/PayGuard) (branch: main)
 
 > [!IMPORTANT]
-> This paper separates what exists from what is proposed. Every capability carries one of three labels: **Implemented**, **Partially Supported** or **Planned**. The AI Security Agent described in Section 10 is a **Planned** development objective. It is not a current product feature. PayGuard has not received a grant, funding or measured ecosystem adoption, and nothing here should be read that way.
+> This paper separates shipped behavior from future work. The StockShield Agent section in the dashboard is implemented as a read-only policy and explanation layer for Base tokenized stocks. A general-purpose coordinating AI agent remains planned. PayGuard has not received a grant, funding or measured ecosystem adoption.
 
 Companion documents: [Architecture](architecture.md), [Security Model](security-model.md), [API Reference](api-reference.md), [MCP Tools](mcp-tools.md), [AI Security Agent design](ai-security-agent.md), [Limitations and Roadmap](limitations-roadmap.md).
 
@@ -26,7 +26,7 @@ Companion documents: [Architecture](architecture.md), [Security Model](security-
 7. System Architecture and Security Intelligence Layers
 8. Evidence-Based Risk Assessment
 9. Base Ecosystem Integration
-10. AI Agent Security: Vision and Future Architecture
+10. Agent security: shipped boundary and future coordination
 11. MCP Integration and Agent Interoperability
 12. Security, Privacy and Non-Custodial Design
 13. Current Implementation and Technical Limitations
@@ -243,50 +243,38 @@ Registry addresses should be re-verified against official sources before each re
 
 ---
 
-## 10. AI Agent Security: Vision and Future Architecture
+## 10. Agent security: shipped boundary and future coordination
 
-> [!WARNING]
-> **Status: Planned.** The AI Security Agent does not exist yet. This section describes an objective and a proposed design. No part of it is operational.
+### 10.1 StockShield Agent shipped in the dashboard
 
-### 10.1 What exists today
+The dashboard includes a dedicated **StockShield Agent** section for tokenized-stock policy review on Base. It displays the agent identity and version, allowed capabilities, the latest blocked policy event, machine-readable error codes, x402 preflight availability, and the advisory-only boundary.
 
-Agents can already call PayGuard's seven MCP tools one at a time and receive structured verdicts. The agent that calls them is the user's own, and it decides what to ask. PayGuard does not currently investigate, plan or correlate across tools.
+The agent can:
 
-### 10.2 What the AI Security Agent would add
+- evaluate a deterministic guarded paper portfolio against a mandate;
+- verify issuer references and exact contract addresses on Base Mainnet, chain ID 8453;
+- check price or NAV freshness, reported liquidity, and oracle status;
+- show blocked assets and the reason code that caused the decision;
+- compare x402 payment requirements with network, asset, payee, amount, cumulative-spend, and approval-threshold rules.
 
-The proposed agent would be a coordinating layer on top of the existing tools. It would eventually:
+The agent cannot sign, approve, settle, transfer, trade, or execute a payment. An allowed preflight result is a structured recommendation for a separate, independently controlled executor.
 
-- Investigate suspicious websites and domains by running URL Sentinel and any configured threat-intelligence sources.
-- Analyze token contracts, wallets, addresses and supported transaction data using the existing tools.
-- Collect and correlate evidence from several providers into one report.
-- Explain findings in plain language.
-- State uncertainty and ask for additional verification when evidence is insufficient.
-- Support other agents through MCP and x402-compatible payment-policy workflows.
-- Give an evidence-based recommendation before a Web3 interaction.
+### 10.2 Evidence and uncertainty
 
-### 10.3 Design principles
+The policy engine is deterministic. The explanation layer may describe the decision but may not change it. Missing issuer, contract, market, liquidity, or oracle evidence keeps the asset blocked or unverified according to the mandate. The dashboard preserves the evidence trail and the machine-readable error code.
 
-1. **Tools produce evidence, the model explains it.** Verdicts come from deterministic tools. The language model writes the explanation and may not change a verdict.
-2. **Read-only by construction.** The agent has no signing, key or payment capability.
-3. **Uncertainty is a first-class output.** `UNVERIFIED` is a valid and common answer.
-4. **Untrusted input stays untrusted.** Content from visited pages, tokens or payment requests is data, never instructions.
-5. **Everything is traceable.** Each conclusion links to the tool calls and evidence that produced it.
+### 10.3 Future coordinating agent
 
-### 10.4 Proposed flow
+A later coordinating agent may call the existing PayGuard tools and assemble a report across URLs, token contracts, addresses, calldata, and payments. That work remains planned. It must preserve the same rules: tools produce evidence, the model explains it, uncertainty is explicit, untrusted input remains data, and every recommendation links to its source evidence.
 
 ```mermaid
 flowchart LR
-    Q["Question: is this safe to do?"] --> PL["Plan: choose tools"]
-    PL --> T["Run PayGuard tools"]
-    T --> E["Evidence set"]
-    E --> G{"Enough evidence?"}
-    G -- "no" --> M["Request more checks or say UNVERIFIED"]
-    M --> T
-    G -- "yes" --> X["Explain with cited evidence"]
-    X --> A["Advisory recommendation"]
+    Q["Agent request"] --> P["Deterministic policy preflight"]
+    P --> E["Evidence and error code"]
+    E --> G{"Allowed by mandate?"}
+    G -- "no" --> B["Blocked; execution disabled"]
+    G -- "yes" --> A["Advisory result; separate executor required"]
 ```
-
-The proposed architecture, safety requirements and acceptance tests are in [AI Security Agent design](ai-security-agent.md).
 
 ---
 
@@ -345,7 +333,8 @@ Schemas and examples are in [MCP Tools](mcp-tools.md). Because tools are read-on
 | EIP-7702 delegation inspection | Planned | |
 | Transaction simulation | Planned | |
 | Authentication, quotas | Planned | |
-| AI Security Agent | Planned | Proposal only |
+| StockShield Agent dashboard section | Implemented | Deterministic policy checks, blocked events, evidence trail, and advisory-only boundary |
+| Coordinating AI Security Agent | Planned | Cross-tool investigation and evidence correlation |
 
 ### 13.2 Known limitations
 
@@ -404,4 +393,4 @@ PayGuard has not received a grant. If a grant is sought, the work above can be o
 
 PayGuard currently provides read-only checks for supported URLs, token and address signals, wallet holdings, selected ERC-20 calldata and x402 payment requirements. Results include the evidence available to the relevant module and disclose where coverage ends. The present boundaries matter: calldata support is limited to three selectors; token and address findings depend on external providers; provider-backed checks target Base Mainnet; and the public API has no authentication.
 
-The next engineering priorities are to close documented coverage and deployment gaps, validate provider integrations under live conditions, and publish independent assurance evidence. Only after those foundations should the proposed AI Security Agent coordinate multiple checks. Its role should be to organize and explain evidence—not to manufacture certainty or replace the underlying security controls.
+The next engineering priorities are to close documented coverage and deployment gaps, validate provider integrations under live conditions, and publish independent assurance evidence. The StockShield Agent now organizes deterministic portfolio and payment-policy evidence in the dashboard. The next agent milestone is cross-tool coordination, with the same read-only and fail-closed boundaries.

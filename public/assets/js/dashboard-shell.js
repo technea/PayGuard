@@ -7,14 +7,16 @@
     : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>';
   const readTheme = () => {
     try {
-      const saved = localStorage.getItem(storageKey);
+      const saved = localStorage.getItem(storageKey) || localStorage.getItem("payguard-theme");
       if (saved === "dark" || saved === "light") return saved;
     } catch {}
     return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   };
   const applyTheme = (theme) => {
     root.dataset.theme = theme;
-    try { localStorage.setItem(storageKey, theme); } catch {}
+    try { localStorage.setItem(storageKey, theme); localStorage.setItem("payguard-theme", theme); } catch {}
+    const themeColor = document.querySelector('meta[name="theme-color"]');
+    if (themeColor) themeColor.setAttribute("content", theme === "dark" ? "#121214" : "#ffffff");
     document.querySelectorAll(".pg-theme-toggle").forEach((button) => {
       button.innerHTML = icon(theme === "dark" ? "sun" : "moon") + '<span>' + (theme === "dark" ? "Light mode" : "Dark mode") + '</span>';
       button.setAttribute("aria-label", theme === "dark" ? "Switch to light mode" : "Switch to dark mode");

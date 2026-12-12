@@ -171,6 +171,23 @@ function evaluateTokenSecurityData(rawToken, chainId, contractAddress) {
     riskLevel = "LOW";
   }
 
+  const coreIndicators = ["is_honeypot", "cannot_buy", "is_open_source"];
+  const coreComplete = coreIndicators.every(field =>
+    rawToken[field] === "0" || rawToken[field] === "1" || rawToken[field] === 0 || rawToken[field] === 1
+  );
+  if (!coreComplete) {
+    if (verdict === "PASS") {
+      verdict = "UNVERIFIED";
+      riskLevel = "UNKNOWN";
+    }
+    reasonCodes.push("INCOMPLETE_SECURITY_DATA");
+    findings.push({
+      code: "INCOMPLETE_SECURITY_DATA",
+      severity: "info",
+      message: "One or more required GoPlus indicators are missing or invalid; this result cannot establish complete token safety."
+    });
+  }
+
   return {
     verdict,
     riskLevel,
@@ -182,7 +199,7 @@ function evaluateTokenSecurityData(rawToken, chainId, contractAddress) {
     reasonCodes,
     provider: "goplus",
     timestamp: Date.now(),
-    dataStatus: "AVAILABLE"
+    dataStatus: coreComplete ? "AVAILABLE" : "INCOMPLETE"
   };
 }
 
@@ -580,18 +597,17 @@ async function checkTokenSecurity({
   const evaluated = evaluateTokenSecurityData(rawToken, normChain, normAddress);
 
   // 10c. Require all six core GoPlus security indicators to be present with valid binary values ("0", "1", 0, or 1)
-  const REQUIRED_SECURITY_INDICATORS = [
-    "is_honeypot",
-    "owner_change_balance",
-    "cannot_buy",
-    "cannot_sell_all",
-    "is_open_source",
-    "is_in_dex"
-  ];
+  // Only core transaction-safety signals are required for a complete result.
+  // Provider-specific optional fields are reported as partial coverage, not fatal errors.
+  const REQUIRED_SECURITY_INDICATORS = ["is_honeypot", "cannot_buy", "is_open_source"];
+  const OPTIONAL_SECURITY_INDICATORS = ["owner_change_balance", "cannot_sell_all", "is_in_dex"];
   const isValidBinaryIndicator = value =>
     value === "0" || value === "1" || value === 0 || value === 1;
 
   const invalidOrMissingIndicators = REQUIRED_SECURITY_INDICATORS.filter(
+    field => !isValidBinaryIndicator(rawToken[field])
+  );
+  const missingOptionalIndicators = OPTIONAL_SECURITY_INDICATORS.filter(
     field => !isValidBinaryIndicator(rawToken[field])
   );
 
@@ -601,14 +617,13 @@ async function checkTokenSecurity({
       ...evaluated,
       verdict: evaluated.verdict === "BLOCK" ? "BLOCK" : "UNVERIFIED",
       riskLevel: evaluated.verdict === "BLOCK" ? evaluated.riskLevel : "UNKNOWN",
-      findings: [
-        ...evaluated.findings,
-        {
+      findings: evaluated.findings.some(finding => finding.code === "INCOMPLETE_SECURITY_DATA")
+        ? evaluated.findings
+        : [...evaluated.findings, {
           code: "INCOMPLETE_SECURITY_DATA",
           severity: "medium",
           message: `GoPlus response has missing or invalid core security indicators (${invalidOrMissingIndicators.join(", ")}); cannot fully verify token safety.`
-        }
-      ],
+        }],
       reasonCodes: [...new Set([...evaluated.reasonCodes, "INCOMPLETE_SECURITY_DATA"])],
       provider: "goplus",
       timestamp: now,
@@ -616,12 +631,24 @@ async function checkTokenSecurity({
     };
   }
 
+  if (missingOptionalIndicators.length > 0) {
+    evaluated.dataStatus = "PARTIAL";
+    evaluated.reasonCodes = [...new Set([...(evaluated.reasonCodes || []), "OPTIONAL_SECURITY_FIELDS_UNAVAILABLE"])];
+    evaluated.findings = [
+      ...(evaluated.findings || []),
+      { code: "OPTIONAL_SECURITY_FIELDS_UNAVAILABLE", severity: "info",
+        message: `GoPlus did not report optional indicators: ${missingOptionalIndicators.join(", ")}.` }
+    ];
+  }
+
   // 12. In-memory Cache Store
   // Only cache complete evaluations, never incomplete or transient responses.
-  tokenCache.set(cacheKey, {
-    timestamp: now,
-    result: evaluated
-  });
+  if (evaluated.dataStatus === "AVAILABLE") {
+    tokenCache.set(cacheKey, {
+      timestamp: now,
+      result: evaluated
+    });
+  }
 
   return evaluated;
 }

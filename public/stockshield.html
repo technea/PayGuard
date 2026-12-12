@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="/assets/css/afterbook-stockshield.css">
   <link rel="stylesheet" href="/assets/css/stockshield-mobile.css">
   <link rel="stylesheet" href="/assets/css/market-calculator-link.css">
+  <script src="/assets/js/stock-icons.js" defer></script>
   <script src="/assets/js/stockshield.js" defer></script>
   <script src="/assets/js/dashboard-shell.js" defer></script>
 </head>
@@ -99,7 +100,7 @@
 
       <section id="stock-directory" class="ss-evidence-section ss-discovery market-tape-panel" aria-labelledby="discovery-title">
         <div class="ss-section-head market-tape-heading">
-          <div><p class="ss-kicker">BASE MARKET · LIVE TAPE</p><h2 id="discovery-title">Stock Market</h2></div>
+          <div><p class="ss-kicker">BASE MARKET · LIVE TAPE</p><h2 id="discovery-title">Tokenized stock market</h2><p class="market-section-summary">Browse issuer-referenced assets first. Then inspect the evidence behind any contract before acting.</p></div>
           <div class="market-tape-actions">
             <span class="market-live-indicator" id="market-live-indicator"><span></span> Waiting for data</span>
             <button class="ss-button ss-button-secondary" id="discovery-refresh" type="button">Refresh</button>
@@ -117,7 +118,7 @@
         <div class="ss-table-wrap market-table-wrap" id="discovery-table-wrap" hidden tabindex="0" role="region" aria-label="Base tokenized stock market table">
           <table class="ss-table market-table">
             <thead><tr>
-              <th scope="col" class="market-stock-column">Stock</th>
+              <th scope="col" class="market-stock-column">Asset</th>
               <th scope="col" class="ss-number">Issuer reference</th>
               <th scope="col" class="ss-number">Base price</th>
               <th scope="col" class="ss-number">Gap</th>

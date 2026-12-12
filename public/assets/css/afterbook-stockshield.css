@@ -346,3 +346,17 @@ h1,h2,h3,.ss-overview-value,.market-summary-card .ss-overview-value{font-family:
 .market-table th:nth-child(6),.market-table td:nth-child(6){width:18%}
 .market-table th:nth-child(7),.market-table td:nth-child(7){width:20%}
 .market-reference-cell,.market-price-cell{font-weight:600!important;font-variant-numeric:tabular-nums}
+
+
+/* Final market polish: white-first light mode, real brand marks, and clearer hierarchy. */
+:root {
+  --ss-canvas:#ffffff;
+  --ss-surface:#ffffff;
+  --ss-raised:#f7f8fa;
+  --ss-line:#e2e8f0;
+  --ss-line-soft:#eef2f7;
+}
+.market-token-icon img{width:20px;height:20px;display:block;object-fit:contain;border-radius:50%}
+.market-token-icon[data-fallback="true"]{font-family:var(--ss-mono);font-size:9px;background:var(--ss-blue-deep);color:var(--ss-blue)}
+.market-section-summary{max-width:62ch;margin:5px 0 0;color:var(--ss-muted);font-size:11px;line-height:1.55}
+:root[data-theme="dark"] .market-section-summary{color:var(--ss-muted)}

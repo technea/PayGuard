@@ -439,6 +439,29 @@
     if (observed) params.set("updated", String(observed));
     return `/calculators?${params.toString()}`;
   };
+  const makeStockIcon = (stock, ticker) => {
+    const icon = document.createElement("span");
+    icon.className = "market-token-icon";
+    const resolved = window.PayGuardStockIcons?.resolve?.(stock, ticker) || { fallback: String(ticker || stock.symbol).slice(0, 3).toUpperCase() };
+    const fallback = () => {
+      icon.replaceChildren();
+      icon.textContent = resolved.fallback;
+      icon.dataset.fallback = "true";
+    };
+    if (!resolved.url) {
+      fallback();
+      return icon;
+    }
+    const image = document.createElement("img");
+    image.src = resolved.url;
+    image.alt = `${stock.name || ticker || stock.symbol} logo`;
+    image.loading = "lazy";
+    image.decoding = "async";
+    image.referrerPolicy = "no-referrer";
+    image.addEventListener("error", fallback, { once: true });
+    icon.appendChild(image);
+    return icon;
+  };
   const renderDiscovery = () => {
     const query = $("discovery-search").value.trim().toLowerCase();
     const sort = $("discovery-sort").value;
@@ -487,9 +510,7 @@
       identity.className = "market-stock-column";
       const identityWrap = document.createElement("div");
       identityWrap.className = "market-stock-identity";
-      const icon = document.createElement("span");
-      icon.className = "market-token-icon";
-      icon.textContent = String(ticker || stock.symbol).slice(0, 3).toUpperCase();
+      const icon = makeStockIcon(stock, ticker);
       const textWrap = document.createElement("span");
       textWrap.className = "market-stock-copy";
       const symbol = document.createElement("strong");

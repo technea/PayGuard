@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PayGuard — Base Ecosystem Security Intelligence</title>
+  <title>PayGuard — Read-only security agent for Base</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -1398,7 +1398,7 @@
     </button>
     <ul class="nav-links" id="landingNavLinks">
       <li><a href="#products">Products</a></li>
-      <li><a href="#features">Security Mesh</a></li>
+      <li><a href="#features">Agent flow</a></li>
       <li><a href="/dashboard">Dashboard</a></li>
       <li><a href="/whitepaper">Whitepaper</a></li>
       <li><a href="/docs">Docs</a></li>
@@ -1424,14 +1424,13 @@
       </div>
 
       <h1 class="hero-title">
-        Base Ecosystem
-        <span class="gradient-text">Security Intelligence</span>
-        Platform
+        A read-only
+        <span class="gradient-text">security agent</span>
+        for Base
       </h1>
 
       <p class="hero-subtitle">
-        Read-only, evidence-based tools to assess URLs, Base tokens, wallet addresses,
-        transaction calldata, and x402 payment requests before you trust them.
+        PayGuard gives agents an evidence trail before they inspect a Base tokenized stock, evaluate a contract, or preflight an x402 payment. It explains what was checked, what was blocked, and what remains unknown.
       </p>
 
       <div class="cta-group">
@@ -1491,35 +1490,35 @@
 
   <!-- Institutional Products Section -->
   <section class="section-container" id="products">
-    <h2 class="section-title">Base-first security checks and intelligence</h2>
+    <h2 class="section-title">One agent. Evidence before action.</h2>
     <div class="product-grid">
       <div class="product-card">
         <div>
-          <h3>Base Token &amp; Address Intelligence</h3>
-          <p>Provider-backed signals help assess supported Base tokens and wallet addresses. Missing or incomplete data is reported as UNVERIFIED.</p>
+          <h3>StockShield Agent</h3>
+          <p>The dashboard agent checks issuer references, exact Base contract identity, reported liquidity, freshness, and policy outcomes for tokenized stocks. Missing evidence remains visible.</p>
         </div>
-        <a href="/dashboard" class="card-btn">Explore Security Checks &rarr;</a>
+        <a href="/dashboard#stockshield" class="card-btn">Open StockShield Agent &rarr;</a>
       </div>
       <div class="product-card">
         <div>
-          <h3>Transaction &amp; Payment Review</h3>
-          <p>Inspect supported transaction calldata and compare x402 payment requests with caller-defined policies. PayGuard does not sign, execute, or block transactions.</p>
+          <h3>x402 payment preflight</h3>
+          <p>The agent compares network, asset, payee, amount, cumulative spend, and approval thresholds before a payment payload is created. It never signs or settles.</p>
         </div>
-        <a href="/dashboard" class="card-btn">Review a Request &rarr;</a>
+        <a href="/dashboard" class="card-btn">Inspect the Agent &rarr;</a>
       </div>
     </div>
   </section>
 
-  <!-- 3-Step Feature Vertical Timeline -->
+  <!-- 3-Step Agent Review Flow -->
   <section class="pg-timeline" id="features">
     <!-- Continuous glowing vertical spine -->
     <div class="timeline-spine"></div>
 
-    <!-- Step 1: Analyzes submitted URLs -->
+    <!-- Step 1: Receives a security request -->
     <div class="timeline-row">
       <div class="timeline-content">
-        <h3>Analyzes submitted URLs</h3>
-        <p>Checks submitted URL text for lookalike domains, Unicode and punycode, suspicious patterns, and optional reputation signals. The target URL is not opened.</p>
+        <h3>Receives a security request</h3>
+        <p>The agent accepts a tokenized-stock or payment request and keeps the request read-only. It does not open links, sign transactions, or take custody.</p>
         <a href="/dashboard" class="card-btn">Launch Tool &rarr;</a>
       </div>
 
@@ -1544,11 +1543,11 @@
       </div>
     </div>
 
-    <!-- Step 2: Checks Base security signals -->
+    <!-- Step 2: Checks Base evidence -->
     <div class="timeline-row reverse">
       <div class="timeline-content">
-        <h3>Checks Base security signals</h3>
-        <p>Reviews available provider-backed data for supported Base tokens and addresses. Missing or incomplete evidence is reported as UNVERIFIED.</p>
+        <h3>Checks Base evidence</h3>
+        <p>StockShield compares issuer references, contract addresses, market observations, liquidity, and freshness. Missing or incomplete evidence is reported as UNVERIFIED.</p>
         <a href="/dashboard" class="card-btn">Launch Tool &rarr;</a>
       </div>
 
@@ -1567,11 +1566,11 @@
       </div>
     </div>
 
-    <!-- Step 3: Reviews before you trust -->
+    <!-- Step 3: Explains the boundary -->
     <div class="timeline-row">
       <div class="timeline-content">
-        <h3>Reviews before you trust</h3>
-        <p>Inspects supported transaction calldata and checks x402 payment requests against explicit policy constraints. Results are advisory; PayGuard does not execute or block transactions.</p>
+        <h3>Explains before you act</h3>
+        <p>The Agent section shows the latest policy event, allowed capabilities, and blocked error code. It remains advisory-only with execution disabled.</p>
         <a href="/dashboard" class="card-btn">Launch Tool &rarr;</a>
       </div>
 
@@ -1632,10 +1631,10 @@
       <div class="footer-col">
         <h4>Security Platform</h4>
         <ul>
-          <li><a href="#products">Base Token &amp; Address Checks</a></li>
-          <li><a href="#products">Calldata &amp; x402 Review</a></li>
-          <li><a href="/dashboard">Security Dashboard</a></li>
-          <li><a href="/dashboard">Transaction Simulator</a></li>
+          <li><a href="/dashboard#stockshield">StockShield Agent</a></li>
+          <li><a href="#products">x402 payment preflight</a></li>
+          <li><a href="/dashboard">Agent dashboard</a></li>
+          <li><a href="/dashboard#stockshield">Evidence trail</a></li>
         </ul>
       </div>
       <div class="footer-col">
