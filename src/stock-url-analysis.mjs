@@ -1,4 +1,4 @@
-const COMPANY_DOMAINS = [
+const COMPANY_DOMAINS = Object.freeze([
   ["Apple","AAPL","apple.com"],["Microsoft","MSFT","microsoft.com"],["NVIDIA","NVDA","nvidia.com"],
   ["Amazon","AMZN","amazon.com"],["Alphabet","GOOGL","abc.xyz"],["Meta","META","meta.com"],
   ["Tesla","TSLA","tesla.com"],["Berkshire Hathaway","BRK.B","berkshirehathaway.com"],
@@ -20,10 +20,10 @@ const COMPANY_DOMAINS = [
   ["GE Aerospace","GE","geaerospace.com"],["Boeing","BA","boeing.com"],["Lockheed Martin","LMT","lockheedmartin.com"],
   ["Goldman Sachs","GS","goldmansachs.com"],["Morgan Stanley","MS","morganstanley.com"],
   ["Bank of America","BAC","bankofamerica.com"],["BlackRock","BLK","blackrock.com"],["PayPal","PYPL","paypal.com"]
-].map(([company_name,ticker,registered_domain])=>({
+].map(([company_name,ticker,registered_domain])=>Object.freeze({
   company_name,ticker,registered_domain,verification_status:"UNVERIFIED_CANDIDATE",
-  verified_at:null,verification_source:null,investor_relations_url:null,approved_subdomains:[]
-}));
+  verified_at:null,verification_source:null,investor_relations_url:null,approved_subdomains:Object.freeze([])
+})));
 
 const levenshtein = (a,b) => {
   const row = Array.from({length:b.length+1},(_,i)=>i);
@@ -53,10 +53,23 @@ function parseStockUrl(raw) {
   if(!host || host==="localhost" || host.endsWith(".localhost") || host.endsWith(".local") || /^\d+(?:\.\d+){3}$/.test(host) || host.includes(":")) throw new TypeError("A public company website hostname is required.");
   return {url,host,registeredDomain:host.split(".").slice(-2).join(".")};
 }
+
+export function matchStockCompanyDomain(host, registry=COMPANY_DOMAINS) {
+  const normalized=hostToAscii(host);
+  if(!normalized) return null;
+  return registry.find(company=>normalized===company.registered_domain ||
+    (company.approved_subdomains||[]).some(subdomain=>normalized===hostToAscii(subdomain))) || null;
+}
+
+function findUnapprovedSubdomain(host, registry=COMPANY_DOMAINS) {
+  return registry.find(company=>host.endsWith("."+company.registered_domain) &&
+    !(company.approved_subdomains||[]).some(subdomain=>host===hostToAscii(subdomain))) || null;
+}
+
 function detectLookalikes(host) {
   const findings=[];
-  for(const c of COMPANY_DOMAINS){
-    const domain=c.registered_domain, brand=domain.split(".")[0];
+  for(const company of COMPANY_DOMAINS){
+    const domain=company.registered_domain, brand=domain.split(".")[0];
     if(host===domain || host.endsWith("."+domain)) continue;
     const labels=host.split(".");
     const registered=labels.slice(-2).join(".");
@@ -65,39 +78,83 @@ function detectLookalikes(host) {
     const embedded=host.includes(domain) || host.includes(brand+"-") || host.includes("-"+brand);
     const brandish=labels.some(label=>label===brand || label.startsWith(brand+"-") || label.endsWith("-"+brand));
     if(close || embedded || brandish){
-      findings.push({company:c.company_name,ticker:c.ticker,reference_domain:domain,matched_host:host,
+      findings.push({company:company.company_name,ticker:company.ticker,reference_domain:domain,matched_host:host,
         reason:close?"POSSIBLE_TYPO_OR_CHARACTER_SUBSTITUTION":"BRAND_NAME_EMBEDDED_IN_UNRELATED_HOST"});
     }
   }
   return findings.slice(0,5);
 }
-export function analyzeStockUrl(rawUrl,{threatIntel=null,ml=null}={}) {
-  const parsed=parseStockUrl(rawUrl);
-  const company=COMPANY_DOMAINS.find(c=>parsed.host===c.registered_domain || parsed.host.endsWith("."+c.registered_domain));
-  const lookalikes=detectLookalikes(parsed.host);
-  const listed=threatIntel?.status==="MATCH" && threatIntel?.matched===true &&
-    ["CRITICAL","HIGH"].includes(threatIntel?.riskLevel);
-  const verdict=listed?"PHISHING_CONFIRMED":lookalikes.length?"SUSPICIOUS_LOOKALIKE":"UNVERIFIED";
+
+function normalizeThreatIntel(threatIntel) {
+  if(!threatIntel || typeof threatIntel!=="object") return {provider:null,status:"UNAVAILABLE",matched:false,risk_level:"UNKNOWN",sources:[],scope:null};
+  const sources=Array.isArray(threatIntel.sourceFlags)?threatIntel.sourceFlags.filter(value=>typeof value==="string"):
+    Array.isArray(threatIntel.sources)?threatIntel.sources.filter(value=>typeof value==="string"):[];
   return {
-    submitted_url:rawUrl,normalized_url:parsed.url.toString(),host:parsed.host,registered_domain:parsed.registeredDomain,
-    verdict,reason:listed?"Existing URL Sentinel threat-intelligence feed reports a high-confidence match.":
-      lookalikes.length?"The hostname contains a company-brand lookalike signal; ownership is not established.":
-      company?"This company domain is in the candidate list but has not been independently verified.":"No independently verified issuer-domain match is available.",
-    domain_verification:{status:company?"UNVERIFIED_CANDIDATE":"NO_VERIFIED_MATCH",company:company?.company_name||null,
-      ticker:company?.ticker||null,verification_status:company?.verification_status||null,verified_at:null,
-      structural_flags:[...(parsed.url.protocol==="http:"?["not_https"]:[]),...(parsed.host.startsWith("xn--")?["punycode_hostname"]:[])],
-      lookalikes},
-    threat_intelligence:threatIntel?{provider:threatIntel.provider||"URL Sentinel",status:threatIntel.status,
-      matched:threatIntel.matched===true,risk_level:threatIntel.riskLevel||"UNKNOWN",
-      sources:threatIntel.sourceFlags||[],scope:threatIntel.matchScope||null}: {status:"UNAVAILABLE",matched:false,sources:[]},
-    ml:ml?{available:ml.status==="AVAILABLE",prediction:ml.label||null,score:ml.probability??null,
-      status:ml.status||"UNAVAILABLE",model_status:ml.modelStatus||null,reason:ml.reason||null}:
-      {available:false,prediction:null,score:null,status:"UNAVAILABLE"},
-    redirect:{status:"NOT_RESOLVED",final_url:null,crosses_domain:false},
-    evidence:[...(lookalikes.map(x=>x.reason)),...(listed?["URL_SENTINEL_HIGH_CONFIDENCE_THREAT_MATCH"]:[]),
-      ...(company?["COMPANY_DOMAIN_IS_UNVERIFIED_CANDIDATE"]:["NO_VERIFIED_COMPANY_DOMAIN_MATCH"])],
-    notice:"A legitimate company website does not prove that a stock token, investment offer or contract is genuine.",
+    provider:typeof threatIntel.provider==="string"?threatIntel.provider:null,
+    status:typeof threatIntel.status==="string"?threatIntel.status:"UNKNOWN",
+    matched:threatIntel.matched===true,
+    risk_level:typeof threatIntel.riskLevel==="string"?threatIntel.riskLevel:"UNKNOWN",
+    sources,
+    scope:typeof threatIntel.matchScope==="string"?threatIntel.matchScope:null
+  };
+}
+
+export function analyzeStockUrl(rawUrl,{threatIntel=null}={}) {
+  const parsed=parseStockUrl(rawUrl);
+  const company=matchStockCompanyDomain(parsed.host);
+  const unapprovedSubdomain=company?null:findUnapprovedSubdomain(parsed.host);
+  const lookalikes=detectLookalikes(parsed.host);
+  const intel=normalizeThreatIntel(threatIntel);
+  const threatMatch=intel.matched && intel.status==="MATCH" && ["CRITICAL","HIGH"].includes(intel.risk_level.toUpperCase());
+  const domainStatus=lookalikes.length?"SUSPICIOUS_LOOKALIKE":company?.verification_status||"NO_VERIFIED_MATCH";
+  const verdict=lookalikes.length?"SUSPICIOUS_LOOKALIKE":threatMatch?"THREAT_MATCH":domainStatus;
+  const structuralFlags=[...(parsed.url.protocol==="http:"?["NOT_HTTPS"]:[]),...(parsed.host.split(".").some(label=>label.startsWith("xn--"))?["PUNYCODE_HOSTNAME"]:[])];
+  if(unapprovedSubdomain) structuralFlags.push("UNAPPROVED_SUBDOMAIN");
+  const candidate=company||unapprovedSubdomain;
+  const matchedOfficialDomain=company?.verification_status==="VERIFIED"?company.registered_domain:null;
+  const reason=lookalikes.length?"The hostname contains a possible company-brand lookalike signal; ownership or maliciousness is not established.":
+    threatMatch?"A separate threat-intelligence source reports a high-confidence match; issuer-domain verification is shown independently.":
+    company?.verification_status==="VERIFIED"?"The hostname matches an issuer domain with recorded official evidence. This does not verify any token, investment offer or contract.":
+    company?"This canonical domain is in the supplied candidate list but has not been independently verified.":
+    unapprovedSubdomain?"This hostname is under a listed candidate domain, but the subdomain is not explicitly approved and is not treated as an issuer match.":
+    "No issuer-domain match is present in the supplied candidate registry; absence from the registry does not establish maliciousness.";
+  const evidence=[
+    ...(company?["CANONICAL_CANDIDATE_DOMAIN_MATCH"]:[]),
+    ...(unapprovedSubdomain?["SUBDOMAIN_NOT_EXPLICITLY_APPROVED"]:[]),
+    ...(lookalikes.map(item=>item.reason)),
+    ...(threatMatch?["SUPPLEMENTARY_THREAT_INTELLIGENCE_HIGH_CONFIDENCE_MATCH"]:[]),
+    ...(matchedOfficialDomain?["OFFICIAL_DOMAIN_EVIDENCE_RECORDED"]:[]),
+    ...(!candidate&&!lookalikes.length?["NO_VERIFIED_COMPANY_DOMAIN_MATCH"]:[])
+  ];
+  return {
+    submitted_url:rawUrl,
+    normalized_url:parsed.url.toString(),
+    host:parsed.host,
+    registered_domain:parsed.registeredDomain,
+    verdict,
+    reason,
+    domain_verification:{
+      status:domainStatus,
+      company:candidate?.company_name||null,
+      ticker:candidate?.ticker||null,
+      canonical_domain:candidate?.registered_domain||null,
+      matched_official_domain:matchedOfficialDomain,
+      verification_status:candidate?.verification_status||null,
+      verified_at:candidate?.verified_at||null,
+      verification_source:candidate?.verification_source||null,
+      investor_relations_url:candidate?.investor_relations_url||null,
+      approved_subdomains:[...(candidate?.approved_subdomains||[])],
+      subdomain_authorized:company!==null,
+      structural_flags:structuralFlags,
+      lookalikes
+    },
+    lookalike_warnings:lookalikes,
+    threat_intelligence:{...intel,high_confidence_match:threatMatch},
+    evidence,
+    notice:"This check concerns issuer-domain matching only. It does not authenticate a tokenized stock, investment offer, wallet, smart contract, or transaction. A domain not in the candidate list is not automatically malicious.",
     advisory_only:true
   };
 }
+
 export const stockUrlCompanyCount=COMPANY_DOMAINS.length;
+export const stockUrlCompanies=COMPANY_DOMAINS;

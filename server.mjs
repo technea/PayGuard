@@ -226,7 +226,7 @@ function inc(map, key, amount = 1) { map.set(key, (map.get(key) || 0) + amount);
 function routeLabel(path) {
   if (path === "/api/stockshield/contract-security") return "stockshield_contract_security";
   if (path === "/api/analyze-url") return "analyze_url";
-  if (path === "/api/stock-url-analysis") return "stock_url_analysis";
+  if (path === "/api/stock-url-analysis" || path === "/stock-url-analysis") return "stock_url_analysis";
   if (path === "/api/check-payment") return "check_payment";
   if (path === "/api/threat-report") return "threat_report";
   if (path === "/api/inspect-calldata") return "inspect_calldata";
@@ -257,7 +257,7 @@ function recordRequest(route, statusCode, durationSeconds) {
   DURATION_BUCKETS.forEach((bound, i) => { if (durationSeconds <= bound) hist.buckets[i]++; });
 }
 function recordVerdict(tool, verdict) {
-  const allowed = new Set(["PASS", "REVIEW", "BLOCK", "KNOWN_MALICIOUS", "SUSPICIOUS", "CAUTION", "NO_KNOWN_THREAT", "EXPECTED_DOMAIN_MATCH", "UNVERIFIED"]);
+  const allowed = new Set(["PASS", "REVIEW", "BLOCK", "KNOWN_MALICIOUS", "SUSPICIOUS", "CAUTION", "NO_KNOWN_THREAT", "EXPECTED_DOMAIN_MATCH", "UNVERIFIED", "VERIFIED", "UNVERIFIED_CANDIDATE", "NO_VERIFIED_MATCH", "SUSPICIOUS_LOOKALIKE", "THREAT_MATCH"]);
   if (allowed.has(verdict)) inc(toolVerdicts, tool + "|" + verdict);
 }
 function renderMetrics() {
@@ -555,22 +555,26 @@ async function requestUrlMlPrediction(url) {
   }
 }
 
-const routes = new Map([
-  ["/api/stock-url-analysis", async input => {
+async function stockUrlAnalysisHandler(input) {
     if (typeof input?.url !== "string" || !input.url.trim() || input.url.length > 2048) {
       const error = new Error("Enter a valid company website URL.");
       error.statusCode = 422;
       throw error;
     }
-    const [sentinel, ml] = await Promise.all([
-      analyzeUrlSecurity({ url: input.url.trim() }).catch(() => null),
-      requestUrlMlPrediction(input.url.trim())
-    ]);
-    const threatIntel = sentinel?.threatIntel || ml?.threatIntel || null;
-    const result = analyzeStockUrl(input.url.trim(), { threatIntel, ml });
+    let result;
+    try {
+      result = analyzeStockUrl(input.url.trim());
+    } catch (error) {
+      if (error instanceof TypeError && !Number.isInteger(error.statusCode)) error.statusCode = 422;
+      throw error;
+    }
     recordVerdict("stock_url_analysis", result.verdict);
     return result;
-  }],
+}
+
+const routes = new Map([
+  ["/api/stock-url-analysis", stockUrlAnalysisHandler],
+  ["/stock-url-analysis", stockUrlAnalysisHandler],
   ["/api/analyze-url", async input => {
     const [baseResult, ml] = await Promise.all([
       analyzeUrlSecurity(input),
@@ -671,9 +675,11 @@ async function requestHandler(req, res) {
   const started = process.hrtime.bigint();
   let route = "other";
   let statusCode = 500;
+  let requestPath = "";
   inFlight++;
   try {
     const parsed = new URL(req.url || "/", "http://localhost");
+    requestPath = parsed.pathname;
     route = routeLabel(parsed.pathname);
 
     // Remote MCP Streamable HTTP transport endpoint
@@ -953,6 +959,7 @@ async function requestHandler(req, res) {
           health: "/health",
           mcp: "/mcp",
           analyzeUrl: "/api/analyze-url",
+          stockUrlAnalysis: "/api/stock-url-analysis",
           checkPayment: "/api/check-payment",
           threatReport: "/api/threat-report",
           inspectCalldata: "/api/inspect-calldata",
@@ -1160,7 +1167,9 @@ async function requestHandler(req, res) {
     console.error("[PayGuard Server Error]", error);
     statusCode = Number.isInteger(error && error.statusCode) ? error.statusCode : 500;
     const message = statusCode >= 500 ? (process.env.NODE_ENV === "development" ? (error.stack || error.message) : "Internal error. Check server logs.") : error.message;
-    return sendJson(res, statusCode, { error: message });
+    const body = { error: message };
+    if (requestPath === "/api/stock-url-analysis" || requestPath === "/stock-url-analysis") body.status = "ANALYSIS_ERROR";
+    return sendJson(res, statusCode, body);
   } finally {
     inFlight = Math.max(0, inFlight - 1);
     if (!(route === "other" && req.url === "/metrics")) {
