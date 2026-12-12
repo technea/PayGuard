@@ -33,9 +33,10 @@ test("Stock Market renders a searchable tape and keeps missing observations visi
   assert.match(theme, /font-family:"Poppins"/);
   assert.match(theme, /\.market-table tbody td/);
   assert.match(theme, /\.market-mobile-card/);
-  assert.match(shell, /pg-agent-tab/);
+  assert.match(shell, /pg-agent-tab pg-sidebar-sub-link/);
+  assert.match(shell, /<span>Agent<\/span>/);
   assert.match(shell, /pg-agent-view/);
-  assert.match(shell, /\/stockshield\/workstation\?embed=1/);
+  assert.match(shell, /\/assets\/stockshield-agent\.html\?embed=1/);
   assert.match(shell, /id === "stockshield" \|\| id === "agent"/);
   assert.match(readFileSync(new URL("../public/stockshield-workstation.html", import.meta.url), "utf8"), /embeddedInDashboard/);
 });
@@ -45,4 +46,14 @@ test("Market UI does not add trading or fabricate observations", () => {
   assert.doesNotMatch(script, /executeTrade|eth_sendTransaction/);
   assert.match(html, /Missing observations stay visible/);
   assert.match(script, /No market data is being shown until the backend responds/);
+});
+
+
+test("dedicated StockShield Agent page uses existing deterministic inspection and chat APIs", () => {
+  const agent = readFileSync(new URL("../public/assets/stockshield-agent.html", import.meta.url), "utf8");
+  assert.match(agent, /\/api\/stockshield\/inspect\?address=/);
+  assert.match(agent, /\/api\/stockshield\/chat/);
+  assert.match(agent, /DETERMINISTIC VERDICT/);
+  assert.match(agent, /NO SIGNING/);
+  assert.doesNotMatch(agent, /eth_sendTransaction|personal_sign|wallet\.request/);
 });

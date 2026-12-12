@@ -59,7 +59,7 @@
     aside.appendChild(nav);
     const links = document.createElement("div");
     links.className = "pg-sidebar-route-links";
-    links.innerHTML = '<button class="pg-sidebar-link pg-stockshield-tab" type="button" aria-controls="pg-stockshield-view" aria-pressed="false">' + navSvg.stockshield + '<span>Stock Market</span></button><button class="pg-sidebar-link pg-agent-tab" type="button" aria-controls="pg-agent-view" aria-pressed="false">' + navSvg.overview + '<span>AI Agent</span></button><a class="pg-sidebar-link pg-calculators-link" href="/calculators">' + navSvg.calculator + '<span>Calculators</span></a>';
+    links.innerHTML = '<div class="pg-stockshield-group"><button class="pg-sidebar-link pg-stockshield-tab" type="button" aria-controls="pg-stockshield-view" aria-pressed="false">' + navSvg.stockshield + '<span>StockShield</span></button><button class="pg-sidebar-link pg-agent-tab pg-sidebar-sub-link" type="button" aria-controls="pg-agent-view" aria-pressed="false">' + navSvg.overview + '<span>Agent</span></button></div><a class="pg-sidebar-link pg-calculators-link" href="/calculators">' + navSvg.calculator + '<span>Calculators</span></a>';
     aside.appendChild(links);
     const foot = document.createElement("div");
     foot.className = "pg-sidebar-foot";
@@ -79,7 +79,7 @@
     agentView.setAttribute("aria-label", "StockShield AI Agent workspace");
     const agentFrame = document.createElement("iframe");
     agentFrame.className = "pg-stockshield-frame pg-agent-frame"; agentFrame.title = "StockShield AI Agent security workspace";
-    agentFrame.src = "/stockshield/workstation?embed=1"; agentFrame.loading = "lazy";
+    agentFrame.src = "/assets/stockshield-agent.html?embed=1"; agentFrame.loading = "lazy";
     agentFrame.setAttribute("allow", "clipboard-write");
     agentView.appendChild(agentFrame); main.appendChild(agentView);
     header.after(aside, main);
