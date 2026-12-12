@@ -21,6 +21,7 @@ import { handleMcpHttpRequest } from "./src/mcp/streamable-http.mjs";
 import { runSecurityAssessment } from "./src/agent/orchestrator.mjs";
 import { BAZAAR_DISCOVERY_METADATA, build402Challenge, verifyPaymentProof } from "./paybox.mjs";
 import { proxyStockShieldRequest } from "./src/stockshield-proxy.mjs";
+import { analyzeStockUrl } from "./src/stock-url-analysis.mjs";
 
 function loadStockShieldHtml() {
   const candidates = [
@@ -225,6 +226,7 @@ function inc(map, key, amount = 1) { map.set(key, (map.get(key) || 0) + amount);
 function routeLabel(path) {
   if (path === "/api/stockshield/contract-security") return "stockshield_contract_security";
   if (path === "/api/analyze-url") return "analyze_url";
+  if (path === "/api/stock-url-analysis") return "stock_url_analysis";
   if (path === "/api/check-payment") return "check_payment";
   if (path === "/api/threat-report") return "threat_report";
   if (path === "/api/inspect-calldata") return "inspect_calldata";
@@ -554,6 +556,21 @@ async function requestUrlMlPrediction(url) {
 }
 
 const routes = new Map([
+  ["/api/stock-url-analysis", async input => {
+    if (typeof input?.url !== "string" || !input.url.trim() || input.url.length > 2048) {
+      const error = new Error("Enter a valid company website URL.");
+      error.statusCode = 422;
+      throw error;
+    }
+    const [sentinel, ml] = await Promise.all([
+      analyzeUrlSecurity({ url: input.url.trim() }).catch(() => null),
+      requestUrlMlPrediction(input.url.trim())
+    ]);
+    const threatIntel = sentinel?.threatIntel || ml?.threatIntel || null;
+    const result = analyzeStockUrl(input.url.trim(), { threatIntel, ml });
+    recordVerdict("stock_url_analysis", result.verdict);
+    return result;
+  }],
   ["/api/analyze-url", async input => {
     const [baseResult, ml] = await Promise.all([
       analyzeUrlSecurity(input),
@@ -850,39 +867,7 @@ async function requestHandler(req, res) {
       return res.end(page);
     }
 
-    if (req.method === "POST" && parsed.pathname === "/api/stock-url-analysis") {
-      if (inFlight > MAX_CONCURRENT_REQUESTS) return sendJson(res, 429, { error: "Server busy. Try again shortly." });
-      const input = await readJson(req);
-      if (!input || typeof input.url !== "string" || !input.url.trim() || input.url.length > 2048) {
-        return sendJson(res, 422, { error: "Enter a valid stock/company website URL." });
-      }
-      const endpoint = String(process.env.STOCK_URL_ANALYSIS_BACKEND_URL || "").trim();
-      if (!endpoint) return sendJson(res, 503, { error: "Stock URL Analysis backend is not configured yet." });
-      let target;
-      try {
-        target = new URL(endpoint);
-        if (target.protocol !== "https:") throw new Error("HTTPS required");
-      } catch {
-        return sendJson(res, 503, { error: "Stock URL Analysis backend configuration is invalid." });
-      }
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 12000);
-      try {
-        const upstream = await fetch(target, {
-          method: "POST",
-          headers: { "content-type": "application/json", "accept": "application/json" },
-          body: JSON.stringify({ url: input.url.trim() }),
-          signal: controller.signal,
-          redirect: "error"
-        });
-        const body = await upstream.json().catch(() => ({ error: "Invalid backend response." }));
-        return sendJson(res, upstream.status, body);
-      } catch (error) {
-        return sendJson(res, error?.name === "AbortError" ? 504 : 502, {
-          error: error?.name === "AbortError" ? "Stock URL Analysis timed out." : "Stock URL Analysis service is unavailable."
-        });
-      } finally { clearTimeout(timer); }
-    }
+
 
     // StockShield Base Tokenized Stock AI Agent Dashboard
     if (req.method === "GET" && parsed.pathname === "/stockshield") {
