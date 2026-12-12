@@ -506,6 +506,18 @@ async function requestUrlMlPrediction(url) {
       ? Number.NaN : Number(data.malicious_probability);
     const decisionScore = data.decision_score === null || data.decision_score === undefined
       ? Number.NaN : Number(data.decision_score);
+    if (data.model_version === "url_model_v2" &&
+        !(Number.isFinite(probability) && probability >= 0 && probability <= 1)) {
+      // e.g. INVALID_URL: nothing was scored, so do not let the UI render a null score as 0%.
+      return {
+        status: "DEGRADED",
+        prediction: null,
+        label: null,
+        probability: null,
+        decisionScore: null,
+        reason: typeof data.headline === "string" ? data.headline.slice(0, 120) : "URL could not be scored."
+      };
+    }
     return {
       status: "AVAILABLE",
       prediction: targetLabel,
