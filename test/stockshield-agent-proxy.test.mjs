@@ -402,7 +402,7 @@ test("proxy supports Base stock discovery and per-contract live market snapshots
   assert.equal(discovery.body.stocks.length, 2);
   assert.equal(discovery.body.stocks[1].market.price_usd, null);
   assert.equal(discovery.body.stocks[1].market.liquidity.reported_total_liquidity_usd, null);
-  assert.match(discoveryUrl, /\/stockshield\/discovery\?limit=25$/);
+  assert.match(discoveryUrl, /\/stockshield\/discovery\?limit=50$/);
 
   const malformedDiscovery = await proxyStockShieldRequest({
     operation: "discovery",
@@ -478,7 +478,7 @@ test("StockShield Market uses the full issuer directory endpoint and Stock Marke
   assert.match(html, /Base price/);
   assert.match(html, /Pool liquidity/);
   assert.match(clientScript, /\/api\/stockshield\/discovery/);
-  assert.match(proxy, /stockshield\/discovery\?limit=25/);
+  assert.match(proxy, /stockshield\/discovery\?limit=50/);
   assert.match(html, /href="\/dashboard"/);
   assert.match(html, /Directory membership does not prove legal backing/);
   assert.doesNotMatch(html, /eth_requestAccounts|eth_sendTransaction/);
