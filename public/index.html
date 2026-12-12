@@ -1218,8 +1218,84 @@
         .url-analysis-pane[hidden] { display:none !important; }
         #stockUrlAnalysisFrame { display:block; width:100%; height:1100px; border:1px solid var(--border-hairline); border-radius:6px; background:#070b12; }
         @media(max-width:680px) { #stockUrlAnalysisFrame { height:1400px; } .url-analysis-tabs button { flex:1 1 auto; } }
-</style>
+
+        /* Afterbook-inspired design tokens and complete light/dark surfaces */
+        :root {
+            color-scheme: dark;
+            --bg-black:#0b0d12; --surface-card:#111722; --surface-console:#0d131d;
+            --border-hairline:#263247; --border-hover:rgba(66,216,232,.45);
+            --text-primary:#eef3fb; --text-secondary:#a8b5c8; --text-muted:#8290a5;
+            --accent-cyan:#42d8e8; --accent-cyan-glow:rgba(66,216,232,.18);
+            --accent-red:#ff687b; --accent-red-glow:rgba(255,104,123,.2);
+            --accent-amber:#f5bd55; --accent-amber-glow:rgba(245,189,85,.18);
+            --accent-green:#47d7a0; --accent-green-glow:rgba(71,215,160,.18);
+            --font-display:'Poppins',-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+            --font-mono:'Fira Code',ui-monospace,monospace;
+            --shadow-3d:0 12px 32px rgba(0,0,0,.22);
+            --shadow-critical:0 12px 32px rgba(255,104,123,.12);
+        }
+        html[data-theme="light"] {
+            color-scheme:light;
+            --bg-black:#f5f7fb; --surface-card:#ffffff; --surface-console:#f1f4f8;
+            --border-hairline:#dce3ed; --border-hover:rgba(31,79,224,.35);
+            --text-primary:#151b28; --text-secondary:#465267; --text-muted:#647187;
+            --accent-cyan:#1f4fe0; --accent-cyan-glow:rgba(31,79,224,.12);
+            --accent-red:#c6283d; --accent-red-glow:rgba(198,40,61,.12);
+            --accent-amber:#9a5b00; --accent-amber-glow:rgba(154,91,0,.12);
+            --accent-green:#147a45; --accent-green-glow:rgba(20,122,69,.12);
+            --shadow-3d:0 8px 24px rgba(22,35,60,.07);
+            --shadow-critical:0 8px 24px rgba(198,40,61,.08);
+        }
+        body { background:var(--bg-black); color:var(--text-primary); font-family:var(--font-display); background-image:radial-gradient(circle at 12% 0,rgba(66,216,232,.07),transparent 34%); }
+        html[data-theme="light"] body { background-image:radial-gradient(circle at 12% 0,rgba(31,79,224,.055),transparent 36%); }
+        .brand-header { border-color:var(--border-hairline); }
+        .brand-title { text-transform:none; letter-spacing:-.045em; }
+        .brand-subtitle { font-family:var(--font-display); letter-spacing:0; text-transform:none; font-size:.78rem; }
+        .kernel-pill,.header-tag { border-radius:999px; letter-spacing:.035em; }
+        .tele-stat-pill { background:var(--surface-card); border-color:var(--border-hairline); color:var(--text-secondary); border-radius:9px; font-family:var(--font-display); }
+        .shift-shortcut-pill { background:var(--surface-card); border-radius:9px; font-family:var(--font-display); }
+        .shift-shortcut-pill kbd { background:var(--surface-console); color:var(--text-primary); }
+        .module-card { background:var(--surface-card); border-color:var(--border-hairline); border-radius:13px; box-shadow:var(--shadow-3d); }
+        .module-header { font-family:var(--font-display); text-transform:none; letter-spacing:.035em; color:var(--text-secondary); }
+        .header-label { font-family:var(--font-display); letter-spacing:-.02em; }
+        .metric-readout { font-family:var(--font-display); letter-spacing:-.045em; }
+        .metric-caption { color:var(--text-secondary); font-size:.9rem; line-height:1.55; }
+        .metric-footer { font-family:var(--font-display); color:var(--text-muted); letter-spacing:0; }
+        .module-nav-bar { background:var(--surface-console); border:1px solid var(--border-hairline); border-radius:11px; padding:6px; }
+        .module-nav-btn { font-family:var(--font-display); border-radius:8px; letter-spacing:0; }
+        .module-nav-btn:hover { background:var(--surface-card); }
+        .module-nav-btn.active { background:color-mix(in srgb,var(--accent-cyan) 10%,var(--surface-card)); border-color:color-mix(in srgb,var(--accent-cyan) 35%,var(--border-hairline)); box-shadow:none; }
+        .preset-title,.preset-pill,.terminal-input,.audit-trigger-btn { font-family:var(--font-display); letter-spacing:0; }
+        .preset-pill,.terminal-input,.input-type-badge,.audit-trigger-btn { border-radius:9px; }
+        .preset-pill,.terminal-input { background:var(--surface-console); border-color:var(--border-hairline); color:var(--text-primary); }
+        .terminal-input { box-shadow:none; min-height:50px; }
+        .terminal-input::placeholder { color:var(--text-muted); }
+        .input-type-badge { background:var(--surface-card); border-color:var(--border-hairline); }
+        .audit-trigger-btn { background:var(--accent-cyan); color:#fff; box-shadow:none; min-height:50px; }
+        html[data-theme="dark"] .audit-trigger-btn { color:#07131a; }
+        .audit-trigger-btn svg { stroke:currentColor; }
+        .verdict-cockpit,.telemetry-console { background:var(--surface-console); border-color:var(--border-hairline); border-radius:12px; box-shadow:none; }
+        .tri-box,.vector-row { background:var(--surface-card); border-color:var(--border-hairline); border-radius:10px; }
+        .tri-box-title { color:var(--text-secondary); font-family:var(--font-display); letter-spacing:0; text-transform:none; }
+        .tri-box-body,.vector-row,.log-line { font-family:var(--font-display); color:var(--text-secondary); }
+        .workspace-intro-copy { background:radial-gradient(circle at 100% 0,rgba(66,216,232,.09),transparent 45%),var(--surface-card); border-color:var(--border-hairline); border-radius:15px; }
+        .workspace-intro h2 { letter-spacing:-.045em; }
+        .workspace-intro p { color:var(--text-secondary); }
+        .intro-stock-link { background:var(--surface-card); color:var(--text-primary); border-color:var(--border-hairline); border-radius:13px; }
+        .intro-stock-link small { color:var(--text-secondary); }
+        .url-analysis-tabs { border-color:var(--border-hairline); }
+        .url-analysis-tabs button { background:var(--surface-console); color:var(--text-secondary); border-color:var(--border-hairline); border-radius:9px; font:600 .82rem var(--font-display); }
+        .url-analysis-tabs button[aria-selected="true"] { color:var(--accent-cyan); background:color-mix(in srgb,var(--accent-cyan) 9%,var(--surface-card)); border-color:color-mix(in srgb,var(--accent-cyan) 40%,var(--border-hairline)); }
+        #stockUrlAnalysisFrame { background:var(--surface-card); border-color:var(--border-hairline); border-radius:12px; }
+        .theme-toggle { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:40px; padding:8px 12px; border:1px solid var(--border-hairline); border-radius:9px; background:var(--surface-card); color:var(--text-primary); font:500 .8rem var(--font-display); cursor:pointer; transition:var(--transition-smooth); }
+        .theme-toggle:hover { border-color:var(--accent-cyan); background:var(--surface-console); }
+        .theme-toggle svg { width:17px; height:17px; }
+        @media(max-width:768px) { .theme-toggle { min-height:42px; } .telemetry-bar { gap:8px; } }
+
+    </style>
     <link rel="stylesheet" href="/assets/css/afterbook-dashboard.css">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
+    <script>try{var pgTheme=localStorage.getItem("payguard-theme");if(pgTheme!=="light"&&pgTheme!=="dark")pgTheme=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=pgTheme;}catch(e){document.documentElement.dataset.theme="dark";}</script>
 </head>
 <body>
 
@@ -1278,6 +1354,7 @@
                 <span>TOKENIZED STOCKS:</span>
                 <strong style="color: var(--accent-cyan);">STOCKSHIELD</strong>
             </a>
+            <button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch theme" title="Switch theme"><span id="themeToggleIcon" aria-hidden="true">☀</span><span id="themeToggleText">Light mode</span></button>
         </div>
     </header>
 
@@ -1464,6 +1541,26 @@
 </div>
 
 <script>
+    // Accessible, persistent theme toggle (Afterbook theme behavior).
+    (function initPayGuardTheme(){
+        const root=document.documentElement, button=document.getElementById('themeToggle');
+        const icon=document.getElementById('themeToggleIcon'), label=document.getElementById('themeToggleText');
+        function applyTheme(theme){
+            root.dataset.theme=theme;
+            try{localStorage.setItem('payguard-theme',theme);}catch(e){}
+            const next=theme==='dark'?'light':'dark';
+            if(icon) icon.textContent=next==='light'?'☀':'☾';
+            if(label) label.textContent=next==='light'?'Light mode':'Dark mode';
+            if(button) button.setAttribute('aria-label','Switch to '+next+' mode');
+            const frame=document.getElementById('stockUrlAnalysisFrame');
+            if(frame&&frame.contentWindow) frame.contentWindow.postMessage({type:'payguard-theme',theme},'*');
+        }
+        applyTheme(root.dataset.theme==='light'?'light':'dark');
+        if(button) button.addEventListener('click',()=>applyTheme(root.dataset.theme==='light'?'dark':'light'));
+        const frame=document.getElementById('stockUrlAnalysisFrame');
+        if(frame) frame.addEventListener('load',()=>frame.contentWindow.postMessage({type:'payguard-theme',theme:root.dataset.theme},'*'));
+    })();
+
     // Shifted Modules Registry
     const MODULES = [
         { id: 'url', name: 'URL Analysis', placeholder: 'Enter a complete website URL beginning with https://', badge: 'URL ANALYSIS' }
