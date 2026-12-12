@@ -470,7 +470,7 @@ test("contract-security proxy validates exact Base chain and token identity", as
   assert.equal(unsupportedChain.status, 502);
 });
 
-test("StockShield Market uses the full issuer directory endpoint and Afterbook-style tape", () => {
+test("StockShield Market uses the full issuer directory endpoint and Stock Market tape", () => {
   const html = readFileSync(path.join(process.cwd(), "public", "stockshield.html"), "utf8");
   const clientScript = readFileSync(path.join(process.cwd(), "public", "assets", "js", "stockshield.js"), "utf8");
   const proxy = readFileSync(path.join(process.cwd(), "src", "stockshield-proxy.mjs"), "utf8");
