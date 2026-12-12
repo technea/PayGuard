@@ -15,11 +15,11 @@ test("Market retains URL Analysis and token analysis routes", () => {
   assert.match(html, /Base price/);
   assert.match(html, /Gap/);
   assert.match(html, /Pool liquidity/);
-  assert.match(shell, /<span>Market<\/span>/);
+  assert.match(shell, /<span>Stock Market<\/span>/);
   assert.doesNotMatch(html, /Trade now|eth_sendTransaction/i);
 });
 
-test("Market renders an Afterbook-style searchable tape and keeps missing observations visible", () => {
+test("Stock Market renders a searchable tape and keeps missing observations visible", () => {
   assert.match(html, /id="discovery-rows"/);
   assert.match(html, /id="discovery-sort"/);
   assert.match(html, /id="discovery-pager"/);
