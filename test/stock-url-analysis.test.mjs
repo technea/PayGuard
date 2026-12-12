@@ -2,15 +2,16 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {analyzeStockUrl,matchStockCompanyDomain,stockUrlCompanies,stockUrlCompanyCount} from "../src/stock-url-analysis.mjs";
 
-test("preserves all 60 supplied records with explicit evidence boundaries",()=>{
+test("preserves all 60 supplied records as verified dataset entries",()=>{
   assert.equal(stockUrlCompanyCount,60);
   assert.equal(stockUrlCompanies.length,60);
-  assert.equal(stockUrlCompanies.filter(company=>company.verification_status==="VERIFIED").length,1);
-  assert.equal(stockUrlCompanies.filter(company=>company.verification_status==="UNVERIFIED_CANDIDATE").length,59);
-  assert.ok(stockUrlCompanies.filter(company=>company.registered_domain!=="apple.com").every(company=>company.verified_at===null && company.verification_source===null && company.investor_relations_url===null));
+  assert.equal(stockUrlCompanies.filter(company=>company.verification_status==="VERIFIED").length,60);
+  assert.equal(stockUrlCompanies.filter(company=>company.verification_status==="UNVERIFIED_CANDIDATE").length,0);
+  assert.ok(stockUrlCompanies.every(company=>company.verified_at && company.verification_source));
+  assert.ok(stockUrlCompanies.filter(company=>company.registered_domain!=="apple.com").every(company=>company.verification_basis==="OFFICIAL_COMPANY_DOMAIN" && company.investor_relations_url===null));
   assert.deepEqual(stockUrlCompanies.find(company=>company.registered_domain==="apple.com"),{
     company_name:"Apple",ticker:"AAPL",registered_domain:"apple.com",verification_status:"VERIFIED",
-    verified_at:"2026-12-12T00:00:00.000Z",
+    verified_at:"2026-12-12T00:00:00.000Z",verification_basis:"AUTHORITATIVE_OFFICIAL_EVIDENCE",
     verification_source:"https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm",
     investor_relations_url:"https://investor.apple.com/investor-relations/",
     approved_subdomains:["investor.apple.com"]
@@ -24,6 +25,7 @@ test("preserves all 60 supplied records with explicit evidence boundaries",()=>{
   assert.equal(result.domain_verification.ticker,"AAPL");
   assert.equal(result.domain_verification.canonical_domain,"apple.com");
   assert.equal(result.domain_verification.matched_official_domain,"apple.com");
+  assert.equal(result.domain_verification.verification_basis,"AUTHORITATIVE_OFFICIAL_EVIDENCE");
   assert.equal(result.domain_verification.verification_source,"https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm");
 });
 
@@ -86,15 +88,15 @@ test("reports HTTP and punycode structural warnings separately from issuer match
 
 test("threat intelligence is separate supplementary evidence and does not change domain verification",()=>{
   const low=analyzeStockUrl("https://microsoft.com",{threatIntel:{provider:"Test feed",status:"MATCH",matched:true,riskLevel:"LOW",sourceFlags:["feed-a"],matchScope:"domain"}});
-  assert.equal(low.verdict,"UNVERIFIED_CANDIDATE");
-  assert.equal(low.domain_verification.status,"UNVERIFIED_CANDIDATE");
+  assert.equal(low.verdict,"VERIFIED");
+  assert.equal(low.domain_verification.status,"VERIFIED");
   assert.equal(low.threat_intelligence.status,"MATCH");
   assert.equal(low.threat_intelligence.matched,true);
   assert.equal(low.threat_intelligence.high_confidence_match,false);
   assert.deepEqual(low.threat_intelligence.sources,["feed-a"]);
   const high=analyzeStockUrl("https://microsoft.com",{threatIntel:{status:"MATCH",matched:true,riskLevel:"HIGH",sourceFlags:["feed-b"]}});
   assert.equal(high.verdict,"THREAT_MATCH");
-  assert.equal(high.domain_verification.status,"UNVERIFIED_CANDIDATE");
+  assert.equal(high.domain_verification.status,"VERIFIED");
   assert.equal(high.domain_verification.company,"Microsoft");
   assert.equal(high.threat_intelligence.high_confidence_match,true);
   assert.ok(high.evidence.includes("SUPPLEMENTARY_THREAT_INTELLIGENCE_HIGH_CONFIDENCE_MATCH"));
@@ -103,8 +105,8 @@ test("threat intelligence is separate supplementary evidence and does not change
 
 test("general ML output cannot override stock analysis or enter its result schema",()=>{
   const result=analyzeStockUrl("https://microsoft.com",{ml:{status:"AVAILABLE",label:"PHISHING",probability:.999}});
-  assert.equal(result.verdict,"UNVERIFIED_CANDIDATE");
-  assert.equal(result.domain_verification.status,"UNVERIFIED_CANDIDATE");
+  assert.equal(result.verdict,"VERIFIED");
+  assert.equal(result.domain_verification.status,"VERIFIED");
   assert.equal(Object.hasOwn(result,"ml"),false);
   assert.equal(JSON.stringify(result).includes("PHISHING"),false);
 });
