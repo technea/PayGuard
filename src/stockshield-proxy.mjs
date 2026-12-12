@@ -21,7 +21,7 @@ const OPERATIONS = {
 
 const OVERALL_STATUSES = new Set(["RISK_DETECTED", "REVIEW", "UNVERIFIED", "NO_RISK_SIGNAL_DETECTED"]);
 const RISK_LEVELS = new Set(["HIGH", "MEDIUM", "REVIEW", "UNVERIFIED", "LOW_NO_SIGNAL"]);
-const ALLOWED_TOOLS = new Set(["identify_token", "verify_issuer", "check_liquidity", "check_nav", "analyze_manipulation"]);
+const ALLOWED_TOOLS = new Set(["identify_token", "verify_issuer", "check_liquidity", "check_nav", "analyze_manipulation", "audit_contract"]);
 const EVIDENCE_KEYS = ["authenticity", "oracle", "liquidity", "market_manipulation"];
 const SOURCE_STATUSES = {
   authenticity: ["VERIFIED", "SUSPICIOUS_SYMBOL_MISMATCH", "SUSPICIOUS_POSSIBLE_IMPERSONATION", "UNVERIFIED"],
@@ -134,6 +134,18 @@ function validChatResponse(value, expectedAddress) {
     if (value.sources[key] !== undefined && !validEvidenceSource(sourceType, value.sources[key])) {
       return false;
     }
+  }
+
+  if (value.sources.contract_security !== undefined) {
+    const contract = value.sources.contract_security;
+    const contractStatuses = new Set(["CONTRACT_SECURITY_RISK", "CONTRACT_SECURITY_CAUTION", "NO_CONTRACT_RISK_SIGNAL_DETECTED", "UNVERIFIED"]);
+    if (!isObject(contract) || !contractStatuses.has(contract.status) || !isStringArray(contract.evidence)) return false;
+    if (contract.token_address !== undefined && (!isString(contract.token_address) || contract.token_address.toLowerCase() !== expectedAddress.toLowerCase())) return false;
+    if (contract.chain_id !== undefined && contract.chain_id !== 8453) return false;
+    if (contract.hit_risks !== undefined && !isStringArray(contract.hit_risks)) return false;
+    if (contract.hit_cautions !== undefined && !isStringArray(contract.hit_cautions)) return false;
+    if (contract.buy_tax_pct !== undefined && !isNumberOrNull(contract.buy_tax_pct)) return false;
+    if (contract.sell_tax_pct !== undefined && !isNumberOrNull(contract.sell_tax_pct)) return false;
   }
 
   return value.transaction_protection.advisory_only === true &&
