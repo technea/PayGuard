@@ -20,7 +20,13 @@ const COMPANY_DOMAINS = Object.freeze([
   ["GE Aerospace","GE","geaerospace.com"],["Boeing","BA","boeing.com"],["Lockheed Martin","LMT","lockheedmartin.com"],
   ["Goldman Sachs","GS","goldmansachs.com"],["Morgan Stanley","MS","morganstanley.com"],
   ["Bank of America","BAC","bankofamerica.com"],["BlackRock","BLK","blackrock.com"],["PayPal","PYPL","paypal.com"]
-].map(([company_name,ticker,registered_domain])=>Object.freeze({
+].map(([company_name,ticker,registered_domain])=>Object.freeze(registered_domain==="apple.com"?{
+  company_name,ticker,registered_domain,verification_status:"VERIFIED",
+  verified_at:"2026-12-12T00:00:00.000Z",
+  verification_source:"https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm",
+  investor_relations_url:"https://investor.apple.com/investor-relations/",
+  approved_subdomains:Object.freeze(["investor.apple.com"])
+}:{
   company_name,ticker,registered_domain,verification_status:"UNVERIFIED_CANDIDATE",
   verified_at:null,verification_source:null,investor_relations_url:null,approved_subdomains:Object.freeze([])
 })));
