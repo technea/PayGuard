@@ -716,6 +716,7 @@
         .vector-row.crit { border-left-color: var(--accent-red); color: #FFA3A8; }
         .vector-row.warn { border-left-color: var(--accent-amber); color: #FFE28A; }
         .vector-row.pass { border-left-color: var(--accent-green); color: #A7F3D0; }
+        .vector-row.nocheck { border-left-color: var(--text-secondary, #8892a6); color: var(--text-secondary, #8892a6); }
 
         /* Telemetry Console */
         .telemetry-console-head {
@@ -1779,7 +1780,9 @@
         const vectors = checks.map(item => {
             const severity = String(item?.severity || 'info').toLowerCase();
             const failed = item?.status === 'fail' || item?.status === 'match';
-            const tag = ['critical', 'high'].includes(severity) && failed ? 'CRIT' :
+            // A check that did not run (not configured / unavailable) is never shown as PASS.
+            const notRun = ['unknown', 'not_checked', 'not_configured', 'unavailable'].includes(String(item?.status || '').toLowerCase());
+            const tag = notRun ? 'NOCHECK' : ['critical', 'high'].includes(severity) && failed ? 'CRIT' :
                 (severity === 'info' || severity === 'informational' || item?.status === 'pass' ? 'PASS' : 'WARN');
             return { tag, text: String(item?.detail || item?.message || item?.id || 'Security check returned no description.') };
         });
