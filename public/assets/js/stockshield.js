@@ -315,6 +315,70 @@
     if (market.status === "NO_ACTIVE_MARKET") return "No active pool found";
     return "Data unavailable";
   };
+  const renderMarketBars = (id, rows) => {
+    const root = $(id);
+    if (!root) return;
+    root.replaceChildren();
+    const total = rows.reduce((sum, row) => sum + row.value, 0);
+    rows.forEach((row) => {
+      const line = document.createElement("div");
+      line.className = "market-bar-row";
+      const label = document.createElement("span");
+      label.className = "market-bar-label";
+      label.textContent = row.label;
+      const track = document.createElement("span");
+      track.className = "market-bar-track";
+      const bar = document.createElement("span");
+      bar.className = "market-bar-fill";
+      bar.dataset.tone = row.tone || "blue";
+      bar.style.width = `${total > 0 ? Math.max(row.value > 0 ? 3 : 0, (row.value / total) * 100) : 0}%`;
+      track.appendChild(bar);
+      const value = document.createElement("strong");
+      value.className = "market-bar-value";
+      value.textContent = row.display ?? String(row.value);
+      line.append(label, track, value);
+      root.appendChild(line);
+    });
+  };
+  const renderMarketCharts = () => {
+    const total = discoveredStocks.length;
+    const withPrice = discoveredStocks.filter((stock) => marketNumber(stock.market?.price_usd) !== null).length;
+    const withLiquidity = discoveredStocks.filter((stock) => marketLiquidity(stock) !== null).length;
+    const withBoth = discoveredStocks.filter((stock) => marketNumber(stock.market?.price_usd) !== null && marketLiquidity(stock) !== null).length;
+    const noObservation = Math.max(0, total - Math.max(withPrice, withLiquidity));
+    renderMarketBars("market-coverage-chart", [
+      { label: "Price + liquidity", value: withBoth, tone: "green" },
+      { label: "Price only", value: Math.max(0, withPrice - withBoth), tone: "blue" },
+      { label: "Liquidity only", value: Math.max(0, withLiquidity - withBoth), tone: "purple" },
+      { label: "No current observation", value: noObservation, tone: "amber" },
+    ].filter((row) => row.value > 0 || total === 0).map((row) => ({ ...row, display: `${row.value} / ${total}` })));
+
+    const gaps = discoveredStocks.map((stock) => {
+      const price = marketNumber(stock.market?.price_usd);
+      const reference = marketNumber(stock.reference_price_usd);
+      return price !== null && reference !== null && reference > 0 ? ((price - reference) / reference) * 100 : null;
+    }).filter((value) => value !== null);
+    const gapBands = [
+      ["Below -5%", gaps.filter((value) => value < -5).length],
+      ["-5% to 0%", gaps.filter((value) => value >= -5 && value < 0).length],
+      ["0% to 5%", gaps.filter((value) => value >= 0 && value <= 5).length],
+      ["Above 5%", gaps.filter((value) => value > 5).length],
+    ];
+    renderMarketBars("market-gap-chart", (gapBands.length ? gapBands : [["No comparable observations", 0]]).map(([label, value], index) => ({
+      label, value, tone: index === 0 || index === 3 ? "amber" : "blue", display: `${value}`,
+    })));
+
+    const liquidity = discoveredStocks.map(marketLiquidity).filter((value) => value !== null && value >= 0);
+    const bands = [
+      ["Not reported", total - liquidity.length],
+      ["<$10k", liquidity.filter((value) => value < 10_000).length],
+      ["$10k–$100k", liquidity.filter((value) => value >= 10_000 && value < 100_000).length],
+      ["$100k+", liquidity.filter((value) => value >= 100_000).length],
+    ];
+    renderMarketBars("market-liquidity-chart", bands.map(([label, value], index) => ({
+      label, value: Math.max(0, value), tone: index === 0 ? "amber" : "purple", display: `${Math.max(0, value)}`,
+    })));
+  };
   const makeCell = (value, className = "") => {
     const cell = document.createElement("td");
     cell.textContent = value == null || value === "" ? "—" : String(value);
@@ -466,6 +530,7 @@
 
     const priceCount = discoveredStocks.filter((stock) => marketNumber(stock.market?.price_usd) !== null).length;
     const liquidityCount = discoveredStocks.filter((stock) => marketLiquidity(stock) !== null).length;
+    renderMarketCharts();
     $("market-total").textContent = String(discoveredStocks.length);
     $("market-price-count").textContent = String(priceCount);
     $("market-liquidity-count").textContent = String(liquidityCount);
@@ -483,7 +548,7 @@
     const timeout = setTimeout(() => controller.abort(), 15_000);
     try {
       const data = await requestJson("/api/stockshield/discovery", controller.signal);
-      if (!Array.isArray(data.stocks) || data.stocks.length > 50 || !Number.isInteger(data.chain_id) || data.chain_id !== 8453) {
+      if (!Array.isArray(data.stocks) || data.stocks.length > 500 || !Number.isInteger(data.chain_id) || data.chain_id !== 8453) {
         throw new Error("The StockShield API returned an invalid Base market directory response.");
       }
       discoveredStocks = data.stocks.filter((stock) =>

@@ -67,6 +67,24 @@
         </article>
       </section>
 
+      <section class="market-insight-grid" aria-label="Market coverage charts">
+        <article class="market-insight-card">
+          <div class="market-insight-head"><div><p class="ss-kicker">COVERAGE</p><h2>What data is available?</h2></div><span class="market-chart-note">498 registry assets</span></div>
+          <div id="market-coverage-chart" class="market-bar-chart" role="img" aria-label="Market data coverage chart"></div>
+          <p class="market-chart-footnote">Counts are based on current provider responses. Unavailable does not mean zero.</p>
+        </article>
+        <article class="market-insight-card">
+          <div class="market-insight-head"><div><p class="ss-kicker">REFERENCE GAP</p><h2>NAV versus Base price</h2></div><span class="market-chart-note">Priced assets only</span></div>
+          <div id="market-gap-chart" class="market-bar-chart" role="img" aria-label="NAV versus Base price gap chart"></div>
+          <p class="market-chart-footnote">The gap is calculated only when both values are returned; it is not an execution quote.</p>
+        </article>
+        <article class="market-insight-card">
+          <div class="market-insight-head"><div><p class="ss-kicker">REPORTED DEPTH</p><h2>Liquidity bands</h2></div><span class="market-chart-note">Indexed observations</span></div>
+          <div id="market-liquidity-chart" class="market-bar-chart" role="img" aria-label="Reported liquidity bands chart"></div>
+          <p class="market-chart-footnote">Liquidity is provider-reported pool depth, not guaranteed executable depth.</p>
+        </article>
+      </section>
+
       <section class="market-context-strip" aria-label="Live market context">
         <article class="market-context-card"><span class="market-context-label">Base RPC</span><strong id="rpc-context-status">Checking</strong><small id="rpc-context-detail">Read-only chain health</small></article>
         <article class="market-context-card"><span class="market-context-label">Market reference</span><strong id="basis-context-status">Checking</strong><small id="basis-context-detail">Market-wide reference context</small></article>
