@@ -4,10 +4,13 @@ export function buildStockShieldRegistryFallback(directory, backendStatus, marke
     const nav = Number(token.nav_price);
     const hasNav = Number.isFinite(nav) && nav > 0;
     const market = marketByAddress.get(token.contract_address.toLowerCase());
-    const price = Number(market?.dexPriceUsd);
-    const liquidity = Number(market?.liquidityUsd);
-    const hasPrice = Number.isFinite(price) && price > 0;
-    const hasLiquidity = Number.isFinite(liquidity) && liquidity >= 0;
+    const hasReportedNumber = (value) => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value));
+    const price = hasReportedNumber(market?.dexPriceUsd) ? Number(market.dexPriceUsd) : null;
+    const liquidity = hasReportedNumber(market?.liquidityUsd) ? Number(market.liquidityUsd) : null;
+    const change24h = hasReportedNumber(market?.dexChange24hPct) ? Number(market.dexChange24hPct) : null;
+    const volume24h = hasReportedNumber(market?.volume24hUsd) ? Number(market.volume24hUsd) : null;
+    const hasPrice = price !== null && price > 0;
+    const hasLiquidity = liquidity !== null && liquidity >= 0;
     return {
       symbol: token.symbol,
       name: token.name,
@@ -29,8 +32,8 @@ export function buildStockShieldRegistryFallback(directory, backendStatus, marke
         chain_id: 8453,
         price_usd: hasPrice ? price : null,
         observed_price_usd: hasPrice ? price : null,
-        price_change_24h_pct: Number.isFinite(Number(market?.dexChange24hPct)) ? Number(market.dexChange24hPct) : null,
-        volume_24h_usd: Number.isFinite(Number(market?.volume24hUsd)) ? Number(market.volume24hUsd) : null,
+        price_change_24h_pct: change24h,
+        volume_24h_usd: volume24h,
         price_source: hasPrice ? "BStocks public Base market API" : null,
         liquidity: {
           reported_total_liquidity_usd: hasLiquidity ? liquidity : null,
