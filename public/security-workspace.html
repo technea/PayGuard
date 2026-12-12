@@ -420,7 +420,7 @@
         .url-analysis-tabs button { background:var(--surface-console); color:var(--text-secondary); border:1px solid var(--border-hairline); border-radius:4px; padding:9px 14px; font:600 .74rem var(--font-mono); cursor:pointer; }
         .url-analysis-tabs button[aria-selected="true"] { color:var(--accent-cyan); border-color:rgba(0,242,255,.45); background:rgba(0,242,255,.07); }
         .url-analysis-pane[hidden] { display:none !important; }
-        #stockUrlAnalysisFrame { display:block; width:100%; height:1050px; border:1px solid var(--border-hairline); border-radius:6px; background:#070b12; }
+        #stockUrlAnalysisFrame { display:block; width:100%; height:720px; min-height:520px; border:1px solid var(--border-hairline); border-radius:6px; background:#070b12; }
         @media(max-width:680px) { #stockUrlAnalysisFrame { height:1250px; } .url-analysis-tabs { flex-wrap:wrap; } }
 
         .preset-strip {
@@ -2182,6 +2182,13 @@
             e.preventDefault();
             cycleModule();
         }
+    });
+
+    window.addEventListener('message', (event) => {
+        const frame = document.getElementById('stockUrlAnalysisFrame');
+        if (event.source !== frame?.contentWindow || event.data?.type !== 'payguard-stock-frame-height') return;
+        const height = Number(event.data.height);
+        if (Number.isFinite(height)) frame.style.height = Math.max(520, Math.min(height + 8, 2200)) + 'px';
     });
 
     // Initialization on Page Load
