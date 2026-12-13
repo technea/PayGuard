@@ -50,3 +50,9 @@ Problem list: see AGENT_PROBLEMS (A1-A12). One entry per fix, in order.
 5. Evals: a fixed set of 30 token cases (clean, paused, stale, closed-market, impersonation) checked in CI for forbidden claims.
 6. Observability: request id through proxy and backend, per-provider latency/error counters, alert when a source is UNVERIFIED for more than N minutes.
 7. Optional MCP server exposing the read-only inspect tool (same pattern as Afterbook's /api/mcp); x402 pay-per-call only if you later sell API access (the agent never signs).
+
+## Name search regression (FIXED) - 2026-12-13
+- Backend 394bb61 added Coinbase directory search to chat (new statuses NEEDS_SELECTION, NOT_FOUND_IN_COINBASE_DIRECTORY, fields stock_search/resolved_stock). The proxy rejected them, so any name search showed "invalid response".
+- Proxy now accepts those statuses, validates stock_search/resolved_stock shape, and accepts an address the directory resolved. A different address without directory resolution is still rejected.
+- Page: "search/find/inspect/check <name>" no longer sends the previous token address (backend only resolves names when no address is given); NEEDS_SELECTION shows clickable choices; a resolved stock fills the address box and runs the inspection.
+- Market tab shows 50 stocks by design (proxy `limit=50` bounds DexScreener fan-out per request). Table note now says so and points to Agent search. Showing all 498 needs the planned liquidity snapshot (scripts/stock_liquidity.py), not a bigger live fan-out.

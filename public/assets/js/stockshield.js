@@ -601,7 +601,7 @@
     $("market-liquidity-count").textContent = String(liquidityCount);
     $("market-missing-count").textContent = String(discoveredStocks.length - Math.max(priceCount, liquidityCount));
     $("discovery-status").textContent = rows.length
-      ? `${rows.length} assets · ${priceCount} prices · ${liquidityCount} liquidity observations · sorted by ${sort === "liquidity" ? "reported liquidity" : sort === "price" ? "price availability" : "ticker"}.`
+      ? `${rows.length} assets · ${priceCount} prices · ${liquidityCount} liquidity observations · sorted by ${sort === "liquidity" ? "reported liquidity" : sort === "price" ? "price availability" : "ticker"}. This table lists a bounded sample of the Coinbase tokenized-stock directory (limited to protect data providers); use the Agent to look up any other stock by name, symbol or address.`
       : "No market rows to display.";
   };
   const loadDiscovery = async () => {

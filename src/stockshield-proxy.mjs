@@ -19,7 +19,7 @@ const OPERATIONS = {
   chat: () => "/stockshield/agent/chat"
 };
 
-const OVERALL_STATUSES = new Set(["RISK_DETECTED", "REVIEW", "UNVERIFIED", "NO_RISK_SIGNAL_DETECTED"]);
+const OVERALL_STATUSES = new Set(["RISK_DETECTED", "REVIEW", "UNVERIFIED", "NO_RISK_SIGNAL_DETECTED", "NEEDS_SELECTION", "NOT_FOUND_IN_COINBASE_DIRECTORY"]);
 const RISK_LEVELS = new Set(["HIGH", "MEDIUM", "REVIEW", "UNVERIFIED", "LOW_NO_SIGNAL"]);
 const ALLOWED_TOOLS = new Set(["identify_token", "verify_issuer", "check_liquidity", "check_nav", "analyze_manipulation", "audit_contract"]);
 const EVIDENCE_KEYS = ["authenticity", "oracle", "liquidity", "market_manipulation"];
@@ -125,10 +125,27 @@ function normalizeChatSources(value) {
   return { ...value, sources };
 }
 
+function validStockRecord(stock) {
+  return isObject(stock) && isString(stock.symbol) && isString(stock.name) && isString(stock.contract_address) && ADDRESS_RE.test(stock.contract_address);
+}
+
+function validStockSearch(search) {
+  if (search === undefined || search === null) return true;
+  return isObject(search) && isString(search.status) &&
+    (search.matches === undefined || (Array.isArray(search.matches) && search.matches.length <= 50 && search.matches.every(validStockRecord)));
+}
+
+/** A name search resolved by the Coinbase directory legitimately answers for an address the user never typed. */
+function resolvedByDirectory(value) {
+  return validStockRecord(value.resolved_stock) && isString(value.token_address) &&
+    value.resolved_stock.contract_address.toLowerCase() === value.token_address.toLowerCase();
+}
+
 function validChatResponse(value, expectedAddress) {
   if (!isObject(value) || !OVERALL_STATUSES.has(value.status) || !RISK_LEVELS.has(value.risk_level) ||
     !(value.token_address === null || (isString(value.token_address) && ADDRESS_RE.test(value.token_address))) ||
-    (expectedAddress && (!isString(value.token_address) || value.token_address.toLowerCase() !== expectedAddress.toLowerCase())) ||
+    !validStockSearch(value.stock_search) ||
+    (expectedAddress && !resolvedByDirectory(value) && (!isString(value.token_address) || value.token_address.toLowerCase() !== expectedAddress.toLowerCase())) ||
     !isString(value.reply) || !isStringArray(value.findings) || !isStringArray(value.evidence) ||
     !isStringArray(value.limitations) || !isStringArray(value.recommended_next_checks) ||
     !Array.isArray(value.tool_calls) || !isObject(value.sources) ||
