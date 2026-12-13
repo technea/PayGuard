@@ -50,3 +50,8 @@ Problem list: see AGENT_PROBLEMS (A1-A12). One entry per fix, in order.
 5. Evals: a fixed set of 30 token cases (clean, paused, stale, closed-market, impersonation) checked in CI for forbidden claims.
 6. Observability: request id through proxy and backend, per-provider latency/error counters, alert when a source is UNVERIFIED for more than N minutes.
 7. Optional MCP server exposing the read-only inspect tool (same pattern as Afterbook's /api/mcp); x402 pay-per-call only if you later sell API access (the agent never signs).
+
+## Live check 2026-12-13 (screenshot after deploy)
+- Frontend is live (provenance, plain-language evidence, Contract security card all render).
+- Liquidity/Market signals showed "Provider not reported" because inspect sources carry `market_source`, not `provider`. Page now falls back to `market_source`.
+- Remaining UNVERIFIED reasons are data/provider, see docs/AGENT_FIX_GUIDE.md.
