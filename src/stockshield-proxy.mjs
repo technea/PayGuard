@@ -1,5 +1,5 @@
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
-const REQUEST_TIMEOUT_MS = 12_000;
+const REQUEST_TIMEOUT_MS = 50_000;
 
 const OPERATIONS = {
   inspect: address => `/stockshield/agent/inspect/${encodeURIComponent(address)}`,
