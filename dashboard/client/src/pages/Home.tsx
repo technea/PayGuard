@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
-import { Activity, AlertTriangle, ArrowUpRight, Check, ChevronRight, CircleHelp, FileCheck2, Gauge, LockKeyhole, Plus, ShieldCheck, SlidersHorizontal, Sparkles, WalletCards, X } from "lucide-react";
+import { Activity, AlertTriangle, ArrowUpRight, Bot, Check, ChevronRight, CircleHelp, FileCheck2, Gauge, LockKeyhole, Plus, ShieldCheck, SlidersHorizontal, Sparkles, WalletCards, X } from "lucide-react";
 import { buildGuardedPortfolio, defaultMandate, demoDiscovery, type Mandate } from "@/lib/guardedPortfolio";
+import AgentSection from "./AgentSection";
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const timeAgo = "12 Dec 2026 · 14:00 UTC";
@@ -31,14 +32,15 @@ export default function Home() {
         <div className="brand-lockup"><div className="brand-mark"><ShieldCheck size={19} strokeWidth={2.5} /></div><div><div className="brand-name">PAYGUARD</div><div className="brand-sub">STOCKSHIELD</div></div></div>
         <div className="side-status"><span className="pulse" /> POLICY ENGINE ONLINE</div>
         <nav className="side-nav" aria-label="Primary navigation">
-          {[{ label: "Overview", icon: Activity }, { label: "Policy controls", icon: SlidersHorizontal }, { label: "Evidence vault", icon: FileCheck2 }, { label: "Review queue", icon: WalletCards }].map(({ label, icon: Icon }) => <button key={label} className={activeView === label ? "nav-item active" : "nav-item"} onClick={() => setActiveView(label)}><Icon size={16} />{label}{label === "Review queue" && <span className="nav-count">2</span>}</button>)}
+          {[{ label: "Overview", icon: Activity }, { label: "Agents", icon: Bot }, { label: "Policy controls", icon: SlidersHorizontal }, { label: "Evidence vault", icon: FileCheck2 }, { label: "Review queue", icon: WalletCards }].map(({ label, icon: Icon }) => <button key={label} className={activeView === label ? "nav-item active" : "nav-item"} onClick={() => setActiveView(label)}><Icon size={16} />{label}{label === "Review queue" && <span className="nav-count">2</span>}</button>)}
         </nav>
         <div className="side-footer"><div className="chain-badge"><span className="chain-dot" />BASE MAINNET <strong>8453</strong></div><div className="rail-note">Read-only mode<br /><span>No signer attached</span></div><button className="user-chip"><span className="avatar">SK</span><span><b>Sadia Khalid</b><small>Workspace owner</small></span><ChevronRight size={14} /></button></div>
       </aside>
 
       <main className="main-canvas">
-        <header className="topbar"><div><span className="eyebrow">SECURITY CONSOLE / {activeView.toUpperCase()}</span><h1>Guarded portfolio review</h1></div><div className="top-actions"><span className="last-check"><span className="live-dot" /> Live evidence · 2m ago</span><button className="icon-button" title="Help"><CircleHelp size={17} /></button><button className="outline-button" onClick={() => setShowAgentNote(value => !value)}><Sparkles size={15} /> Ask agent</button></div></header>
+        <header className="topbar"><div><span className="eyebrow">SECURITY CONSOLE / {activeView.toUpperCase()}</span><h1>{activeView === "Agents" ? "StockShield agent suite" : "Guarded portfolio review"}</h1></div><div className="top-actions"><span className="last-check">{activeView === "Agents" ? "Catalog preview · endpoints not connected" : <><span className="live-dot" /> Live evidence · 2m ago</>}</span><button className="icon-button" title="Help"><CircleHelp size={17} /></button>{activeView !== "Agents" && <button className="outline-button" onClick={() => setShowAgentNote(value => !value)}><Sparkles size={15} /> Ask agent</button>}</div></header>
 
+        {activeView === "Agents" ? <AgentSection /> : <>
         {showAgentNote && <div className="agent-note"><div className="agent-orb"><Sparkles size={17} /></div><div><b>Agent explanation layer</b><p>Three assets pass the current controls. UNKNOWNc is blocked because its contract is absent from the issuer directory; ORCLc is blocked by stale, divergent market evidence. The agent can explain this result, but cannot override it.</p></div><button className="close-note" onClick={() => setShowAgentNote(false)}><X size={15} /></button></div>}
 
         <section className="hero-strip"><div><div className="hero-kicker"><span className="signal-line" /> PROPOSAL STATUS</div><h2>Evidence collected.<br /><em>Review before approval.</em></h2><p>StockShield has built a paper allocation from your mandate. No transaction was signed or submitted.</p></div><div className="hero-right"><div className="motion-orb" aria-hidden="true"><span /><span /><span /></div><div className="review-stamp"><LockKeyhole size={16} /><span>APPROVAL REQUIRED</span></div><div className="stamp-sub">Execution disabled · Advisory only</div><button className="primary-button" onClick={() => document.getElementById("proposal")?.scrollIntoView({ behavior: "smooth" })}>Review proposal <ArrowUpRight size={15} /></button></div></section>
@@ -58,6 +60,7 @@ export default function Home() {
         <section className="panel agent-panel"><div className="agent-panel-head"><div><SectionLabel action={<StatusPill tone="good">Advisory only</StatusPill>}>06 / STOCKSHIELD AGENT</SectionLabel><h3>Research, explain, and guard</h3><p className="muted">The agent can structure a decision from evidence. It cannot bypass a block, sign a transaction, or settle an x402 payment.</p></div><div className="agent-identity"><div className="agent-orbit"><Sparkles size={18} /></div><div><b>StockShield Agent</b><small>Policy runtime · v0.1</small></div></div></div><div className="agent-panel-body"><div className="agent-capabilities"><span className="eyebrow">ALLOWED CAPABILITIES</span><div className="capability-list"><span><Check size={12} />Research assets</span><span><Check size={12} />Cite evidence</span><span><Check size={12} />Build paper proposal</span><span><Check size={12} />Block unsafe actions</span><span><Check size={12} />x402 preflight</span></div></div><div className="agent-event"><span className="eyebrow">LAST AGENT EVENT</span><b>Blocked UNKNOWNc before proposal</b><small>CONTRACT_NOT_IN_ISSUER_DIRECTORY · {timeAgo}</small></div><button className="outline-button agent-cta" onClick={() => setShowAgentNote(value => !value)}><Sparkles size={15} /> Open agent explanation <ArrowUpRight size={14} /></button></div></section>
 
         <footer className="console-footer"><span><span className="pulse" /> PAYGUARD / STOCKSHIELD · READ-ONLY SECURITY LAYER</span><span>Proposal ID <code>pp_7f31a9</code> · {timeAgo}</span></footer>
+        </>}
       </main>
     </div>
   );
