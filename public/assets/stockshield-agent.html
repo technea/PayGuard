@@ -163,7 +163,7 @@ async function sendQuestion(message,automatic=false){
  }catch(e){appendBubble("agent","The agent could not complete this request: "+(e.message||"Unknown error")+" Your earlier messages are kept; you can retry.");}
  finally{$("send").disabled=false;$("question").value="";}
 }
-$("inspect").addEventListener("click",inspect);
+$("inspect").addEventListener("click",()=>inspect());
 $("chatform").addEventListener("submit",e=>{e.preventDefault();const q=$("question").value.trim();if(q)sendQuestion(q,false);});
 $("address").addEventListener("keydown",e=>{if(e.key==="Enter")inspect();});
 const params=new URLSearchParams(location.search);if(params.get("embed")==="1"){const notify=()=>parent.postMessage({type:"payguard-stockshield-height",height:document.documentElement.scrollHeight},location.origin);window.addEventListener("load",notify);if("ResizeObserver"in window)new ResizeObserver(notify).observe(document.body);window.addEventListener("message",e=>{if(e.origin===location.origin&&e.data?.type==="payguard-theme")document.body.dataset.theme=e.data.theme;});}
