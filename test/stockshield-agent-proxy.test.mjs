@@ -768,3 +768,17 @@ test("Inspect token accepts company names/tickers, resolves matches, and inspect
   await selectButton.handlers.click();
   assert.ok(multiple.calls.some(url => url.includes("/api/stockshield/inspect?address=" + TOKEN)), "selected match should be inspected");
 });
+
+
+test("StockShield Agent Inspect click handler does not pass the PointerEvent as a search query", () => {
+  const html = readFileSync(path.join(process.cwd(), "public", "assets", "stockshield-agent.html"), "utf8");
+  assert.match(html, /\$\("inspect"\)\.addEventListener\("click",\s*\(\)\s*=>\s*inspect\(\)\)/);
+  assert.doesNotMatch(html, /\$\("inspect"\)\.addEventListener\("click",\s*inspect\)/);
+});
+
+test("StockShield Agent chat proxy timeout fits inside the Vercel function duration", () => {
+  const proxy = readFileSync(path.join(process.cwd(), "src", "stockshield-proxy.mjs"), "utf8");
+  const apiEntry = readFileSync(path.join(process.cwd(), "api", "index.mjs"), "utf8");
+  assert.match(proxy, /const REQUEST_TIMEOUT_MS = 50_000;/);
+  assert.match(apiEntry, /maxDuration:\s*60/);
+});
