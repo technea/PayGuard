@@ -587,3 +587,20 @@ test("A4/A5/A11: agent page shows provenance, UNVERIFIED label, contract card, a
   assert.match(html, /api\/stockshield\/contract-security/);
   assert.doesNotMatch(html, /await sendQuestion\(ask,true\)/);
 });
+
+test("name search: NEEDS_SELECTION, NOT_FOUND and directory-resolved answers are accepted; tampering still rejected", async () => {
+  const prot = { advisory_only: true, read_only: true, signing_enabled: false, transaction_execution_enabled: false, approval_granted: false };
+  const stock = { symbol: "RKTc", name: "Rocket Companies, Inc.", contract_address: OTHER };
+  const base = { risk_level: "REVIEW", reply: "x", findings: [], evidence: ["E"], limitations: [], recommended_next_checks: [], tool_calls: [], sources: {}, transaction_protection: prot };
+  const call = (resp, body) => proxyStockShieldRequest({ operation: "chat", body, env: ENV, fetchImpl: async () => jsonResponse(resp) });
+  const sel = await call({ ...base, status: "NEEDS_SELECTION", token_address: null, stock_search: { status: "MULTIPLE_MATCHES", matches: [stock] } }, { message: "search rocket" });
+  assert.equal(sel.status, 200);
+  const nf = await call({ ...base, status: "NOT_FOUND_IN_COINBASE_DIRECTORY", token_address: null, stock_search: { status: "NOT_FOUND", matches: [] } }, { message: "search zzz" });
+  assert.equal(nf.status, 200);
+  const ok = await call({ ...base, status: "UNVERIFIED", risk_level: "UNVERIFIED", token_address: OTHER, resolved_stock: stock, stock_search: { status: "MATCH_FOUND", stock } }, { message: "inspect Rocket", token_address: TOKEN });
+  assert.equal(ok.status, 200, "directory-resolved address accepted");
+  const bad = await call({ ...base, status: "UNVERIFIED", risk_level: "UNVERIFIED", token_address: OTHER, stock_search: { status: "MATCH_FOUND" } }, { message: "inspect Rocket", token_address: TOKEN });
+  assert.equal(bad.status, 502, "different address without directory resolution still rejected");
+  const bad2 = await call({ ...base, status: "NEEDS_SELECTION", token_address: null, stock_search: { status: "MULTIPLE_MATCHES", matches: [{ symbol: "X" }] } }, { message: "search rocket" });
+  assert.equal(bad2.status, 502);
+});
