@@ -26,4 +26,21 @@ Problem list: see AGENT_PROBLEMS (A1-A12). One entry per fix, in order.
 ## A12 - Generic errors (FIXED)
 - 401/422/429/503/504 now show specific messages; timeout says it is not a safe result.
 
-## Next (backend repo): A4 (provenance), A5 (UNKNOWN vs UNVERIFIED), A6/A7 (contract check), A8/A9 (backend status), A10 (chat uses full inspection), A11, A12.
+## A6/A7/A8/A9 - Backend (FIXED, backend PR #35)
+- Chat fallback now runs `audit_contract` (5 tools); per-source `provider` added from `reference_source`/`market_source`; REVIEW only if a core source is missing; market-closed NAV hold explained correctly; wrong "outside market hours" stale text fixed.
+- Contract audit UNVERIFIED still keeps chat UNVERIFIED (existing fail-closed rule kept).
+- Known unrelated failure: `test_stockshield_binance` uses a fixed date and fails today (pre-existing).
+
+## Remaining
+- A10: chat reuses the full `/agent/inspect` bundle (B20 state, on-chain inspector, pause cross-check, exit simulation) so Chat and Inspect cannot disagree.
+- A11: remove duplicate auto-explain tool pass; keep chat history on failure.
+- Page: show a Contract security card from the new `sources.contract_security`.
+
+## Production / LLM suggestions
+1. One evidence bundle, two views: Inspect builds it once, cached 60s per address; chat reads the cache (A10).
+2. LLM only narrates: give it the bundle as read-only JSON, no tools that fetch data; keep the existing output validator (no "safe", no invented NAV) and fall back to the deterministic text.
+3. Structured output: ask the model for JSON (summary, key_risks[], next_steps[]) and render it; reject anything that cites a field not in the bundle.
+4. Provider-agnostic call (OpenAI/Anthropic) with timeout, one retry, per-IP budget and a daily cost cap; log tool and status only, never prompts with keys.
+5. Evals: a fixed set of 30 token cases (clean, paused, stale, closed-market, impersonation) checked in CI for forbidden claims.
+6. Observability: request id through proxy and backend, per-provider latency/error counters, alert when a source is UNVERIFIED for more than N minutes.
+7. Optional MCP server exposing the read-only inspect tool (same pattern as Afterbook's /api/mcp); x402 pay-per-call only if you later sell API access (the agent never signs).
