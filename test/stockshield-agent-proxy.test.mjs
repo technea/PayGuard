@@ -604,3 +604,167 @@ test("name search: NEEDS_SELECTION, NOT_FOUND and directory-resolved answers are
   const bad2 = await call({ ...base, status: "NEEDS_SELECTION", token_address: null, stock_search: { status: "MULTIPLE_MATCHES", matches: [{ symbol: "X" }] } }, { message: "search rocket" });
   assert.equal(bad2.status, 502);
 });
+
+
+test("StockShield Agent search proxy validates Coinbase company/ticker results", async () => {
+  const stock = {
+    name: "Apple Inc.",
+    symbol: "AAPLc",
+    underlying_ticker: "AAPL",
+    contract_address: TOKEN,
+    chain_id: 8453,
+    match_type: "EXACT_COMPANY_NAME",
+    directory_freshness: "FRESH",
+    issuer_reference: "COINBASE_DIRECTORY_MATCH"
+  };
+  const payload = {
+    status: "MATCH_FOUND",
+    query: "Apple Inc.",
+    count: 1,
+    matches: [stock],
+    stock,
+    directory_freshness: "FRESH",
+    source: "Coinbase Tokenized Stocks reference directory",
+    chain_id: 8453,
+    evidence: ["EXACT_DIRECTORY_MATCH"],
+    advisory_only: true
+  };
+  let requestUrl = "";
+  let forwardedKey = "";
+  const result = await proxyStockShieldRequest({
+    operation: "search",
+    query: "Apple Inc.",
+    env: ENV,
+    fetchImpl: async (url, init) => {
+      requestUrl = String(url);
+      forwardedKey = init.headers["X-API-Key"];
+      return jsonResponse(payload);
+    }
+  });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.matches[0].symbol, "AAPLc");
+  assert.equal(new URL(requestUrl).pathname, "/stockshield/agent/search");
+  assert.equal(new URL(requestUrl).searchParams.get("q"), "Apple Inc.");
+  assert.equal(forwardedKey, "secret-key");
+
+  const invalidQuery = await proxyStockShieldRequest({ operation: "search", query: "  ", env: ENV });
+  assert.equal(invalidQuery.status, 400);
+
+  const malformed = await proxyStockShieldRequest({
+    operation: "search",
+    query: "Apple Inc.",
+    env: ENV,
+    fetchImpl: async () => jsonResponse({ ...payload, matches: [{ ...stock, contract_address: "bad" }] })
+  });
+  assert.equal(malformed.status, 502);
+});
+
+test("Inspect token accepts company names/tickers, resolves matches, and inspects only the selected Base address", async () => {
+  const { readFileSync } = await import("node:fs");
+  const vm = await import("node:vm");
+  const html = readFileSync(new URL("../public/assets/stockshield-agent.html", import.meta.url), "utf8");
+  assert.match(html, /Company name, ticker, or Base contract address/);
+  assert.match(html, /\/api\/stockshield\/search\?q=/);
+  assert.match(readFileSync(new URL("../server.mjs", import.meta.url), "utf8"), /parsed\.pathname === "\/api\/stockshield\/search"/);
+
+  class MockElement {
+    constructor(id = "") {
+      this.id = id;
+      this.value = id === "address" ? "Apple Inc." : "";
+      this.children = [];
+      this.handlers = {};
+      this.disabled = false;
+      this.type = "";
+      this.dataset = {};
+      this.className = "";
+      this.scrollTop = 0;
+      this.classList = {
+        add: () => {},
+        remove: () => {},
+        toggle: () => {}
+      };
+      this._textContent = "";
+    }
+    get textContent() {
+      return this._textContent + this.children.map(child => typeof child === "string" ? child : child.textContent || "").join("");
+    }
+    set textContent(value) {
+      this._textContent = String(value ?? "");
+      this.children = [];
+    }
+    get childElementCount() { return this.children.length; }
+    append(...nodes) { this.children.push(...nodes); }
+    appendChild(child) { this.children.push(child); return child; }
+    replaceChildren(...nodes) { this._textContent = ""; this.children = [...nodes]; }
+    addEventListener(name, callback) { this.handlers[name] = callback; }
+    setAttribute(name, value) { this[name] = value; }
+  }
+
+  const makeHarness = async searchPayload => {
+    const ids = ["address", "inspect", "status", "search-results", "report", "verdict", "risk",
+      "findingCount", "sourceCount", "recommendation", "findings", "sources", "checkedAt",
+      "progress", "chatlog", "send", "chatmeta", "question", "chatform"];
+    const elements = Object.fromEntries(ids.map(id => [id, new MockElement(id)]));
+    const steps = Array.from({ length: 5 }, () => new MockElement("step"));
+    const calls = [];
+    const document = {
+      getElementById: id => elements[id] || (elements[id] = new MockElement(id)),
+      querySelectorAll: () => steps,
+      createElement: tag => new MockElement(tag)
+    };
+    const inspectPayload = {
+      status: "UNVERIFIED",
+      severity: "UNVERIFIED",
+      findings: [],
+      finding_details: [],
+      recommendation: "Evidence is incomplete.",
+      evidence: {},
+      transaction_protection: { read_only: true },
+      checked_at: "test"
+    };
+    const fetch = async url => {
+      calls.push(String(url));
+      if (String(url).startsWith("/api/stockshield/search?")) {
+        return { ok: true, status: 200, json: async () => searchPayload };
+      }
+      if (String(url).startsWith("/api/stockshield/inspect?")) {
+        return { ok: true, status: 200, json: async () => inspectPayload };
+      }
+      if (String(url).startsWith("/api/stockshield/contract-security?")) {
+        return { ok: true, status: 200, json: async () => ({
+          status: "UNVERIFIED", token_address: TOKEN, chain_id: 8453, evidence: ["TEST_ONLY"]
+        }) };
+      }
+      throw new Error("Unexpected request: " + url);
+    };
+    const context = {
+      document, fetch, Date, console, URL, URLSearchParams, encodeURIComponent,
+      location: { search: "" }, window: {}
+    };
+    const script = html.split("<script>")[1]?.split("</script>")[0];
+    assert.ok(script, "Agent page script should exist");
+    vm.runInNewContext(script, context);
+    return { elements, calls };
+  };
+
+  const apple = {
+    name: "Apple Inc.", symbol: "AAPLc", contract_address: TOKEN, chain_id: 8453,
+    match_type: "EXACT_COMPANY_NAME"
+  };
+  const single = await makeHarness({
+    status: "MATCH_FOUND", query: "Apple Inc.", count: 1, matches: [apple], stock: apple, chain_id: 8453
+  });
+  await single.elements.inspect.handlers.click();
+  assert.ok(single.calls.some(url => url.startsWith("/api/stockshield/search?")), "company name should call the directory search API");
+  assert.ok(single.calls.some(url => url.includes("/api/stockshield/inspect?address=" + TOKEN)), "unique result should automatically inspect its exact address");
+
+  const second = { ...apple, name: "Apple B", symbol: "AAPLb", contract_address: OTHER };
+  const multiple = await makeHarness({
+    status: "MULTIPLE_MATCHES", query: "Apple", count: 2, matches: [apple, second], stock: null, chain_id: 8453
+  });
+  await multiple.elements.inspect.handlers.click();
+  const selectButton = multiple.elements["search-results"].children.find(child => child.type === "button");
+  assert.ok(selectButton, "multiple matches should render selectable stock results");
+  await selectButton.handlers.click();
+  assert.ok(multiple.calls.some(url => url.includes("/api/stockshield/inspect?address=" + TOKEN)), "selected match should be inspected");
+});
