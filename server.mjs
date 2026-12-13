@@ -228,6 +228,7 @@ function checkRateLimit(ip) {
 function inc(map, key, amount = 1) { map.set(key, (map.get(key) || 0) + amount); }
 function routeLabel(path) {
   if (path === "/api/stockshield/contract-security") return "stockshield_contract_security";
+  if (path === "/api/stockshield/search") return "stockshield_search";
   if (path === "/api/analyze-url") return "analyze_url";
   if (path === "/api/stock-url-analysis" || path === "/stock-url-analysis") return "stock_url_analysis";
   if (path === "/api/check-payment") return "check_payment";
@@ -1119,6 +1120,15 @@ async function requestHandler(req, res) {
         const upstream = await proxyStockShieldRequest({
           operation: readOnlyOperation,
           address: parsed.searchParams.get("address"),
+          clientIp
+        });
+        statusCode = upstream.status;
+        return sendJson(res, statusCode, upstream.body);
+      }
+      if (req.method === "GET" && parsed.pathname === "/api/stockshield/search") {
+        const upstream = await proxyStockShieldRequest({
+          operation: "search",
+          query: parsed.searchParams.get("q"),
           clientIp
         });
         statusCode = upstream.status;
