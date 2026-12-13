@@ -99,6 +99,32 @@ function validContractSecurityResponse(value, address) {
     (value.hit_cautions === undefined || isStringArray(value.hit_cautions));
 }
 
+const ADDRESS_IN_TEXT_RE = /0x[a-fA-F0-9]{40}(?![a-fA-F0-9])/g;
+
+/** Mirror the backend: a single address typed in the message wins over the form address. */
+export function resolveChatAddress(body) {
+  const message = isString(body?.message) ? body.message : "";
+  const found = [...new Set((message.match(ADDRESS_IN_TEXT_RE) || []).map(a => a.toLowerCase()))];
+  if (found.length === 1) return found[0];
+  const fallback = body?.token_address;
+  return isString(fallback) && ADDRESS_RE.test(fallback) ? fallback : null;
+}
+
+const SOURCE_KEY_TO_TYPE = { authenticity: "authenticity", liquidity: "liquidity", nav: "oracle", manipulation: "market_manipulation" };
+
+/** A2: an unrecognised status from one source becomes UNVERIFIED (fail closed) instead of dropping the whole reply. */
+function normalizeChatSources(value) {
+  if (!isObject(value) || !isObject(value.sources)) return value;
+  const sources = { ...value.sources };
+  for (const [key, type] of Object.entries(SOURCE_KEY_TO_TYPE)) {
+    const src = sources[key];
+    if (isObject(src) && isString(src.status) && !SOURCE_STATUSES[type].includes(src.status) && isStringArray(src.evidence)) {
+      sources[key] = { status: "UNVERIFIED", evidence: [...src.evidence, "UNRECOGNIZED_STATUS_FROM_SERVICE"], advisory_only: true, original_status: src.status };
+    }
+  }
+  return { ...value, sources };
+}
+
 function validChatResponse(value, expectedAddress) {
   if (!isObject(value) || !OVERALL_STATUSES.has(value.status) || !RISK_LEVELS.has(value.risk_level) ||
     !(value.token_address === null || (isString(value.token_address) && ADDRESS_RE.test(value.token_address))) ||
@@ -140,7 +166,7 @@ function validChatResponse(value, expectedAddress) {
     const contract = value.sources.contract_security;
     const contractStatuses = new Set(["CONTRACT_SECURITY_RISK", "CONTRACT_SECURITY_CAUTION", "NO_CONTRACT_RISK_SIGNAL_DETECTED", "UNVERIFIED"]);
     if (!isObject(contract) || !contractStatuses.has(contract.status) || !isStringArray(contract.evidence)) return false;
-    if (contract.token_address !== undefined && (!isString(contract.token_address) || contract.token_address.toLowerCase() !== expectedAddress.toLowerCase())) return false;
+    if (contract.token_address !== undefined && (!isString(contract.token_address) || contract.token_address.toLowerCase() !== String(value.token_address || expectedAddress || "").toLowerCase())) return false;
     if (contract.chain_id !== undefined && contract.chain_id !== 8453) return false;
     if (contract.hit_risks !== undefined && !isStringArray(contract.hit_risks)) return false;
     if (contract.hit_cautions !== undefined && !isStringArray(contract.hit_cautions)) return false;
@@ -246,7 +272,7 @@ export async function proxyStockShieldRequest({ operation, address, body, client
           operation === "inspect" ? validInspectionResponse(parsed, address) :
         operation === "rpcHealth" ? validRpcHealthResponse(parsed) :
           operation === "nav" ? validEvidenceSource("oracle", parsed) :
-            validChatResponse(parsed, body?.token_address || null);
+            validChatResponse((parsed = normalizeChatSources(parsed)), resolveChatAddress(body));
     if (!valid) {
       if (operation === "contractSecurity") {
         return { status: 200, body: { status: "UNVERIFIED", token_address: address, chain_id: 8453, evidence: ["OPTIONAL_CONTRACT_AUDIT_INVALID_RESPONSE"], reason_code: "OPTIONAL_CONTRACT_AUDIT_INVALID_RESPONSE", advisory_only: true } };

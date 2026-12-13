@@ -217,7 +217,6 @@ test("proxyStockShieldRequest rejects contradictory or tampered chat responses a
     { ...baseChat, risk_level: "SAFE" },
     { ...baseChat, tool_calls: [{ tool: "unknown_tool", contract_address: TOKEN, status: "VERIFIED" }] },
     { ...baseChat, tool_calls: [{ tool: "identify_token", contract_address: "0x0000000000000000000000000000000000000001", status: "VERIFIED" }] },
-    { ...baseChat, sources: { authenticity: { status: "BOGUS", evidence: [] } } },
     { ...baseChat, transaction_protection: { ...baseChat.transaction_protection, signing_enabled: true } }
   ];
 
@@ -545,4 +544,38 @@ test("optional contract audit transport and provider failures degrade to UNVERIF
   assert.equal(malformed.status, 200);
   assert.equal(malformed.body.status, "UNVERIFIED");
   assert.equal(malformed.body.reason_code, "OPTIONAL_CONTRACT_AUDIT_INVALID_RESPONSE");
+});
+
+test("A1: chat accepts the answer for the address typed in the message", async () => {
+  const body = {
+    status: "UNVERIFIED", risk_level: "UNVERIFIED", token_address: OTHER, reply: "Advisory only.",
+    findings: [], evidence: [], limitations: [], recommended_next_checks: [],
+    tool_calls: [{ tool: "verify_issuer", contract_address: OTHER, status: "UNVERIFIED" }], sources: {},
+    transaction_protection: { advisory_only: true, read_only: true, signing_enabled: false, transaction_execution_enabled: false, approval_granted: false }
+  };
+  const call = (message, token_address) => proxyStockShieldRequest({
+    operation: "chat", body: { message, token_address }, env: ENV, fetchImpl: async () => jsonResponse(body)
+  });
+  assert.equal((await call(`check ${OTHER}`, TOKEN)).status, 200);
+  assert.equal((await call(`check ${OTHER}`, null)).status, 200);
+  assert.equal((await call("check this", TOKEN)).status, 502, "no address in message: form address still enforced");
+  assert.equal((await call(`compare ${OTHER} and ${TOKEN}`, TOKEN)).status, 502, "two addresses: fall back to form address");
+});
+
+test("A2/A3: unknown source status becomes UNVERIFIED, and missing token_address does not crash", async () => {
+  const body = {
+    status: "UNVERIFIED", risk_level: "UNVERIFIED", token_address: TOKEN, reply: "Advisory only.",
+    findings: [], evidence: [], limitations: [], recommended_next_checks: [],
+    tool_calls: [], transaction_protection: { advisory_only: true, read_only: true, signing_enabled: false, transaction_execution_enabled: false, approval_granted: false },
+    sources: {
+      authenticity: { status: "BRAND_NEW_STATUS", evidence: ["X"] },
+      contract_security: { status: "UNVERIFIED", token_address: TOKEN, chain_id: 8453, evidence: ["Y"] }
+    }
+  };
+  const res = await proxyStockShieldRequest({
+    operation: "chat", body: { message: `inspect ${TOKEN}` }, env: ENV, fetchImpl: async () => jsonResponse(body)
+  });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.sources.authenticity.status, "UNVERIFIED");
+  assert.ok(res.body.sources.authenticity.evidence.includes("UNRECOGNIZED_STATUS_FROM_SERVICE"));
 });
