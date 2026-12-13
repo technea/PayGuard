@@ -31,7 +31,13 @@ Problem list: see AGENT_PROBLEMS (A1-A12). One entry per fix, in order.
 - Contract audit UNVERIFIED still keeps chat UNVERIFIED (existing fail-closed rule kept).
 - Known unrelated failure: `test_stockshield_binance` uses a fixed date and fails today (pre-existing).
 
-## Remaining
+## A10 (FIXED, backend PR #35)
+- Chat now runs the same full inspection as Inspect and merges its findings. Findings can only escalate the verdict; a clean or unavailable inspection never relaxes it (unavailable is shown as a limitation). Response adds `inspection_status`.
+
+## A11 + Contract security card (FIXED, frontend PR #127)
+- Removed the automatic second tool pass after Inspect; chat is now on demand. Inspect also fetches the contract audit and renders a Contract security card (UNVERIFIED with reason if unavailable). Failed chat keeps earlier messages.
+
+## Remaining (all A1-A12 now fixed in PRs; needs merge + deploy)
 - A10: chat reuses the full `/agent/inspect` bundle (B20 state, on-chain inspector, pause cross-check, exit simulation) so Chat and Inspect cannot disagree.
 - A11: remove duplicate auto-explain tool pass; keep chat history on failure.
 - Page: show a Contract security card from the new `sources.contract_security`.

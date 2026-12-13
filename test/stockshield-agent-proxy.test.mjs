@@ -579,3 +579,11 @@ test("A2/A3: unknown source status becomes UNVERIFIED, and missing token_address
   assert.equal(res.body.sources.authenticity.status, "UNVERIFIED");
   assert.ok(res.body.sources.authenticity.evidence.includes("UNRECOGNIZED_STATUS_FROM_SERVICE"));
 });
+
+test("A4/A5/A11: agent page shows provenance, UNVERIFIED label, contract card, and no auto second tool pass", () => {
+  const html = readFileSync(path.join(process.cwd(), "public", "assets", "stockshield-agent.html"), "utf8");
+  assert.match(html, /Provider not reported by service/);
+  assert.match(html, /UNKNOWN:"UNVERIFIED"/);
+  assert.match(html, /api\/stockshield\/contract-security/);
+  assert.doesNotMatch(html, /await sendQuestion\(ask,true\)/);
+});

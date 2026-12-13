@@ -73,9 +73,16 @@ async function inspect(){
   const response=await fetch("/api/stockshield/inspect?address="+encodeURIComponent(address),{headers:{accept:"application/json"}});
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(httpMessage(response.status,data.error||data.detail||"Inspection request failed ("+response.status+")."));
-  renderInspection(data);setProgress(5);$("status").textContent="Inspection completed. The verdict below is deterministic; AI narration is separate.";
-  const ask="Explain this StockShield inspection for contract "+address+". Summarize the highest-priority findings, contract security, evidence gaps, and provider limitations. Do not change the deterministic verdict.";
-  await sendQuestion(ask,true);
+  renderInspection(data);setProgress(4);$("status").textContent="Inspection completed. Checking contract security…";
+  try{
+   const cr=await fetch("/api/stockshield/contract-security?address="+encodeURIComponent(address),{headers:{accept:"application/json"}});
+   const cd=await cr.json().catch(()=>null);
+   const cs=cr.ok&&cd&&typeof cd.status==="string"?cd:{status:"UNVERIFIED",evidence:["CONTRACT_AUDIT_UNAVAILABLE"],provider:"Contract audit provider"};
+   data.evidence={...(data.evidence||{}),contract_security:{...cs,provider:cs.provider||cs.reference_source||"Binance Web3 Token Security Audit"}};
+  }catch{data.evidence={...(data.evidence||{}),contract_security:{status:"UNVERIFIED",evidence:["CONTRACT_AUDIT_UNAVAILABLE"]}};}
+  renderInspection(data);setProgress(5);
+  $("status").textContent="Inspection completed. The verdict above is deterministic. Use the chat to ask the agent to explain it.";
+  appendBubble("agent","Inspection finished for "+address+". Ask me to explain any finding or missing evidence. I only explain; I never change the verdict.");
  }catch(e){$("status").textContent=e.message||"Inspection failed.";setProgress(0);}
  finally{busy=false;$("inspect").disabled=false;}
 }
@@ -91,8 +98,8 @@ async function sendQuestion(message,automatic=false){
   appendBubble("agent",data.reply||"No explanation was returned.");
   history.push({role:"user",content:text},{role:"assistant",content:data.reply||""});history=history.slice(-12);
   $("chatmeta").textContent="Mode: "+String(data.ai_mode||"unknown")+" · "+String(data.status||"UNVERIFIED")+" · Tools: "+(Array.isArray(data.tool_calls)?data.tool_calls.map(x=>x.tool+" ["+x.status+"]").join(", ")||"deterministic checks":"not reported");
-  if(data.sources?.contract_security&&lastInspection){const src={...lastInspection.evidence,chat_contract_security:data.sources.contract_security};lastInspection.evidence=src;renderInspection(lastInspection);}
- }catch(e){appendBubble("agent","The agent could not complete this request: "+(e.message||"Unknown error"));}
+  if(data.sources?.contract_security&&lastInspection&&!lastInspection.evidence?.contract_security){const src={...lastInspection.evidence,chat_contract_security:data.sources.contract_security};lastInspection.evidence=src;renderInspection(lastInspection);}
+ }catch(e){appendBubble("agent","The agent could not complete this request: "+(e.message||"Unknown error")+" Your earlier messages are kept; you can retry.");}
  finally{$("send").disabled=false;$("question").value="";}
 }
 $("inspect").addEventListener("click",inspect);
