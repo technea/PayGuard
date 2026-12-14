@@ -7,6 +7,8 @@ const dialogScript = readFileSync(new URL("../public/assets/js/market-calculator
 const calculatorHtml = readFileSync(new URL("../public/calculators.html", import.meta.url), "utf8");
 const calculatorScript = readFileSync(new URL("../public/assets/js/calculators-ui.js", import.meta.url), "utf8");
 const calculatorCss = readFileSync(new URL("../public/assets/css/calculators.css", import.meta.url), "utf8");
+const stockshieldEmbedCss = readFileSync(new URL("../public/assets/css/stockshield-mobile.css", import.meta.url), "utf8");
+const dashboardShellScript = readFileSync(new URL("../public/assets/js/dashboard-shell.js", import.meta.url), "utf8");
 
 test("StockShield Calculate opens a focused calculator dialog inside the existing page", () => {
   assert.match(stockshieldHtml, /id="market-calculator-dialog"/);
@@ -27,6 +29,17 @@ test("Embedded calculator hides its second dashboard shell but keeps the calcula
   assert.match(calculatorCss, /html\.calculator-embedded \.calc-main/);
   assert.match(calculatorCss, /\.calc-app \.calc-main\s*\{\s*display:\s*block\s*!important/s);
   assert.match(calculatorCss, /html\.calculator-embedded \.calculator-tabs/);
+});
+
+test("StockShield embed removes its duplicate topbar and calculator route removes its duplicate sidebar", () => {
+  assert.match(stockshieldEmbedCss, /:root\[data-embed="true"\] \.ss-topbar\s*\{\s*display:\s*none\s*!important/s);
+  assert.match(dashboardShellScript, /frame\.src = "\/stockshield\?embed=1"/);
+  assert.doesNotMatch(dashboardShellScript, /href="\/calculators"/);
+  assert.doesNotMatch(calculatorHtml, /<aside class="calc-sidebar"/);
+  assert.match(calculatorHtml, /get\("embed"\) === "1"\)[\s\S]*calculator-embedded/);
+  assert.match(calculatorHtml, /stockshield-directory-rows/);
+  assert.match(calculatorScript, /STOCK_DIRECTORY_PAGE_SIZE/);
+  assert.match(calculatorScript, /stock\.contract_address/);
 });
 
 test("Desktop calculator content is not promoted into the outer dashboard grid", () => {
