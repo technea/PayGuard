@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="/assets/css/dashboard-refinements.css">
   <script src="/assets/js/stock-icons.js" defer></script>
   <script src="/assets/js/stockshield.js" defer></script>
+  <script src="/assets/js/market-calculator-dialog.js" defer></script>
   <script src="/assets/js/dashboard-shell.js" defer></script>
 </head>
 
@@ -252,5 +253,17 @@
     </main>
     <footer class="ss-footer"><span>PayGuard StockShield</span><span>Read-only security intelligence for Base</span></footer>
   </div>
+
+  <dialog id="market-calculator-dialog" class="market-calculator-dialog" aria-labelledby="market-calculator-dialog-title">
+    <div class="market-calculator-dialog-header">
+      <div>
+        <p class="ss-kicker">STOCKSHIELD · POSITION RISK</p>
+        <h2 id="market-calculator-dialog-title">Risk &amp; Position Planner</h2>
+        <p>Calculate a position without leaving the StockShield market dashboard.</p>
+      </div>
+      <button id="market-calculator-dialog-close" class="market-calculator-dialog-close" type="button" aria-label="Close calculator">Close <span aria-hidden="true">×</span></button>
+    </div>
+    <iframe id="market-calculator-frame" class="market-calculator-frame" title="StockShield Risk and Position Planner" loading="lazy" referrerpolicy="same-origin"></iframe>
+  </dialog>
 </body>
 </html>

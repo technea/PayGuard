@@ -33,14 +33,15 @@ test("calculator tabs expose accessible panels and keyboard selection behavior",
 });
 
 test("Market prefill remains editable and carries only reported price source and time", () => {
-  for (const field of ["asset", "name", "price", "source", "updated"]) {
+  for (const field of ["asset", "name", "address", "price", "source", "updated"]) {
     assert.match(market, new RegExp(`params\\.set\\("${field}"`));
   }
   assert.match(ui, /query\.get\("source"\)/);
   assert.match(ui, /query\.get\("updated"\)/);
-  assert.match(ui, /\$\("trade-current-price"\)\.value = String\(price\)/);
-  assert.match(ui, /Values are editable and are not refreshed on this page/);
-  assert.match(ui, /Observation time was not reported/);
+  assert.match(ui, /if \(currentCanUpdate\) current\.value = valueText/);
+  assert.match(ui, /Your manually edited current price was left unchanged/);
+  assert.match(ui, /refreshStockMarket/);
+  assert.match(ui, /Observation time not reported/);
   const prefillBuilder = market.slice(market.indexOf("const calculatorUrl"), market.indexOf("const renderDiscovery"));
   assert.doesNotMatch(prefillBuilder, /reference_price_source|reference_price_updated_at/);
 });

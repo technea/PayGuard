@@ -212,7 +212,7 @@ function updateTrade() {
   renderErrors(errors, result.errors, started && !result.valid);
   renderMetrics($("trade-metrics"), tradeMetrics(result));
   const warnings = [...(result.warnings || [])];
-  if (prefillInfo.stale) warnings.push({ code: "stale-prefill", severity: "warning", message: "The prefilled Market observation is over 15 minutes old; verify the price before relying on this scenario." });
+  if (prefillInfo.stale) warnings.push({ code: "stale-prefill", severity: "warning", message: "The market observation is stale or its timestamp is unavailable; verify the price before relying on this scenario." });
   renderRiskSummary("trade", result, warnings.filter((item) => item.code === "stale-prefill"));
   renderSensitivity($("trade-sensitivity"), result.valid ? result.outputs.sensitivities : []);
   renderRows($("trade-partials"), result.valid ? result.outputs.partialExits.map((item) => [
@@ -329,37 +329,303 @@ function createLotRow(quantity = "", entryPrice = "") {
   return row;
 }
 
-const prefillInfo = { present: false, stale: false, updated: "", source: "" };
+const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
+const prefillInfo = { present: false, stale: false, updated: "", source: "", address: "" };
+let stockDirectory = [];
+let selectedStock = null;
+let lastAutoPriceValue = "";
+let marketRequestId = 0;
+
+function positivePrice(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const parsed = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+function observationIsStale(updated) {
+  const parsed = Date.parse(updated || "");
+  return !Number.isFinite(parsed) || Date.now() - parsed > 15 * 60 * 1000;
+}
+
+function renderMarketNotice(title, detail, state = "manual") {
+  const titleNode = $("data-origin-title");
+  const detailNode = $("data-origin-detail");
+  if (titleNode) titleNode.textContent = title;
+  if (detailNode) detailNode.textContent = detail;
+  const notice = $("data-notice");
+  if (notice) {
+    notice.dataset.stale = state === "stale" ? "true" : "false";
+    notice.dataset.state = state;
+  }
+  const status = $("stockshield-price-status");
+  if (status) status.textContent = detail;
+}
+
+function showSelectedStock(stock) {
+  const contract = $("stockshield-contract-label");
+  const marketLabel = $("stockshield-market-price-label");
+  const connection = $("stockshield-connection-status");
+  if (contract) contract.textContent = stock ? "Base contract · " + stock.contract_address : "No Base contract selected";
+  if (marketLabel) {
+    const price = positivePrice(stock?.market?.price_usd);
+    marketLabel.textContent = price === null ? "No directory market price" : "Directory observation · " + formatMoney(price);
+  }
+  if (connection) {
+    connection.textContent = stock ? "Asset selected" : (stockDirectory.length ? "Directory ready" : "Manual mode");
+    connection.dataset.state = stock ? "ready" : (stockDirectory.length ? "ready" : "manual");
+  }
+  const refresh = $("stockshield-refresh-price");
+  if (refresh) refresh.disabled = !stock?.contract_address;
+}
+
+function setAutomaticMarketPrice(price, source, updated) {
+  const value = positivePrice(price);
+  if (value === null) return false;
+  const valueText = String(value);
+  const current = $("trade-current-price");
+  const firstEntry = document.querySelector('.entry-lot [name="entryPrice"]');
+  const currentCanUpdate = current && (!current.value.trim() || current.value === lastAutoPriceValue);
+  const entryCanUpdate = firstEntry && (!firstEntry.value.trim() || firstEntry.value === lastAutoPriceValue);
+  if (currentCanUpdate) current.value = valueText;
+  if (entryCanUpdate) firstEntry.value = valueText;
+  lastAutoPriceValue = valueText;
+  prefillInfo.present = true;
+  prefillInfo.source = source || "StockShield market snapshot";
+  prefillInfo.updated = updated || "";
+  prefillInfo.stale = observationIsStale(updated);
+  const observed = updated && Number.isFinite(Date.parse(updated))
+    ? "Observed " + new Date(updated).toLocaleString() + "."
+    : "Observation time not reported.";
+  const priceNote = currentCanUpdate
+    ? "Latest available market observation: " + formatMoney(value) + "."
+    : "Latest market observation: " + formatMoney(value) + ". Your manually edited current price was left unchanged.";
+  const detail = priceNote + " Source: " + prefillInfo.source + ". " + observed +
+    " This is an indexed market observation, not a guaranteed executable price. Chainlink NAV is not used as an execution price.";
+  renderMarketNotice("StockShield market observation loaded", detail, prefillInfo.stale ? "stale" : "live");
+  if ($("stockshield-market-price-label")) {
+    $("stockshield-market-price-label").textContent = "Market observation · " + formatMoney(value);
+  }
+  return true;
+}
+
+function findDirectoryStock(query) {
+  const normalized = String(query || "").trim().toLowerCase();
+  if (!normalized) return null;
+  const matches = stockDirectory.filter((stock) => [
+    stock.symbol, stock.name, stock.underlying_ticker, stock.contract_address
+  ].some((value) => String(value || "").trim().toLowerCase() === normalized));
+  return matches.length === 1 ? matches[0] : null;
+}
+
+async function refreshStockMarket(address = selectedStock?.contract_address) {
+  if (!ADDRESS_RE.test(String(address || ""))) return;
+  const requestId = ++marketRequestId;
+  const refreshButton = $("stockshield-refresh-price");
+  if (refreshButton) {
+    refreshButton.disabled = true;
+    refreshButton.textContent = "Refreshing…";
+  }
+  const connection = $("stockshield-connection-status");
+  if (connection) {
+    connection.textContent = "Refreshing market";
+    connection.dataset.state = "loading";
+  }
+  try {
+    const response = await fetch("/api/stockshield/market?address=" + encodeURIComponent(address), {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      cache: "no-store"
+    });
+    if (!response.ok) throw new Error("Market snapshot unavailable (" + response.status + ").");
+    const snapshot = await response.json();
+    if (requestId !== marketRequestId) return;
+    if (!snapshot || String(snapshot.token_address || "").toLowerCase() !== address.toLowerCase() ||
+        snapshot.chain_id !== 8453) {
+      throw new Error("StockShield returned a market snapshot for a different asset or chain.");
+    }
+    const price = positivePrice(snapshot.price_usd);
+    if (price !== null) {
+      const source = snapshot.price_source || "StockShield indexed Base market";
+      const updated = snapshot.checked_at || snapshot.observation_timestamp || "";
+      setAutomaticMarketPrice(price, source, updated);
+    } else {
+      const retainedPrice = positivePrice(numberValue("trade-current-price"));
+      const retainedSource = prefillInfo.source;
+      const detail = retainedPrice
+        ? "No new publishable Base DEX price was returned. The previously supplied " + formatMoney(retainedPrice) +
+          " value from " + (retainedSource || "the Market page") + " is retained as a reference only; verify it or enter a manual price."
+        : "No publishable Base DEX price is currently available for this contract. Enter a manual current / exit price to run the scenario. Missing price data does not mean zero value.";
+      prefillInfo.stale = true;
+      renderMarketNotice("No current StockShield market price", detail, "unavailable");
+      if ($("stockshield-market-price-label")) $("stockshield-market-price-label").textContent = "No publishable price";
+    }
+    if (connection) {
+      connection.textContent = price !== null ? "Market checked" : "Price unavailable";
+      connection.dataset.state = price !== null ? "ready" : "unavailable";
+    }
+  } catch (error) {
+    const retainedPrice = positivePrice(numberValue("trade-current-price"));
+    const detail = retainedPrice
+      ? error.message + " The existing " + formatMoney(retainedPrice) + " reference value is retained and may be stale; verify it before using the estimate."
+      : error.message + " You can still enter prices manually.";
+    prefillInfo.stale = true;
+    renderMarketNotice("StockShield refresh unavailable", detail, "stale");
+    if (connection) {
+      connection.textContent = "Refresh unavailable";
+      connection.dataset.state = "unavailable";
+    }
+  } finally {
+    if (requestId === marketRequestId) {
+      if (refreshButton) {
+        refreshButton.disabled = !selectedStock?.contract_address;
+        refreshButton.textContent = "Refresh market price";
+      }
+      updateTrade();
+    }
+  }
+}
+
+function selectDirectoryStock(stock, { refresh = true, preservePrefill = false } = {}) {
+  if (!stock || !ADDRESS_RE.test(String(stock.contract_address || ""))) return;
+  const previousAuto = lastAutoPriceValue;
+  if (!preservePrefill) {
+    const current = $("trade-current-price");
+    const firstEntry = document.querySelector('.entry-lot [name="entryPrice"]');
+    if (current?.value === previousAuto) current.value = "";
+    if (firstEntry?.value === previousAuto) firstEntry.value = "";
+    lastAutoPriceValue = "";
+  }
+  selectedStock = stock;
+  prefillInfo.address = stock.contract_address;
+  $("stockshield-asset-search").value = stock.symbol;
+  $("trade-asset").value = stock.symbol;
+  showSelectedStock(stock);
+  const market = stock.market || {};
+  const directoryPrice = positivePrice(market.price_usd);
+  if (!preservePrefill && directoryPrice !== null) {
+    setAutomaticMarketPrice(
+      directoryPrice,
+      market.price_source || "StockShield discovery market observation",
+      market.observation_timestamp || market.checked_at || ""
+    );
+  } else if (!positivePrice(numberValue("trade-current-price"))) {
+    renderMarketNotice(
+      "StockShield asset selected",
+      "The issuer directory identified this Base contract. No executable-price claim is made; refreshing the market snapshot or entering a manual price is required.",
+      "manual"
+    );
+  }
+  if (refresh) void refreshStockMarket(stock.contract_address);
+}
+
+async function loadStockShieldDirectory() {
+  const status = $("stockshield-connection-status");
+  try {
+    const response = await fetch("/api/stockshield/discovery", {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      cache: "no-store"
+    });
+    if (!response.ok) throw new Error("Directory unavailable (" + response.status + ").");
+    const payload = await response.json();
+    if (!Array.isArray(payload?.stocks)) throw new Error("StockShield returned an invalid directory.");
+    stockDirectory = payload.stocks.filter((stock) =>
+      stock && typeof stock.symbol === "string" &&
+      typeof stock.name === "string" &&
+      ADDRESS_RE.test(String(stock.contract_address || ""))
+    );
+    const datalist = $("stockshield-asset-options");
+    datalist.replaceChildren();
+    stockDirectory.forEach((stock) => {
+      const option = document.createElement("option");
+      option.value = stock.symbol;
+      option.label = stock.name + (stock.underlying_ticker ? " · " + stock.underlying_ticker : "");
+      datalist.appendChild(option);
+    });
+    if (status) {
+      status.textContent = stockDirectory.length + " Base assets available";
+      status.dataset.state = "ready";
+    }
+    const query = new URLSearchParams(window.location.search);
+    const queryAsset = query.get("asset") || query.get("name") || "";
+    const fromAddress = prefillInfo.address
+      ? stockDirectory.find((stock) => stock.contract_address.toLowerCase() === prefillInfo.address.toLowerCase())
+      : null;
+    const fromAsset = findDirectoryStock(queryAsset);
+    const initial = fromAddress || fromAsset;
+    if (initial) {
+      selectDirectoryStock(initial, { refresh: true, preservePrefill: Boolean(query.get("price")) });
+    } else if (prefillInfo.address) {
+      selectDirectoryStock({
+        symbol: queryAsset || "Base token",
+        name: query.get("name") || queryAsset || "Base token",
+        contract_address: prefillInfo.address,
+        market: null
+      }, { refresh: true, preservePrefill: Boolean(query.get("price")) });
+    } else if (!selectedStock) {
+      showSelectedStock(null);
+    }
+  } catch (error) {
+    if (status) {
+      status.textContent = "Directory unavailable · manual mode";
+      status.dataset.state = "unavailable";
+    }
+    renderMarketNotice(
+      "Manual price entry available",
+      error.message + " Existing calculator formulas remain available with user-entered assumptions.",
+      "manual"
+    );
+    if (prefillInfo.address) {
+      const query = new URLSearchParams(window.location.search);
+      selectedStock = {
+        symbol: query.get("asset") || "Base token",
+        name: query.get("name") || query.get("asset") || "Base token",
+        contract_address: prefillInfo.address,
+        market: null
+      };
+      showSelectedStock(selectedStock);
+      void refreshStockMarket(prefillInfo.address);
+    }
+  }
+}
+
 function applyMarketPrefill() {
   const query = new URLSearchParams(window.location.search);
   const asset = query.get("asset") || "";
   const name = query.get("name") || "";
-  const price = Number(query.get("price"));
+  const price = positivePrice(query.get("price"));
   const source = query.get("source") || "Market source not reported";
   const updated = query.get("updated") || "";
-  if (!asset && !name && !(Number.isFinite(price) && price > 0)) return;
+  const address = query.get("address") || "";
+  if (!asset && !name && price === null && !ADDRESS_RE.test(address)) return;
   prefillInfo.present = true;
   prefillInfo.source = source;
   prefillInfo.updated = updated;
-  const parsedUpdated = Date.parse(updated);
-  prefillInfo.stale = Number.isFinite(parsedUpdated) && Date.now() - parsedUpdated > 15 * 60 * 1000;
-  if (asset || name) $("trade-asset").value = asset || name;
-  if (Number.isFinite(price) && price > 0) {
-    $("trade-current-price").value = String(price);
-    const firstPrice = document.querySelector('.entry-lot [name="entryPrice"]');
-    if (firstPrice) firstPrice.value = String(price);
+  prefillInfo.address = ADDRESS_RE.test(address) ? address : "";
+  prefillInfo.stale = observationIsStale(updated);
+  if (asset || name) {
+    $("trade-asset").value = asset || name;
+    $("stockshield-asset-search").value = asset || name;
   }
-  const title = $("data-origin-title");
-  const detail = $("data-origin-detail");
-  title.textContent = Number.isFinite(price) && price > 0 ? "Stock Market values prefilled" : "Stock Market asset prefilled; price unavailable";
-  const parts = [];
-  if (asset || name) parts.push(`Asset: ${asset || name}.`);
-  if (Number.isFinite(price) && price > 0) parts.push(`Price: ${formatMoney(price)}.`);
-  parts.push(`Source: ${source}.`);
-  parts.push(Number.isFinite(parsedUpdated) ? `Observed: ${new Date(parsedUpdated).toLocaleString()}.` : "Observation time was not reported.");
-  parts.push("Values are editable and are not refreshed on this page.");
-  detail.textContent = parts.join(" ");
-  if (prefillInfo.stale) $("data-notice").dataset.stale = "true";
+  if (price !== null) {
+    setAutomaticMarketPrice(price, source, updated);
+  } else {
+    renderMarketNotice(
+      "StockShield asset prefilled",
+      "Asset: " + (asset || name || "Base token") + ". " +
+      (prefillInfo.address ? "Exact Base contract supplied. " : "") +
+      "No current market price was supplied; refresh the market snapshot or enter a manual price.",
+      "manual"
+    );
+  }
+}
+
+function applyEmbeddedMode() {
+  const query = new URLSearchParams(window.location.search);
+  if (query.get("embed") !== "1") return false;
+  document.documentElement.classList.add("calculator-embedded");
+  document.title = "Risk & Position Planner | PayGuard";
+  return true;
 }
 
 function applyTheme(theme) {
@@ -383,6 +649,7 @@ function selectTab(name) {
 }
 
 function init() {
+  applyEmbeddedMode();
   const lotList = $("trade-lots");
   lotList.replaceChildren(createLotRow());
   $("add-entry-lot").addEventListener("click", () => { lotList.appendChild(createLotRow()); lotList.lastElementChild.querySelector("input")?.focus(); updateTrade(); });
@@ -413,12 +680,25 @@ function init() {
     });
   });
   $("theme-toggle").addEventListener("click", () => applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
+  $("stockshield-asset-search").addEventListener("change", (event) => {
+    const stock = findDirectoryStock(event.currentTarget.value);
+    if (stock) selectDirectoryStock(stock, { refresh: true });
+    else if (event.currentTarget.value.trim()) {
+      selectedStock = null;
+      showSelectedStock(null);
+      renderMarketNotice("Manual asset selected", "No exact issuer-directory match was selected. You can still calculate with manual price inputs; no issuer verification is implied.", "manual");
+    }
+  });
+  $("stockshield-refresh-price").addEventListener("click", () => {
+    if (selectedStock?.contract_address) void refreshStockMarket(selectedStock.contract_address);
+  });
   try {
     const savedTheme = localStorage.getItem("payguard-dashboard-theme");
     const systemDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
     applyTheme(savedTheme === "dark" || savedTheme === "light" ? savedTheme : systemDark ? "dark" : "light");
   } catch { applyTheme("light"); }
   applyMarketPrefill();
+  void loadStockShieldDirectory();
   updateTrade(); updateLiquidity(); updateCarry();
 }
 

@@ -229,11 +229,11 @@ test("GET /calculators serves the read-only calculator workspace and its modules
   assert.equal(response.status, 200);
   assert.ok(response.headers.get("content-type")?.includes("text/html"));
   const html = await response.text();
-  assert.match(html, /<h1>Calculators<\/h1>/);
+  assert.match(html, /<h1>Risk &amp; Position Planner<\/h1>/);
   assert.match(html, /data-tab="trade"/);
   assert.match(html, /data-tab="liquidity"/);
   assert.match(html, /data-tab="carry"/);
-  assert.match(html, /No trades, wallet connections, signatures, or transactions/);
+  assert.match(html, /No trade placement, wallet connection, signing, or transaction submission/);
 
   const script = await fetch(baseUrl + "/assets/js/calculators-ui.js");
   assert.equal(script.status, 200);
