@@ -762,3 +762,99 @@ html.calculator-embedded .calculator-layout {
   .stockshield-directory-table { min-width: 460px; }
   html.calculator-embedded .calc-main { padding: 9px; }
 }
+
+
+/* Responsive embedded calculator and visible, fluid payoff chart. */
+html.calculator-embedded,
+html.calculator-embedded body {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: clip;
+}
+html.calculator-embedded .calc-app,
+html.calculator-embedded .calc-main,
+html.calculator-embedded .calculator-panel,
+html.calculator-embedded .calculator-layout,
+html.calculator-embedded .analysis-column,
+html.calculator-embedded .payoff-card,
+html.calculator-embedded .trade-payoff-chart {
+  min-width: 0;
+  max-width: 100%;
+}
+html.calculator-embedded .calculator-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  align-items: start;
+  gap: clamp(10px, 1.5vw, 18px);
+}
+html.calculator-embedded .input-card { position: static; }
+html.calculator-embedded .analysis-column { display: grid; grid-template-columns: minmax(0, 1fr); }
+html.calculator-embedded .payoff-card { display: block !important; visibility: visible !important; }
+.trade-payoff-chart {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+.trade-payoff-chart svg {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 760 / 330;
+  overflow: hidden;
+}
+.trade-payoff-chart .payoff-axis-label {
+  fill: var(--muted);
+  font-family: var(--mono);
+  font-size: 10px;
+}
+.trade-payoff-chart .payoff-axis-title {
+  fill: var(--muted);
+  font-family: var(--display);
+  font-size: 10px;
+  font-weight: 600;
+}
+.trade-payoff-chart .payoff-marker-label {
+  font-family: var(--display);
+  font-size: 10px;
+  font-weight: 600;
+}
+.payoff-empty-state {
+  display: grid;
+  gap: 5px;
+  min-height: 150px;
+  align-content: center;
+  padding: 20px;
+  color: var(--muted);
+  background: var(--surface-soft);
+  border: 1px dashed var(--line-strong);
+  border-radius: 8px;
+}
+.payoff-empty-state strong { color: var(--ink); font-size: 13px; }
+.payoff-empty-state p { max-width: 54ch; margin: 0; font-size: 11px; line-height: 1.55; }
+.payoff-scenario-control { min-width: 0; }
+.payoff-scenario-control input { display: block; min-width: 0; min-height: 28px; touch-action: pan-y; }
+.payoff-legend { min-width: 0; }
+@media (max-width: 1100px) {
+  html.calculator-embedded .calculator-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  html.calculator-embedded .calc-main { padding: 10px; }
+  html.calculator-embedded .calculator-layout { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  html.calculator-embedded .field-grid.two-col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html.calculator-embedded .input-card { position: static; }
+  html.calculator-embedded .payoff-card { padding: 12px; }
+  .payoff-scenario-control { padding: 9px; }
+}
+@media (max-width: 480px) {
+  html.calculator-embedded .calc-main { padding: 8px; }
+  html.calculator-embedded .field-grid.two-col { grid-template-columns: minmax(0, 1fr); }
+  html.calculator-embedded .calculator-tabs { gap: 4px; }
+  html.calculator-embedded .calculator-tab { min-width: 0; padding-inline: 3px; font-size: 10px; }
+  .trade-payoff-chart .payoff-axis-label { font-size: 9px; }
+  .trade-payoff-chart .payoff-marker-label { font-size: 9px; }
+  .payoff-legend { gap: 7px 9px; }
+}
