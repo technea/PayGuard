@@ -5,6 +5,7 @@
   const $ = (id) => document.getElementById(id);
   let discoveredStocks = [];
   let liveTapeRows = [];
+  let liveTapeFetchedAt = null;
   let selectedBasisTicker = "";
   const number = (value, digits = 4) => Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: digits }) : null;
   const money = (value) => {
@@ -337,6 +338,7 @@
     contextFlags.tape = tape?.status === "REFERENCE_AVAILABLE";
     const tapeRows = Array.isArray(tape?.rows) ? tape.rows : Array.isArray(tape?.data?.rows) ? tape.data.rows : Array.isArray(tape?.tape?.rows) ? tape.tape.rows : [];
     liveTapeRows = tapeRows.filter((item) => item && typeof item === "object");
+    liveTapeFetchedAt = basisNumber(tape?.fetchedAt ?? tape?.data?.fetchedAt ?? tape?.tape?.fetchedAt);
     if (contextFlags.basis) setContextCard("basis", "ok", "Available", `${basis.freshness || "Provider reference"} · advisory only`);
     if (contextFlags.tape) setContextCard("tape", "ok", "Available", `${tape.freshness || "Provider reference"} · market-wide`);
     deriveContextFromDiscovery();
@@ -436,7 +438,9 @@
   const basisPointsFrom = (payload) => {
     const containers = [payload, payload?.history, payload?.basisHistory, payload?.basis_history, payload?.series];
     for (const container of containers) {
-      const groups = [container?.samples, container?.points, container?.history, container?.rows, container?.series];
+      const groups = Array.isArray(container)
+        ? [container]
+        : [container?.samples, container?.points, container?.history, container?.rows, container?.series];
       for (const group of groups) {
         if (!Array.isArray(group)) continue;
         const points = group.map((point) => {
@@ -483,6 +487,9 @@
     const payload = row?.basisHistory || row?.basis_history || row?.history || row?.series || {};
     const points = basisPointsFrom(row || payload);
     const latest = basisMetricFrom(row, payload, ["basisBp", "basis_bp", "basis_bps", "basis"]);
+    if (!points.length && latest !== null && liveTapeFetchedAt !== null) {
+      points.push({ ts: liveTapeFetchedAt < 1e12 ? liveTapeFetchedAt * 1000 : liveTapeFetchedAt, value: latest });
+    }
     const values = points.map((point) => point.value);
     const average = basisMetricFrom(row, payload, ["averageBp", "average_bp", "avgBasisBp", "meanBp", "mean_bp"]) ?? (values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null);
     const maximum = basisMetricFrom(row, payload, ["maxAbsBp", "maximumBp", "maxBasisBp", "max_abs_bp"]) ?? (values.length ? Math.max(...values.map(Math.abs)) : null);
@@ -506,9 +513,9 @@
     const start = points[0]?.ts;
     const end = points[points.length - 1]?.ts;
     $("basis-history-range").textContent = start && end ? `${new Date(start).toLocaleString()} – ${new Date(end).toLocaleString()}` : row?.cashAsOfMs ? `Live · ${new Date(row.cashAsOfMs).toLocaleTimeString()}` : "Live provider snapshot";
-    if (points.length < 2) {
+    if (!points.length) {
       plot.replaceChildren();
-      plot.setAttribute("aria-label", points.length ? `One real basis sample for ${ticker}; history is not available.` : "No live basis history returned.");
+      plot.setAttribute("aria-label", "No live basis history returned.");
       const message = document.createElement("p");
       message.className = "market-basis-empty";
       message.textContent = latest !== null
@@ -525,26 +532,30 @@
       y: padY + ((high - point.value) / span) * (height - padY * 2),
       point,
     }));
-    const path = coords.map((point, index) => `${index ? "L" : "M"}${point.x.toFixed(2)},${point.y.toFixed(2)}`).join(" ");
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
     svg.setAttribute("preserveAspectRatio", "none");
     svg.setAttribute("role", "img");
-    svg.setAttribute("aria-label", `${points.length.toLocaleString()} live basis samples for ${ticker}, from ${new Date(start).toLocaleString()} to ${new Date(end).toLocaleString()}.`);
+    svg.setAttribute("aria-label", points.length > 1
+      ? `${points.length.toLocaleString()} live basis samples for ${ticker}, from ${new Date(start).toLocaleString()} to ${new Date(end).toLocaleString()}.`
+      : `One live basis sample for ${ticker} at ${new Date(start).toLocaleString()}.`);
     const zero = document.createElementNS(svg.namespaceURI, "line");
     zero.setAttribute("x1", String(padX)); zero.setAttribute("x2", String(width - padX));
     zero.setAttribute("y1", String(padY + ((high - 0) / span) * (height - padY * 2)));
     zero.setAttribute("y2", zero.getAttribute("y1")); zero.setAttribute("class", "market-basis-zero");
     svg.appendChild(zero);
-    const line = document.createElementNS(svg.namespaceURI, "path");
-    line.setAttribute("d", path); line.setAttribute("class", "market-basis-line");
-    svg.appendChild(line);
+    if (coords.length > 1) {
+      const path = coords.map((point, index) => `${index ? "L" : "M"}${point.x.toFixed(2)},${point.y.toFixed(2)}`).join(" ");
+      const line = document.createElementNS(svg.namespaceURI, "path");
+      line.setAttribute("d", path); line.setAttribute("class", "market-basis-line");
+      svg.appendChild(line);
+    }
     const last = coords[coords.length - 1];
     const dot = document.createElementNS(svg.namespaceURI, "circle");
     dot.setAttribute("cx", String(last.x)); dot.setAttribute("cy", String(last.y)); dot.setAttribute("r", "4"); dot.setAttribute("class", "market-basis-point");
     svg.appendChild(dot);
     plot.replaceChildren(svg);
-    plot.setAttribute("aria-label", `${points.length.toLocaleString()} live basis samples for ${ticker}.`);
+    plot.setAttribute("aria-label", points.length > 1 ? `${points.length.toLocaleString()} live basis samples for ${ticker}.` : `One live basis sample for ${ticker}.`);
   };
   $("basis-history-select")?.addEventListener("change", (event) => {
     selectedBasisTicker = event.currentTarget.value;
