@@ -23,10 +23,17 @@ test("Stock Market renders a searchable tape and keeps missing observations visi
   assert.match(html, /id="discovery-rows"/);
   assert.match(html, /id="discovery-sort"/);
   assert.match(html, /id="discovery-pager"/);
+  assert.match(html, /id="discovery-liquidity-filter"/);
+  assert.match(html, /id="discovery-page-numbers"/);
   assert.match(script, /className = "market-table-row"/);
+  assert.match(script, /discoveryStocks/);
+  assert.match(script, /liquidityFilter === "high"/);
+  assert.match(script, /liquidityFilter === "low"/);
+  assert.match(script, /liquidityFilter === "missing"/);
+  assert.match(script, /scrollIntoView/);
   assert.match(script, /market\.price_usd/);
   assert.match(script, /reported_total_liquidity_usd/);
-  assert.match(script, /DISCOVERY_PAGE_SIZE = 50/);
+  assert.match(script, /DISCOVERY_PAGE_SIZE = 25/);
   assert.match(script, /Data unavailable/);
   assert.match(script, /Not reported/);
   assert.doesNotMatch(script, /eligibleStocks/);
