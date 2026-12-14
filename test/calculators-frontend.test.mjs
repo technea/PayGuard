@@ -10,13 +10,17 @@ const ui = read("public/assets/js/calculators-ui.js");
 const market = read("public/assets/js/stockshield.js");
 const shell = read("public/assets/js/dashboard-shell.js");
 const styles = read("public/assets/css/calculators.css");
+const securityWorkspace = read("public/security-workspace.html");
 
-test("workspace navigation links Stock Market and Calculators from both shells", () => {
-  assert.match(html, /href="\/stockshield"[^>]*>[\s\S]*?Stock Market/);
-  assert.match(html, /href="\/calculators"[^>]*>[\s\S]*?Calculators/);
-  assert.match(shell, /href="\/calculators"[^>]*>[\s\S]*?Calculators/);
-  assert.match(market, /return `\/calculators\?\$\{params\.toString\(\)\}`/);
-  assert.match(market, /mobileCalculatorLink = calculatorLink\.cloneNode/);
+test("calculator is a focused StockShield action inside one dashboard shell", () => {
+  assert.doesNotMatch(html, /<aside class="calc-sidebar"/);
+  assert.doesNotMatch(html, /href="\\/calculators"/);
+  assert.doesNotMatch(shell, /href="\\/calculators"/);
+  assert.doesNotMatch(securityWorkspace, /href="\\/calculators"/);
+  assert.match(market, /return `\\/calculators\\?\\$\\{params\\.toString\\(\\)\\}`/);
+  assert.match(market, /mobileCalculatorLink = calculatorLink\\.cloneNode/);
+  assert.match(html, /stockshield-directory-rows/);
+  assert.match(html, /trade-payoff-chart/);
 });
 
 test("calculator tabs expose accessible panels and keyboard selection behavior", () => {
@@ -53,6 +57,6 @@ test("workspace includes responsive breakpoints and light/dark theme variables",
   assert.match(styles, /@media \(max-width: 480px\)/);
   assert.match(styles, /min-width: 320px/);
   assert.doesNotMatch(html, /https?:\/\//);
-  assert.match(styles, /--display: ui-sans-serif, system-ui/);
-  assert.match(styles, /--mono: ui-monospace/);
+  assert.match(styles, /--display: "Inter", ui-sans-serif, system-ui/);
+  assert.match(styles, /--mono: "IBM Plex Mono", ui-monospace/);
 });
