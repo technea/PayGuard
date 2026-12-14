@@ -76,11 +76,14 @@ function clearSearchResults(){
  $("search-results").replaceChildren();
  $("search-results").classList.add("hidden");
 }
-function renderSearchMatches(matches, query){
+function renderSearchMatches(matches, query, source="search"){
  const box=$("search-results");
  box.replaceChildren();
  box.classList.remove("hidden");
- box.append(node("div","notice","More than one Coinbase directory match was found for \""+query+"\". Select the correct stock to inspect."));
+ const intro=source==="suggest"
+  ?"Coinbase directory suggestions for \""+query+"\". Select a stock to fill its Base address and start inspection. Directory membership is not a safety verdict."
+  :"More than one Coinbase directory match was found for \""+query+"\". Select the correct stock to inspect.";
+ box.append(node("div","notice",intro));
  for(const match of matches){
   if(!match||!ADDRESS.test(String(match.contract_address||"")))continue;
   const button=node("button","item match-option");
@@ -92,14 +95,30 @@ function renderSearchMatches(matches, query){
   box.append(button);
  }
  if(box.children.length===1){
-  box.append(node("div","empty","The directory returned no selectable contract address."));
+  box.append(node("div","empty",source==="suggest"?"No matching Coinbase directory entries. You can paste a Base address.":"The directory returned no selectable contract address."));
+ }
+}
+let suggestTimer=null;
+let suggestSequence=0;
+function cancelSuggestions(){suggestSequence++;if(suggestTimer!==null){clearTimeout(suggestTimer);suggestTimer=null;}}
+async function fetchSuggestions(query){
+ const sequence=++suggestSequence;
+ try{
+  const response=await fetch("/api/stockshield/suggest?q="+encodeURIComponent(query),{headers:{accept:"application/json"}});
+  const data=await response.json().catch(()=>({}));
+  if(sequence!==suggestSequence||String($("address").value||"").trim()!==query)return;
+  if(!response.ok||data.status==="UNVERIFIED"){clearSearchResults();return;}
+  const suggestions=Array.isArray(data.suggestions)?data.suggestions:[];
+  renderSearchMatches(suggestions,query,"suggest");
+ }catch{
+  if(sequence===suggestSequence)clearSearchResults();
  }
 }
 async function inspect(selectedAddress=null){
  if(busy)return;
  const entered=String(selectedAddress||$("address").value||"").trim();
  if(!entered){$("status").textContent="Enter a company name, ticker, or Base contract address.";return;}
- busy=true;$("inspect").disabled=true;$("report").classList.add("hidden");setProgress(0);clearSearchResults();
+ cancelSuggestions();busy=true;$("inspect").disabled=true;$("report").classList.add("hidden");setProgress(0);clearSearchResults();
  try{
   let address=selectedAddress||entered;
   if(!ADDRESS.test(address)){
@@ -164,6 +183,12 @@ async function sendQuestion(message,automatic=false){
  finally{$("send").disabled=false;$("question").value="";}
 }
 $("inspect").addEventListener("click",()=>inspect());
+$("address").addEventListener("input",()=>{
+ const query=String($("address").value||"").trim();
+ if(suggestTimer!==null)clearTimeout(suggestTimer);
+ if(!query||ADDRESS.test(query)){cancelSuggestions();clearSearchResults();return;}
+ suggestTimer=setTimeout(()=>{suggestTimer=null;fetchSuggestions(query);},250);
+});
 $("chatform").addEventListener("submit",e=>{e.preventDefault();const q=$("question").value.trim();if(q)sendQuestion(q,false);});
 $("address").addEventListener("keydown",e=>{if(e.key==="Enter")inspect();});
 const params=new URLSearchParams(location.search);if(params.get("embed")==="1"){const notify=()=>parent.postMessage({type:"payguard-stockshield-height",height:document.documentElement.scrollHeight},location.origin);window.addEventListener("load",notify);if("ResizeObserver"in window)new ResizeObserver(notify).observe(document.body);window.addEventListener("message",e=>{if(e.origin===location.origin&&e.data?.type==="payguard-theme")document.body.dataset.theme=e.data.theme;});}
