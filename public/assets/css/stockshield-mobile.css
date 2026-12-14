@@ -100,3 +100,18 @@ html, body {
 @media (prefers-reduced-motion: reduce) {
   .ss-button { transition: none !important; }
 }
+
+/* Embedded StockShield is a module inside the host PayGuard dashboard.
+   Its own page header must not be rendered a second time. */
+:root[data-embed="true"] .ss-topbar,
+:root[data-embed="true"] .ss-skip {
+  display: none !important;
+}
+:root[data-embed="true"] .ss-shell {
+  width: 100%;
+  max-width: none;
+  padding-inline: 0;
+}
+:root[data-embed="true"] .ss-main {
+  padding-block-start: 12px;
+}

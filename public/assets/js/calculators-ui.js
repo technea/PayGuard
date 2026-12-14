@@ -203,6 +203,135 @@ function tradeMetrics(result) {
   ];
 }
 
+function renderPayoffChart(container, result) {
+  if (!container) return;
+  container.replaceChildren();
+  const curve = result?.valid ? result.outputs?.payoffCurve : null;
+  if (!curve?.points?.length || curve.points.length < 2) {
+    const empty = document.createElement("p");
+    empty.className = "result-placeholder";
+    empty.textContent = "Enter a valid position to see the fee-adjusted payoff curve.";
+    container.appendChild(empty);
+    return;
+  }
+
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  const width = 760, height = 310;
+  const left = 82, right = 18, top = 22, bottom = 58;
+  const plotWidth = width - left - right;
+  const plotHeight = height - top - bottom;
+  const minPrice = curve.points[0].price;
+  const maxPrice = curve.points[curve.points.length - 1].price;
+  const minPnl = Math.min(0, ...curve.points.map((point) => point.pnl));
+  const maxPnl = Math.max(0, ...curve.points.map((point) => point.pnl));
+  const yPadding = Math.max((maxPnl - minPnl) * 0.12, 1);
+  const lowPnl = minPnl - yPadding;
+  const highPnl = maxPnl + yPadding;
+  const x = (price) => left + ((price - minPrice) / (maxPrice - minPrice)) * plotWidth;
+  const y = (pnl) => top + ((highPnl - pnl) / (highPnl - lowPnl)) * plotHeight;
+  const make = (name, attributes = {}, text = null) => {
+    const node = document.createElementNS(svgNS, name);
+    Object.entries(attributes).forEach(([key, value]) => node.setAttribute(key, String(value)));
+    if (text !== null) node.textContent = text;
+    svg.appendChild(node);
+    return node;
+  };
+  svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Estimated position profit or loss by hypothetical exit price, including entered sell fees and slippage.");
+
+  for (let index = 0; index <= 4; index += 1) {
+    const value = lowPnl + ((highPnl - lowPnl) * index / 4);
+    const py = y(value);
+    make("line", { x1: left, y1: py, x2: width - right, y2: py, stroke: "var(--line)", "stroke-width": 1 });
+    make("text", { x: left - 10, y: py + 4, "text-anchor": "end", class: "payoff-axis-label" }, formatMoney(value));
+  }
+
+  const zeroY = y(0);
+  make("line", { x1: left, y1: zeroY, x2: width - right, y2: zeroY, stroke: "var(--muted)", "stroke-width": 1.5, "stroke-dasharray": "5 4" });
+
+  for (let index = 0; index <= 4; index += 1) {
+    const price = minPrice + ((maxPrice - minPrice) * index / 4);
+    const px = x(price);
+    make("line", { x1: px, y1: height - bottom, x2: px, y2: height - bottom + 5, stroke: "var(--line-strong)" });
+    make("text", { x: px, y: height - bottom + 21, "text-anchor": "middle", class: "payoff-axis-label" }, formatMoney(price));
+  }
+
+  const linePoints = curve.points.map((point) => x(point.price) + "," + y(point.pnl)).join(" ");
+  const firstPoint = curve.points[0];
+  const lastPoint = curve.points[curve.points.length - 1];
+  const areaPoints = x(firstPoint.price) + "," + zeroY + " " + linePoints + " " + x(lastPoint.price) + "," + zeroY;
+  make("polygon", { points: areaPoints, fill: "var(--accent)", opacity: "0.09" });
+  make("polyline", { points: linePoints, fill: "none", stroke: "var(--accent)", "stroke-width": 3, "stroke-linecap": "round", "stroke-linejoin": "round" });
+
+  const markerColours = {
+    "Stop-loss": "var(--danger)",
+    "Target": "var(--positive)",
+    "Break-even": "var(--muted)",
+    "Current": "var(--accent)",
+    "Average entry": "var(--body)"
+  };
+  curve.markers.forEach((marker, index) => {
+    const px = x(marker.price);
+    const py = y(marker.pnl);
+    const colour = markerColours[marker.label] || "var(--muted)";
+    make("line", { x1: px, y1: top, x2: px, y2: height - bottom, stroke: colour, "stroke-width": 1.2, "stroke-dasharray": "4 4", opacity: "0.8" });
+    make("circle", { cx: px, cy: py, r: 4.5, fill: colour, stroke: "var(--surface)", "stroke-width": 1.5 });
+    const labelY = index % 2 === 0 ? top + 12 : top + 27;
+    make("text", { x: Math.min(width - right - 4, Math.max(left + 4, px)), y: labelY, "text-anchor": "middle", class: "payoff-marker-label", fill: colour }, marker.label);
+  });
+
+  container.appendChild(svg);
+  const points = curve.points;
+  const estimateAt = (price) => {
+    if (price <= points[0].price) return points[0].pnl;
+    if (price >= points[points.length - 1].price) return points[points.length - 1].pnl;
+    let rightIndex = points.findIndex((point) => point.price >= price);
+    if (rightIndex <= 0) rightIndex = 1;
+    const a = points[rightIndex - 1], b = points[rightIndex];
+    const proportion = (price - a.price) / (b.price - a.price);
+    return a.pnl + (b.pnl - a.pnl) * proportion;
+  };
+
+  const currentPrice = positivePrice(numberValue("trade-current-price")) ?? points[Math.floor(points.length / 2)].price;
+  const sliderLabel = document.createElement("label");
+  sliderLabel.className = "payoff-scenario-control";
+  const sliderCaption = document.createElement("span");
+  sliderCaption.textContent = "Test a hypothetical exit price";
+  const slider = document.createElement("input");
+  slider.type = "range";
+  slider.min = String(minPrice);
+  slider.max = String(maxPrice);
+  slider.step = String(Math.max((maxPrice - minPrice) / 500, 0.00000001));
+  slider.value = String(Math.min(maxPrice, Math.max(minPrice, currentPrice)));
+  const readout = document.createElement("strong");
+  readout.className = "payoff-scenario-readout";
+  const updateReadout = () => {
+    const price = Number(slider.value);
+    const pnl = estimateAt(price);
+    readout.textContent = "Exit " + formatMoney(price) + "  ·  Estimated net P&L " + signedMoney(pnl);
+    readout.classList.toggle("positive", pnl > 0);
+    readout.classList.toggle("negative", pnl < 0);
+  };
+  slider.addEventListener("input", updateReadout);
+  sliderLabel.append(sliderCaption, slider, readout);
+  container.appendChild(sliderLabel);
+
+  const legend = document.createElement("div");
+  legend.className = "payoff-legend";
+  [["Stop-loss", "danger"], ["Average entry", "neutral"], ["Break-even", "muted"], ["Current", "accent"], ["Target", "positive"]]
+    .filter(([label]) => curve.markers.some((item) => item.label === label))
+    .forEach(([label, tone]) => {
+      const item = document.createElement("span");
+      item.dataset.tone = tone;
+      item.textContent = label;
+      legend.appendChild(item);
+    });
+  container.appendChild(legend);
+  updateReadout();
+}
+
 function updateTrade() {
   const result = calculateTrade(getTradeInput());
   const status = $("trade-result-status");
@@ -215,6 +344,7 @@ function updateTrade() {
   if (prefillInfo.stale) warnings.push({ code: "stale-prefill", severity: "warning", message: "The market observation is stale or its timestamp is unavailable; verify the price before relying on this scenario." });
   renderRiskSummary("trade", result, warnings.filter((item) => item.code === "stale-prefill"));
   renderSensitivity($("trade-sensitivity"), result.valid ? result.outputs.sensitivities : []);
+  renderPayoffChart($("trade-payoff-chart"), result);
   renderRows($("trade-partials"), result.valid ? result.outputs.partialExits.map((item) => [
     `${item.soldPct}%`, formatMoney(item.remainderExitPrice), { value: signedMoney(item.estimatedPnl), tone: toneFor(item.estimatedPnl) }
   ]) : [], 3);
@@ -335,6 +465,112 @@ let stockDirectory = [];
 let selectedStock = null;
 let lastAutoPriceValue = "";
 let marketRequestId = 0;
+const STOCK_DIRECTORY_PAGE_SIZE = 8;
+let stockDirectoryPage = 0;
+
+function marketNumber(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const parsed = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function stockLiquidity(stock) {
+  return marketNumber(stock?.market?.liquidity?.reported_total_liquidity_usd);
+}
+
+function renderStockDirectory() {
+  const browser = $("stockshield-directory-browser");
+  const body = $("stockshield-directory-rows");
+  const empty = $("stockshield-directory-empty");
+  const count = $("stockshield-directory-count");
+  const pageLabel = $("stockshield-directory-page");
+  const previous = $("stockshield-directory-prev");
+  const next = $("stockshield-directory-next");
+  if (!browser || !body || !empty || !count || !pageLabel || !previous || !next) return;
+
+  browser.hidden = false;
+  const query = String(numberValue("stockshield-asset-search") || "").trim().toLowerCase();
+  const sort = numberValue("stockshield-directory-sort") || "liquidity";
+  const matches = stockDirectory.filter((stock) => [
+    stock.symbol, stock.name, stock.underlying_ticker, stock.contract_address
+  ].some((value) => String(value || "").toLowerCase().includes(query)));
+  matches.sort((a, b) => {
+    if (sort === "ticker") return a.symbol.localeCompare(b.symbol);
+    if (sort === "price") {
+      const ap = positivePrice(a.market?.price_usd);
+      const bp = positivePrice(b.market?.price_usd);
+      if (ap === null && bp !== null) return 1;
+      if (bp === null && ap !== null) return -1;
+      return (bp ?? -1) - (ap ?? -1) || a.symbol.localeCompare(b.symbol);
+    }
+    const al = stockLiquidity(a);
+    const bl = stockLiquidity(b);
+    if (al === null && bl !== null) return 1;
+    if (bl === null && al !== null) return -1;
+    return (bl ?? -1) - (al ?? -1) || a.symbol.localeCompare(b.symbol);
+  });
+
+  const pageCount = Math.max(1, Math.ceil(matches.length / STOCK_DIRECTORY_PAGE_SIZE));
+  stockDirectoryPage = Math.min(stockDirectoryPage, pageCount - 1);
+  const start = stockDirectoryPage * STOCK_DIRECTORY_PAGE_SIZE;
+  const visible = matches.slice(start, start + STOCK_DIRECTORY_PAGE_SIZE);
+  body.replaceChildren();
+  empty.hidden = visible.length > 0;
+  if (!visible.length) {
+    empty.textContent = stockDirectory.length
+      ? "No stock matches this search. Search by ticker, company, underlying ticker, or exact contract address."
+      : "StockShield directory unavailable. Manual scenario inputs remain available.";
+  }
+
+  visible.forEach((stock) => {
+    const market = stock.market || {};
+    const price = positivePrice(market.price_usd);
+    const change = marketNumber(market.price_change_24h_pct);
+    const liquidity = stockLiquidity(stock);
+    const selected = selectedStock?.contract_address?.toLowerCase() === stock.contract_address.toLowerCase();
+    const row = document.createElement("tr");
+    if (selected) row.classList.add("selected");
+
+    const identity = document.createElement("td");
+    const symbol = document.createElement("strong");
+    symbol.textContent = stock.symbol;
+    const company = document.createElement("small");
+    company.textContent = stock.name;
+    identity.append(symbol, company);
+
+    const priceCell = document.createElement("td");
+    priceCell.textContent = price === null ? "Unavailable" : formatMoney(price);
+    if (price === null) priceCell.className = "market-missing";
+
+    const changeCell = document.createElement("td");
+    changeCell.textContent = change === null ? "—" : (change > 0 ? "+" : "") + formatNumber(change, 2) + "%";
+    if (change !== null) changeCell.className = change > 0 ? "positive" : change < 0 ? "negative" : "";
+
+    const liquidityCell = document.createElement("td");
+    liquidityCell.textContent = liquidity === null ? "Not reported" : formatMoney(liquidity);
+    if (liquidity === null) liquidityCell.className = "market-missing";
+
+    const actionCell = document.createElement("td");
+    const select = document.createElement("button");
+    select.type = "button";
+    select.className = "stockshield-select-stock";
+    select.dataset.stockAddress = stock.contract_address;
+    select.setAttribute("aria-pressed", String(selected));
+    select.textContent = selected ? "Selected" : "Select";
+    actionCell.appendChild(select);
+
+    row.append(identity, priceCell, changeCell, liquidityCell, actionCell);
+    body.appendChild(row);
+  });
+
+  count.textContent = matches.length + " matching stock" + (matches.length === 1 ? "" : "s") +
+    " · " + stockDirectory.length + " directory assets";
+  pageLabel.textContent = matches.length
+    ? "Page " + (stockDirectoryPage + 1) + " of " + pageCount
+    : "0 results";
+  previous.disabled = stockDirectoryPage === 0;
+  next.disabled = stockDirectoryPage >= pageCount - 1;
+}
 
 function positivePrice(value) {
   if (value === null || value === undefined || value === "") return null;
@@ -515,6 +751,7 @@ function selectDirectoryStock(stock, { refresh = true, preservePrefill = false }
       "manual"
     );
   }
+  renderStockDirectory();
   if (refresh) void refreshStockMarket(stock.contract_address);
 }
 
@@ -534,6 +771,8 @@ async function loadStockShieldDirectory() {
       typeof stock.name === "string" &&
       ADDRESS_RE.test(String(stock.contract_address || ""))
     );
+    stockDirectoryPage = 0;
+    renderStockDirectory();
     const datalist = $("stockshield-asset-options");
     datalist.replaceChildren();
     stockDirectory.forEach((stock) => {
@@ -680,6 +919,30 @@ function init() {
     });
   });
   $("theme-toggle").addEventListener("click", () => applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
+  $("stockshield-asset-search").addEventListener("input", () => {
+    stockDirectoryPage = 0;
+    renderStockDirectory();
+  });
+  $("stockshield-directory-sort").addEventListener("change", () => {
+    stockDirectoryPage = 0;
+    renderStockDirectory();
+  });
+  $("stockshield-directory-prev").addEventListener("click", () => {
+    stockDirectoryPage = Math.max(0, stockDirectoryPage - 1);
+    renderStockDirectory();
+  });
+  $("stockshield-directory-next").addEventListener("click", () => {
+    stockDirectoryPage += 1;
+    renderStockDirectory();
+  });
+  $("stockshield-directory-rows").addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-stock-address]");
+    if (!button) return;
+    const stock = stockDirectory.find((item) =>
+      item.contract_address.toLowerCase() === button.dataset.stockAddress.toLowerCase()
+    );
+    if (stock) selectDirectoryStock(stock, { refresh: true });
+  });
   $("stockshield-asset-search").addEventListener("change", (event) => {
     const stock = findDirectoryStock(event.currentTarget.value);
     if (stock) selectDirectoryStock(stock, { refresh: true });

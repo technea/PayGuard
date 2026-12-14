@@ -7,6 +7,7 @@
   <meta name="theme-color" content="#f5f7fb">
   <title>Calculators | PayGuard</title>
   <link rel="icon" type="image/svg+xml" href="/assets/payguard-mark.svg">
+  <script>if (new URLSearchParams(location.search).get("embed") === "1") document.documentElement.classList.add("calculator-embedded");</script>
   <link rel="stylesheet" href="/assets/css/dashboard-polish.css">
   <link rel="stylesheet" href="/assets/css/dashboard-refinements.css">
   <link rel="stylesheet" href="/assets/css/calculators.css">
@@ -16,28 +17,6 @@
 <body>
   <a class="skip-link" href="#calculator-main">Skip to calculators</a>
   <div class="calc-app">
-    <aside class="calc-sidebar" aria-label="PayGuard navigation">
-      <a class="sidebar-brand" href="/dashboard" aria-label="PayGuard dashboard">
-        <img class="brand-mark" src="/assets/payguard-mark.svg" alt="PayGuard" width="34" height="34">
-        <span><strong>PAYGUARD</strong><small>WEB3 SECURITY CHECKS</small></span>
-      </a>
-      <div class="sidebar-label">URL AND STOCK SECURITY</div>
-      <nav class="route-nav" aria-label="Workspaces">
-        <a class="route-link" href="/dashboard">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a14 14 0 0 0 0 18M12 3a14 14 0 0 1 0 18"/></svg><span>URL Analysis</span>
-        </a>
-        <a class="route-link" href="/stockshield">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V6m0 12h16M7 15l4-5 3 2 5-7"/></svg><span>Tokenized Stocks</span><span class="dashboard-visually-hidden">Stock Market</span>
-        </a>
-        <a class="route-link active" href="/calculators" aria-current="page">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2m4 0h2M8 15h2m4 0h2M8 18h2m4 0h2"/></svg><span>Calculators</span>
-        </a>
-        <a class="route-link" href="/agent">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Agent</span>
-        </a>
-      </nav>
-      <div class="sidebar-note"><strong>BASE MAINNET · 8453</strong><span>Read-only evidence and scenario analysis. No signing or transaction execution.</span></div>
-    </aside>
 
     <main id="calculator-main" class="calc-main">
       <header class="topbar">
@@ -80,6 +59,30 @@
                 <input id="stockshield-asset-search" type="text" list="stockshield-asset-options" autocomplete="off" spellcheck="false" placeholder="e.g. AAPLc or Apple">
                 <datalist id="stockshield-asset-options"></datalist>
               </label>
+              <div class="stockshield-directory-browser" id="stockshield-directory-browser" hidden>
+                  <div class="stockshield-directory-toolbar">
+                    <span id="stockshield-directory-count" aria-live="polite">Loading StockShield directory…</span>
+                    <label class="stockshield-sort-label">Sort
+                      <select id="stockshield-directory-sort" aria-label="Sort calculator stock search">
+                        <option value="liquidity">Most liquidity</option>
+                        <option value="price">Price available first</option>
+                        <option value="ticker">Ticker A–Z</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div class="stockshield-directory-scroll" tabindex="0" role="region" aria-label="Searchable StockShield stocks">
+                    <table class="stockshield-directory-table">
+                      <thead><tr><th scope="col">Stock</th><th scope="col">Base price</th><th scope="col">24h</th><th scope="col">Liquidity</th><th scope="col">Select</th></tr></thead>
+                      <tbody id="stockshield-directory-rows"></tbody>
+                    </table>
+                  </div>
+                  <div class="stockshield-directory-pager">
+                    <button class="text-button" id="stockshield-directory-prev" type="button" disabled>Previous</button>
+                    <span id="stockshield-directory-page">—</span>
+                    <button class="text-button" id="stockshield-directory-next" type="button" disabled>Next</button>
+                  </div>
+                  <p class="stockshield-directory-empty" id="stockshield-directory-empty" hidden>No matching issuer-directory assets.</p>
+                </div>
               <div class="stockshield-selection-meta">
                 <span id="stockshield-contract-label">No Base contract selected</span>
                 <span id="stockshield-market-price-label">Market observation not loaded</span>
@@ -112,6 +115,10 @@
           <div class="analysis-column">
             <section class="output-card" aria-live="polite"><div class="card-heading"><h3>Position results</h3><span id="trade-result-status">Enter inputs to calculate</span></div><div id="trade-errors" class="message-list" hidden></div><div class="metric-grid" id="trade-metrics"></div><div class="detail-table-wrap"><table class="detail-table"><caption>Partial-exit scenarios</caption><thead><tr><th>Sell now</th><th>Remainder exits at</th><th>Estimated P&amp;L</th></tr></thead><tbody id="trade-partials"><tr><td colspan="3">Enter a valid position to see scenarios.</td></tr></tbody></table></div></section>
             <section class="risk-card" data-risk-summary="trade" aria-labelledby="trade-risk-title"><div class="card-heading"><h3 id="trade-risk-title">Risk summary</h3><span>Scenario-based</span></div><div class="risk-metrics"></div><div class="scenario-strip"></div><div class="warning-list"></div></section>
+            <section class="output-card payoff-card" aria-labelledby="trade-payoff-title">
+              <div class="card-heading"><h3 id="trade-payoff-title">Position payoff curve</h3><span>Fee-adjusted exit P&amp;L</span></div>
+              <div id="trade-payoff-chart" class="trade-payoff-chart" aria-live="polite"><p class="result-placeholder">Enter a valid position to see the payoff curve.</p></div>
+            </section>
             <section class="output-card sensitivity-card"><div class="card-heading"><h3>Exit-price sensitivity</h3><span>Relative to current price</span></div><div class="sensitivity-bars" id="trade-sensitivity"></div></section>
             <details class="formula-card"><summary>Assumptions and formulas</summary><div class="formula-copy"><p>Weighted average entry equals total entry notional divided by total quantity. Invested capital includes buy fees and buy slippage. Unrealized P&amp;L marks the position at the entered current price; estimated realized P&amp;L deducts sell fees and sell slippage from a full-position exit at that price.</p><p>Break-even price is invested capital divided by quantity after exit costs. Stop risk is entry capital less net stop proceeds. Risk sizing divides the selected risk budget by estimated loss per unit at the stop.</p><p>Long-only model. Taxes, funding, market impact beyond entered slippage, and venue-specific rules are not included.</p></div></details>
           </div>
