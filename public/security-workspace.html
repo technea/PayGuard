@@ -1174,7 +1174,10 @@
             }
         }
     </style>
+    <link rel="stylesheet" href="/assets/css/dashboard-polish.css">
+    <script src="/assets/js/dashboard-shell.js" defer></script>
 </head>
+
 <body>
 
 <div class="workspace-shell">
@@ -1242,8 +1245,20 @@
                 <span>STOCKSHIELD:</span>
                 <strong style="color: var(--accent-cyan);">B20 AI AGENT</strong>
             </a>
+            <button class="theme-toggle pg-theme-toggle" id="agent-theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">Dark mode</button>
         </div>
     </header>
+
+    <aside class="agent-sidebar pg-sidebar" aria-label="Security modules">
+        <div class="pg-sidebar-brand"><span class="pg-sidebar-brand-mark">P</span><span><strong>PAYGUARD</strong><small>WEB3 SECURITY CHECKS</small></span></div>
+        <div class="pg-sidebar-label">URL AND STOCK SECURITY</div>
+        <nav class="pg-route-nav" aria-label="Workspaces">
+            <a class="pg-sidebar-link active" href="/agent" aria-current="page">◉ <span>URL Analysis</span></a>
+            <a class="pg-sidebar-link" href="/stockshield">◈ <span>Tokenized Stocks</span></a>
+            <a class="pg-sidebar-link" href="/calculators">▣ <span>Calculators</span></a>
+        </nav>
+        <div class="pg-sidebar-foot"><strong>BASE MAINNET · 8453</strong>Read-only checks. No signing or transaction execution.</div>
+    </aside>
 
     <!-- 3D Layered Modular Grid -->
     <div class="control-matrix">
@@ -2193,6 +2208,20 @@
 
     // Initialization on Page Load
     window.addEventListener('DOMContentLoaded', () => {
+        const themeButton = document.getElementById('agent-theme-toggle');
+        const savedTheme = (() => { try { return localStorage.getItem('payguard-dashboard-theme'); } catch (e) { return null; } })();
+        const initialTheme = savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        const applyDashboardTheme = (theme) => {
+            document.documentElement.dataset.theme = theme;
+            try { localStorage.setItem('payguard-dashboard-theme', theme); } catch (e) {}
+            if (themeButton) {
+                themeButton.textContent = theme === 'dark' ? 'Light mode' : 'Dark mode';
+                themeButton.setAttribute('aria-label', theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+                themeButton.setAttribute('aria-pressed', String(theme === 'dark'));
+            }
+        };
+        applyDashboardTheme(initialTheme);
+        themeButton?.addEventListener('click', () => applyDashboardTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
         startTelemetryStream();
         checkHealthAndMetrics();
     });
