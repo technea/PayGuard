@@ -56,7 +56,9 @@
   background: var(--ss-surface-raised, #111b26);
   border: 1px solid var(--ss-line, #263545);
   border-radius: 7px;
-  font: 600 12px inherit;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
 }
 .market-calculator-dialog-close span { color: var(--ss-muted, #98a6b8); font-size: 19px; line-height: 1; }
