@@ -575,6 +575,7 @@ async function loadStockShieldDirectory() {
       error.message + " Existing calculator formulas remain available with user-entered assumptions.",
       "manual"
     );
+    if (prefillInfo.address) void refreshStockMarket(prefillInfo.address);
   }
 }
 
