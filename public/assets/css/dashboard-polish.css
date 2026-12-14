@@ -91,6 +91,9 @@ button, input, select, textarea { font-variant-numeric: tabular-nums; }
 .pg-sidebar-brand strong, .sidebar-brand strong, .pg-sidebar-foot strong, .sidebar-note strong { color: var(--pg-ink) !important; }
 .pg-sidebar-brand small, .pg-sidebar-label, .sidebar-brand small, .sidebar-label, .pg-sidebar-foot, .sidebar-note { color: var(--pg-muted) !important; }
 .pg-sidebar-foot, .sidebar-note { background: var(--pg-surface-2) !important; border-color: var(--pg-border) !important; }
+.ss-brand-mark, .brand-mark, .pg-sidebar-brand-mark { background: transparent !important; border-radius: 0 !important; object-fit: contain; }
+.ss-brand-mark { padding: 1px; }
+.brand-mark, .pg-sidebar-brand-mark { padding: 0; }
 .module-nav-btn.active { color: var(--pg-accent-strong) !important; background: var(--pg-accent-soft) !important; border-color: var(--pg-border-strong) !important; box-shadow: none !important; }
 .preset-pill, .console-tab-btn { color: var(--pg-muted) !important; background: var(--pg-surface-2) !important; border-color: var(--pg-border) !important; }
 
