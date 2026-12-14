@@ -315,7 +315,7 @@ export async function proxyStockShieldRequest({ operation, address, query, body,
     const valid =
       operation === "search" ? validStockSearchResponse(parsed) :
       operation === "suggest" ? validStockSuggestResponse(parsed) :
-      operation === "discovery" ? (isObject(parsed) && (["AVAILABLE", "REFERENCE_DATA_AVAILABLE", "PARTIAL", "UNVERIFIED"].includes(parsed.status)) && parsed.chain_id === 8453 && Array.isArray(parsed.stocks) && parsed.stocks.length <= 50 && parsed.stocks.every(stock => isObject(stock) && isString(stock.symbol) && isString(stock.name) && isString(stock.contract_address) && ADDRESS_RE.test(stock.contract_address) && isObject(stock.market))) :
+      operation === "discovery" ? (isObject(parsed) && (["AVAILABLE", "REFERENCE_DATA_AVAILABLE", "PARTIAL", "UNVERIFIED"].includes(parsed.status)) && parsed.chain_id === 8453 && Array.isArray(parsed.stocks) && parsed.stocks.length <= 500 && parsed.stocks.every(stock => isObject(stock) && isString(stock.symbol) && isString(stock.name) && isString(stock.contract_address) && ADDRESS_RE.test(stock.contract_address) && isObject(stock.market))) :
         operation === "market" ? (isObject(parsed) && isString(parsed.token_address) && parsed.token_address.toLowerCase() === address.toLowerCase() && parsed.chain_id === 8453 && isString(parsed.status) && isStringArray(parsed.evidence)) :
         ["liquidity", "liquidityProbe", "oracle", "marketManipulation", "authenticity", "top10", "afterbookTape", "afterbookBasisStats"].includes(operation) ? isObject(parsed) :
         operation === "contractSecurity" ? validContractSecurityResponse(parsed, address) :

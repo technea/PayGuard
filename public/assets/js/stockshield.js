@@ -345,7 +345,7 @@
     renderBasisChart();
   };
 
-  const DISCOVERY_PAGE_SIZE = 25;
+  const DISCOVERY_PAGE_SIZE = 50;
   let discoveryPage = 0;
   const marketNumber = (value) => {
     if (value === null || value === undefined || value === "") return null;
@@ -739,7 +739,7 @@
     $("market-liquidity-count").textContent = String(liquidityCount);
     $("market-missing-count").textContent = String(discoveredStocks.length - Math.max(priceCount, liquidityCount));
     $("discovery-status").textContent = rows.length
-      ? `${rows.length} assets · ${priceCount} prices · ${liquidityCount} liquidity observations · sorted by ${sort === "liquidity" ? "reported liquidity" : sort === "price" ? "price availability" : "ticker"}. This table lists active market entries matched to Coinbase tokenized-stock records by exact contract address. Market observations are provider-reported and advisory; use the Agent to look up other issuer references by name, symbol or address.`
+      ? `${rows.length} assets · ${priceCount} prices · ${liquidityCount} liquidity observations · sorted by ${sort === "liquidity" ? "reported liquidity" : sort === "price" ? "price availability" : "ticker"}. This directory lists Coinbase positive-supply Base tokenized-stock records. Prices and liquidity are shown only where provider observations are available; missing market data does not remove a stock.`
       : "No market rows to display.";
   };
   let discoveryLoading = false;

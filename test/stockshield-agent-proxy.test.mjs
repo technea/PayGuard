@@ -425,6 +425,25 @@ test("proxy supports Base stock discovery and per-contract live market snapshots
   assert.equal(discovery.body.stocks[1].market.liquidity.reported_total_liquidity_usd, null);
   assert.match(discoveryUrl, /\/stockshield\/discovery\?limit=500$/);
 
+  // A full issuer directory larger than the old 50-record proxy cap must be accepted.
+  const expandedStocks = Array.from({ length: 236 }, (_, index) => ({
+    ...discoveryPayload.stocks[index % discoveryPayload.stocks.length],
+    symbol: `TEST${index}c`,
+    name: `Test tokenized stock ${index}`,
+    contract_address: `0x${(index + 1).toString(16).padStart(40, "0")}`
+  }));
+  const expandedDiscovery = await proxyStockShieldRequest({
+    operation: "discovery",
+    env: ENV,
+    fetchImpl: async () => jsonResponse({
+      ...discoveryPayload,
+      count: expandedStocks.length,
+      stocks: expandedStocks
+    })
+  });
+  assert.equal(expandedDiscovery.status, 200, "236 valid records must not trigger the BStocks-only fallback");
+  assert.equal(expandedDiscovery.body.stocks.length, 236);
+
   const malformedDiscovery = await proxyStockShieldRequest({
     operation: "discovery",
     env: ENV,
@@ -513,10 +532,10 @@ test("Market directory retains assets with missing price or liquidity and pagina
   assert.match(html, /id="discovery-mobile-rows"/);
   assert.match(clientScript, /market\.price_usd/);
   assert.match(clientScript, /reported_total_liquidity_usd/);
-  assert.match(clientScript, /DISCOVERY_PAGE_SIZE = 25/);
+  assert.match(clientScript, /DISCOVERY_PAGE_SIZE = 50/);
   assert.match(clientScript, /Not reported/);
   assert.match(clientScript, /Data unavailable/);
-  assert.match(proxy, /parsed\.stocks\.length <= 50/);
+  assert.match(proxy, /parsed\.stocks\.length <= 500/);
   assert.match(proxy, /REFERENCE_DATA_AVAILABLE/);
   assert.doesNotMatch(clientScript, /eligibleStocks/);
 });
