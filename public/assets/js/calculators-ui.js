@@ -335,6 +335,112 @@ let stockDirectory = [];
 let selectedStock = null;
 let lastAutoPriceValue = "";
 let marketRequestId = 0;
+const STOCK_DIRECTORY_PAGE_SIZE = 8;
+let stockDirectoryPage = 0;
+
+function marketNumber(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const parsed = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function stockLiquidity(stock) {
+  return marketNumber(stock?.market?.liquidity?.reported_total_liquidity_usd);
+}
+
+function renderStockDirectory() {
+  const browser = $("stockshield-directory-browser");
+  const body = $("stockshield-directory-rows");
+  const empty = $("stockshield-directory-empty");
+  const count = $("stockshield-directory-count");
+  const pageLabel = $("stockshield-directory-page");
+  const previous = $("stockshield-directory-prev");
+  const next = $("stockshield-directory-next");
+  if (!browser || !body || !empty || !count || !pageLabel || !previous || !next) return;
+
+  browser.hidden = false;
+  const query = String(numberValue("stockshield-asset-search") || "").trim().toLowerCase();
+  const sort = numberValue("stockshield-directory-sort") || "liquidity";
+  const matches = stockDirectory.filter((stock) => [
+    stock.symbol, stock.name, stock.underlying_ticker, stock.contract_address
+  ].some((value) => String(value || "").toLowerCase().includes(query)));
+  matches.sort((a, b) => {
+    if (sort === "ticker") return a.symbol.localeCompare(b.symbol);
+    if (sort === "price") {
+      const ap = positivePrice(a.market?.price_usd);
+      const bp = positivePrice(b.market?.price_usd);
+      if (ap === null && bp !== null) return 1;
+      if (bp === null && ap !== null) return -1;
+      return (bp ?? -1) - (ap ?? -1) || a.symbol.localeCompare(b.symbol);
+    }
+    const al = stockLiquidity(a);
+    const bl = stockLiquidity(b);
+    if (al === null && bl !== null) return 1;
+    if (bl === null && al !== null) return -1;
+    return (bl ?? -1) - (al ?? -1) || a.symbol.localeCompare(b.symbol);
+  });
+
+  const pageCount = Math.max(1, Math.ceil(matches.length / STOCK_DIRECTORY_PAGE_SIZE));
+  stockDirectoryPage = Math.min(stockDirectoryPage, pageCount - 1);
+  const start = stockDirectoryPage * STOCK_DIRECTORY_PAGE_SIZE;
+  const visible = matches.slice(start, start + STOCK_DIRECTORY_PAGE_SIZE);
+  body.replaceChildren();
+  empty.hidden = visible.length > 0;
+  if (!visible.length) {
+    empty.textContent = stockDirectory.length
+      ? "No stock matches this search. Search by ticker, company, underlying ticker, or exact contract address."
+      : "StockShield directory unavailable. Manual scenario inputs remain available.";
+  }
+
+  visible.forEach((stock) => {
+    const market = stock.market || {};
+    const price = positivePrice(market.price_usd);
+    const change = marketNumber(market.price_change_24h_pct);
+    const liquidity = stockLiquidity(stock);
+    const selected = selectedStock?.contract_address?.toLowerCase() === stock.contract_address.toLowerCase();
+    const row = document.createElement("tr");
+    if (selected) row.classList.add("selected");
+
+    const identity = document.createElement("td");
+    const symbol = document.createElement("strong");
+    symbol.textContent = stock.symbol;
+    const company = document.createElement("small");
+    company.textContent = stock.name;
+    identity.append(symbol, company);
+
+    const priceCell = document.createElement("td");
+    priceCell.textContent = price === null ? "Unavailable" : formatMoney(price);
+    if (price === null) priceCell.className = "market-missing";
+
+    const changeCell = document.createElement("td");
+    changeCell.textContent = change === null ? "—" : (change > 0 ? "+" : "") + formatNumber(change, 2) + "%";
+    if (change !== null) changeCell.className = change > 0 ? "positive" : change < 0 ? "negative" : "";
+
+    const liquidityCell = document.createElement("td");
+    liquidityCell.textContent = liquidity === null ? "Not reported" : formatMoney(liquidity);
+    if (liquidity === null) liquidityCell.className = "market-missing";
+
+    const actionCell = document.createElement("td");
+    const select = document.createElement("button");
+    select.type = "button";
+    select.className = "stockshield-select-stock";
+    select.dataset.stockAddress = stock.contract_address;
+    select.setAttribute("aria-pressed", String(selected));
+    select.textContent = selected ? "Selected" : "Select";
+    actionCell.appendChild(select);
+
+    row.append(identity, priceCell, changeCell, liquidityCell, actionCell);
+    body.appendChild(row);
+  });
+
+  count.textContent = matches.length + " matching stock" + (matches.length === 1 ? "" : "s") +
+    " · " + stockDirectory.length + " directory assets";
+  pageLabel.textContent = matches.length
+    ? "Page " + (stockDirectoryPage + 1) + " of " + pageCount
+    : "0 results";
+  previous.disabled = stockDirectoryPage === 0;
+  next.disabled = stockDirectoryPage >= pageCount - 1;
+}
 
 function positivePrice(value) {
   if (value === null || value === undefined || value === "") return null;
@@ -515,6 +621,7 @@ function selectDirectoryStock(stock, { refresh = true, preservePrefill = false }
       "manual"
     );
   }
+  renderStockDirectory();
   if (refresh) void refreshStockMarket(stock.contract_address);
 }
 
@@ -534,6 +641,8 @@ async function loadStockShieldDirectory() {
       typeof stock.name === "string" &&
       ADDRESS_RE.test(String(stock.contract_address || ""))
     );
+    stockDirectoryPage = 0;
+    renderStockDirectory();
     const datalist = $("stockshield-asset-options");
     datalist.replaceChildren();
     stockDirectory.forEach((stock) => {
@@ -680,6 +789,30 @@ function init() {
     });
   });
   $("theme-toggle").addEventListener("click", () => applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
+  $("stockshield-asset-search").addEventListener("input", () => {
+    stockDirectoryPage = 0;
+    renderStockDirectory();
+  });
+  $("stockshield-directory-sort").addEventListener("change", () => {
+    stockDirectoryPage = 0;
+    renderStockDirectory();
+  });
+  $("stockshield-directory-prev").addEventListener("click", () => {
+    stockDirectoryPage = Math.max(0, stockDirectoryPage - 1);
+    renderStockDirectory();
+  });
+  $("stockshield-directory-next").addEventListener("click", () => {
+    stockDirectoryPage += 1;
+    renderStockDirectory();
+  });
+  $("stockshield-directory-rows").addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-stock-address]");
+    if (!button) return;
+    const stock = stockDirectory.find((item) =>
+      item.contract_address.toLowerCase() === button.dataset.stockAddress.toLowerCase()
+    );
+    if (stock) selectDirectoryStock(stock, { refresh: true });
+  });
   $("stockshield-asset-search").addEventListener("change", (event) => {
     const stock = findDirectoryStock(event.currentTarget.value);
     if (stock) selectDirectoryStock(stock, { refresh: true });
