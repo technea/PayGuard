@@ -125,13 +125,35 @@ const calculateTrade = (input = {}) => {
     const scenarioPrice = currentPrice * (1 + movePct / 100);
     return { label: `${movePct > 0 ? "+" : ""}${movePct}% exit-price move`, value: quantity * scenarioPrice * (1 - sellCostRate) - investedCapital };
   });
+  const payoffAnchors = [stopLoss, averageEntry, breakEvenPrice, currentPrice, takeProfit].filter((value) => Number.isFinite(value) && value > 0);
+  const anchorLow = Math.min(...payoffAnchors);
+  const anchorHigh = Math.max(...payoffAnchors);
+  const anchorSpread = Math.max(anchorHigh - anchorLow, averageEntry * 0.2);
+  let payoffMinPrice = Math.max(0, anchorLow - anchorSpread * 0.15);
+  let payoffMaxPrice = anchorHigh + anchorSpread * 0.15;
+  if (!(payoffMaxPrice > payoffMinPrice)) payoffMaxPrice = payoffMinPrice + Math.max(averageEntry * 0.5, 0.01);
+  const payoffAt = (price) => quantity * price * (1 - sellCostRate) - investedCapital;
+  const payoffCurve = {
+    points: Array.from({ length: 41 }, (_, index) => {
+      const price = payoffMinPrice + ((payoffMaxPrice - payoffMinPrice) * index / 40);
+      return { price, pnl: payoffAt(price) };
+    }),
+    markers: [
+      ["Stop-loss", stopLoss],
+      ["Average entry", averageEntry],
+      ["Break-even", breakEvenPrice],
+      ["Current", currentPrice],
+      ["Target", takeProfit]
+    ].filter(([, price]) => Number.isFinite(price) && price > 0)
+      .map(([label, price]) => ({ label, price, pnl: payoffAt(price) }))
+  };
 
   return calculationResult({
       quantity, grossInvested, entryCosts, investedCapital, averageEntry, positionValue, estimatedExitCosts, estimatedExitValue,
       unrealizedPnl, estimatedRealizedPnl, pnlPct, breakEvenPrice, stopLoss, stopDistancePct, maximumLossAtStop,
       riskBudget, riskSizedQuantity, riskSizedNotional, riskReward: takeProfitRiskReward,
       rMultiple, takeProfitReturn, exposurePct, remainingRiskBudget, partialExits, sensitivities,
-      leverageScenario
+      leverageScenario, payoffCurve
     }, {
       capitalAtRisk: investedCapital,
       maximumLoss: maximumLossAtStop === null ? null : Math.max(0, maximumLossAtStop),
