@@ -470,3 +470,5 @@ body { font-size: 14px; }
   .entry-lot { grid-template-columns: minmax(0,1fr); }
   .remove-lot { width: 100%; }
 }
+
+@media (max-width: 560px) { .topbar { flex-wrap: wrap; } .topbar-actions { justify-content: flex-start; } }
