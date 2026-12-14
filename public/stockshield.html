@@ -131,7 +131,13 @@
           </div>
         </div>
         <div class="ss-discovery-controls market-controls">
-          <input id="discovery-search" type="search" autocomplete="off" placeholder="Search stocks or ticker…" aria-label="Search stocks or ticker">
+          <input id="discovery-search" type="search" autocomplete="off" placeholder="Search all stocks or ticker…" aria-label="Search all Base tokenized stocks">
+          <select id="discovery-liquidity-filter" aria-label="Filter stocks by liquidity">
+            <option value="all">All liquidity levels</option>
+            <option value="high">Higher liquidity</option>
+            <option value="low">Lower liquidity</option>
+            <option value="missing">No liquidity data</option>
+          </select>
           <select id="discovery-sort" aria-label="Sort stock market rows">
             <option value="liquidity">Most liquidity</option>
             <option value="price">Price available first</option>
@@ -157,6 +163,7 @@
         <nav class="ss-discovery-pager" id="discovery-pager" aria-label="Market pages" hidden>
           <button class="ss-button ss-button-secondary" id="discovery-page-prev" type="button" disabled>Previous</button>
           <span id="discovery-page-label">0 stocks</span>
+          <div class="ss-page-numbers" id="discovery-page-numbers" aria-label="Choose market page"></div>
           <button class="ss-button ss-button-secondary" id="discovery-page-next" type="button" disabled>Next</button>
         </nav>
         <p id="discovery-empty" class="ss-empty" hidden>No issuer-referenced Base stocks were returned. Market coverage is unverified.</p>

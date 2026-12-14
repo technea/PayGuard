@@ -360,3 +360,18 @@ h1,h2,h3,.ss-overview-value,.market-summary-card .ss-overview-value{font-family:
 .market-token-icon[data-fallback="true"]{font-family:var(--ss-mono);font-size:9px;background:var(--ss-blue-deep);color:var(--ss-blue)}
 .market-section-summary{max-width:62ch;margin:5px 0 0;color:var(--ss-muted);font-size:11px;line-height:1.55}
 :root[data-theme="dark"] .market-section-summary{color:var(--ss-muted)}
+
+/* Stock directory navigation: compact filters, numbered pages, and stable touch scrolling. */
+.market-controls{display:grid!important;grid-template-columns:minmax(220px,1fr) minmax(150px,190px) minmax(145px,170px)!important;gap:10px!important}
+.ss-page-numbers{display:flex;align-items:center;justify-content:center;gap:6px}
+.ss-page-numbers .ss-page-number{min-width:34px;min-height:34px;padding:0 9px!important}
+.ss-page-numbers .ss-page-number[aria-current="page"]{background:var(--ss-blue)!important;border-color:var(--ss-blue)!important;color:#fff!important}
+.ss-discovery-pager{flex-wrap:wrap;scroll-margin-top:104px}
+.market-table-wrap{overscroll-behavior-x:contain;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.market-table-wrap:focus-visible{outline:2px solid var(--ss-blue);outline-offset:3px}
+@media(max-width:760px){
+  .market-controls{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}
+  .market-controls input{grid-column:1/-1}
+  .ss-discovery-pager{gap:8px}
+  .ss-page-numbers{order:3;width:100%;flex-wrap:wrap}
+}
