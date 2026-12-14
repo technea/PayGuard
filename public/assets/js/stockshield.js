@@ -7,6 +7,12 @@
   let liveTapeRows = [];
   let liveTapeFetchedAt = null;
   let selectedBasisTicker = "";
+  let coinbaseStockTokens = [];
+  let selectedHistorySymbol = "";
+  let selectedHistoryPeriod = "24h";
+  let stockHistoryData = null;
+  let stockHistoryRequest = null;
+  let stockHistorySequence = 0;
   const number = (value, digits = 4) => Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: digits }) : null;
   const money = (value) => {
     const numeric = typeof value === "number" ? value : (typeof value === "string" && value.trim() !== "" ? Number(value) : NaN);
@@ -583,8 +589,16 @@
     const resolved = window.PayGuardStockIcons?.resolve?.(stock, ticker) || { fallback: String(ticker || stock.symbol).slice(0, 3).toUpperCase() };
     const fallback = () => {
       icon.replaceChildren();
-      icon.textContent = resolved.fallback;
       icon.dataset.fallback = "true";
+      if (resolved.fallbackUrl) {
+        const fallbackImage = document.createElement("img");
+        fallbackImage.src = resolved.fallbackUrl;
+        fallbackImage.alt = "";
+        fallbackImage.setAttribute("aria-hidden", "true");
+        icon.appendChild(fallbackImage);
+      } else {
+        icon.textContent = resolved.fallback;
+      }
     };
     if (!resolved.url) {
       fallback();
@@ -742,6 +756,171 @@
       ? `${rows.length} assets · ${priceCount} prices · ${liquidityCount} liquidity observations · sorted by ${sort === "liquidity" ? "reported liquidity" : sort === "price" ? "price availability" : "ticker"}. This table lists a bounded sample of the Coinbase tokenized-stock directory (limited to protect data providers); use the Agent to look up any other stock by name, symbol or address.`
       : "No market rows to display.";
   };
+  const historyUsd = (value) => {
+    const amount = marketNumber(value);
+    return amount === null ? "—" : `$${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  };
+  const historyTime = (value) => new Date(value).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const setHistoryEmpty = (message, status = message) => {
+    const chart = $("stock-history-chart");
+    const empty = document.createElement("p");
+    empty.className = "market-history-empty";
+    empty.textContent = message;
+    chart.replaceChildren(empty);
+    chart.setAttribute("aria-label", message);
+    $("stock-history-status").textContent = status;
+  };
+  const renderStockHistory = () => {
+    const data = stockHistoryData;
+    const points = Array.isArray(data?.intervals?.[selectedHistoryPeriod]) ? data.intervals[selectedHistoryPeriod] : [];
+    const ticker = data?.symbol || selectedHistorySymbol;
+    $("stock-history-ticker").textContent = ticker ? `· ${ticker}` : "";
+    $("stock-history-icon").replaceChildren();
+    if (ticker) $("stock-history-icon").appendChild(makeStockIcon(data || { symbol: ticker }, ticker));
+    for (const period of ["24h", "7d", "1m"]) {
+      const metrics = data?.metrics?.[period];
+      $(`stock-history-volume-${period}`).textContent = historyUsd(metrics?.volume_usd);
+      const samples = Number(metrics?.sample_count) || 0;
+      $(`stock-history-count-${period}`).textContent = samples ? `${samples.toLocaleString()} real hourly samples` : "No real data available";
+    }
+    const nav = data?.reference;
+    $("stock-history-nav").textContent = nav?.nav_status === "FRESH" ? historyUsd(nav.effective_nav_usd ?? nav.nav_price_usd) : "—";
+    $("stock-history-nav-state").textContent = nav?.nav_status === "FRESH"
+      ? (Number.isFinite(Number(data.multiplier)) && Number(data.multiplier) > 0
+        ? `Fresh Coinbase NAV · multiplier ${Number(data.multiplier).toLocaleString(undefined, { maximumFractionDigits: 6 })}`
+        : "Fresh Coinbase NAV · multiplier unavailable")
+      : nav?.nav_status === "STALE" ? `Stale since ${nav.nav_price_updated_at || "unknown"}` : "Coinbase NAV unavailable";
+    for (const button of document.querySelectorAll("[data-history-period]")) {
+      button.setAttribute("aria-pressed", String(button.dataset.historyPeriod === selectedHistoryPeriod));
+    }
+    if (data?.status !== "AVAILABLE" || !points.length) {
+      setHistoryEmpty("No real data available.", data?.reason || "No real data available for this time range.");
+      return;
+    }
+    const usable = points.filter(point => [point.timestamp, point.close].every(value => Number.isFinite(Number(value))));
+    if (!usable.length) {
+      setHistoryEmpty("No real data available.");
+      return;
+    }
+    const chart = $("stock-history-chart");
+    chart.replaceChildren();
+    const width = 900, height = 280, pad = { left: 76, right: 18, top: 18, bottom: 34 };
+    const prices = usable.map(point => Number(point.close));
+    const min = Math.min(...prices), max = Math.max(...prices);
+    const spread = max - min || Math.max(max * 0.01, 0.01);
+    const low = min - spread * 0.08, high = max + spread * 0.08;
+    const x = index => pad.left + (usable.length === 1 ? .5 : index / (usable.length - 1)) * (width - pad.left - pad.right);
+    const y = price => pad.top + (high - price) / (high - low) * (height - pad.top - pad.bottom);
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", `${ticker} real hourly USD prices over ${selectedHistoryPeriod}; ${usable.length.toLocaleString()} samples from ${historyTime(usable[0].timestamp)} to ${historyTime(usable.at(-1).timestamp)}.`);
+    for (let index = 0; index < 4; index++) {
+      const value = high - (high - low) * index / 3;
+      const grid = document.createElementNS(svg.namespaceURI, "line");
+      const yy = y(value);
+      grid.setAttribute("x1", String(pad.left)); grid.setAttribute("x2", String(width - pad.right));
+      grid.setAttribute("y1", String(yy)); grid.setAttribute("y2", String(yy)); grid.setAttribute("class", "market-history-grid");
+      svg.appendChild(grid);
+      const label = document.createElementNS(svg.namespaceURI, "text");
+      label.setAttribute("x", String(pad.left - 10)); label.setAttribute("y", String(yy + 4)); label.setAttribute("text-anchor", "end");
+      label.setAttribute("class", "market-history-axis-label"); label.textContent = historyUsd(value);
+      svg.appendChild(label);
+    }
+    const path = document.createElementNS(svg.namespaceURI, "path");
+    path.setAttribute("d", usable.map((point, index) => `${index ? "L" : "M"}${x(index).toFixed(2)},${y(Number(point.close)).toFixed(2)}`).join(" "));
+    path.setAttribute("class", "market-history-line");
+    const title = document.createElementNS(svg.namespaceURI, "title");
+    title.textContent = `${ticker} · ${usable.length.toLocaleString()} real OHLCV candles · ${selectedHistoryPeriod}`;
+    path.appendChild(title); svg.appendChild(path);
+    const lastIndex = usable.length - 1;
+    const dot = document.createElementNS(svg.namespaceURI, "circle");
+    dot.setAttribute("cx", String(x(lastIndex))); dot.setAttribute("cy", String(y(Number(usable[lastIndex].close))));
+    dot.setAttribute("r", "4.5"); dot.setAttribute("class", "market-history-dot");
+    const dotTitle = document.createElementNS(svg.namespaceURI, "title");
+    dotTitle.textContent = `${historyTime(usable[lastIndex].timestamp)} · ${historyUsd(usable[lastIndex].close)}`;
+    dot.appendChild(dotTitle); svg.appendChild(dot);
+    for (const [index, point] of [[0, usable[0]], [lastIndex, usable[lastIndex]]]) {
+      const label = document.createElementNS(svg.namespaceURI, "text");
+      label.setAttribute("x", String(x(index))); label.setAttribute("y", String(height - 9));
+      label.setAttribute("text-anchor", index === 0 ? "start" : "end"); label.setAttribute("class", "market-history-axis-label");
+      label.textContent = historyTime(point.timestamp); svg.appendChild(label);
+    }
+    chart.appendChild(svg);
+    chart.setAttribute("aria-label", svg.getAttribute("aria-label"));
+    $("stock-history-status").textContent = `${usable.length.toLocaleString()} real hourly candles · ${data.pool?.address || "Base pool"} · checked ${data.checked_at || "now"}`;
+  };
+  const loadStockHistory = async (symbol) => {
+    selectedHistorySymbol = symbol;
+    stockHistoryData = null;
+    if (stockHistoryRequest) stockHistoryRequest.abort();
+    const sequence = ++stockHistorySequence;
+    if (!symbol) { setHistoryEmpty("No real data available.", "Choose a listed tokenized stock."); return; }
+    stockHistoryRequest = new AbortController();
+    setHistoryEmpty("Loading real market data…", "Requesting Coinbase identity and Base pool OHLCV.");
+    try {
+      const data = await requestJson(`/api/stockshield/history?symbol=${encodeURIComponent(symbol)}`, stockHistoryRequest.signal);
+      if (sequence !== stockHistorySequence) return;
+      stockHistoryData = data;
+      renderStockHistory();
+    } catch (error) {
+      if (sequence !== stockHistorySequence || error?.name === "AbortError") return;
+      stockHistoryData = null;
+      setHistoryEmpty("No real data available.", error instanceof Error ? error.message : "Stock history is unavailable.");
+    }
+  };
+  const populateHistoryDirectory = (tokens) => {
+    coinbaseStockTokens = tokens.filter(token => token && ADDRESS_RE.test(token.contract_address || "") && typeof token.symbol === "string" && typeof token.name === "string");
+    const select = $("stock-history-select");
+    select.replaceChildren(...coinbaseStockTokens.map(token => {
+      const option = document.createElement("option");
+      option.value = token.symbol; option.textContent = `${token.symbol} · ${token.name}`;
+      return option;
+    }));
+    if (!coinbaseStockTokens.length) {
+      select.disabled = true;
+      setHistoryEmpty("No real data available.", "Coinbase tokenized-stock directory is unavailable.");
+      return;
+    }
+    if (!coinbaseStockTokens.some(token => token.symbol === selectedHistorySymbol)) selectedHistorySymbol = coinbaseStockTokens[0].symbol;
+    select.value = selectedHistorySymbol; select.disabled = false;
+    loadStockHistory(selectedHistorySymbol);
+  };
+  $("stock-history-select")?.addEventListener("change", event => loadStockHistory(event.currentTarget.value));
+  document.querySelectorAll("[data-history-period]").forEach(button => button.addEventListener("click", () => {
+    selectedHistoryPeriod = button.dataset.historyPeriod;
+    renderStockHistory();
+  }));
+  const mergeCoinbaseIcons = () => {
+    const byAddress = new Map(coinbaseStockTokens.map(token => [token.contract_address.toLowerCase(), token]));
+    discoveredStocks = discoveredStocks.map(stock => {
+      const token = byAddress.get(stock.contract_address.toLowerCase());
+      return token ? {
+        ...stock,
+        icon_url: token.icon_url || stock.icon_url || null,
+        multiplier: token.multiplier ?? null,
+        nav_price: token.nav_price ?? null,
+        nav_price_updated_at: token.nav_price_updated_at || null,
+      } : stock;
+    });
+  };
+  const loadCoinbaseDirectory = async () => {
+    try {
+      const directory = await requestJson("/api/stockshield/tokenized-stocks");
+      if (!Array.isArray(directory.tokens)) throw new Error("Coinbase directory contains no token list.");
+      populateHistoryDirectory(directory.tokens);
+      mergeCoinbaseIcons();
+      renderDiscovery();
+    } catch {
+      const fallbackTokens = discoveredStocks.map(stock => ({
+        symbol: stock.symbol, name: stock.name, contract_address: stock.contract_address,
+        icon_url: stock.icon_url || null,
+      }));
+      if (fallbackTokens.length) populateHistoryDirectory(fallbackTokens);
+    }
+  };
+
   const loadDiscovery = async () => {
     const button = $("discovery-refresh");
     button.disabled = true;
@@ -758,6 +937,13 @@
         stock && ADDRESS_RE.test(stock.contract_address || "") &&
         typeof stock.symbol === "string" && typeof stock.name === "string"
       );
+      mergeCoinbaseIcons();
+      if (!coinbaseStockTokens.length && discoveredStocks.length) {
+        populateHistoryDirectory(discoveredStocks.map(stock => ({
+          symbol: stock.symbol, name: stock.name, contract_address: stock.contract_address,
+          icon_url: stock.icon_url || null,
+        })));
+      }
       const fallbackMode = Array.isArray(data.evidence) && data.evidence.includes("STOCKSHIELD_BACKEND_UNAVAILABLE");
       const fallbackLabel = data.market_data_status === "UNVERIFIED" ? "Registry connected · market data unavailable" : "Market data fallback · backend unavailable";
       $("market-live-indicator").innerHTML = "<span></span> " + (discoveredStocks.length ? (fallbackMode ? fallbackLabel : "Market data connected") : "No stock references");
@@ -789,6 +975,7 @@
   $("discovery-page-next").addEventListener("click", () => { discoveryPage += 1; renderDiscovery(); });
   $("discovery-refresh").addEventListener("click", loadDiscovery);
   loadMarketContext();
+  loadCoinbaseDirectory();
   loadDiscovery();
 
   $("inspection-form").addEventListener("submit", async (event) => {

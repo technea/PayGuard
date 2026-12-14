@@ -23,6 +23,7 @@ import { BAZAAR_DISCOVERY_METADATA, build402Challenge, verifyPaymentProof } from
 import { proxyStockShieldRequest } from "./src/stockshield-proxy.mjs";
 import { analyzeStockUrl } from "./src/stock-url-analysis.mjs";
 import { listBaseTokenizedStocks } from "./src/tokenized-stock-directory.mjs";
+import { getStockShieldHistory, StockShieldHistoryError } from "./src/stockshield-history.mjs";
 import { listBaseStocksMarket } from "./src/bstocks-market-directory.mjs";
 import { buildStockShieldRegistryFallback } from "./src/stockshield-registry-fallback.mjs";
 
@@ -1070,6 +1071,19 @@ async function requestHandler(req, res) {
         } catch (error) {
           statusCode = 503;
           return sendJson(res, statusCode, { status: "UNVERIFIED", error: error.message || "Official Coinbase tokenized-stock directory unavailable." });
+        }
+      }
+      if (req.method === "GET" && parsed.pathname === "/api/stockshield/history") {
+        try {
+          const history = await getStockShieldHistory({ symbol: parsed.searchParams.get("symbol") || "" });
+          statusCode = 200;
+          return sendJson(res, statusCode, history, { "cache-control": "public, max-age=60, stale-while-revalidate=120" });
+        } catch (error) {
+          statusCode = error instanceof StockShieldHistoryError ? error.status : 502;
+          return sendJson(res, statusCode, {
+            status: "UNAVAILABLE",
+            error: error instanceof StockShieldHistoryError ? error.message : "StockShield history provider is unavailable.",
+          }, { "cache-control": "no-store" });
         }
       }
       if (req.method === "GET" && parsed.pathname === "/api/stockshield/discovery") {

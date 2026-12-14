@@ -177,10 +177,9 @@ td, th { border-color: var(--pg-border) !important; }
 .calculator-tab { color: var(--pg-muted) !important; }
 .calculator-tab:hover, .calculator-tab.active { color: var(--pg-accent-strong) !important; background: var(--pg-surface) !important; border-color: var(--pg-border-strong) !important; }
 .metric-card, .risk-metric, .scenario-chip, .entry-lot, .result-placeholder { background: var(--pg-surface-2) !important; border-color: var(--pg-border) !important; }
-.calc-app .topbar { grid-column: 2; grid-row: 1; padding-inline: 0; }
+.calc-app .topbar { padding-inline: 0; }
 .calc-app .calc-sidebar { grid-column: 1; grid-row: 1 / span 2; }
-.calc-app .calc-main { display: contents; }
-.calc-app .page-intro, .calc-app .data-notice, .calc-app .calculator-layout { grid-column: 2; }
+.calc-app .calc-main { display: block; grid-column: 2; grid-row: 1 / span 2; }
 .calc-app .sidebar-note strong, .calc-app .pg-sidebar-foot strong { font-size: 12px; letter-spacing: .025em; }
 .calc-app .route-nav .route-link:last-child { margin-top: 0; }
 .workspace-shell:has(.agent-sidebar) .pg-sidebar-sub-link { margin-left: 0 !important; padding-left: 16px !important; }

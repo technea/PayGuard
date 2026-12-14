@@ -335,6 +335,42 @@ html, body { max-width: 100%; overflow-x: clip; }
   .ss-button { max-width: 100%; }
 }
 
+/* Real StockShield history; all chart styling stays in this view's stylesheet. */
+.market-history { margin-block-start: clamp(24px, 3vw, 36px); }
+.market-history-head { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+.market-history-heading { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.market-history-heading h2 { margin: 2px 0 0; }
+.market-history-icon { width: 36px; height: 36px; flex: 0 0 36px; border-radius: 10px; overflow: hidden; }
+.market-history-icon img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.market-history-icon[data-fallback="true"] { display: grid; place-items: center; font-size: 11px; }
+.market-history-select-label { display: grid; gap: 6px; color: var(--ss-muted); font-size: 12px; }
+.market-history-select-label select { min-width: min(300px, 40vw); min-height: 40px; padding: 7px 34px 7px 11px; border: 1px solid var(--ss-line); border-radius: 8px; background: var(--ss-surface); color: var(--ss-text); font: inherit; font-variant-numeric: tabular-nums; }
+.market-history-select-label select:focus-visible,.market-history-periods button:focus-visible { outline: 3px solid color-mix(in srgb, var(--ss-blue) 40%, transparent); outline-offset: 2px; }
+.market-history-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0 8px; }
+.market-history-periods { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--ss-line); border-radius: 999px; background: var(--ss-raised); }
+.market-history-periods button { min-width: 48px; min-height: 34px; padding: 5px 12px; border: 0; border-radius: 999px; background: transparent; color: var(--ss-secondary); font: 500 13px var(--ss-display); cursor: pointer; }
+.market-history-periods button[aria-pressed="true"] { background: var(--ss-surface); color: var(--ss-text); box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
+.market-history-periods button:active { transform: scale(.97); }
+.market-history-status { color: var(--ss-muted); font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; }
+.market-history-chart { min-width: 0; height: clamp(230px, 30vw, 330px); overflow: hidden; border: 1px solid var(--ss-line); border-radius: 10px; background: var(--ss-raised); }
+.market-history-chart svg { display: block; width: 100%; height: 100%; }
+.market-history-line { fill: none; stroke: var(--ss-blue); stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.market-history-grid { stroke: var(--ss-line); stroke-width: 1; stroke-dasharray: 3 5; vector-effect: non-scaling-stroke; }
+.market-history-dot { fill: var(--ss-blue); stroke: var(--ss-surface); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.market-history-axis-label { fill: var(--ss-muted); font: 11px var(--ss-mono); font-variant-numeric: tabular-nums; }
+.market-history-empty { display: grid; height: 100%; min-height: 200px; place-items: center; margin: 0; padding: 24px; color: var(--ss-muted); font-size: 15px; text-align: center; }
+.market-history-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 12px 0 0; }
+.market-history-metrics div { min-width: 0; padding: 13px 15px; border: 1px solid var(--ss-line); border-radius: 9px; background: var(--ss-surface); }
+.market-history-metrics dt { color: var(--ss-muted); font-size: 12px; }
+.market-history-metrics dd { margin: 5px 0 2px; color: var(--ss-text); font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.market-history-metrics small { display: block; color: var(--ss-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+@media (max-width: 700px) {
+  .market-history-head { align-items: flex-start; flex-direction: column; }
+  .market-history-select-label,.market-history-select-label select { width: 100%; min-width: 0; }
+  .market-history-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .market-history-chart { height: 230px; }
+}
+
 
 /* Explicit evidence-state colors: unknown is neutral, incomplete is amber, risk is red. */
 .ss-status[data-status="UNVERIFIED"],

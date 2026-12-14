@@ -110,6 +110,36 @@
         <p class="market-chart-footnote">History appears only when returned by the live tape provider. Current basis and depth are provider-reported advisory data.</p>
       </section>
 
+      <section id="stock-history" class="ss-evidence-section market-history" aria-labelledby="stock-history-title">
+        <div class="ss-section-head market-history-head">
+          <div class="market-history-heading">
+            <div id="stock-history-icon" class="market-token-icon market-history-icon" aria-hidden="true"></div>
+            <div><p class="ss-kicker">BASE POOL · REAL OHLCV</p><h2 id="stock-history-title">Token price history <span id="stock-history-ticker"></span></h2></div>
+          </div>
+          <label class="market-history-select-label" for="stock-history-select">Tokenized stock
+            <select id="stock-history-select" aria-label="Choose a tokenized stock for historical data" disabled><option value="">Loading Coinbase stock directory…</option></select>
+          </label>
+        </div>
+        <div class="market-history-controls">
+          <div id="stock-history-periods" class="market-history-periods" role="group" aria-label="Historical chart range">
+            <button type="button" data-history-period="24h" aria-pressed="true">24h</button>
+            <button type="button" data-history-period="7d" aria-pressed="false">7d</button>
+            <button type="button" data-history-period="1m" aria-pressed="false">1m</button>
+          </div>
+          <span id="stock-history-status" class="market-history-status" role="status" aria-live="polite">Waiting for provider data</span>
+        </div>
+        <div id="stock-history-chart" class="market-history-chart" role="img" aria-label="Historical token price chart">
+          <p class="market-history-empty">No real data available.</p>
+        </div>
+        <dl class="market-history-metrics" aria-label="Real traded volume and price by period">
+          <div><dt>24h volume</dt><dd id="stock-history-volume-24h">—</dd><small id="stock-history-count-24h">No samples</small></div>
+          <div><dt>7d volume</dt><dd id="stock-history-volume-7d">—</dd><small id="stock-history-count-7d">No samples</small></div>
+          <div><dt>1m volume</dt><dd id="stock-history-volume-1m">—</dd><small id="stock-history-count-1m">No samples</small></div>
+          <div><dt>Coinbase NAV</dt><dd id="stock-history-nav">—</dd><small id="stock-history-nav-state">Reference unavailable</small></div>
+        </dl>
+        <p class="market-chart-footnote">Hourly USD OHLCV from the selected Base/USDC pool. Coinbase NAV is shown as a reference only when its update time is within 24 hours. Missing candles are never filled or estimated.</p>
+      </section>
+
       <section class="market-context-strip" aria-label="Live market context">
         <article class="market-context-card"><span class="market-context-label">Base RPC</span><strong id="rpc-context-status">Checking</strong><small id="rpc-context-detail">Read-only chain health</small></article>
         <article class="market-context-card"><span class="market-context-label">Market reference</span><strong id="basis-context-status">Checking</strong><small id="basis-context-detail">Market-wide reference context</small></article>
