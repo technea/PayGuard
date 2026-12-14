@@ -620,6 +620,14 @@ function applyMarketPrefill() {
   }
 }
 
+function applyEmbeddedMode() {
+  const query = new URLSearchParams(window.location.search);
+  if (query.get("embed") !== "1") return false;
+  document.documentElement.classList.add("calculator-embedded");
+  document.title = "Risk & Position Planner | PayGuard";
+  return true;
+}
+
 function applyTheme(theme) {
   const selected = theme === "dark" ? "dark" : "light";
   document.documentElement.dataset.theme = selected;
@@ -641,6 +649,7 @@ function selectTab(name) {
 }
 
 function init() {
+  applyEmbeddedMode();
   const lotList = $("trade-lots");
   lotList.replaceChildren(createLotRow());
   $("add-entry-lot").addEventListener("click", () => { lotList.appendChild(createLotRow()); lotList.lastElementChild.querySelector("input")?.focus(); updateTrade(); });
