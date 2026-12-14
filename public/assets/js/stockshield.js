@@ -571,6 +571,7 @@
     const params = new URLSearchParams();
     params.set("asset", String(ticker || stock.symbol || ""));
     if (stock.name) params.set("name", String(stock.name));
+    if (stock.contract_address) params.set("address", String(stock.contract_address));
     if (price !== null) params.set("price", String(price));
     params.set("source", String(market.price_source || "Provider source not reported"));
     const observed = market.observation_timestamp || market.checked_at;
