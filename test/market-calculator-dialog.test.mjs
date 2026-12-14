@@ -32,7 +32,7 @@ test("Embedded calculator hides its second dashboard shell but keeps the calcula
 });
 
 test("StockShield embed removes its duplicate topbar and calculator route removes its duplicate sidebar", () => {
-  assert.match(stockshieldEmbedCss, /:root\[data-embed="true"\] \.ss-topbar\s*\{\s*display:\s*none\s*!important/s);
+  assert.match(stockshieldEmbedCss, /:root\[data-embed="true"\] \.ss-topbar,[\s\S]*?\{\s*display:\s*none\s*!important/s);
   assert.match(dashboardShellScript, /frame\.src = "\/stockshield\?embed=1"/);
   assert.doesNotMatch(dashboardShellScript, /href="\/calculators"/);
   assert.doesNotMatch(calculatorHtml, /<aside class="calc-sidebar"/);
