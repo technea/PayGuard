@@ -334,6 +334,7 @@ const prefillInfo = { present: false, stale: false, updated: "", source: "", add
 let stockDirectory = [];
 let selectedStock = null;
 let lastAutoPriceValue = "";
+let marketRequestId = 0;
 
 function positivePrice(value) {
   if (value === null || value === undefined || value === "") return null;
@@ -343,7 +344,7 @@ function positivePrice(value) {
 
 function observationIsStale(updated) {
   const parsed = Date.parse(updated || "");
-  return Number.isFinite(parsed) && Date.now() - parsed > 15 * 60 * 1000;
+  return !Number.isFinite(parsed) || Date.now() - parsed > 15 * 60 * 1000;
 }
 
 function renderMarketNotice(title, detail, state = "manual") {
@@ -418,6 +419,7 @@ function findDirectoryStock(query) {
 
 async function refreshStockMarket(address = selectedStock?.contract_address) {
   if (!ADDRESS_RE.test(String(address || ""))) return;
+  const requestId = ++marketRequestId;
   const refreshButton = $("stockshield-refresh-price");
   if (refreshButton) {
     refreshButton.disabled = true;
@@ -436,6 +438,7 @@ async function refreshStockMarket(address = selectedStock?.contract_address) {
     });
     if (!response.ok) throw new Error("Market snapshot unavailable (" + response.status + ").");
     const snapshot = await response.json();
+    if (requestId !== marketRequestId) return;
     if (!snapshot || String(snapshot.token_address || "").toLowerCase() !== address.toLowerCase() ||
         snapshot.chain_id !== 8453) {
       throw new Error("StockShield returned a market snapshot for a different asset or chain.");
@@ -472,11 +475,13 @@ async function refreshStockMarket(address = selectedStock?.contract_address) {
       connection.dataset.state = "unavailable";
     }
   } finally {
-    if (refreshButton) {
-      refreshButton.disabled = !selectedStock?.contract_address;
-      refreshButton.textContent = "Refresh market price";
+    if (requestId === marketRequestId) {
+      if (refreshButton) {
+        refreshButton.disabled = !selectedStock?.contract_address;
+        refreshButton.textContent = "Refresh market price";
+      }
+      updateTrade();
     }
-    updateTrade();
   }
 }
 
@@ -550,6 +555,13 @@ async function loadStockShieldDirectory() {
     const initial = fromAddress || fromAsset;
     if (initial) {
       selectDirectoryStock(initial, { refresh: true, preservePrefill: Boolean(query.get("price")) });
+    } else if (prefillInfo.address) {
+      selectDirectoryStock({
+        symbol: queryAsset || "Base token",
+        name: query.get("name") || queryAsset || "Base token",
+        contract_address: prefillInfo.address,
+        market: null
+      }, { refresh: true, preservePrefill: Boolean(query.get("price")) });
     } else if (!selectedStock) {
       showSelectedStock(null);
     }
