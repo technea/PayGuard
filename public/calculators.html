@@ -41,12 +41,12 @@
 
     <main id="calculator-main" class="calc-main">
       <header class="topbar">
-        <div class="topbar-title"><span class="eyebrow">PAYGUARD · BASE MAINNET [8453]</span><h1>Calculators</h1></div>
+        <div class="topbar-title"><span class="eyebrow">PAYGUARD · BASE MAINNET [8453]</span><h1>Risk &amp; Position Planner</h1></div>
         <div class="topbar-actions"><span class="readonly-pill"><span></span>ACCESS: READ-ONLY</span><button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">Dark mode</button></div>
       </header>
 
       <section class="page-intro" aria-labelledby="intro-title">
-        <div><p class="eyebrow">RISK · POSITION · CARRY</p><h2 id="intro-title">Model the inputs. Inspect the trade-offs.</h2><p>Use editable assumptions to compare position risk, pool fee scenarios, and funding carry. Outputs are estimates, not advice or guaranteed returns.</p></div>
+        <div><p class="eyebrow">RISK · POSITION · CARRY</p><h2 id="intro-title">Plan the position. Know the downside.</h2><p>Calculate position size, stop-loss exposure, reward targets, break-even and portfolio concentration with clear, editable assumptions.</p></div>
         <div class="scope-chip">No execution path</div>
       </section>
 
@@ -62,12 +62,35 @@
       </nav>
 
       <section class="calculator-panel" id="panel-trade" role="tabpanel" aria-labelledby="tab-trade" data-panel="trade">
-        <div class="panel-heading"><div><p class="eyebrow">POSITION & RISK</p><h2>Trade calculator</h2><p>Long-position cash-flow model. Fees and slippage are applied at entry and estimated exit.</p></div><span class="model-tag">LONG POSITION</span></div>
+        <div class="panel-heading"><div><p class="eyebrow">POSITION & RISK</p><h2>Trade planner</h2><p>Long-position cash-flow model. Fees and slippage are applied at entry and estimated exit.</p></div><span class="model-tag">RISK-FIRST PLANNING</span></div>
         <div class="calculator-layout">
           <form class="input-card" data-form="trade" novalidate>
-            <div class="card-heading"><h3>Position inputs</h3><span>All fields editable</span></div>
+            <div class="card-heading"><h3>Position inputs</h3><span>Editable assumptions</span></div>
+            <section class="stockshield-picker" aria-labelledby="stockshield-picker-title">
+              <div class="stockshield-picker-heading">
+                <div>
+                  <p class="eyebrow">STOCKSHIELD MARKET LINK</p>
+                  <h4 id="stockshield-picker-title">Choose a Base tokenized stock</h4>
+                  <p>Search the issuer directory. Market prices load where a publishable observation is available.</p>
+                </div>
+                <span class="stockshield-connection" id="stockshield-connection-status" data-state="loading">Loading directory</span>
+              </div>
+              <label class="field stockshield-search-field" for="stockshield-asset-search">
+                <span>Find by ticker, company, or contract</span>
+                <input id="stockshield-asset-search" type="text" list="stockshield-asset-options" autocomplete="off" spellcheck="false" placeholder="e.g. AAPLc or Apple">
+                <datalist id="stockshield-asset-options"></datalist>
+              </label>
+              <div class="stockshield-selection-meta">
+                <span id="stockshield-contract-label">No Base contract selected</span>
+                <span id="stockshield-market-price-label">Market observation not loaded</span>
+              </div>
+              <div class="stockshield-picker-actions">
+                <span id="stockshield-price-status" role="status" aria-live="polite">Select an asset to load its market observation.</span>
+                <button class="text-button stockshield-refresh-button" id="stockshield-refresh-price" type="button" disabled>Refresh market price</button>
+              </div>
+            </section>
             <div class="field-grid two-col">
-              <label class="field full"><span>Stock or token <small>optional</small></span><input id="trade-asset" name="asset" type="text" autocomplete="off" placeholder="e.g. ABC" maxlength="80"></label>
+              <label class="field full"><span>Asset label / ticker <small>manual entry allowed</small></span><input id="trade-asset" name="asset" type="text" autocomplete="off" placeholder="e.g. AAPLc" maxlength="80"></label>
               <div class="field full"><span class="label-line"><span>Entry lots</span><small>Quantity and price per lot</small></span><div id="trade-lots" class="lot-list"></div><button class="text-button" id="add-entry-lot" type="button">+ Add entry lot</button></div>
               <label class="field"><span>Current / exit price <small>USD</small></span><input id="trade-current-price" name="currentPrice" type="number" min="0" step="any" inputmode="decimal" placeholder="Required"></label>
               <label class="field"><span>Account / portfolio equity <small>USD</small></span><input id="trade-equity" name="equity" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional"></label>
@@ -87,7 +110,7 @@
             <p class="inline-note">Leverage is displayed as a scenario only and does not alter the P&amp;L calculation. Leverage can magnify losses and trigger liquidation. This calculator does not estimate a venue-specific liquidation price.</p>
           </form>
           <div class="analysis-column">
-            <section class="output-card" aria-live="polite"><div class="card-heading"><h3>Position metrics</h3><span id="trade-result-status">Enter inputs to calculate</span></div><div id="trade-errors" class="message-list" hidden></div><div class="metric-grid" id="trade-metrics"></div><div class="detail-table-wrap"><table class="detail-table"><caption>Partial-exit scenarios</caption><thead><tr><th>Sell now</th><th>Remainder exits at</th><th>Estimated P&amp;L</th></tr></thead><tbody id="trade-partials"><tr><td colspan="3">Enter a valid position to see scenarios.</td></tr></tbody></table></div></section>
+            <section class="output-card" aria-live="polite"><div class="card-heading"><h3>Position results</h3><span id="trade-result-status">Enter inputs to calculate</span></div><div id="trade-errors" class="message-list" hidden></div><div class="metric-grid" id="trade-metrics"></div><div class="detail-table-wrap"><table class="detail-table"><caption>Partial-exit scenarios</caption><thead><tr><th>Sell now</th><th>Remainder exits at</th><th>Estimated P&amp;L</th></tr></thead><tbody id="trade-partials"><tr><td colspan="3">Enter a valid position to see scenarios.</td></tr></tbody></table></div></section>
             <section class="risk-card" data-risk-summary="trade" aria-labelledby="trade-risk-title"><div class="card-heading"><h3 id="trade-risk-title">Risk summary</h3><span>Scenario-based</span></div><div class="risk-metrics"></div><div class="scenario-strip"></div><div class="warning-list"></div></section>
             <section class="output-card sensitivity-card"><div class="card-heading"><h3>Exit-price sensitivity</h3><span>Relative to current price</span></div><div class="sensitivity-bars" id="trade-sensitivity"></div></section>
             <details class="formula-card"><summary>Assumptions and formulas</summary><div class="formula-copy"><p>Weighted average entry equals total entry notional divided by total quantity. Invested capital includes buy fees and buy slippage. Unrealized P&amp;L marks the position at the entered current price; estimated realized P&amp;L deducts sell fees and sell slippage from a full-position exit at that price.</p><p>Break-even price is invested capital divided by quantity after exit costs. Stop risk is entry capital less net stop proceeds. Risk sizing divides the selected risk budget by estimated loss per unit at the stop.</p><p>Long-only model. Taxes, funding, market impact beyond entered slippage, and venue-specific rules are not included.</p></div></details>
