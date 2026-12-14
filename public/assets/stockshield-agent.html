@@ -70,7 +70,15 @@ function appendBubble(role,text){const b=node("div","bubble "+role,text);$("chat
 function setProgress(done){document.querySelectorAll("#progress .step").forEach((el,i)=>{el.classList.toggle("done",i<done);el.classList.toggle("active",i===done);});}
 function foldContractSecurity(data,cs){
  const status=String(cs?.status||"");
- if(status!=="CONTRACT_SECURITY_RISK"&&status!=="CONTRACT_SECURITY_CAUTION")return;
+ if(status!=="CONTRACT_SECURITY_RISK"&&status!=="CONTRACT_SECURITY_CAUTION"){
+  // Verdict, findings and contract status must agree: an audit that did not report a clean
+  // result can never sit under a clean verdict (older backends did not gate on it).
+  if(status!=="NO_CONTRACT_RISK_SIGNAL_DETECTED"&&data.status==="NO_RISK_SIGNAL_DETECTED"){
+   data.status="UNVERIFIED";data.severity="UNKNOWN";
+   data.recommendation="Do not treat missing or unavailable evidence as a clean security result. The contract audit did not report a clean result.";
+  }
+  return;
+ }
  const details=Array.isArray(data.finding_details)?data.finding_details:(data.finding_details=[]);
  if(!Array.isArray(data.findings))data.findings=[];
  if(details.some(d=>d&&d.source==="contract_security"))return; // backend already surfaced it
@@ -83,6 +91,19 @@ function foldContractSecurity(data,cs){
  for(const finding of items){data.findings.push(finding);details.push({finding,severity,source:"contract_security",source_status:status,evidence:Array.isArray(cs.evidence)?cs.evidence:[]});}
  if(data.status!=="RISK_DETECTED"){data.status="RISK_DETECTED";data.recommendation="Pause and independently review the flagged evidence before interacting.";}
  if(risk)data.severity="HIGH";else if(!["HIGH"].includes(String(data.severity)))data.severity="MEDIUM";
+}
+function liquidityLines(v,data){
+ // Every liquidity figure is shown with its source and time. Missing time is stated, never guessed.
+ const out=[];const money=n=>typeof n==="number"&&isFinite(n)?"$"+n.toLocaleString("en-US",{maximumFractionDigits:0}):null;
+ const src=provenance(v);const when=v.fetched_at||v.retrieved_at;
+ const stamp=when?"fetched "+when:"fetch time not reported by source (inspection checked "+(data.checked_at||"time unavailable")+")";
+ const el=money(v.eligible_total_liquidity_usd),rp=money(v.reported_total_liquidity_usd);
+ if(el!==null)out.push("Eligible liquidity "+el+(rp!==null&&rp!==el?" of "+rp+" reported":"")+" · source: "+src+" · "+stamp);
+ else if(rp!==null)out.push("Reported liquidity "+rp+" · source: "+src+" · "+stamp);
+ if(v.sources_checked&&typeof v.sources_checked==="object")out.push("Sources asked: "+Object.entries(v.sources_checked).map(([k,x])=>k+" "+x).join(", "));
+ const ex=Array.isArray(v.excluded_pools)?v.excluded_pools:[];
+ if(ex.length)out.push(ex.length+" pool(s) excluded from totals: "+[...new Set(ex.map(p=>p.reason).filter(Boolean))].join(", "));
+ return out;
 }
 function renderInspection(data){
  lastInspection=data;$("report").classList.remove("hidden");
@@ -101,7 +122,7 @@ function renderInspection(data){
  for(const f of details){const el=node("div","item");el.append(node("strong","",f.finding||"Finding"));el.append(node("small","",String(f.severity||"UNKNOWN")+" · "+String(f.source||"StockShield")));if(Array.isArray(f.evidence)&&f.evidence.length)el.append(node("small","",f.evidence.join(" · ")));$("findings").append(el);}
  if(!details.length)for(const f of findings)$("findings").append(node("div","item",f));
  const entries=Object.entries(data.evidence||{});$("sourceCount").textContent=String(entries.length);$("sources").replaceChildren();
- for(const [key,value] of entries){if(!value||typeof value!=="object")continue;const el=node("div","item");el.append(node("strong","",SOURCE_LABELS[key]||key.replaceAll("_"," ").toUpperCase()));el.append(node("small","",String(value.status||"UNVERIFIED")+" · "+provenance(value)));const ev=Array.isArray(value.evidence)?value.evidence:[];for(const code of ev.slice(0,4))el.append(node("small","",explain(code,value)+" ("+code+")"));if(value.retrieved_at)el.append(node("small","",value.retrieved_at));$("sources").append(el);}
+ for(const [key,value] of entries){if(!value||typeof value!=="object")continue;const el=node("div","item");el.append(node("strong","",SOURCE_LABELS[key]||key.replaceAll("_"," ").toUpperCase()));el.append(node("small","",String(value.status||"UNVERIFIED")+" · "+provenance(value)));const ev=Array.isArray(value.evidence)?value.evidence:[];for(const code of ev.slice(0,4))el.append(node("small","",explain(code,value)+" ("+code+")"));if(key==="liquidity")for(const line of liquidityLines(value,data))el.append(node("small","",line));if(value.retrieved_at)el.append(node("small","",value.retrieved_at));$("sources").append(el);}
  $("checkedAt").textContent="Checked at: "+(data.checked_at||new Date().toISOString())+" · "+(data.transaction_protection?.read_only===true?"READ ONLY":"Protection metadata unavailable");
 }
 function clearSearchResults(){
@@ -170,7 +191,7 @@ async function inspect(selectedAddress=null){
    const cd=await cr.json().catch(()=>null);
    const cs=cr.ok&&cd&&typeof cd.status==="string"?cd:{status:"UNVERIFIED",evidence:["CONTRACT_AUDIT_UNAVAILABLE"],provider:"Contract audit provider"};
    data.evidence={...(data.evidence||{}),contract_security:{...cs,provider:cs.provider||cs.reference_source||"Binance Web3 Token Security Audit"}};foldContractSecurity(data,cs);
-  }catch{data.evidence={...(data.evidence||{}),contract_security:{status:"UNVERIFIED",evidence:["CONTRACT_AUDIT_UNAVAILABLE"]}};}
+  }catch{const cs={status:"UNVERIFIED",evidence:["CONTRACT_AUDIT_UNAVAILABLE"]};data.evidence={...(data.evidence||{}),contract_security:cs};foldContractSecurity(data,cs);}
   renderInspection(data);setProgress(5);
   $("status").textContent="Inspection completed. The verdict above is deterministic. Use the chat to ask the agent to explain it.";
   appendBubble("agent","Inspection finished for "+address+". Ask me to explain any finding or missing evidence. I only explain; I never change the verdict.");

@@ -292,7 +292,15 @@ export async function proxyStockShieldRequest({ operation, address, query, body,
         429: "StockShield request limit reached. Try again shortly.",
         503: "StockShield service is unavailable or not configured."
       };
-      return { status, body: { error: messages[status] || "StockShield service returned an error." } };
+      const upstream = Number.isInteger(response.status) ? response.status : null;
+      // Say what actually happened without echoing upstream bodies (they may hold internals).
+      let detail = messages[status];
+      if (!detail) {
+        if (upstream === 404) detail = "StockShield backend does not provide this endpoint (HTTP 404). Its release may be older than this site. No evidence was collected.";
+        else if (upstream !== null && upstream >= 500) detail = `StockShield backend reported an internal error (HTTP ${upstream}). No evidence was collected; this is not a safe result.`;
+        else detail = `StockShield backend returned HTTP ${upstream ?? "unknown"}. No evidence was collected.`;
+      }
+      return { status, body: { error: detail, upstream_status: upstream } };
     }
     const contentType = response.headers?.get?.("content-type") || "";
     if (!contentType.toLowerCase().includes("application/json")) {

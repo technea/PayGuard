@@ -183,3 +183,77 @@ test("proxy: suggest operation validates the backend response", async () => {
   assert.equal((await call({ status: "SUGGESTIONS", total: 1, count: 2, truncated: false, suggestions: [rec(1)] })).status, 502);
   assert.equal((await proxyStockShieldRequest({ operation: "suggest", query: "", env })).status, 400);
 });
+
+const cleanInspect = () => ({ status: "NO_RISK_SIGNAL_DETECTED", severity: "NONE_DETECTED", findings: [], finding_details: [], evidence: {}, transaction_protection: { read_only: true } });
+
+test("a clean verdict from an older backend is downgraded when the contract audit is unavailable or non-clean", async () => {
+  for (const cs of [{ status: "UNVERIFIED", chain_id: 8453, evidence: ["OPTIONAL_CONTRACT_AUDIT_UPSTREAM_UNAVAILABLE"] },
+                    { status: "SOMETHING_NEW", chain_id: 8453, evidence: [] }]) {
+    const { get } = loadPage(url => String(url).includes("/contract-security") ? json(cs) : json(cleanInspect()));
+    get("address").value = ADDR; get("inspect").fire("click"); await wait(150);
+    assert.equal(get("verdict").textContent, "UNVERIFIED", cs.status);
+    assert.match(get("recommendation").textContent, /Do not treat missing or unavailable evidence as a clean/);
+  }
+  const clean = loadPage(url => String(url).includes("/contract-security")
+    ? json({ status: "NO_CONTRACT_RISK_SIGNAL_DETECTED", chain_id: 8453, evidence: [] }) : json(cleanInspect()));
+  clean.get("address").value = ADDR; clean.get("inspect").fire("click"); await wait(150);
+  assert.equal(clean.get("verdict").textContent, "NO_RISK_SIGNAL_DETECTED");
+});
+
+test("contract audit network failure also cannot leave a clean verdict", async () => {
+  const { get } = loadPage(url => { if (String(url).includes("/contract-security")) throw new Error("net"); return json(cleanInspect()); });
+  get("address").value = ADDR; get("inspect").fire("click"); await wait(150);
+  assert.equal(get("verdict").textContent, "UNVERIFIED");
+});
+
+test("every liquidity figure is shown with its source and time; missing time is stated, not guessed", async () => {
+  const body = (extra) => ({ ...cleanInspect(), status: "UNVERIFIED", checked_at: "2026-12-14T10:00:00Z", evidence: { liquidity: {
+    status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS", eligible_total_liquidity_usd: 300000, reported_total_liquidity_usd: 5300000,
+    market_source: "DexScreener Base token pairs + CoinMarketCap DEX token pools",
+    sources_checked: { dexscreener: "OK", coinmarketcap: "OK" },
+    excluded_pools: [{ reason: "IMPLAUSIBLE_POOL_PRICE_EXCLUDED" }], ...extra } } });
+  const run = async extra => {
+    const { get } = loadPage(url => String(url).includes("/contract-security") ? json({ status: "UNVERIFIED", chain_id: 8453, evidence: ["X"] }) : json(body(extra)));
+    get("address").value = ADDR; get("inspect").fire("click"); await wait(150); return get("sources").allText;
+  };
+  const withTime = await run({ fetched_at: "2026-12-14T09:59:00Z" });
+  assert.match(withTime, /Eligible liquidity \$300,000 of \$5,300,000 reported/);
+  assert.match(withTime, /source: DexScreener Base token pairs \+ CoinMarketCap DEX token pools/);
+  assert.match(withTime, /fetched 2026-12-14T09:59:00Z/);
+  assert.match(withTime, /dexscreener OK, coinmarketcap OK/);
+  assert.match(withTime, /1 pool\(s\) excluded from totals: IMPLAUSIBLE_POOL_PRICE_EXCLUDED/);
+  const noTime = await run({});
+  assert.match(noTime, /fetch time not reported by source \(inspection checked 2026-12-14T10:00:00Z\)/);
+});
+
+test("proxy: upstream failures say what happened, never echo upstream bodies, and keep the real status", async () => {
+  const env = { STOCKSHIELD_BACKEND_URL: "https://backend.test", STOCKSHIELD_API_KEY: "KEYSECRET" };
+  const call = async code => proxyStockShieldRequest({ operation: "inspect", address: ADDR, env,
+    fetchImpl: async () => ({ ok: false, status: code, headers: { get: () => "text/plain" }, text: async () => "internal trace KEYSECRET" }) });
+  const missing = await call(404);
+  assert.equal(missing.status, 502); assert.equal(missing.body.upstream_status, 404);
+  assert.match(missing.body.error, /does not provide this endpoint \(HTTP 404\)/);
+  const broke = await call(500);
+  assert.match(broke.body.error, /internal error \(HTTP 500\).*not a safe result/);
+  const other = await call(418);
+  assert.match(other.body.error, /returned HTTP 418/);
+  for (const r of [missing, broke, other]) {
+    assert.doesNotMatch(JSON.stringify(r), /KEYSECRET|internal trace/);
+    assert.doesNotMatch(r.body.error, /returned an error\.$/);
+  }
+  assert.match((await call(503)).body.error, /unavailable or not configured/);
+});
+
+test("only one theme toggle exists: the shell adds it and static pages do not ship their own", () => {
+  const shell = readFileSync(path.join(process.cwd(), "public", "assets", "js", "dashboard-shell.js"), "utf8");
+  assert.match(shell, /getElementById\("themeToggle"\)\?\.remove\(\)/);
+  // Adding is idempotent per host, and the static toggle is removed before the shell button is created.
+  assert.match(shell, /if \(!host \|\| host\.querySelector\("\.pg-theme-toggle"\)\) return;/);
+  assert.ok(shell.indexOf('getElementById("themeToggle")?.remove()') < shell.indexOf('className = "pg-theme-toggle"'));
+  for (const page of ["index.html", "stockshield-workstation.html"]) {
+    const html = readFileSync(path.join(process.cwd(), "public", page), "utf8");
+    const staticButtons = html.match(/<button[^>]*id="themeToggle"/g) || [];
+    // A static toggle is tolerated only where the shell removes it before adding its own.
+    assert.ok(staticButtons.length <= 1, page);
+  }
+});
