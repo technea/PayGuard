@@ -212,7 +212,7 @@ function updateTrade() {
   renderErrors(errors, result.errors, started && !result.valid);
   renderMetrics($("trade-metrics"), tradeMetrics(result));
   const warnings = [...(result.warnings || [])];
-  if (prefillInfo.stale) warnings.push({ code: "stale-prefill", severity: "warning", message: "The prefilled Market observation is over 15 minutes old; verify the price before relying on this scenario." });
+  if (prefillInfo.stale) warnings.push({ code: "stale-prefill", severity: "warning", message: "The market observation is stale or its timestamp is unavailable; verify the price before relying on this scenario." });
   renderRiskSummary("trade", result, warnings.filter((item) => item.code === "stale-prefill"));
   renderSensitivity($("trade-sensitivity"), result.valid ? result.outputs.sensitivities : []);
   renderRows($("trade-partials"), result.valid ? result.outputs.partialExits.map((item) => [
@@ -575,7 +575,17 @@ async function loadStockShieldDirectory() {
       error.message + " Existing calculator formulas remain available with user-entered assumptions.",
       "manual"
     );
-    if (prefillInfo.address) void refreshStockMarket(prefillInfo.address);
+    if (prefillInfo.address) {
+      const query = new URLSearchParams(window.location.search);
+      selectedStock = {
+        symbol: query.get("asset") || "Base token",
+        name: query.get("name") || query.get("asset") || "Base token",
+        contract_address: prefillInfo.address,
+        market: null
+      };
+      showSelectedStock(selectedStock);
+      void refreshStockMarket(prefillInfo.address);
+    }
   }
 }
 
