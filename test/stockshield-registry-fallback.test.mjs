@@ -20,7 +20,7 @@ test("fallback merges BaseStocks price and liquidity by exact address without re
   assert.equal(nvda.reference_price_usd, 180.5);
   assert.equal(nvda.market.price_usd, 181.25);
   assert.equal(nvda.market.liquidity.reported_total_liquidity_usd, 123456.78);
-  assert.equal(nvda.market.price_source, "BStocks public Base market API");
+  assert.equal(nvda.market.price_source, "BStocks public market API");
   assert.deepEqual(nvda.market.evidence, ["EXACT_ADDRESS_MATCH_BSTOCKS_MARKET_DATA"]);
 });
 
