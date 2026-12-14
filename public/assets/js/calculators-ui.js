@@ -349,6 +349,73 @@ function renderPayoffChart(container, result) {
   updateReadout();
 }
 
+let stockMarketChartMetric = "liquidity";
+function marketChartValue(stock, metric) {
+  if (metric === "change") return marketNumber(stock?.market?.price_change_24h_pct);
+  if (metric === "volume") return marketNumber(stock?.market?.volume_24h_usd);
+  return stockLiquidity(stock);
+}
+function renderStockMarketComparison() {
+  const container = $("stockshield-market-comparison"), tabs = $("stockshield-market-chart-tabs");
+  if (!container || !tabs) return;
+  tabs.querySelectorAll("[data-market-metric]").forEach((button) => {
+    const active = button.dataset.marketMetric === stockMarketChartMetric;
+    button.classList.toggle("active", active); button.setAttribute("aria-pressed", String(active));
+  });
+  const metric = stockMarketChartMetric;
+  const entries = stockDirectory.map((stock) => ({ stock, value: marketChartValue(stock, metric) }))
+    .filter((item) => item.value !== null && Number.isFinite(item.value))
+    .sort((a, b) => metric === "change" ? Math.abs(b.value) - Math.abs(a.value) : b.value - a.value).slice(0, 8);
+  container.replaceChildren();
+  if (!entries.length) {
+    const empty = document.createElement("p"); empty.className = "chart-empty-state";
+    empty.textContent = metric === "volume" ? "24-hour volume is not available in the returned StockShield observations." : metric === "change" ? "24-hour price change is not available in the returned StockShield observations." : "Reported liquidity is not available for the current StockShield directory.";
+    container.appendChild(empty); return;
+  }
+  const max = Math.max(...entries.map((item) => Math.abs(item.value)), 1e-12);
+  entries.forEach(({ stock, value }) => {
+    const row = document.createElement("div"); row.className = "market-chart-row";
+    const name = document.createElement("span"); name.className = "market-chart-symbol"; name.textContent = stock.symbol;
+    const track = document.createElement("span"); track.className = "market-chart-track";
+    const bar = document.createElement("span"); bar.className = "market-chart-bar";
+    if (metric === "change") bar.classList.add(value < 0 ? "negative" : "positive");
+    bar.style.width = Math.max(1, Math.abs(value) / max * 100) + "%"; track.appendChild(bar);
+    const label = document.createElement("strong"); label.className = "market-chart-value";
+    label.textContent = metric === "change" ? (value > 0 ? "+" : "") + formatNumber(value, 2) + "%" : formatMoney(value);
+    row.append(name, track, label); container.appendChild(row);
+  });
+  const note = document.createElement("p"); note.className = "chart-footnote";
+  note.textContent = metric === "liquidity" ? "Top reported liquidity observations; not guaranteed executable depth." : metric === "volume" ? "Top reported 24-hour volume observations; values may be unavailable or delayed." : "Largest absolute 24-hour moves from available StockShield observations.";
+  container.appendChild(note);
+}
+function renderOrderImpactChart(result = null) {
+  const container = $("stockshield-order-impact-chart"); if (!container) return; container.replaceChildren();
+  const stock = selectedStock, liquidity = stock ? stockLiquidity(stock) : null;
+  const positionValue = result?.valid ? result.outputs?.positionValue : null;
+  if (!stock || liquidity === null || liquidity <= 0) {
+    const empty = document.createElement("p"); empty.className = "chart-empty-state";
+    empty.textContent = !stock ? "Select a StockShield asset to view order size against reported liquidity." : "No positive reported liquidity is available for this asset. Price impact cannot be estimated from current data.";
+    container.appendChild(empty); return;
+  }
+  const title = document.createElement("p"); title.className = "chart-summary";
+  title.textContent = stock.symbol + " · reported liquidity " + formatMoney(liquidity); container.appendChild(title);
+  [0.25, 0.5, 1].forEach((fraction) => {
+    const row = document.createElement("div"); row.className = "market-chart-row impact-row";
+    const name = document.createElement("span"); name.className = "market-chart-symbol"; name.textContent = Math.round(fraction * 100) + "% order";
+    const track = document.createElement("span"); track.className = "market-chart-track";
+    const bar = document.createElement("span"); bar.className = "market-chart-bar";
+    const order = positionValue !== null && Number.isFinite(positionValue) ? positionValue * fraction : null;
+    const share = order === null ? fraction * 100 : order / liquidity * 100;
+    bar.style.width = Math.min(100, Math.max(1, share)) + "%"; track.appendChild(bar);
+    const value = document.createElement("strong"); value.className = "market-chart-value";
+    value.textContent = order === null ? "Enter valid position" : formatMoney(order) + " · " + formatNumber(share, 3) + "%";
+    row.append(name, track, value); container.appendChild(row);
+  });
+  const note = document.createElement("p"); note.className = "chart-footnote";
+  note.textContent = "Liquidity-utilization illustration only. No order-book depth curve or executable quote is supplied, so this does not predict price impact.";
+  container.appendChild(note);
+}
+
 function updateTrade() {
   const result = calculateTrade(getTradeInput());
   const status = $("trade-result-status");
@@ -362,6 +429,7 @@ function updateTrade() {
   renderRiskSummary("trade", result, warnings.filter((item) => item.code === "stale-prefill"));
   renderSensitivity($("trade-sensitivity"), result.valid ? result.outputs.sensitivities : []);
   renderPayoffChart($("trade-payoff-chart"), result);
+  renderOrderImpactChart(result);
   renderRows($("trade-partials"), result.valid ? result.outputs.partialExits.map((item) => [
     `${item.soldPct}%`, formatMoney(item.remainderExitPrice), { value: signedMoney(item.estimatedPnl), tone: toneFor(item.estimatedPnl) }
   ]) : [], 3);
@@ -790,6 +858,8 @@ async function loadStockShieldDirectory() {
     );
     stockDirectoryPage = 0;
     renderStockDirectory();
+    renderStockMarketComparison();
+    renderOrderImpactChart();
     const datalist = $("stockshield-asset-options");
     datalist.replaceChildren();
     stockDirectory.forEach((stock) => {
@@ -939,6 +1009,12 @@ function init() {
   $("stockshield-asset-search").addEventListener("input", () => {
     stockDirectoryPage = 0;
     renderStockDirectory();
+  });
+  $("stockshield-market-chart-tabs").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-market-metric]");
+    if (!button) return;
+    stockMarketChartMetric = button.dataset.marketMetric;
+    renderStockMarketComparison();
   });
   $("stockshield-directory-sort").addEventListener("change", () => {
     stockDirectoryPage = 0;
