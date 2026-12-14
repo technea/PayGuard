@@ -1,3 +1,85 @@
 .market-calculator-link { display: inline-flex; align-items: center; justify-content: center; min-height: 26px; margin-top: 6px; padding: 4px 8px; color: var(--ss-accent-strong, #2563eb); background: var(--ss-surface, #fff); border: 1px solid var(--ss-line, #d8e0eb); border-radius: 5px; font: 600 9px "Fira Code", ui-monospace, monospace; text-decoration: none; white-space: nowrap; }
 .market-calculator-link:hover { color: var(--ss-ink, #111827); border-color: var(--ss-accent-strong, #2563eb); background: var(--ss-accent-soft, #eff6ff); }
 .market-mobile-card .market-calculator-link { width: 100%; min-height: 35px; margin-top: 9px; font-size: 10px; }
+
+
+/* The calculator is opened as a focused dialog inside the StockShield dashboard. */
+.market-calculator-dialog {
+  width: min(1440px, calc(100vw - 32px));
+  max-width: none;
+  height: min(940px, calc(100dvh - 32px));
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  color: var(--ss-text, #e8edf5);
+  background: var(--ss-surface, #0b1118);
+  border: 1px solid var(--ss-line, #263545);
+  border-radius: 14px;
+  box-shadow: 0 24px 72px rgba(0, 0, 0, .48);
+}
+.market-calculator-dialog::backdrop {
+  background: rgba(2, 6, 12, .78);
+}
+.market-calculator-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.market-calculator-dialog-header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 76px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--ss-line, #263545);
+}
+.market-calculator-dialog-header h2 {
+  margin: 3px 0 2px;
+  color: var(--ss-text, #e8edf5);
+  font-size: 17px;
+  font-weight: 650;
+}
+.market-calculator-dialog-header p:not(.ss-kicker) {
+  margin: 0;
+  color: var(--ss-muted, #98a6b8);
+  font-size: 11px;
+}
+.market-calculator-dialog-close {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 7px 12px;
+  color: var(--ss-text, #e8edf5);
+  background: var(--ss-surface-raised, #111b26);
+  border: 1px solid var(--ss-line, #263545);
+  border-radius: 7px;
+  font: 600 12px inherit;
+  cursor: pointer;
+}
+.market-calculator-dialog-close span { color: var(--ss-muted, #98a6b8); font-size: 19px; line-height: 1; }
+.market-calculator-dialog-close:hover { border-color: var(--ss-accent, #33c6dd); }
+.market-calculator-frame {
+  display: block;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  background: #f4f6f9;
+}
+@media (max-width: 640px) {
+  .market-calculator-dialog {
+    width: calc(100vw - 12px);
+    height: calc(100dvh - 12px);
+    border-radius: 9px;
+  }
+  .market-calculator-dialog-header {
+    min-height: 70px;
+    padding: 10px 12px;
+  }
+  .market-calculator-dialog-header h2 { font-size: 15px; }
+  .market-calculator-dialog-header p:not(.ss-kicker) { font-size: 10px; }
+  .market-calculator-dialog-close { min-height: 36px; padding: 6px 9px; }
+}
