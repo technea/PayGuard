@@ -185,6 +185,7 @@ td, th { border-color: var(--pg-border) !important; }
 .calc-app .route-nav .route-link:last-child { margin-top: 0; }
 .workspace-shell:has(.agent-sidebar) .pg-sidebar-sub-link { margin-left: 0 !important; padding-left: 16px !important; }
 .pg-sidebar-label, .pg-sidebar-brand strong { font-size: var(--pg-text-sm) !important; }
+.pg-sidebar-label, .calc-sidebar .sidebar-label { display: none !important; }
 .pg-sidebar-brand small { font-size: var(--pg-text-xs) !important; }
 .pg-sidebar-link, .pg-sidebar .module-nav-btn { font-size: var(--pg-text-sm) !important; }
 .pg-sidebar-foot { font-size: var(--pg-text-sm) !important; line-height: var(--pg-leading); }
@@ -312,6 +313,14 @@ td, th { border-color: var(--pg-border) !important; }
 .workspace-shell:has(.agent-sidebar) .pg-sidebar-link { min-height: 44px; }
 .workspace-shell:has(.agent-sidebar) .pg-sidebar-link svg,
 .workspace-shell:has(.agent-sidebar) .module-nav-btn svg { width: 20px !important; height: 20px !important; }
+:root:not([data-theme="dark"]) .workspace-shell:has(.agent-sidebar) .pg-sidebar-link:hover,
+:root:not([data-theme="dark"]) .workspace-shell:has(.agent-sidebar) .pg-sidebar-link.active,
+:root:not([data-theme="dark"]) .workspace-shell:has(.agent-sidebar) .module-nav-btn:hover,
+:root:not([data-theme="dark"]) .workspace-shell:has(.agent-sidebar) .module-nav-btn.active { color: #0f172a !important; }
+:root[data-theme="dark"] .workspace-shell:has(.agent-sidebar) .pg-sidebar-link:hover,
+:root[data-theme="dark"] .workspace-shell:has(.agent-sidebar) .pg-sidebar-link.active,
+:root[data-theme="dark"] .workspace-shell:has(.agent-sidebar) .module-nav-btn:hover,
+:root[data-theme="dark"] .workspace-shell:has(.agent-sidebar) .module-nav-btn.active { color: #ffffff !important; }
 .workspace-shell:has(.agent-sidebar) .workspace-intro {
   grid-template-columns: minmax(0, 1.55fr) minmax(270px, 1fr) !important;
   gap: 16px !important;
@@ -349,6 +358,13 @@ td, th { border-color: var(--pg-border) !important; }
   transform-style: preserve-3d;
   transition: transform 240ms var(--pg-ease-out), background-color 240ms var(--pg-ease-out), border-color 240ms var(--pg-ease-out), box-shadow 240ms var(--pg-ease-out);
 }
+.workspace-shell:has(.agent-sidebar) .intro-stock-link,
+.workspace-shell:has(.agent-sidebar) .intro-stock-link strong,
+.workspace-shell:has(.agent-sidebar) .intro-stock-link small { color: #0f172a !important; }
+.workspace-shell:has(.agent-sidebar) .intro-stock-link small { opacity: .82; }
+:root[data-theme="dark"] .workspace-shell:has(.agent-sidebar) .intro-stock-link,
+:root[data-theme="dark"] .workspace-shell:has(.agent-sidebar) .intro-stock-link strong,
+:root[data-theme="dark"] .workspace-shell:has(.agent-sidebar) .intro-stock-link small { color: #f8fafc !important; opacity: 1; }
 .workspace-shell:has(.agent-sidebar) .intro-stock-link:hover,
 .workspace-shell:has(.agent-sidebar) .intro-stock-link:focus-visible {
   transform: translateY(-3px) rotateX(1deg);
@@ -356,6 +372,18 @@ td, th { border-color: var(--pg-border) !important; }
   border-color: var(--pg-accent) !important;
   box-shadow: var(--pg-shadow-3d-hover) !important;
 }
+:root:not([data-theme="dark"]) .workspace-shell:has(.agent-sidebar) .intro-stock-link:hover,
+:root:not([data-theme="dark"]) .workspace-shell:has(.agent-sidebar) .intro-stock-link:focus-visible,
+:root:not([data-theme="dark"]) .workspace-shell:has(.agent-sidebar) .intro-stock-link:hover strong,
+:root:not([data-theme="dark"]) .workspace-shell:has(.agent-sidebar) .intro-stock-link:hover small,
+:root:not([data-theme="dark"]) .workspace-shell:has(.agent-sidebar) .intro-stock-link:focus-visible strong,
+:root:not([data-theme="dark"]) .workspace-shell:has(.agent-sidebar) .intro-stock-link:focus-visible small { color: #0f172a !important; }
+:root[data-theme="dark"] .workspace-shell:has(.agent-sidebar) .intro-stock-link:hover,
+:root[data-theme="dark"] .workspace-shell:has(.agent-sidebar) .intro-stock-link:focus-visible,
+:root[data-theme="dark"] .workspace-shell:has(.agent-sidebar) .intro-stock-link:hover strong,
+:root[data-theme="dark"] .workspace-shell:has(.agent-sidebar) .intro-stock-link:hover small,
+:root[data-theme="dark"] .workspace-shell:has(.agent-sidebar) .intro-stock-link:focus-visible strong,
+:root[data-theme="dark"] .workspace-shell:has(.agent-sidebar) .intro-stock-link:focus-visible small { color: #ffffff !important; }
 .workspace-shell:has(.agent-sidebar) .intro-stock-link:focus-visible { outline: 2px solid var(--pg-accent) !important; outline-offset: 3px; }
 .workspace-shell:has(.agent-sidebar) .intro-stock-link:active { transform: translateY(-1px) scale(.99); }
 .workspace-shell:has(.agent-sidebar) .intro-stock-link strong { font-size: 16px !important; line-height: 1.4; }
