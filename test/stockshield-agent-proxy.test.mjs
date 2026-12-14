@@ -659,6 +659,52 @@ test("StockShield Agent search proxy validates Coinbase company/ticker results",
   assert.equal(malformed.status, 502);
 });
 
+test("proxyStockShieldRequest forwards bounded full-directory suggestions as a read-only GET", async () => {
+  const stock = { name: "Apple Inc.", symbol: "AAPLc", contract_address: TOKEN, chain_id: 8453 };
+  const payload = {
+    status: "SUGGESTIONS", query: "A", total: 1, count: 1, truncated: false,
+    suggestions: [stock], directory_freshness: "FRESH",
+    source: "Coinbase Tokenized Stocks reference directory", chain_id: 8453, advisory_only: true
+  };
+  let requestUrl = "";
+  let method = "";
+  const result = await proxyStockShieldRequest({
+    operation: "suggest", query: "A", env: ENV,
+    fetchImpl: async (url, init) => {
+      requestUrl = String(url); method = init.method;
+      return jsonResponse(payload);
+    }
+  });
+  assert.equal(result.status, 200);
+  assert.equal(method, "GET");
+  assert.equal(new URL(requestUrl).pathname, "/stockshield/agent/suggest");
+  assert.equal(new URL(requestUrl).searchParams.get("q"), "A");
+  assert.equal(new URL(requestUrl).searchParams.get("limit"), "12");
+  assert.equal(result.body.suggestions[0].symbol, "AAPLc");
+
+  const malformed = await proxyStockShieldRequest({
+    operation: "suggest", query: "A", env: ENV,
+    fetchImpl: async () => jsonResponse({ ...payload, suggestions: [{ ...stock, contract_address: "bad" }] })
+  });
+  assert.equal(malformed.status, 502);
+  const invalidQuery = await proxyStockShieldRequest({ operation: "suggest", query: " ", env: ENV });
+  assert.equal(invalidQuery.status, 400);
+});
+
+test("StockShield Agent autocomplete uses the bounded suggestions endpoint and only one dashboard theme toggle", () => {
+  const html = readFileSync(path.join(process.cwd(), "public", "assets", "stockshield-agent.html"), "utf8");
+  const server = readFileSync(path.join(process.cwd(), "server.mjs"), "utf8");
+  const proxy = readFileSync(path.join(process.cwd(), "src", "stockshield-proxy.mjs"), "utf8");
+  const dashboard = readFileSync(path.join(process.cwd(), "public", "index.html"), "utf8");
+  const shell = readFileSync(path.join(process.cwd(), "public", "assets", "js", "dashboard-shell.js"), "utf8");
+  assert.match(html, /\/api\/stockshield\/suggest\?q=/);
+  assert.match(html, /setTimeout\(\(\)=>\{suggestTimer=null;fetchSuggestions\(query\);\},250\)/);
+  assert.match(server, /parsed\.pathname === "\/api\/stockshield\/suggest"/);
+  assert.match(proxy, /suggest: query => `\/stockshield\/agent\/suggest\?q=/);
+  assert.doesNotMatch(dashboard, /id="themeToggle"/);
+  assert.match(shell, /addThemeButton\(header\.querySelector\("\.telemetry-bar"\)\)/);
+});
+
 test("Inspect token accepts company names/tickers, resolves matches, and inspects only the selected Base address", async () => {
   const { readFileSync } = await import("node:fs");
   const vm = await import("node:vm");
