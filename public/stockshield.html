@@ -89,6 +89,27 @@
         </article>
       </section>
 
+      <section id="basis-history-panel" class="market-insight-card market-basis-card" aria-labelledby="basis-history-title">
+        <div class="market-insight-head">
+          <div><p class="ss-kicker">LIVE BASIS</p><div class="market-basis-title-row"><div id="basis-history-identity" class="market-basis-identity" hidden></div><h2 id="basis-history-title">Basis since close <span id="basis-history-ticker"></span></h2></div></div>
+          <span id="basis-history-range" class="market-chart-note">Waiting for live tape</span>
+        </div>
+        <label class="market-basis-select-label" for="basis-history-select">Live stock</label>
+        <select id="basis-history-select" class="market-basis-select" aria-label="Choose a stock for live basis history"></select>
+        <div class="market-basis-layout">
+          <div id="basis-history-plot" class="market-basis-plot" role="img" aria-label="Live basis history chart">
+            <p class="market-basis-empty">Choose a tracked stock to view its live basis.</p>
+          </div>
+          <dl class="market-basis-metrics" aria-label="Live basis metrics">
+            <div><dt>Latest basis</dt><dd id="basis-history-latest">—</dd></div>
+            <div><dt>Average</dt><dd id="basis-history-average">—</dd></div>
+            <div><dt>Maximum</dt><dd id="basis-history-maximum">—</dd></div>
+            <div><dt>Samples</dt><dd id="basis-history-samples">—</dd></div>
+          </dl>
+        </div>
+        <p class="market-chart-footnote">History appears only when returned by the live tape provider. Current basis and depth are provider-reported advisory data.</p>
+      </section>
+
       <section class="market-context-strip" aria-label="Live market context">
         <article class="market-context-card"><span class="market-context-label">Base RPC</span><strong id="rpc-context-status">Checking</strong><small id="rpc-context-detail">Read-only chain health</small></article>
         <article class="market-context-card"><span class="market-context-label">Market reference</span><strong id="basis-context-status">Checking</strong><small id="basis-context-detail">Market-wide reference context</small></article>
