@@ -759,6 +759,11 @@
       if (!Array.isArray(data.stocks) || data.stocks.length > 500 || !Number.isInteger(data.chain_id) || data.chain_id !== 8453) {
         throw new Error("The StockShield API returned an invalid Base market directory response.");
       }
+      if (silent && data.stocks.length === 0 && discoveredStocks.length > 0 &&
+          !["AVAILABLE", "FALLBACK_SNAPSHOT"].includes(data.market_directory_status)) {
+        $("discovery-status").textContent = "Automatic refresh could not confirm the active market list; showing the last successful data.";
+        return;
+      }
       discoveredStocks = data.stocks.filter((stock) =>
         stock && ADDRESS_RE.test(stock.contract_address || "") &&
         typeof stock.symbol === "string" && typeof stock.name === "string"
