@@ -14,11 +14,11 @@ const securityWorkspace = read("public/security-workspace.html");
 
 test("calculator is a focused StockShield action inside one dashboard shell", () => {
   assert.doesNotMatch(html, /<aside class="calc-sidebar"/);
-  assert.doesNotMatch(html, /href="\\/calculators"/);
-  assert.doesNotMatch(shell, /href="\\/calculators"/);
-  assert.doesNotMatch(securityWorkspace, /href="\\/calculators"/);
-  assert.match(market, /return `\\/calculators\\?\\$\\{params\\.toString\\(\\)\\}`/);
-  assert.match(market, /mobileCalculatorLink = calculatorLink\\.cloneNode/);
+  assert.ok(!html.includes('href="/calculators"'));
+  assert.ok(!shell.includes('href="/calculators"'));
+  assert.ok(!securityWorkspace.includes('href="/calculators"'));
+  assert.ok(market.includes('return `/calculators?${params.toString()}`'));
+  assert.ok(market.includes("mobileCalculatorLink = calculatorLink.cloneNode"));
   assert.match(html, /stockshield-directory-rows/);
   assert.match(html, /trade-payoff-chart/);
 });
