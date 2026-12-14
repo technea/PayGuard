@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="/assets/css/dashboard-refinements.css">
   <script src="/assets/js/stock-icons.js" defer></script>
   <script src="/assets/js/stockshield.js" defer></script>
+  <script type="module" src="/assets/js/stockshield-risk-calculator.mjs"></script>
   <script src="/assets/js/dashboard-shell.js" defer></script>
 </head>
 
@@ -140,6 +141,109 @@
         <p class="market-chart-footnote">Hourly USD OHLCV from the selected Base/USDC pool. Coinbase NAV is shown as a reference only when its update time is within 24 hours. Missing candles are never filled or estimated.</p>
       </section>
 
+      <section id="stock-risk-planner" class="ss-evidence-section risk-planner" aria-labelledby="risk-planner-title">
+        <div class="risk-planner-head">
+          <div>
+            <p class="ss-kicker">LOCAL PLANNING · NO ORDERS</p>
+            <h2 id="risk-planner-title">Position &amp; liquidity planner <span id="risk-planner-ticker"></span></h2>
+            <p class="risk-planner-lede">Set a loss limit, stop, and execution-cost assumptions. This planner calculates a size ceiling; it does not recommend or place a trade.</p>
+          </div>
+          <div class="risk-planner-source" id="risk-planner-source" role="status" aria-live="polite">Select a stock above or enter your own assumptions.</div>
+        </div>
+
+        <div class="risk-planner-grid">
+          <form id="stock-risk-form" class="risk-input-panel" autocomplete="off" novalidate>
+            <div class="risk-panel-title"><h3>Planning assumptions</h3><span>Editable · local to this page</span></div>
+
+            <div class="risk-fields risk-fields-two">
+              <label class="risk-field">
+                <span>Account equity <small>USD</small></span>
+                <input id="risk-equity" type="number" min="0" step="any" inputmode="decimal" placeholder="Enter equity">
+              </label>
+              <label class="risk-field">
+                <span>Risk budget mode</span>
+                <select id="risk-budget-mode">
+                  <option value="percent">Percent of equity</option>
+                  <option value="fixed">Fixed USD amount</option>
+                </select>
+              </label>
+              <label class="risk-field">
+                <span id="risk-budget-label">Risk limit <small>% of equity</small></span>
+                <input id="risk-budget-value" type="number" min="0" step="any" inputmode="decimal" placeholder="Enter risk limit">
+              </label>
+              <label class="risk-field">
+                <span>Entry price <small>USD / share</small></span>
+                <div class="risk-input-with-action">
+                  <input id="risk-entry" type="number" min="0" step="any" inputmode="decimal" placeholder="Enter entry price" required>
+                  <button id="risk-use-market-price" class="ss-button ss-button-secondary" type="button" disabled>Use real close</button>
+                </div>
+                <small id="risk-price-source" class="risk-field-note">No market close loaded.</small>
+              </label>
+              <label class="risk-field">
+                <span>Stop price <small>USD / share · below entry</small></span>
+                <input id="risk-stop" type="number" min="0" step="any" inputmode="decimal" placeholder="Enter stop price" required>
+              </label>
+              <label class="risk-field">
+                <span>Target price <small>optional · above entry</small></span>
+                <input id="risk-target" type="number" min="0" step="any" inputmode="decimal" placeholder="Enter target price">
+              </label>
+            </div>
+
+            <details class="risk-advanced">
+              <summary>Costs &amp; liquidity limits</summary>
+              <div class="risk-fields risk-fields-two risk-advanced-fields">
+                <label class="risk-field"><span>Buy fee <small>%</small></span><input id="risk-buy-fee" type="number" min="0" max="99" step="any" value="0" inputmode="decimal"></label>
+                <label class="risk-field"><span>Sell fee <small>%</small></span><input id="risk-sell-fee" type="number" min="0" max="99" step="any" value="0" inputmode="decimal"></label>
+                <label class="risk-field"><span>Buy slippage assumption <small>%</small></span><input id="risk-buy-slip" type="number" min="0" max="99" step="any" value="0" inputmode="decimal"></label>
+                <label class="risk-field"><span>Sell slippage assumption <small>%</small></span><input id="risk-sell-slip" type="number" min="0" max="99" step="any" value="0" inputmode="decimal"></label>
+                <label class="risk-field"><span>Reported pool reserve <small>USD · observed or manual</small></span><input id="risk-pool-liquidity" type="number" min="0" step="any" inputmode="decimal" placeholder="Not reported"></label>
+                <label class="risk-field"><span>Maximum reserve share <small>% · your planning cap</small></span><input id="risk-reserve-cap" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="Optional"></label>
+                <label class="risk-field"><span>24h pool volume <small>USD · real OHLCV</small></span><input id="risk-volume-24h" type="text" readonly value="Not available" aria-describedby="risk-volume-note"></label>
+                <label class="risk-field"><span>Maximum 24h volume share <small>% · your planning cap</small></span><input id="risk-volume-cap" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="Optional"></label>
+              </div>
+              <p id="risk-volume-note" class="risk-field-note">Reserve and volume caps are optional assumptions, not executable depth or a price-impact quote.</p>
+            </details>
+            <p id="risk-form-error" class="risk-form-error" role="alert" hidden></p>
+          </form>
+
+          <div class="risk-results-panel" aria-live="polite">
+            <div class="risk-panel-title"><h3>Risk plan</h3><span id="risk-result-status">Waiting for required inputs</span></div>
+            <div class="risk-metric-grid">
+              <article class="risk-metric"><span>Maximum planned shares</span><strong id="risk-max-shares">—</strong><small id="risk-size-basis">Risk budget and optional liquidity caps</small></article>
+              <article class="risk-metric"><span>Position notional</span><strong id="risk-position-notional">—</strong><small>Entry price × planned shares</small></article>
+              <article class="risk-metric"><span>Loss at stop</span><strong id="risk-stop-loss">—</strong><small>Fees and slippage assumptions included</small></article>
+              <article class="risk-metric"><span>Reward / risk</span><strong id="risk-reward-ratio">—</strong><small id="risk-target-note">Add a target to calculate</small></article>
+              <article class="risk-metric"><span>Break-even price</span><strong id="risk-break-even">—</strong><small>Includes modeled round-trip costs</small></article>
+              <article class="risk-metric"><span>Reserve exposure</span><strong id="risk-reserve-exposure">—</strong><small id="risk-reserve-note">Reported reserve unavailable</small></article>
+              <article class="risk-metric"><span>24h volume share</span><strong id="risk-volume-exposure">—</strong><small>Context only; not an exit guarantee</small></article>
+              <article class="risk-metric"><span>Risk budget used</span><strong id="risk-budget-used">—</strong><small>Modeled loss at the planned stop</small></article>
+            </div>
+            <div class="risk-scenario-wrap">
+              <table class="risk-scenario-table">
+                <caption>Net outcome at planned size</caption>
+                <thead><tr><th scope="col">Price case</th><th scope="col">Price</th><th scope="col">Estimated P&amp;L</th><th scope="col">Return on notional</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">Stop</th><td id="risk-scenario-stop-price">—</td><td id="risk-scenario-stop-pnl">—</td><td id="risk-scenario-stop-return">—</td></tr>
+                  <tr><th scope="row">Break-even</th><td id="risk-scenario-be-price">—</td><td id="risk-scenario-be-pnl">—</td><td id="risk-scenario-be-return">—</td></tr>
+                  <tr><th scope="row">Target</th><td id="risk-scenario-target-price">—</td><td id="risk-scenario-target-pnl">—</td><td id="risk-scenario-target-return">—</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <details class="risk-formulas">
+              <summary>How the estimates are calculated</summary>
+              <ul>
+                <li>Risk per share = entry × (1 + buy fee + buy slippage) − stop × (1 − sell fee − sell slippage).</li>
+                <li>Risk-sized shares = risk budget ÷ risk per share.</li>
+                <li>Optional caps limit shares to your selected fraction of reported pool reserve and 24h pool volume.</li>
+                <li>Net scenario P&amp;L applies the same fee and slippage assumptions to entry and exit.</li>
+              </ul>
+              <p>These are scenario calculations. Stop prices do not guarantee an execution price; liquidity and market movement can change actual outcomes.</p>
+            </details>
+          </div>
+        </div>
+        <p class="risk-planner-footnote">Risk controls depend on the assumptions entered. Reported reserves and historical volume are context only; they do not guarantee that an order can be filled at a stated price.</p>
+      </section>
+
       <section class="market-context-strip" aria-label="Live market context">
         <article class="market-context-card"><span class="market-context-label">Base RPC</span><strong id="rpc-context-status">Checking</strong><small id="rpc-context-detail">Read-only chain health</small></article>
         <article class="market-context-card"><span class="market-context-label">Market reference</span><strong id="basis-context-status">Checking</strong><small id="basis-context-detail">Market-wide reference context</small></article>
@@ -148,6 +252,7 @@
 
       <nav class="ss-section-nav" aria-label="Stock Market sections">
         <a href="#stock-directory" aria-current="page">Stock Market</a>
+        <a href="#stock-risk-planner">Risk planner</a>
         <a href="#contract-investigation">Token analysis</a>
         <a href="#inspection-results">Risk evidence</a>
       </nav>

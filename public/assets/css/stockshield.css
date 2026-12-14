@@ -371,6 +371,68 @@ html, body { max-width: 100%; overflow-x: clip; }
   .market-history-chart { height: 230px; }
 }
 
+/* StockShield risk planning: transparent inputs and scenario math, with no order path. */
+.risk-planner { margin-block-start: clamp(24px, 3vw, 36px); }
+.risk-planner-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-block-end: 20px; }
+.risk-planner-head h2 { margin: 0 0 7px; font-size: clamp(21px, 2vw, 27px); line-height: 1.2; }
+.risk-planner-head h2 span { color: var(--ss-blue); font: 500 .72em var(--ss-mono); font-variant-numeric: tabular-nums; }
+.risk-planner-lede { max-width: 760px; margin: 0; color: var(--ss-secondary); font-size: 14px; }
+.risk-planner-source { max-width: 300px; padding: 9px 11px; border: 1px solid var(--ss-line); border-radius: 5px; color: var(--ss-secondary); background: var(--ss-raised); font: 12px/1.5 var(--ss-mono); font-variant-numeric: tabular-nums; }
+.risk-planner-grid { display: grid; grid-template-columns: minmax(300px, .82fr) minmax(0, 1.18fr); align-items: start; gap: 16px; }
+.risk-input-panel, .risk-results-panel { min-width: 0; padding: 18px; border: 1px solid var(--ss-line); border-radius: 7px; background: var(--ss-raised); }
+.risk-panel-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-block-end: 16px; }
+.risk-panel-title h3 { margin: 0; color: var(--ss-text); font-size: 16px; font-weight: 600; }
+.risk-panel-title > span { color: var(--ss-muted); font: 11px/1.4 var(--ss-mono); text-align: end; }
+.risk-fields { display: grid; gap: 13px 12px; }
+.risk-fields-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.risk-field { display: grid; align-content: start; gap: 6px; min-width: 0; color: var(--ss-secondary); font-size: 13px; font-weight: 500; }
+.risk-field > span { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+.risk-field > span small { color: var(--ss-muted); font-size: 11px; font-weight: 400; text-align: end; }
+.risk-field input, .risk-field select { width: 100%; min-width: 0; min-height: 43px; padding: 9px 11px; border: 1px solid var(--ss-line); border-radius: 5px; color: var(--ss-text); background: var(--ss-canvas); font: 14px/1.35 var(--ss-display); font-variant-numeric: tabular-nums; }
+.risk-field input::placeholder { color: var(--ss-muted); opacity: 1; }
+.risk-field input:focus-visible, .risk-field select:focus-visible { border-color: var(--ss-blue); outline: 2px solid color-mix(in srgb, var(--ss-blue) 38%, transparent); outline-offset: 2px; }
+.risk-field input[readonly] { color: var(--ss-secondary); background: color-mix(in srgb, var(--ss-canvas) 70%, var(--ss-surface)); }
+.risk-input-with-action { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px; }
+.risk-input-with-action .ss-button { min-height: 43px; white-space: nowrap; }
+.risk-field-note { margin: 0; color: var(--ss-muted); font-size: 11px; line-height: 1.45; font-weight: 400; }
+.risk-advanced { margin-block-start: 18px; border-block-start: 1px solid var(--ss-line); }
+.risk-advanced summary, .risk-formulas summary { min-height: 44px; display: flex; align-items: center; color: var(--ss-text); font-size: 13px; font-weight: 600; cursor: pointer; }
+.risk-advanced-fields { padding-block: 5px 12px; }
+.risk-form-error { margin: 13px 0 0; padding: 10px 12px; border-inline-start: 3px solid var(--ss-red); color: #ffd0d0; background: color-mix(in srgb, var(--ss-red) 9%, var(--ss-surface)); font-size: 13px; }
+.risk-result-status { color: var(--ss-muted); font: 11px/1.4 var(--ss-mono); text-align: end; }
+.risk-metric-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.risk-metric { display: grid; align-content: start; gap: 5px; min-width: 0; min-height: 98px; padding: 13px 14px; border: 1px solid var(--ss-line-soft); border-radius: 5px; background: var(--ss-surface); }
+.risk-metric > span { color: var(--ss-secondary); font-size: 12px; }
+.risk-metric strong { color: var(--ss-text); font-size: clamp(18px, 2vw, 22px); line-height: 1.2; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.risk-metric small { color: var(--ss-muted); font-size: 11px; line-height: 1.4; }
+.risk-scenario-wrap { margin-block-start: 14px; overflow: auto; border: 1px solid var(--ss-line); border-radius: 5px; }
+.risk-scenario-table { width: 100%; min-width: 480px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.risk-scenario-table caption { padding: 11px 12px; color: var(--ss-text); background: var(--ss-surface); font-size: 13px; font-weight: 600; text-align: start; }
+.risk-scenario-table th, .risk-scenario-table td { padding: 10px 12px; border-block-start: 1px solid var(--ss-line-soft); color: var(--ss-secondary); font-size: 12px; text-align: end; white-space: nowrap; }
+.risk-scenario-table thead th { color: var(--ss-muted); background: var(--ss-surface); font: 10px/1.4 var(--ss-mono); }
+.risk-scenario-table th:first-child, .risk-scenario-table td:first-child { text-align: start; }
+.risk-scenario-table tbody th { color: var(--ss-text); font-weight: 500; }
+.risk-scenario-table td[data-tone="positive"] { color: var(--ss-green); }
+.risk-scenario-table td[data-tone="negative"] { color: var(--ss-red); }
+.risk-formulas { margin-block-start: 14px; padding-inline: 12px; border: 1px solid var(--ss-line-soft); border-radius: 5px; background: var(--ss-surface); }
+.risk-formulas ul { display: grid; gap: 7px; margin: 0 0 11px; padding-inline-start: 19px; color: var(--ss-secondary); font-size: 12px; line-height: 1.55; }
+.risk-formulas p { margin: 0 0 12px; color: var(--ss-muted); font-size: 12px; line-height: 1.5; }
+.risk-planner-footnote { margin: 13px 0 0; color: var(--ss-muted); font-size: 12px; line-height: 1.5; }
+@media (max-width: 980px) {
+  .risk-planner-grid { grid-template-columns: minmax(0, 1fr); }
+  .risk-planner-head { align-items: flex-start; flex-direction: column; gap: 12px; }
+  .risk-planner-source { max-width: none; }
+}
+@media (max-width: 600px) {
+  .risk-input-panel, .risk-results-panel { padding: 14px 12px; }
+  .risk-fields-two { grid-template-columns: minmax(0, 1fr); }
+  .risk-metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .risk-metric { min-height: 90px; padding: 11px 10px; }
+  .risk-panel-title { align-items: flex-start; flex-direction: column; }
+  .risk-result-status { text-align: start; }
+  .risk-input-with-action { grid-template-columns: minmax(0, 1fr); }
+}
+
 
 /* Explicit evidence-state colors: unknown is neutral, incomplete is amber, risk is red. */
 .ss-status[data-status="UNVERIFIED"],

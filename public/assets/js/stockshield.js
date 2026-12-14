@@ -13,6 +13,7 @@
   let stockHistoryData = null;
   let stockHistoryRequest = null;
   let stockHistorySequence = 0;
+  window.payGuardStockShieldHistory = { symbol: "", data: null };
   const number = (value, digits = 4) => Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: digits }) : null;
   const money = (value) => {
     const numeric = typeof value === "number" ? value : (typeof value === "string" && value.trim() !== "" ? Number(value) : NaN);
@@ -761,6 +762,11 @@
     return amount === null ? "—" : `$${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   };
   const historyTime = (value) => new Date(value).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const publishStockHistory = () => {
+    const detail = { symbol: selectedHistorySymbol, data: stockHistoryData };
+    window.payGuardStockShieldHistory = detail;
+    window.dispatchEvent(new CustomEvent("payguard:stockshield-history", { detail }));
+  };
   const setHistoryEmpty = (message, status = message) => {
     const chart = $("stock-history-chart");
     const empty = document.createElement("p");
@@ -856,6 +862,7 @@
     stockHistoryData = null;
     if (stockHistoryRequest) stockHistoryRequest.abort();
     const sequence = ++stockHistorySequence;
+    publishStockHistory();
     if (!symbol) { setHistoryEmpty("No real data available.", "Choose a listed tokenized stock."); return; }
     stockHistoryRequest = new AbortController();
     setHistoryEmpty("Loading real market data…", "Requesting Coinbase identity and Base pool OHLCV.");
@@ -863,10 +870,12 @@
       const data = await requestJson(`/api/stockshield/history?symbol=${encodeURIComponent(symbol)}`, stockHistoryRequest.signal);
       if (sequence !== stockHistorySequence) return;
       stockHistoryData = data;
+      publishStockHistory();
       renderStockHistory();
     } catch (error) {
       if (sequence !== stockHistorySequence || error?.name === "AbortError") return;
       stockHistoryData = null;
+      publishStockHistory();
       setHistoryEmpty("No real data available.", error instanceof Error ? error.message : "Stock history is unavailable.");
     }
   };
