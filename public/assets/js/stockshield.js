@@ -739,20 +739,30 @@
     $("market-liquidity-count").textContent = String(liquidityCount);
     $("market-missing-count").textContent = String(discoveredStocks.length - Math.max(priceCount, liquidityCount));
     $("discovery-status").textContent = rows.length
-      ? `${rows.length} assets · ${priceCount} prices · ${liquidityCount} liquidity observations · sorted by ${sort === "liquidity" ? "reported liquidity" : sort === "price" ? "price availability" : "ticker"}. This table lists a bounded sample of the Coinbase tokenized-stock directory (limited to protect data providers); use the Agent to look up any other stock by name, symbol or address.`
+      ? `${rows.length} assets · ${priceCount} prices · ${liquidityCount} liquidity observations · sorted by ${sort === "liquidity" ? "reported liquidity" : sort === "price" ? "price availability" : "ticker"}. This table lists active market entries matched to Coinbase tokenized-stock records by exact contract address. Market observations are provider-reported and advisory; use the Agent to look up other issuer references by name, symbol or address.`
       : "No market rows to display.";
   };
-  const loadDiscovery = async () => {
+  let discoveryLoading = false;
+  const loadDiscovery = async ({ silent = false } = {}) => {
+    if (discoveryLoading) return;
+    discoveryLoading = true;
     const button = $("discovery-refresh");
-    button.disabled = true;
-    $("discovery-status").textContent = "Loading live Base market data…";
-    $("market-live-indicator").innerHTML = "<span></span> Updating";
+    if (!silent) {
+      button.disabled = true;
+      $("discovery-status").textContent = "Loading live Base market data…";
+      $("market-live-indicator").innerHTML = "<span></span> Updating";
+    }
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15_000);
     try {
       const data = await requestJson("/api/stockshield/discovery", controller.signal);
       if (!Array.isArray(data.stocks) || data.stocks.length > 500 || !Number.isInteger(data.chain_id) || data.chain_id !== 8453) {
         throw new Error("The StockShield API returned an invalid Base market directory response.");
+      }
+      if (silent && data.stocks.length === 0 && discoveredStocks.length > 0 &&
+          !["AVAILABLE", "FALLBACK_SNAPSHOT"].includes(data.market_directory_status)) {
+        $("discovery-status").textContent = "Automatic refresh could not confirm the active market list; showing the last successful data.";
+        return;
       }
       discoveredStocks = data.stocks.filter((stock) =>
         stock && ADDRESS_RE.test(stock.contract_address || "") &&
@@ -764,23 +774,28 @@
       $("market-live-indicator").classList.toggle("market-live-error", discoveredStocks.length === 0);
       renderDiscovery();
       deriveContextFromDiscovery();
-      if (data.checked_at) $("discovery-status").textContent += ` · checked ${data.checked_at}`;
+      if (data.checked_at) $("discovery-status").textContent += " · checked " + data.checked_at;
       if (fallbackMode) $("discovery-status").textContent += " · prices and liquidity withheld until StockShield backend is configured";
     } catch (error) {
-      discoveredStocks = [];
-      renderDiscovery();
-      $("market-live-indicator").innerHTML = "<span></span> Connection unavailable";
-      $("market-live-indicator").classList.add("market-live-error");
-      $("discovery-empty").hidden = false;
-      $("discovery-empty").textContent = error?.name === "AbortError"
-        ? "Market data request timed out. No market data is being shown until the backend responds."
-        : error instanceof Error
-          ? `Market data could not load: ${error.message}`
-          : "Market data could not load. The backend response is unavailable.";
-      $("discovery-status").textContent = "Market API unavailable. Retry after checking the StockShield backend connection.";
+      if (!silent) {
+        discoveredStocks = [];
+        renderDiscovery();
+        $("market-live-indicator").innerHTML = "<span></span> Connection unavailable";
+        $("market-live-indicator").classList.add("market-live-error");
+        $("discovery-empty").hidden = false;
+        $("discovery-empty").textContent = error?.name === "AbortError"
+          ? "Market data request timed out. No market data is being shown until the backend responds."
+          : error instanceof Error
+            ? "Market data could not load: " + error.message
+            : "Market data could not load. The backend response is unavailable.";
+        $("discovery-status").textContent = "Market API unavailable. Retry after checking the StockShield backend connection.";
+      } else {
+        $("discovery-status").textContent = "Automatic refresh failed; showing the last successful market data.";
+      }
     } finally {
       clearTimeout(timeout);
-      button.disabled = false;
+      discoveryLoading = false;
+      if (!silent) button.disabled = false;
     }
   };
   $("discovery-search").addEventListener("input", () => { discoveryPage = 0; renderDiscovery(); });
@@ -790,6 +805,11 @@
   $("discovery-refresh").addEventListener("click", loadDiscovery);
   loadMarketContext();
   loadDiscovery();
+  // Refresh the live market directory periodically so newly listed Base stocks
+  // appear without a manual page reload. Provider caches keep the request bounded.
+  setInterval(() => {
+    if (!document.hidden) void loadDiscovery({ silent: true });
+  }, 300_000);
 
   $("inspection-form").addEventListener("submit", async (event) => {
     event.preventDefault();
