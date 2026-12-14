@@ -5,7 +5,7 @@ const OPERATIONS = {
   inspect: address => `/stockshield/agent/inspect/${encodeURIComponent(address)}`,
   nav: address => `/stockshield/nav/${encodeURIComponent(address)}`,
   rpcHealth: () => "/stockshield/base/rpc-health",
-  discovery: () => "/stockshield/discovery?limit=50",
+  discovery: () => "/stockshield/discovery?limit=119",
   market: address => `/stockshield/market/${encodeURIComponent(address)}`,
   liquidity: address => `/stockshield/liquidity/${encodeURIComponent(address)}`,
   liquidityProbe: address => `/stockshield/liquidity-probe/${encodeURIComponent(address)}`,
