@@ -345,7 +345,7 @@
     renderBasisChart();
   };
 
-  const DISCOVERY_PAGE_SIZE = 50;
+  const DISCOVERY_PAGE_SIZE = 25;
   let discoveryPage = 0;
   const marketNumber = (value) => {
     if (value === null || value === undefined || value === "") return null;
@@ -603,8 +603,21 @@
   const renderDiscovery = () => {
     const query = $("discovery-search").value.trim().toLowerCase();
     const sort = $("discovery-sort").value;
+    const liquidityFilter = $("discovery-liquidity-filter").value;
+    const positiveLiquidity = discoveredStocks.map(marketLiquidity).filter((value) => value !== null && value > 0).sort((a, b) => a - b);
+    const liquidityMedian = positiveLiquidity.length
+      ? positiveLiquidity[Math.floor((positiveLiquidity.length - 1) / 2)]
+      : null;
     const rows = discoveredStocks
-      .filter((stock) => `${stock.name} ${stock.symbol} ${stock.underlying_ticker || ""}`.toLowerCase().includes(query))
+      .filter((stock) => {
+        const matchesSearch = `${stock.name} ${stock.symbol} ${stock.underlying_ticker || ""}`.toLowerCase().includes(query);
+        if (!matchesSearch) return false;
+        const liquidity = marketLiquidity(stock);
+        if (liquidityFilter === "high") return liquidity !== null && liquidity > 0 && liquidity >= liquidityMedian;
+        if (liquidityFilter === "low") return liquidity !== null && liquidity > 0 && liquidity < liquidityMedian;
+        if (liquidityFilter === "missing") return liquidity === null || liquidity <= 0;
+        return true;
+      })
       .slice()
       .sort((a, b) => {
         if (sort === "ticker") return a.symbol.localeCompare(b.symbol);
@@ -730,6 +743,22 @@
       : "0 stocks";
     $("discovery-page-prev").disabled = discoveryPage === 0;
     $("discovery-page-next").disabled = discoveryPage >= pageCount - 1;
+    const pageNumbers = $("discovery-page-numbers");
+    pageNumbers.replaceChildren();
+    const firstPage = Math.max(0, Math.min(discoveryPage - 2, pageCount - 5));
+    for (let page = firstPage; page < Math.min(pageCount, firstPage + 5); page += 1) {
+      const pageButton = document.createElement("button");
+      pageButton.type = "button";
+      pageButton.className = "ss-button ss-button-secondary ss-page-number";
+      pageButton.textContent = String(page + 1);
+      pageButton.dataset.page = String(page);
+      pageButton.setAttribute("aria-label", `Go to page ${page + 1}`);
+      if (page === discoveryPage) {
+        pageButton.setAttribute("aria-current", "page");
+        pageButton.disabled = true;
+      }
+      pageNumbers.appendChild(pageButton);
+    }
 
     const priceCount = discoveredStocks.filter((stock) => marketNumber(stock.market?.price_usd) !== null).length;
     const liquidityCount = discoveredStocks.filter((stock) => marketLiquidity(stock) !== null).length;
@@ -798,10 +827,23 @@
       if (!silent) button.disabled = false;
     }
   };
+  const changeDiscoveryPage = (page) => {
+    discoveryPage = Math.max(0, page);
+    renderDiscovery();
+    $("stock-directory").scrollIntoView({
+      block: "start",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
+    });
+  };
   $("discovery-search").addEventListener("input", () => { discoveryPage = 0; renderDiscovery(); });
   $("discovery-sort").addEventListener("change", () => { discoveryPage = 0; renderDiscovery(); });
-  $("discovery-page-prev").addEventListener("click", () => { discoveryPage = Math.max(0, discoveryPage - 1); renderDiscovery(); });
-  $("discovery-page-next").addEventListener("click", () => { discoveryPage += 1; renderDiscovery(); });
+  $("discovery-liquidity-filter").addEventListener("change", () => { discoveryPage = 0; renderDiscovery(); });
+  $("discovery-page-prev").addEventListener("click", () => changeDiscoveryPage(discoveryPage - 1));
+  $("discovery-page-next").addEventListener("click", () => changeDiscoveryPage(discoveryPage + 1));
+  $("discovery-page-numbers").addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-page]");
+    if (button) changeDiscoveryPage(Number(button.dataset.page));
+  });
   $("discovery-refresh").addEventListener("click", loadDiscovery);
   loadMarketContext();
   loadDiscovery();
