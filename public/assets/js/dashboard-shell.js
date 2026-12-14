@@ -22,12 +22,14 @@
       button.setAttribute("aria-label", theme === "dark" ? "Switch to light mode" : "Switch to dark mode");
       button.setAttribute("aria-pressed", String(theme === "dark"));
     });
-    document.querySelectorAll(".pg-stockshield-frame").forEach((frame) => {
+    document.querySelectorAll(".pg-stockshield-frame, #stockUrlAnalysisFrame").forEach((frame) => {
       if (frame.contentWindow) frame.contentWindow.postMessage({ type: "payguard-theme", theme }, location.origin);
     });
   };
   const addThemeButton = (host) => {
     if (!host || host.querySelector(".pg-theme-toggle")) return;
+    // One theme control only: the shell button replaces the page's older static #themeToggle.
+    document.getElementById("themeToggle")?.remove();
     const button = document.createElement("button");
     button.type = "button"; button.className = "pg-theme-toggle";
     button.addEventListener("click", () => applyTheme(root.dataset.theme === "dark" ? "light" : "dark"));

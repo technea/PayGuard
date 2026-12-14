@@ -12,6 +12,9 @@ main{max-width:1440px;margin:auto;padding:28px clamp(14px,3vw,42px) 60px}.top{di
 .match-option{width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:4px;color:var(--text);text-align:left;cursor:pointer;font:inherit}
 .match-option:hover,.match-option:focus-visible{border-color:var(--cyan);outline:2px solid transparent}
 .match-option small{color:var(--muted);overflow-wrap:anywhere}
+#suggest-list .sg{width:100%;display:flex;justify-content:space-between;gap:12px;align-items:baseline;color:var(--text);text-align:left;cursor:pointer;font:inherit;border:1px solid var(--line);background:transparent;border-radius:8px;padding:8px 12px;margin:0 0 6px}
+#suggest-list .sg:hover,#suggest-list .sg.active,#suggest-list .sg:focus-visible{border-color:var(--cyan);outline:2px solid transparent}
+#suggest-list .sg small{color:var(--muted);overflow-wrap:anywhere}
 </style>
 </head>
 <body><main>
@@ -21,6 +24,7 @@ main{max-width:1440px;margin:auto;padding:28px clamp(14px,3vw,42px) 60px}.top{di
 <section class="panel">
 <h2>Start an investigation</h2>
 <div class="formrow"><input id="address" type="text" autocomplete="off" spellcheck="false" placeholder="Company name, ticker, or Base contract address" aria-label="Company name, ticker, or Base contract address"><button id="inspect" type="button">Inspect token</button></div>
+<div id="suggest-list" class="findings hidden" role="listbox" aria-label="Stock suggestions" style="max-height:320px;overflow:auto"></div>
 <div class="notice" id="status" role="status">Search a company, ticker, or paste a Base contract address. No wallet connection is needed.</div>
 <div id="search-results" class="findings hidden" role="listbox" aria-label="Matching Base tokenized stocks"></div>
 <div class="progress" id="progress"><span class="step" data-step="identity">Issuer identity</span><span class="step" data-step="contract">Contract security</span><span class="step" data-step="liquidity">Liquidity</span><span class="step" data-step="oracle">NAV / oracle</span><span class="step" data-step="market">Market signals</span></div>
@@ -50,13 +54,36 @@ let currentAddress="",history=[],busy=false,lastInspection=null;
 function node(tag,cls,text){const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=String(text);return el;}
 function statusClass(s){return /RISK|HIGH|SUSPICIOUS|MISMATCH|LOW_LIQUIDITY|ZERO_LIQUIDITY|CAUTION/i.test(String(s))?"risk":/VERIFIED|NO_RISK_SIGNAL|NO_DIVERGENCE|NO_ABNORMAL|WITHIN_CONFIGURED/i.test(String(s))?"ok":"warn";}
 const RISK_LABELS={UNKNOWN:"UNVERIFIED",NONE_DETECTED:"NO SIGNAL DETECTED"};
-const CODE_HELP={NO_BASE_POOL_FOUND:"No Base DEX pool was found for this token.",NO_VALID_POOL_LIQUIDITY_DATA:"Pools were found but none had usable liquidity data.",OFFICIAL_NAV_PRICE_OR_TIMESTAMP_MISSING:"The issuer reference has no usable NAV price or timestamp.",OFFICIAL_RECORD_HAS_ZERO_TOTAL_SUPPLY:"The issuer record reports zero total supply, so identity cannot be confirmed.",ONCHAIN_CONTRACT_CODE_PRESENT:"Contract code exists on Base.",ONCHAIN_SYMBOL_MATCHES_REGISTRY:"On-chain symbol matches the issuer registry.",UNRECOGNIZED_STATUS_FROM_SERVICE:"The service returned a status this page does not recognise; treated as unverified."};
+const CODE_HELP={NO_BASE_POOL_FOUND:"No Base DEX pool was found for this token.",OFFICIAL_NAV_PRICE_OR_TIMESTAMP_MISSING:"The issuer reference has no usable NAV price or timestamp.",OFFICIAL_RECORD_HAS_ZERO_TOTAL_SUPPLY:"The issuer record reports zero total supply, so identity cannot be confirmed.",ONCHAIN_CONTRACT_CODE_PRESENT:"Contract code exists on Base.",ONCHAIN_SYMBOL_MATCHES_REGISTRY:"On-chain symbol matches the issuer registry.",UNRECOGNIZED_STATUS_FROM_SERVICE:"The service returned a status this page does not recognise; treated as unverified."};
 const SOURCE_LABELS={authenticity:"Issuer identity",oracle:"NAV / oracle",liquidity:"Liquidity",market_manipulation:"Market signals",contract_security:"Contract security",chat_contract_security:"Contract security"};
-function explain(code){return CODE_HELP[code]||String(code).replaceAll("_"," ").toLowerCase();}
-function provenance(v){const p=v.provider||v.source||v.reference_source;return p?String(p):"Provider not reported by service";}
+function explain(code,v){
+ if(code==="NO_VALID_POOL_LIQUIDITY_DATA"&&v){
+  if(v.source_status==="NO_POOLS_RETURNED"||v.pools_total===0)return "The indexer returned no Base pools for this token.";
+  if(Number(v.pools_total)>0)return "Pools were found but none reported usable liquidity.";
+  return "No usable pool liquidity data was returned.";
+ }
+ return CODE_HELP[code]||String(code).replaceAll("_"," ").toLowerCase();
+}
+function provenance(v){const p=v.provider||v.source||v.reference_source||v.market_source;return p?String(p):"Provider not reported by service";}
 function httpMessage(status,fallback){return ({401:"The agent service rejected our credentials. Please report this.",422:"That address or message could not be validated.",429:"Too many requests. Wait a moment and try again.",503:"The agent service is unavailable or not configured.",504:"The check timed out. No evidence was collected; this is not a safe result."})[status]||fallback;}
 function appendBubble(role,text){const b=node("div","bubble "+role,text);$("chatlog").appendChild(b);$("chatlog").scrollTop=$("chatlog").scrollHeight;return b;}
 function setProgress(done){document.querySelectorAll("#progress .step").forEach((el,i)=>{el.classList.toggle("done",i<done);el.classList.toggle("active",i===done);});}
+function foldContractSecurity(data,cs){
+ const status=String(cs?.status||"");
+ if(status!=="CONTRACT_SECURITY_RISK"&&status!=="CONTRACT_SECURITY_CAUTION")return;
+ const details=Array.isArray(data.finding_details)?data.finding_details:(data.finding_details=[]);
+ if(!Array.isArray(data.findings))data.findings=[];
+ if(details.some(d=>d&&d.source==="contract_security"))return; // backend already surfaced it
+ const risk=status==="CONTRACT_SECURITY_RISK";
+ const supplied=(risk?cs.hit_risks:cs.hit_cautions);
+ const titles=Array.isArray(supplied)?supplied.filter(t=>typeof t==="string"&&t.trim()):[];
+ const severity=risk?"HIGH":"MEDIUM";
+ const items=titles.length?titles.slice(0,10).map(t=>"CONTRACT_AUDIT_"+(risk?"RISK":"CAUTION")+": "+t.trim().slice(0,120))
+  :["CONTRACT_AUDIT_"+(risk?"RISK":"CAUTION")+"_REPORTED"+(typeof cs.risk_level_enum==="string"?" (provider risk level "+cs.risk_level_enum+")":"")];
+ for(const finding of items){data.findings.push(finding);details.push({finding,severity,source:"contract_security",source_status:status,evidence:Array.isArray(cs.evidence)?cs.evidence:[]});}
+ if(data.status!=="RISK_DETECTED"){data.status="RISK_DETECTED";data.recommendation="Pause and independently review the flagged evidence before interacting.";}
+ if(risk)data.severity="HIGH";else if(!["HIGH"].includes(String(data.severity)))data.severity="MEDIUM";
+}
 function renderInspection(data){
  lastInspection=data;$("report").classList.remove("hidden");
  const v=data.status||"UNVERIFIED";$("verdict").textContent=v;$("verdict").className="status "+statusClass(v);
@@ -65,14 +92,20 @@ function renderInspection(data){
  const findings=Array.isArray(data.findings)?data.findings:[];
  $("findingCount").textContent=String(findings.length);$("recommendation").textContent=data.recommendation||"No recommendation text was returned.";
  $("findings").replaceChildren();
- if(!details.length&&!findings.length)$("findings").append(node("div","empty","No configured finding was returned. This is not a safety guarantee."));
+ if(!details.length&&!findings.length){
+  const flagged=Object.entries(data.evidence||{}).filter(([,v])=>v&&typeof v==="object"&&/RISK|CAUTION/.test(String(v.status||"")));
+  $("findings").append(node("div","empty",flagged.length
+   ?"A source reported "+flagged.map(([k,v])=>(SOURCE_LABELS[k]||k)+" "+v.status).join(", ")+" but returned no itemized finding. See the evidence sources below."
+   :"No configured finding was returned. This is not a safety guarantee."));
+ }
  for(const f of details){const el=node("div","item");el.append(node("strong","",f.finding||"Finding"));el.append(node("small","",String(f.severity||"UNKNOWN")+" · "+String(f.source||"StockShield")));if(Array.isArray(f.evidence)&&f.evidence.length)el.append(node("small","",f.evidence.join(" · ")));$("findings").append(el);}
  if(!details.length)for(const f of findings)$("findings").append(node("div","item",f));
  const entries=Object.entries(data.evidence||{});$("sourceCount").textContent=String(entries.length);$("sources").replaceChildren();
- for(const [key,value] of entries){if(!value||typeof value!=="object")continue;const el=node("div","item");el.append(node("strong","",SOURCE_LABELS[key]||key.replaceAll("_"," ").toUpperCase()));el.append(node("small","",String(value.status||"UNVERIFIED")+" · "+provenance(value)));const ev=Array.isArray(value.evidence)?value.evidence:[];for(const code of ev.slice(0,4))el.append(node("small","",explain(code)+" ("+code+")"));if(value.retrieved_at)el.append(node("small","",value.retrieved_at));$("sources").append(el);}
+ for(const [key,value] of entries){if(!value||typeof value!=="object")continue;const el=node("div","item");el.append(node("strong","",SOURCE_LABELS[key]||key.replaceAll("_"," ").toUpperCase()));el.append(node("small","",String(value.status||"UNVERIFIED")+" · "+provenance(value)));const ev=Array.isArray(value.evidence)?value.evidence:[];for(const code of ev.slice(0,4))el.append(node("small","",explain(code,value)+" ("+code+")"));if(value.retrieved_at)el.append(node("small","",value.retrieved_at));$("sources").append(el);}
  $("checkedAt").textContent="Checked at: "+(data.checked_at||new Date().toISOString())+" · "+(data.transaction_protection?.read_only===true?"READ ONLY":"Protection metadata unavailable");
 }
 function clearSearchResults(){
+ hideSuggest();
  $("search-results").replaceChildren();
  $("search-results").classList.add("hidden");
 }
@@ -132,11 +165,11 @@ async function inspect(selectedAddress=null){
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(httpMessage(response.status,data.error||data.detail||"Inspection request failed ("+response.status+")."));
   renderInspection(data);setProgress(4);$("status").textContent="Inspection completed. Checking contract security…";
-  try{
+  if(!data.evidence?.contract_security)try{
    const cr=await fetch("/api/stockshield/contract-security?address="+encodeURIComponent(address),{headers:{accept:"application/json"}});
    const cd=await cr.json().catch(()=>null);
    const cs=cr.ok&&cd&&typeof cd.status==="string"?cd:{status:"UNVERIFIED",evidence:["CONTRACT_AUDIT_UNAVAILABLE"],provider:"Contract audit provider"};
-   data.evidence={...(data.evidence||{}),contract_security:{...cs,provider:cs.provider||cs.reference_source||"Binance Web3 Token Security Audit"}};
+   data.evidence={...(data.evidence||{}),contract_security:{...cs,provider:cs.provider||cs.reference_source||"Binance Web3 Token Security Audit"}};foldContractSecurity(data,cs);
   }catch{data.evidence={...(data.evidence||{}),contract_security:{status:"UNVERIFIED",evidence:["CONTRACT_AUDIT_UNAVAILABLE"]}};}
   renderInspection(data);setProgress(5);
   $("status").textContent="Inspection completed. The verdict above is deterministic. Use the chat to ask the agent to explain it.";
@@ -163,9 +196,49 @@ async function sendQuestion(message,automatic=false){
  }catch(e){appendBubble("agent","The agent could not complete this request: "+(e.message||"Unknown error")+" Your earlier messages are kept; you can retry.");}
  finally{$("send").disabled=false;$("question").value="";}
 }
+let suggestTimer=null,suggestSeq=0,suggestCtl=null,suggestItems=[],suggestIdx=-1;
+function hideSuggest(){suggestSeq++;if(suggestCtl)suggestCtl.abort();(suggestTimer&&typeof clearTimeout==="function"&&clearTimeout(suggestTimer));suggestItems=[];suggestIdx=-1;const box=$("suggest-list");box.replaceChildren();box.classList.add("hidden");{const a=$("address");if(a.removeAttribute)a.removeAttribute("aria-activedescendant");}}
+function suggestNote(text){const box=$("suggest-list");box.replaceChildren(node("div","empty",text));box.classList.remove("hidden");}
+function chooseSuggestion(item){hideSuggest();$("address").value=item.contract_address;inspect(item.contract_address);}
+function highlightSuggestion(index){const buttons=[...$("suggest-list").querySelectorAll(".sg")];buttons.forEach((b,i)=>{b.classList.toggle("active",i===index);b.setAttribute("aria-selected",String(i===index));});if(buttons[index]){buttons[index].scrollIntoView({block:"nearest"});$("address").setAttribute("aria-activedescendant",buttons[index].id);}suggestIdx=index;}
+function renderSuggestions(data){
+ const box=$("suggest-list");box.replaceChildren();
+ const list=(Array.isArray(data.suggestions)?data.suggestions:[]).filter(x=>x&&ADDRESS.test(String(x.contract_address||"")));
+ suggestItems=list;suggestIdx=-1;
+ if(!list.length){suggestNote(data.status==="UNVERIFIED"?"The Coinbase stock directory is unavailable. You can still paste a contract address.":"No Coinbase tokenized-stock match.");return;}
+ box.classList.remove("hidden");
+ list.forEach((item,i)=>{const b=node("button","sg");b.type="button";b.id="sg-"+i;b.setAttribute("role","option");b.setAttribute("aria-selected","false");
+  b.append(node("span","",String(item.symbol||"?")+" — "+String(item.name||"Unknown company")));b.append(node("small","",String(item.contract_address).slice(0,6)+"…"+String(item.contract_address).slice(-4)));
+  b.addEventListener("mousedown",e=>e.preventDefault());b.addEventListener("click",()=>chooseSuggestion(item));box.append(b);});
+ if(data.truncated)box.append(node("div","empty","Showing "+list.length+" of "+data.total+" matches. Keep typing to narrow the list."));
+ if(data.directory_freshness==="STALE_CACHE")box.append(node("div","empty","Directory data is from a stale cache."));
+}
+async function loadSuggestions(query){
+ const seq=++suggestSeq;if(suggestCtl)suggestCtl.abort();suggestCtl=new AbortController();
+ suggestNote("Searching the Coinbase directory…");
+ try{
+  const r=await fetch("/api/stockshield/suggest?q="+encodeURIComponent(query),{headers:{accept:"application/json"},signal:suggestCtl.signal});
+  const data=await r.json().catch(()=>({}));
+  if(seq!==suggestSeq)return; // a newer keystroke superseded this response
+  if(!r.ok)throw new Error(httpMessage(r.status,data.error||"Suggestions are unavailable."));
+  renderSuggestions(data);
+ }catch(e){if(e&&e.name==="AbortError")return;if(seq!==suggestSeq)return;suggestNote((e&&e.message?e.message:"Suggestions are unavailable.")+" You can still type a full name or paste an address.");}
+}
+$("address").addEventListener("input",()=>{
+ const q=String($("address").value||"").trim();(suggestTimer&&typeof clearTimeout==="function"&&clearTimeout(suggestTimer));
+ if(!q||/^0x/i.test(q)){hideSuggest();return;} // addresses are inspected directly, never suggested
+ suggestTimer=setTimeout(()=>loadSuggestions(q),200);
+});
+if(typeof document.addEventListener==="function")document.addEventListener("click",e=>{if(!e.target.closest("#suggest-list")&&e.target!==$("address"))hideSuggest();});
 $("inspect").addEventListener("click",()=>inspect());
 $("chatform").addEventListener("submit",e=>{e.preventDefault();const q=$("question").value.trim();if(q)sendQuestion(q,false);});
-$("address").addEventListener("keydown",e=>{if(e.key==="Enter")inspect();});
+$("address").addEventListener("keydown",e=>{
+ const open=!$("suggest-list").classList.contains("hidden")&&suggestItems.length>0;
+ if(open&&e.key==="ArrowDown"){e.preventDefault();highlightSuggestion((suggestIdx+1)%suggestItems.length);return;}
+ if(open&&e.key==="ArrowUp"){e.preventDefault();highlightSuggestion((suggestIdx-1+suggestItems.length)%suggestItems.length);return;}
+ if(e.key==="Escape"){hideSuggest();return;}
+ if(e.key==="Enter"){if(open&&suggestIdx>=0){e.preventDefault();chooseSuggestion(suggestItems[suggestIdx]);return;}hideSuggest();inspect();}
+});
 const params=new URLSearchParams(location.search);if(params.get("embed")==="1"){const notify=()=>parent.postMessage({type:"payguard-stockshield-height",height:document.documentElement.scrollHeight},location.origin);window.addEventListener("load",notify);if("ResizeObserver"in window)new ResizeObserver(notify).observe(document.body);window.addEventListener("message",e=>{if(e.origin===location.origin&&e.data?.type==="payguard-theme")document.body.dataset.theme=e.data.theme;});}
 })();
 </script></body></html>

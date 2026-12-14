@@ -56,3 +56,11 @@ Problem list: see AGENT_PROBLEMS (A1-A12). One entry per fix, in order.
 - Proxy now accepts those statuses, validates stock_search/resolved_stock shape, and accepts an address the directory resolved. A different address without directory resolution is still rejected.
 - Page: "search/find/inspect/check <name>" no longer sends the previous token address (backend only resolves names when no address is given); NEEDS_SELECTION shows clickable choices; a resolved stock fills the address box and runs the inspection.
 - Market tab shows 50 stocks by design (proxy `limit=50` bounds DexScreener fan-out per request). Table note now says so and points to Agent search. Showing all 498 needs the planned liquidity snapshot (scripts/stock_liquidity.py), not a bigger live fan-out.
+
+## 2026-12-14 — Diagnose-first fixes (branch fix/agent-diagnosis-ui)
+- Contract-security risk now becomes an itemized finding (provider titles only; no invented findings) and raises the verdict. Needs backend PR #39 for server-side inclusion; the page also folds it client-side.
+- Liquidity wording: zero pools reads "The indexer returned no Base pools for this token."
+- Provider fallback to `market_source`; backend no-pool result now carries it (PR #39).
+- Duplicate "Light mode" button removed (shell button kept, static one removed).
+- Stock autocomplete: `/api/stockshield/suggest` (debounced, stale-guarded, no audit per keystroke). Requires backend PR #39 deployed to the VM; until then the list shows an error note.
+- Verification: `node --test test/stockshield-*.test.mjs` 39/39. `test/url-v2-ml-label.test.mjs` fails on unmodified main locally (environment, missing ajv); not caused by this change.
