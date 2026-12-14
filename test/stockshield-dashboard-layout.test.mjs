@@ -26,7 +26,7 @@ test("Stock Market renders a searchable tape and keeps missing observations visi
   assert.match(script, /className = "market-table-row"/);
   assert.match(script, /market\.price_usd/);
   assert.match(script, /reported_total_liquidity_usd/);
-  assert.match(script, /DISCOVERY_PAGE_SIZE = 25/);
+  assert.match(script, /DISCOVERY_PAGE_SIZE = 50/);
   assert.match(script, /Data unavailable/);
   assert.match(script, /Not reported/);
   assert.doesNotMatch(script, /eligibleStocks/);
