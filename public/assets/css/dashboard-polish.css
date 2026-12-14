@@ -82,6 +82,10 @@ button, input, select, textarea { font-variant-numeric: tabular-nums; }
 :root:not([data-theme="dark"]) .audit-trigger-btn, :root:not([data-theme="dark"]) .ss-button-primary { color: #fff !important; background: var(--pg-accent-strong) !important; }
 .pg-theme-toggle, .theme-toggle { color: var(--pg-ink) !important; background: var(--pg-surface) !important; border-color: var(--pg-border) !important; }
 .pg-theme-toggle:hover, .theme-toggle:hover { color: var(--pg-accent-strong) !important; background: var(--pg-accent-soft) !important; border-color: var(--pg-accent) !important; }
+.ss-button-secondary:hover:not(:disabled), .ss-section-nav a:hover, .ss-section-nav a:focus-visible { color: var(--pg-ink) !important; background: var(--pg-accent-soft) !important; border-color: var(--pg-accent) !important; }
+.market-table tbody tr:hover td { color: var(--pg-ink) !important; }
+.market-table tbody tr:hover .market-stock-copy strong, .market-table tbody tr:hover .market-stock-copy small,
+.market-table tbody tr:hover .market-liquidity-cell, .market-table tbody tr:hover .market-source-note { color: var(--pg-ink) !important; }
 
 /* Shared navigation and status treatment. */
 .pg-sidebar, .calc-sidebar { background: var(--pg-surface) !important; border-color: var(--pg-border) !important; box-shadow: var(--pg-shadow) !important; }
