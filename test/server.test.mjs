@@ -229,7 +229,7 @@ test("GET /calculators serves the read-only calculator workspace and its modules
   assert.equal(response.status, 200);
   assert.ok(response.headers.get("content-type")?.includes("text/html"));
   const html = await response.text();
-  assert.match(html, /<h1>Calculators<\/h1>/);
+  assert.match(html, /<h1>Risk &amp; Position Planner<\/h1>/);
   assert.match(html, /data-tab="trade"/);
   assert.match(html, /data-tab="liquidity"/);
   assert.match(html, /data-tab="carry"/);
