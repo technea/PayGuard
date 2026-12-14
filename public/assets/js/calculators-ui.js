@@ -648,12 +648,25 @@ function init() {
     });
   });
   $("theme-toggle").addEventListener("click", () => applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
+  $("stockshield-asset-search").addEventListener("change", (event) => {
+    const stock = findDirectoryStock(event.currentTarget.value);
+    if (stock) selectDirectoryStock(stock, { refresh: true });
+    else if (event.currentTarget.value.trim()) {
+      selectedStock = null;
+      showSelectedStock(null);
+      renderMarketNotice("Manual asset selected", "No exact issuer-directory match was selected. You can still calculate with manual price inputs; no issuer verification is implied.", "manual");
+    }
+  });
+  $("stockshield-refresh-price").addEventListener("click", () => {
+    if (selectedStock?.contract_address) void refreshStockMarket(selectedStock.contract_address);
+  });
   try {
     const savedTheme = localStorage.getItem("payguard-dashboard-theme");
     const systemDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
     applyTheme(savedTheme === "dark" || savedTheme === "light" ? savedTheme : systemDark ? "dark" : "light");
   } catch { applyTheme("light"); }
   applyMarketPrefill();
+  void loadStockShieldDirectory();
   updateTrade(); updateLiquidity(); updateCarry();
 }
 
