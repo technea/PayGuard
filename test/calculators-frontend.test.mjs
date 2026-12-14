@@ -39,7 +39,8 @@ test("Market prefill remains editable and carries only reported price source and
   assert.match(ui, /query\.get\("source"\)/);
   assert.match(ui, /query\.get\("updated"\)/);
   assert.match(ui, /if \(currentCanUpdate\) current\.value = valueText/);
-  assert.match(ui, /Your manually edited current price was left unchanged/);\n  assert.match(ui, /refreshStockMarket/);
+  assert.match(ui, /Your manually edited current price was left unchanged/);
+  assert.match(ui, /refreshStockMarket/);
   assert.match(ui, /Observation time not reported/);
   const prefillBuilder = market.slice(market.indexOf("const calculatorUrl"), market.indexOf("const renderDiscovery"));
   assert.doesNotMatch(prefillBuilder, /reference_price_source|reference_price_updated_at/);
