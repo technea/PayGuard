@@ -17,7 +17,8 @@ const OPERATIONS = {
   afterbookBasisStats: () => "/stockshield/afterbook/basis-stats",
   contractSecurity: address => `/stockshield/contract-security/${encodeURIComponent(address)}`,
   chat: () => "/stockshield/agent/chat",
-  search: query => `/stockshield/agent/search?q=${encodeURIComponent(query)}`
+  search: query => `/stockshield/agent/search?q=${encodeURIComponent(query)}`,
+  suggest: query => `/stockshield/agent/suggest?q=${encodeURIComponent(query)}&limit=12`
 };
 
 const OVERALL_STATUSES = new Set(["RISK_DETECTED", "REVIEW", "UNVERIFIED", "NO_RISK_SIGNAL_DETECTED", "NEEDS_SELECTION", "NOT_FOUND_IN_COINBASE_DIRECTORY"]);
@@ -130,6 +131,16 @@ function validStockRecord(stock) {
   return isObject(stock) && isString(stock.symbol) && isString(stock.name) && isString(stock.contract_address) && ADDRESS_RE.test(stock.contract_address);
 }
 
+function validStockSuggestResponse(value) {
+  if (!isObject(value) || !["SUGGESTIONS", "NOT_FOUND", "UNVERIFIED"].includes(value.status) ||
+      !isString(value.query) || !Array.isArray(value.suggestions) || value.suggestions.length > 12 ||
+      !value.suggestions.every(stock => validStockRecord(stock) && (stock.chain_id === undefined || stock.chain_id === 8453))) return false;
+  if (value.status === "UNVERIFIED") return value.suggestions.length === 0;
+  return value.chain_id === 8453 && Number.isInteger(value.count) && value.count === value.suggestions.length &&
+    Number.isInteger(value.total) && value.total >= value.count && typeof value.truncated === "boolean" &&
+    (value.status === "SUGGESTIONS" ? value.count > 0 : value.count === 0);
+}
+
 function validStockSearchResponse(value) {
   if (!isObject(value) || !["MATCH_FOUND", "MULTIPLE_MATCHES", "NOT_FOUND", "UNVERIFIED"].includes(value.status) ||
       !isString(value.query) || !Array.isArray(value.matches) || value.matches.length > 10 ||
@@ -233,7 +244,7 @@ export async function proxyStockShieldRequest({ operation, address, query, body,
       return { status: 400, body: { error: "A valid Base token contract address is required." } };
     }
   }
-  if (operation === "search" && (!isString(query) || !query.trim() || query.trim().length > 100)) {
+  if ((operation === "search" || operation === "suggest") && (!isString(query) || !query.trim() || query.trim().length > 100)) {
     return { status: 400, body: { error: "A company name, ticker, or Base contract address is required (maximum 100 characters)." } };
   }
 
@@ -245,7 +256,7 @@ export async function proxyStockShieldRequest({ operation, address, query, body,
 
   let upstreamUrl;
   try {
-    upstreamUrl = new URL(pathForOperation(operation === "search" ? query.trim() : address), backend);
+    upstreamUrl = new URL(pathForOperation(operation === "search" || operation === "suggest" ? query.trim() : address), backend);
     if (upstreamUrl.protocol !== "https:" && upstreamUrl.hostname !== "localhost" && upstreamUrl.hostname !== "127.0.0.1") {
       return { status: 503, body: { error: "StockShield service configuration is invalid." } };
     }
@@ -303,6 +314,7 @@ export async function proxyStockShieldRequest({ operation, address, query, body,
     }
     const valid =
       operation === "search" ? validStockSearchResponse(parsed) :
+      operation === "suggest" ? validStockSuggestResponse(parsed) :
       operation === "discovery" ? (isObject(parsed) && (["AVAILABLE", "REFERENCE_DATA_AVAILABLE", "PARTIAL", "UNVERIFIED"].includes(parsed.status)) && parsed.chain_id === 8453 && Array.isArray(parsed.stocks) && parsed.stocks.length <= 50 && parsed.stocks.every(stock => isObject(stock) && isString(stock.symbol) && isString(stock.name) && isString(stock.contract_address) && ADDRESS_RE.test(stock.contract_address) && isObject(stock.market))) :
         operation === "market" ? (isObject(parsed) && isString(parsed.token_address) && parsed.token_address.toLowerCase() === address.toLowerCase() && parsed.chain_id === 8453 && isString(parsed.status) && isStringArray(parsed.evidence)) :
         ["liquidity", "liquidityProbe", "oracle", "marketManipulation", "authenticity", "top10", "afterbookTape", "afterbookBasisStats"].includes(operation) ? isObject(parsed) :
