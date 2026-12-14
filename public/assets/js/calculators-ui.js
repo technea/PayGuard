@@ -206,30 +206,40 @@ function tradeMetrics(result) {
 function renderPayoffChart(container, result) {
   if (!container) return;
   container.replaceChildren();
+
   const curve = result?.valid ? result.outputs?.payoffCurve : null;
-  if (!curve?.points?.length || curve.points.length < 2) {
-    const empty = document.createElement("p");
-    empty.className = "result-placeholder";
-    empty.textContent = "Enter a valid position to see the fee-adjusted payoff curve.";
+  const points = Array.isArray(curve?.points)
+    ? curve.points.filter((point) => Number.isFinite(point?.price) && Number.isFinite(point?.pnl))
+    : [];
+  if (points.length < 2) {
+    const empty = document.createElement("div");
+    empty.className = "payoff-empty-state";
+    const title = document.createElement("strong");
+    title.textContent = "Your payoff chart will appear here";
+    const detail = document.createElement("p");
+    detail.textContent = "Add at least one valid entry lot and a current / exit price. The curve will use your position size, fees and slippage.";
+    empty.append(title, detail);
     container.appendChild(empty);
     return;
   }
 
   const svgNS = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(svgNS, "svg");
-  const width = 760, height = 310;
-  const left = 82, right = 18, top = 22, bottom = 58;
+  const width = 760, height = 330;
+  const left = 86, right = 22, top = 32, bottom = 62;
   const plotWidth = width - left - right;
   const plotHeight = height - top - bottom;
-  const minPrice = curve.points[0].price;
-  const maxPrice = curve.points[curve.points.length - 1].price;
-  const minPnl = Math.min(0, ...curve.points.map((point) => point.pnl));
-  const maxPnl = Math.max(0, ...curve.points.map((point) => point.pnl));
-  const yPadding = Math.max((maxPnl - minPnl) * 0.12, 1);
-  const lowPnl = minPnl - yPadding;
-  const highPnl = maxPnl + yPadding;
-  const x = (price) => left + ((price - minPrice) / (maxPrice - minPrice)) * plotWidth;
-  const y = (pnl) => top + ((highPnl - pnl) / (highPnl - lowPnl)) * plotHeight;
+  const minPrice = points[0].price;
+  const maxPrice = points[points.length - 1].price;
+  const priceSpan = maxPrice - minPrice;
+  const rawMinPnl = Math.min(0, ...points.map((point) => point.pnl));
+  const rawMaxPnl = Math.max(0, ...points.map((point) => point.pnl));
+  const pnlSpan = rawMaxPnl - rawMinPnl;
+  const yPadding = Math.max(pnlSpan * 0.12, Math.abs(rawMaxPnl) * 0.04, 0.01);
+  const lowPnl = rawMinPnl - yPadding;
+  const highPnl = rawMaxPnl + yPadding;
+  const x = (price) => left + ((price - minPrice) / (priceSpan || 1)) * plotWidth;
+  const y = (pnl) => top + ((highPnl - pnl) / (highPnl - lowPnl || 1)) * plotHeight;
+  const svg = document.createElementNS(svgNS, "svg");
   const make = (name, attributes = {}, text = null) => {
     const node = document.createElementNS(svgNS, name);
     Object.entries(attributes).forEach(([key, value]) => node.setAttribute(key, String(value)));
@@ -237,9 +247,12 @@ function renderPayoffChart(container, result) {
     svg.appendChild(node);
     return node;
   };
-  svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
   svg.setAttribute("role", "img");
-  svg.setAttribute("aria-label", "Estimated position profit or loss by hypothetical exit price, including entered sell fees and slippage.");
+  svg.setAttribute("aria-label", "Fee-adjusted estimated profit and loss across hypothetical exit prices. Move the scenario slider below the chart to inspect an exit price.");
+  svg.setAttribute("focusable", "false");
 
   for (let index = 0; index <= 4; index += 1) {
     const value = lowPnl + ((highPnl - lowPnl) * index / 4);
@@ -252,18 +265,20 @@ function renderPayoffChart(container, result) {
   make("line", { x1: left, y1: zeroY, x2: width - right, y2: zeroY, stroke: "var(--muted)", "stroke-width": 1.5, "stroke-dasharray": "5 4" });
 
   for (let index = 0; index <= 4; index += 1) {
-    const price = minPrice + ((maxPrice - minPrice) * index / 4);
+    const price = minPrice + (priceSpan * index / 4);
     const px = x(price);
     make("line", { x1: px, y1: height - bottom, x2: px, y2: height - bottom + 5, stroke: "var(--line-strong)" });
-    make("text", { x: px, y: height - bottom + 21, "text-anchor": "middle", class: "payoff-axis-label" }, formatMoney(price));
+    make("text", { x: px, y: height - bottom + 22, "text-anchor": "middle", class: "payoff-axis-label" }, formatMoney(price));
   }
 
-  const linePoints = curve.points.map((point) => x(point.price) + "," + y(point.pnl)).join(" ");
-  const firstPoint = curve.points[0];
-  const lastPoint = curve.points[curve.points.length - 1];
-  const areaPoints = x(firstPoint.price) + "," + zeroY + " " + linePoints + " " + x(lastPoint.price) + "," + zeroY;
-  make("polygon", { points: areaPoints, fill: "var(--accent)", opacity: "0.09" });
-  make("polyline", { points: linePoints, fill: "none", stroke: "var(--accent)", "stroke-width": 3, "stroke-linecap": "round", "stroke-linejoin": "round" });
+  make("text", { x: (left + width - right) / 2, y: height - 8, "text-anchor": "middle", class: "payoff-axis-title" }, "Hypothetical exit price (USD)");
+  make("text", { x: 15, y: height / 2, transform: `rotate(-90 15 ${height / 2})`, "text-anchor": "middle", class: "payoff-axis-title" }, "Estimated net P&L (USD)");
+
+  const linePoints = points.map((point) => `${x(point.price)},${y(point.pnl)}`).join(" ");
+  const firstPoint = points[0], lastPoint = points[points.length - 1];
+  const areaPoints = `${x(firstPoint.price)},${zeroY} ${linePoints} ${x(lastPoint.price)},${zeroY}`;
+  make("polygon", { points: areaPoints, fill: "var(--accent)", opacity: "0.10" });
+  make("polyline", { points: linePoints, fill: "none", stroke: "var(--accent)", "stroke-width": 3.5, "stroke-linecap": "round", "stroke-linejoin": "round" });
 
   const markerColours = {
     "Stop-loss": "var(--danger)",
@@ -272,25 +287,26 @@ function renderPayoffChart(container, result) {
     "Current": "var(--accent)",
     "Average entry": "var(--body)"
   };
-  curve.markers.forEach((marker, index) => {
-    const px = x(marker.price);
-    const py = y(marker.pnl);
+  const markers = Array.isArray(curve.markers) ? curve.markers : [];
+  markers.forEach((marker, index) => {
+    if (!Number.isFinite(marker?.price) || !Number.isFinite(marker?.pnl)) return;
+    const px = x(marker.price), py = y(marker.pnl);
     const colour = markerColours[marker.label] || "var(--muted)";
-    make("line", { x1: px, y1: top, x2: px, y2: height - bottom, stroke: colour, "stroke-width": 1.2, "stroke-dasharray": "4 4", opacity: "0.8" });
-    make("circle", { cx: px, cy: py, r: 4.5, fill: colour, stroke: "var(--surface)", "stroke-width": 1.5 });
-    const labelY = index % 2 === 0 ? top + 12 : top + 27;
+    make("line", { x1: px, y1: top, x2: px, y2: height - bottom, stroke: colour, "stroke-width": 1.2, "stroke-dasharray": "4 4", opacity: "0.85" });
+    make("circle", { cx: px, cy: py, r: 5, fill: colour, stroke: "var(--surface)", "stroke-width": 1.5 });
+    const labelY = index % 2 === 0 ? top + 12 : top + 26;
     make("text", { x: Math.min(width - right - 4, Math.max(left + 4, px)), y: labelY, "text-anchor": "middle", class: "payoff-marker-label", fill: colour }, marker.label);
   });
 
   container.appendChild(svg);
-  const points = curve.points;
+
   const estimateAt = (price) => {
     if (price <= points[0].price) return points[0].pnl;
     if (price >= points[points.length - 1].price) return points[points.length - 1].pnl;
     let rightIndex = points.findIndex((point) => point.price >= price);
     if (rightIndex <= 0) rightIndex = 1;
     const a = points[rightIndex - 1], b = points[rightIndex];
-    const proportion = (price - a.price) / (b.price - a.price);
+    const proportion = (price - a.price) / (b.price - a.price || 1);
     return a.pnl + (b.pnl - a.pnl) * proportion;
   };
 
@@ -298,19 +314,20 @@ function renderPayoffChart(container, result) {
   const sliderLabel = document.createElement("label");
   sliderLabel.className = "payoff-scenario-control";
   const sliderCaption = document.createElement("span");
-  sliderCaption.textContent = "Test a hypothetical exit price";
+  sliderCaption.textContent = "Explore a hypothetical exit price";
   const slider = document.createElement("input");
   slider.type = "range";
   slider.min = String(minPrice);
   slider.max = String(maxPrice);
-  slider.step = String(Math.max((maxPrice - minPrice) / 500, 0.00000001));
+  slider.step = String(Math.max(priceSpan / 500, 0.00000001));
   slider.value = String(Math.min(maxPrice, Math.max(minPrice, currentPrice)));
+  slider.setAttribute("aria-label", "Hypothetical exit price");
   const readout = document.createElement("strong");
   readout.className = "payoff-scenario-readout";
   const updateReadout = () => {
     const price = Number(slider.value);
     const pnl = estimateAt(price);
-    readout.textContent = "Exit " + formatMoney(price) + "  ·  Estimated net P&L " + signedMoney(pnl);
+    readout.textContent = "Exit " + formatMoney(price) + " · Estimated net P&L " + signedMoney(pnl);
     readout.classList.toggle("positive", pnl > 0);
     readout.classList.toggle("negative", pnl < 0);
   };
@@ -321,7 +338,7 @@ function renderPayoffChart(container, result) {
   const legend = document.createElement("div");
   legend.className = "payoff-legend";
   [["Stop-loss", "danger"], ["Average entry", "neutral"], ["Break-even", "muted"], ["Current", "accent"], ["Target", "positive"]]
-    .filter(([label]) => curve.markers.some((item) => item.label === label))
+    .filter(([label]) => markers.some((item) => item.label === label))
     .forEach(([label, tone]) => {
       const item = document.createElement("span");
       item.dataset.tone = tone;
@@ -330,6 +347,73 @@ function renderPayoffChart(container, result) {
     });
   container.appendChild(legend);
   updateReadout();
+}
+
+let stockMarketChartMetric = "liquidity";
+function marketChartValue(stock, metric) {
+  if (metric === "change") return marketNumber(stock?.market?.price_change_24h_pct);
+  if (metric === "volume") return marketNumber(stock?.market?.volume_24h_usd);
+  return stockLiquidity(stock);
+}
+function renderStockMarketComparison() {
+  const container = $("stockshield-market-comparison"), tabs = $("stockshield-market-chart-tabs");
+  if (!container || !tabs) return;
+  tabs.querySelectorAll("[data-market-metric]").forEach((button) => {
+    const active = button.dataset.marketMetric === stockMarketChartMetric;
+    button.classList.toggle("active", active); button.setAttribute("aria-pressed", String(active));
+  });
+  const metric = stockMarketChartMetric;
+  const entries = stockDirectory.map((stock) => ({ stock, value: marketChartValue(stock, metric) }))
+    .filter((item) => item.value !== null && Number.isFinite(item.value))
+    .sort((a, b) => metric === "change" ? Math.abs(b.value) - Math.abs(a.value) : b.value - a.value).slice(0, 8);
+  container.replaceChildren();
+  if (!entries.length) {
+    const empty = document.createElement("p"); empty.className = "chart-empty-state";
+    empty.textContent = metric === "volume" ? "24-hour volume is not available in the returned StockShield observations." : metric === "change" ? "24-hour price change is not available in the returned StockShield observations." : "Reported liquidity is not available for the current StockShield directory.";
+    container.appendChild(empty); return;
+  }
+  const max = Math.max(...entries.map((item) => Math.abs(item.value)), 1e-12);
+  entries.forEach(({ stock, value }) => {
+    const row = document.createElement("div"); row.className = "market-chart-row";
+    const name = document.createElement("span"); name.className = "market-chart-symbol"; name.textContent = stock.symbol;
+    const track = document.createElement("span"); track.className = "market-chart-track";
+    const bar = document.createElement("span"); bar.className = "market-chart-bar";
+    if (metric === "change") bar.classList.add(value < 0 ? "negative" : "positive");
+    bar.style.width = Math.max(1, Math.abs(value) / max * 100) + "%"; track.appendChild(bar);
+    const label = document.createElement("strong"); label.className = "market-chart-value";
+    label.textContent = metric === "change" ? (value > 0 ? "+" : "") + formatNumber(value, 2) + "%" : formatMoney(value);
+    row.append(name, track, label); container.appendChild(row);
+  });
+  const note = document.createElement("p"); note.className = "chart-footnote";
+  note.textContent = metric === "liquidity" ? "Top reported liquidity observations; not guaranteed executable depth." : metric === "volume" ? "Top reported 24-hour volume observations; values may be unavailable or delayed." : "Largest absolute 24-hour moves from available StockShield observations.";
+  container.appendChild(note);
+}
+function renderOrderImpactChart(result = null) {
+  const container = $("stockshield-order-impact-chart"); if (!container) return; container.replaceChildren();
+  const stock = selectedStock, liquidity = stock ? stockLiquidity(stock) : null;
+  const positionValue = result?.valid ? result.outputs?.positionValue : null;
+  if (!stock || liquidity === null || liquidity <= 0) {
+    const empty = document.createElement("p"); empty.className = "chart-empty-state";
+    empty.textContent = !stock ? "Select a StockShield asset to view order size against reported liquidity." : "No positive reported liquidity is available for this asset. Price impact cannot be estimated from current data.";
+    container.appendChild(empty); return;
+  }
+  const title = document.createElement("p"); title.className = "chart-summary";
+  title.textContent = stock.symbol + " · reported liquidity " + formatMoney(liquidity); container.appendChild(title);
+  [0.25, 0.5, 1].forEach((fraction) => {
+    const row = document.createElement("div"); row.className = "market-chart-row impact-row";
+    const name = document.createElement("span"); name.className = "market-chart-symbol"; name.textContent = Math.round(fraction * 100) + "% order";
+    const track = document.createElement("span"); track.className = "market-chart-track";
+    const bar = document.createElement("span"); bar.className = "market-chart-bar";
+    const order = positionValue !== null && Number.isFinite(positionValue) ? positionValue * fraction : null;
+    const share = order === null ? fraction * 100 : order / liquidity * 100;
+    bar.style.width = Math.min(100, Math.max(1, share)) + "%"; track.appendChild(bar);
+    const value = document.createElement("strong"); value.className = "market-chart-value";
+    value.textContent = order === null ? "Enter valid position" : formatMoney(order) + " · " + formatNumber(share, 3) + "%";
+    row.append(name, track, value); container.appendChild(row);
+  });
+  const note = document.createElement("p"); note.className = "chart-footnote";
+  note.textContent = "Liquidity-utilization illustration only. No order-book depth curve or executable quote is supplied, so this does not predict price impact.";
+  container.appendChild(note);
 }
 
 function updateTrade() {
@@ -345,6 +429,7 @@ function updateTrade() {
   renderRiskSummary("trade", result, warnings.filter((item) => item.code === "stale-prefill"));
   renderSensitivity($("trade-sensitivity"), result.valid ? result.outputs.sensitivities : []);
   renderPayoffChart($("trade-payoff-chart"), result);
+  renderOrderImpactChart(result);
   renderRows($("trade-partials"), result.valid ? result.outputs.partialExits.map((item) => [
     `${item.soldPct}%`, formatMoney(item.remainderExitPrice), { value: signedMoney(item.estimatedPnl), tone: toneFor(item.estimatedPnl) }
   ]) : [], 3);
@@ -773,6 +858,8 @@ async function loadStockShieldDirectory() {
     );
     stockDirectoryPage = 0;
     renderStockDirectory();
+    renderStockMarketComparison();
+    renderOrderImpactChart();
     const datalist = $("stockshield-asset-options");
     datalist.replaceChildren();
     stockDirectory.forEach((stock) => {
@@ -922,6 +1009,12 @@ function init() {
   $("stockshield-asset-search").addEventListener("input", () => {
     stockDirectoryPage = 0;
     renderStockDirectory();
+  });
+  $("stockshield-market-chart-tabs").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-market-metric]");
+    if (!button) return;
+    stockMarketChartMetric = button.dataset.marketMetric;
+    renderStockMarketComparison();
   });
   $("stockshield-directory-sort").addEventListener("change", () => {
     stockDirectoryPage = 0;

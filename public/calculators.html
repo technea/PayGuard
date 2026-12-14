@@ -119,6 +119,19 @@
               <div class="card-heading"><h3 id="trade-payoff-title">Position payoff curve</h3><span>Fee-adjusted exit P&amp;L</span></div>
               <div id="trade-payoff-chart" class="trade-payoff-chart" aria-live="polite"><p class="result-placeholder">Enter a valid position to see the payoff curve.</p></div>
             </section>
+            <section class="output-card market-visuals-card" aria-label="Stock market charts">
+              <div class="card-heading"><h3>Market comparison</h3><span>StockShield directory observations</span></div>
+              <div class="market-chart-tabs" id="stockshield-market-chart-tabs" role="group" aria-label="Market comparison metric">
+                <button type="button" class="market-chart-tab active" data-market-metric="liquidity" aria-pressed="true">Liquidity</button>
+                <button type="button" class="market-chart-tab" data-market-metric="volume" aria-pressed="false">24h volume</button>
+                <button type="button" class="market-chart-tab" data-market-metric="change" aria-pressed="false">24h change</button>
+              </div>
+              <div id="stockshield-market-comparison" class="stockshield-chart" aria-live="polite"><p class="result-placeholder">Loading StockShield market observations…</p></div>
+            </section>
+            <section class="output-card impact-chart-card" aria-labelledby="stockshield-impact-title">
+              <div class="card-heading"><h3 id="stockshield-impact-title">Price impact by order size</h3><span>Liquidity context</span></div>
+              <div id="stockshield-order-impact-chart" class="stockshield-chart" aria-live="polite"><p class="result-placeholder">Select a stock to view its liquidity context.</p></div>
+            </section>
             <section class="output-card sensitivity-card"><div class="card-heading"><h3>Exit-price sensitivity</h3><span>Relative to current price</span></div><div class="sensitivity-bars" id="trade-sensitivity"></div></section>
             <details class="formula-card"><summary>Assumptions and formulas</summary><div class="formula-copy"><p>Weighted average entry equals total entry notional divided by total quantity. Invested capital includes buy fees and buy slippage. Unrealized P&amp;L marks the position at the entered current price; estimated realized P&amp;L deducts sell fees and sell slippage from a full-position exit at that price.</p><p>Break-even price is invested capital divided by quantity after exit costs. Stop risk is entry capital less net stop proceeds. Risk sizing divides the selected risk budget by estimated loss per unit at the stop.</p><p>Long-only model. Taxes, funding, market impact beyond entered slippage, and venue-specific rules are not included.</p></div></details>
           </div>
