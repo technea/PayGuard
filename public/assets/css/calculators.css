@@ -1,26 +1,26 @@
 * { box-sizing: border-box; }
 :root {
   color-scheme: light;
-  --canvas: #f5f7fb;
+  --canvas: #edf0f7;
   --surface: #ffffff;
-  --surface-soft: #f8fafc;
-  --ink: #101828;
-  --body: #344054;
-  --muted: #667085;
+  --surface-soft: #f7f9fd;
+  --ink: #101a36;
+  --body: #293552;
+  --muted: #535e7c;
   --subtle: #98a2b3;
-  --line: #e3e8ef;
-  --line-strong: #cbd5e1;
-  --accent: #2563eb;
-  --accent-soft: #eff6ff;
-  --positive: #067647;
-  --positive-bg: #ecfdf3;
-  --warning: #b54708;
+  --line: #cdd4e6;
+  --line-strong: #b8c2d9;
+  --accent: #0a4be0;
+  --accent-soft: #e7edff;
+  --positive: #087a54;
+  --positive-bg: #e8f6ee;
+  --warning: #a15c0a;
   --warning-bg: #fffaeb;
-  --danger: #b42318;
+  --danger: #b52f45;
   --danger-bg: #fef3f2;
   --shadow: 0 8px 28px rgba(16, 24, 40, .045);
-  --display: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --display: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-family: var(--display);
   background: var(--canvas);
   color: var(--ink);
@@ -28,22 +28,22 @@
 .hidden { display: none !important; }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --canvas: #090d14;
-  --surface: #101722;
-  --surface-soft: #0c131d;
-  --ink: #edf2f8;
-  --body: #c6d0df;
-  --muted: #9aa8bc;
+  --canvas: #0b1122;
+  --surface: #141d36;
+  --surface-soft: #111a30;
+  --ink: #e9edf9;
+  --body: #c4cce0;
+  --muted: #a2adcb;
   --subtle: #6f7e93;
-  --line: #202c3b;
-  --line-strong: #344357;
-  --accent: #77a8ff;
-  --accent-soft: #14233d;
-  --positive: #62d6a2;
+  --line: #2e3a5e;
+  --line-strong: #3d4c76;
+  --accent: #7ea2ff;
+  --accent-soft: #1a2a50;
+  --positive: #48c89c;
   --positive-bg: #0f2b22;
   --warning: #f5c16c;
   --warning-bg: #302414;
-  --danger: #ff8e8e;
+  --danger: #f47c8e;
   --danger-bg: #321c20;
   --shadow: 0 10px 32px rgba(0, 0, 0, .2);
 }
@@ -523,4 +523,242 @@ html.calculator-embedded .calculator-layout { grid-template-columns: minmax(300p
 @media (max-width: 560px) {
   html.calculator-embedded .calc-main { padding: 10px; }
   html.calculator-embedded .calculator-layout { grid-template-columns: minmax(0,1fr); }
+}
+
+
+/* Single-dashboard calculator layout: the host dashboard owns navigation and shell chrome. */
+.calc-app {
+  display: block !important;
+  width: min(1440px, 100%);
+  max-width: 100%;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 0 clamp(12px, 2vw, 26px) 24px;
+}
+.calc-app .calc-main {
+  display: block !important;
+  grid-column: 1 !important;
+  grid-row: auto !important;
+  width: 100%;
+  min-width: 0;
+  margin: 0 auto;
+}
+.calc-app .calc-main > .topbar,
+.calc-app .calc-main > .page-intro,
+.calc-app .calc-main > .data-notice,
+.calc-app .calc-main > .calculator-tabs,
+.calc-app .calc-main > .calculator-panel,
+.calc-app .calc-main > .page-footer {
+  grid-column: auto !important;
+  grid-row: auto !important;
+}
+html.calculator-embedded,
+html.calculator-embedded body {
+  min-height: 100%;
+  overflow-x: hidden;
+}
+html.calculator-embedded .calc-app {
+  width: 100%;
+  min-height: 100%;
+  margin: 0;
+  padding: 0;
+}
+html.calculator-embedded .calc-sidebar,
+html.calculator-embedded .calc-main > .topbar,
+html.calculator-embedded .calc-main > .page-intro,
+html.calculator-embedded .calc-main > .page-footer,
+html.calculator-embedded .skip-link {
+  display: none !important;
+}
+html.calculator-embedded .calc-main {
+  display: block !important;
+  width: 100%;
+  padding: 12px;
+}
+html.calculator-embedded .calculator-layout {
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+}
+.stockshield-directory-browser {
+  margin-top: 9px;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.stockshield-directory-toolbar,
+.stockshield-directory-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  min-height: 36px;
+  padding: 6px 9px;
+  color: var(--muted);
+  background: var(--surface-soft);
+  font-size: 10px;
+}
+.stockshield-sort-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.stockshield-sort-label select {
+  max-width: 150px;
+  min-height: 28px;
+  padding: 3px 6px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  font: 10px var(--display);
+}
+.stockshield-directory-scroll {
+  max-height: 252px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.stockshield-directory-table {
+  width: 100%;
+  min-width: 470px;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 10px;
+}
+.stockshield-directory-table th,
+.stockshield-directory-table td {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.stockshield-directory-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  color: var(--muted);
+  background: var(--surface);
+  font: 600 9px var(--mono);
+}
+.stockshield-directory-table td {
+  color: var(--body);
+  font-variant-numeric: tabular-nums;
+}
+.stockshield-directory-table td:first-child {
+  min-width: 135px;
+  white-space: normal;
+}
+.stockshield-directory-table td:first-child strong,
+.stockshield-directory-table td:first-child small {
+  display: block;
+}
+.stockshield-directory-table td:first-child strong {
+  color: var(--ink);
+  font: 600 10px var(--mono);
+}
+.stockshield-directory-table td:first-child small {
+  margin-top: 2px;
+  color: var(--muted);
+  font: 10px var(--display);
+}
+.stockshield-directory-table tr.selected {
+  background: var(--accent-soft);
+}
+.stockshield-directory-table .market-missing { color: var(--muted); }
+.stockshield-select-stock {
+  min-height: 27px;
+  padding: 4px 8px;
+  color: var(--accent);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  font: 600 9px var(--display);
+  cursor: pointer;
+}
+.stockshield-select-stock[aria-pressed="true"] {
+  color: var(--positive);
+  background: var(--positive-bg);
+  border-color: color-mix(in srgb, var(--positive) 35%, var(--line));
+}
+.stockshield-directory-pager .text-button {
+  margin: 0;
+  padding: 4px 2px;
+  font-size: 10px;
+}
+.stockshield-directory-pager .text-button:disabled {
+  color: var(--subtle);
+  cursor: not-allowed;
+}
+.stockshield-directory-empty {
+  margin: 0;
+  padding: 12px;
+  color: var(--muted);
+  font-size: 10px;
+}
+.trade-payoff-chart { min-width: 0; }
+.trade-payoff-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.trade-payoff-chart .payoff-axis-label {
+  fill: var(--muted);
+  font-family: var(--mono);
+  font-size: 10px;
+}
+.trade-payoff-chart .payoff-marker-label {
+  font-family: var(--display);
+  font-size: 10px;
+  font-weight: 600;
+}
+.payoff-scenario-control {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 10px 11px;
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 10px;
+}
+.payoff-scenario-control input { width: 100%; accent-color: var(--accent); }
+.payoff-scenario-readout {
+  color: var(--ink);
+  font: 600 11px var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.payoff-scenario-readout.positive { color: var(--positive); }
+.payoff-scenario-readout.negative { color: var(--danger); }
+.payoff-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 12px;
+  margin-top: 9px;
+}
+.payoff-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 9px;
+}
+.payoff-legend span::before {
+  width: 7px;
+  height: 7px;
+  content: "";
+  border-radius: 50%;
+  background: var(--muted);
+}
+.payoff-legend [data-tone="danger"]::before { background: var(--danger); }
+.payoff-legend [data-tone="positive"]::before { background: var(--positive); }
+.payoff-legend [data-tone="accent"]::before { background: var(--accent); }
+.payoff-legend [data-tone="neutral"]::before { background: var(--body); }
+
+@media (max-width: 900px) {
+  html.calculator-embedded .calculator-layout { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 560px) {
+  .calc-app { padding-inline: 10px; }
+  .calc-app .topbar { flex-wrap: wrap; }
+  .calc-app .topbar-actions { width: 100%; justify-content: flex-start; }
+  .calculator-tabs { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .calculator-tab { min-width: 0; padding-inline: 4px; font-size: 10px; }
+  .stockshield-directory-table { min-width: 460px; }
+  html.calculator-embedded .calc-main { padding: 9px; }
 }
