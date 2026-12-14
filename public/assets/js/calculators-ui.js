@@ -203,6 +203,135 @@ function tradeMetrics(result) {
   ];
 }
 
+function renderPayoffChart(container, result) {
+  if (!container) return;
+  container.replaceChildren();
+  const curve = result?.valid ? result.outputs?.payoffCurve : null;
+  if (!curve?.points?.length || curve.points.length < 2) {
+    const empty = document.createElement("p");
+    empty.className = "result-placeholder";
+    empty.textContent = "Enter a valid position to see the fee-adjusted payoff curve.";
+    container.appendChild(empty);
+    return;
+  }
+
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  const width = 760, height = 310;
+  const left = 82, right = 18, top = 22, bottom = 58;
+  const plotWidth = width - left - right;
+  const plotHeight = height - top - bottom;
+  const minPrice = curve.points[0].price;
+  const maxPrice = curve.points[curve.points.length - 1].price;
+  const minPnl = Math.min(0, ...curve.points.map((point) => point.pnl));
+  const maxPnl = Math.max(0, ...curve.points.map((point) => point.pnl));
+  const yPadding = Math.max((maxPnl - minPnl) * 0.12, 1);
+  const lowPnl = minPnl - yPadding;
+  const highPnl = maxPnl + yPadding;
+  const x = (price) => left + ((price - minPrice) / (maxPrice - minPrice)) * plotWidth;
+  const y = (pnl) => top + ((highPnl - pnl) / (highPnl - lowPnl)) * plotHeight;
+  const make = (name, attributes = {}, text = null) => {
+    const node = document.createElementNS(svgNS, name);
+    Object.entries(attributes).forEach(([key, value]) => node.setAttribute(key, String(value)));
+    if (text !== null) node.textContent = text;
+    svg.appendChild(node);
+    return node;
+  };
+  svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Estimated position profit or loss by hypothetical exit price, including entered sell fees and slippage.");
+
+  for (let index = 0; index <= 4; index += 1) {
+    const value = lowPnl + ((highPnl - lowPnl) * index / 4);
+    const py = y(value);
+    make("line", { x1: left, y1: py, x2: width - right, y2: py, stroke: "var(--line)", "stroke-width": 1 });
+    make("text", { x: left - 10, y: py + 4, "text-anchor": "end", class: "payoff-axis-label" }, formatMoney(value));
+  }
+
+  const zeroY = y(0);
+  make("line", { x1: left, y1: zeroY, x2: width - right, y2: zeroY, stroke: "var(--muted)", "stroke-width": 1.5, "stroke-dasharray": "5 4" });
+
+  for (let index = 0; index <= 4; index += 1) {
+    const price = minPrice + ((maxPrice - minPrice) * index / 4);
+    const px = x(price);
+    make("line", { x1: px, y1: height - bottom, x2: px, y2: height - bottom + 5, stroke: "var(--line-strong)" });
+    make("text", { x: px, y: height - bottom + 21, "text-anchor": "middle", class: "payoff-axis-label" }, formatMoney(price));
+  }
+
+  const linePoints = curve.points.map((point) => x(point.price) + "," + y(point.pnl)).join(" ");
+  const firstPoint = curve.points[0];
+  const lastPoint = curve.points[curve.points.length - 1];
+  const areaPoints = x(firstPoint.price) + "," + zeroY + " " + linePoints + " " + x(lastPoint.price) + "," + zeroY;
+  make("polygon", { points: areaPoints, fill: "var(--accent)", opacity: "0.09" });
+  make("polyline", { points: linePoints, fill: "none", stroke: "var(--accent)", "stroke-width": 3, "stroke-linecap": "round", "stroke-linejoin": "round" });
+
+  const markerColours = {
+    "Stop-loss": "var(--danger)",
+    "Target": "var(--positive)",
+    "Break-even": "var(--muted)",
+    "Current": "var(--accent)",
+    "Average entry": "var(--body)"
+  };
+  curve.markers.forEach((marker, index) => {
+    const px = x(marker.price);
+    const py = y(marker.pnl);
+    const colour = markerColours[marker.label] || "var(--muted)";
+    make("line", { x1: px, y1: top, x2: px, y2: height - bottom, stroke: colour, "stroke-width": 1.2, "stroke-dasharray": "4 4", opacity: "0.8" });
+    make("circle", { cx: px, cy: py, r: 4.5, fill: colour, stroke: "var(--surface)", "stroke-width": 1.5 });
+    const labelY = index % 2 === 0 ? top + 12 : top + 27;
+    make("text", { x: Math.min(width - right - 4, Math.max(left + 4, px)), y: labelY, "text-anchor": "middle", class: "payoff-marker-label", fill: colour }, marker.label);
+  });
+
+  container.appendChild(svg);
+  const points = curve.points;
+  const estimateAt = (price) => {
+    if (price <= points[0].price) return points[0].pnl;
+    if (price >= points[points.length - 1].price) return points[points.length - 1].pnl;
+    let rightIndex = points.findIndex((point) => point.price >= price);
+    if (rightIndex <= 0) rightIndex = 1;
+    const a = points[rightIndex - 1], b = points[rightIndex];
+    const proportion = (price - a.price) / (b.price - a.price);
+    return a.pnl + (b.pnl - a.pnl) * proportion;
+  };
+
+  const currentPrice = positivePrice(numberValue("trade-current-price")) ?? points[Math.floor(points.length / 2)].price;
+  const sliderLabel = document.createElement("label");
+  sliderLabel.className = "payoff-scenario-control";
+  const sliderCaption = document.createElement("span");
+  sliderCaption.textContent = "Test a hypothetical exit price";
+  const slider = document.createElement("input");
+  slider.type = "range";
+  slider.min = String(minPrice);
+  slider.max = String(maxPrice);
+  slider.step = String(Math.max((maxPrice - minPrice) / 500, 0.00000001));
+  slider.value = String(Math.min(maxPrice, Math.max(minPrice, currentPrice)));
+  const readout = document.createElement("strong");
+  readout.className = "payoff-scenario-readout";
+  const updateReadout = () => {
+    const price = Number(slider.value);
+    const pnl = estimateAt(price);
+    readout.textContent = "Exit " + formatMoney(price) + "  ·  Estimated net P&L " + signedMoney(pnl);
+    readout.classList.toggle("positive", pnl > 0);
+    readout.classList.toggle("negative", pnl < 0);
+  };
+  slider.addEventListener("input", updateReadout);
+  sliderLabel.append(sliderCaption, slider, readout);
+  container.appendChild(sliderLabel);
+
+  const legend = document.createElement("div");
+  legend.className = "payoff-legend";
+  [["Stop-loss", "danger"], ["Average entry", "neutral"], ["Break-even", "muted"], ["Current", "accent"], ["Target", "positive"]]
+    .filter(([label]) => curve.markers.some((item) => item.label === label))
+    .forEach(([label, tone]) => {
+      const item = document.createElement("span");
+      item.dataset.tone = tone;
+      item.textContent = label;
+      legend.appendChild(item);
+    });
+  container.appendChild(legend);
+  updateReadout();
+}
+
 function updateTrade() {
   const result = calculateTrade(getTradeInput());
   const status = $("trade-result-status");
@@ -215,6 +344,7 @@ function updateTrade() {
   if (prefillInfo.stale) warnings.push({ code: "stale-prefill", severity: "warning", message: "The market observation is stale or its timestamp is unavailable; verify the price before relying on this scenario." });
   renderRiskSummary("trade", result, warnings.filter((item) => item.code === "stale-prefill"));
   renderSensitivity($("trade-sensitivity"), result.valid ? result.outputs.sensitivities : []);
+  renderPayoffChart($("trade-payoff-chart"), result);
   renderRows($("trade-partials"), result.valid ? result.outputs.partialExits.map((item) => [
     `${item.soldPct}%`, formatMoney(item.remainderExitPrice), { value: signedMoney(item.estimatedPnl), tone: toneFor(item.estimatedPnl) }
   ]) : [], 3);
