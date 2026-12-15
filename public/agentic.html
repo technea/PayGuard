@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Connect PayGuard's Base security intelligence to Claude and other MCP-compatible AI clients.">
+  <title>PayGuard Agentic — Connect your AI agent</title>
+  <style>
+    :root{color-scheme:dark;--bg:#080d12;--panel:#101923;--line:#263746;--text:#edf4f7;--muted:#a6b7c2;--cyan:#52e6d1;--blue:#6cb8ff;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% 0%,#12313a 0,transparent 38%),var(--bg);color:var(--text);font:16px/1.65 Inter,system-ui,sans-serif}
+    a{color:var(--cyan)}.wrap{width:min(1080px,calc(100% - 36px));margin:auto}.nav{display:flex;justify-content:space-between;align-items:center;padding:22px 0;border-bottom:1px solid var(--line)}.brand{font-weight:800;letter-spacing:.04em;color:white;text-decoration:none}.nav a:not(.brand){text-decoration:none;margin-left:20px;color:var(--muted);font-size:14px}
+    .hero{padding:76px 0 48px}.eyebrow{font:700 12px var(--mono);letter-spacing:.16em;color:var(--cyan)}h1{font-size:clamp(38px,6vw,64px);line-height:1.04;letter-spacing:-.045em;margin:16px 0}h2{font-size:25px;letter-spacing:-.025em;margin:0 0 12px}p{color:var(--muted);margin:10px 0 18px}.lead{font-size:19px;max-width:760px}.endpoint{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#071218;border:1px solid #28505a;border-radius:12px;padding:16px;margin:26px 0}.endpoint code,code{font-family:var(--mono);overflow-wrap:anywhere;color:#c7fff4}.copy{border:1px solid #3c6570;background:#16303a;color:white;border-radius:8px;padding:9px 13px;cursor:pointer}
+    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:28px 0 56px}.card{background:linear-gradient(145deg,#111d27,#0d151d);border:1px solid var(--line);border-radius:14px;padding:20px}.card strong{color:var(--cyan);display:block;margin-bottom:6px}.steps{counter-reset:step;display:grid;gap:14px;margin:20px 0 56px}.step{counter-increment:step;display:grid;grid-template-columns:44px 1fr;gap:16px;padding:20px;background:var(--panel);border:1px solid var(--line);border-radius:12px}.step:before{content:counter(step);width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:#173a40;color:var(--cyan);font-weight:800}.step h3{margin:0 0 6px;font-size:18px}.step p{margin:0}.code{display:block;background:#050a0e;border:1px solid var(--line);padding:14px;border-radius:9px;margin:12px 0;color:#c7fff4;font:13px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+    .notice{border-left:3px solid var(--blue);padding:12px 16px;background:#0d1b28;color:var(--muted);margin:18px 0 40px}.warn{border-left-color:#e8b65c}.footer{border-top:1px solid var(--line);padding:28px 0 46px;color:var(--muted);font-size:13px}
+    @media(max-width:720px){.grid{grid-template-columns:1fr}.hero{padding-top:52px}.nav a:not(.brand){margin-left:10px}.nav{align-items:flex-start;gap:12px}.step{grid-template-columns:34px 1fr;padding:15px}.step:before{width:30px;height:30px}}
+  </style>
+</head>
+<body>
+  <header class="wrap nav"><a class="brand" href="/">PAYGUARD</a><div><a href="/whitepaper">Whitepaper</a><a href="/docs">Docs</a><a href="/">Home</a></div></header>
+  <main class="wrap">
+    <section class="hero">
+      <div class="eyebrow">PAYGUARD AGENTIC · MCP CONNECTOR</div>
+      <h1>Bring Base security intelligence into your AI agent.</h1>
+      <p class="lead">Connect Claude and other MCP-compatible clients to PayGuard's remote Model Context Protocol server. Your agent can call existing URL, address, token, payment-policy and StockShield tools and inspect their structured evidence.</p>
+      <div class="endpoint"><div><small style="display:block;color:var(--muted)">REMOTE MCP SERVER · STREAMABLE HTTP</small><code id="mcp-url">https://pay-guard-orcin.vercel.app/mcp</code></div><button class="copy" id="copy-url" type="button">Copy endpoint</button></div>
+      <p><strong>26 tools when StockShield tools are enabled:</strong> 15 core PayGuard tools and 11 StockShield tools.</p>
+    </section>
+    <section class="grid" aria-label="Agent capabilities">
+      <article class="card"><strong>URL &amp; domain checks</strong>Analyze phishing, look-alike and impersonation signals without opening the submitted URL.</article>
+      <article class="card"><strong>Token &amp; contract checks</strong>Inspect Base token identity, provider security signals, issuer references and NAV observations.</article>
+      <article class="card"><strong>StockShield intelligence</strong>Search stocks, inspect market and liquidity observations, compare assets and calculate position/risk scenarios.</article>
+    </section>
+    <section>
+      <h2>Connect in Claude Desktop</h2>
+      <p>Use the remote connector option. Menu wording can vary slightly between Claude versions.</p>
+      <div class="steps">
+        <article class="step"><div><h3>Open connector settings</h3><p>In Claude Desktop, open <strong>Settings → Connectors</strong>, choose the option to add a custom connector, and select a remote MCP server.</p></div></article>
+        <article class="step"><div><h3>Enter the PayGuard endpoint</h3><p>Paste <code>https://pay-guard-orcin.vercel.app/mcp</code> as the server URL. Use the remote HTTP / Streamable HTTP transport option when the client asks.</p></div></article>
+        <article class="step"><div><h3>Set authentication</h3><p>Choose Bearer token authentication and enter the access token issued to you by the PayGuard operator. The request must send <code>Authorization: Bearer YOUR_TOKEN</code>.</p></div></article>
+        <article class="step"><div><h3>Save and discover tools</h3><p>Save the connector, reopen or refresh the chat, and confirm that PayGuard tools are listed as available to Claude.</p></div></article>
+        <article class="step"><div><h3>Ask the agent to inspect something</h3><p>Try: “Search the Base tokenized-stock directory for AAPLc, then inspect its issuer identity, price, liquidity and NAV. Keep every unavailable field explicit.”</p></div></article>
+      </div>
+    </section>
+    <section>
+      <h2>Connect from another MCP client</h2>
+      <p>In Cursor, Claude Code, Codex or another client, add a remote MCP server with the same endpoint and configure the same Bearer authorization header using the client's secure credential store or environment-variable support.</p>
+      <span class="code">Server URL: https://pay-guard-orcin.vercel.app/mcp
+Transport: Streamable HTTP
+Header: Authorization: Bearer &lt;access-token-issued-to-you&gt;</span>
+      <p>Do not commit credentials to source control, paste them into shared prompts, or expose them in browser-side code. If your client only supports local stdio MCP and not remote HTTP MCP, use a supported remote connector or run the open-source server locally following the repository's developer instructions.</p>
+    </section>
+    <div class="notice warn"><strong>Access is authenticated.</strong> PayGuard's production MCP endpoint requires a valid token. A missing token returns HTTP 401 by design. The server's <code>MCP_AUTH_TOKEN</code> is an operator secret; it is not published here. Request an individual access token from the PayGuard operator before connecting. Never share a server secret publicly.</div>
+    <section>
+      <h2>Example prompts</h2>
+      <span class="code">Search the Base stock directory for NVDAc and return the exact matched contract address.</span>
+      <span class="code">Verify this Base contract address. Separate issuer identity from contract-security findings and preserve UNVERIFIED or NOT_CHECKED statuses.</span>
+      <span class="code">Compare these Base stocks using available price, 24-hour change, volume and reported liquidity. Do not fill missing values.</span>
+      <span class="code">Analyze this URL for Base or Coinbase impersonation signals. Do not open or fetch the URL.</span>
+    </section>
+    <section style="margin:38px 0">
+      <h2>Security boundary</h2>
+      <p>PayGuard MCP is read-only and advisory. It does not connect to your wallet, request a signature, approve tokens, submit transactions, transfer assets, trade or settle payments. Calculator outputs are based on your supplied assumptions. Provider-reported price and liquidity are observations, not guaranteed executable depth. A successful tool call is not proof that an asset, domain or transaction is safe.</p>
+      <p>Always inspect the evidence source, timestamp, status and limitations. Treat <code>UNVERIFIED</code>, <code>NOT_CHECKED</code>, stale or missing data as unknown—not as a pass.</p>
+    </section>
+  </main>
+  <footer class="wrap footer">PayGuard · Verify Before You Trust · Base Mainnet (8453) · <a href="/whitepaper">Technical whitepaper</a></footer>
+  <script>
+    document.getElementById("copy-url").addEventListener("click", async () => {
+      const value = document.getElementById("mcp-url").textContent;
+      const button = document.getElementById("copy-url");
+      try { await navigator.clipboard.writeText(value); button.textContent = "Copied"; }
+      catch { button.textContent = "Select endpoint to copy"; }
+    });
+  </script>
+</body>
+</html>
