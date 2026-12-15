@@ -28,13 +28,13 @@ test("Stock Market renders a searchable tape and keeps missing observations visi
   assert.match(script, /reported_total_liquidity_usd/);
   assert.match(script, /DISCOVERY_PAGE_SIZE = 20/);
   assert.match(script, /MAX_DISCOVERY_STOCKS = 1000/);
-  assert.match(script, /data\\.stocks\\.length > MAX_DISCOVERY_STOCKS/);
+  assert.match(script, /data\.stocks\.length > MAX_DISCOVERY_STOCKS/);
   assert.match(html, /id="discovery-stock-grid"/);
   assert.match(html, /id="stock-history"[^>]*hidden/);
   assert.match(html, /data-history-period="24h"/);
   assert.match(html, /data-history-period="7d"/);
   assert.match(html, /data-history-period="1m"/);
-  assert.match(script, /loadStockHistory\\(button\\.dataset\\.stockSymbol\\)/);
+  assert.match(script, /loadStockHistory\(button\.dataset\.stockSymbol\)/);
   assert.match(script, /\\/api\\/stockshield\\/history\\?symbol=/);
   assert.match(script, /market-history-crosshair/);
   assert.match(script, /Data unavailable/);
