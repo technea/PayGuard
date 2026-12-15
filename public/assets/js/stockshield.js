@@ -134,7 +134,7 @@
     body.replaceChildren();
     poolRows.forEach((pool) => {
       const row = document.createElement("tr");
-      const values = [pool.dex_id || "Unidentified Base DEX", pool.pair_address || "Pool address not returned", money(pool.liquidity_usd) || "Pool liquidity not returned", pool.liquidity_status || pool.reason || "UNVERIFIED"];
+      const values = [pool.dex_id || "Base DEX not identified", pool.pair_address || "Pool address unavailable", money(pool.liquidity_usd) || "Liquidity unavailable", pool.liquidity_status || pool.reason || "UNVERIFIED"];
       values.forEach((value, index) => {
         const cell = document.createElement("td");
         cell.textContent = value;
