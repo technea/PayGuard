@@ -35,7 +35,7 @@ test("Stock Market renders a searchable tape and keeps missing observations visi
   assert.match(html, /data-history-period="7d"/);
   assert.match(html, /data-history-period="1m"/);
   assert.match(script, /loadStockHistory\(button\.dataset\.stockSymbol\)/);
-  assert.match(script, /\\/api\\/stockshield\\/history\\?symbol=/);
+  assert.match(script, /\/api\/stockshield\/history\?symbol=/);
   assert.match(script, /market-history-crosshair/);
   assert.match(script, /Data unavailable/);
   assert.match(script, /Not reported/);
