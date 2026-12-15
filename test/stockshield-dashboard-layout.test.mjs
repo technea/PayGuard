@@ -90,3 +90,15 @@ test("StockShield visible copy is specific to Base tokenized stocks and verifica
   assert.match(script, /No StockShield security findings were returned for this Base token/);
   assert.match(script, /Base token inspection completed/);
 });
+
+test("StockShield renders a logo or branded SVG fallback for every tokenized stock", () => {
+  const icons = readFileSync(new URL("../public/assets/js/stock-icons.js", import.meta.url), "utf8");
+  assert.match(html, /assets\/js\/stock-icons\.js/);
+  assert.match(icons, /fallbackSvg/);
+  assert.match(icons, /fallbackUrl/);
+  assert.match(icons, /AAPL: "apple"/);
+  assert.match(icons, /BAC: "bankofamerica"/);
+  assert.match(icons, /DIS: "disney"/);
+  assert.match(script, /resolved\.fallbackUrl/);
+  assert.match(script, /image\.addEventListener\("error", showFallback\)/);
+});
