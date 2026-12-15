@@ -601,7 +601,7 @@
         item.append(caption, strong);
         cardMetrics.appendChild(item);
       };
-      const legalIssuer = coinbaseIssuerByAddress.get(String(stock.contract_address || "").toLowerCase()) || "Coinbase issuer not identified";
+      const legalIssuer = stock.issuer_name || coinbaseIssuerByAddress.get(String(stock.contract_address || "").toLowerCase()) || "Issuer not returned by Coinbase";
       addCardMetric("Token name", stock.name || "Token name not returned by Coinbase");
       addCardMetric("Issuer", legalIssuer);
       addCardMetric("Gap", gapPct === null ? "—" : `${gapPct > 0 ? "+" : ""}${gapPct.toFixed(2)}%`);
@@ -881,7 +881,7 @@
       $("market-live-indicator").innerHTML = "<span></span> Updating Base stock prices";
     }
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15_000);
+    const timeout = setTimeout(() => controller.abort(), 30_000);
     try {
       const [data, tokenDirectory] = await Promise.all([
         requestJson("/api/stockshield/discovery", controller.signal),
@@ -893,7 +893,7 @@
         const issuerMap = new Map();
         tokenDirectory.tokens.forEach((token) => {
           const match = typeof token?.description === "string"
-            ? token.description.match(/\bissued by\s+(.+?)\s+in the\b/i)
+            ? token.description.match(/\bissued by\s+(.+?)(?=\s+in the\b|[.\n]|$)/i)
             : null;
           if (token?.contract_address && match?.[1]) {
             issuerMap.set(String(token.contract_address).toLowerCase(), match[1].trim());
