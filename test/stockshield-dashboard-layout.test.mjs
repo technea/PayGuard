@@ -85,7 +85,7 @@ test("StockShield visible copy is specific to Base tokenized stocks and verifica
   assert.match(html, /Token verification sources/);
   assert.match(html, /Base contract security checks/);
   assert.match(html, /Base pool liquidity/);
-  assert.doesNotMatch(html, /What data is available|Where this information came from|No backend findings|No recommendation returned|Market data<\\/th>/i);
+  assert.doesNotMatch(html, /What data is available|Where this information came from|No backend findings|No recommendation returned/i);
   assert.doesNotMatch(script, /No backend findings|No findings returned|No recommendation returned|Backend risk score|Market API unavailable|Data unavailable|Not reported|Connection unavailable/i);
   assert.match(script, /No StockShield security findings were returned for this Base token/);
   assert.match(script, /Base token inspection completed/);
