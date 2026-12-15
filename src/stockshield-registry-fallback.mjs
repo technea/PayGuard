@@ -12,17 +12,22 @@ export function buildStockShieldRegistryFallback(directory, backendStatus, marke
       .filter((stock) => stock && typeof stock.address === "string" && /^0x[a-fA-F0-9]{40}$/.test(stock.address))
       .map((stock) => [stock.address.toLowerCase(), stock])
   );
-  // The fallback must mirror the backend active-market universe: only exact
-  // Coinbase contract-address matches from the market directory are included.
-  const matchedTokens = tokens.filter((token) =>
-    token && typeof token.contract_address === "string" &&
-    /^0x[a-fA-F0-9]{40}$/.test(token.contract_address) &&
+  // Coinbase positive supply determines directory membership.
+  // The market feed enriches exact-address matches but never decides which stocks are visible.
+  const eligibleTokens = tokens.filter((token) => {
+    const supply = Number(token?.total_supply);
+    return token && typeof token.contract_address === "string" &&
+      /^0x[a-fA-F0-9]{40}$/.test(token.contract_address) &&
+      typeof token.symbol === "string" && typeof token.name === "string" &&
+      Number.isFinite(supply) && supply > 0;
+  });
+  const matchedMarketCount = eligibleTokens.filter((token) =>
     marketByAddress.has(token.contract_address.toLowerCase())
-  );
-  const stocks = matchedTokens.map((token) => {
+  ).length;
+  const stocks = eligibleTokens.map((token) => {
     const nav = Number(token.nav_price);
     const hasNav = Number.isFinite(nav) && nav > 0;
-    const market = marketByAddress.get(token.contract_address.toLowerCase());
+    const market = marketByAddress.get(token.contract_address.toLowerCase()) || null;
     const hasReportedNumber = (value) => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value));
     const price = hasReportedNumber(market?.dexPriceUsd) ? Number(market.dexPriceUsd) : null;
     const liquidity = hasReportedNumber(market?.liquidityUsd) ? Number(market.liquidityUsd) : null;
@@ -40,6 +45,7 @@ export function buildStockShieldRegistryFallback(directory, backendStatus, marke
       underlying_ticker: token.underlying_ticker || token.underlying_symbol || null,
       contract_address: token.contract_address,
       decimals: token.decimals ?? null,
+      total_supply: token.total_supply,
       issuer_reference: "COINBASE_DIRECTORY_MATCH",
       issuer_reference_freshness: "FRESH",
       issuer_name: issuerNameFromDescription(token.description),
@@ -50,8 +56,8 @@ export function buildStockShieldRegistryFallback(directory, backendStatus, marke
       reference_price_updated_at: typeof token.nav_price_updated_at === "string" ? token.nav_price_updated_at : null,
       reference_price_status: hasNav ? "REFERENCE_AVAILABLE" : "NOT_REPORTED",
       reference_price_source: hasNav ? "Coinbase Tokenized Stocks API (Chainlink-based NAV)" : null,
-      market_directory_source: "BStocks public market API",
-      market_directory_provider_claim_only: true,
+      market_directory_source: market ? "BStocks public market API" : null,
+      market_directory_provider_claim_only: market ? true : null,
       market: {
         status: marketStatus,
         token_address: token.contract_address,
@@ -68,11 +74,11 @@ export function buildStockShieldRegistryFallback(directory, backendStatus, marke
           pool_count: Array.isArray(market?.pools) ? market.pools.length : null,
           source: liquidity !== null ? "BStocks public market API" : null,
           observation_timestamp: marketDirectory?.checked_at || null,
-          provider_claim_only: true,
+          provider_claim_only: market && liquidity !== null ? true : null,
         },
-        evidence: ["EXACT_ADDRESS_MATCH_BSTOCKS_MARKET_DATA"],
-        provider: "BStocks public market API",
-        provider_claim_only: true,
+        evidence: market ? ["EXACT_ADDRESS_MATCH_BSTOCKS_MARKET_DATA"] : ["COINBASE_POSITIVE_SUPPLY_DIRECTORY_MATCH"],
+        provider: market ? "BStocks public market API" : null,
+        provider_claim_only: market ? true : null,
         advisory_only: true,
       },
     };
@@ -82,14 +88,14 @@ export function buildStockShieldRegistryFallback(directory, backendStatus, marke
   const hasMarketData = livePriceCount > 0 || liquidityCount > 0;
   return {
     status: hasMarketData ? "PARTIAL" : "UNVERIFIED",
-    source: hasMarketData ? "Coinbase Tokenized Stocks API + BStocks public market API" : "Coinbase Tokenized Stocks API + active-market fallback",
+    source: hasMarketData ? "Coinbase Tokenized Stocks API + Base market enrichment" : "Coinbase Tokenized Stocks API",
     chain_id: 8453,
     count: stocks.length,
     directory_total: tokens.length,
     market_directory_status: marketDirectory && Array.isArray(marketDirectory.stocks) ? "AVAILABLE" : "UNAVAILABLE",
-    market_directory_source: "BStocks public market API (independent provider; exact Coinbase contract-address join)",
+    market_directory_source: "Independent Base market-data enrichment by exact contract address",
     market_directory_provider_count: providerStocks.length,
-    market_directory_matched_count: stocks.length,
+    market_directory_matched_count: matchedMarketCount,
     stocks,
     market_data_status: hasMarketData ? "PARTIAL" : "UNVERIFIED",
     market_data_summary: {
@@ -99,11 +105,9 @@ export function buildStockShieldRegistryFallback(directory, backendStatus, marke
       unverified: stocks.length - Math.max(livePriceCount, liquidityCount),
     },
     checked_at: marketDirectory?.checked_at || directory?.checked_at || new Date().toISOString(),
-    evidence: ["COINBASE_DIRECTORY_REFERENCE_READ", ...(stocks.length ? ["BSTOCKS_MARKET_REFERENCE_READ"] : []), "STOCKSHIELD_BACKEND_UNAVAILABLE"],
+    evidence: ["COINBASE_POSITIVE_SUPPLY_DIRECTORY_READ", ...(matchedMarketCount ? ["BASE_MARKET_ENRICHMENT_READ"] : []), "STOCKSHIELD_BACKEND_UNAVAILABLE"],
     backend_status: backendStatus,
-    warning: hasMarketData
-      ? "The StockShield market service is temporarily unavailable. Available Base market observations remain visible; missing prices and pool liquidity are left unavailable."
-      : "Base market data is temporarily unavailable. Only exact issuer-directory matches are included in the active stock list.",
+    warning: "The primary StockShield service is temporarily unavailable. Coinbase positive-supply stocks remain visible; exact Base market-data matches are added when available. Missing prices and pool liquidity remain unavailable and are never estimated.",
     advisory_only: true,
   };
 }
