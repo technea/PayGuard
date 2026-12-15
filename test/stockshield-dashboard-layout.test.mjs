@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const html = readFileSync(new URL("../public/stockshield.html", import.meta.url), "utf8");
 const script = readFileSync(new URL("../public/assets/js/stockshield.js", import.meta.url), "utf8");
+const css = readFileSync(new URL("../public/assets/css/stockshield.css", import.meta.url), "utf8");
 const theme = readFileSync(new URL("../public/assets/css/afterbook-stockshield.css", import.meta.url), "utf8");
 const shell = readFileSync(new URL("../public/assets/js/dashboard-shell.js", import.meta.url), "utf8");
 
@@ -64,7 +65,7 @@ test("Stock Market renders a searchable tape and keeps missing observations visi
 test("Market UI does not add trading or fabricate observations", () => {
   assert.doesNotMatch(html, /Trade now|Buy stock|Sell stock/i);
   assert.doesNotMatch(script, /executeTrade|eth_sendTransaction/);
-  assert.match(html, /Missing observations stay visible/);
+  assert.match(html, /Issuer and token name: Coinbase Tokenized Stocks API/);
   assert.match(script, /No market data is being shown until the backend responds/);
 });
 
