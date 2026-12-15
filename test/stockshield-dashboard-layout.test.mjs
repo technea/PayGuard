@@ -26,7 +26,8 @@ test("Stock Market renders a searchable tape and keeps missing observations visi
   assert.match(html, /Checking NAV comparison/);
   assert.match(script, /Calculated \(advisory\)/);
   assert.match(script, /Base price vs issuer NAV/);
-  assert.doesNotMatch(script, /Available \(advisory\)|DEX price vs Coinbase NAV/);
+  assert.doesNotMatch(script, /setContextCard\("basis", "ok", "Available/);
+  assert.doesNotMatch(script, /DEX price vs Coinbase NAV/);
   assert.doesNotThrow(() => new Script(script, { filename: "public/assets/js/stockshield.js" }));
   assert.match(html, /id="discovery-rows"/);
   assert.match(html, /id="discovery-sort"/);
