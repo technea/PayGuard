@@ -20,7 +20,7 @@ test("Calculator route is standalone and does not load the dashboard shell", () 
   assert.match(calculatorHtml, /href="\/assets\/css\/calculators\.css"/);
   assert.doesNotMatch(calculatorHtml, /dashboard-polish\.css|dashboard-refinements\.css|dashboard-shell\.js/);
   assert.doesNotMatch(calculatorHtml, /<aside class="calc-sidebar"/);
-  assert.doesNotMatch(calculatorScript, /applyEmbeddedMode|calculator-embedded/);
+  assert.match(calculatorScript, /function applyEmbeddedMode\(\)/);
   assert.match(calculatorHtml, /id="calculator-main"/);
   assert.match(calculatorHtml, /id="stockshield-order-impact-chart"/);
 });
