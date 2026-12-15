@@ -49,7 +49,7 @@ PayGuard is a free, open-source inspection toolkit focused on that decision poin
 - Transaction calldata inspection (ERC-20 `approve`, `transfer`, `transferFrom`).
 - x402 payment-policy verification (compare a payment request against a policy the user wrote in advance).
 
-The checks are available through a REST API, a browser dashboard and seven Model Context Protocol (MCP) tools. These interfaces share the same underlying security modules; they are not separate detection engines.
+The checks are available through a REST API, a browser dashboard and a remote Model Context Protocol (MCP) endpoint. The production MCP registry combines 15 core PayGuard tools with 11 StockShield tools (26 total when the StockShield tools are enabled). These interfaces share the same underlying security modules; they are not separate detection engines.
 
 The implementation has four explicit boundaries: **non-custodial** (it does not hold keys or sign transactions), **fail-closed** (missing or unavailable evidence is reported as `UNVERIFIED`), **advisory** (results inform a decision but cannot guarantee safety), and **Base-first** (provider-backed checks currently target Base Mainnet, chain ID 8453).
 
@@ -119,7 +119,7 @@ PayGuard is a Node.js (native ES modules) service and library with no web framew
 | Surface | Description | Status |
 | :--- | :--- | :--- |
 | Security modules | Pure functions in `src/` for each check | Implemented |
-| MCP server | Seven tools over JSON-RPC 2.0 stdio | Implemented |
+| MCP server | Remote Streamable HTTP endpoint (`/mcp`) plus local stdio integration | Implemented |
 | REST API | `POST /api/*` endpoints plus health, capabilities and metrics | Implemented |
 | Dashboard and docs | Browser console, landing page, documentation viewer | Implemented |
 | x402 client hook | `createPayGuardX402Hook`, `registerPayGuardX402` | Implemented |
@@ -282,19 +282,46 @@ flowchart LR
 
 ## 11. MCP Integration and Agent Interoperability
 
-PayGuard exposes seven tools over MCP (JSON-RPC 2.0 on stdio). The stdio server handles `initialize`, `tools/list`, `tools/call` and `ping`.
+PayGuard exposes its existing security capabilities to MCP-compatible clients. The production remote endpoint is:
 
-| Tool | Purpose |
+```text
+https://pay-guard-orcin.vercel.app/mcp
+```
+
+It uses the MCP **Streamable HTTP** transport (JSON-RPC 2.0), with session handling and protocol-version negotiation. Local stdio integration remains available for developers running the repository themselves. When `MCP_ENABLE_STOCKSHIELD_TOOLS=true`, the production registry combines **15 core PayGuard tools + 11 StockShield tools = 26 tools**. The 11 StockShield tools have been exercised in a live Claude client session; availability of provider-backed data still depends on the relevant upstream service and configured credentials.
+
+### 11.1 Tool groups
+
+| Group | Coverage |
 | :--- | :--- |
-| `payguard_check_payment_intent` | x402 payment requirement vs. user policy |
-| `payguard_analyze_url` | URL phishing and impersonation signals |
-| `payguard_prepare_threat_report` | Draft incident report with sensitive data redacted; not transmitted |
-| `payguard_inspect_calldata` | ERC-20 calldata and policy inspection |
-| `payguard_check_token_security` | Token risk via threat intelligence (Base 8453) |
-| `payguard_check_address_security` | Address reputation via threat intelligence (Base 8453) |
-| `payguard_scan_wallet_tokens` | Wallet token scan with impersonation detection |
+| Core PayGuard tools (15) | URL/domain analysis, threat-report drafting, token/address and wallet screening, calldata inspection, payment-policy checks, and read-only exchange inspection/decoding |
+| StockShield tools (11) | Stock directory search/details, price and liquidity observations, market overview and comparison, contract verification, issuer NAV, risk report, and position/risk calculations |
 
-Schemas and examples are in [MCP Tools](mcp-tools.md). Because tools are read-only and return structured JSON with a `limitations` field, an agent framework can treat them as a policy gate: call the tool, then continue only if the verdict meets the framework's own rule.
+The StockShield tool names are `search_stocks`, `get_stock_details`, `get_stock_price`, `get_stock_liquidity`, `get_stock_market_overview`, `compare_stock_markets`, `verify_stock_contract`, `get_stock_nav`, `get_stock_risk_report`, `calculate_position`, and `calculate_risk`.
+
+### 11.2 Connect a remote MCP client
+
+1. Open the MCP or custom-connector settings in your AI client.
+2. Add a remote MCP server using the endpoint above and select Streamable HTTP (or the client's supported remote HTTP MCP option).
+3. Configure authentication as **Bearer token**. The request header must be `Authorization: Bearer <your-access-token>`.
+4. Save the connection and refresh the available tools. The client should discover the tools through MCP `tools/list`.
+5. Ask the agent to search for a Base tokenized stock, inspect a contract, compare market observations, or analyze a URL. Review the returned evidence, statuses and limitations.
+
+**Access and credentials.** The endpoint is protected. Each user must obtain an access token from the PayGuard operator through the published access channel before connecting. The server-side `MCP_AUTH_TOKEN` is a secret and must never be placed in the public website, whitepaper, source repository, screenshots, or client-side JavaScript. Do not reuse a shared token in public examples. If the operator has not issued a token, the endpoint correctly returns HTTP 401.
+
+### 11.3 Claude client setup
+
+For Claude Desktop or another Claude client that supports remote custom connectors, open **Settings → Connectors** (the exact labels may vary by client version), add a custom remote connector, paste the endpoint, and configure the issued token as Bearer authentication. Save, then verify that PayGuard tools appear in the connector's available-tool list.
+
+For Claude Code, add the same remote endpoint using the client's HTTP MCP server configuration and supply the token through a protected environment variable or secret manager. Avoid putting a literal token in a shared project config or shell command history.
+
+### 11.4 Using the tools safely
+
+MCP tools return structured evidence; they do not create an independent guarantee of safety. Missing or stale data must remain `UNVERIFIED`, `NOT_CHECKED`, or unavailable as returned by the underlying service. Market prices and pool liquidity are provider observations, not guaranteed executable depth. Position and risk calculators are arithmetic utilities using caller-supplied assumptions, not investment recommendations.
+
+All tools are advisory and read-only. They do not connect a wallet, sign or broadcast transactions, approve tokens, transfer assets, trade, or settle payments. An agent must not treat a successful tool call as authorization to execute an external action.
+
+Schemas and detailed input/output examples are maintained in [MCP Tools](mcp-tools.md). The website's [Agentic setup guide](/agentic) provides the user-facing connection walkthrough.
 
 ---
 
@@ -327,7 +354,7 @@ Schemas and examples are in [MCP Tools](mcp-tools.md). Because tools are read-on
 | Token security | Partially Supported | Provider data, Base 8453 only |
 | Address security | Partially Supported | Provider data, Base 8453 only |
 | Wallet token scanner | Partially Supported | Full discovery depends on public indexer; fallback is partial |
-| MCP server (7 tools) | Implemented | stdio transport |
+| MCP server (26 tools when StockShield tools are enabled) | Implemented | Remote Streamable HTTP at `/mcp`; local stdio also available |
 | REST API and dashboard | Implemented | No authentication |
 | Paid-endpoint x402 mode | Partially Supported | Not verified against live settlement in this review |
 | Threat-intelligence feeds (OpenPhish, URLhaus) and passive scanner | Planned for main | Exists on an unmerged branch (PR 5); not part of main |
@@ -336,7 +363,7 @@ Schemas and examples are in [MCP Tools](mcp-tools.md). Because tools are read-on
 | Transaction simulation | Planned | |
 | Authentication, quotas | Planned | |
 | StockShield Agent dashboard section | Implemented | Deterministic policy checks, blocked events, evidence trail, theme control, and advisory-only boundary |
-| Coordinating AI Security Agent | Planned | Cross-tool investigation and evidence correlation |
+| Cross-tool AI orchestration | Partially Supported | MCP exposes existing tools; autonomous multi-step orchestration and evidence correlation remain separate work |
 
 ### 13.2 Known limitations
 
