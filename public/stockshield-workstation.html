@@ -489,7 +489,7 @@
       <div class="search-row" style="margin:14px 0 8px;"><input id="tokenizedStockSearch" type="text" autocomplete="off" placeholder="Search all Coinbase tokenized stocks by name, ticker, or contract address..." aria-label="Search all Coinbase tokenized stocks" /></div><div id="tokenizedStockSearchResults" class="muted" aria-live="polite" style="margin:6px 0 12px;"></div>
       <div id="stockDiscoveryStatus" class="muted" style="margin:12px 0;">Loading stock market data...</div>
       <div id="stockGrid" class="stock-grid"></div>
-      <p class="muted" style="margin-bottom:0;">DEX prices and liquidity are indexed estimates, not guaranteed execution prices. Coinbase directory membership does not independently prove legal backing or custody.</p>
+      <p class="muted" style="margin-bottom:0;">Base market prices and pool liquidity are indicative, not guaranteed execution prices. An issuer-directory listing does not independently prove legal backing or custody.</p>
     </section>
     <section id="walletSection" class="card">
       <div class="section-heading"><span class="icon-wrap"><i data-lucide="wallet-cards" aria-hidden="true"></i></span><div><h2>Optional wallet view</h2><p class="muted">Connect only if you want a read-only view of your Base wallet. Scanning works without it.</p></div></div>
@@ -752,7 +752,7 @@
       for (const stock of selectableStocks) { const option = document.createElement("option"); option.value = stock.contract_address; option.textContent = stock.symbol + " · " + stock.name; swapStock.appendChild(option); }
       if (discoveredStocks.some(stock => stock.contract_address.toLowerCase() === selected.toLowerCase())) swapStock.value = selected;
       const marketReady = data.stocks.filter(stock => { const market = stock.market || {}; const liquidity = market.liquidity?.reported_total_liquidity_usd; return typeof market.price_usd === "number" && market.price_usd > 0 && typeof liquidity === "number" && liquidity > 0; }).slice(0, 30);
-      stockDiscoveryStatus.textContent = (tokenizedStockDirectory.length || data.count) + " official Coinbase stock records indexed · " + marketReady.length + " stocks with both price and liquidity shown · Updated " + new Date(data.checked_at).toLocaleTimeString();
+      stockDiscoveryStatus.textContent = (tokenizedStockDirectory.length || data.count) + " Base tokenized-stock records indexed · " + marketReady.length + " stocks with both price and liquidity shown · Updated " + new Date(data.checked_at).toLocaleTimeString();
       for (const stock of marketReady) {
         const market = stock.market || {};
         const card = document.createElement("article"); card.className = "stock-item";
@@ -785,7 +785,7 @@
         const placeholder = document.createElement("option"); placeholder.value = ""; placeholder.textContent = "Select a tokenized stock"; swapStock.appendChild(placeholder);
         for (const stock of tokenizedStockDirectory) { const option = document.createElement("option"); option.value = stock.contract_address; option.textContent = stock.symbol + " · " + stock.name; swapStock.appendChild(option); }
         if (selected && tokenizedStockDirectory.some(stock => stock.contract_address.toLowerCase() === selected.toLowerCase())) swapStock.value = selected;
-        stockDiscoveryStatus.textContent = data.count + " official Coinbase tokenized stocks indexed. Live market cards require both price + liquidity.";
+        stockDiscoveryStatus.textContent = data.count + " Base tokenized-stock records indexed. Market cards require both price and liquidity.";
       } catch (error) { tokenizedStockSearchResults.textContent = "Official stock search unavailable: " + error.message; }
     }
 
@@ -813,7 +813,7 @@
             const priceValue = market.price_usd ?? market.dex_price_usd;
             const liquidityValue = market.liquidity?.reported_total_liquidity_usd ?? market.reported_total_liquidity_usd ?? payload.liquidity?.reported_total_liquidity_usd;
             if (typeof priceValue !== "number" || priceValue <= 0 || typeof liquidityValue !== "number" || liquidityValue <= 0) {
-              tokenizedStockSearchResults.textContent = stock.symbol + ": live DEX price and positive liquidity are not both available. No placeholder values shown.";
+              tokenizedStockSearchResults.textContent = stock.symbol + ": a Base market price and pool liquidity are not both available. No placeholder values are shown.";
               return;
             }
             tokenizedStockSearchResults.replaceChildren();
@@ -904,7 +904,7 @@
         const buyAmount = formatUnits(normalized.buyAmount, buyDecimals);
         const minBuyAmount = formatUnits(normalized.minBuyAmount, buyDecimals);
         const findings = Array.isArray(data.findings) ? data.findings.map(item => item.message).filter(Boolean) : [];
-        swapQuoteStatus.textContent = "0x " + (data.verdict || "UNVERIFIED") + " · " + (data.dataStatus || "UNKNOWN") + " · " + (normalized.liquidityAvailable === false ? "Insufficient route liquidity" : normalized.liquidityAvailable === true ? "Route liquidity reported" : "Liquidity unconfirmed");
+        swapQuoteStatus.textContent = "0x " + (data.verdict || "UNVERIFIED") + " · " + (data.dataStatus || "UNKNOWN") + " · " + (normalized.liquidityAvailable === false ? "Insufficient route liquidity" : normalized.liquidityAvailable === true ? "Route liquidity available" : "Liquidity unconfirmed");
         const lines = ["Estimated output: " + buyAmount, "Minimum output: " + minBuyAmount, "This is an unsigned quote only. No approval or transaction was sent.", ...findings];
         swapQuoteResult.textContent = lines.join("\n");
       } catch (error) { swapQuoteStatus.textContent = error.message || "Unable to obtain a swap quote."; }
@@ -974,8 +974,8 @@
           { label: "Total Supply", value: a.total_supply ?? "Unavailable" },
           { label: "On-chain Code", value: a.onchain_identity?.has_contract_code === false ? "0x (B20 precompile / no bytecode)" : (a.onchain_identity?.has_contract_code ? "Present" : "Not read") }
         ]);
-        renderCard("cardLiq", "Liquidity Intelligence", l, [
-          { label: "Total Liquidity", value: l.reported_total_liquidity_usd != null ? `$${Number(l.reported_total_liquidity_usd).toLocaleString()}` : "Unavailable" },
+        renderCard("cardLiq", "Base pool liquidity", l, [
+          { label: "Total Base pool liquidity", value: l.reported_total_liquidity_usd != null ? `$${Number(l.reported_total_liquidity_usd).toLocaleString()}` : "Unavailable" },
           { label: "Top Pool", value: l.reported_top_pool_liquidity_usd != null ? `$${Number(l.reported_top_pool_liquidity_usd).toLocaleString()}` : "Unavailable" },
           { label: "Pools Found", value: l.pool_count ?? 0 }
         ]);
