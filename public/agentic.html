@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Connect PayGuard's Base security intelligence to Claude and other MCP-compatible AI clients.">
   <title>PayGuard Agentic — Connect your AI agent</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
     :root{color-scheme:dark;--bg:#080d12;--panel:#101923;--line:#263746;--text:#edf4f7;--muted:#a6b7c2;--cyan:#52e6d1;--blue:#6cb8ff;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
     *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% 0%,#12313a 0,transparent 38%),var(--bg);color:var(--text);font:16px/1.65 Inter,system-ui,sans-serif}
@@ -13,13 +14,29 @@
     .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:28px 0 56px}.card{background:linear-gradient(145deg,#111d27,#0d151d);border:1px solid var(--line);border-radius:14px;padding:20px}.card strong{color:var(--cyan);display:block;margin-bottom:6px}.steps{counter-reset:step;display:grid;gap:14px;margin:20px 0 56px}.step{counter-increment:step;display:grid;grid-template-columns:44px 1fr;gap:16px;padding:20px;background:var(--panel);border:1px solid var(--line);border-radius:12px}.step:before{content:counter(step);width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:#173a40;color:var(--cyan);font-weight:800}.step h3{margin:0 0 6px;font-size:18px}.step p{margin:0}.code{display:block;background:#050a0e;border:1px solid var(--line);padding:14px;border-radius:9px;margin:12px 0;color:#c7fff4;font:13px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
     .notice{border-left:3px solid var(--blue);padding:12px 16px;background:#0d1b28;color:var(--muted);margin:18px 0 40px}.warn{border-left-color:#e8b65c}.footer{border-top:1px solid var(--line);padding:28px 0 46px;color:var(--muted);font-size:13px}
     @media(max-width:720px){.grid{grid-template-columns:1fr}.hero{padding-top:52px}.nav a:not(.brand){margin-left:10px}.nav{align-items:flex-start;gap:12px}.step{grid-template-columns:34px 1fr;padding:15px}.step:before{width:30px;height:30px}}
+  
+    :root{color-scheme:light;--bg:#f7f9fc;--panel:#fff;--line:#dce4ec;--text:#17212b;--muted:#586879;--accent:#087f78;--accent-soft:#e3f5f2;--code-bg:#f1f5f8;--mono:"JetBrains Mono",ui-monospace,monospace}
+    html[data-theme="dark"]{color-scheme:dark;--bg:#0b1118;--panel:#111b25;--line:#293a49;--text:#edf3f7;--muted:#a7b6c3;--accent:#62d6c7;--accent-soft:#153a3a;--code-bg:#080f16}
+    body{background:var(--bg);color:var(--text);font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+    .wrap{width:min(1120px,calc(100% - 40px));margin:auto}
+    .nav{position:sticky;top:0;z-index:100;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(14px);padding:14px 0;border-bottom:1px solid var(--line)}
+    .brand{display:flex;align-items:center;gap:11px;color:var(--text);font-size:20px;letter-spacing:-.04em}
+    .brand img{width:27px;height:27px;object-fit:contain}.nav>div{display:flex;align-items:center;gap:clamp(12px,2vw,26px)}
+    .nav a:not(.brand){color:var(--muted);font-weight:600}.theme-toggle{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:8px 11px;font:600 12px Inter,sans-serif;cursor:pointer}
+    .hero{padding:64px 0 42px}.eyebrow{color:var(--accent);font:700 12px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase}
+    h1{font-size:clamp(36px,5vw,58px);line-height:1.08;letter-spacing:-.055em}h2{font-size:24px;letter-spacing:-.035em}
+    p{color:var(--muted)}.endpoint,.card,.step{background:var(--panel);border-color:var(--line);box-shadow:0 8px 28px rgba(20,40,60,.05)}
+    .endpoint code,code{color:var(--text)}.copy{background:var(--accent);color:white}.card strong{color:var(--accent)}
+    .code{background:var(--code-bg);color:var(--text);border-color:var(--line)}.notice{background:var(--panel);color:var(--muted);border-left-color:var(--blue)}
+    .step:before{background:var(--accent-soft);color:var(--accent)}.footer{border-color:var(--line)}
+    @media(max-width:720px){.nav{position:sticky;top:0}.nav>div{gap:12px;flex-wrap:wrap}.nav>div:last-child{overflow-x:auto;white-space:nowrap}.nav a:not(.brand){margin-left:0}.nav{align-items:center}.wrap{width:calc(100% - 28px)}}
   </style>
 </head>
 <body>
-  <header class="wrap nav"><a class="brand" href="/">PAYGUARD</a><div><a href="/whitepaper">Whitepaper</a><a href="/docs">Docs</a><a href="/">Home</a></div></header>
+  <header class="wrap nav"><a class="brand" href="/"><img src="/assets/payguard-mark.svg" alt="PayGuard logo" width="27" height="27">PayGuard</a><div><a href="/">Home</a><a href="/#products">Products</a><a href="/dashboard">Dashboard</a><a href="/whitepaper">Whitepaper</a><a href="/docs">Docs</a><a href="/faq">FAQ</a><button class="theme-toggle" id="theme-toggle" type="button">Dark mode</button></div></header>
   <main class="wrap">
     <section class="hero">
-      <div class="eyebrow">PAYGUARD AGENTIC · MCP CONNECTOR</div>
+      <div class="eyebrow">AI client setup</div>
       <h1>Bring Base security intelligence into your AI agent.</h1>
       <p class="lead">Connect Claude and other MCP-compatible clients to PayGuard's remote Model Context Protocol server. Your agent can call existing URL, address, token, payment-policy and StockShield tools and inspect their structured evidence.</p>
       <div class="endpoint"><div><small style="display:block;color:var(--muted)">REMOTE MCP SERVER · STREAMABLE HTTP</small><code id="mcp-url">https://pay-guard-orcin.vercel.app/mcp</code></div><button class="copy" id="copy-url" type="button">Copy endpoint</button></div>
@@ -65,6 +82,13 @@ Header: Authorization: Bearer &lt;access-token-issued-to-you&gt;</span>
   </main>
   <footer class="wrap footer">PayGuard · Verify Before You Trust · Base Mainnet (8453) · <a href="/whitepaper">Technical whitepaper</a></footer>
   <script>
+    (() => {
+      const root = document.documentElement, button = document.getElementById("theme-toggle");
+      let saved = null; try { saved = localStorage.getItem("payguard-theme"); } catch {}
+      const apply = theme => { root.dataset.theme = theme; button.textContent = theme === "dark" ? "Light mode" : "Dark mode"; };
+      apply(saved === "dark" ? "dark" : "light");
+      button.addEventListener("click", () => { const next = root.dataset.theme === "dark" ? "light" : "dark"; apply(next); try { localStorage.setItem("payguard-theme", next); } catch {} });
+    })();
     document.getElementById("copy-url").addEventListener("click", async () => {
       const value = document.getElementById("mcp-url").textContent;
       const button = document.getElementById("copy-url");
