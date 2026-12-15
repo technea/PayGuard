@@ -9,7 +9,7 @@ const theme = readFileSync(new URL("../public/assets/css/afterbook-stockshield.c
 const shell = readFileSync(new URL("../public/assets/js/dashboard-shell.js", import.meta.url), "utf8");
 
 test("Market retains URL Analysis and token analysis routes", () => {
-  assert.match(html, /<h1 id="page-title">Tokenized stock market<\/h1>/);
+  assert.match(html, /<h1 id="page-title">Base tokenized stocks<\/h1>/);
   assert.match(html, /id="stock-directory"/);
   assert.match(html, /id="contract-investigation"/);
   assert.match(html, /Issuer reference/);
