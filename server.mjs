@@ -18,6 +18,7 @@ import {
   getZeroExConfigStatus
 } from "./src/plugin.mjs";
 import { handleMcpHttpRequest } from "./src/mcp/streamable-http.mjs";
+import { getStockShieldMcpHandler, stockShieldToolsEnabled } from "./src/mcp/stockshield-plugin.mjs";
 import { runSecurityAssessment } from "./src/agent/orchestrator.mjs";
 import { BAZAAR_DISCOVERY_METADATA, build402Challenge, verifyPaymentProof } from "./paybox.mjs";
 import { proxyStockShieldRequest } from "./src/stockshield-proxy.mjs";
@@ -714,7 +715,8 @@ async function requestHandler(req, res) {
         statusCode = 429;
         return sendJson(res, statusCode, { error: "Rate limit exceeded. Try again later." });
       }
-      await handleMcpHttpRequest(req, res);
+      if (stockShieldToolsEnabled()) await getStockShieldMcpHandler().handleRequest(req, res);
+      else await handleMcpHttpRequest(req, res);
       statusCode = res.statusCode || 200;
       return;
     }
