@@ -1019,7 +1019,9 @@
     try {
       const [data, tokenDirectory] = await Promise.all([
         requestJson("/api/stockshield/discovery", controller.signal),
-        requestJson("/api/stockshield/tokenized-stocks", controller.signal).catch(() => null),
+        coinbaseIssuerByAddress.size
+          ? Promise.resolve(null)
+          : requestJson("/api/stockshield/tokenized-stocks", controller.signal).catch(() => null),
       ]);
       if (Array.isArray(tokenDirectory?.tokens)) {
         const issuerMap = new Map();
