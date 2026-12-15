@@ -315,6 +315,40 @@ For Claude Desktop or another Claude client that supports remote custom connecto
 
 For Claude Code, add the same remote endpoint using the client's HTTP MCP server configuration and supply the token through a protected environment variable or secret manager. Avoid putting a literal token in a shared project config or shell command history.
 
+### 11.5 What to ask your AI agent
+
+Once the connector is added and its tools are visible, users can ask questions in ordinary language. A useful request names the asset or URL, specifies Base Mainnet where relevant, and asks the agent to show evidence and uncertainty rather than guessing.
+
+**Examples users can copy:**
+
+```text
+Search the Base stock directory for AAPLc. Show its exact contract address and issuer identity.
+```
+
+```text
+Check this Base contract. Report token identity, contract-security findings, source evidence and any UNVERIFIED or NOT_CHECKED fields separately.
+```
+
+```text
+Compare AAPLc and NVDAc using the available price, 24-hour change, volume, liquidity and NAV observations. Clearly label missing or stale values.
+```
+
+```text
+Analyze this URL for phishing or Base/Coinbase impersonation signals. Do not open or fetch the submitted URL.
+```
+
+**Guidelines for reliable answers:**
+
+- Ask for the exact contract address, chain and issuer reference; do not identify an asset by ticker alone.
+- Request the source, timestamp, status and limitations for each important finding.
+- Keep UNVERIFIED, NOT_CHECKED, unavailable and stale evidence explicit. Unknown does not mean safe.
+- Distinguish provider-reported liquidity from executable exit depth, and observed price from a guaranteed quote.
+- For position or risk calculations, provide the assumptions (equity, risk percentage, entry, stop and target) and treat the result as arithmetic scenario analysis—not a trade instruction.
+- Never provide seed phrases, private keys, passwords or server secrets to an AI client. Use the client's secure credential settings for the issued MCP access token.
+- Review the result yourself. MCP tools are read-only and advisory; a tool response is not permission to sign, approve, transfer, trade or pay.
+
+The [Agentic setup guide](/agentic) provides the visual connection walkthrough. This whitepaper section is the reference for asking clear questions and interpreting tool output safely.
+
 ### 11.4 Using the tools safely
 
 MCP tools return structured evidence; they do not create an independent guarantee of safety. Missing or stale data must remain `UNVERIFIED`, `NOT_CHECKED`, or unavailable as returned by the underlying service. Market prices and pool liquidity are provider observations, not guaranteed executable depth. Position and risk calculators are arithmetic utilities using caller-supplied assumptions, not investment recommendations.
