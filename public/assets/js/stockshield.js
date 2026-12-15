@@ -678,6 +678,8 @@
       const calculatorLink = document.createElement("a");
       calculatorLink.className = "market-calculator-link";
       calculatorLink.href = calculatorUrl(stock, ticker, price, market);
+      calculatorLink.target = "_blank";
+      calculatorLink.rel = "noopener noreferrer";
       calculatorLink.textContent = "Calculate";
       calculatorLink.setAttribute("aria-label", `Open calculators for ${ticker || stock.symbol}`);
       statusCell.append(statusPill, source, calculatorLink);
