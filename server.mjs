@@ -118,6 +118,20 @@ function loadLandingHtml() {
   return null;
 }
 let cachedLandingHtml = loadLandingHtml();
+function loadAgenticHtml() {
+  const candidates = [
+    new URL("./public/agentic.html", import.meta.url),
+    new URL("../public/agentic.html", import.meta.url),
+    path.join(process.cwd(), "public", "agentic.html")
+  ];
+  for (const candidate of candidates) {
+    try {
+      if (existsSync(candidate)) return readFileSync(candidate, "utf8");
+    } catch { }
+  }
+  return null;
+}
+let cachedAgenticHtml = loadAgenticHtml();
 function loadDocsHtml() {
   const candidates = [
     new URL("./public/docs.html", import.meta.url),
@@ -850,6 +864,19 @@ async function requestHandler(req, res) {
     }
 
     const isBrowserRequest = (req.headers["accept"] || "").includes("text/html");
+
+    if (req.method === "GET" && parsed.pathname === "/agentic") {
+      statusCode = 200;
+      if (!cachedAgenticHtml) cachedAgenticHtml = loadAgenticHtml();
+      const page = cachedAgenticHtml || "<!doctype html><title>PayGuard Agentic</title><h1>Agent guide unavailable</h1>";
+      res.writeHead(statusCode, {
+        "content-type": "text/html; charset=utf-8",
+        "content-length": Buffer.byteLength(page),
+        "cache-control": "no-cache",
+        "x-content-type-options": "nosniff"
+      });
+      return res.end(req.method === "HEAD" ? undefined : page);
+    }
 
     // Documentation & Whitepaper & FAQ Viewer
     if (req.method === "GET" && (parsed.pathname === "/whitepaper" || parsed.pathname === "/faq" || parsed.pathname === "/docs" || parsed.pathname.startsWith("/docs/"))) {
