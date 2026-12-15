@@ -115,7 +115,7 @@
     if (Array.isArray(observed.risk_observations) && observed.risk_observations.length) {
       appendPair(fields, "Bytecode risk observations (not a contract audit)", observed.risk_observations.join(", "), { mono: true });
     }
-    if (observed.stale_data === true) appendPair(fields, "Cached Base RPC data", "Showing cached on-chain data; the live read failed");
+    if (observed.stale_data === true) appendPair(fields, "Cached Base RPC data", "Showing cached Base RPC observations; the latest chain read failed");
     appendCodes($("b20-codes"), [...(Array.isArray(state.evidence) ? state.evidence : []), ...(Array.isArray(multiplier.evidence) ? multiplier.evidence : [])]);
   };
   const appendLiquidity = (evidence) => {
@@ -123,21 +123,21 @@
     setStatus($("liquidity-status"), pools.status || "UNVERIFIED");
     const fields = $("liquidity-fields");
     fields.replaceChildren();
-    appendPair(fields, "Reported total liquidity", money(pools.reported_total_liquidity_usd));
-    appendPair(fields, "Largest reported pool", money(pools.reported_top_pool_liquidity_usd));
+    appendPair(fields, "Total reported Base pool liquidity", money(pools.reported_total_liquidity_usd));
+    appendPair(fields, "Largest Base pool", money(pools.reported_top_pool_liquidity_usd));
     appendPair(fields, "Largest pool share", Number.isFinite(pools.top_pool_share_pct) ? `${number(pools.top_pool_share_pct, 2)}%` : null);
-    appendPair(fields, "Pools with liquidity data", pools.pool_count);
-    appendPair(fields, "Pool source status", pools.source_status);
+    appendPair(fields, "Pools with returned liquidity", pools.pool_count);
+    appendPair(fields, "Base pool source status", pools.source_status);
     appendPair(fields, "Pool-source error type", pools.provider_error_type);
-    appendPair(fields, "Data source", pools.source || pools.provider);
-    appendPair(fields, "Observed", pools.observation_timestamp || pools.checked_at, { mono: true });
+    appendPair(fields, "Provider source", pools.source || pools.provider);
+    appendPair(fields, "Observed at", pools.observation_timestamp || pools.checked_at, { mono: true });
 
     const body = $("pool-rows");
     const poolRows = Array.isArray(pools.pool_evidence) ? pools.pool_evidence : [];
     body.replaceChildren();
     poolRows.forEach((pool) => {
       const row = document.createElement("tr");
-      const values = [pool.dex_id || "Unidentified Base DEX", pool.pair_address || "Not returned by provider", money(pool.liquidity_usd) || "Not returned by provider", pool.liquidity_status || pool.reason || "UNVERIFIED"];
+      const values = [pool.dex_id || "Unidentified Base DEX", pool.pair_address || "Pool address not returned", money(pool.liquidity_usd) || "Pool liquidity not returned", pool.liquidity_status || pool.reason || "UNVERIFIED"];
       values.forEach((value, index) => {
         const cell = document.createElement("td");
         cell.textContent = value;
@@ -176,8 +176,8 @@
     if (contract) entries.push({ evidence_type: "contract_security", verification_status: contract.status, source: contract.reference_source, chain_id: contract.chain_id, timestamp: contract.observation_timestamp || null });
     entries.forEach((entry) => {
       const row = document.createElement("tr");
-      const chainBlock = [entry.chain_id != null ? `Chain ${entry.chain_id}` : null, entry.block_number != null ? `Block ${entry.block_number}` : null].filter(Boolean).join(" · ") || "Not returned by provider";
-      [entry.evidence_type, entry.verification_status || "UNVERIFIED", entry.source || "Not returned by provider", chainBlock, entry.timestamp || "Not returned by provider"].forEach((value, index) => {
+      const chainBlock = [entry.chain_id != null ? `Chain ${entry.chain_id}` : null, entry.block_number != null ? `Block ${entry.block_number}` : null].filter(Boolean).join(" · ") || "Base chain or block not returned";
+      [entry.evidence_type, entry.verification_status || "UNVERIFIED", entry.source || "Evidence source not returned", chainBlock, entry.timestamp || "Observation time not returned"].forEach((value, index) => {
         const cell = document.createElement("td");
         cell.textContent = String(value);
         if (index === 2 || index === 4) { const code = document.createElement("code"); code.textContent = String(value); cell.replaceChildren(code); }
@@ -193,14 +193,14 @@
     const classification = result.risk_assessment?.classification;
     const severity = result.severity;
     $("result-summary").textContent = status === "RISK_DETECTED"
-      ? `${severity || "Risk"} findings are present. Review the underlying evidence and provenance.`
+      ? `Base token risk findings are present (${severity || "severity not reported"}). Review the contract, issuer and pool evidence below.`
       : status === "NO_RISK_SIGNAL_DETECTED"
-        ? "No configured risk signal was detected. This is not a safety guarantee."
+        ? "No configured Base-token risk signal was detected. This does not verify the issuer or guarantee token safety."
         : status === "REVIEW"
-          ? "Review the reported findings and limitations before drawing a conclusion."
+          ? "Review this Base token’s contract, issuer and pool evidence before relying on it."
         : status === "VERIFIED"
-          ? "The backend returned verified evidence. Review each source and its scope."
-          : "One or more checks are incomplete. Missing evidence is not a clean result.";
+          ? "StockShield returned verified evidence for this Base token. Review the source and scope of each check."
+          : "One or more Base token checks are incomplete. Missing evidence is not a clean result.";
     const risk = result.risk_assessment || {};
     const score = $("backend-score");
     score.hidden = !Number.isFinite(risk.risk_score) || classification === "UNVERIFIED" || status === "UNVERIFIED";
@@ -231,8 +231,8 @@
       findingList.appendChild(item);
     });
     $("no-findings").hidden = findings.length > 0;
-    $("finding-count").textContent = findings.length ? `${findings.length} token security finding${findings.length === 1 ? "" : "s"}` : "No StockShield security findings were returned for this token.";
-    $("recommendation").textContent = typeof result.recommendation === "string" ? result.recommendation : "No token-specific recommendation was returned. Keep this token UNVERIFIED.";
+    $("finding-count").textContent = findings.length ? `${findings.length} token security finding${findings.length === 1 ? "" : "s"}` : "No StockShield security findings were returned for this Base token.";
+    $("recommendation").textContent = typeof result.recommendation === "string" ? result.recommendation : "No token-specific recommendation is available. Keep this Base token UNVERIFIED.";
     renderProvenance(risk, evidence, contract);
     $("live-message").textContent = "Base token inspection completed. Coinbase issuer claims and Base RPC observations are shown separately.";
   };
@@ -252,8 +252,8 @@
     $("pool-empty").hidden = false;
     $("finding-list").replaceChildren();
     $("no-findings").hidden = false;
-    $("finding-count").textContent = "No StockShield security findings were returned for this token.";
-    $("recommendation").textContent = "StockShield could not retrieve this token’s security evidence. An unavailable check is not a clean result.";
+    $("finding-count").textContent = "No StockShield security findings were returned for this Base token.";
+    $("recommendation").textContent = "StockShield could not retrieve this Base token’s security evidence. An unavailable check is not a clean result.";
     $("provenance-rows").replaceChildren();
     $("provenance-empty").hidden = false;
     $("live-message").textContent = "Base token inspection failed; security and pool evidence are unavailable.";
@@ -267,7 +267,7 @@
     $("p0-list").textContent = "";
     $("finding-list").replaceChildren();
     $("no-findings").hidden = false;
-    $("finding-count").textContent = "Inspection pending";
+    $("finding-count").textContent = "Base token checks pending";
     $("recommendation").textContent = "Waiting for the Base token verification results.";
     resetSection("identity-status", "identity-fields", "identity-codes", "PENDING");
     resetSection("b20-status", "b20-fields", "b20-codes", "PENDING");
@@ -400,8 +400,8 @@
     const noObservation = Math.max(0, total - Math.max(withPrice, withLiquidity));
     renderMarketBars("market-coverage-chart", [
       { label: "Base price + pool liquidity", value: withBoth, tone: "green" },
-      { label: "Price only", value: Math.max(0, withPrice - withBoth), tone: "blue" },
-      { label: "Liquidity only", value: Math.max(0, withLiquidity - withBoth), tone: "purple" },
+      { label: "Base price only", value: Math.max(0, withPrice - withBoth), tone: "blue" },
+      { label: "Pool liquidity only", value: Math.max(0, withLiquidity - withBoth), tone: "purple" },
       { label: "No price or pool data", value: noObservation, tone: "amber" },
     ].filter((row) => row.value > 0 || total === 0).map((row) => ({ ...row, display: `${row.value} / ${total}` })));
 
@@ -422,7 +422,7 @@
 
     const liquidity = discoveredStocks.map(marketLiquidity).filter((value) => value !== null && value >= 0);
     const bands = [
-      ["Not returned by provider", total - liquidity.length],
+      ["Pool liquidity not returned", total - liquidity.length],
       ["<$10k", liquidity.filter((value) => value < 10_000).length],
       ["$10k–$100k", liquidity.filter((value) => value >= 10_000 && value < 100_000).length],
       ["$100k+", liquidity.filter((value) => value >= 100_000).length],
@@ -634,13 +634,13 @@
         if (note) { const small = document.createElement("small"); small.textContent = note; item.appendChild(small); }
         metrics.appendChild(item);
       };
-      addMetric("Issuer reference", referencePrice === null ? "Unavailable" : marketMoney(referencePrice));
-      addMetric("Base price", price === null ? "Unavailable" : marketMoney(price));
+      addMetric("Issuer NAV", referencePrice === null ? "Issuer NAV unavailable" : marketMoney(referencePrice));
+      addMetric("Base pool price", price === null ? "Base pool price unavailable" : marketMoney(price));
       addMetric("Gap", gapPct === null ? "—" : `${gapPct > 0 ? "+" : ""}${gapPct.toFixed(2)}%`);
-      addMetric("24h change", change === null ? "—" : `${change > 0 ? "+" : ""}${change.toFixed(2)}%`);
+      addMetric("24h price change", change === null ? "—" : `${change > 0 ? "+" : ""}${change.toFixed(2)}%`);
       addMetric("Pool liquidity", totalLiquidity === null ? "Pool liquidity not returned" : marketMoney(totalLiquidity),
         liquidity.observation_timestamp || liquidity.checked_at || market.checked_at || "Pool observation time not returned");
-      addMetric("Pools", poolCount === null ? "—" : String(poolCount));
+      addMetric("Base pools", poolCount === null ? "—" : String(poolCount));
       const address = document.createElement("code");
       address.className = "market-contract";
       address.textContent = stock.contract_address;
@@ -826,7 +826,7 @@
     svg.addEventListener("pointerleave", hidePoint);
     chart.append(svg, tooltip);
     chart.setAttribute("aria-label", svg.getAttribute("aria-label"));
-    $("stock-history-status").textContent = `${usable.length.toLocaleString()} real hourly candles · ${data.pool?.address || "Base pool"} · checked ${data.checked_at || "now"} · hover or touch the chart for a price point`;
+    $("stock-history-status").textContent = `${usable.length.toLocaleString()} real hourly candles · Base/USDC pool ${data.pool?.address || "address not returned"} · observed ${data.checked_at || "time not returned"} · move or touch the chart to inspect a price candle`;
   };
   const loadStockHistory = async (symbol) => {
     selectedHistorySymbol = symbol;
@@ -851,7 +851,7 @@
     publishStockHistory();
     if (!symbol) { setHistoryEmpty("No Base pool OHLCV candles available.", "Select a tokenized stock to view its Base pool history."); return; }
     stockHistoryRequest = new AbortController();
-    setHistoryEmpty("Loading real market data…", "Requesting Coinbase identity and Base pool OHLCV.");
+    setHistoryEmpty("Loading Base pool OHLCV…", "Requesting Coinbase token identity and Base/USDC pool candles.");
     try {
       const data = await requestJson(`/api/stockshield/history?symbol=${encodeURIComponent(symbol)}`, stockHistoryRequest.signal);
       if (sequence !== stockHistorySequence) return;
@@ -987,19 +987,19 @@
     results.setAttribute("aria-busy", "true");
     preparePending(address);
     button.disabled = true;
-    button.textContent = "Inspecting…";
+    button.textContent = "Checking token…";
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10_000);
     try {
       const [inspection, contract] = await Promise.all([
         requestJson(`/api/stockshield/inspect?address=${encodeURIComponent(address)}`, controller.signal),
         requestJson(`/api/stockshield/contract-security?address=${encodeURIComponent(address)}`, controller.signal)
-          .catch((error) => ({ status: "UNVERIFIED", token_address: address, chain_id: 8453, evidence: ["OPTIONAL_CONTRACT_AUDIT_UNAVAILABLE"], reason_code: "OPTIONAL_CONTRACT_AUDIT_UNAVAILABLE", error_message: error instanceof Error ? error.message : "Optional contract audit evidence is unavailable; the main inspection remains valid." }))
+          .catch((error) => ({ status: "UNVERIFIED", token_address: address, chain_id: 8453, evidence: ["OPTIONAL_CONTRACT_AUDIT_UNAVAILABLE"], reason_code: "OPTIONAL_CONTRACT_AUDIT_UNAVAILABLE", error_message: error instanceof Error ? error.message : "The external contract-audit source did not return a result; the Base token inspection remains separate." }))
       ]);
       renderAssessment(inspection, contract, address);
       results.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     } catch (requestError) {
-      const message = requestError?.name === "AbortError" ? "StockShield request timed out. Evidence is unavailable." : requestError instanceof Error ? requestError.message : "StockShield could not be reached to verify this Base token. Contract and pool evidence are unavailable.";
+      const message = requestError?.name === "AbortError" ? "Base token verification timed out. Contract and pool evidence are unavailable." : requestError instanceof Error ? requestError.message : "StockShield could not be reached to verify this Base token. Contract and pool evidence are unavailable.";
       renderFailure(message, address);
       results.scrollIntoView({ block: "start", behavior: "auto" });
     } finally {
