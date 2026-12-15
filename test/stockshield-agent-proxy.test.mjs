@@ -533,8 +533,8 @@ test("Market directory retains assets with missing price or liquidity and pagina
   assert.match(clientScript, /market\.price_usd/);
   assert.match(clientScript, /reported_total_liquidity_usd/);
   assert.match(clientScript, /DISCOVERY_PAGE_SIZE = 20/);
-  assert.match(clientScript, /Not reported/);
-  assert.match(clientScript, /Data unavailable/);
+  assert.match(clientScript, /Pool liquidity not returned/);
+  assert.match(clientScript, /Base price and pool liquidity unavailable/);
   assert.match(proxy, /parsed\.stocks\.length <= 500/);
   assert.match(proxy, /REFERENCE_DATA_AVAILABLE/);
   assert.doesNotMatch(clientScript, /eligibleStocks/);

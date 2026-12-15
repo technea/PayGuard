@@ -204,7 +204,7 @@ test("GET /stockshield serves the Stock Market tape", async () => {
   assert.equal(response.status, 200);
   const html = await response.text();
   assert.match(html, /<h1 id="page-title">Base tokenized stocks<\/h1>/);
-  assert.match(html, /Issuer reference/);
+  assert.match(html, /Coinbase issuer NAV/);
   assert.match(html, /Base price/);
   assert.match(html, /Gap/);
   assert.match(html, /Pool liquidity/);
@@ -221,7 +221,7 @@ test("GET /stockshield serves the Stock Market tape", async () => {
   assert.match(jsText, /reported_total_liquidity_usd/);
   assert.match(jsText, /stock\.market\?\.price_usd/);
   assert.match(jsText, /DISCOVERY_PAGE_SIZE = 20/);
-  assert.match(jsText, /Data unavailable/);
+  assert.match(jsText, /Base price and pool liquidity unavailable/);
 });
 
 test("GET /calculators serves the read-only calculator workspace and its modules", async () => {

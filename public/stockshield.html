@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Live Base tokenized-stock market data and security evidence from PayGuard.">
   <meta name="theme-color" content="#0b0e12">
-  <title>Stock Market | PayGuard</title>
+  <title>Base Tokenized Stocks | PayGuard</title>
   <link rel="icon" type="image/svg+xml" href="/assets/payguard-mark.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -41,100 +41,100 @@
           <h1 id="page-title">Base tokenized stocks</h1>
           <p class="ss-lede">Issuer and token identity come from Coinbase. Base market prices and reported pool liquidity come from BStocks.</p>
         </div>
-        <div class="ss-network" aria-label="Network scope">
+        <div class="ss-network" aria-label="StockShield network">
           <span class="ss-network-dot" aria-hidden="true"></span>
           <span>Base Mainnet</span>
           <code>8453</code>
         </div>
       </section>
 
-      <section class="ss-overview market-summary" aria-label="Market data summary">
+      <section class="ss-overview market-summary" aria-label="Base tokenized-stock data summary">
         <article class="ss-overview-cell market-summary-card">
-          <div class="ss-overview-label">Tracked assets</div>
+          <div class="ss-overview-label">Tracked tokenized stocks</div>
           <div class="ss-overview-value" id="market-total">—</div>
-          <p>Issuer-referenced Base tokens</p>
+          <p>Coinbase-listed Base stock tokens</p>
         </article>
         <article class="ss-overview-cell market-summary-card">
-          <div class="ss-overview-label">Price available</div>
+          <div class="ss-overview-label">Stocks with a Base price</div>
           <div class="ss-overview-value" id="market-price-count">—</div>
-          <p>Current indexed DEX observations</p>
+          <p>Current BStocks price reports</p>
         </article>
         <article class="ss-overview-cell market-summary-card">
-          <div class="ss-overview-label">Liquidity reported</div>
+          <div class="ss-overview-label">Stocks with pool liquidity</div>
           <div class="ss-overview-value" id="market-liquidity-count">—</div>
-          <p>Provider-reported Base pool data</p>
+          <p>BStocks-reported Base pool depth</p>
         </article>
         <article class="ss-overview-cell market-summary-card">
-          <div class="ss-overview-label">Missing observations</div>
+          <div class="ss-overview-label">Stocks missing price or liquidity</div>
           <div class="ss-overview-value" id="market-missing-count">—</div>
-          <p>Shown below, never silently removed</p>
+          <p>Missing prices and pool data remain visible below</p>
         </article>
       </section>
 
-      <section class="market-insight-grid" aria-label="Market coverage charts">
+      <section class="market-insight-grid" aria-label="Base stock market coverage charts">
         <article class="market-insight-card">
-          <div class="market-insight-head"><div><p class="ss-kicker">COVERAGE</p><h2>What data is available?</h2></div><span class="market-chart-note">498 registry assets</span></div>
-          <div id="market-coverage-chart" class="market-bar-chart" role="img" aria-label="Market data coverage chart"></div>
-          <p class="market-chart-footnote">Counts are based on current provider responses. Unavailable does not mean zero.</p>
+          <div class="market-insight-head"><div><p class="ss-kicker">STOCK COVERAGE</p><h2>Base stock data coverage</h2></div><span class="market-chart-note">498 Coinbase stock tokens</span></div>
+          <div id="market-coverage-chart" class="market-bar-chart" role="img" aria-label="Base tokenized-stock price and liquidity coverage chart"></div>
+          <p class="market-chart-footnote">Counts reflect provider responses. Missing prices and pool values are not treated as zero.</p>
         </article>
         <article class="market-insight-card">
-          <div class="market-insight-head"><div><p class="ss-kicker">REFERENCE GAP</p><h2>NAV versus Base price</h2></div><span class="market-chart-note">Priced assets only</span></div>
-          <div id="market-gap-chart" class="market-bar-chart" role="img" aria-label="NAV versus Base price gap chart"></div>
-          <p class="market-chart-footnote">The gap is calculated only when both values are returned; it is not an execution quote.</p>
+          <div class="market-insight-head"><div><p class="ss-kicker">ISSUER NAV GAP</p><h2>Coinbase issuer NAV vs Base pool price</h2></div><span class="market-chart-note">Stocks with both prices</span></div>
+          <div id="market-gap-chart" class="market-bar-chart" role="img" aria-label="Coinbase issuer NAV and Base pool price gap chart"></div>
+          <p class="market-chart-footnote">The gap compares the Base pool price with the issuer NAV. It appears only when both values are returned and is not an executable quote.</p>
         </article>
         <article class="market-insight-card">
-          <div class="market-insight-head"><div><p class="ss-kicker">REPORTED DEPTH</p><h2>Liquidity bands</h2></div><span class="market-chart-note">Indexed observations</span></div>
-          <div id="market-liquidity-chart" class="market-bar-chart" role="img" aria-label="Reported liquidity bands chart"></div>
-          <p class="market-chart-footnote">Liquidity is provider-reported pool depth, not guaranteed executable depth.</p>
+          <div class="market-insight-head"><div><p class="ss-kicker">REPORTED DEPTH</p><h2>Liquidity bands</h2></div><span class="market-chart-note">Reported Base pools</span></div>
+          <div id="market-liquidity-chart" class="market-bar-chart" role="img" aria-label="Base pool liquidity bands chart"></div>
+          <p class="market-chart-footnote">Reported Base pool depth does not guarantee that the full amount can be traded.</p>
         </article>
       </section>
 
-      <section class="market-context-strip" aria-label="Live market context">
-        <article class="market-context-card"><span class="market-context-label">Base RPC</span><strong id="rpc-context-status">Checking</strong><small id="rpc-context-detail">Read-only chain health</small></article>
-        <article class="market-context-card"><span class="market-context-label">Market reference</span><strong id="basis-context-status">Checking</strong><small id="basis-context-detail">Market-wide reference context</small></article>
-        <article class="market-context-card"><span class="market-context-label">Tape context</span><strong id="tape-context-status">Checking</strong><small id="tape-context-detail">Cached advisory observations</small></article>
+      <section class="market-context-strip" aria-label="Base tokenized-stock service status">
+        <article class="market-context-card"><span class="market-context-label">Base RPC</span><strong id="rpc-context-status">Checking Base RPC</strong><small id="rpc-context-detail">Base RPC read-only status</small></article>
+        <article class="market-context-card"><span class="market-context-label">Issuer NAV</span><strong id="basis-context-status">Checking issuer NAV</strong><small id="basis-context-detail">Coinbase issuer NAV status</small></article>
+        <article class="market-context-card"><span class="market-context-label">Base pool volume</span><strong id="tape-context-status">Checking Base pool volume</strong><small id="tape-context-detail">Cached Base DEX volume status</small></article>
       </section>
 
-      <nav class="ss-section-nav" aria-label="Stock Market sections">
-        <a href="#stock-directory" aria-current="page">Stock Market</a>
-        <a href="#contract-investigation">Token analysis</a>
-        <a href="#inspection-results">Risk evidence</a>
+      <nav class="ss-section-nav" aria-label="StockShield sections">
+        <a href="#stock-directory" aria-current="page">Tokenized stocks</a>
+        <a href="#contract-investigation">Token verification</a>
+        <a href="#inspection-results">Security evidence</a>
       </nav>
 
       <section id="stock-directory" class="ss-evidence-section ss-discovery market-tape-panel" aria-labelledby="discovery-title">
         <div class="ss-section-head market-tape-heading">
-          <div><p class="ss-kicker">COINBASE TOKENIZED STOCKS</p><h2 id="discovery-title">Base tokenized stocks</h2><p class="market-section-summary">Select a stock card for its Base price chart. Each card has its own calculator.</p></div>
+          <div><p class="ss-kicker">COINBASE TOKENIZED STOCKS</p><h2 id="discovery-title">Base tokenized stocks</h2><p class="market-section-summary">Select a tokenized-stock card to view its Base pool price history. Use its calculator for stock-specific scenarios.</p></div>
           <div class="market-tape-actions">
-            <span class="market-live-indicator" id="market-live-indicator"><span></span> Waiting for data</span>
+            <span class="market-live-indicator" id="market-live-indicator"><span></span> Loading Base stock prices</span>
             <button class="ss-button ss-button-secondary" id="discovery-refresh" type="button">Refresh</button>
           </div>
         </div>
         <div class="ss-discovery-controls market-controls">
-          <input id="discovery-search" type="search" autocomplete="off" placeholder="Search stocks or ticker…" aria-label="Search stocks or ticker">
-          <select id="discovery-sort" aria-label="Sort stock market rows">
+          <input id="discovery-search" type="search" autocomplete="off" placeholder="Search Base tokenized stocks or ticker…" aria-label="Search Base tokenized stocks or ticker">
+          <select id="discovery-sort" aria-label="Sort Base tokenized stocks">
             <option value="liquidity">Most liquidity</option>
-            <option value="price">Price available first</option>
+            <option value="price">Base price available first</option>
             <option value="ticker">Ticker A–Z</option>
           </select>
         </div>
-        <p id="discovery-status" class="ss-help market-freshness" role="status" aria-live="polite">Loading live Base market data…</p>
-        <div id="discovery-stock-grid" class="market-stock-grid" aria-live="polite" aria-label="Tokenized stock prices"></div>
+        <p id="discovery-status" class="ss-help market-freshness" role="status" aria-live="polite">Loading Coinbase stock listings and Base pool prices…</p>
+        <div id="discovery-stock-grid" class="market-stock-grid" aria-live="polite" aria-label="Base tokenized-stock prices"></div>
         <div class="ss-table-wrap market-table-wrap" id="discovery-table-wrap" hidden tabindex="0" role="region" aria-label="Base tokenized stock market table">
           <table class="ss-table market-table">
             <thead><tr>
-              <th scope="col" class="market-stock-column">Asset</th>
-              <th scope="col" class="ss-number">Issuer reference</th>
+              <th scope="col" class="market-stock-column">Token stock</th>
+              <th scope="col" class="ss-number">Coinbase issuer NAV</th>
               <th scope="col" class="ss-number">Base price</th>
               <th scope="col" class="ss-number">Gap</th>
               <th scope="col" class="ss-number">24h</th>
               <th scope="col" class="ss-number">Pool liquidity</th>
-              <th scope="col">Market data</th>
+              <th scope="col">Price / liquidity</th>
             </tr></thead>
             <tbody id="discovery-rows" aria-live="polite"></tbody>
           </table>
         </div>
         <div class="market-mobile-list" id="discovery-mobile-rows" aria-live="polite" hidden></div>
-        <nav class="ss-discovery-pager" id="discovery-pager" aria-label="Market pages" hidden>
+        <nav class="ss-discovery-pager" id="discovery-pager" aria-label="Stock list pages" hidden>
           <button class="ss-button ss-button-secondary" id="discovery-page-prev" type="button" disabled>Previous</button>
           <span id="discovery-page-label">0 stocks</span>
           <button class="ss-button ss-button-secondary" id="discovery-page-next" type="button" disabled>Next</button>
@@ -146,42 +146,42 @@
             <div id="stock-history-icon" class="market-token-icon market-history-icon" aria-hidden="true"></div>
             <div class="market-history-title-copy">
               <p class="ss-kicker">BASE POOL · REAL OHLCV</p>
-              <h2 id="stock-history-title">Token price history <span id="stock-history-ticker"></span></h2>
+              <h2 id="stock-history-title">Base pool price history <span id="stock-history-ticker"></span></h2>
               <div class="market-history-current">
                 <strong id="stock-history-current-price">—</strong>
-                <span id="stock-history-current-change">Current Base market price</span>
+                <span id="stock-history-current-change">Current Base pool price</span>
               </div>
             </div>
           </div>
         </div>
         <div class="market-history-controls">
-          <div id="stock-history-periods" class="market-history-periods" role="group" aria-label="Historical chart range">
+          <div id="stock-history-periods" class="market-history-periods" role="group" aria-label="Base pool price-history range">
             <button type="button" data-history-period="24h" aria-pressed="true">1D</button>
             <button type="button" data-history-period="7d" aria-pressed="false">7D</button>
             <button type="button" data-history-period="1m" aria-pressed="false">1M</button>
           </div>
-          <span id="stock-history-status" class="market-history-status" role="status" aria-live="polite">Choose a stock to load real price history</span>
+          <span id="stock-history-status" class="market-history-status" role="status" aria-live="polite">Select a tokenized stock to load its Base pool price history</span>
         </div>
-        <div id="stock-history-chart" class="market-history-chart" role="region" aria-label="Historical token price chart">
-          <p class="market-history-empty">Select a stock to view real Base pool candles.</p>
+        <div id="stock-history-chart" class="market-history-chart" role="region" aria-label="Base pool OHLCV price chart">
+          <p class="market-history-empty">Select a tokenized stock to view its Base pool OHLCV candles.</p>
         </div>
-        <dl class="market-history-metrics" aria-label="Real traded volume and price by period">
-          <div><dt>24h volume</dt><dd id="stock-history-volume-24h">—</dd><small id="stock-history-count-24h">No samples</small></div>
-          <div><dt>7d volume</dt><dd id="stock-history-volume-7d">—</dd><small id="stock-history-count-7d">No samples</small></div>
-          <div><dt>1m volume</dt><dd id="stock-history-volume-1m">—</dd><small id="stock-history-count-1m">No samples</small></div>
-          <div><dt>Issuer reference</dt><dd id="stock-history-nav">—</dd><small id="stock-history-nav-state">Reference unavailable</small></div>
+        <dl class="market-history-metrics" aria-label="Base pool volume and price by period">
+          <div><dt>24h volume</dt><dd id="stock-history-volume-24h">—</dd><small id="stock-history-count-24h">No hourly candles</small></div>
+          <div><dt>7d volume</dt><dd id="stock-history-volume-7d">—</dd><small id="stock-history-count-7d">No hourly candles</small></div>
+          <div><dt>1m volume</dt><dd id="stock-history-volume-1m">—</dd><small id="stock-history-count-1m">No hourly candles</small></div>
+          <div><dt>Issuer NAV</dt><dd id="stock-history-nav">—</dd><small id="stock-history-nav-state">Issuer NAV unavailable</small></div>
         </dl>
-        <p class="market-chart-footnote">Hourly USD OHLCV from the selected Base/USDC pool. The issuer reference is shown only when its update time is within 24 hours. Missing candles are never filled or estimated.</p>
+        <p class="market-chart-footnote">Hourly USD OHLCV from the selected Base/USDC pool. The Coinbase issuer NAV is shown only when its update time is within 24 hours. Missing candles are never filled or estimated.</p>
       </section>
         <p id="discovery-empty" class="ss-empty" hidden>No Coinbase tokenized stocks were returned.</p>
-        <p class="ss-context-note">Issuer and token name: Coinbase Tokenized Stocks API. Token issuer: Coinbase Onchain SPV Ltd, as identified in Coinbase token descriptions. Base price and pool liquidity: BStocks API. Gap compares the Base price with the issuer reference.</p>
+        <p class="ss-context-note">Issuer and token name: Coinbase Tokenized Stocks API. Token issuer: Coinbase Onchain SPV Ltd, as identified in Coinbase token descriptions. Base price and pool liquidity: BStocks API. Gap compares the Base pool price with the Coinbase issuer NAV.</p>
       </section>
 
       <section id="contract-investigation" class="ss-lookup" aria-labelledby="lookup-title">
         <div class="ss-section-head">
           <div>
-            <p class="ss-kicker">CHECK A TOKEN ADDRESS</p>
-            <h2 id="lookup-title">Check a Base token</h2>
+            <p class="ss-kicker">VERIFY A TOKENIZED STOCK</p>
+            <h2 id="lookup-title">Verify a Base token</h2>
           </div>
           <p class="ss-section-note">Paste the full contract address. A ticker or company name alone is not enough to identify a token.</p>
         </div>
@@ -189,9 +189,9 @@
           <label for="token-address">Token contract address</label>
           <div class="ss-search-row">
             <input id="token-address" name="token-address" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="0x followed by 40 hexadecimal characters" aria-describedby="address-help address-error">
-            <button class="ss-button ss-button-primary" id="inspect-button" type="submit">Check address</button>
+            <button class="ss-button ss-button-primary" id="inspect-button" type="submit">Verify token</button>
           </div>
-          <p class="ss-help" id="address-help">This check only reads public information. It will never sign, approve or send a transaction.</p>
+          <p class="ss-help" id="address-help">StockShield checks public Base token data only. It never signs, approves or sends transactions.</p>
           <p class="ss-error" id="address-error" role="alert" hidden></p>
         </form>
       </section>
@@ -199,20 +199,20 @@
       <section class="ss-results" id="inspection-results" aria-labelledby="result-title" hidden>
         <div class="ss-result-head">
           <div class="ss-result-title">
-            <p class="ss-kicker">CHECK RESULTS</p>
+            <p class="ss-kicker">TOKEN VERIFICATION RESULTS</p>
             <h2 id="result-title">Issuer identity, contract security and liquidity</h2>
-            <p id="result-summary" class="ss-result-summary">Evidence has not been requested.</p>
+            <p id="result-summary" class="ss-result-summary">This Base token has not been checked yet.</p>
           </div>
           <div class="ss-result-status">
             <span class="ss-status ss-status-large" data-status="NOT_CHECKED" id="result-status">NOT_CHECKED</span>
             <div id="backend-score" class="ss-backend-score" hidden></div>
-            <div id="p0-warning" class="ss-p0-warning" hidden><strong>Verified P0 condition</strong><span id="p0-list"></span></div>
+            <div id="p0-warning" class="ss-p0-warning" hidden><strong>Verified critical risk signal</strong><span id="p0-list"></span></div>
           </div>
         </div>
         <div class="ss-contract-line">
-          <span>Inspected Base contract</span>
+          <span>Checked Base token contract</span>
           <code id="result-address"></code>
-          <button type="button" class="ss-copy" id="copy-address">Copy address</button>
+          <button type="button" class="ss-copy" id="copy-address">Copy Base address</button>
         </div>
         <p class="ss-live-message" id="live-message" role="status" aria-live="polite"></p>
 
@@ -224,44 +224,44 @@
           </section>
 
           <section class="ss-evidence-section" aria-labelledby="state-title">
-            <div class="ss-section-title"><h3 id="state-title">Token contract details</h3><span class="ss-status" data-status="UNVERIFIED" id="b20-status">UNVERIFIED</span></div>
+            <div class="ss-section-title"><h3 id="state-title">Base token contract state</h3><span class="ss-status" data-status="UNVERIFIED" id="b20-status">UNVERIFIED</span></div>
             <div class="ss-pair-grid" id="b20-fields"></div>
             <div class="ss-evidence-codes" id="b20-codes"></div>
           </section>
 
           <section class="ss-evidence-section ss-evidence-wide" aria-labelledby="liquidity-title">
-            <div class="ss-section-title"><h3 id="liquidity-title">Reported liquidity</h3><span class="ss-status" data-status="UNVERIFIED" id="liquidity-status">UNVERIFIED</span></div>
-            <p class="ss-context-note">Only liquidity values returned by the configured provider are displayed. Missing data is not estimated.</p>
+            <div class="ss-section-title"><h3 id="liquidity-title">Base pool liquidity</h3><span class="ss-status" data-status="UNVERIFIED" id="liquidity-status">UNVERIFIED</span></div>
+            <p class="ss-context-note">Base pool values appear only when returned by a configured liquidity source. Missing pool data is not estimated.</p>
             <div class="ss-pair-grid" id="liquidity-fields"></div>
-            <div class="ss-table-wrap" id="pool-table-wrap" hidden tabindex="0" role="region" aria-label="Reported Base liquidity pools">
-              <table class="ss-table"><thead><tr><th scope="col">Venue</th><th scope="col">Pool address</th><th scope="col" class="ss-number">Available liquidity</th><th scope="col">Evidence</th></tr></thead><tbody id="pool-rows"></tbody></table>
+            <div class="ss-table-wrap" id="pool-table-wrap" hidden tabindex="0" role="region" aria-label="Base DEX pools for this token">
+              <table class="ss-table"><thead><tr><th scope="col">Base DEX</th><th scope="col">Pool address</th><th scope="col" class="ss-number">Pool liquidity</th><th scope="col">Evidence status</th></tr></thead><tbody id="pool-rows"></tbody></table>
             </div>
-            <p class="ss-empty" id="pool-empty">No pool-level records were returned.</p>
+            <p class="ss-empty" id="pool-empty">No Base liquidity pools were reported for this token.</p>
             <div class="ss-evidence-codes" id="liquidity-codes"></div>
           </section>
 
           <section class="ss-evidence-section" aria-labelledby="contract-title">
-            <div class="ss-section-title"><h3 id="contract-title">Contract risk checks</h3><span class="ss-status" data-status="NOT_CHECKED" id="contract-status">NOT_CHECKED</span></div>
-            <p class="ss-context-note">External audit-provider claims are separate from Base RPC observations.</p>
+            <div class="ss-section-title"><h3 id="contract-title">Base contract security checks</h3><span class="ss-status" data-status="NOT_CHECKED" id="contract-status">NOT_CHECKED</span></div>
+            <p class="ss-context-note">External contract-audit results are shown separately from direct Base RPC observations.</p>
             <div class="ss-pair-grid" id="contract-fields"></div>
             <div class="ss-evidence-codes" id="contract-codes"></div>
           </section>
 
 
           <section class="ss-evidence-section ss-evidence-wide" aria-labelledby="finding-title">
-            <div class="ss-section-title"><h3 id="finding-title">Risks and next steps</h3><span id="finding-count" class="ss-muted">No findings returned</span></div>
-            <div class="ss-findings-layout"><div><ul id="finding-list" class="ss-finding-list"></ul><p id="no-findings" class="ss-empty">No backend findings were returned.</p></div><p id="recommendation" class="ss-recommendation">No recommendation returned.</p></div>
+            <div class="ss-section-title"><h3 id="finding-title">Token security findings and next steps</h3><span id="finding-count" class="ss-muted">No security findings returned</span></div>
+            <div class="ss-findings-layout"><div><ul id="finding-list" class="ss-finding-list"></ul><p id="no-findings" class="ss-empty">No StockShield security findings were returned for this Base token.</p></div><p id="recommendation" class="ss-recommendation">No token-specific recommendation is available. Keep this token UNVERIFIED.</p></div>
           </section>
 
           <section class="ss-evidence-section ss-evidence-wide" aria-labelledby="provenance-title">
-            <div class="ss-section-title"><h3 id="provenance-title">Where this information came from</h3><span class="ss-muted">Source, network, block and time reported by the provider</span></div>
-            <div class="ss-table-wrap" tabindex="0" role="region" aria-label="Where this information came from table">
+            <div class="ss-section-title"><h3 id="provenance-title">Token verification sources</h3><span class="ss-muted">Source, Base chain, block and observation time for each check</span></div>
+            <div class="ss-table-wrap" tabindex="0" role="region" aria-label="Token verification sources table">
               <table class="ss-table"><thead><tr><th scope="col">Evidence</th><th scope="col">Verification</th><th scope="col">Source</th><th scope="col">Chain / block</th><th scope="col">Observed</th></tr></thead><tbody id="provenance-rows"></tbody></table>
             </div>
-            <p id="provenance-empty" class="ss-empty">Provenance will appear after an inspection.</p>
+            <p id="provenance-empty" class="ss-empty">Token source records will appear after verification.</p>
           </section>
         </div>
-        <p class="ss-disclaimer">StockShield compares public blockchain data with available provider references. It cannot prove legal ownership, custody, redemption rights or backing. If information is missing, the token remains unverified.</p>
+        <p class="ss-disclaimer">StockShield compares a Base token's public contract and pool evidence with Coinbase issuer references. It does not establish share ownership, custody, redemption rights or underlying-asset backing. Missing evidence keeps the token unverified.</p>
       </section>
     </main>
     <footer class="ss-footer"><span>PayGuard StockShield</span><span>Read-only security intelligence for Base</span></footer>
