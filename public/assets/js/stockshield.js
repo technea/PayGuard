@@ -353,6 +353,7 @@
   };
 
   const DISCOVERY_PAGE_SIZE = 20;
+  const MAX_DISCOVERY_STOCKS = 1000;
   let discoveryPage = 0;
   const marketNumber = (value) => {
     if (value === null || value === undefined || value === "") return null;
@@ -1045,7 +1046,7 @@
     const timeout = setTimeout(() => controller.abort(), 15_000);
     try {
       const data = await requestJson("/api/stockshield/discovery", controller.signal);
-      if (!Array.isArray(data.stocks) || data.stocks.length > 500 || !Number.isInteger(data.chain_id) || data.chain_id !== 8453) {
+      if (!Array.isArray(data.stocks) || data.stocks.length > MAX_DISCOVERY_STOCKS || !Number.isInteger(data.chain_id) || data.chain_id !== 8453) {
         throw new Error("The StockShield API returned an invalid Base market directory response.");
       }
       discoveredStocks = data.stocks.filter((stock) =>
