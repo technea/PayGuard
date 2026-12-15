@@ -18,7 +18,7 @@
     <main id="calculator-main" class="calc-main">
       <header class="topbar">
         <div class="topbar-title"><span class="eyebrow">PAYGUARD · BASE MAINNET [8453]</span><h1>Risk &amp; Position Planner</h1></div>
-        <div class="topbar-actions"><span class="readonly-pill"><span></span>ACCESS: READ-ONLY</span><button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">Dark mode</button></div>
+        <div class="topbar-actions"><span class="readonly-pill"><span></span>ACCESS: READ-ONLY</span><button class="theme-toggle pg-theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z"/></svg><span>Dark mode</span></button></div>
       </header>
 
       <section class="page-intro" aria-labelledby="intro-title">
@@ -38,7 +38,7 @@
       </nav>
 
       <section class="calculator-panel" id="panel-trade" role="tabpanel" aria-labelledby="tab-trade" data-panel="trade">
-        <div class="panel-heading"><div><p class="eyebrow">POSITION & RISK</p><h2>Trade planner</h2><p>Long-position cash-flow model. Fees and slippage are applied at entry and estimated exit.</p></div><span class="model-tag">RISK-FIRST PLANNING</span></div>
+        <div class="panel-heading"><div><p class="eyebrow">POSITION & RISK</p><h2>Trade planner</h2><p>Long-position cash-flow model. Fees and user-entered execution slippage are applied at entry and estimated exit.</p></div><span class="model-tag">RISK-FIRST PLANNING</span></div>
         <div class="calculator-layout">
           <form class="input-card" data-form="trade" novalidate>
             <div class="card-heading"><h3>Position inputs</h3><span>Editable assumptions</span></div>
@@ -96,8 +96,8 @@
               <label class="field"><span>Account / portfolio equity <small>USD</small></span><input id="trade-equity" name="equity" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional"></label>
               <label class="field"><span>Buy fee <small>%</small></span><input id="trade-buy-fee" name="buyFeePct" type="number" min="0" max="99.999" step="any" value="0"></label>
               <label class="field"><span>Sell fee <small>%</small></span><input id="trade-sell-fee" name="sellFeePct" type="number" min="0" max="99.999" step="any" value="0"></label>
-              <label class="field"><span>Buy slippage <small>%</small></span><input id="trade-buy-slip" name="buySlippagePct" type="number" min="0" max="99.999" step="any" value="0"></label>
-              <label class="field"><span>Sell slippage <small>%</small></span><input id="trade-sell-slip" name="sellSlippagePct" type="number" min="0" max="99.999" step="any" value="0"></label>
+              <label class="field"><span>Buy execution slippage <small>%</small></span><input id="trade-buy-slip" name="buySlippagePct" type="number" min="0" max="99.999" step="any" value="0"></label>
+              <label class="field"><span>Sell execution slippage <small>%</small></span><input id="trade-sell-slip" name="sellSlippagePct" type="number" min="0" max="99.999" step="any" value="0"></label>
               <label class="field"><span>Stop-loss price <small>USD</small></span><input id="trade-stop" name="stopLoss" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional"></label>
               <label class="field"><span>Take-profit price <small>USD</small></span><input id="trade-take-profit" name="takeProfit" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional"></label>
               <label class="field"><span>Risk budget mode</span><select id="trade-risk-mode" name="riskMode"><option value="percent">Percent of equity</option><option value="fixed">Fixed amount</option></select></label>
@@ -126,7 +126,7 @@
               <div id="stockshield-market-comparison" class="stockshield-chart" aria-live="polite"><p class="result-placeholder">Loading StockShield market observations…</p></div>
             </section>
             <section class="output-card impact-chart-card" aria-labelledby="stockshield-impact-title">
-              <div class="card-heading"><h3 id="stockshield-impact-title">Price impact by order size</h3><span>Liquidity context</span></div>
+              <div class="card-heading"><h3 id="stockshield-impact-title">Order execution impact</h3><span>Live quote required</span></div>
               <div id="stockshield-order-impact-chart" class="stockshield-chart" aria-live="polite"><p class="result-placeholder">Select a stock to view its liquidity context.</p></div>
             </section>
             <section class="output-card sensitivity-card"><div class="card-heading"><h3>Exit-price sensitivity</h3><span>Relative to current price</span></div><div class="sensitivity-bars" id="trade-sensitivity"></div></section>

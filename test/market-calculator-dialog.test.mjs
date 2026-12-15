@@ -3,51 +3,37 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const stockshieldHtml = readFileSync(new URL("../public/stockshield.html", import.meta.url), "utf8");
-const dialogScript = readFileSync(new URL("../public/assets/js/market-calculator-dialog.js", import.meta.url), "utf8");
+const stockshieldScript = readFileSync(new URL("../public/assets/js/stockshield.js", import.meta.url), "utf8");
 const calculatorHtml = readFileSync(new URL("../public/calculators.html", import.meta.url), "utf8");
 const calculatorScript = readFileSync(new URL("../public/assets/js/calculators-ui.js", import.meta.url), "utf8");
 const calculatorCss = readFileSync(new URL("../public/assets/css/calculators.css", import.meta.url), "utf8");
-const stockshieldEmbedCss = readFileSync(new URL("../public/assets/css/stockshield-mobile.css", import.meta.url), "utf8");
 const dashboardShellScript = readFileSync(new URL("../public/assets/js/dashboard-shell.js", import.meta.url), "utf8");
 
-test("StockShield Calculate opens a focused calculator dialog inside the existing page", () => {
-  assert.match(stockshieldHtml, /id="market-calculator-dialog"/);
-  assert.match(stockshieldHtml, /id="market-calculator-frame"/);
-  assert.match(stockshieldHtml, /market-calculator-dialog\.js/);
-  assert.match(dialogScript, /a\.market-calculator-link/);
-  assert.match(dialogScript, /event\.preventDefault\(\)/);
-  assert.match(dialogScript, /url\.searchParams\.set\("embed", "1"\)/);
-  assert.match(dialogScript, /dialog\.showModal\(\)/);
-  assert.match(dialogScript, /frame\.src = "about:blank"/);
+test("StockShield Calculate opens the standalone calculator in a new tab", () => {
+  assert.doesNotMatch(stockshieldHtml, /market-calculator-dialog|market-calculator-dialog\.js/);
+  assert.match(stockshieldScript, /calculatorLink\.target = "_blank"/);
+  assert.match(stockshieldScript, /calculatorLink\.rel = "noopener noreferrer"/);
+  assert.match(stockshieldScript, /calculatorUrl\(stock, ticker, price, market\)/);
 });
 
-test("Embedded calculator hides its second dashboard shell but keeps the calculator controls", () => {
-  assert.match(calculatorHtml, /dashboard-refinements\.css[\s\S]*calculators\.css/);
-  assert.match(calculatorScript, /query\.get\("embed"\) !== "1"/);
-  assert.match(calculatorScript, /calculator-embedded/);
-  assert.match(calculatorCss, /html\.calculator-embedded \.calc-sidebar/);
-  assert.match(calculatorCss, /html\.calculator-embedded \.calc-main/);
-  assert.match(calculatorCss, /\.calc-app \.calc-main\s*\{\s*display:\s*block\s*!important/s);
-  assert.match(calculatorCss, /html\.calculator-embedded \.calculator-tabs/);
+test("Calculator route is standalone and does not load the dashboard shell", () => {
+  assert.match(calculatorHtml, /href="\/assets\/css\/calculators\.css"/);
+  assert.doesNotMatch(calculatorHtml, /dashboard-polish\.css|dashboard-refinements\.css|dashboard-shell\.js/);
+  assert.doesNotMatch(calculatorHtml, /<aside class="calc-sidebar"/);
+  assert.match(calculatorScript, /function applyEmbeddedMode\(\)/);
+  assert.match(calculatorHtml, /id="calculator-main"/);
+  assert.match(calculatorHtml, /id="stockshield-order-impact-chart"/);
 });
 
-test("StockShield embed removes its duplicate topbar and calculator route removes its duplicate sidebar", () => {
-  assert.match(stockshieldEmbedCss, /:root\[data-embed="true"\] \.ss-topbar,[\s\S]*?\{\s*display:\s*none\s*!important/s);
+test("Standalone calculator uses full-width responsive Grid layout", () => {
+  assert.match(calculatorCss, /\.calc-app\s*\{[^}]*width:\s*100%/s);
+  assert.match(calculatorCss, /grid-template-columns:\s*minmax\(320px,\s*0\.38fr\)\s+minmax\(0,\s*0\.62fr\)/);
+  assert.match(calculatorCss, /@media\s*\(max-width:\s*1050px\)/);
+  assert.match(calculatorCss, /@media\s*\(max-width:\s*760px\)/);
+  assert.match(calculatorCss, /@media\s*\(max-width:\s*520px\)/);
+});
+
+test("Dashboard StockShield iframe remains a separate dashboard integration", () => {
   assert.match(dashboardShellScript, /frame\.src = "\/stockshield\?embed=1"/);
   assert.doesNotMatch(dashboardShellScript, /href="\/calculators"/);
-  assert.doesNotMatch(calculatorHtml, /<aside class="calc-sidebar"/);
-  assert.match(calculatorHtml, /get\("embed"\) === "1"\)[\s\S]*calculator-embedded/);
-  assert.match(calculatorHtml, /stockshield-directory-rows/);
-  assert.match(calculatorScript, /STOCK_DIRECTORY_PAGE_SIZE/);
-  assert.match(calculatorScript, /stock\.contract_address/);
-});
-
-test("Desktop calculator content is not promoted into the outer dashboard grid", () => {
-  const cssOrder = [
-    calculatorHtml.indexOf('href="/assets/css/dashboard-polish.css"'),
-    calculatorHtml.indexOf('href="/assets/css/dashboard-refinements.css"'),
-    calculatorHtml.indexOf('href="/assets/css/calculators.css"')
-  ];
-  assert.ok(cssOrder.every((position) => position >= 0));
-  assert.deepEqual(cssOrder, [...cssOrder].sort((a, b) => a - b));
 });

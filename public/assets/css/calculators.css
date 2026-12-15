@@ -973,3 +973,16 @@ body { margin: 0; }
   .calculator-tab { font-size: 9px; }
   .market-chart-row, .impact-row { grid-template-columns: 52px minmax(20px, 1fr) minmax(68px, .8fr); gap: 4px; }
 }
+
+
+/* Quote-first order impact: distinguish position sizing from executable market impact. */
+.theme-toggle.pg-theme-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.theme-toggle.pg-theme-toggle svg { width: 17px; height: 17px; flex: 0 0 17px; }
+.theme-toggle.pg-theme-toggle span { white-space: nowrap; }
+.impact-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 12px 0 16px; }
+.impact-metric { min-width: 0; padding: 11px; background: var(--surface-soft); border: 1px solid var(--line); border-radius: 7px; }
+.impact-metric dt { color: var(--muted); font-size: 10px; font-weight: 600; }
+.impact-metric dd { margin: 5px 0 0; color: var(--ink); font: 600 15px var(--mono); overflow-wrap: anywhere; }
+.impact-metric small { display: block; margin-top: 4px; color: var(--muted); font-size: 9px; line-height: 1.45; }
+.impact-section-label { margin: 8px 0; color: var(--ink); font-size: 11px; font-weight: 700; }
+@media(max-width:560px) { .impact-metrics { grid-template-columns: 1fr; } .impact-metric dd { font-size: 14px; } }
