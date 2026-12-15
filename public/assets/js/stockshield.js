@@ -780,7 +780,7 @@
       address.className = "market-contract";
       address.textContent = stock.contract_address;
       const mobileCalculatorLink = calculatorLink.cloneNode(true);
-      card.append(cardHead, metrics, address, mobileCalculatorLink);
+      card.append(mobileCardHead, metrics, address, mobileCalculatorLink);
       mobile.appendChild(card);
     });
 
