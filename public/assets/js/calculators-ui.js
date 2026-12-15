@@ -896,6 +896,8 @@ async function loadStockShieldDirectory() {
       status.textContent = "Directory unavailable · manual mode";
       status.dataset.state = "unavailable";
     }
+    renderStockMarketComparison();
+    renderOrderImpactChart();
     renderMarketNotice(
       "Manual price entry available",
       error.message + " Existing calculator formulas remain available with user-entered assumptions.",
