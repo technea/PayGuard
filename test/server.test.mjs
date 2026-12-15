@@ -430,7 +430,7 @@ test("StockShield Market displays real price and liquidity observations without 
   const html = await response.text();
   assert.match(html, /Base price/);
   assert.match(html, /Pool liquidity/);
-  assert.match(html, /Issuer and token name: Coinbase Tokenized Stocks API/);
+  assert.match(html, /Issuer and token identity come from Coinbase/);
   assert.doesNotMatch(html, /Trade now|eth_sendTransaction/i);
   const jsResponse = await fetch(baseUrl + "/assets/js/stockshield.js");
   const jsText = await jsResponse.text();
