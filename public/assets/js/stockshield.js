@@ -1025,7 +1025,7 @@
         const issuerMap = new Map();
         tokenDirectory.tokens.forEach((token) => {
           const match = typeof token?.description === "string"
-            ? token.description.match(/\\bissued by\\s+(.+?)\\s+in the\\b/i)
+            ? token.description.match(/\bissued by\s+(.+?)\s+in the\b/i)
             : null;
           if (token?.contract_address && match?.[1]) {
             issuerMap.set(String(token.contract_address).toLowerCase(), match[1].trim());
