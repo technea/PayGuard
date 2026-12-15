@@ -76,17 +76,17 @@
         <article class="market-insight-card">
           <div class="market-insight-head"><div><p class="ss-kicker">STOCK COVERAGE</p><h2>Base stock data coverage</h2></div><span class="market-chart-note">498 Coinbase stock tokens</span></div>
           <div id="market-coverage-chart" class="market-bar-chart" role="img" aria-label="Base tokenized-stock price and liquidity coverage chart"></div>
-          <p class="market-chart-footnote">Counts reflect provider responses. Missing prices and pool values are not treated as zero.</p>
+          <p class="market-chart-footnote">Coverage reflects available market data. Missing values are not treated as zero.</p>
         </article>
         <article class="market-insight-card">
           <div class="market-insight-head"><div><p class="ss-kicker">ISSUER NAV GAP</p><h2>Coinbase issuer NAV vs Base pool price</h2></div><span class="market-chart-note">Stocks with both prices</span></div>
           <div id="market-gap-chart" class="market-bar-chart" role="img" aria-label="Coinbase issuer NAV and Base pool price gap chart"></div>
-          <p class="market-chart-footnote">The gap compares the Base pool price with the issuer NAV. It appears only when both values are returned and is not an executable quote.</p>
+          <p class="market-chart-footnote">Premium or discount is calculated only when both the Base pool price and issuer NAV are available. It is not an executable quote.</p>
         </article>
         <article class="market-insight-card">
           <div class="market-insight-head"><div><p class="ss-kicker">REPORTED DEPTH</p><h2>Liquidity bands</h2></div><span class="market-chart-note">Reported Base pools</span></div>
           <div id="market-liquidity-chart" class="market-bar-chart" role="img" aria-label="Base pool liquidity bands chart"></div>
-          <p class="market-chart-footnote">Reported Base pool depth does not guarantee that the full amount can be traded.</p>
+          <p class="market-chart-footnote">Displayed liquidity is indicative and may differ from executable market depth.</p>
         </article>
       </section>
 
@@ -104,7 +104,7 @@
 
       <section id="stock-directory" class="ss-evidence-section ss-discovery market-tape-panel" aria-labelledby="discovery-title">
         <div class="ss-section-head market-tape-heading">
-          <div><p class="ss-kicker">COINBASE TOKENIZED STOCKS</p><h2 id="discovery-title">Base tokenized stocks</h2><p class="market-section-summary">Select a tokenized-stock card to view its Base pool price history. Use its calculator for stock-specific scenarios.</p></div>
+          <div><p class="ss-kicker">COINBASE TOKENIZED STOCKS</p><h2 id="discovery-title">Base tokenized stocks</h2><p class="market-section-summary">Select a stock to review its Base market history or open its valuation calculator.</p></div>
           <div class="market-tape-actions">
             <span class="market-live-indicator" id="market-live-indicator"><span></span> Loading Base stock prices</span>
             <button class="ss-button ss-button-secondary" id="discovery-refresh" type="button">Refresh</button>
@@ -175,7 +175,7 @@
         <p class="market-chart-footnote">Hourly USD OHLCV from the selected Base/USDC pool. The Coinbase issuer NAV is shown only when its update time is within 24 hours. Missing candles are never filled or estimated.</p>
       </section>
         <p id="discovery-empty" class="ss-empty" hidden>No Coinbase tokenized stocks were returned.</p>
-        <p class="ss-context-note">Issuer and token name: Coinbase Tokenized Stocks API. Token issuer: Coinbase Onchain SPV Ltd, as identified in Coinbase token descriptions. Base price and pool liquidity: BStocks API. Gap compares the Base pool price with the Coinbase issuer NAV.</p>
+        <p class="ss-context-note"></p>
       </section>
 
       <section id="contract-investigation" class="ss-lookup" aria-labelledby="lookup-title">
