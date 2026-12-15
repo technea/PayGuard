@@ -13,8 +13,8 @@
   --ss-green: #7bd6a7;
   --ss-amber: #efc66e;
   --ss-red: #ff8f8f;
-  --ss-display: "Space Grotesk", "Segoe UI", sans-serif;
-  --ss-mono: "Fira Code", Consolas, monospace;
+  --ss-display: "Inter", "Segoe UI", sans-serif;
+  --ss-mono: "JetBrains Mono", Consolas, monospace;
   --ss-ease: cubic-bezier(.2, 0, 0, 1);
 }
 
