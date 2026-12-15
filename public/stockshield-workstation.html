@@ -796,7 +796,7 @@
       if (!query) { tokenizedStockSearchResults.textContent = tokenizedStockDirectory.length ? "Search across " + tokenizedStockDirectory.length + " official Base tokenized stocks." : ""; return; }
       if (!tokenizedStockDirectory.length) { tokenizedStockSearchResults.textContent = "Loading official stock directory..."; return; }
       const matches = tokenizedStockDirectory.filter(stock => stock.symbol.toLowerCase().includes(query) || stock.name.toLowerCase().includes(query) || stock.contract_address.toLowerCase() === query).slice(0, 8);
-      if (!matches.length) { tokenizedStockSearchResults.textContent = "No official Coinbase tokenized stock matches this search."; return; }
+      if (!matches.length) { tokenizedStockSearchResults.textContent = "No Base tokenized stocks match this search."; return; }
       const list = document.createElement("div"); list.className = "stock-grid";
       for (const stock of matches) {
         const item = document.createElement("article"); item.className = "stock-item";
