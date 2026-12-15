@@ -12,7 +12,7 @@ test("Market retains URL Analysis and token analysis routes", () => {
   assert.match(html, /<h1 id="page-title">Base tokenized stocks<\/h1>/);
   assert.match(html, /id="stock-directory"/);
   assert.match(html, /id="contract-investigation"/);
-  assert.match(html, /Issuer reference/);
+  assert.match(html, /Coinbase issuer NAV/);
   assert.match(html, /Base price/);
   assert.match(html, /Gap/);
   assert.match(html, /Pool liquidity/);
@@ -49,7 +49,7 @@ test("Stock Market renders a searchable tape and keeps missing observations visi
   assert.match(script, /\/api\/stockshield\/history\?symbol=/);
   assert.match(script, /market-history-crosshair/);
   assert.match(script, /Base price and pool liquidity unavailable/);
-  assert.match(script, /Not returned by provider/);
+  assert.match(script, /Pool liquidity not returned/);
   assert.doesNotMatch(script, /eligibleStocks/);
   assert.match(theme, /font-family:"Poppins"/);
   assert.match(theme, /\.market-table tbody td/);
@@ -85,8 +85,8 @@ test("StockShield visible copy is specific to Base tokenized stocks and verifica
   assert.match(html, /Token verification sources/);
   assert.match(html, /Base contract security checks/);
   assert.match(html, /Base pool liquidity/);
-  assert.doesNotMatch(html, /What data is available|Where this information came from|Market data<\\/th>/i);
-  assert.doesNotMatch(script, /No backend findings|No findings returned|No recommendation returned|Backend risk score|Market API unavailable|Data unavailable/);
-  assert.match(script, /No StockShield security findings were returned for this token/);
+  assert.doesNotMatch(html, /What data is available|Where this information came from|No backend findings|No recommendation returned|Market data<\\/th>/i);
+  assert.doesNotMatch(script, /No backend findings|No findings returned|No recommendation returned|Backend risk score|Market API unavailable|Data unavailable|Not reported|Connection unavailable/i);
+  assert.match(script, /No StockShield security findings were returned for this Base token/);
   assert.match(script, /Base token inspection completed/);
 });
