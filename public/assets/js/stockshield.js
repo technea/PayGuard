@@ -307,10 +307,10 @@
     if (!contextFlags.basis) {
       if (gaps.length) {
         const median = gaps[Math.floor(gaps.length / 2)];
-        setContextCard("basis", "ok", "Available (advisory)",
-          `DEX price vs Coinbase NAV · ${gaps.length} of ${stocks.length} stocks · median gap ${median.toFixed(2)}% (not an alert; NAV is held while the market is closed)`);
+        setContextCard("basis", "ok", "Calculated (advisory)",
+          `Base price vs issuer NAV · ${gaps.length} of ${stocks.length} stocks · median gap ${median.toFixed(2)}% (not an alert; NAV can remain unchanged while the market is closed)`);
       } else {
-        setContextCard("basis", "warn", "Unverified", "No tracked Base stock currently has both a Base market price and an issuer NAV reference.");
+        setContextCard("basis", "warn", "Not enough data", "A Base price and issuer NAV reference are needed to calculate this comparison.");
       }
     }
     if (!contextFlags.tape) {
@@ -336,7 +336,7 @@
     }
     contextFlags.basis = basis?.status === "REFERENCE_AVAILABLE";
     contextFlags.tape = tape?.status === "REFERENCE_AVAILABLE";
-    if (contextFlags.basis) setContextCard("basis", "ok", "Available", `${basis.freshness || "Provider reference"} · advisory only`);
+    if (contextFlags.basis) setContextCard("basis", "ok", "Reference loaded", `${basis.freshness || "Issuer NAV reference"} · advisory only`);
     if (contextFlags.tape) setContextCard("tape", "ok", "Available", `${tape.freshness || "Provider reference"} · market-wide`);
     deriveContextFromDiscovery();
   };
