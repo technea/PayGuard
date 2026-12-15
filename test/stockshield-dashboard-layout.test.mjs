@@ -37,7 +37,7 @@ test("Stock Market renders a searchable tape and keeps missing observations visi
   assert.match(script, /calcLink\.textContent = "Calculator"/);
   assert.match(script, /discovery-stock-grid"\)\.hidden = true/);
   assert.match(css, /market-stock-card-calculator:focus-visible/);
-  assert.match(html, /Issuer and token identity come from Coinbase/);
+  assert.match(html, /Review Base tokenized stocks, compare issuer NAV with Base prices/);
   assert.match(script, /MAX_DISCOVERY_STOCKS = 1000/);
   assert.match(script, /data\.stocks\.length > MAX_DISCOVERY_STOCKS/);
   assert.match(html, /id="discovery-stock-grid"/);
@@ -49,7 +49,7 @@ test("Stock Market renders a searchable tape and keeps missing observations visi
   assert.match(script, /\/api\/stockshield\/history\?symbol=/);
   assert.match(script, /market-history-crosshair/);
   assert.match(script, /Base price and pool liquidity unavailable/);
-  assert.match(script, /Pool liquidity not returned/);
+  assert.match(script, /Liquidity unavailable/);
   assert.doesNotMatch(script, /eligibleStocks/);
   assert.match(theme, /font-family:"Poppins"/);
   assert.match(theme, /\.market-table tbody td/);
@@ -65,7 +65,7 @@ test("Stock Market renders a searchable tape and keeps missing observations visi
 test("Market UI does not add trading or fabricate observations", () => {
   assert.doesNotMatch(html, /Trade now|Buy stock|Sell stock/i);
   assert.doesNotMatch(script, /executeTrade|eth_sendTransaction/);
-  assert.match(html, /Issuer and token identity come from Coinbase/);
+  assert.match(html, /Review Base tokenized stocks, compare issuer NAV with Base prices/);
   assert.match(script, /Base stock-market request timed out. No refreshed prices or pool-liquidity values are available/);
 });
 
@@ -85,7 +85,10 @@ test("StockShield visible copy is specific to Base tokenized stocks and verifica
   assert.match(html, /Token verification sources/);
   assert.match(html, /Base contract security checks/);
   assert.match(html, /Base pool liquidity/);
-  assert.doesNotMatch(html, /What data is available|Where this information came from|No backend findings|No recommendation returned/i);
+  assert.match(html, /BASE LIQUIDITY/);
+  assert.match(html, /Base pool liquidity is shown when available/);
+  assert.doesNotMatch(script, /BStocks|DexScreener|provider-reported|Provider source|Pool-source error type|Base pool source status|Total reported Base pool liquidity|liquidity reports/i);
+  assert.doesNotMatch(html, /What data is available|Where this information came from|No backend findings|No recommendation returned|BStocks|reported pool liquidity|configured liquidity source|reported Base pools/i);
   assert.doesNotMatch(script, /"No findings returned"|"No recommendation returned"|"Backend risk score"|"Market API unavailable"|"Data unavailable"|"Not reported"|"Connection unavailable"/i);
   assert.match(script, /No StockShield security findings were returned for this Base token/);
   assert.match(script, /Base token inspection completed/);
