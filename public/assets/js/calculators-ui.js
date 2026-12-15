@@ -369,7 +369,7 @@ function renderStockMarketComparison() {
   container.replaceChildren();
   if (!entries.length) {
     const empty = document.createElement("p"); empty.className = "chart-empty-state";
-    empty.textContent = metric === "volume" ? "24-hour volume is not available in the returned StockShield observations." : metric === "change" ? "24-hour price change is not available in the returned StockShield observations." : "Reported liquidity is not available for the current StockShield directory.";
+    empty.textContent = metric === "volume" ? "24-hour volume is not available in the returned StockShield observations." : metric === "change" ? "24-hour price change is not available in the returned StockShield observations." : "Base pool liquidity is not available for the current stock list.";
     container.appendChild(empty); return;
   }
   const max = Math.max(...entries.map((item) => Math.abs(item.value)), 1e-12);
@@ -385,7 +385,7 @@ function renderStockMarketComparison() {
     row.append(name, track, label); container.appendChild(row);
   });
   const note = document.createElement("p"); note.className = "chart-footnote";
-  note.textContent = metric === "liquidity" ? "Top reported liquidity observations; not guaranteed executable depth." : metric === "volume" ? "Top reported 24-hour volume observations; values may be unavailable or delayed." : "Largest absolute 24-hour moves from available StockShield observations.";
+  note.textContent = metric === "liquidity" ? "Base stocks with the highest pool liquidity; indicative values, not executable depth." : metric === "volume" ? "Base 24-hour trading volume across available stocks; values may be unavailable or delayed." : "Largest absolute 24-hour moves from available StockShield observations.";
   container.appendChild(note);
 }
 function renderOrderImpactChart(result = null) {
@@ -460,7 +460,7 @@ function renderOrderImpactChart(result = null) {
   const note = document.createElement("p");
   note.className = "chart-footnote";
   note.textContent = stock
-    ? "StockShield currently provides a reference price and aggregate reported liquidity, not pool reserves or an executable swap quote. Dollar impact, percentage impact, execution price and output are therefore unavailable—not estimated."
+    ? "StockShield displays a reference price and aggregate Base pool liquidity, not individual pool reserves or an executable swap quote. Dollar impact, percentage impact, execution price and output are therefore unavailable—not estimated."
     : "Select an asset and enter a valid position. Execution impact remains unavailable until a reserve-based model or live execution quote is supplied.";
   container.appendChild(note);
 }
@@ -680,7 +680,7 @@ function renderStockDirectory() {
     if (change !== null) changeCell.className = change > 0 ? "positive" : change < 0 ? "negative" : "";
 
     const liquidityCell = document.createElement("td");
-    liquidityCell.textContent = liquidity === null ? "Not reported" : formatMoney(liquidity);
+    liquidityCell.textContent = liquidity === null ? "Unavailable" : formatMoney(liquidity);
     if (liquidity === null) liquidityCell.className = "market-missing";
 
     const actionCell = document.createElement("td");
@@ -814,15 +814,14 @@ async function refreshStockMarket(address = selectedStock?.contract_address) {
     }
     const price = positivePrice(snapshot.price_usd);
     if (price !== null) {
-      const source = snapshot.price_source || "StockShield indexed Base market";
+      const source = "Base market data";
       const updated = snapshot.checked_at || snapshot.observation_timestamp || "";
       setAutomaticMarketPrice(price, source, updated);
     } else {
       const retainedPrice = positivePrice(numberValue("trade-current-price"));
-      const retainedSource = prefillInfo.source;
       const detail = retainedPrice
-        ? "No new publishable Base DEX price was returned. The previously supplied " + formatMoney(retainedPrice) +
-          " value from " + (retainedSource || "the Market page") + " is retained as a reference only; verify it or enter a manual price."
+        ? "No new publishable Base DEX price is available. The previously supplied " + formatMoney(retainedPrice) +
+          " value is retained as a reference only; verify it or enter a manual price."
         : "No publishable Base DEX price is currently available for this contract. Enter a manual current / exit price to run the scenario. Missing price data does not mean zero value.";
       prefillInfo.stale = true;
       renderMarketNotice("No current StockShield market price", detail, "unavailable");
@@ -970,7 +969,7 @@ function applyMarketPrefill() {
   const asset = query.get("asset") || "";
   const name = query.get("name") || "";
   const price = positivePrice(query.get("price"));
-  const source = query.get("source") || "Market source not reported";
+  const source = query.get("source") || "Base market data";
   const updated = query.get("updated") || "";
   const address = query.get("address") || "";
   if (!asset && !name && price === null && !ADDRESS_RE.test(address)) return;
