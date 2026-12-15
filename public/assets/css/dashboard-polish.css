@@ -1,8 +1,8 @@
 /* PayGuard dashboard polish: presentation-only layer. */
 :root {
   color-scheme: light;
-  --pg-font-sans: "Inter", "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --pg-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  --pg-font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --pg-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
   --pg-text-xs: 13px;
   --pg-text-sm: 14px;
   --pg-text-md: 15.5px;
@@ -39,8 +39,8 @@
   --pg-warning: #b45309;
   --pg-danger: #be123c;
   --pg-shadow: 0 1px 3px rgba(15, 23, 42, .05), 0 8px 24px rgba(15, 23, 42, .04);
-  --pg-display: "Plus Jakarta Sans", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --pg-mono: "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --pg-display: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --pg-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
