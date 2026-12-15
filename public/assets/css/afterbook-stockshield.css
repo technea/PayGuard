@@ -356,7 +356,7 @@ h1,h2,h3,.ss-overview-value,.market-summary-card .ss-overview-value{font-family:
   --ss-line:#e2e8f0;
   --ss-line-soft:#eef2f7;
 }
-.market-token-icon img{width:20px;height:20px;display:block;object-fit:contain;border-radius:50%}
+.market-token-icon img{width:24px;height:24px;display:block;object-fit:contain;border-radius:50%}\n.market-token-icon[data-brand="nvidia"]{width:38px;height:38px;flex-basis:38px;border-radius:9px;border-color:#76b900;background:#fff;color:#111}\n.market-token-icon[data-brand="nvidia"] img{width:29px;height:29px;border-radius:0;object-fit:contain}
 .market-token-icon[data-fallback="true"]{font-family:var(--ss-mono);font-size:9px;background:var(--ss-blue-deep);color:var(--ss-blue)}
 .market-section-summary{max-width:62ch;margin:5px 0 0;color:var(--ss-muted);font-size:11px;line-height:1.55}
 :root[data-theme="dark"] .market-section-summary{color:var(--ss-muted)}
