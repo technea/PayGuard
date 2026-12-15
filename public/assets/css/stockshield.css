@@ -532,3 +532,37 @@ html, body { max-width: 100%; overflow-x: clip; }
   .market-stock-card-metrics { gap: 5px; }
   .market-stock-card-metric strong { font-size: 9px; }
 }
+
+/* Clear token identity, issuer details and a visible calculator action on every card. */
+.market-stock-grid[hidden] { display: none !important; }
+.market-stock-card-item { grid-template-rows: minmax(0, 1fr) auto; gap: 7px; }
+.market-stock-card { min-height: 166px; }
+.market-stock-card-token-copy { display: grid; gap: 3px; min-width: 0; }
+.market-stock-card-token-copy small { color: var(--ss-muted); font: 600 9px/1.3 var(--ss-display); letter-spacing: .08em; }
+.market-stock-card-token-copy strong { color: var(--ss-text); font: 600 14px/1.3 var(--ss-display); font-variant-numeric: tabular-nums; }
+.market-stock-card-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; }
+.market-stock-card-metric strong { white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
+.market-stock-card-calculator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: end;
+  gap: 6px;
+  min-height: 32px;
+  padding: 6px 13px;
+  border: 1px solid color-mix(in srgb, var(--ss-blue) 55%, var(--ss-line));
+  border-radius: 6px;
+  color: var(--ss-blue);
+  background: var(--ss-surface);
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.market-stock-card-calculator::after { content: "↗"; font-size: 12px; }
+.market-stock-card-calculator:hover { border-color: var(--ss-blue); color: var(--ss-text); background: var(--ss-raised); text-decoration: none; }
+.market-stock-card-calculator:focus-visible { outline: 3px solid color-mix(in srgb, var(--ss-blue) 40%, transparent); outline-offset: 2px; }
+@media (max-width: 760px) {
+  .market-stock-card { min-height: 158px; }
+  .market-stock-card-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
