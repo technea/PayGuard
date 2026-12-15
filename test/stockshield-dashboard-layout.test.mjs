@@ -36,10 +36,11 @@ test("Stock Market renders a searchable tape and keeps missing observations visi
   assert.match(script, /market\.price_usd/);
   assert.match(script, /reported_total_liquidity_usd/);
   assert.match(script, /DISCOVERY_PAGE_SIZE = 20/);
-  assert.match(script, /api\/stockshield\/tokenized-stocks/);
-  assert.match(script, /issued by/);
+  assert.doesNotMatch(script, /coinbaseIssuerByAddress|legalIssuer|issued by/);
   assert.match(script, /addCardMetric\("Token name"/);
-  assert.match(script, /addCardMetric\("Issuer"/);
+  assert.match(script, /addCardMetric\("Issuer", "Base"\)/);
+  assert.match(script, /addMetric\("Issuer", "Base"\)/);
+  assert.match(script, /auth\.chain_id === 8453 \? "Base"/);
   assert.match(script, /addCardMetric\("Gap"/);
   assert.doesNotMatch(script, /addCardMetric\("Issuer NAV"|addCardMetric\("NAV gap"/);
   assert.match(script, /calcLink\.textContent = "Calculator"/);
