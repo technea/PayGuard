@@ -220,7 +220,7 @@ test("GET /stockshield serves the Stock Market tape", async () => {
   assert.match(jsText, /reference_price_usd/);
   assert.match(jsText, /reported_total_liquidity_usd/);
   assert.match(jsText, /stock\.market\?\.price_usd/);
-  assert.match(jsText, /DISCOVERY_PAGE_SIZE = 50/);
+  assert.match(jsText, /DISCOVERY_PAGE_SIZE = 20/);
   assert.match(jsText, /Data unavailable/);
 });
 
