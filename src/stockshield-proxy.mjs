@@ -265,7 +265,8 @@ export async function proxyStockShieldRequest({ operation, address, query, body,
   }
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const operationTimeoutMs = operation === "discovery" ? 8_000 : REQUEST_TIMEOUT_MS;
+  const timeout = setTimeout(() => controller.abort(), operationTimeoutMs);
   try {
     const isPost = operation === "chat";
     const headers = { "X-API-Key": apiKey, Accept: "application/json" };
