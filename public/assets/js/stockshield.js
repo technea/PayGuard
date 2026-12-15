@@ -451,23 +451,27 @@
   const makeStockIcon = (stock, ticker) => {
     const icon = document.createElement("span");
     icon.className = "market-token-icon";
-    const resolved = window.PayGuardStockIcons?.resolve?.(stock, ticker) || { fallback: String(ticker || stock.symbol).slice(0, 3).toUpperCase() };
-    const fallback = () => {
-      icon.replaceChildren();
-      icon.textContent = resolved.fallback;
-      icon.dataset.fallback = "true";
-    };
-    if (!resolved.url) {
-      fallback();
-      return icon;
-    }
+    const label = String(ticker || stock?.symbol || "SS").replace(/[^A-Z0-9]/gi, "").slice(0, 3).toUpperCase() || "SS";
+    const resolved = window.PayGuardStockIcons?.resolve?.(stock, ticker) || { fallback: label };
     const image = document.createElement("img");
-    image.src = resolved.url;
     image.alt = `${stock.name || ticker || stock.symbol} logo`;
     image.loading = "lazy";
     image.decoding = "async";
     image.referrerPolicy = "no-referrer";
-    image.addEventListener("error", fallback, { once: true });
+    const showFallback = () => {
+      if (resolved.fallbackUrl && image.src !== resolved.fallbackUrl) {
+        image.src = resolved.fallbackUrl;
+        icon.dataset.fallback = "true";
+        return;
+      }
+      image.removeEventListener("error", showFallback);
+      icon.replaceChildren();
+      icon.textContent = resolved.fallback || label;
+      icon.dataset.fallback = "true";
+    };
+    image.addEventListener("error", showFallback);
+    image.src = resolved.url || resolved.fallbackUrl || "";
+    if (!image.src) showFallback();
     icon.appendChild(image);
     return icon;
   };
@@ -514,7 +518,7 @@
       const totalLiquidity = marketLiquidity(stock);
       const poolCount = marketNumber(liquidity.pool_count ?? market.pair_count);
       const status = marketStatusLabel(stock);
-      const ticker = stock.underlying_ticker || stock.symbol.replace(/c$/i, "");
+      const ticker = stock.underlying_ticker || stock.symbol.replace(/c$/, "");
 
       const tr = document.createElement("tr");
       tr.className = "market-table-row";
