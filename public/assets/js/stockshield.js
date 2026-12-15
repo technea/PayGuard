@@ -751,11 +751,11 @@
 
       const card = document.createElement("article");
       card.className = "market-mobile-card";
-      const cardHead = document.createElement("div");
-      cardHead.className = "market-mobile-head";
+      const mobileCardHead = document.createElement("div");
+      mobileCardHead.className = "market-mobile-head";
       const cardIdentity = identityWrap.cloneNode(true);
       const cardStatus = statusPill.cloneNode(true);
-      cardHead.append(cardIdentity, cardStatus);
+      mobileCardHead.append(cardIdentity, cardStatus);
       const metrics = document.createElement("div");
       metrics.className = "market-mobile-metrics";
       const addMetric = (label, value, note = "") => {
