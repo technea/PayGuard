@@ -38,8 +38,8 @@
       <section class="ss-intro" aria-labelledby="page-title">
         <div>
           <p class="ss-kicker">PAYGUARD · BASE MAINNET</p>
-          <h1 id="page-title">Tokenized stock market</h1>
-          <p class="ss-lede">Live market tape for issuer-referenced stock tokens on Base. See token price, reported pool liquidity and data freshness in one place. Missing observations stay visible.</p>
+          <h1 id="page-title">Base tokenized stocks</h1>
+          <p class="ss-lede">Issuer and token identity come from Coinbase. Base market prices and reported pool liquidity come from BStocks.</p>
         </div>
         <div class="ss-network" aria-label="Network scope">
           <span class="ss-network-dot" aria-hidden="true"></span>
@@ -124,7 +124,7 @@
 
       <section id="stock-directory" class="ss-evidence-section ss-discovery market-tape-panel" aria-labelledby="discovery-title">
         <div class="ss-section-head market-tape-heading">
-          <div><p class="ss-kicker">BASE MARKET · LIVE TAPE</p><h2 id="discovery-title">Tokenized stock market</h2><p class="market-section-summary">Browse issuer-referenced assets first. Then inspect the evidence behind any contract before acting.</p></div>
+          <div><p class="ss-kicker">COINBASE TOKENIZED STOCKS</p><h2 id="discovery-title">Base tokenized stocks</h2><p class="market-section-summary">Select a stock card for its Base price chart. Each card has its own calculator.</p></div>
           <div class="market-tape-actions">
             <span class="market-live-indicator" id="market-live-indicator"><span></span> Waiting for data</span>
             <button class="ss-button ss-button-secondary" id="discovery-refresh" type="button">Refresh</button>
@@ -190,12 +190,12 @@
           <div><dt>24h volume</dt><dd id="stock-history-volume-24h">—</dd><small id="stock-history-count-24h">No samples</small></div>
           <div><dt>7d volume</dt><dd id="stock-history-volume-7d">—</dd><small id="stock-history-count-7d">No samples</small></div>
           <div><dt>1m volume</dt><dd id="stock-history-volume-1m">—</dd><small id="stock-history-count-1m">No samples</small></div>
-          <div><dt>Coinbase NAV</dt><dd id="stock-history-nav">—</dd><small id="stock-history-nav-state">Reference unavailable</small></div>
+          <div><dt>Issuer reference</dt><dd id="stock-history-nav">—</dd><small id="stock-history-nav-state">Reference unavailable</small></div>
         </dl>
-        <p class="market-chart-footnote">Hourly USD OHLCV from the selected Base/USDC pool. Coinbase NAV is shown as a reference only when its update time is within 24 hours. Missing candles are never filled or estimated.</p>
+        <p class="market-chart-footnote">Hourly USD OHLCV from the selected Base/USDC pool. The issuer reference is shown only when its update time is within 24 hours. Missing candles are never filled or estimated.</p>
       </section>
-        <p id="discovery-empty" class="ss-empty" hidden>No issuer-referenced Base stocks were returned. Market coverage is unverified.</p>
-        <p class="ss-context-note">Data comes from issuer references and indexed Base DEX pools. A missing value means the provider did not return an observation; it is not a zero and is never estimated. Directory membership does not prove legal backing.</p>
+        <p id="discovery-empty" class="ss-empty" hidden>No Coinbase tokenized stocks were returned.</p>
+        <p class="ss-context-note">Issuer and token name: Coinbase Tokenized Stocks API. Token issuer: Coinbase Onchain SPV Ltd, as identified in Coinbase token descriptions. Base price and pool liquidity: BStocks API. Gap compares the Base price with the issuer reference.</p>
       </section>
 
       <section id="contract-investigation" class="ss-lookup" aria-labelledby="lookup-title">

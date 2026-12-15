@@ -4,11 +4,12 @@ import { readFileSync } from "node:fs";
 
 const html = readFileSync(new URL("../public/stockshield.html", import.meta.url), "utf8");
 const script = readFileSync(new URL("../public/assets/js/stockshield.js", import.meta.url), "utf8");
+const css = readFileSync(new URL("../public/assets/css/stockshield.css", import.meta.url), "utf8");
 const theme = readFileSync(new URL("../public/assets/css/afterbook-stockshield.css", import.meta.url), "utf8");
 const shell = readFileSync(new URL("../public/assets/js/dashboard-shell.js", import.meta.url), "utf8");
 
 test("Market retains URL Analysis and token analysis routes", () => {
-  assert.match(html, /<h1 id="page-title">Tokenized stock market<\/h1>/);
+  assert.match(html, /<h1 id="page-title">Base tokenized stocks<\/h1>/);
   assert.match(html, /id="stock-directory"/);
   assert.match(html, /id="contract-investigation"/);
   assert.match(html, /Issuer reference/);
@@ -27,6 +28,16 @@ test("Stock Market renders a searchable tape and keeps missing observations visi
   assert.match(script, /market\.price_usd/);
   assert.match(script, /reported_total_liquidity_usd/);
   assert.match(script, /DISCOVERY_PAGE_SIZE = 20/);
+  assert.match(script, /api\/stockshield\/tokenized-stocks/);
+  assert.match(script, /issued by/);
+  assert.match(script, /addCardMetric\("Token name"/);
+  assert.match(script, /addCardMetric\("Issuer"/);
+  assert.match(script, /addCardMetric\("Gap"/);
+  assert.doesNotMatch(script, /addCardMetric\("Issuer NAV"|addCardMetric\("NAV gap"/);
+  assert.match(script, /calcLink\.textContent = "Calculator"/);
+  assert.match(script, /discovery-stock-grid"\)\.hidden = true/);
+  assert.match(css, /market-stock-card-calculator:focus-visible/);
+  assert.match(html, /Issuer and token name: Coinbase Tokenized Stocks API/);
   assert.match(script, /MAX_DISCOVERY_STOCKS = 1000/);
   assert.match(script, /data\.stocks\.length > MAX_DISCOVERY_STOCKS/);
   assert.match(html, /id="discovery-stock-grid"/);
@@ -54,7 +65,7 @@ test("Stock Market renders a searchable tape and keeps missing observations visi
 test("Market UI does not add trading or fabricate observations", () => {
   assert.doesNotMatch(html, /Trade now|Buy stock|Sell stock/i);
   assert.doesNotMatch(script, /executeTrade|eth_sendTransaction/);
-  assert.match(html, /Missing observations stay visible/);
+  assert.match(html, /Issuer and token name: Coinbase Tokenized Stocks API/);
   assert.match(script, /No market data is being shown until the backend responds/);
 });
 

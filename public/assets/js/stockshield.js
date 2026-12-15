@@ -8,6 +8,7 @@
   let liveTapeFetchedAt = null;
   let selectedBasisTicker = "";
   let selectedHistorySymbol = "";
+  let coinbaseIssuerByAddress = new Map();
   let selectedHistoryPeriod = "24h";
   let stockHistoryData = null;
   let stockHistoryRequest = null;
@@ -706,7 +707,14 @@
       trigger.setAttribute("aria-pressed", String(selectedHistorySymbol === stock.symbol));
       const head = document.createElement("div");
       head.className = "market-stock-card-head";
-      head.append(identityWrap.cloneNode(true), statusPill.cloneNode(true));
+      const tokenIdentity = document.createElement("span");
+      tokenIdentity.className = "market-stock-card-token-copy";
+      const tokenLabel = document.createElement("small");
+      tokenLabel.textContent = "TOKEN STOCK";
+      const tokenSymbol = document.createElement("strong");
+      tokenSymbol.textContent = stock.symbol;
+      tokenIdentity.append(tokenLabel, tokenSymbol);
+      head.append(icon.cloneNode(true), tokenIdentity);
       const priceBlock = document.createElement("div");
       priceBlock.className = "market-stock-card-price";
       const priceValue = document.createElement("strong");
@@ -727,8 +735,10 @@
         item.append(caption, strong);
         cardMetrics.appendChild(item);
       };
-      addCardMetric("Issuer NAV", referencePrice === null ? "Unavailable" : marketMoney(referencePrice));
-      addCardMetric("NAV gap", gapPct === null ? "—" : `${gapPct > 0 ? "+" : ""}${gapPct.toFixed(2)}%`);
+      const legalIssuer = coinbaseIssuerByAddress.get(String(stock.contract_address || "").toLowerCase()) || "Not reported";
+      addCardMetric("Token name", stock.name || "Not reported");
+      addCardMetric("Issuer", legalIssuer);
+      addCardMetric("Gap", gapPct === null ? "—" : `${gapPct > 0 ? "+" : ""}${gapPct.toFixed(2)}%`);
       addCardMetric("Pool liquidity", totalLiquidity === null ? "Not reported" : marketMoney(totalLiquidity));
       trigger.append(head, priceBlock, cardMetrics);
       gridItem.appendChild(trigger);
@@ -737,7 +747,8 @@
       calcLink.href = calculatorUrl(stock, ticker, price, market);
       calcLink.target = "_blank";
       calcLink.rel = "noopener noreferrer";
-      calcLink.textContent = "Open calculator";
+      calcLink.textContent = "Calculator";
+      calcLink.setAttribute("aria-label", `Open calculator for ${ticker || stock.symbol}`);
       gridItem.appendChild(calcLink);
       grid.appendChild(gridItem);
 
@@ -798,7 +809,7 @@
     $("market-liquidity-count").textContent = String(liquidityCount);
     $("market-missing-count").textContent = String(discoveredStocks.length - Math.max(priceCount, liquidityCount));
     $("discovery-status").textContent = rows.length
-      ? `${rows.length} assets · ${priceCount} prices · ${liquidityCount} liquidity observations · sorted by ${sort === "liquidity" ? "reported liquidity" : sort === "price" ? "price availability" : "ticker"}. This directory lists Coinbase positive-supply Base tokenized-stock records. Prices and liquidity are shown only where provider observations are available; missing market data does not remove a stock.`
+      ? `${rows.length} tokens · ${priceCount} Base prices · ${liquidityCount} liquidity reports · sorted by ${sort === "liquidity" ? "reported liquidity" : sort === "price" ? "price availability" : "ticker"}.`
       : "No market rows to display.";
   };
   const historyUsd = (value) => {
@@ -844,9 +855,9 @@
     $("stock-history-nav").textContent = nav?.nav_status === "FRESH" ? historyUsd(nav.effective_nav_usd ?? nav.nav_price_usd) : "—";
     $("stock-history-nav-state").textContent = nav?.nav_status === "FRESH"
       ? (Number.isFinite(Number(data.multiplier)) && Number(data.multiplier) > 0
-        ? `Fresh Coinbase NAV · multiplier ${Number(data.multiplier).toLocaleString(undefined, { maximumFractionDigits: 6 })}`
-        : "Fresh Coinbase NAV · multiplier unavailable")
-      : nav?.nav_status === "STALE" ? `Stale since ${nav.nav_price_updated_at || "unknown"}` : "Coinbase NAV unavailable";
+        ? `Fresh issuer reference · multiplier ${Number(data.multiplier).toLocaleString(undefined, { maximumFractionDigits: 6 })}`
+        : "Fresh issuer reference · multiplier unavailable")
+      : nav?.nav_status === "STALE" ? `Stale since ${nav.nav_price_updated_at || "unknown"}` : "Issuer reference unavailable";
     for (const button of document.querySelectorAll("[data-history-period]")) {
       button.setAttribute("aria-pressed", String(button.dataset.historyPeriod === selectedHistoryPeriod));
     }
@@ -959,7 +970,7 @@
     selectedHistorySymbol = symbol;
     const mobileDetail = window.matchMedia("(max-width: 899px)").matches;
     $("stock-history").hidden = false;
-    $("discovery-stock-grid").hidden = mobileDetail;
+    $("discovery-stock-grid").hidden = true;
     $("stock-directory").classList.toggle("market-detail-mobile", mobileDetail);
     const selectedStock = discoveredStocks.find(stock => String(stock.symbol || "").toUpperCase() === String(symbol || "").toUpperCase()) || null;
     const currentPrice = marketNumber(selectedStock?.market?.price_usd);
@@ -1006,7 +1017,24 @@
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15_000);
     try {
-      const data = await requestJson("/api/stockshield/discovery", controller.signal);
+      const [data, tokenDirectory] = await Promise.all([
+        requestJson("/api/stockshield/discovery", controller.signal),
+        coinbaseIssuerByAddress.size
+          ? Promise.resolve(null)
+          : requestJson("/api/stockshield/tokenized-stocks", controller.signal).catch(() => null),
+      ]);
+      if (Array.isArray(tokenDirectory?.tokens)) {
+        const issuerMap = new Map();
+        tokenDirectory.tokens.forEach((token) => {
+          const match = typeof token?.description === "string"
+            ? token.description.match(/\bissued by\s+(.+?)\s+in the\b/i)
+            : null;
+          if (token?.contract_address && match?.[1]) {
+            issuerMap.set(String(token.contract_address).toLowerCase(), match[1].trim());
+          }
+        });
+        if (issuerMap.size) coinbaseIssuerByAddress = issuerMap;
+      }
       if (!Array.isArray(data.stocks) || data.stocks.length > MAX_DISCOVERY_STOCKS || !Number.isInteger(data.chain_id) || data.chain_id !== 8453) {
         throw new Error("The StockShield API returned an invalid Base market directory response.");
       }

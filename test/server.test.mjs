@@ -203,7 +203,7 @@ test("GET /stockshield serves the Stock Market tape", async () => {
   const response = await fetch(baseUrl + "/stockshield");
   assert.equal(response.status, 200);
   const html = await response.text();
-  assert.match(html, /<h1 id="page-title">Tokenized stock market<\/h1>/);
+  assert.match(html, /<h1 id="page-title">Base tokenized stocks<\/h1>/);
   assert.match(html, /Issuer reference/);
   assert.match(html, /Base price/);
   assert.match(html, /Gap/);
@@ -430,7 +430,7 @@ test("StockShield Market displays real price and liquidity observations without 
   const html = await response.text();
   assert.match(html, /Base price/);
   assert.match(html, /Pool liquidity/);
-  assert.match(html, /Missing observations stay visible/);
+  assert.match(html, /Issuer and token name: Coinbase Tokenized Stocks API/);
   assert.doesNotMatch(html, /Trade now|eth_sendTransaction/i);
   const jsResponse = await fetch(baseUrl + "/assets/js/stockshield.js");
   const jsText = await jsResponse.text();
