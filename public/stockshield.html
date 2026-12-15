@@ -139,6 +139,7 @@
           </select>
         </div>
         <p id="discovery-status" class="ss-help market-freshness" role="status" aria-live="polite">Loading live Base market data…</p>
+        <div id="discovery-stock-grid" class="market-stock-grid" aria-live="polite" aria-label="Tokenized stock prices"></div>
         <div class="ss-table-wrap market-table-wrap" id="discovery-table-wrap" hidden tabindex="0" role="region" aria-label="Base tokenized stock market table">
           <table class="ss-table market-table">
             <thead><tr>
@@ -153,12 +154,46 @@
             <tbody id="discovery-rows" aria-live="polite"></tbody>
           </table>
         </div>
-        <div class="market-mobile-list" id="discovery-mobile-rows" aria-live="polite"></div>
+        <div class="market-mobile-list" id="discovery-mobile-rows" aria-live="polite" hidden></div>
         <nav class="ss-discovery-pager" id="discovery-pager" aria-label="Market pages" hidden>
           <button class="ss-button ss-button-secondary" id="discovery-page-prev" type="button" disabled>Previous</button>
           <span id="discovery-page-label">0 stocks</span>
           <button class="ss-button ss-button-secondary" id="discovery-page-next" type="button" disabled>Next</button>
         </nav>
+      <section id="stock-history" class="ss-evidence-section market-history" aria-labelledby="stock-history-title" hidden>
+        <div class="ss-section-head market-history-head">
+          <div class="market-history-heading">
+            <button id="stock-history-back" class="market-history-back" type="button">‹ Back to stocks</button>
+            <div id="stock-history-icon" class="market-token-icon market-history-icon" aria-hidden="true"></div>
+            <div class="market-history-title-copy">
+              <p class="ss-kicker">BASE POOL · REAL OHLCV</p>
+              <h2 id="stock-history-title">Token price history <span id="stock-history-ticker"></span></h2>
+              <div class="market-history-current">
+                <strong id="stock-history-current-price">—</strong>
+                <span id="stock-history-current-change">Current Base market price</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="market-history-controls">
+          <div id="stock-history-periods" class="market-history-periods" role="group" aria-label="Historical chart range">
+            <button type="button" data-history-period="24h" aria-pressed="true">1D</button>
+            <button type="button" data-history-period="7d" aria-pressed="false">7D</button>
+            <button type="button" data-history-period="1m" aria-pressed="false">1M</button>
+          </div>
+          <span id="stock-history-status" class="market-history-status" role="status" aria-live="polite">Choose a stock to load real price history</span>
+        </div>
+        <div id="stock-history-chart" class="market-history-chart" role="region" aria-label="Historical token price chart">
+          <p class="market-history-empty">Select a stock to view real Base pool candles.</p>
+        </div>
+        <dl class="market-history-metrics" aria-label="Real traded volume and price by period">
+          <div><dt>24h volume</dt><dd id="stock-history-volume-24h">—</dd><small id="stock-history-count-24h">No samples</small></div>
+          <div><dt>7d volume</dt><dd id="stock-history-volume-7d">—</dd><small id="stock-history-count-7d">No samples</small></div>
+          <div><dt>1m volume</dt><dd id="stock-history-volume-1m">—</dd><small id="stock-history-count-1m">No samples</small></div>
+          <div><dt>Coinbase NAV</dt><dd id="stock-history-nav">—</dd><small id="stock-history-nav-state">Reference unavailable</small></div>
+        </dl>
+        <p class="market-chart-footnote">Hourly USD OHLCV from the selected Base/USDC pool. Coinbase NAV is shown as a reference only when its update time is within 24 hours. Missing candles are never filled or estimated.</p>
+      </section>
         <p id="discovery-empty" class="ss-empty" hidden>No issuer-referenced Base stocks were returned. Market coverage is unverified.</p>
         <p class="ss-context-note">Data comes from issuer references and indexed Base DEX pools. A missing value means the provider did not return an observation; it is not a zero and is never estimated. Directory membership does not prove legal backing.</p>
       </section>
