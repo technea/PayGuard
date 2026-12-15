@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { Script } from "node:vm";
 
 const html = readFileSync(new URL("../public/stockshield.html", import.meta.url), "utf8");
 const script = readFileSync(new URL("../public/assets/js/stockshield.js", import.meta.url), "utf8");
@@ -21,6 +22,7 @@ test("Market retains URL Analysis and token analysis routes", () => {
 });
 
 test("Stock Market renders a searchable tape and keeps missing observations visible", () => {
+  assert.doesNotThrow(() => new Script(script, { filename: "public/assets/js/stockshield.js" }));
   assert.match(html, /id="discovery-rows"/);
   assert.match(html, /id="discovery-sort"/);
   assert.match(html, /id="discovery-pager"/);

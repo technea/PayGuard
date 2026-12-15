@@ -453,7 +453,8 @@
     const icon = document.createElement("span");
     icon.className = "market-token-icon";
     const label = String(ticker || stock?.symbol || "SS").replace(/[^A-Z0-9]/gi, "").slice(0, 3).toUpperCase() || "SS";
-    const resolved = window.PayGuardStockIcons?.resolve?.(stock, ticker) || { fallback: label };\n    if (resolved.brand) icon.dataset.brand = resolved.brand;
+    const resolved = window.PayGuardStockIcons?.resolve?.(stock, ticker) || { fallback: label };
+    if (resolved.brand) icon.dataset.brand = resolved.brand;
     const image = document.createElement("img");
     image.alt = `${stock.name || ticker || stock.symbol} logo`;
     image.loading = "lazy";
