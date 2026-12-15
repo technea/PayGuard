@@ -1,0 +1,323 @@
+import test, { before, after, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import http from "node:http";
+import { requestHandler } from "../server.mjs";
+import plugin from "../src/plugin.mjs";
+import { STOCKSHIELD_TOOL_NAMES } from "../src/mcp/stockshield-tools.mjs";
+import { calculateTrade } from "../public/assets/js/calculators-core.js";
+
+const BACKEND_KEY = "test-backend-key-secret";
+const MCP_TOKEN = "test-mcp-token-secret";
+const AAPL = "0x1111111111111111111111111111111111111111";
+const NVDA = "0x2222222222222222222222222222222222222222";
+const MSFT_A = "0x3333333333333333333333333333333333333333";
+const MSFT_B = "0x4444444444444444444444444444444444444444";
+const UNKNOWN = "0x5555555555555555555555555555555555555555";
+const BROKEN = "0x6666666666666666666666666666666666666666";
+
+const rec = (symbol, name, address) => ({ symbol, name, contract_address: address, chain_id: 8453 });
+const market = (address, extra = {}) => ({ token_address: address, chain_id: 8453, status: "AVAILABLE", evidence: ["BASE_DEX_POOL_INDEXED"], price_source: "DexScreener indexed Base pool", checked_at: "2026-12-15T05:00:00Z", ...extra });
+
+const FIXTURES = {
+  search: {
+    AAPLc: { status: "MATCH_FOUND", query: "AAPLc", chain_id: 8453, count: 1, stock: rec("AAPLc", "Apple Inc.", AAPL), matches: [rec("AAPLc", "Apple Inc.", AAPL)] },
+    NVDAc: { status: "MATCH_FOUND", query: "NVDAc", chain_id: 8453, count: 1, stock: rec("NVDAc", "NVIDIA Corp.", NVDA), matches: [rec("NVDAc", "NVIDIA Corp.", NVDA)] },
+    MSFTc: { status: "MULTIPLE_MATCHES", query: "MSFTc", chain_id: 8453, count: 2, stock: null, matches: [rec("MSFTc", "Microsoft Corp.", MSFT_A), rec("MSFTc", "Microsoft Corp. (dup)", MSFT_B)] },
+    ZZZ: { status: "NOT_FOUND", query: "ZZZ", chain_id: 8453, count: 0, stock: null, matches: [] }
+  },
+  market: {
+    [AAPL.toLowerCase()]: market(AAPL, { price_usd: 190.5, volume_24h_usd: 12000, price_change_24h_pct: 1.25, liquidity: { status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS", reported_total_liquidity_usd: 800000 } }),
+    [NVDA.toLowerCase()]: market(NVDA, { status: "NO_ACTIVE_MARKET", price_usd: null, evidence: ["NO_BASE_POOL_INDEXED"], liquidity: { status: "UNVERIFIED", reported_total_liquidity_usd: null } })
+  },
+  discovery: {
+    status: "AVAILABLE", chain_id: 8453, count: 3,
+    stocks: [
+      { ...rec("AAPLc", "Apple Inc.", AAPL), market: { price_usd: 190.5, liquidity: { reported_total_liquidity_usd: 800000 } } },
+      { ...rec("NVDAc", "NVIDIA Corp.", NVDA), market: { price_usd: null, liquidity: { reported_total_liquidity_usd: null } } },
+      { ...rec("TSLAc", "Tesla Inc.", "0x7777777777777777777777777777777777777777"), market: { price_usd: 250, liquidity: { reported_total_liquidity_usd: 1500000 } } }
+    ]
+  }
+};
+
+let backend, backendUrl, mcpServer, mcpUrl;
+let seen = [];
+let backendKeyForServer = BACKEND_KEY;
+
+function sendJson(res, status, body) {
+  res.writeHead(status, { "content-type": "application/json" });
+  res.end(JSON.stringify(body));
+}
+
+function backendHandler(req, res) {
+  const url = new URL(req.url, "http://x");
+  seen.push({ path: url.pathname, query: url.search, key: req.headers["x-api-key"] });
+  if (req.headers["x-api-key"] !== BACKEND_KEY) return sendJson(res, 401, { detail: "bad key" });
+  const tail = url.pathname.split("/").pop().toLowerCase();
+  if (url.pathname === "/stockshield/agent/search") return sendJson(res, 200, FIXTURES.search[url.searchParams.get("q")] ?? FIXTURES.search.ZZZ);
+  if (url.pathname === "/stockshield/discovery") return sendJson(res, 200, FIXTURES.discovery);
+  if (tail === BROKEN) { res.writeHead(500, { "content-type": "text/plain" }); return res.end("INTERNAL SECRET TRACE /srv/app.py"); }
+  if (url.pathname.startsWith("/stockshield/market/")) {
+    const m = FIXTURES.market[tail];
+    return m ? sendJson(res, 200, m) : sendJson(res, 404, { detail: "nope" });
+  }
+  if (url.pathname.startsWith("/stockshield/liquidity/")) return sendJson(res, 200, { status: "UNVERIFIED", token_address: tail, evidence: ["NO_VALID_POOL_LIQUIDITY_DATA"], sources_checked: { dexscreener: "OK" } });
+  if (url.pathname.startsWith("/stockshield/nav/")) return sendJson(res, 200, { status: "NO_DIVERGENCE_DETECTED", evidence: ["NAV_FRESH"], reference_price_usd: 190, dex_price_usd: 190.5, divergence_pct: 0.26, reference_updated_at: "2026-12-15T04:00:00Z" });
+  if (url.pathname.startsWith("/stockshield/authenticity/")) return sendJson(res, 200, tail === UNKNOWN ? { status: "UNVERIFIED", evidence: ["NOT_IN_COINBASE_DIRECTORY"] } : { status: "VERIFIED", evidence: ["REGISTRY_MATCH"], chain_id: 8453, token_address: tail, registered_asset: { symbol: "AAPLc", name: "Apple Inc.", address: tail } });
+  if (url.pathname.startsWith("/stockshield/contract-security/")) return sendJson(res, 200, { status: "UNVERIFIED", chain_id: 8453, token_address: tail, evidence: ["OPTIONAL_CONTRACT_AUDIT_UPSTREAM_UNAVAILABLE"] });
+  if (url.pathname.startsWith("/stockshield/agent/inspect/")) {
+    const src = (status) => ({ status, evidence: [] });
+    return sendJson(res, 200, {
+      status: "UNVERIFIED", token_address: tail, symbol: "AAPLc", findings: [], data_quality: ["CONTRACT_SECURITY_INCOMPLETE"], recommendation: "Do not treat missing evidence as clean.",
+      evidence: { authenticity: src("UNVERIFIED"), oracle: src("UNVERIFIED"), liquidity: src("UNVERIFIED"), market_manipulation: src("UNVERIFIED") },
+      ai_explanation: { status: "DISABLED", text: null }, agent: { mode: "deterministic", ai_narrative_enabled: false, can_override_deterministic_findings: false },
+      transaction_protection: { advisory_only: true, read_only: true, signing_enabled: false, transaction_execution_enabled: false, approval_granted: false }
+    });
+  }
+  return sendJson(res, 404, { detail: "unknown" });
+}
+
+const saved = {};
+const ENV = () => ({
+  MCP_ENABLE_STOCKSHIELD_TOOLS: "true", MCP_AUTH_TOKEN: MCP_TOKEN,
+  STOCKSHIELD_BACKEND_URL: backendUrl, STOCKSHIELD_API_KEY: backendKeyForServer
+});
+
+before(async () => {
+  backend = http.createServer(backendHandler);
+  await new Promise(r => backend.listen(0, "127.0.0.1", r));
+  backendUrl = `http://127.0.0.1:${backend.address().port}`;
+  mcpServer = http.createServer(requestHandler);
+  await new Promise(r => mcpServer.listen(0, "127.0.0.1", r));
+  mcpUrl = `http://127.0.0.1:${mcpServer.address().port}/mcp`;
+  for (const k of ["MCP_ENABLE_STOCKSHIELD_TOOLS", "MCP_AUTH_TOKEN", "MCP_ALLOW_UNAUTHENTICATED", "STOCKSHIELD_BACKEND_URL", "STOCKSHIELD_API_KEY"]) saved[k] = process.env[k];
+});
+after(async () => {
+  for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+  await new Promise(r => mcpServer.close(r));
+  await new Promise(r => backend.close(r));
+});
+beforeEach(() => { seen = []; backendKeyForServer = BACKEND_KEY; Object.assign(process.env, ENV()); });
+
+let rpcId = 1;
+async function rpc(method, params, { token = MCP_TOKEN } = {}) {
+  const headers = { "content-type": "application/json", accept: "application/json, text/event-stream" };
+  if (token) headers.authorization = `Bearer ${token}`;
+  const res = await fetch(mcpUrl, { method: "POST", headers, body: JSON.stringify({ jsonrpc: "2.0", id: rpcId++, method, params }) });
+  const text = await res.text();
+  let json = null;
+  try {
+    if ((res.headers.get("content-type") || "").includes("text/event-stream")) {
+      const data = text.split("\n").filter(line => line.startsWith("data:")).map(line => line.slice(5).trim()).join("");
+      json = JSON.parse(data);
+    } else json = JSON.parse(text);
+  } catch { json = null; }
+  return { status: res.status, json };
+}
+async function callTool(name, args) {
+  const { status, json } = await rpc("tools/call", { name, arguments: args });
+  assert.equal(status, 200);
+  assert.equal(json.result.isError, false, JSON.stringify(json));
+  return JSON.parse(json.result.content[0].text);
+}
+
+test("server exposes the 11 StockShield tools next to the 15 base tools, and no write-capable tool", async () => {
+  const { status, json } = await rpc("tools/list");
+  assert.equal(status, 200);
+  const names = json.result.tools.map(t => t.name);
+  assert.equal(names.length, plugin.tools.length + STOCKSHIELD_TOOL_NAMES.length);
+  for (const name of STOCKSHIELD_TOOL_NAMES) assert.ok(names.includes(name), name);
+  for (const tool of json.result.tools.filter(t => STOCKSHIELD_TOOL_NAMES.includes(t.name))) {
+    assert.ok(tool.description.length > 40 && tool.inputSchema?.type === "object", tool.name);
+  }
+  assert.ok(!names.some(n => /^(send|swap|sign|approve|transfer|execute)/i.test(n) || /_(send|swap|sign|approve|transfer)(_|$)/i.test(n)));
+});
+
+test("StockShield tools are off by default: /mcp keeps the base 15 tools", async () => {
+  delete process.env.MCP_ENABLE_STOCKSHIELD_TOOLS;
+  const { json } = await rpc("tools/list");
+  assert.equal(json.result.tools.length, plugin.tools.length);
+  assert.ok(!json.result.tools.some(t => t.name === "search_stocks"));
+});
+
+test("MCP authentication is enforced", async () => {
+  const none = await rpc("tools/list", undefined, { token: null });
+  const wrong = await rpc("tools/list", undefined, { token: "nope" });
+  assert.ok([401, 403].includes(none.status), String(none.status));
+  assert.ok([401, 403].includes(wrong.status), String(wrong.status));
+  assert.equal(seen.length, 0);
+});
+
+test("search_stocks: match, ambiguous and not found keep the backend's own status", async () => {
+  const one = await callTool("search_stocks", { query: "AAPLc" });
+  assert.equal(one.status, "OK"); assert.equal(one.data.status, "MATCH_FOUND");
+  assert.equal(one.data.stock.contract_address, AAPL);
+  assert.equal((await callTool("search_stocks", { query: "MSFTc" })).data.status, "MULTIPLE_MATCHES");
+  assert.equal((await callTool("search_stocks", { query: "ZZZ" })).data.status, "NOT_FOUND");
+  assert.equal(one.read_only, true);
+  assert.equal(one.sources[0].operation, "search");
+  assert.ok(one.observed_at && one.sources[0].requested_at);
+});
+
+test("get_stock_price: observed values pass through; a missing price stays null, never zero", async () => {
+  const live = await callTool("get_stock_price", { address: AAPL });
+  assert.equal(live.data.price_usd, 190.5);
+  assert.equal(live.data.checked_at, "2026-12-15T05:00:00Z");
+  assert.match(live.limitations.join(" "), /not an executable quote/i);
+  const none = await callTool("get_stock_price", { address: NVDA });
+  assert.equal(none.status, "OK");
+  assert.equal(none.data.price_usd, null);
+  assert.equal(none.data.status, "NO_ACTIVE_MARKET");
+});
+
+test("get_stock_liquidity: verbatim backend result and no inferred price impact", async () => {
+  const r = await callTool("get_stock_liquidity", { address: AAPL });
+  assert.equal(r.data.status, "UNVERIFIED");
+  assert.deepEqual(r.data.evidence, ["NO_VALID_POOL_LIQUIDITY_DATA"]);
+  assert.ok(!JSON.stringify(r).includes("price_impact"));
+  assert.match(r.limitations.join(" "), /price impact is not inferred/i);
+});
+
+test("verify_stock_contract: statuses are the backend's; unavailable audit is never clean; a ticker-only identity is UNVERIFIED", async () => {
+  const ok = await callTool("verify_stock_contract", { address: AAPL });
+  assert.equal(ok.data.identity_status, "VERIFIED");
+  assert.equal(ok.data.contract_audit_status, "UNVERIFIED");
+  assert.notEqual(ok.data.contract_audit_status, "NO_CONTRACT_RISK_SIGNAL_DETECTED");
+  const unknown = await callTool("verify_stock_contract", { address: UNKNOWN });
+  assert.equal(unknown.data.identity_status, "UNVERIFIED");
+  assert.equal(unknown.sources.length, 2);
+});
+
+test("get_stock_nav: NAV is a labelled reference; an unreachable NAV is UNAVAILABLE, not filled in", async () => {
+  const r = await callTool("get_stock_nav", { address: AAPL });
+  assert.equal(r.data.reference_price_usd, 190);
+  assert.equal(r.data.reference_updated_at, "2026-12-15T04:00:00Z");
+  assert.match(r.limitations.join(" "), /not an executable market price/i);
+  backendKeyForServer = "wrong"; Object.assign(process.env, ENV());
+  const down = await callTool("get_stock_nav", { address: AAPL });
+  assert.equal(down.status, "UNAVAILABLE");
+  assert.equal(down.data, null);
+  assert.match(down.errors.join(" "), /authentication failed/i);
+});
+
+test("get_stock_risk_report passes the consolidated inspection through unchanged", async () => {
+  const r = await callTool("get_stock_risk_report", { address: AAPL });
+  assert.equal(r.status, "OK");
+  assert.equal(r.data.status, "UNVERIFIED");
+  assert.deepEqual(r.data.data_quality, ["CONTRACT_SECURITY_INCOMPLETE"]);
+  assert.equal(r.data.transaction_protection.signing_enabled, false);
+});
+
+test("get_stock_details returns the identity evidence for the address", async () => {
+  const r = await callTool("get_stock_details", { address: AAPL });
+  assert.equal(r.data.status, "VERIFIED");
+  assert.equal(r.data.registered_asset.symbol, "AAPLc");
+});
+
+test("compare_stock_markets: resolves unique tickers, flags ambiguous ones, keeps missing values null", async () => {
+  const r = await callTool("compare_stock_markets", { tokens: ["AAPLc", "NVDAc", "MSFTc"] });
+  assert.equal(r.status, "PARTIAL");
+  const [aapl, nvda, msft] = r.data.rows;
+  assert.deepEqual([aapl.resolved, aapl.price_usd, aapl.liquidity_reported_usd], [true, 190.5, 800000]);
+  assert.equal(aapl.identity.symbol, "AAPLc");
+  assert.deepEqual([nvda.resolved, nvda.price_usd, nvda.liquidity_reported_usd, nvda.market_status], [true, null, null, "NO_ACTIVE_MARKET"]);
+  assert.deepEqual([msft.resolved, msft.reason], [false, "AMBIGUOUS_MATCH"]);
+  assert.equal(msft.candidates.length, 2);
+  assert.ok(!("price_usd" in msft));
+  assert.match(r.limitations.join(" "), /not zero and is not estimated/);
+  assert.equal((await callTool("compare_stock_markets", { tokens: ["AAPLc", AAPL] })).status, "OK");
+});
+
+test("get_stock_market_overview: coverage counts, nulls ordered last, rows from the discovery snapshot", async () => {
+  const r = await callTool("get_stock_market_overview", { limit: 2 });
+  assert.equal(r.data.directory_total, 3);
+  assert.equal(r.data.with_price, 2);
+  assert.equal(r.data.with_reported_liquidity, 2);
+  assert.deepEqual(r.data.rows.map(s => s.symbol), ["TSLAc", "AAPLc"]);
+  const all = await callTool("get_stock_market_overview", {});
+  assert.equal(all.data.rows.at(-1).symbol, "NVDAc");
+});
+
+test("calculate_position equals the existing calculator for equity 5000 and 2% risk", async () => {
+  const r = await callTool("calculate_position", { equity: 5000, riskPct: 2, entryPrice: 100, stopLoss: 95 });
+  assert.equal(r.status, "OK");
+  const direct = calculateTrade({ buyFeePct: 0, sellFeePct: 0, buySlippagePct: 0, sellSlippagePct: 0, concentrationLimitPct: 20, minimumRiskReward: 1.5,
+    equity: 5000, riskPct: 2, riskMode: "percent", stopLoss: 95, currentPrice: 100, lots: [{ quantity: 20, entryPrice: 100 }] });
+  assert.equal(r.data.risk_budget_usd, 100);
+  assert.equal(r.data.risk_sized_quantity, 20);
+  assert.equal(r.data.risk_sized_notional_usd, 2000);
+  assert.equal(r.data.maximum_loss_at_stop_usd, direct.outputs.maximumLossAtStop);
+  assert.equal(r.data.exposure_pct_of_equity, direct.outputs.exposurePct);
+  assert.deepEqual(r.warnings, direct.warnings);
+  assert.ok(r.warnings.some(w => w.code === "concentration-high"));
+  assert.equal(r.assumptions.concentrationLimitPct.source, "calculator default");
+  assert.equal(r.assumptions.currentPrice.source, "defaulted to entryPrice");
+  assert.deepEqual(r.sources.map(s => s.state), ["COMPUTED"]);
+  assert.equal(seen.length, 0, "calculators never call the backend");
+});
+
+test("calculate_position rejects bad inputs explicitly", async () => {
+  const both = await callTool("calculate_position", { equity: 5000, riskPct: 2, fixedRisk: 100, entryPrice: 100, stopLoss: 95 });
+  assert.equal(both.status, "INVALID_INPUT");
+  const neither = await callTool("calculate_position", { equity: 5000, entryPrice: 100, stopLoss: 95 });
+  assert.equal(neither.status, "INVALID_INPUT");
+  const above = await callTool("calculate_position", { equity: 5000, riskPct: 2, entryPrice: 100, stopLoss: 105 });
+  assert.equal(above.status, "INVALID_INPUT");
+  assert.match(above.errors.join(" "), /stop-loss must be below/i);
+});
+
+test("calculate_risk returns the calculator's outputs unchanged", async () => {
+  const input = { quantity: 10, entryPrice: 100, currentPrice: 110, stopLoss: 90, equity: 10000, riskPct: 1 };
+  const r = await callTool("calculate_risk", input);
+  const direct = calculateTrade({ buyFeePct: 0, sellFeePct: 0, buySlippagePct: 0, sellSlippagePct: 0, concentrationLimitPct: 20, minimumRiskReward: 1.5,
+    equity: 10000, riskPct: 1, riskMode: "percent", stopLoss: 90, currentPrice: 110, lots: [{ quantity: 10, entryPrice: 100 }] });
+  assert.deepEqual(r.data.outputs, JSON.parse(JSON.stringify(direct.outputs)));
+  assert.deepEqual(r.data.risk_summary, JSON.parse(JSON.stringify(direct.riskSummary)));
+  const bad = await callTool("calculate_risk", { quantity: 0, entryPrice: 100, currentPrice: 110 });
+  assert.equal(bad.status, "INVALID_INPUT");
+  assert.ok(bad.errors.length > 0);
+});
+
+test("invalid addresses are refused before any backend call", async () => {
+  for (const name of ["get_stock_details", "get_stock_price", "get_stock_liquidity", "verify_stock_contract", "get_stock_nav", "get_stock_risk_report"]) {
+    for (const address of ["AAPLc", "0x123", "", undefined]) {
+      const r = await callTool(name, { address });
+      assert.equal(r.status, "INVALID_INPUT", `${name} ${address}`);
+      assert.match(r.errors[0], /full Base token contract address/);
+    }
+  }
+  assert.equal((await callTool("compare_stock_markets", { tokens: ["AAPLc"] })).status, "INVALID_INPUT");
+  assert.equal((await callTool("search_stocks", { query: "  " })).status, "INVALID_INPUT");
+  assert.equal(seen.length, 0);
+});
+
+test("backend failures are explicit UNAVAILABLE states and never echo upstream bodies", async () => {
+  const r = await callTool("get_stock_price", { address: BROKEN });
+  assert.equal(r.status, "UNAVAILABLE");
+  assert.equal(r.data, null);
+  assert.equal(r.sources[0].state, "UNAVAILABLE");
+  assert.doesNotMatch(JSON.stringify(r), /INTERNAL SECRET TRACE|app\.py/);
+  process.env.STOCKSHIELD_BACKEND_URL = "";
+  const unconfigured = await callTool("get_stock_price", { address: AAPL });
+  assert.equal(unconfigured.status, "UNAVAILABLE");
+  assert.match(unconfigured.errors.join(" "), /not configured/i);
+});
+
+test("the backend API key is sent upstream and never appears in any tool result", async () => {
+  const outputs = [];
+  outputs.push(await callTool("search_stocks", { query: "AAPLc" }));
+  outputs.push(await callTool("get_stock_price", { address: AAPL }));
+  outputs.push(await callTool("verify_stock_contract", { address: AAPL }));
+  outputs.push(await callTool("get_stock_risk_report", { address: AAPL }));
+  backendKeyForServer = "wrong"; Object.assign(process.env, ENV());
+  outputs.push(await callTool("get_stock_price", { address: AAPL }));
+  const text = JSON.stringify(outputs);
+  assert.ok(!text.includes(BACKEND_KEY) && !text.includes(MCP_TOKEN) && !text.includes("wrong"));
+  assert.ok(seen.every(s => s.key !== undefined), "key header sent upstream");
+});
+
+test("unknown tools and malformed arguments are handled without crashing the server", async () => {
+  const unknown = await rpc("tools/call", { name: "send_funds", arguments: {} });
+  assert.equal(unknown.json.result.isError, true);
+  const weird = await callTool("get_stock_price", "not-an-object");
+  assert.equal(weird.status, "INVALID_INPUT");
+});
