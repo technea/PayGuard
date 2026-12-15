@@ -352,7 +352,8 @@
     renderBasisChart();
   };
 
-  const DISCOVERY_PAGE_SIZE = 25;
+  const DISCOVERY_PAGE_SIZE = 20;
+  const MAX_DISCOVERY_STOCKS = 1000;
   let discoveryPage = 0;
   const marketNumber = (value) => {
     if (value === null || value === undefined || value === "") return null;
@@ -641,8 +642,11 @@
     const visibleRows = rows.slice(startIndex, startIndex + DISCOVERY_PAGE_SIZE);
     const body = $("discovery-rows");
     const mobile = $("discovery-mobile-rows");
+    const grid = $("discovery-stock-grid");
+    grid.style.setProperty("--stock-grid-rows", String(Math.max(1, Math.min(10, visibleRows.length))));
     body.replaceChildren();
     mobile.replaceChildren();
+    grid.replaceChildren();
 
     visibleRows.forEach((stock) => {
       const market = stock.market || {};
@@ -698,13 +702,61 @@
       tr.append(identity, referenceCell, priceCell, gapCell, changeCell, liquidityCell, statusCell);
       body.appendChild(tr);
 
+      const gridItem = document.createElement("article");
+      gridItem.className = "market-stock-card-item";
+      const priceTrigger = document.createElement("button");
+      priceTrigger.type = "button";
+      priceTrigger.className = "market-stock-card";
+      priceTrigger.dataset.stockSymbol = stock.symbol;
+      priceTrigger.setAttribute("aria-label", `View ${stock.name} (${stock.symbol}) price chart`);
+      priceTrigger.setAttribute("aria-pressed", String(selectedHistorySymbol === stock.symbol));
+
+      const cardHead = document.createElement("div");
+      cardHead.className = "market-stock-card-head";
+      cardHead.append(identityWrap.cloneNode(true), statusPill.cloneNode(true));
+
+      const cardPrice = document.createElement("div");
+      cardPrice.className = "market-stock-card-price";
+      const cardPriceValue = document.createElement("strong");
+      cardPriceValue.textContent = price === null ? "Price unavailable" : marketMoney(price);
+      const cardChange = document.createElement("span");
+      cardChange.className = "market-stock-card-change " + (change === null ? "is-muted" : change >= 0 ? "is-positive" : "is-negative");
+      cardChange.textContent = change === null ? "24h change unavailable" : `${change > 0 ? "+" : ""}${change.toFixed(2)}% · 24h`;
+      cardPrice.append(cardPriceValue, cardChange);
+
+      const cardMetrics = document.createElement("div");
+      cardMetrics.className = "market-stock-card-metrics";
+      const addCardMetric = (label, value) => {
+        const item = document.createElement("div");
+        item.className = "market-stock-card-metric";
+        const caption = document.createElement("span");
+        caption.textContent = label;
+        const strong = document.createElement("strong");
+        strong.textContent = value;
+        item.append(caption, strong);
+        cardMetrics.appendChild(item);
+      };
+      addCardMetric("Issuer NAV", referencePrice === null ? "Unavailable" : marketMoney(referencePrice));
+      addCardMetric("NAV gap", gapPct === null ? "—" : `${gapPct > 0 ? "+" : ""}${gapPct.toFixed(2)}%`);
+      addCardMetric("Pool liquidity", totalLiquidity === null ? "Not reported" : marketMoney(totalLiquidity));
+      priceTrigger.append(cardHead, cardPrice, cardMetrics);
+      gridItem.appendChild(priceTrigger);
+      const gridCalculatorLink = document.createElement("a");
+      gridCalculatorLink.className = "market-stock-card-calculator";
+      gridCalculatorLink.href = calculatorUrl(stock, ticker, price, market);
+      gridCalculatorLink.target = "_blank";
+      gridCalculatorLink.rel = "noopener";
+      gridCalculatorLink.textContent = "Open calculator";
+      gridItem.appendChild(gridCalculatorLink);
+      grid.appendChild(gridItem);
+
       const card = document.createElement("article");
       card.className = "market-mobile-card";
-      const cardHead = document.createElement("div");
-      cardHead.className = "market-mobile-head";
+      const mobileCardHead = document.createElement("div");
+      mobileCardHead.className = "market-mobile-head";
       const cardIdentity = identityWrap.cloneNode(true);
       const cardStatus = statusPill.cloneNode(true);
-      cardHead.append(cardIdentity, cardStatus);
+      mobileCardHead.append(cardIdentity, cardStatus);
       const metrics = document.createElement("div");
       metrics.className = "market-mobile-metrics";
       const addMetric = (label, value, note = "") => {
@@ -729,12 +781,13 @@
       address.className = "market-contract";
       address.textContent = stock.contract_address;
       const mobileCalculatorLink = calculatorLink.cloneNode(true);
-      card.append(cardHead, metrics, address, mobileCalculatorLink);
+      card.append(mobileCardHead, metrics, address, mobileCalculatorLink);
       mobile.appendChild(card);
     });
 
-    $("discovery-table-wrap").hidden = rows.length === 0;
-    mobile.hidden = rows.length === 0;
+    $("discovery-table-wrap").hidden = true;
+    mobile.hidden = true;
+    grid.hidden = rows.length === 0;
     $("discovery-empty").hidden = rows.length > 0;
     $("discovery-empty").textContent = discoveredStocks.length === 0
       ? "No issuer-referenced Base stock records were returned. Check the backend connection and reference-data source."
@@ -754,7 +807,7 @@
     $("market-liquidity-count").textContent = String(liquidityCount);
     $("market-missing-count").textContent = String(discoveredStocks.length - Math.max(priceCount, liquidityCount));
     $("discovery-status").textContent = rows.length
-      ? `${rows.length} assets · ${priceCount} prices · ${liquidityCount} liquidity observations · sorted by ${sort === "liquidity" ? "reported liquidity" : sort === "price" ? "price availability" : "ticker"}. This table lists a bounded sample of the Coinbase tokenized-stock directory (limited to protect data providers); use the Agent to look up any other stock by name, symbol or address.`
+      ? `${rows.length} assets · ${priceCount} prices · ${liquidityCount} liquidity observations · sorted by ${sort === "liquidity" ? "reported liquidity" : sort === "price" ? "price availability" : "ticker"}. Select any stock card to open its real Base price history. The directory is paged to keep the layout compact.`
       : "No market rows to display.";
   };
   const historyUsd = (value) => {
@@ -780,7 +833,14 @@
     const data = stockHistoryData;
     const points = Array.isArray(data?.intervals?.[selectedHistoryPeriod]) ? data.intervals[selectedHistoryPeriod] : [];
     const ticker = data?.symbol || selectedHistorySymbol;
+    const selectedStock = discoveredStocks.find(stock => String(stock.symbol || "").toUpperCase() === String(selectedHistorySymbol || "").toUpperCase()) || null;
+    const currentPrice = marketNumber(selectedStock?.market?.price_usd);
+    const currentChange = marketNumber(selectedStock?.market?.price_change_24h_pct);
     $("stock-history-ticker").textContent = ticker ? `· ${ticker}` : "";
+    $("stock-history-current-price").textContent = currentPrice === null ? "Current price unavailable" : marketMoney(currentPrice);
+    $("stock-history-current-change").textContent = currentChange === null
+      ? "24h change unavailable"
+      : `${currentChange > 0 ? "+" : ""}${currentChange.toFixed(2)}% over 24h · provider-reported`;
     $("stock-history-icon").replaceChildren();
     if (ticker) $("stock-history-icon").appendChild(makeStockIcon(data || { symbol: ticker }, ticker));
     for (const period of ["24h", "7d", "1m"]) {
@@ -853,12 +913,74 @@
       label.setAttribute("text-anchor", index === 0 ? "start" : "end"); label.setAttribute("class", "market-history-axis-label");
       label.textContent = historyTime(point.timestamp); svg.appendChild(label);
     }
-    chart.appendChild(svg);
+    const crosshair = document.createElementNS(svg.namespaceURI, "line");
+    crosshair.setAttribute("class", "market-history-crosshair");
+    crosshair.setAttribute("visibility", "hidden");
+    svg.appendChild(crosshair);
+    const cursorDot = document.createElementNS(svg.namespaceURI, "circle");
+    cursorDot.setAttribute("class", "market-history-cursor-dot");
+    cursorDot.setAttribute("r", "5");
+    cursorDot.setAttribute("visibility", "hidden");
+    svg.appendChild(cursorDot);
+    svg.setAttribute("tabindex", "0");
+    svg.style.touchAction = "pan-y";
+    const tooltip = document.createElement("div");
+    tooltip.className = "market-history-tooltip";
+    tooltip.hidden = true;
+    tooltip.setAttribute("aria-live", "polite");
+    const showPoint = (event) => {
+      const bounds = svg.getBoundingClientRect();
+      if (!bounds.width) return;
+      const rawX = (event.clientX - bounds.left) / bounds.width * width;
+      const plotX = Math.min(width - pad.right, Math.max(pad.left, rawX));
+      const ratio = (plotX - pad.left) / (width - pad.left - pad.right);
+      const index = Math.max(0, Math.min(usable.length - 1, Math.round(ratio * (usable.length - 1))));
+      const point = usable[index];
+      const pointX = x(index);
+      const pointY = y(Number(point.close));
+      crosshair.setAttribute("x1", String(pointX));
+      crosshair.setAttribute("x2", String(pointX));
+      crosshair.setAttribute("y1", String(pad.top));
+      crosshair.setAttribute("y2", String(height - pad.bottom));
+      crosshair.setAttribute("visibility", "visible");
+      cursorDot.setAttribute("cx", String(pointX));
+      cursorDot.setAttribute("cy", String(pointY));
+      cursorDot.setAttribute("visibility", "visible");
+      tooltip.textContent = `${historyTime(point.timestamp)} · ${historyUsd(point.close)}`;
+      tooltip.hidden = false;
+      const pixelX = pointX / width * bounds.width;
+      tooltip.style.left = `${Math.max(8, Math.min(bounds.width - 188, pixelX - 90))}px`;
+      tooltip.style.top = "10px";
+    };
+    const hidePoint = () => {
+      crosshair.setAttribute("visibility", "hidden");
+      cursorDot.setAttribute("visibility", "hidden");
+      tooltip.hidden = true;
+    };
+    svg.addEventListener("pointermove", showPoint);
+    svg.addEventListener("pointerdown", showPoint);
+    svg.addEventListener("pointerleave", hidePoint);
+    chart.append(svg, tooltip);
     chart.setAttribute("aria-label", svg.getAttribute("aria-label"));
-    $("stock-history-status").textContent = `${usable.length.toLocaleString()} real hourly candles · ${data.pool?.address || "Base pool"} · checked ${data.checked_at || "now"}`;
+    $("stock-history-status").textContent = `${usable.length.toLocaleString()} real hourly candles · ${data.pool?.address || "Base pool"} · checked ${data.checked_at || "now"} · hover or touch the chart for a price point`;
   };
   const loadStockHistory = async (symbol) => {
     selectedHistorySymbol = symbol;
+    const mobileDetail = window.matchMedia("(max-width: 899px)").matches;
+    $("stock-history").hidden = false;
+    $("discovery-stock-grid").hidden = mobileDetail;
+    $("stock-directory").classList.toggle("market-detail-mobile", mobileDetail);
+    const selectedStock = discoveredStocks.find(stock => String(stock.symbol || "").toUpperCase() === String(symbol || "").toUpperCase()) || null;
+    const currentPrice = marketNumber(selectedStock?.market?.price_usd);
+    const currentChange = marketNumber(selectedStock?.market?.price_change_24h_pct);
+    $("stock-history-ticker").textContent = symbol ? `· ${symbol}` : "";
+    $("stock-history-current-price").textContent = currentPrice === null ? "Current price unavailable" : marketMoney(currentPrice);
+    $("stock-history-current-change").textContent = currentChange === null
+      ? "24h change unavailable"
+      : `${currentChange > 0 ? "+" : ""}${currentChange.toFixed(2)}% over 24h · provider-reported`;
+    document.querySelectorAll(".market-stock-card").forEach(button => {
+      button.setAttribute("aria-pressed", String(button.dataset.stockSymbol === symbol));
+    });
     stockHistoryData = null;
     if (stockHistoryRequest) stockHistoryRequest.abort();
     const sequence = ++stockHistorySequence;
@@ -881,22 +1003,7 @@
   };
   const populateHistoryDirectory = (tokens) => {
     coinbaseStockTokens = tokens.filter(token => token && ADDRESS_RE.test(token.contract_address || "") && typeof token.symbol === "string" && typeof token.name === "string");
-    const select = $("stock-history-select");
-    select.replaceChildren(...coinbaseStockTokens.map(token => {
-      const option = document.createElement("option");
-      option.value = token.symbol; option.textContent = `${token.symbol} · ${token.name}`;
-      return option;
-    }));
-    if (!coinbaseStockTokens.length) {
-      select.disabled = true;
-      setHistoryEmpty("No real data available.", "Coinbase tokenized-stock directory is unavailable.");
-      return;
-    }
-    if (!coinbaseStockTokens.some(token => token.symbol === selectedHistorySymbol)) selectedHistorySymbol = coinbaseStockTokens[0].symbol;
-    select.value = selectedHistorySymbol; select.disabled = false;
-    loadStockHistory(selectedHistorySymbol);
   };
-  $("stock-history-select")?.addEventListener("change", event => loadStockHistory(event.currentTarget.value));
   document.querySelectorAll("[data-history-period]").forEach(button => button.addEventListener("click", () => {
     selectedHistoryPeriod = button.dataset.historyPeriod;
     renderStockHistory();
@@ -939,7 +1046,7 @@
     const timeout = setTimeout(() => controller.abort(), 15_000);
     try {
       const data = await requestJson("/api/stockshield/discovery", controller.signal);
-      if (!Array.isArray(data.stocks) || data.stocks.length > 500 || !Number.isInteger(data.chain_id) || data.chain_id !== 8453) {
+      if (!Array.isArray(data.stocks) || data.stocks.length > MAX_DISCOVERY_STOCKS || !Number.isInteger(data.chain_id) || data.chain_id !== 8453) {
         throw new Error("The StockShield API returned an invalid Base market directory response.");
       }
       discoveredStocks = data.stocks.filter((stock) =>
@@ -978,6 +1085,20 @@
       button.disabled = false;
     }
   };
+  $("discovery-stock-grid").addEventListener("click", (event) => {
+    const button = event.target.closest(".market-stock-card");
+    if (!button) return;
+    loadStockHistory(button.dataset.stockSymbol);
+    $("stock-history").scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  });
+  $("stock-history-back").addEventListener("click", () => {
+    $("stock-history").hidden = true;
+    $("discovery-stock-grid").hidden = discoveredStocks.length === 0;
+    $("stock-directory").classList.remove("market-detail-mobile");
+    selectedHistorySymbol = "";
+    document.querySelectorAll(".market-stock-card").forEach(button => button.setAttribute("aria-pressed", "false"));
+    $("stock-directory").scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  });
   $("discovery-search").addEventListener("input", () => { discoveryPage = 0; renderDiscovery(); });
   $("discovery-sort").addEventListener("change", () => { discoveryPage = 0; renderDiscovery(); });
   $("discovery-page-prev").addEventListener("click", () => { discoveryPage = Math.max(0, discoveryPage - 1); renderDiscovery(); });

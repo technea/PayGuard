@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 const html = readFileSync(new URL("../public/stockshield.html", import.meta.url), "utf8");
 const script = readFileSync(new URL("../public/assets/js/stockshield.js", import.meta.url), "utf8");
 const theme = readFileSync(new URL("../public/assets/css/afterbook-stockshield.css", import.meta.url), "utf8");
+const stockCss = readFileSync(new URL("../public/assets/css/stockshield.css", import.meta.url), "utf8");
 const shell = readFileSync(new URL("../public/assets/js/dashboard-shell.js", import.meta.url), "utf8");
 
 test("Market retains URL Analysis and token analysis routes", () => {
@@ -21,12 +22,29 @@ test("Market retains URL Analysis and token analysis routes", () => {
 
 test("Stock Market renders a searchable tape and keeps missing observations visible", () => {
   assert.match(html, /id="discovery-rows"/);
+  assert.match(html, /id="discovery-stock-grid"/);
+  assert.match(html, /id="stock-history"[^>]*hidden/);
+  assert.match(html, /data-history-period="24h"/);
+  assert.match(html, /data-history-period="7d"/);
+  assert.match(html, /data-history-period="1m"/);
+  assert.match(html, /id="stock-history-back"/);
   assert.match(html, /id="discovery-sort"/);
   assert.match(html, /id="discovery-pager"/);
   assert.match(script, /className = "market-table-row"/);
+  assert.match(script, /className = "market-stock-card"/);
+  assert.match(script, /selectedHistoryPeriod/);
+  assert.match(script, /loadStockHistory\(button\.dataset\.stockSymbol\)/);
+  assert.match(script, /\/api\/stockshield\/history\?symbol=/);
   assert.match(script, /market\.price_usd/);
   assert.match(script, /reported_total_liquidity_usd/);
-  assert.match(script, /DISCOVERY_PAGE_SIZE = 25/);
+  assert.match(script, /DISCOVERY_PAGE_SIZE = 20/);
+  assert.match(script, /MAX_DISCOVERY_STOCKS = 1000/);
+  assert.match(script, /data\.stocks\.length > MAX_DISCOVERY_STOCKS/);
+  assert.doesNotMatch(script, /Math\.random\(/);
+  assert.match(stockCss, /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+  assert.match(stockCss, /grid-template-rows: repeat\(var\(--stock-grid-rows, 10\)/);
+  assert.match(stockCss, /market-history-crosshair/);
+  assert.match(stockCss, /market-history-tooltip/);
   assert.match(script, /Data unavailable/);
   assert.match(script, /Not reported/);
   assert.doesNotMatch(script, /eligibleStocks/);
