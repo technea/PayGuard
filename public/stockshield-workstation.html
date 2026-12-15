@@ -821,7 +821,7 @@
             const heading = document.createElement("strong"); heading.textContent = stock.symbol + " · " + stock.name;
             const price = document.createElement("div"); price.className = "stock-price"; price.textContent = formatUsd(priceValue);
             const priceLabel = document.createElement("div"); priceLabel.className = "kv"; priceLabel.textContent = "Live DEX market price";
-            const liquidity = document.createElement("div"); liquidity.className = "kv"; liquidity.textContent = "Reported liquidity: " + formatUsd(liquidityValue);
+            const liquidity = document.createElement("div"); liquidity.className = "kv"; liquidity.textContent = "Base pool liquidity: " + formatUsd(liquidityValue);
             const analyze = document.createElement("button"); analyze.type = "button"; analyze.textContent = "Analyze Stock";
             analyze.addEventListener("click", () => { addressInput.value = stock.contract_address; analyzeStock(); document.querySelector("#analysisSection").scrollIntoView({ behavior: "smooth" }); });
             card.append(heading, priceLabel, price, liquidity, analyze); tokenizedStockSearchResults.appendChild(card);
