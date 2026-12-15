@@ -876,3 +876,100 @@ html.calculator-embedded .payoff-card { display: block !important; visibility: v
 .impact-row{grid-template-columns:minmax(88px,.6fr) minmax(30px,.8fr) minmax(130px,1fr)}
 @media(max-width:560px){.market-chart-row{grid-template-columns:64px minmax(35px,1fr) minmax(84px,.8fr);gap:6px}.market-chart-value,.market-chart-symbol{font-size:9px}.market-chart-tab{flex:1 1 auto}.impact-row{grid-template-columns:76px minmax(28px,.65fr) minmax(112px,1fr)}}
 @media(max-width:360px){.market-chart-row,.impact-row{grid-template-columns:58px minmax(24px,1fr) minmax(76px,.8fr);gap:4px}.market-chart-value,.market-chart-symbol{font-size:8px}}
+
+
+/* Standalone full-viewport calculator: no dashboard column or modal sizing. */
+html, body {
+  width: 100%;
+  max-width: 100%;
+  min-width: 320px;
+  min-height: 100%;
+  overflow-x: clip;
+}
+body { margin: 0; }
+.calc-app {
+  display: block !important;
+  width: 100% !important;
+  max-width: none !important;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0 !important;
+  padding: 0 clamp(12px, 2.2vw, 32px) 32px !important;
+}
+.calc-app .calc-main {
+  display: block !important;
+  grid-column: auto !important;
+  grid-row: auto !important;
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+}
+.calc-app .topbar,
+.calc-app .page-intro,
+.calc-app .data-notice,
+.calc-app .calculator-tabs,
+.calc-app .calculator-panel,
+.calc-app .page-footer {
+  width: 100%;
+  min-width: 0;
+}
+.calculator-layout {
+  display: grid;
+  grid-template-columns: minmax(320px, 0.38fr) minmax(0, 0.62fr);
+  align-items: start;
+  gap: clamp(12px, 1.6vw, 22px);
+}
+.input-card { position: static; min-width: 0; }
+.analysis-column,
+.output-card,
+.risk-card,
+.formula-card,
+.trade-payoff-chart,
+.stockshield-chart {
+  min-width: 0;
+  max-width: 100%;
+}
+.analysis-column { display: grid; grid-template-columns: minmax(0, 1fr); }
+.trade-payoff-chart svg { display: block; width: 100%; max-width: 100%; height: auto; }
+.detail-table-wrap,
+.stockshield-directory-scroll { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+@media (max-width: 1050px) {
+  .calculator-layout { grid-template-columns: minmax(0, 1fr); }
+  .input-card { position: static; }
+}
+@media (max-width: 760px) {
+  .calc-app { padding: 0 14px 22px !important; }
+  .calculator-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .field-grid.two-col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .analysis-column { grid-template-columns: minmax(0, 1fr); }
+  .topbar { flex-wrap: wrap; gap: 10px; padding-block: 12px; }
+  .topbar-actions { flex-wrap: wrap; justify-content: flex-start; }
+  .market-visuals-card, .impact-chart-card, .payoff-card { width: 100%; }
+}
+@media (max-width: 520px) {
+  .calc-app { padding: 0 10px 18px !important; }
+  .topbar { align-items: flex-start; }
+  .topbar-title { min-width: 0; }
+  .topbar-actions { width: 100%; }
+  .page-intro { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px; }
+  .calculator-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  .calculator-tab { min-width: 0; padding-inline: 4px; font-size: clamp(9px, 2.8vw, 11px); }
+  .field-grid.two-col { grid-template-columns: minmax(0, 1fr); }
+  .field.full { grid-column: auto; }
+  .stockshield-picker { padding: 11px; }
+  .stockshield-picker-heading { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .stockshield-picker-actions { display: flex; flex-direction: column; align-items: stretch; }
+  .stockshield-refresh-button { width: 100%; }
+  .metric-grid, .risk-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .market-chart-row { grid-template-columns: 58px minmax(28px, 1fr) minmax(76px, .8fr); gap: 5px; }
+  .impact-row { grid-template-columns: 68px minmax(24px, .7fr) minmax(96px, 1fr); }
+  .card-heading { align-items: flex-start; flex-wrap: wrap; }
+  .card-heading > span { text-align: left; }
+}
+@media (max-width: 360px) {
+  .calc-app { padding-inline: 8px !important; }
+  .metric-grid, .risk-metrics { grid-template-columns: minmax(0, 1fr); }
+  .calculator-tab { font-size: 9px; }
+  .market-chart-row, .impact-row { grid-template-columns: 52px minmax(20px, 1fr) minmax(68px, .8fr); gap: 4px; }
+}
