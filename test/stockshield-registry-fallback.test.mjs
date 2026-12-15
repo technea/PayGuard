@@ -5,7 +5,7 @@ import { buildStockShieldRegistryFallback } from "../src/stockshield-registry-fa
 const directory = {
   checked_at: "2026-12-12T00:00:00.000Z",
   tokens: [
-    { symbol: "NVDAc", name: "NVIDIA", contract_address: "0xAb00000000000000000000000000000000000001", decimals: 8, nav_price: "180.50", nav_price_updated_at: "2026-12-11T00:00:00.000Z" },
+    { symbol: "NVDAc", name: "NVIDIA", contract_address: "0xAb00000000000000000000000000000000000001", decimals: 8, nav_price: "180.50", nav_price_updated_at: "2026-12-11T00:00:00.000Z", description: "NVIDIA is an onchain certificate issued by Coinbase Onchain SPV Ltd in the Abu Dhabi Global Market (ADGM)." },
     { symbol: "MSFTc", name: "Microsoft", contract_address: "0xAb00000000000000000000000000000000000002", decimals: 8, nav_price: null },
   ],
 };
@@ -56,4 +56,23 @@ test("fallback keeps null BStocks observations unavailable instead of coercing t
   assert.equal(market.liquidity.reported_total_liquidity_usd, null);
   assert.equal(market.price_change_24h_pct, null);
   assert.equal(market.volume_24h_usd, null);
+});
+
+test("fallback exposes the legal issuer parsed from the exact Coinbase token description", () => {
+  const result = buildStockShieldRegistryFallback(directory, 503, {
+    checked_at: "2026-12-12T01:00:00.000Z",
+    stocks: [{ address: "0xab00000000000000000000000000000000000001", dexPriceUsd: 181.25, liquidityUsd: 123456.78 }],
+  });
+  assert.equal(result.stocks[0].issuer_name, "Coinbase Onchain SPV Ltd");
+  assert.equal(result.stocks[0].issuer_reference_name, "Coinbase Tokenized Stocks reference directory");
+});
+
+test("fallback leaves issuer name unavailable when Coinbase description does not identify an issuer", () => {
+  const noIssuerDirectory = {
+    tokens: [{ ...directory.tokens[0], description: "Tokenized security listing." }],
+  };
+  const result = buildStockShieldRegistryFallback(noIssuerDirectory, 503, {
+    stocks: [{ address: "0xab00000000000000000000000000000000000001", dexPriceUsd: 181.25, liquidityUsd: 123456.78 }],
+  });
+  assert.equal(result.stocks[0].issuer_name, null);
 });

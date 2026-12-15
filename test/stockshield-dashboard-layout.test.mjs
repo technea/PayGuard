@@ -37,7 +37,7 @@ test("Stock Market renders a searchable tape and keeps missing observations visi
   assert.match(script, /calcLink\.textContent = "Calculator"/);
   assert.match(script, /discovery-stock-grid"\)\.hidden = true/);
   assert.match(css, /market-stock-card-calculator:focus-visible/);
-  assert.match(html, /Issuer and token name: Coinbase Tokenized Stocks API/);
+  assert.match(html, /Issuer and token identity come from Coinbase/);
   assert.match(script, /MAX_DISCOVERY_STOCKS = 1000/);
   assert.match(script, /data\.stocks\.length > MAX_DISCOVERY_STOCKS/);
   assert.match(html, /id="discovery-stock-grid"/);
@@ -65,7 +65,7 @@ test("Stock Market renders a searchable tape and keeps missing observations visi
 test("Market UI does not add trading or fabricate observations", () => {
   assert.doesNotMatch(html, /Trade now|Buy stock|Sell stock/i);
   assert.doesNotMatch(script, /executeTrade|eth_sendTransaction/);
-  assert.match(html, /Issuer and token name: Coinbase Tokenized Stocks API/);
+  assert.match(html, /Issuer and token identity come from Coinbase/);
   assert.match(script, /Base stock-market request timed out. No refreshed prices or pool-liquidity values are available/);
 });
 

@@ -1067,7 +1067,7 @@ async function requestHandler(req, res) {
         try {
           const directory = await listBaseTokenizedStocks();
           statusCode = 200;
-          return sendJson(res, statusCode, directory, { "cache-control": "public, max-age=60, stale-while-revalidate=300" });
+          return sendJson(res, statusCode, directory, { "cache-control": "public, max-age=15, stale-while-revalidate=30" });
         } catch (error) {
           statusCode = 503;
           return sendJson(res, statusCode, { status: "UNVERIFIED", error: error.message || "Official Coinbase tokenized-stock directory unavailable." });
@@ -1097,7 +1097,7 @@ async function requestHandler(req, res) {
               listBaseStocksMarket().catch(() => null),
             ]);
             statusCode = 200;
-            return sendJson(res, statusCode, buildStockShieldRegistryFallback(directory, upstream.status, marketDirectory), { "cache-control": "public, max-age=30, stale-while-revalidate=120" });
+            return sendJson(res, statusCode, buildStockShieldRegistryFallback(directory, upstream.status, marketDirectory), { "cache-control": "public, max-age=10, stale-while-revalidate=20" });
           } catch {
             // Preserve the precise upstream error if the public registry is also unavailable.
           }

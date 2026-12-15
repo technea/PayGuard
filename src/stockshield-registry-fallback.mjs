@@ -1,3 +1,9 @@
+function issuerNameFromDescription(description) {
+  if (typeof description !== "string") return null;
+  const match = description.match(/\bissued by\s+(.+?)(?=\s+in the\b|[.\n]|$)/i);
+  return match?.[1]?.trim() || null;
+}
+
 export function buildStockShieldRegistryFallback(directory, backendStatus, marketDirectory = null) {
   const tokens = Array.isArray(directory?.tokens) ? directory.tokens : [];
   const providerStocks = Array.isArray(marketDirectory?.stocks) ? marketDirectory.stocks : [];
@@ -36,6 +42,7 @@ export function buildStockShieldRegistryFallback(directory, backendStatus, marke
       decimals: token.decimals ?? null,
       issuer_reference: "COINBASE_DIRECTORY_MATCH",
       issuer_reference_freshness: "FRESH",
+      issuer_name: issuerNameFromDescription(token.description),
       issuer_reference_name: "Coinbase Tokenized Stocks reference directory",
       reference_data_source: "COINBASE_TOKENIZED_STOCKS_API",
       coinbase_api_exact_match: true,
