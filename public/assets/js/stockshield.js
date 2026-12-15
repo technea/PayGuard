@@ -5,7 +5,6 @@
   const $ = (id) => document.getElementById(id);
   let discoveredStocks = [];
   let selectedHistorySymbol = "";
-  let coinbaseIssuerByAddress = new Map();
   let selectedHistoryPeriod = "24h";
   let stockHistoryData = null;
   let stockHistoryRequest = null;
@@ -72,7 +71,7 @@
     appendPair(fields, "Name", registryAsset.name);
     appendPair(fields, "Ticker", registryAsset.symbol, { mono: true });
     appendPair(fields, "Underlying ticker", registryAsset.underlying_ticker || registryAsset.underlying_symbol || auth.underlying_ticker, { mono: true });
-    appendPair(fields, "Issuer", auth.issuer || registryAsset.issuer);
+    appendPair(fields, "Issuer", auth.chain_id === 8453 ? "Base" : (auth.issuer || registryAsset.issuer));
     appendPair(fields, "Registry address", registryAsset.address || auth.token_address, { mono: true });
     appendPair(fields, "Chain", auth.chain_id === 8453 ? "Base · 8453" : auth.chain_id);
     appendPair(fields, "Registry source", registry.source);
@@ -606,9 +605,8 @@
         item.append(caption, strong);
         cardMetrics.appendChild(item);
       };
-      const legalIssuer = stock.issuer_name || coinbaseIssuerByAddress.get(String(stock.contract_address || "").toLowerCase()) || "Issuer information unavailable";
       addCardMetric("Token name", stock.name || "Token name unavailable");
-      addCardMetric("Issuer", legalIssuer);
+      addCardMetric("Issuer", "Base");
       addCardMetric("Gap", gapPct === null ? "—" : `${gapPct > 0 ? "+" : ""}${gapPct.toFixed(2)}%`);
       addCardMetric("Base pool liquidity", totalLiquidity === null ? "Liquidity unavailable" : marketMoney(totalLiquidity));
       trigger.append(head, priceBlock, cardMetrics);
@@ -643,6 +641,7 @@
         if (note) { const small = document.createElement("small"); small.textContent = note; item.appendChild(small); }
         metrics.appendChild(item);
       };
+      addMetric("Issuer", "Base");
       addMetric("Issuer NAV", referencePrice === null ? "Issuer NAV unavailable" : marketMoney(referencePrice));
       addMetric("Base pool price", price === null ? "Base pool price unavailable" : marketMoney(price));
       addMetric("Gap", gapPct === null ? "—" : `${gapPct > 0 ? "+" : ""}${gapPct.toFixed(2)}%`);
@@ -888,24 +887,7 @@
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 30_000);
     try {
-      const [data, tokenDirectory] = await Promise.all([
-        requestJson("/api/stockshield/discovery", controller.signal),
-        coinbaseIssuerByAddress.size
-          ? Promise.resolve(null)
-          : requestJson("/api/stockshield/tokenized-stocks", controller.signal).catch(() => null),
-      ]);
-      if (Array.isArray(tokenDirectory?.tokens)) {
-        const issuerMap = new Map();
-        tokenDirectory.tokens.forEach((token) => {
-          const match = typeof token?.description === "string"
-            ? token.description.match(/\bissued by\s+(.+?)(?=\s+in the\b|[.\n]|$)/i)
-            : null;
-          if (token?.contract_address && match?.[1]) {
-            issuerMap.set(String(token.contract_address).toLowerCase(), match[1].trim());
-          }
-        });
-        if (issuerMap.size) coinbaseIssuerByAddress = issuerMap;
-      }
+      const data = await requestJson("/api/stockshield/discovery", controller.signal);
       if (!Array.isArray(data.stocks) || data.stocks.length > MAX_DISCOVERY_STOCKS || !Number.isInteger(data.chain_id) || data.chain_id !== 8453) {
         throw new Error("The StockShield API returned an invalid Base market directory response.");
       }
