@@ -40,7 +40,7 @@
         <div>
           <p class="ss-kicker">PAYGUARD · BASE MAINNET</p>
           <h1 id="page-title">Base tokenized stocks</h1>
-          <p class="ss-lede">Issuer and token identity come from Coinbase. Base market prices and reported pool liquidity come from BStocks.</p>
+          <p class="ss-lede">Review Base tokenized stocks, compare issuer NAV with Base prices, and inspect pool liquidity and on-chain security.</p>
         </div>
         <div class="ss-network" aria-label="StockShield network">
           <span class="ss-network-dot" aria-hidden="true"></span>
@@ -53,17 +53,17 @@
         <article class="ss-overview-cell market-summary-card">
           <div class="ss-overview-label">Tracked tokenized stocks</div>
           <div class="ss-overview-value" id="market-total">—</div>
-          <p>Coinbase-listed Base stock tokens</p>
+          <p>Base tokenized-stock listings</p>
         </article>
         <article class="ss-overview-cell market-summary-card">
           <div class="ss-overview-label">Stocks with a Base price</div>
           <div class="ss-overview-value" id="market-price-count">—</div>
-          <p>Current BStocks price reports</p>
+          <p>Stocks with a Base market price</p>
         </article>
         <article class="ss-overview-cell market-summary-card">
           <div class="ss-overview-label">Stocks with pool liquidity</div>
           <div class="ss-overview-value" id="market-liquidity-count">—</div>
-          <p>BStocks-reported Base pool depth</p>
+          <p>Stocks with available Base pool liquidity</p>
         </article>
         <article class="ss-overview-cell market-summary-card">
           <div class="ss-overview-label">Stocks missing price or liquidity</div>
@@ -74,7 +74,7 @@
 
       <section class="market-insight-grid" aria-label="Base stock market coverage charts">
         <article class="market-insight-card">
-          <div class="market-insight-head"><div><p class="ss-kicker">STOCK COVERAGE</p><h2>Base stock data coverage</h2></div><span class="market-chart-note">498 Coinbase stock tokens</span></div>
+          <div class="market-insight-head"><div><p class="ss-kicker">STOCK COVERAGE</p><h2>Base stock data coverage</h2></div><span class="market-chart-note">498 Base tokenized-stock listings</span></div>
           <div id="market-coverage-chart" class="market-bar-chart" role="img" aria-label="Base tokenized-stock price and liquidity coverage chart"></div>
           <p class="market-chart-footnote">Coverage reflects available market data. Missing values are not treated as zero.</p>
         </article>
@@ -84,7 +84,7 @@
           <p class="market-chart-footnote">Premium or discount is calculated only when both the Base pool price and issuer NAV are available. It is not an executable quote.</p>
         </article>
         <article class="market-insight-card">
-          <div class="market-insight-head"><div><p class="ss-kicker">REPORTED DEPTH</p><h2>Liquidity bands</h2></div><span class="market-chart-note">Reported Base pools</span></div>
+          <div class="market-insight-head"><div><p class="ss-kicker">BASE LIQUIDITY</p><h2>Liquidity bands</h2></div><span class="market-chart-note">Across Base pools</span></div>
           <div id="market-liquidity-chart" class="market-bar-chart" role="img" aria-label="Base pool liquidity bands chart"></div>
           <p class="market-chart-footnote">Displayed liquidity is indicative and may differ from executable market depth.</p>
         </article>
@@ -232,13 +232,12 @@
 
           <section class="ss-evidence-section ss-evidence-wide" aria-labelledby="liquidity-title">
             <div class="ss-section-title"><h3 id="liquidity-title">Base pool liquidity</h3><span class="ss-status" data-status="UNVERIFIED" id="liquidity-status">UNVERIFIED</span></div>
-            <p class="ss-context-note">Base pool values appear only when returned by a configured liquidity source. Missing pool data is not estimated.</p>
+            <p class="ss-context-note">Base pool liquidity is shown when available. Missing values are left blank rather than estimated.</p>
             <div class="ss-pair-grid" id="liquidity-fields"></div>
             <div class="ss-table-wrap" id="pool-table-wrap" hidden tabindex="0" role="region" aria-label="Base DEX pools for this token">
-              <table class="ss-table"><thead><tr><th scope="col">Base DEX</th><th scope="col">Pool address</th><th scope="col" class="ss-number">Pool liquidity</th><th scope="col">Evidence status</th></tr></thead><tbody id="pool-rows"></tbody></table>
+              <table class="ss-table"><thead><tr><th scope="col">Base DEX</th><th scope="col">Pool address</th><th scope="col" class="ss-number">Pool liquidity</th><th scope="col">Pool status</th></tr></thead><tbody id="pool-rows"></tbody></table>
             </div>
-            <p class="ss-empty" id="pool-empty">No Base liquidity pools were reported for this token.</p>
-            <div class="ss-evidence-codes" id="liquidity-codes"></div>
+            <p class="ss-empty" id="pool-empty">No Base liquidity pools are currently available for this token.</p>
           </section>
 
           <section class="ss-evidence-section" aria-labelledby="contract-title">

@@ -59,7 +59,7 @@
     $(codesId).replaceChildren();
   };
   const ensureFieldState = (fieldsId, status) => {
-    if ($(fieldsId).childElementCount === 0) appendPair($(fieldsId), "Evidence status", `${status || "UNVERIFIED"} · ${({"identity-fields":"No Coinbase issuer or supply evidence was returned for this token.","b20-fields":"No Base contract-state evidence was returned for this token.","liquidity-fields":"No Base pool-liquidity evidence was returned for this token."})[fieldsId] || "No StockShield evidence was returned for this token."}`);
+    if ($(fieldsId).childElementCount === 0) appendPair($(fieldsId), "Evidence status", `${status || "UNVERIFIED"} · ${({"identity-fields":"Issuer or supply information is unavailable for this token.","b20-fields":"Base contract-state information is unavailable for this token.","liquidity-fields":"Base pool-liquidity information is unavailable for this token."})[fieldsId] || "No StockShield evidence was returned for this token."}`);
   };
   const appendIdentity = (evidence) => {
     const auth = evidence.authenticity || {};
@@ -123,13 +123,10 @@
     setStatus($("liquidity-status"), pools.status || "UNVERIFIED");
     const fields = $("liquidity-fields");
     fields.replaceChildren();
-    appendPair(fields, "Total reported Base pool liquidity", money(pools.reported_total_liquidity_usd));
+    appendPair(fields, "Total Base pool liquidity", money(pools.reported_total_liquidity_usd));
     appendPair(fields, "Largest Base pool", money(pools.reported_top_pool_liquidity_usd));
     appendPair(fields, "Largest pool share", Number.isFinite(pools.top_pool_share_pct) ? `${number(pools.top_pool_share_pct, 2)}%` : null);
-    appendPair(fields, "Pools with returned liquidity", pools.pool_count);
-    appendPair(fields, "Base pool source status", pools.source_status);
-    appendPair(fields, "Pool-source error type", pools.provider_error_type);
-    appendPair(fields, "Provider source", pools.source || pools.provider);
+    appendPair(fields, "Pools with available liquidity", pools.pool_count);
     appendPair(fields, "Observed at", pools.observation_timestamp || pools.checked_at, { mono: true });
 
     const body = $("pool-rows");
@@ -137,7 +134,7 @@
     body.replaceChildren();
     poolRows.forEach((pool) => {
       const row = document.createElement("tr");
-      const values = [pool.dex_id || "Unidentified Base DEX", pool.pair_address || "Pool address not returned", money(pool.liquidity_usd) || "Pool liquidity not returned", pool.liquidity_status || pool.reason || "UNVERIFIED"];
+      const values = [pool.dex_id || "Base DEX not identified", pool.pair_address || "Pool address unavailable", money(pool.liquidity_usd) || "Liquidity unavailable", pool.liquidity_status || pool.reason || "UNVERIFIED"];
       values.forEach((value, index) => {
         const cell = document.createElement("td");
         cell.textContent = value;
@@ -149,7 +146,6 @@
     });
     $("pool-table-wrap").hidden = poolRows.length === 0;
     $("pool-empty").hidden = poolRows.length > 0;
-    appendCodes($("liquidity-codes"), Array.isArray(pools.evidence) ? pools.evidence : []);
   };
   const appendContract = (contract) => {
     if (!contract) {
@@ -297,8 +293,8 @@
     status.textContent = title;
     note.textContent = detail;
   };
-  // Fallback context built only from data this page already received (DexScreener prices and
-  // volume, Coinbase NAV). Shown as "Available (advisory)", never "Verified"; absent data stays Unverified.
+  // Fallback context uses available Base market observations and issuer NAV.
+  // It is advisory, never "Verified"; absent data stays Unverified.
   const contextFlags = { basis: false, tape: false };
   const deriveContextFromDiscovery = () => {
     const stocks = Array.isArray(discoveredStocks) ? discoveredStocks : [];
@@ -314,16 +310,16 @@
         setContextCard("basis", "ok", "Available (advisory)",
           `DEX price vs Coinbase NAV · ${gaps.length} of ${stocks.length} stocks · median gap ${median.toFixed(2)}% (not an alert; NAV is held while the market is closed)`);
       } else {
-        setContextCard("basis", "warn", "Unverified", "No tracked Base stock currently has both a BStocks price and a Coinbase issuer NAV reference.");
+        setContextCard("basis", "warn", "Unverified", "No tracked Base stock currently has both a Base market price and an issuer NAV reference.");
       }
     }
     if (!contextFlags.tape) {
       if (volumes.length) {
         const total = volumes.reduce((sum, value) => sum + value, 0);
         setContextCard("tape", "ok", "Available (advisory)",
-          `DexScreener 24h volume · ${volumes.length} of ${stocks.length} stocks · ${marketMoney(total)} total · provider-reported`);
+          `Base 24h trading volume · ${volumes.length} of ${stocks.length} stocks · ${marketMoney(total)} total`);
       } else {
-        setContextCard("tape", "warn", "Unverified", "No tracked Base pool has reported 24h trading volume.");
+        setContextCard("tape", "warn", "Unverified", "24-hour trading volume is unavailable across tracked Base pools.");
       }
     }
   };
@@ -357,6 +353,11 @@
     const parsed = marketNumber(value);
     if (parsed === null) return "—";
     return "$" + parsed.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 6 });
+  };
+  const marketUpdatedAt = (value) => {
+    if (!value) return "";
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? "" : `Updated ${date.toLocaleString()}`;
   };
   const marketLiquidity = (stock) => marketNumber(stock.market?.liquidity?.reported_total_liquidity_usd);
   const marketStatusLabel = (stock) => {
@@ -401,7 +402,7 @@
     renderMarketBars("market-coverage-chart", [
       { label: "Base price + pool liquidity", value: withBoth, tone: "green" },
       { label: "Base price only", value: Math.max(0, withPrice - withBoth), tone: "blue" },
-      { label: "Pool liquidity only", value: Math.max(0, withLiquidity - withBoth), tone: "purple" },
+      { label: "Base pool liquidity only", value: Math.max(0, withLiquidity - withBoth), tone: "purple" },
       { label: "No price or pool data", value: noObservation, tone: "amber" },
     ].filter((row) => row.value > 0 || total === 0).map((row) => ({ ...row, display: `${row.value} / ${total}` })));
 
@@ -422,7 +423,7 @@
 
     const liquidity = discoveredStocks.map(marketLiquidity).filter((value) => value !== null && value >= 0);
     const bands = [
-      ["Pool liquidity not returned", total - liquidity.length],
+      ["Liquidity unavailable", total - liquidity.length],
       ["<$10k", liquidity.filter((value) => value < 10_000).length],
       ["$10k–$100k", liquidity.filter((value) => value >= 10_000 && value < 100_000).length],
       ["$100k+", liquidity.filter((value) => value >= 100_000).length],
@@ -443,7 +444,7 @@
     if (stock.name) params.set("name", String(stock.name));
     if (stock.contract_address) params.set("address", String(stock.contract_address));
     if (price !== null) params.set("price", String(price));
-    params.set("source", String(market.price_source || "Base market-data source not returned"));
+    params.set("source", "Base market data");
     const observed = market.observation_timestamp || market.checked_at;
     if (observed) params.set("updated", String(observed));
     return `/calculators?${params.toString()}`;
@@ -543,7 +544,7 @@
         `ss-number ${gapPct === null ? "market-muted" : gapPct >= 0 ? "market-positive" : "market-negative"}`);
       const changeCell = makeCell(change === null ? "—" : `${change > 0 ? "+" : ""}${change.toFixed(2)}%`,
         `ss-number ${change === null ? "market-muted" : change >= 0 ? "market-positive" : "market-negative"}`);
-      const liquidityCell = makeCell(totalLiquidity === null ? "Pool liquidity not returned" : marketMoney(totalLiquidity), "ss-number market-liquidity-cell");
+      const liquidityCell = makeCell(totalLiquidity === null ? "Liquidity unavailable" : marketMoney(totalLiquidity), "ss-number market-liquidity-cell");
       const statusCell = document.createElement("td");
       const statusPill = document.createElement("span");
       statusPill.className = "market-data-pill";
@@ -551,7 +552,8 @@
       statusPill.textContent = status;
       const source = document.createElement("small");
       source.className = "market-source-note";
-      source.textContent = [stock.reference_price_source, market.price_source, liquidity.source, liquidity.observation_timestamp || liquidity.checked_at || market.checked_at].filter(Boolean).join(" · ") || "Base market-data source not returned";
+      source.textContent = marketUpdatedAt(liquidity.observation_timestamp || liquidity.checked_at || market.checked_at || stock.reference_price_updated_at);
+      source.hidden = !source.textContent;
       const calculatorLink = document.createElement("a");
       calculatorLink.className = "market-calculator-link";
       calculatorLink.href = calculatorUrl(stock, ticker, price, market);
@@ -559,7 +561,9 @@
       calculatorLink.rel = "noopener noreferrer";
       calculatorLink.textContent = "Calculate";
       calculatorLink.setAttribute("aria-label", `Open calculators for ${ticker || stock.symbol}`);
-      statusCell.append(statusPill, source, calculatorLink);
+      statusCell.append(statusPill);
+      if (source.textContent) statusCell.append(source);
+      statusCell.append(calculatorLink);
       tr.append(identity, referenceCell, priceCell, gapCell, changeCell, liquidityCell, statusCell);
       body.appendChild(tr);
 
@@ -587,7 +591,7 @@
       priceValue.textContent = price === null ? "Base price unavailable" : marketMoney(price);
       const changeLabel = document.createElement("span");
       changeLabel.className = "market-stock-card-change " + (change === null ? "is-muted" : change >= 0 ? "is-positive" : "is-negative");
-      changeLabel.textContent = change === null ? "24h price change not reported" : `${change > 0 ? "+" : ""}${change.toFixed(2)}% · 24h`;
+      changeLabel.textContent = change === null ? "24h price change unavailable" : `${change > 0 ? "+" : ""}${change.toFixed(2)}% · 24h`;
       priceBlock.append(priceValue, changeLabel);
       const cardMetrics = document.createElement("div");
       cardMetrics.className = "market-stock-card-metrics";
@@ -601,11 +605,11 @@
         item.append(caption, strong);
         cardMetrics.appendChild(item);
       };
-      const legalIssuer = stock.issuer_name || coinbaseIssuerByAddress.get(String(stock.contract_address || "").toLowerCase()) || "Issuer not returned by Coinbase";
-      addCardMetric("Token name", stock.name || "Token name not returned by Coinbase");
+      const legalIssuer = stock.issuer_name || coinbaseIssuerByAddress.get(String(stock.contract_address || "").toLowerCase()) || "Issuer information unavailable";
+      addCardMetric("Token name", stock.name || "Token name unavailable");
       addCardMetric("Issuer", legalIssuer);
       addCardMetric("Gap", gapPct === null ? "—" : `${gapPct > 0 ? "+" : ""}${gapPct.toFixed(2)}%`);
-      addCardMetric("Pool liquidity", totalLiquidity === null ? "Pool liquidity not returned" : marketMoney(totalLiquidity));
+      addCardMetric("Base pool liquidity", totalLiquidity === null ? "Liquidity unavailable" : marketMoney(totalLiquidity));
       trigger.append(head, priceBlock, cardMetrics);
       gridItem.appendChild(trigger);
       const calcLink = document.createElement("a");
@@ -642,8 +646,8 @@
       addMetric("Base pool price", price === null ? "Base pool price unavailable" : marketMoney(price));
       addMetric("Gap", gapPct === null ? "—" : `${gapPct > 0 ? "+" : ""}${gapPct.toFixed(2)}%`);
       addMetric("24h price change", change === null ? "—" : `${change > 0 ? "+" : ""}${change.toFixed(2)}%`);
-      addMetric("Pool liquidity", totalLiquidity === null ? "Pool liquidity not returned" : marketMoney(totalLiquidity),
-        liquidity.observation_timestamp || liquidity.checked_at || market.checked_at || "Pool observation time not returned");
+      addMetric("Base pool liquidity", totalLiquidity === null ? "Liquidity unavailable" : marketMoney(totalLiquidity),
+        marketUpdatedAt(liquidity.observation_timestamp || liquidity.checked_at || market.checked_at));
       addMetric("Base pools", poolCount === null ? "—" : String(poolCount));
       const address = document.createElement("code");
       address.className = "market-contract";
@@ -658,7 +662,7 @@
     grid.hidden = rows.length === 0;
     $("discovery-empty").hidden = rows.length > 0;
     $("discovery-empty").textContent = discoveredStocks.length === 0
-      ? "Coinbase returned no issuer-listed Base stock tokens. Check the Coinbase stock registry connection."
+      ? "No issuer-listed Base tokenized stocks are currently available."
       : "No tokenized stocks match this ticker or company-name search.";
     $("discovery-pager").hidden = rows.length <= DISCOVERY_PAGE_SIZE;
     $("discovery-page-label").textContent = rows.length
@@ -675,7 +679,7 @@
     $("market-liquidity-count").textContent = String(liquidityCount);
     $("market-missing-count").textContent = String(discoveredStocks.length - Math.max(priceCount, liquidityCount));
     $("discovery-status").textContent = rows.length
-      ? `${rows.length} tokens · ${priceCount} Base prices · ${liquidityCount} liquidity reports · sorted by ${sort === "liquidity" ? "Base pool liquidity" : sort === "price" ? "Base price availability" : "ticker"}.`
+      ? `${rows.length} tokens · ${priceCount} with Base prices · ${liquidityCount} with Base pool liquidity · sorted by ${sort === "liquidity" ? "Base pool liquidity" : sort === "price" ? "Base price availability" : "ticker"}.`
       : "No tokenized-stock records match the current view.";
   };
   const historyUsd = (value) => {
@@ -707,8 +711,8 @@
     $("stock-history-ticker").textContent = ticker ? `· ${ticker}` : "";
     $("stock-history-current-price").textContent = currentPrice === null ? "Current Base pool price unavailable" : marketMoney(currentPrice);
     $("stock-history-current-change").textContent = currentChange === null
-      ? "24h price change not reported"
-      : `${currentChange > 0 ? "+" : ""}${currentChange.toFixed(2)}% over 24h · provider-reported`;
+      ? "24h price change unavailable"
+      : `${currentChange > 0 ? "+" : ""}${currentChange.toFixed(2)}% over 24h`;
     $("stock-history-icon").replaceChildren();
     if (ticker) $("stock-history-icon").appendChild(makeStockIcon(data || { symbol: ticker }, ticker));
     for (const period of ["24h", "7d", "1m"]) {
@@ -844,8 +848,8 @@
     $("stock-history-ticker").textContent = symbol ? `· ${symbol}` : "";
     $("stock-history-current-price").textContent = currentPrice === null ? "Current Base pool price unavailable" : marketMoney(currentPrice);
     $("stock-history-current-change").textContent = currentChange === null
-      ? "24h price change not reported"
-      : `${currentChange > 0 ? "+" : ""}${currentChange.toFixed(2)}% over 24h · provider-reported`;
+      ? "24h price change unavailable"
+      : `${currentChange > 0 ? "+" : ""}${currentChange.toFixed(2)}% over 24h`;
     document.querySelectorAll(".market-stock-card").forEach(button => {
       button.setAttribute("aria-pressed", String(button.dataset.stockSymbol === symbol));
     });
@@ -877,7 +881,7 @@
     const button = $("discovery-refresh");
     if (!silent) {
       button.disabled = true;
-      $("discovery-status").textContent = "Loading Coinbase stock listings and Base pool prices…";
+      $("discovery-status").textContent = "Loading Base tokenized stocks and market data…";
       $("market-live-indicator").innerHTML = "<span></span> Updating Base stock prices";
     }
     const controller = new AbortController();
@@ -914,13 +918,13 @@
         typeof stock.symbol === "string" && typeof stock.name === "string"
       );
       const fallbackMode = Array.isArray(data.evidence) && data.evidence.includes("STOCKSHIELD_BACKEND_UNAVAILABLE");
-      const fallbackLabel = data.market_data_status === "UNVERIFIED" ? "Coinbase registry connected · Base prices unavailable" : "Previous Base market snapshot · StockShield service unavailable";
-      $("market-live-indicator").innerHTML = "<span></span> " + (discoveredStocks.length ? (fallbackMode ? fallbackLabel : "Base tokenized-stock data connected") : "No Coinbase-listed stock tokens");
+      const fallbackLabel = data.market_data_status === "UNVERIFIED" ? "Base stock listings connected · market data unavailable" : "Previous Base market snapshot · live refresh unavailable";
+      $("market-live-indicator").innerHTML = "<span></span> " + (discoveredStocks.length ? (fallbackMode ? fallbackLabel : "Base tokenized-stock data connected") : "No Base tokenized-stock listings");
       $("market-live-indicator").classList.toggle("market-live-error", discoveredStocks.length === 0);
       renderDiscovery();
       deriveContextFromDiscovery();
-      if (data.checked_at) $("discovery-status").textContent += " · checked " + data.checked_at;
-      if (fallbackMode) $("discovery-status").textContent += " · Base prices and pool liquidity are withheld until the StockShield market service is configured";
+      if (data.checked_at) $("discovery-status").textContent += " · updated " + new Date(data.checked_at).toLocaleString();
+      if (fallbackMode) $("discovery-status").textContent += " · Base prices and pool liquidity are temporarily unavailable";
     } catch (error) {
       if (!silent) {
         discoveredStocks = [];

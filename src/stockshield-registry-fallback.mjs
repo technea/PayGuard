@@ -102,8 +102,8 @@ export function buildStockShieldRegistryFallback(directory, backendStatus, marke
     evidence: ["COINBASE_DIRECTORY_REFERENCE_READ", ...(stocks.length ? ["BSTOCKS_MARKET_REFERENCE_READ"] : []), "STOCKSHIELD_BACKEND_UNAVAILABLE"],
     backend_status: backendStatus,
     warning: hasMarketData
-      ? "The StockShield market backend is unavailable. Exact-address BStocks observations are shown where returned; missing values remain unavailable. BStocks is an independent provider, not the official Base Markets or Coinbase API."
-      : "The StockShield market backend or active-market provider is unavailable. No unverified registry-only assets are added to the active market directory.",
+      ? "The StockShield market service is temporarily unavailable. Available Base market observations remain visible; missing prices and pool liquidity are left unavailable."
+      : "Base market data is temporarily unavailable. Only exact issuer-directory matches are included in the active stock list.",
     advisory_only: true,
   };
 }

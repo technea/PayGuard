@@ -520,7 +520,7 @@ test("StockShield Market uses the full issuer directory endpoint and Stock Marke
   assert.match(clientScript, /\/api\/stockshield\/discovery/);
   assert.match(proxy, /stockshield\/discovery\?limit=500/);
   assert.match(html, /href="\/dashboard"/);
-  assert.match(html, /Issuer and token identity come from Coinbase/);
+  assert.match(html, /Review Base tokenized stocks, compare issuer NAV with Base prices/);
   assert.doesNotMatch(html, /eth_requestAccounts|eth_sendTransaction/);
 });
 
@@ -533,7 +533,7 @@ test("Market directory retains assets with missing price or liquidity and pagina
   assert.match(clientScript, /market\.price_usd/);
   assert.match(clientScript, /reported_total_liquidity_usd/);
   assert.match(clientScript, /DISCOVERY_PAGE_SIZE = 20/);
-  assert.match(clientScript, /Pool liquidity not returned/);
+  assert.match(clientScript, /Liquidity unavailable/);
   assert.match(clientScript, /Base price and pool liquidity unavailable/);
   assert.match(proxy, /parsed\.stocks\.length <= 500/);
   assert.match(proxy, /REFERENCE_DATA_AVAILABLE/);
