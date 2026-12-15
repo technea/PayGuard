@@ -76,6 +76,8 @@ test("dedicated StockShield Agent page uses existing deterministic inspection an
   assert.match(agent, /\/api\/stockshield\/chat/);
   assert.match(agent, /DETERMINISTIC VERDICT/);
   assert.match(agent, /NO SIGNING/);
+  assert.match(agent, /key==="liquidity"\?"":" · "\+provenance\(value\)/);
+  assert.match(agent, /Base pool liquidity matched to the token address/);
   assert.doesNotMatch(agent, /eth_sendTransaction|personal_sign|wallet\.request/);
 });
 
@@ -88,6 +90,9 @@ test("StockShield visible copy is specific to Base tokenized stocks and verifica
   assert.match(html, /BASE LIQUIDITY/);
   assert.match(html, /Base pool liquidity is shown when available/);
   assert.doesNotMatch(script, /BStocks|DexScreener|provider-reported|Provider source|Pool-source error type|Base pool source status|Total reported Base pool liquidity|liquidity reports/i);
+  const calculatorUi = readFileSync(new URL("../public/assets/js/calculators-ui.js", import.meta.url), "utf8");
+  assert.match(calculatorUi, /aggregate Base pool liquidity/);
+  assert.doesNotMatch(calculatorUi, /aggregate reported liquidity|Top reported liquidity observations|Reported liquidity is not available/i);
   assert.doesNotMatch(html, /What data is available|Where this information came from|No backend findings|No recommendation returned|BStocks|reported pool liquidity|configured liquidity source|reported Base pools/i);
   assert.doesNotMatch(script, /"No findings returned"|"No recommendation returned"|"Backend risk score"|"Market API unavailable"|"Data unavailable"|"Not reported"|"Connection unavailable"/i);
   assert.match(script, /No StockShield security findings were returned for this Base token/);
