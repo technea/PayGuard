@@ -48,8 +48,8 @@ test("Stock Market renders a searchable tape and keeps missing observations visi
   assert.match(script, /loadStockHistory\(button\.dataset\.stockSymbol\)/);
   assert.match(script, /\/api\/stockshield\/history\?symbol=/);
   assert.match(script, /market-history-crosshair/);
-  assert.match(script, /Data unavailable/);
-  assert.match(script, /Not reported/);
+  assert.match(script, /Base price and pool liquidity unavailable/);
+  assert.match(script, /Not returned by provider/);
   assert.doesNotMatch(script, /eligibleStocks/);
   assert.match(theme, /font-family:"Poppins"/);
   assert.match(theme, /\.market-table tbody td/);
@@ -66,7 +66,7 @@ test("Market UI does not add trading or fabricate observations", () => {
   assert.doesNotMatch(html, /Trade now|Buy stock|Sell stock/i);
   assert.doesNotMatch(script, /executeTrade|eth_sendTransaction/);
   assert.match(html, /Issuer and token name: Coinbase Tokenized Stocks API/);
-  assert.match(script, /No market data is being shown until the backend responds/);
+  assert.match(script, /Base stock-market request timed out. No refreshed prices or pool-liquidity values are available/);
 });
 
 
@@ -77,4 +77,16 @@ test("dedicated StockShield Agent page uses existing deterministic inspection an
   assert.match(agent, /DETERMINISTIC VERDICT/);
   assert.match(agent, /NO SIGNING/);
   assert.doesNotMatch(agent, /eth_sendTransaction|personal_sign|wallet\.request/);
+});
+
+
+test("StockShield visible copy is specific to Base tokenized stocks and verification", () => {
+  assert.match(html, /Base stock data coverage/);
+  assert.match(html, /Token verification sources/);
+  assert.match(html, /Base contract security checks/);
+  assert.match(html, /Base pool liquidity/);
+  assert.doesNotMatch(html, /What data is available|Where this information came from|Market data<\\/th>/i);
+  assert.doesNotMatch(script, /No backend findings|No findings returned|No recommendation returned|Backend risk score|Market API unavailable|Data unavailable/);
+  assert.match(script, /No StockShield security findings were returned for this token/);
+  assert.match(script, /Base token inspection completed/);
 });
