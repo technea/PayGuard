@@ -714,7 +714,7 @@
       const tokenSymbol = document.createElement("strong");
       tokenSymbol.textContent = stock.symbol;
       tokenIdentity.append(tokenLabel, tokenSymbol);
-      head.append(icon.cloneNode(true), tokenIdentity, statusPill.cloneNode(true));
+      head.append(icon.cloneNode(true), tokenIdentity);
       const priceBlock = document.createElement("div");
       priceBlock.className = "market-stock-card-price";
       const priceValue = document.createElement("strong");
