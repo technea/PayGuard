@@ -520,7 +520,7 @@ test("StockShield Market uses the full issuer directory endpoint and Stock Marke
   assert.match(clientScript, /\/api\/stockshield\/discovery/);
   assert.match(proxy, /stockshield\/discovery\?limit=500/);
   assert.match(html, /href="\/dashboard"/);
-  assert.match(html, /Directory membership does not prove legal backing/);
+  assert.match(html, /Issuer and token name: Coinbase Tokenized Stocks API/);
   assert.doesNotMatch(html, /eth_requestAccounts|eth_sendTransaction/);
 });
 
