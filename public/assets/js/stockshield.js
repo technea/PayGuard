@@ -642,6 +642,7 @@
     const body = $("discovery-rows");
     const mobile = $("discovery-mobile-rows");
     const grid = $("discovery-stock-grid");
+    grid.style.setProperty("--stock-grid-rows", String(Math.max(1, Math.min(10, visibleRows.length))));
     body.replaceChildren();
     mobile.replaceChildren();
     grid.replaceChildren();
@@ -1093,6 +1094,7 @@
     $("stock-history").hidden = true;
     $("discovery-stock-grid").hidden = discoveredStocks.length === 0;
     $("stock-directory").classList.remove("market-detail-mobile");
+    selectedHistorySymbol = "";
     document.querySelectorAll(".market-stock-card").forEach(button => button.setAttribute("aria-pressed", "false"));
     $("stock-directory").scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   });
