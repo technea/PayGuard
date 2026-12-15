@@ -38,6 +38,8 @@ test("Stock Market renders a searchable tape and keeps missing observations visi
   assert.match(script, /market\.price_usd/);
   assert.match(script, /reported_total_liquidity_usd/);
   assert.match(script, /DISCOVERY_PAGE_SIZE = 20/);
+  assert.match(script, /MAX_DISCOVERY_STOCKS = 1000/);
+  assert.match(script, /data\.stocks\.length > MAX_DISCOVERY_STOCKS/);
   assert.doesNotMatch(script, /Math\.random\(/);
   assert.match(stockCss, /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(stockCss, /grid-template-rows: repeat\(var\(--stock-grid-rows, 10\)/);
