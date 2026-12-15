@@ -161,11 +161,11 @@
     const fields = $("contract-fields");
     fields.replaceChildren();
     appendPair(fields, "Chain", contract.chain_id === 8453 ? "Base · 8453" : contract.chain_id);
-    appendPair(fields, "Provider risk", contract.risk_level_enum || contract.risk_level);
+    appendPair(fields, "Audit-provider risk rating", contract.risk_level_enum || contract.risk_level);
     appendPair(fields, "Buy tax reported", Number.isFinite(contract.buy_tax_pct) ? `${number(contract.buy_tax_pct, 4)}%` : null);
     appendPair(fields, "Sell tax reported", Number.isFinite(contract.sell_tax_pct) ? `${number(contract.sell_tax_pct, 4)}%` : null);
     appendPair(fields, "Source verification claim", contract.is_contract_verified);
-    appendPair(fields, "Provider", contract.reference_source);
+    appendPair(fields, "External audit provider", contract.reference_source);
     appendPair(fields, "External contract-audit response", contract.error_message);
     appendCodes($("contract-codes"), [...(Array.isArray(contract.hit_risks) ? contract.hit_risks : []), ...(Array.isArray(contract.hit_cautions) ? contract.hit_cautions : []), ...(Array.isArray(contract.evidence) ? contract.evidence : [])]);
   };
@@ -671,7 +671,7 @@
     $("market-liquidity-count").textContent = String(liquidityCount);
     $("market-missing-count").textContent = String(discoveredStocks.length - Math.max(priceCount, liquidityCount));
     $("discovery-status").textContent = rows.length
-      ? `${rows.length} tokens · ${priceCount} Base prices · ${liquidityCount} liquidity reports · sorted by ${sort === "liquidity" ? "reported liquidity" : sort === "price" ? "price availability" : "ticker"}.`
+      ? `${rows.length} tokens · ${priceCount} Base prices · ${liquidityCount} liquidity reports · sorted by ${sort === "liquidity" ? "Base pool liquidity" : sort === "price" ? "Base price availability" : "ticker"}.`
       : "No tokenized-stock records match the current view.";
   };
   const historyUsd = (value) => {
@@ -717,7 +717,7 @@
     $("stock-history-nav").textContent = nav?.nav_status === "FRESH" ? historyUsd(nav.effective_nav_usd ?? nav.nav_price_usd) : "—";
     $("stock-history-nav-state").textContent = nav?.nav_status === "FRESH"
       ? (Number.isFinite(Number(data.multiplier)) && Number(data.multiplier) > 0
-        ? `Fresh issuer reference · multiplier ${Number(data.multiplier).toLocaleString(undefined, { maximumFractionDigits: 6 })}`
+        ? `Fresh Coinbase issuer NAV · token multiplier ${Number(data.multiplier).toLocaleString(undefined, { maximumFractionDigits: 6 })}`
         : "Fresh Coinbase issuer NAV · token multiplier unavailable")
       : nav?.nav_status === "STALE" ? `Coinbase issuer NAV stale since ${nav.nav_price_updated_at || "date not returned"}` : "Coinbase issuer NAV unavailable";
     for (const button of document.querySelectorAll("[data-history-period]")) {
@@ -873,8 +873,8 @@
     const button = $("discovery-refresh");
     if (!silent) {
       button.disabled = true;
-      $("discovery-status").textContent = "Loading live Base market data…";
-      $("market-live-indicator").innerHTML = "<span></span> Updating";
+      $("discovery-status").textContent = "Loading Coinbase stock listings and Base pool prices…";
+      $("market-live-indicator").innerHTML = "<span></span> Updating Base stock prices";
     }
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15_000);
@@ -921,7 +921,7 @@
       if (!silent) {
         discoveredStocks = [];
         renderDiscovery();
-        $("market-live-indicator").innerHTML = "<span></span> Connection unavailable";
+        $("market-live-indicator").innerHTML = "<span></span> Base stock-market connection unavailable";
         $("market-live-indicator").classList.add("market-live-error");
         $("discovery-empty").hidden = false;
         $("discovery-empty").textContent = error?.name === "AbortError"
@@ -975,7 +975,7 @@
     input.removeAttribute("aria-invalid");
     if (!ADDRESS_RE.test(address)) {
       input.setAttribute("aria-invalid", "true");
-      error.textContent = "Enter a 20-byte EVM address: 0x followed by 40 hexadecimal characters.";
+      error.textContent = "Enter the Base token contract address: 0x followed by 40 hexadecimal characters.";
       error.hidden = false;
       input.focus();
       return;
