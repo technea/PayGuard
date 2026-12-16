@@ -141,7 +141,7 @@ test("URL Analysis cards use a rotating conic-gradient edge sweep and refined SV
   assert.match(page, /Animated conic-gradient border sweep/);
   assert.match(page, /@keyframes card-edge-sweep/);
   assert.match(page, /#p-url \.cov \.card::before/);
-  assert.match(page, /#p-url \.scan::before\{\s*display:block/);
+  assert.match(page, /#p-url \.scan::before\s*\{\s*display:block/);
   assert.match(page, /conic-gradient\(/);
   assert.match(page, /#p-url \.ci svg\.i/);
   assert.match(page, /#p-url \.cov \.card:hover \.ci svg\.i/);
