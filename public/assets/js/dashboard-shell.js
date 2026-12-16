@@ -67,11 +67,11 @@
     const links = document.createElement("div");
     links.className = "pg-sidebar-route-links";
     links.setAttribute("aria-label", "PayGuard workspaces");
-    links.innerHTML = '<div class="pg-stockshield-group"><button class="pg-sidebar-link pg-stockshield-tab" type="button" aria-controls="pg-stockshield-view" aria-pressed="false">' + navSvg.stockshield + '<span>StockShield</span></button><button class="pg-sidebar-link pg-agent-tab pg-sidebar-sub-link" type="button" aria-controls="pg-agent-view" aria-pressed="false">' + navSvg.overview + '<span>Agent</span></button></div>';
+    links.innerHTML = '<div class="pg-stockshield-group"><button class="pg-sidebar-link pg-stockshield-tab" type="button" aria-controls="pg-stockshield-view" aria-pressed="false">' + navSvg.stockshield + '<span>StockShield</span></button><button class="pg-sidebar-link pg-agent-tab pg-sidebar-sub-link" type="button" aria-controls="pg-agent-view" aria-pressed="false">' + navSvg.agent + '<span>Agent</span></button></div>';
     aside.appendChild(links);
     const foot = document.createElement("div");
     foot.className = "pg-sidebar-foot";
-    foot.innerHTML = "<strong>BASE MAINNET · 8453</strong>Checks public information only. PayGuard never signs or sends transactions.<small class="pg-icon-credit">Icons: <a href="https://www.flaticon.com/free-icon/stock-market_3012945" target="_blank" rel="noopener">Magnific</a>, <a href="https://www.flaticon.com/free-icon/robot-ai_16194399" target="_blank" rel="noopener">toempong</a> &amp; <a href="https://www.flaticon.com/free-icon/security-shield_10381523" target="_blank" rel="noopener">BizzBox</a> from Flaticon.</small>";
+    foot.innerHTML = "<strong>BASE MAINNET · 8453</strong>Checks public information only. PayGuard never signs or sends transactions.";
     aside.appendChild(foot);
     const main = document.createElement("main"); main.className = "pg-main-column"; main.append(intro, matrix);
     const stockView = document.createElement("section");
@@ -134,7 +134,7 @@
     if (!shell || !header || !main || shell.querySelector(".pg-sidebar")) return;
     const aside = document.createElement("aside");
     aside.className = "pg-sidebar";
-    aside.innerHTML = sidebarMarkup + '<nav class="pg-route-nav" aria-label="Workspaces"><a class="pg-sidebar-link" href="/dashboard#tabUrl">' + navSvg.url + '<span>URL Analysis</span></a><a class="pg-sidebar-link active" href="/stockshield" aria-current="page">' + navSvg.stockshield + '<span>Stock Market</span></a></nav><div class="pg-sidebar-foot"><strong>BASE MAINNET · 8453</strong>Read-only checks. No signing or transaction execution.</div>';
+    aside.innerHTML = sidebarMarkup + '<nav class="pg-route-nav" aria-label="Workspaces"><a class="pg-sidebar-link" href="/dashboard#tabUrl">' + navSvg.url + '<span>URL Analysis</span></a><a class="pg-sidebar-link active" href="/stockshield" aria-current="page">' + navSvg.stockshield + '<span>StockShield</span></a></nav><div class="pg-sidebar-foot"><strong>BASE MAINNET · 8453</strong>Read-only checks. No signing or transaction execution.</div>';
     shell.insertBefore(aside, header);
     addThemeButton(header.querySelector(".ss-topnav"));
   };
