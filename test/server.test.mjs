@@ -471,15 +471,24 @@ test("StockShield Market displays real price and liquidity observations without 
 });
 
 
-test("URL Analysis dashboard removes redundant service status and restores persistent theme toggle", async () => {
+test("URL Analysis dashboard removes redundant service status and uses the shared persistent theme toggle", async () => {
   const response = await fetch(baseUrl + "/dashboard");
   assert.equal(response.status, 200);
   const html = await response.text();
-  assert.match(html, /id="themeToggle"/);
-  assert.match(html, /id="themeToggleIcon"/);
+  assert.match(html, /id="urlAnalysisPrototypeFrame"/);
+  assert.match(html, /class="[^"]*pg-stockshield-frame/);
+  assert.match(html, /assets\/js\/dashboard-shell\.js/);
+  assert.doesNotMatch(html, /id="themeToggle(?:Icon|Text)?"/);
   assert.doesNotMatch(html, /class="[^"]*url-service-status/);
   assert.doesNotMatch(html, /SOURCE:\s*<strong>\/health/);
   assert.match(html, /payguard-theme/);
+
+  const shellResponse = await fetch(baseUrl + "/assets/js/dashboard-shell.js");
+  assert.equal(shellResponse.status, 200);
+  const shell = await shellResponse.text();
+  assert.match(shell, /pg-theme-toggle/);
+  assert.match(shell, /payguard-dashboard-theme/);
+  assert.match(shell, /Switch to light mode/);
 });
 
 test("URL Analysis page has responsive typography and mobile layout rules", async () => {
