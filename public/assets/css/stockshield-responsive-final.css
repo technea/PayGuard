@@ -290,3 +290,111 @@ button, .ss-button, .pg-sidebar-link, .module-nav-btn { min-height: 44px; }
   .ss-overview.market-summary .market-summary-card { padding: 12px 10px !important; }
   .market-bar-row { grid-template-columns: minmax(62px, .68fr) minmax(0, 1fr) max-content !important; gap: 6px !important; }
 }
+
+ 
+/* StockShield 360–390px layout completion. */
+@media (max-width: 480px) {
+  .ss-intro,
+  .ss-intro > div,
+  .ss-lede,
+  .ss-overview.market-summary,
+  .ss-overview.market-summary > .ss-overview-cell,
+  .market-insight-grid,
+  .market-insight-card,
+  .market-insight-head,
+  .market-insight-head > div {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box;
+  }
+
+  .ss-intro > div { width: 100%; flex: 1 1 auto; }
+  .ss-lede {
+    width: 100%;
+    white-space: normal;
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+
+  .ss-overview.market-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 9px !important;
+  }
+  .ss-overview.market-summary > .ss-overview-cell {
+    width: 100%;
+    padding: 12px 10px !important;
+  }
+  .ss-overview-cell > *,
+  .ss-overview-label,
+  .ss-overview-cell p {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+
+  .market-insight-head {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: flex-start !important;
+    justify-content: space-between;
+    gap: 7px 10px !important;
+  }
+  .market-insight-head > div { flex: 1 1 150px; }
+  .market-chart-note {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal !important;
+    overflow-wrap: break-word;
+    text-align: start;
+  }
+
+  .market-bar-row {
+    display: grid !important;
+    grid-template-columns: minmax(0, .85fr) minmax(48px, 1fr) max-content !important;
+    align-items: center !important;
+    gap: 7px !important;
+    width: 100%;
+    min-width: 0 !important;
+  }
+  .market-bar-label {
+    min-width: 0 !important;
+    white-space: nowrap !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .market-bar-track { width: 100%; min-width: 48px !important; }
+  .market-bar-value {
+    min-width: max-content !important;
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+    word-break: normal !important;
+    overflow-wrap: normal !important;
+    font-variant-numeric: tabular-nums;
+  }
+
+  #discovery-stock-grid,
+  #discovery-stock-grid > .market-stock-card-item,
+  .market-stock-card,
+  .market-stock-card-calculator {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  #discovery-stock-grid > .market-stock-card-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
+    gap: 8px;
+    width: 100%;
+  }
+  .market-stock-card { width: 100%; }
+  .market-stock-card-calculator {
+    justify-self: end;
+    width: fit-content;
+    max-width: 100%;
+    margin-inline: 0;
+    white-space: nowrap;
+  }
+}
