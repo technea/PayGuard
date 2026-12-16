@@ -33,15 +33,16 @@
     button.addEventListener("click", () => applyTheme(root.dataset.theme === "dark" ? "light" : "dark"));
     host.appendChild(button);
   };
+  // Phosphor Icons (Bold weight): one consistent, optically balanced icon family.
   const navSvg = {
-    url: '<svg class="pg-nav-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="4" y="5" width="24" height="22" rx="5" stroke="currentColor" stroke-width="1.8"/><path d="M4 11h24" stroke="currentColor" stroke-width="1.8"/><circle cx="8" cy="8" r="1" fill="currentColor"/><circle cx="11" cy="8" r="1" fill="currentColor"/><path d="m10 21 4-4 3 3 5-6" stroke="#20A6B7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 14h3v3" stroke="#20A6B7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    token: '<svg class="pg-nav-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 3.5 27 8v8.2c0 6.1-4.3 10.2-11 12.3C9.3 26.4 5 22.3 5 16.2V8l11-4.5Z" fill="rgba(28,157,125,.12)" stroke="#159A78" stroke-width="1.9" stroke-linejoin="round"/><path d="M9.5 19.5v-5.2m5 5.2V10m5 9.5v-7m4 7V9.5" stroke="#159A78" stroke-width="2.2" stroke-linecap="round"/><path d="m8.5 12.5 5-3 5 1.5 5-4" stroke="#159A78" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    stockshield: '<svg class="pg-nav-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 3.5 27 8v8.2c0 6.1-4.3 10.2-11 12.3C9.3 26.4 5 22.3 5 16.2V8l11-4.5Z" fill="rgba(28,157,125,.12)" stroke="#159A78" stroke-width="1.9" stroke-linejoin="round"/><path d="M9.5 19.5v-5.2m5 5.2V10m5 9.5v-7m4 7V9.5" stroke="#159A78" stroke-width="2.2" stroke-linecap="round"/><path d="m8.5 12.5 5-3 5 1.5 5-4" stroke="#159A78" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    overview: '<svg class="pg-nav-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="6" y="7" width="20" height="17" rx="5" fill="rgba(92,116,210,.12)" stroke="#6479C9" stroke-width="1.8"/><path d="M16 3.5v3M12 14h.01M20 14h.01M12 19h8" stroke="#6479C9" stroke-width="2" stroke-linecap="round"/><path d="M3.5 14h2.3M26.2 14h2.3M11 24v3m10-3v3" stroke="#6479C9" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="14" r="1.3" fill="#6479C9"/></svg>',
-    agent: '<svg class="pg-nav-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="6" y="7" width="20" height="17" rx="5" fill="rgba(92,116,210,.12)" stroke="#6479C9" stroke-width="1.8"/><path d="M16 3.5v3M12 14h.01M20 14h.01M12 19h8" stroke="#6479C9" stroke-width="2" stroke-linecap="round"/><path d="M3.5 14h2.3M26.2 14h2.3M11 24v3m10-3v3" stroke="#6479C9" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="14" r="1.3" fill="#6479C9"/></svg>',
-    address: '<svg class="pg-nav-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 28s9-8.1 9-15a9 9 0 1 0-18 0c0 6.9 9 15 9 15Z" stroke="currentColor" stroke-width="1.8"/><circle cx="16" cy="13" r="3" stroke="currentColor" stroke-width="1.8"/></svg>',
-    calldata: '<svg class="pg-nav-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M10 5H7a2 2 0 0 0-2 2v18a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2v-3" stroke="currentColor" stroke-width="1.8"/><path d="M14 5h13v13H14z" stroke="currentColor" stroke-width="1.8"/><path d="m17 14 3-3 3 3m-3-3v7" stroke="#6479C9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    calculator: '<svg class="pg-nav-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="7" y="4" width="18" height="24" rx="3" stroke="currentColor" stroke-width="1.8"/><path d="M11 9h10v5H11zM11 19h2m5 0h2m-9 4h2m5 0h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>'
+    url: '<i class="pg-nav-icon ph-bold ph-globe" aria-hidden="true"></i>',
+    token: '<i class="pg-nav-icon ph-bold ph-shield-check" aria-hidden="true"></i>',
+    stockshield: '<i class="pg-nav-icon ph-bold ph-shield-check" aria-hidden="true"></i>',
+    overview: '<i class="pg-nav-icon ph-bold ph-squares-four" aria-hidden="true"></i>',
+    agent: '<i class="pg-nav-icon ph-bold ph-robot" aria-hidden="true"></i>',
+    address: '<i class="pg-nav-icon ph-bold ph-map-pin" aria-hidden="true"></i>',
+    calldata: '<i class="pg-nav-icon ph-bold ph-code" aria-hidden="true"></i>',
+    calculator: '<i class="pg-nav-icon ph-bold ph-calculator" aria-hidden="true"></i>'
   };
   const sidebarMarkup = '<div class="pg-sidebar-brand"><img class="pg-sidebar-brand-mark" src="/assets/payguard-mark.svg" alt="PayGuard" width="36" height="36"><span><strong>PAYGUARD</strong><small>WEB3 SECURITY CHECKS</small></span></div><div class="pg-sidebar-label">URL AND STOCK SECURITY</div>';
   const makeDashboardShell = () => {
