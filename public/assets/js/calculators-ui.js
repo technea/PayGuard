@@ -224,8 +224,8 @@ function renderPayoffChart(container, result) {
   }
 
   const svgNS = "http://www.w3.org/2000/svg";
-  const width = 760, height = 330;
-  const left = 86, right = 22, top = 32, bottom = 62;
+  const width = 920, height = 460;
+  const left = 136, right = 34, top = 54, bottom = 82;
   const plotWidth = width - left - right;
   const plotHeight = height - top - bottom;
   const minPrice = points[0].price;
@@ -249,6 +249,8 @@ function renderPayoffChart(container, result) {
   };
 
   svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  svg.setAttribute("width", String(width));
+  svg.setAttribute("height", String(height));
   svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
   svg.setAttribute("role", "img");
   svg.setAttribute("aria-label", "Fee-adjusted estimated profit and loss across hypothetical exit prices. Move the scenario slider below the chart to inspect an exit price.");
@@ -314,7 +316,7 @@ function renderPayoffChart(container, result) {
   const sliderLabel = document.createElement("label");
   sliderLabel.className = "payoff-scenario-control";
   const sliderCaption = document.createElement("span");
-  sliderCaption.textContent = "Explore a hypothetical exit price";
+  sliderCaption.textContent = "Explore an exit-price scenario";
   const slider = document.createElement("input");
   slider.type = "range";
   slider.min = String(minPrice);
@@ -674,7 +676,14 @@ function renderMarketNotice(title, detail, state = "manual") {
     notice.dataset.state = state;
   }
   const status = $("stockshield-price-status");
-  if (status) status.textContent = detail;
+  if (status) {
+    const statusCopy = {
+      live: "Reference updated",
+      stale: "Reference may be stale",
+      unavailable: "Market data unavailable"
+    };
+    status.textContent = statusCopy[state] || detail;
+  }
 }
 
 function renderSelectedAssetSummary(stock = selectedStock) {
@@ -738,10 +747,10 @@ function setAutomaticMarketPrice(price, source, updated) {
   prefillInfo.price = value;
   prefillInfo.stale = observationIsStale(updated);
   const observed = updated && Number.isFinite(Date.parse(updated))
-    ? new Date(updated).toLocaleString()
+    ? new Date(updated).toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
     : "Timestamp unavailable";
   const assetLabel = selectedStock?.symbol || numberValue("trade-asset").trim() || "StockShield";
-  renderMarketNotice(assetLabel + " · " + formatMoney(value), "Reference only · " + prefillInfo.source + " · " + observed, prefillInfo.stale ? "stale" : "live");
+  renderMarketNotice(assetLabel + " · " + formatMoney(value), prefillInfo.source + " · Observed " + observed, prefillInfo.stale ? "stale" : "live");
   if ($("stockshield-market-price-label")) $("stockshield-market-price-label").textContent = "Reference price · " + formatMoney(value);
   renderSelectedAssetSummary();
   return true;
