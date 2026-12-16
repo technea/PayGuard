@@ -34,13 +34,13 @@
     host.appendChild(button);
   };
   const navSvg = {
-    overview: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="M8 12h2l2-3 2 6 2-3h2"/></svg>',
-    url: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a14 14 0 0 0 0 18M12 3a14 14 0 0 1 0 18"/></svg>',
-    token: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 4 6.5v11L12 22l8-4.5v-11L12 2Z"/><path d="m9 12 2 2 4-4"/></svg>',
-    address: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M16 12h5"/><circle cx="16" cy="12" r="1"/></svg>',
-    calldata: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 9-4 3 4 3"/><path d="m16 9 4 3-4 3"/><path d="m13 7-2 10"/></svg>',
-    stockshield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="M9 14v-3m3 3V9m3 5v-2"/></svg>',
-    calculator: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2m4 0h2M8 15h2m4 0h2M8 18h2m4 0h2"/></svg>'
+    overview: '<img src="https://cdn-icons-png.flaticon.com/512/16194/16194399.png" alt="" width="25" height="25" loading="eager">',
+    url: '<img src="https://cdn-icons-png.flaticon.com/512/10381/10381523.png" alt="" width="25" height="25" loading="eager">',
+    token: '<img src="https://cdn-icons-png.flaticon.com/512/3012/3012945.png" alt="" width="25" height="25" loading="eager">',
+    address: '<img src="https://cdn-icons-png.flaticon.com/512/10381/10381523.png" alt="" width="25" height="25" loading="eager">',
+    calldata: '<img src="https://cdn-icons-png.flaticon.com/512/16194/16194399.png" alt="" width="25" height="25" loading="eager">',
+    stockshield: '<img src="https://cdn-icons-png.flaticon.com/512/3012/3012945.png" alt="" width="25" height="25" loading="eager">',
+    calculator: '<img src="https://cdn-icons-png.flaticon.com/512/3012/3012945.png" alt="" width="25" height="25" loading="eager">'
   };
   const sidebarMarkup = '<div class="pg-sidebar-brand"><img class="pg-sidebar-brand-mark" src="/assets/payguard-mark.svg" alt="PayGuard" width="36" height="36"><span><strong>PAYGUARD</strong><small>WEB3 SECURITY CHECKS</small></span></div><div class="pg-sidebar-label">URL AND STOCK SECURITY</div>';
   const makeDashboardShell = () => {
@@ -69,7 +69,7 @@
     aside.appendChild(links);
     const foot = document.createElement("div");
     foot.className = "pg-sidebar-foot";
-    foot.innerHTML = "<strong>BASE MAINNET · 8453</strong>Checks public information only. PayGuard never signs or sends transactions.";
+    foot.innerHTML = "<strong>BASE MAINNET · 8453</strong>Checks public information only. PayGuard never signs or sends transactions.<small class="pg-icon-credit">Icons: <a href="https://www.flaticon.com/free-icon/stock-market_3012945" target="_blank" rel="noopener">Magnific</a>, <a href="https://www.flaticon.com/free-icon/robot-ai_16194399" target="_blank" rel="noopener">toempong</a> &amp; <a href="https://www.flaticon.com/free-icon/security-shield_10381523" target="_blank" rel="noopener">BizzBox</a> from Flaticon.</small>";
     aside.appendChild(foot);
     const main = document.createElement("main"); main.className = "pg-main-column"; main.append(intro, matrix);
     const stockView = document.createElement("section");
