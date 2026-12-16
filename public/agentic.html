@@ -22,7 +22,7 @@
     .nav{position:sticky;top:0;z-index:100;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(14px);padding:14px 0;border-bottom:1px solid var(--line)}
     .brand{display:flex;align-items:center;gap:11px;color:var(--text);font-size:20px;letter-spacing:-.04em}
     .brand img{width:27px;height:27px;object-fit:contain}.nav>div{display:flex;align-items:center;gap:clamp(12px,2vw,26px)}
-    .nav a:not(.brand){color:var(--muted);font-weight:600}.theme-toggle{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:8px 11px;font:600 12px Inter,sans-serif;cursor:pointer}
+    .nav a:not(.brand){color:var(--muted);font-weight:600}.theme-toggle{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--text);font:500 12px Inter,sans-serif;cursor:pointer;transition:background-color 150ms ease,border-color 150ms ease}.theme-toggle:hover{border-color:var(--accent)}.theme-toggle svg{width:17px;height:17px;flex:0 0 17px}
     .hero{padding:64px 0 42px}.eyebrow{color:var(--accent);font:700 12px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase}
     h1{font-size:clamp(36px,5vw,58px);line-height:1.08;letter-spacing:-.055em}h2{font-size:24px;letter-spacing:-.035em}
     p{color:var(--muted)}.endpoint,.card,.step{background:var(--panel);border-color:var(--line);box-shadow:0 8px 28px rgba(20,40,60,.05)}
@@ -33,7 +33,7 @@
   </style>
 </head>
 <body>
-  <header class="wrap nav"><a class="brand" href="/"><img src="/assets/payguard-mark.svg" alt="PayGuard logo" width="27" height="27">PayGuard</a><div><a href="/">Home</a><a href="/#products">Products</a><a href="/dashboard">Dashboard</a><a href="/whitepaper">Whitepaper</a><a href="/docs">Docs</a><a href="/faq">FAQ</a><button class="theme-toggle" id="theme-toggle" type="button">Dark mode</button></div></header>
+  <header class="wrap nav"><a class="brand" href="/"><img src="/assets/payguard-mark.svg" alt="PayGuard logo" width="27" height="27">PayGuard</a><div><a href="/">Home</a><a href="/#products">Products</a><a href="/dashboard">Dashboard</a><a href="/whitepaper">Whitepaper</a><a href="/docs">Docs</a><a href="/faq">FAQ</a><button class="theme-toggle pg-theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false"><span>Dark mode</span></button></div></header>
   <main class="wrap">
     <section class="hero">
       <div class="eyebrow">AI client setup</div>
@@ -83,11 +83,32 @@ Header: Authorization: Bearer &lt;access-token-issued-to-you&gt;</span>
   <footer class="wrap footer">PayGuard · Verify Before You Trust · Base Mainnet (8453) · <a href="/whitepaper">Technical whitepaper</a></footer>
   <script>
     (() => {
-      const root = document.documentElement, button = document.getElementById("theme-toggle");
-      let saved = null; try { saved = localStorage.getItem("payguard-theme"); } catch {}
-      const apply = theme => { root.dataset.theme = theme; button.textContent = theme === "dark" ? "Light mode" : "Dark mode"; };
-      apply(saved === "dark" ? "dark" : "light");
-      button.addEventListener("click", () => { const next = root.dataset.theme === "dark" ? "light" : "dark"; apply(next); try { localStorage.setItem("payguard-theme", next); } catch {} });
+      const root = document.documentElement;
+      const button = document.getElementById("theme-toggle");
+      const icon = name => name === "moon"
+        ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z"/></svg>'
+        : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l-1.42 1.42m11.3-11.3 1.42-1.42"/></svg>';
+      const readTheme = () => {
+        try {
+          const saved = localStorage.getItem("payguard-dashboard-theme") || localStorage.getItem("payguard-theme");
+          if (saved === "dark" || saved === "light") return saved;
+        } catch {}
+        return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      };
+      const apply = theme => {
+        root.dataset.theme = theme;
+        button.innerHTML = icon(theme === "dark" ? "sun" : "moon") + '<span>' + (theme === "dark" ? "Light mode" : "Dark mode") + '</span>';
+        button.setAttribute("aria-label", theme === "dark" ? "Switch to light mode" : "Switch to dark mode");
+        button.setAttribute("aria-pressed", String(theme === "dark"));
+        try {
+          localStorage.setItem("payguard-dashboard-theme", theme);
+          localStorage.setItem("payguard-theme", theme);
+        } catch {}
+        const themeColor = document.querySelector('meta[name="theme-color"]');
+        if (themeColor) themeColor.setAttribute("content", theme === "dark" ? "#0b1118" : "#f7f9fc");
+      };
+      apply(readTheme());
+      button.addEventListener("click", () => apply(root.dataset.theme === "dark" ? "light" : "dark"));
     })();
     document.getElementById("copy-url").addEventListener("click", async () => {
       const value = document.getElementById("mcp-url").textContent;

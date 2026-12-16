@@ -209,7 +209,7 @@ test("GET /stockshield serves the Stock Market tape", async () => {
   assert.match(html, /Gap/);
   assert.match(html, /Pool liquidity/);
   assert.match(html, /id="discovery-pager"/);
-  assert.match(html, /Poppins/);
+  assert.match(html, /family=Inter|font-family:["']Inter/i);
   assert.doesNotMatch(html, /Trade now|eth_sendTransaction/i);
   assert.match(html, /\/assets\/js\/stockshield\.js/);
   assert.doesNotMatch(html, /stockshield\/workstation/);
