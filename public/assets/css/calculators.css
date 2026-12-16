@@ -1296,3 +1296,53 @@ body { margin: 0; }
   .calc-app .page-intro p:not(.eyebrow),
   .calc-app .panel-heading p:not(.eyebrow) { font-size: 13px; }
 }
+
+ 
+/* Embedded calculator: consistent, readable mobile tabs and bounded content. */
+@media (max-width: 560px) {
+  .calculator-tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 5px;
+    min-width: 0;
+  }
+  .calculator-tab {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 54px;
+    padding: 7px 4px;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: normal;
+    word-break: normal;
+    line-height: 1.25;
+  }
+  .calculator-tab .tab-index { flex: 0 0 auto; }
+  .calc-main,
+  .calculator-panel,
+  .calculator-layout,
+  .input-card,
+  .output-card,
+  .stockshield-picker,
+  .stockshield-asset-summary,
+  .asset-summary-identity,
+  .asset-summary-contract,
+  .card-heading,
+  .card-heading > * {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .card-heading { align-items: flex-start; flex-wrap: wrap; gap: 5px 10px; }
+  .card-heading h3 { line-height: 1.4; color: var(--ink); }
+  .card-heading > span { white-space: normal; overflow-wrap: break-word; }
+  .asset-summary-contract {
+    display: block;
+    width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

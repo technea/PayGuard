@@ -143,3 +143,26 @@ body { min-width: 320px; }
   }
   .tabs .tab .module-art, .tabs .tab svg.i { flex: 0 0 auto; }
 }
+
+ 
+/* Keep both analysis tabs fully readable on narrow phones. */
+@media (max-width: 460px) {
+  .wrap, .tabs { min-width: 0; max-width: 100%; box-sizing: border-box; }
+  .tabs {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .tabs > .tab {
+    flex: 0 0 max-content !important;
+    width: max-content !important;
+    min-width: max-content !important;
+    white-space: nowrap !important;
+    word-break: normal !important;
+    overflow-wrap: normal !important;
+  }
+}
