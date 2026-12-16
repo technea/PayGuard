@@ -388,96 +388,43 @@ function renderStockMarketComparison() {
   note.textContent = metric === "liquidity" ? "Base stocks with the highest pool liquidity; indicative values, not executable depth." : metric === "volume" ? "Base 24-hour trading volume across available stocks; values may be unavailable or delayed." : "Largest absolute 24-hour moves from available StockShield observations.";
   container.appendChild(note);
 }
-function renderOrderImpactChart(result = null) {
+function renderOrderImpactChart() {
   const container = $("stockshield-order-impact-chart");
   if (!container) return;
   container.replaceChildren();
-
-  const stock = selectedStock;
-  const positionNotional = result?.valid && Number.isFinite(result.outputs?.positionValue)
-    ? result.outputs.positionValue : null;
-  const observedPrice = positivePrice(stock?.market?.price_usd)
-    ?? positivePrice(numberValue("trade-current-price"));
-
-  const summary = document.createElement("p");
-  summary.className = "chart-summary";
-  summary.textContent = stock
-    ? stock.symbol + " · reference price " + (observedPrice === null ? "unavailable" : formatMoney(observedPrice))
-    : "Select a StockShield asset to review its execution data.";
-  container.appendChild(summary);
-
-  const metrics = document.createElement("dl");
-  metrics.className = "impact-metrics";
-  const addMetric = (label, value, detail = "") => {
-    const item = document.createElement("div");
-    item.className = "impact-metric";
-    const term = document.createElement("dt");
-    term.textContent = label;
-    const amount = document.createElement("dd");
-    amount.textContent = value;
-    item.append(term, amount);
-    if (detail) {
-      const note = document.createElement("small");
-      note.textContent = detail;
-      item.appendChild(note);
-    }
-    metrics.appendChild(item);
-  };
-  addMetric("Position notional", positionNotional === null ? "Enter a valid position" : formatMoney(positionNotional),
-    "Calculated from entered quantity and reference price.");
-  addMetric("Estimated execution price", "Unavailable", "No executable venue quote was returned.");
-  addMetric("Price impact (USD)", "Unavailable", "Requires a pool reserve curve or executable quote.");
-  addMetric("Price impact (%)", "Unavailable", "Not inferred from aggregate liquidity.");
-  addMetric("Estimated output", "Unavailable", "Token output requires a valid execution quote.");
-  container.appendChild(metrics);
-
-  const heading = document.createElement("p");
-  heading.className = "impact-section-label";
-  heading.textContent = "Order-size scenarios";
-  container.appendChild(heading);
-
-  [0.25, 0.5, 1].forEach((fraction) => {
-    const row = document.createElement("div");
-    row.className = "market-chart-row impact-row";
-    const name = document.createElement("span");
-    name.className = "market-chart-symbol";
-    name.textContent = Math.round(fraction * 100) + "% of position";
-    const track = document.createElement("span");
-    track.className = "market-chart-track";
-    const bar = document.createElement("span");
-    bar.className = "market-chart-bar";
-    bar.style.width = Math.round(fraction * 100) + "%";
-    track.appendChild(bar);
-    const value = document.createElement("strong");
-    value.className = "market-chart-value";
-    value.textContent = positionNotional === null
-      ? "Not calculated"
-      : formatMoney(positionNotional * fraction);
-    row.append(name, track, value);
-    container.appendChild(row);
-  });
-
-  const note = document.createElement("p");
-  note.className = "chart-footnote";
-  note.textContent = stock
-    ? "StockShield displays a reference price and aggregate Base pool liquidity, not individual pool reserves or an executable swap quote. Dollar impact, percentage impact, execution price and output are therefore unavailable—not estimated."
-    : "Select an asset and enter a valid position. Execution impact remains unavailable until a reserve-based model or live execution quote is supplied.";
-  container.appendChild(note);
+  const notice = document.createElement("p");
+  notice.className = "quote-unavailable-notice";
+  notice.textContent = selectedStock
+    ? "Live swap quote unavailable — showing StockShield reference liquidity below."
+    : "Select a StockShield asset to view reference liquidity. Live swap quote unavailable.";
+  container.appendChild(notice);
 }
+
 function updateTrade() {
   const result = calculateTrade(getTradeInput());
   const status = $("trade-result-status");
   const errors = $("trade-errors");
-  const started = hasValue(["trade-current-price", "trade-equity", "trade-stop", "trade-take-profit", "trade-risk-pct", "trade-fixed-risk", "trade-leverage"]) || [...document.querySelectorAll(".entry-lot input")].some((input) => input.value.trim());
-  status.textContent = result.valid ? "Estimates updated from entered values" : started ? "Review required inputs" : "Enter inputs to calculate";
-  renderErrors(errors, result.errors, started && !result.valid);
+  const quantityInputs = [...document.querySelectorAll('.entry-lot input[name="quantity"]')];
+  const totalQuantity = quantityInputs.reduce((total, input) => total + (Number(input.value) || 0), 0);
+  const quantityReady = Number.isFinite(totalQuantity) && totalQuantity > 0;
+  const readiness = $("trade-readiness");
+  const resultContent = $("trade-results-content");
+  if (readiness) readiness.hidden = quantityReady;
+  if (resultContent) resultContent.hidden = !quantityReady;
+  document.querySelector('[data-risk-summary="trade"]')?.toggleAttribute("hidden", !quantityReady);
+  document.querySelector(".payoff-card")?.toggleAttribute("hidden", !quantityReady);
+  document.querySelector(".sensitivity-card")?.toggleAttribute("hidden", !quantityReady);
+
+  const started = hasValue(["trade-current-price", "trade-equity", "trade-stop", "trade-take-profit", "trade-risk-pct", "trade-fixed-risk", "trade-leverage"]) || quantityInputs.some((input) => input.value.trim());
+  if (status) status.textContent = !quantityReady ? "Quantity required" : result.valid ? "Estimates updated" : started ? "Review required inputs" : "Enter inputs to calculate";
+  renderErrors(errors, result.errors, quantityReady && started && !result.valid);
   renderMetrics($("trade-metrics"), tradeMetrics(result));
   const warnings = [...(result.warnings || [])];
   if (prefillInfo.stale) warnings.push({ code: "stale-prefill", severity: "warning", message: "The market observation is stale or its timestamp is unavailable; verify the price before relying on this scenario." });
   renderRiskSummary("trade", result, warnings.filter((item) => item.code === "stale-prefill"));
   renderSensitivity($("trade-sensitivity"), result.valid ? result.outputs.sensitivities : []);
   renderPayoffChart($("trade-payoff-chart"), result);
-  renderOrderImpactChart(result);
+  renderOrderImpactChart();
   renderRows($("trade-partials"), result.valid ? result.outputs.partialExits.map((item) => [
     `${item.soldPct}%`, formatMoney(item.remainderExitPrice), { value: signedMoney(item.estimatedPnl), tone: toneFor(item.estimatedPnl) }
   ]) : [], 3);
@@ -593,7 +540,7 @@ function createLotRow(quantity = "", entryPrice = "") {
 }
 
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
-const prefillInfo = { present: false, stale: false, updated: "", source: "", address: "" };
+const prefillInfo = { present: false, stale: false, updated: "", source: "", address: "", price: null };
 let stockDirectory = [];
 let selectedStock = null;
 let lastAutoPriceValue = "";
@@ -730,14 +677,40 @@ function renderMarketNotice(title, detail, state = "manual") {
   if (status) status.textContent = detail;
 }
 
+function renderSelectedAssetSummary(stock = selectedStock) {
+  const summary = $("stockshield-asset-summary");
+  const controls = $("stockshield-picker-controls");
+  if (summary) summary.hidden = !stock;
+  if (controls) controls.hidden = Boolean(stock);
+  if (!stock) return;
+
+  const symbol = $("stockshield-summary-symbol");
+  const company = $("stockshield-summary-company");
+  const priceNode = $("stockshield-summary-price");
+  const changeNode = $("stockshield-summary-change");
+  const liquidityNode = $("stockshield-summary-liquidity");
+  if (symbol) symbol.textContent = stock.symbol || "Base asset";
+  if (company) company.textContent = stock.name || "Company name unavailable";
+  const matchingObservation = prefillInfo.address?.toLowerCase() === String(stock.contract_address || "").toLowerCase() ? prefillInfo.price : null;
+  const price = positivePrice(matchingObservation) ?? positivePrice(stock.market?.price_usd);
+  if (priceNode) priceNode.textContent = price === null ? "Unavailable" : formatMoney(price);
+  const change = marketNumber(stock.market?.price_change_24h_pct);
+  if (changeNode) {
+    changeNode.textContent = change === null ? "—" : (change > 0 ? "+" : "") + formatNumber(change, 2) + "%";
+    changeNode.dataset.tone = change === null ? "neutral" : change > 0 ? "positive" : change < 0 ? "negative" : "neutral";
+  }
+  const liquidity = stockLiquidity(stock);
+  if (liquidityNode) liquidityNode.textContent = liquidity === null ? "Unavailable" : formatMoney(liquidity);
+}
+
 function showSelectedStock(stock) {
   const contract = $("stockshield-contract-label");
   const marketLabel = $("stockshield-market-price-label");
   const connection = $("stockshield-connection-status");
   if (contract) contract.textContent = stock ? "Base contract · " + stock.contract_address : "No Base contract selected";
   if (marketLabel) {
-    const price = positivePrice(stock?.market?.price_usd);
-    marketLabel.textContent = price === null ? "No directory market price" : "Directory observation · " + formatMoney(price);
+    const price = positivePrice(stock?.market?.price_usd) ?? positivePrice(numberValue("trade-current-price"));
+    marketLabel.textContent = price === null ? "No directory market price" : "Reference price · " + formatMoney(price);
   }
   if (connection) {
     connection.textContent = stock ? "Asset selected" : (stockDirectory.length ? "Directory ready" : "Manual mode");
@@ -745,6 +718,7 @@ function showSelectedStock(stock) {
   }
   const refresh = $("stockshield-refresh-price");
   if (refresh) refresh.disabled = !stock?.contract_address;
+  renderSelectedAssetSummary(stock);
 }
 
 function setAutomaticMarketPrice(price, source, updated) {
@@ -761,19 +735,15 @@ function setAutomaticMarketPrice(price, source, updated) {
   prefillInfo.present = true;
   prefillInfo.source = source || "StockShield market snapshot";
   prefillInfo.updated = updated || "";
+  prefillInfo.price = value;
   prefillInfo.stale = observationIsStale(updated);
   const observed = updated && Number.isFinite(Date.parse(updated))
-    ? "Observed " + new Date(updated).toLocaleString() + "."
-    : "Observation time not reported.";
-  const priceNote = currentCanUpdate
-    ? "Latest available market observation: " + formatMoney(value) + "."
-    : "Latest market observation: " + formatMoney(value) + ". Your manually edited current price was left unchanged.";
-  const detail = priceNote + " Source: " + prefillInfo.source + ". " + observed +
-    " This is an indexed market observation, not a guaranteed executable price. Chainlink NAV is not used as an execution price.";
-  renderMarketNotice("StockShield market observation loaded", detail, prefillInfo.stale ? "stale" : "live");
-  if ($("stockshield-market-price-label")) {
-    $("stockshield-market-price-label").textContent = "Market observation · " + formatMoney(value);
-  }
+    ? new Date(updated).toLocaleString()
+    : "Timestamp unavailable";
+  const assetLabel = selectedStock?.symbol || numberValue("trade-asset").trim() || "StockShield";
+  renderMarketNotice(assetLabel + " · " + formatMoney(value), "Reference only · " + prefillInfo.source + " · " + observed, prefillInfo.stale ? "stale" : "live");
+  if ($("stockshield-market-price-label")) $("stockshield-market-price-label").textContent = "Reference price · " + formatMoney(value);
+  renderSelectedAssetSummary();
   return true;
 }
 
@@ -864,6 +834,7 @@ function selectDirectoryStock(stock, { refresh = true, preservePrefill = false }
     lastAutoPriceValue = "";
   }
   selectedStock = stock;
+  if (!preservePrefill) { prefillInfo.price = null; prefillInfo.updated = ""; }
   prefillInfo.address = stock.contract_address;
   $("stockshield-asset-search").value = stock.symbol;
   $("trade-asset").value = stock.symbol;
@@ -1014,7 +985,7 @@ function applyTheme(theme) {
   button.setAttribute("aria-label", selected === "dark" ? "Switch to light mode" : "Switch to dark mode");
   button.setAttribute("aria-pressed", String(selected === "dark"));
   const themeColor = document.querySelector('meta[name="theme-color"]');
-  if (themeColor) themeColor.setAttribute("content", selected === "dark" ? "#121214" : "#ffffff");
+  if (themeColor) themeColor.setAttribute("content", selected === "dark" ? "#0B111E" : "#ffffff");
   try {
     localStorage.setItem("payguard-dashboard-theme", selected);
     localStorage.setItem("payguard-theme", selected);
@@ -1067,6 +1038,15 @@ function init() {
     stockDirectoryPage = 0;
     renderStockDirectory();
   });
+  $("stockshield-change-asset").addEventListener("click", () => {
+    const controls = $("stockshield-picker-controls");
+    const summary = $("stockshield-asset-summary");
+    const browser = $("stockshield-directory-browser");
+    if (controls) controls.hidden = false;
+    if (summary) summary.hidden = true;
+    if (browser) browser.hidden = false;
+    $("stockshield-asset-search").focus();
+  });
   $("stockshield-market-chart-tabs").addEventListener("click", (event) => {
     const button = event.target.closest("[data-market-metric]");
     if (!button) return;
@@ -1107,8 +1087,7 @@ function init() {
   });
   try {
     const savedTheme = localStorage.getItem("payguard-dashboard-theme") || localStorage.getItem("payguard-theme");
-    const systemDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
-    applyTheme(savedTheme === "dark" || savedTheme === "light" ? savedTheme : systemDark ? "dark" : "light");
+    applyTheme(savedTheme === "dark" || savedTheme === "light" ? savedTheme : "dark");
   } catch { applyTheme("light"); }
   window.addEventListener("storage", (event) => {
     if (event.key === "payguard-dashboard-theme" || event.key === "payguard-theme") {
