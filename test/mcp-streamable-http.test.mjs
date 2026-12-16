@@ -1018,3 +1018,33 @@ test('MCP Streamable HTTP: tools/list exposes 0x tools and tools/call executes t
   assert.equal(invRes.evidence.length, 2);
   assert.ok(['UNVERIFIED', 'RISK_DETECTED'].includes(invRes.overallStatus));
 });
+
+test('MCP Streamable HTTP: initialize without the version header negotiates from params for every supported version', async () => {
+  for (const version of ['2025-03-26', '2025-06-18', '2025-11-25']) {
+    const res = await fetch(`${baseUrl}/mcp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 10,
+        method: 'initialize',
+        params: { protocolVersion: version, capabilities: {}, clientInfo: { name: 'TestClient', version: '1.0.0' } }
+      })
+    });
+    assert.equal(res.status, 200, version);
+    const data = await res.json();
+    assert.equal(data.error, undefined, version);
+    assert.equal(data.result.protocolVersion, version);
+    assert.equal(res.headers.get('mcp-protocol-version'), version);
+  }
+});
+
+test('MCP Streamable HTTP: an unsupported initialize version is still rejected', async () => {
+  const res = await fetch(`${baseUrl}/mcp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 11, method: 'initialize', params: { protocolVersion: '1999-01-01' } })
+  });
+  const data = await res.json();
+  assert.equal(data.error.code, -32022);
+});

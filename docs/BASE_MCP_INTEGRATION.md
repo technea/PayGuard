@@ -54,3 +54,33 @@ Every result: `tool`, `status` (`OK` / `PARTIAL` / `UNAVAILABLE` / `INVALID_INPU
 - The backend still has no historical-series or price-impact endpoint on `main`; none is claimed.
 - `get_stock_market_overview` reads the discovery snapshot, which the proxy limits to 500 rows.
 - The Base docs MCP endpoint and auth are undocumented on the pages checked.
+
+## Answer quality: server instructions and `interpretation`
+
+Raw backend JSON is not an answer. Two additions help a client (Claude) answer the question that was actually asked. Neither adds a capability, a data source or any market logic.
+
+**1. Server instructions.** When `MCP_ENABLE_STOCKSHIELD_TOOLS=true`, the `initialize` result carries an `instructions` string (MCP spec). It maps user intent to tools (availability, official-token check, price, liquidity, NAV, comparison, risk, complete assessment, position sizing), says to reuse a stock or address already mentioned, not to ask the user for what a tool can fetch, and gives the answer shape: direct answer, observed evidence with units/source/time, what it means, what is not confirmed, a practical conclusion. The base 15-tool server sends no instructions, so its contract is unchanged.
+
+**2. `interpretation` on every tool result** (`src/mcp/stockshield-interpret.mjs`, pure functions, no I/O):
+
+| Field | Content |
+|---|---|
+| `headline` | The direct answer with the real values, e.g. "The backend reports $800,000 in aggregate pool liquidity across 3 counted pools (liquidity status ...)." |
+| `observed[]` | Individual findings with currency, units, source and timestamp. |
+| `meaning[]` | What the observation does and does not imply. |
+| `not_confirmed[]` | Missing, UNVERIFIED, NOT_CHECKED, PARTIAL or UNAVAILABLE evidence, naming the failed operation when known. |
+| `follow_up[]` | Tools that would add missing evidence (e.g. `verify_stock_contract` after a directory match). |
+
+The backend body stays verbatim under `data`; `interpretation` is derived from it and never replaces it.
+
+Rules the tests enforce:
+
+- Every number, status, source and timestamp is copied from the result. Nothing is estimated or defaulted. A missing value is listed as "not reported" and is never rendered as `$0` or `0`.
+- UNVERIFIED, NOT_CHECKED and UNAVAILABLE are never described as safe, clean or verified. Only the identity check's own `VERIFIED` is called a registry match, and a directory match for a ticker is "a registry record", not a verified contract.
+- Aggregate liquidity is "provider-reported pool depth, not guaranteed executable depth"; no price impact is inferred.
+- A NAV/oracle reference is a benchmark, not an executable price. No quote is presented.
+- A failed call says that nothing can be concluded; upstream bodies and keys are never echoed.
+
+### Transport note
+
+`initialize` without an `MCP-Protocol-Version` header now negotiates from `params.protocolVersion` for all three supported versions. Previously a client asking for `2025-03-26` or `2025-06-18` was rejected with "Protocol version mismatch" because the header (sent only after initialization) was compared with the server default. A header that is present and conflicts with the params is still rejected.
