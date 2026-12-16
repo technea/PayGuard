@@ -510,7 +510,7 @@ test("URL Analysis page has responsive typography and mobile layout rules", asyn
   assert.match(html, /payguard-url-analysis-height/);
   assert.match(html, /Calm security visual refinement/);
   assert.match(html, /--security-hover:#e8eff6/);
-  assert.match(html, /:root\\[data-theme="dark"\\]/);
-  assert.match(html, /\.cube\\{transform:rotateY\\(-24deg\\) rotateX\\(-12deg\\)\\}/);
-  assert.match(html, /\.go:hover:not\\(:disabled\\)/);
+  assert.match(html, /:root\[data-theme="dark"\]/);
+  assert.match(html, /\.cube\{transform:rotateY\(-24deg\) rotateX\(-12deg\)\}/);
+  assert.match(html, /\.go:hover:not\(:disabled\)/);
 });
