@@ -48,3 +48,66 @@
 .url-analysis-prototype-frame{display:block;width:100%;height:1180px;min-height:980px;border:0;border-radius:14px;background:transparent}
 .how-checks-card{display:none!important}
 @media(max-width:720px){.url-analysis-prototype-frame{height:1450px;min-height:1180px}}
+
+
+/* ===== Fix the no-sidebar dashboard grid used by the URL Analysis page =====
+   dashboard-polish.css reserves column 1 for a sidebar and places .control-matrix
+   in column 2 globally. This dashboard has no sidebar, so that rule collapses
+   its content area. Use a single full-width shell here only. */
+.workspace-shell:not(:has(.agent-sidebar)){
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:stretch!important;
+  width:100%!important;
+  max-width:1680px!important;
+  min-width:0!important;
+  margin:0 auto!important;
+}
+.workspace-shell:not(:has(.agent-sidebar)) > .brand-header,
+.workspace-shell:not(:has(.agent-sidebar)) > .control-matrix,
+.workspace-shell:not(:has(.agent-sidebar)) > .how-checks-card{
+  width:100%!important;
+  max-width:none!important;
+  min-width:0!important;
+}
+.workspace-shell:not(:has(.agent-sidebar)) > .control-matrix{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  grid-auto-flow:row!important;
+  grid-column:1 / -1!important;
+  grid-row:auto!important;
+  align-items:stretch!important;
+}
+.workspace-shell:not(:has(.agent-sidebar)) > .control-matrix > .module-card{
+  grid-column:1 / -1!important;
+  width:100%!important;
+  max-width:100%!important;
+  min-width:0!important;
+}
+.workspace-shell:not(:has(.agent-sidebar)) .url-service-status{
+  grid-column:1 / -1!important;
+  width:100%!important;
+  min-width:0!important;
+}
+.workspace-shell:not(:has(.agent-sidebar)) .url-security-module{
+  width:100%!important;
+  min-width:0!important;
+  max-width:100%!important;
+}
+.workspace-shell:not(:has(.agent-sidebar)) .url-analysis-prototype-frame{
+  display:block!important;
+  width:100%!important;
+  min-width:0!important;
+  max-width:100%!important;
+  box-sizing:border-box!important;
+}
+@media(max-width:760px){
+  .workspace-shell:not(:has(.agent-sidebar)) .url-service-status{
+    grid-template-columns:minmax(0,1fr) auto!important;
+    gap:8px 12px!important;
+  }
+  .workspace-shell:not(:has(.agent-sidebar)) .url-service-status .module-header{grid-column:1!important}
+  .workspace-shell:not(:has(.agent-sidebar)) .url-service-status .metric-readout{grid-column:2!important}
+  .workspace-shell:not(:has(.agent-sidebar)) .url-service-status .metric-caption,
+  .workspace-shell:not(:has(.agent-sidebar)) .url-service-status .metric-footer{grid-column:1 / -1!important}
+}
