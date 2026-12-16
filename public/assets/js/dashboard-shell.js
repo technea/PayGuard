@@ -34,13 +34,13 @@
     host.appendChild(button);
   };
   const navSvg = {
-    overview: '<img src="https://cdn-icons-png.flaticon.com/512/16194/16194399.png" alt="" width="25" height="25" loading="eager">',
-    url: '<img src="https://cdn-icons-png.flaticon.com/512/10381/10381523.png" alt="" width="25" height="25" loading="eager">',
-    token: '<img src="https://cdn-icons-png.flaticon.com/512/3012/3012945.png" alt="" width="25" height="25" loading="eager">',
-    address: '<img src="https://cdn-icons-png.flaticon.com/512/10381/10381523.png" alt="" width="25" height="25" loading="eager">',
-    calldata: '<img src="https://cdn-icons-png.flaticon.com/512/16194/16194399.png" alt="" width="25" height="25" loading="eager">',
-    stockshield: '<img src="https://cdn-icons-png.flaticon.com/512/3012/3012945.png" alt="" width="25" height="25" loading="eager">',
-    calculator: '<img src="https://cdn-icons-png.flaticon.com/512/3012/3012945.png" alt="" width="25" height="25" loading="eager">'
+    overview: '<img src="https://cdn-icons-png.flaticon.com/512/16194/16194399.png" alt="" width="36" height="36" loading="eager">',
+    url: '<img src="https://cdn-icons-png.flaticon.com/512/10381/10381523.png" alt="" width="36" height="36" loading="eager">',
+    token: '<img src="https://cdn-icons-png.flaticon.com/512/3012/3012945.png" alt="" width="36" height="36" loading="eager">',
+    address: '<img src="https://cdn-icons-png.flaticon.com/512/10381/10381523.png" alt="" width="36" height="36" loading="eager">',
+    calldata: '<img src="https://cdn-icons-png.flaticon.com/512/16194/16194399.png" alt="" width="36" height="36" loading="eager">',
+    stockshield: '<img src="https://cdn-icons-png.flaticon.com/512/3012/3012945.png" alt="" width="36" height="36" loading="eager">',
+    calculator: '<img src="https://cdn-icons-png.flaticon.com/512/3012/3012945.png" alt="" width="36" height="36" loading="eager">'
   };
   const sidebarMarkup = '<div class="pg-sidebar-brand"><img class="pg-sidebar-brand-mark" src="/assets/payguard-mark.svg" alt="PayGuard" width="36" height="36"><span><strong>PAYGUARD</strong><small>WEB3 SECURITY CHECKS</small></span></div><div class="pg-sidebar-label">URL AND STOCK SECURITY</div>';
   const makeDashboardShell = () => {
@@ -65,7 +65,8 @@
     aside.appendChild(nav);
     const links = document.createElement("div");
     links.className = "pg-sidebar-route-links";
-    links.innerHTML = '<div class="pg-stockshield-group"><button class="pg-sidebar-link pg-stockshield-tab" type="button" aria-controls="pg-stockshield-view" aria-pressed="false">' + navSvg.stockshield + '<span>Stocks</span></button><button class="pg-sidebar-link pg-agent-tab pg-sidebar-sub-link" type="button" aria-controls="pg-agent-view" aria-pressed="false">' + navSvg.overview + '<span>Agent</span></button></div>';
+    links.setAttribute("aria-label", "PayGuard workspaces");
+    links.innerHTML = '<div class="pg-stockshield-group"><button class="pg-sidebar-link pg-stockshield-tab" type="button" aria-controls="pg-stockshield-view" aria-pressed="false">' + navSvg.stockshield + '<span>StockShield</span></button><button class="pg-sidebar-link pg-agent-tab pg-sidebar-sub-link" type="button" aria-controls="pg-agent-view" aria-pressed="false">' + navSvg.overview + '<span>Agent</span></button></div>';
     aside.appendChild(links);
     const foot = document.createElement("div");
     foot.className = "pg-sidebar-foot";
