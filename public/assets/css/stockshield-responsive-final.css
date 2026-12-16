@@ -170,3 +170,80 @@ button, .ss-button, .pg-sidebar-link, .module-nav-btn { min-height: 44px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
 }
+
+
+/* Responsive completion pass — StockShield market and verification workspaces.
+   Layout-only overrides; preserve existing data, interaction and animation behavior. */
+@media (max-width: 1100px) {
+  .ss-main, .ss-shell { min-width: 0; }
+  .market-insight-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .market-context-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .market-history-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .ss-main > *, .ss-intro > *, .ss-section-head > *,
+  .market-insight-card, .market-context-card, .market-history,
+  .ss-discovery, .ss-lookup, .ss-results { min-width: 0; max-width: 100%; }
+  .ss-overview.market-summary { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .ss-overview.market-summary .ss-overview-cell + .ss-overview-cell {
+    border-inline-start: 0;
+  }
+  .ss-overview.market-summary .ss-overview-cell:nth-child(even) {
+    border-inline-start: 1px solid var(--ss-line);
+  }
+  .ss-overview.market-summary .ss-overview-cell:nth-child(n+3) {
+    border-block-start: 1px solid var(--ss-line);
+  }
+  .market-insight-grid { grid-template-columns: minmax(0, 1fr); }
+  .market-context-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .market-context-card { padding: 12px; }
+  .market-context-card small { white-space: normal; overflow-wrap: anywhere; }
+  .market-stock-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .market-tape-heading, .market-history-head { align-items: stretch; }
+  .market-history-heading { min-width: 0; flex-wrap: wrap; }
+  .market-history-title-copy { min-width: 0; flex: 1 1 180px; }
+  .market-history-chart { width: 100%; min-width: 0; overflow-x: auto; }
+  .market-history-chart svg, .market-bar-chart svg { display: block; max-width: 100%; height: auto; }
+  .market-history-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ss-section-nav { display: flex; max-width: 100%; overflow-x: auto; white-space: nowrap; }
+  .ss-section-nav a { flex: 0 0 auto; }
+  .ss-table-wrap, .market-table-wrap { max-width: 100%; overflow-x: auto; }
+  .ss-table, .market-table { width: max-content; min-width: 720px; }
+  .ss-contract-line code, .ss-pair dd, .ss-code, .market-contract {
+    overflow-wrap: anywhere; word-break: break-word;
+  }
+  .ss-search-row input, .market-controls input, .market-controls select {
+    width: 100%; min-width: 0; font-size: 16px;
+  }
+  .ss-search-row .ss-button, .ss-copy { min-height: 44px; }
+}
+@media (max-width: 480px) {
+  .ss-shell { padding-inline: 9px; }
+  .ss-main { padding-block-start: 14px !important; }
+  .ss-intro h1 { font-size: clamp(23px, 7.4vw, 28px) !important; }
+  .ss-overview.market-summary { gap: 0 !important; }
+  .ss-overview.market-summary .ss-overview-cell { padding: 11px 9px !important; }
+  .ss-overview-label { font-size: 10px; line-height: 1.4; }
+  .ss-overview-value { font-size: 20px !important; }
+  .market-context-strip { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .market-stock-grid { grid-template-columns: minmax(0, 1fr); }
+  .market-history-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .market-history-periods { display: flex; width: 100%; }
+  .market-history-periods button { flex: 1 1 0; min-width: 0; }
+  .market-tape-actions { align-items: stretch; }
+  .market-tape-actions .ss-button { width: 100%; }
+  .market-mobile-metrics, .ss-stock-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .market-mobile-card, .ss-stock-card { padding: 10px !important; }
+  .ss-section-nav { gap: 12px !important; }
+  .ss-section-nav a { font-size: 12px; }
+  .ss-evidence-section { padding: 11px 9px !important; }
+  .ss-result-title h2 { overflow-wrap: anywhere; }
+  .ss-status { white-space: normal; overflow-wrap: anywhere; }
+  .ss-footer { overflow-wrap: anywhere; }
+}
+@media (max-width: 360px) {
+  .ss-overview.market-summary .ss-overview-cell { padding-inline: 7px !important; }
+  .ss-overview-value { font-size: 18px !important; }
+  .market-history-metrics { grid-template-columns: minmax(0, 1fr); }
+  .market-mobile-metrics, .ss-stock-metrics { grid-template-columns: minmax(0, 1fr) !important; }
+}
