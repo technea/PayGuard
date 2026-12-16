@@ -120,3 +120,30 @@ html,body{max-width:100%;overflow-x:hidden}
 .workspace-shell:not(:has(.agent-sidebar)) .telemetry-bar{min-width:0;flex-wrap:wrap}
 .workspace-shell:not(:has(.agent-sidebar)) .url-analysis-prototype-frame{height:1200px;min-height:780px}
 @media(max-width:760px){.workspace-shell:not(:has(.agent-sidebar)){padding-inline:12px}.workspace-shell:not(:has(.agent-sidebar)) .brand-header{padding-bottom:14px;margin-bottom:16px}.workspace-shell:not(:has(.agent-sidebar)) .url-analysis-prototype-frame{height:1600px;min-height:1000px}}
+
+
+/* Dashboard workspace shell: shared navigation + one document-level scroll. */
+.workspace-shell:has(.agent-sidebar) > .pg-main-column{
+  grid-column:2;
+  grid-row:2;
+  width:100%;
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+}
+.workspace-shell:has(.agent-sidebar) .url-analysis-prototype-frame{
+  display:block;
+  width:100%;
+  min-width:0;
+  min-height:0;
+  border:0;
+  overflow:hidden;
+}
+@media(max-width:760px){
+  .workspace-shell:has(.agent-sidebar) > .pg-main-column{
+    grid-column:1;
+    grid-row:auto;
+    width:100%;
+  }
+}

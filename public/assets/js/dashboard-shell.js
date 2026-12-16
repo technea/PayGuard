@@ -48,18 +48,24 @@
     const header = shell?.querySelector(".brand-header");
     const intro = shell?.querySelector(".workspace-intro");
     const matrix = shell?.querySelector(".control-matrix");
-    if (!shell || !header || !intro || !matrix) return;
-    const nav = matrix.querySelector(".module-nav-bar");
-    if (!nav || shell.querySelector(".pg-sidebar")) return;
+    if (!shell || !header || !intro || !matrix || shell.querySelector(".pg-sidebar")) return;
+    let nav = matrix.querySelector(".module-nav-bar");
+    if (!nav) {
+      nav = document.createElement("nav");
+      nav.className = "module-nav-bar";
+      nav.setAttribute("aria-label", "Choose a security module");
+      nav.innerHTML = '<button type="button" class="module-nav-btn active" id="tabUrl" aria-pressed="true">' + navSvg.url + '<span>URL Analysis</span></button>';
+      matrix.prepend(nav);
+    }
     const aside = document.createElement("aside");
-    aside.className = "pg-sidebar"; aside.setAttribute("aria-label", "Security modules"); aside.innerHTML = sidebarMarkup;
+    aside.className = "pg-sidebar agent-sidebar"; aside.setAttribute("aria-label", "Security modules"); aside.innerHTML = sidebarMarkup;
     nav.querySelectorAll('.module-nav-btn').forEach((button) => { if (button.id !== 'tabUrl') button.remove(); });
     const urlTab = nav.querySelector('#tabUrl');
     if (urlTab) urlTab.querySelector('span').textContent = 'URL Analysis';
     aside.appendChild(nav);
     const links = document.createElement("div");
     links.className = "pg-sidebar-route-links";
-    links.innerHTML = '<div class="pg-stockshield-group"><button class="pg-sidebar-link pg-stockshield-tab" type="button" aria-controls="pg-stockshield-view" aria-pressed="false">' + navSvg.stockshield + '<span>StockShield</span></button><button class="pg-sidebar-link pg-agent-tab pg-sidebar-sub-link" type="button" aria-controls="pg-agent-view" aria-pressed="false">' + navSvg.overview + '<span>Agent</span></button></div>';
+    links.innerHTML = '<div class="pg-stockshield-group"><button class="pg-sidebar-link pg-stockshield-tab" type="button" aria-controls="pg-stockshield-view" aria-pressed="false">' + navSvg.stockshield + '<span>Stocks</span></button><button class="pg-sidebar-link pg-agent-tab pg-sidebar-sub-link" type="button" aria-controls="pg-agent-view" aria-pressed="false">' + navSvg.overview + '<span>Agent</span></button></div>';
     aside.appendChild(links);
     const foot = document.createElement("div");
     foot.className = "pg-sidebar-foot";
@@ -93,8 +99,23 @@
         showWorkspaceView(null);
       });
     });
+    const urlAnalysisFrame = shell.querySelector("#urlAnalysisPrototypeFrame");
+    if (urlAnalysisFrame) {
+      urlAnalysisFrame.setAttribute("scrolling", "no");
+      urlAnalysisFrame.style.minHeight = "0";
+      urlAnalysisFrame.style.overflow = "hidden";
+    }
     window.addEventListener("message", (event) => {
-      if (event.origin !== location.origin || (event.source !== frame.contentWindow && event.source !== agentFrame.contentWindow)) return;
+      if (event.origin !== location.origin) return;
+      if (urlAnalysisFrame && event.source === urlAnalysisFrame.contentWindow &&
+          event.data?.type === "payguard-url-analysis-height") {
+        const height = Number(event.data.height);
+        if (Number.isFinite(height) && height > 0) {
+          urlAnalysisFrame.style.height = Math.max(700, Math.min(18000, Math.ceil(height + 8))) + "px";
+        }
+        return;
+      }
+      if (event.source !== frame.contentWindow && event.source !== agentFrame.contentWindow) return;
       if (event.data?.type === "payguard-stockshield-height" && Number.isFinite(event.data.height)) {
         const sourceFrame = event.source === agentFrame.contentWindow ? agentFrame : frame;
         sourceFrame.style.height = Math.max(900, Math.min(6000, event.data.height)) + "px";
@@ -131,7 +152,8 @@
     tab?.classList.toggle("active", showStock); tab?.setAttribute("aria-pressed", String(showStock));
     agentTab?.classList.toggle("active", showAgent); agentTab?.setAttribute("aria-pressed", String(showAgent));
     document.querySelectorAll(".pg-sidebar .module-nav-btn").forEach((button) => {
-      button.classList.toggle("active", !showStock && !showAgent && button.id === "tab" + (location.hash.slice(4) || "Auto"));
+      button.classList.toggle("active", !showStock && !showAgent && button.id === "tabUrl");
+      button.setAttribute("aria-pressed", String(!showStock && !showAgent));
     });
   };
   const activateModuleFromHash = () => {

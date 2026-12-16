@@ -471,7 +471,7 @@ test("StockShield Market displays real price and liquidity observations without 
 });
 
 
-test("URL Analysis dashboard removes redundant service status and uses the shared persistent theme toggle", async () => {
+test("URL Analysis dashboard restores shared navigation, theme control, and single-page scrolling", async () => {
   const response = await fetch(baseUrl + "/dashboard");
   assert.equal(response.status, 200);
   const html = await response.text();
@@ -482,6 +482,7 @@ test("URL Analysis dashboard removes redundant service status and uses the share
   assert.doesNotMatch(html, /class="[^"]*url-service-status/);
   assert.doesNotMatch(html, /SOURCE:\s*<strong>\/health/);
   assert.match(html, /payguard-theme/);
+  assert.match(html, /scrolling="no"/);
 
   const shellResponse = await fetch(baseUrl + "/assets/js/dashboard-shell.js");
   assert.equal(shellResponse.status, 200);
@@ -489,6 +490,12 @@ test("URL Analysis dashboard removes redundant service status and uses the share
   assert.match(shell, /pg-theme-toggle/);
   assert.match(shell, /payguard-dashboard-theme/);
   assert.match(shell, /Switch to light mode/);
+  assert.match(shell, /className = "pg-sidebar agent-sidebar"/);
+  assert.match(shell, /<span>Stocks<\/span>/);
+  assert.match(shell, /<span>Agent<\/span>/);
+  assert.match(shell, /payguard-url-analysis-height/);
+  assert.match(shell, /urlAnalysisFrame\.style\.height/);
+  assert.match(shell, /nav\.className = "module-nav-bar"/);
 });
 
 test("URL Analysis page has responsive typography and mobile layout rules", async () => {
@@ -499,4 +506,6 @@ test("URL Analysis page has responsive typography and mobile layout rules", asyn
   assert.match(html, /clamp\(27px,3\.1vw,36px\)/);
   assert.match(html, /stroke-width:1\.85/);
   assert.match(html, /prefers-reduced-motion:reduce/);
+  assert.match(html, /overflow-y:hidden/);
+  assert.match(html, /payguard-url-analysis-height/);
 });
