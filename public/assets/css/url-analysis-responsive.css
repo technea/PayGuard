@@ -112,3 +112,34 @@ body { min-width: 320px; }
   .ex .b2 { font-size: 10px; }
   .verdict { padding: 12px; }
 }
+
+
+/* Narrow-screen tabs: scroll as a single strip instead of compressing labels. */
+@media (max-width: 460px) {
+  .tabs {
+    display: flex !important;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    gap: 8px !important;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    padding-bottom: 5px;
+  }
+  .tabs .tab {
+    display: inline-flex !important;
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: max-content !important;
+    max-width: none !important;
+    padding-inline: 12px !important;
+    white-space: nowrap !important;
+    word-break: keep-all !important;
+    overflow-wrap: normal !important;
+    font-size: 12px !important;
+  }
+  .tabs .tab .module-art, .tabs .tab svg.i { flex: 0 0 auto; }
+}
