@@ -733,6 +733,57 @@ svg.i{
   #p-url svg.i{transition:none!important}
 }
 
+
+/* Match the StockShield surface system and keep the scanner text comfortably readable. */
+html[data-theme="dark"] {
+  --bg: #060b0f;
+  --surf: #0b1218;
+  --surf2: #0f1720;
+  --ink: #f8fafc;
+  --mut: #94a3b8;
+  --line: rgba(255,255,255,.10);
+  --acc: #22d3ee;
+  --accfg: #06232a;
+  --accb: rgba(34,211,238,.10);
+  --ring: rgba(34,211,238,.25);
+  --badc: #fb7185;
+  --okc: #34d399;
+  --warnc: #fbbf24;
+  --sh: 0 12px 32px rgba(0,0,0,.28);
+  --glow: 34,211,238;
+}
+html[data-theme="dark"] .samp {
+  background: var(--surf2);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+body, button, input, select, textarea {
+  font-family: "Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+body { font-size: 15px; line-height: 1.62; letter-spacing: -.01em; }
+.lead { font-size: 15px; line-height: 1.65; }
+.tabs .tab { font-size: 14px; }
+.scan label { font-size: 15px; }
+.field input { font-size: 14px; }
+.msg, .ex, .cov p, .empty, .foot, .next p, .f p, .note, .priv p, .ck li {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.cov h3, .priv h3 { font-size: 15px; }
+.m dt, .risk small, .anat .key, .sev, .chip, .samp { font-size: 13px; line-height: 1.5; }
+.m dd, .m dd.mono, .field strong, .sg strong { font-size: 15px; line-height: 1.5; }
+.status, .pill { font-size: 12.5px; }
+.anat .u { font-size: 14px; line-height: 1.8; }
+@media(max-width:720px) {
+  .tab { font-size: 13px; }
+  .field input { font-size: 14px; }
+  .anat .u { font-size: 13px; }
+}
+@media(max-width:460px) {
+  .b2 { font-size: 13px; }
+  .samp { font-size: 12px; }
+}
+
 </style>
 </head>
 <body>

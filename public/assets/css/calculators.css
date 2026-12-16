@@ -1196,3 +1196,103 @@ body { margin: 0; }
   .market-chart-symbol, .market-chart-value { font-size: 12px; }
   .chart-footnote, .chart-empty-state { font-size: 12px; }
 }
+
+/* StockShield-aligned palette and shared readable typography. */
+:root {
+  --display: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #060b0f;
+  --surface: #0b1218;
+  --surface-soft: #0f1720;
+  --ink: #f8fafc;
+  --body: #cbd5e1;
+  --muted: #94a3b8;
+  --subtle: #7c8ca0;
+  --line: rgba(255, 255, 255, .10);
+  --line-strong: rgba(34, 211, 238, .25);
+  --accent: #22d3ee;
+  --accent-soft: rgba(34, 211, 238, .10);
+  --positive: #34d399;
+  --positive-bg: rgba(52, 211, 153, .10);
+  --warning: #fbbf24;
+  --warning-bg: rgba(251, 191, 36, .10);
+  --danger: #fb7185;
+  --danger-bg: rgba(251, 113, 133, .10);
+  --shadow: 0 12px 32px rgba(0, 0, 0, .28);
+}
+
+.calc-app {
+  font-family: var(--display);
+  font-size: 15px;
+  line-height: 1.58;
+}
+.calc-app .eyebrow { font-size: 11px; line-height: 1.4; }
+.calc-app .route-link,
+.calc-app .sidebar-note,
+.calc-app .sidebar-note strong { font-size: 13px; }
+.calc-app .topbar-subtitle { color: var(--muted); font-size: 14px; line-height: 1.5; }
+.calc-app .readonly-pill { font-size: 11px; }
+.calc-app .theme-toggle,
+.calc-app .calculator-tab { font-size: 14px; }
+.calc-app .page-intro p:not(.eyebrow) { font-size: 14px; line-height: 1.6; }
+.calc-app .data-notice strong { font-size: 14px; }
+.calc-app .data-notice p { font-size: 13px; line-height: 1.55; }
+.calc-app .panel-heading p:not(.eyebrow) { font-size: 13px; line-height: 1.55; }
+.calc-app .model-tag { font-size: 11px; }
+.calc-app .card-heading h3 { font-size: 14px; }
+.calc-app .card-heading > span { font-size: 12px; }
+.calc-app .field { font-size: 13px; }
+.calc-app .field small { font-size: 12px; }
+.calc-app .field input,
+.calc-app .field select { font-size: 14px; }
+.calc-app .inline-note { font-size: 13px; line-height: 1.55; }
+.calc-app .lot-field { font-size: 12px; }
+.calc-app .lot-field input { font-size: 13px; }
+.calc-app .text-button { font-size: 13px; }
+.calc-app .metric-label { font-size: 13px; line-height: 1.45; }
+.calc-app .metric-value { font-size: 18px; }
+.calc-app .metric-note { font-size: 12px; line-height: 1.5; }
+.calc-app .result-placeholder,
+.calc-app .message-list { font-size: 13px; line-height: 1.55; }
+.calc-app .detail-table { font-size: 12px; }
+.calc-app .detail-table caption { font-size: 13px; }
+.calc-app .detail-table th { font-size: 11px; }
+.calc-app .risk-metric span,
+.calc-app .scenario-chip span { font-size: 12px; }
+.calc-app .risk-metric strong,
+.calc-app .scenario-chip strong { font-size: 14px; }
+.calc-app .warning-item { font-size: 12px; line-height: 1.55; }
+.calc-app .warning-clear { font-size: 12px; }
+.calc-app .sensitivity-row,
+.calc-app .sensitivity-value { font-size: 12px; }
+.calc-app .formula-card summary,
+.calc-app .formula-copy { font-size: 13px; line-height: 1.6; }
+.calc-app .page-footer { font-size: 12px; line-height: 1.5; }
+.calc-app .stockshield-picker-heading h4 { font-size: 15px; }
+.calc-app .stockshield-picker-heading p:not(.eyebrow) { font-size: 13px; }
+.calc-app .stockshield-connection { font-size: 12px; }
+.calc-app .stockshield-selection-meta { font-size: 12px; line-height: 1.5; }
+.calc-app #stockshield-price-status { font-size: 13px; line-height: 1.55; }
+.calc-app .market-chart-symbol,
+.calc-app .market-chart-value,
+.calc-app .chart-footnote,
+.calc-app .chart-empty-state,
+.calc-app .payoff-legend span { font-size: 12px; }
+.calc-app .trade-payoff-chart svg text { font-family: var(--display) !important; }
+
+@media (max-width: 560px) {
+  .calc-app .calculator-tab,
+  .calc-app .field,
+  .calc-app .field input,
+  .calc-app .field select { font-size: 13px; }
+  .calc-app .metric-label,
+  .calc-app .metric-note,
+  .calc-app .risk-metric span,
+  .calc-app .scenario-chip span { font-size: 12px; }
+  .calc-app .metric-value { font-size: 16px; }
+  .calc-app .page-intro p:not(.eyebrow),
+  .calc-app .panel-heading p:not(.eyebrow) { font-size: 13px; }
+}
