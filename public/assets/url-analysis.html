@@ -629,6 +629,110 @@ svg.i{
   .verdict.s-critical{animation:none!important}
 }
 
+
+/* ===== Animated conic-gradient border sweep =====
+   A slim light travels around each card perimeter, returning continuously. */
+@property --card-edge-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes card-edge-sweep {
+  to { --card-edge-angle: 360deg; }
+}
+#p-url .scan::before {
+  display:block;
+  opacity:.72;
+  animation:ang 5.8s linear infinite;
+}
+#p-url .cov .card,
+#p-url .priv.card,
+#p-url details.card,
+#p-url .stage.card,
+#p-url .empty,
+#p-url .rep {
+  position:relative;
+  isolation:isolate;
+}
+#p-url .cov .card::before,
+#p-url .priv.card::before,
+#p-url details.card::before,
+#p-url .stage.card::before,
+#p-url .empty::before,
+#p-url .rep::before {
+  content:"";
+  position:absolute;
+  z-index:2;
+  inset:0;
+  padding:1.25px;
+  border-radius:inherit;
+  background:conic-gradient(
+    from var(--card-edge-angle),
+    transparent 0deg 258deg,
+    rgba(var(--glow),.05) 282deg,
+    rgba(var(--glow),.22) 310deg,
+    rgba(var(--glow),.82) 338deg,
+    transparent 360deg
+  );
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  mask-composite:exclude;
+  opacity:.7;
+  pointer-events:none;
+  animation:card-edge-sweep 6.4s linear infinite;
+  transition:opacity .2s ease;
+}
+#p-url .cov .card:nth-child(2)::before{animation-duration:7.1s;animation-delay:-2.1s}
+#p-url .cov .card:nth-child(3)::before{animation-duration:7.8s;animation-delay:-4.2s}
+#p-url .cov .card:hover::before,
+#p-url .priv.card:hover::before,
+#p-url details.card:hover::before,
+#p-url .stage.card:hover::before,
+#p-url .empty:hover::before,
+#p-url .rep:hover::before{opacity:1}
+#p-url .rep::after{z-index:1}
+#p-url .rep>*{position:relative;z-index:1}
+
+/* Subtle icon-system polish: consistent stroke, optical alignment and restrained motion. */
+#p-url svg.i {
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.9;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  shape-rendering:geometricPrecision;
+  vertical-align:middle;
+  transition:color .18s ease,transform .18s ease,filter .18s ease,opacity .18s ease;
+}
+#p-url .ci{
+  width:39px;height:39px;
+  border:1px solid color-mix(in srgb,var(--acc) 17%,var(--line));
+  border-radius:11px;
+  background:color-mix(in srgb,var(--accb) 76%,var(--surf));
+  color:var(--acc);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28);
+}
+#p-url .ci svg.i{width:21px;height:21px;stroke-width:1.95;filter:drop-shadow(0 1px 1px rgba(var(--glow),.12))}
+#p-url .cov .card:hover .ci svg.i{transform:translateY(-1px) scale(1.055);filter:drop-shadow(0 2px 3px rgba(var(--glow),.2))}
+#p-url .tab svg.i{width:18px;height:18px;stroke-width:1.9}
+#p-url .tab:hover svg.i{transform:translateY(-1px)}
+#p-url .go svg.i,#p-url .b2 svg.i{width:18px;height:18px;stroke-width:2}
+#p-url .go:hover svg.i,#p-url .b2:hover svg.i{transform:translateY(-1px)}
+#p-url .vi svg.i{width:26px;height:26px;stroke-width:1.95}
+#p-url summary>svg.i{width:18px;height:18px;stroke-width:1.9;color:var(--mut)}
+#p-url .f>svg.i{width:20px;height:20px;stroke-width:1.95}
+@media(prefers-reduced-motion:reduce){
+  #p-url .scan::before,
+  #p-url .cov .card::before,
+  #p-url .priv.card::before,
+  #p-url details.card::before,
+  #p-url .stage.card::before,
+  #p-url .empty::before,
+  #p-url .rep::before{animation:none!important}
+  #p-url svg.i{transition:none!important}
+}
+
 </style>
 </head>
 <body>
