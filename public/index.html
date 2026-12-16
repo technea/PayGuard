@@ -1297,6 +1297,8 @@
     <link rel="stylesheet" href="/assets/css/afterbook-dashboard.css">
     <link rel="stylesheet" href="/assets/css/dashboard-polish.css">
     <link rel="stylesheet" href="/assets/css/dashboard-refinements.css">
+    <link rel="stylesheet" href="/assets/css/url-analysis-redesign.css">
+    <link rel="stylesheet" href="/assets/css/url-analysis-redesign.css">
 
     <script>try{var pgTheme=localStorage.getItem("payguard-theme");if(pgTheme!=="light"&&pgTheme!=="dark")pgTheme=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=pgTheme;}catch(e){document.documentElement.dataset.theme="dark";}</script>
 </head>
@@ -1360,23 +1362,33 @@
         </div>
     </header>
 
-    <section class="workspace-intro" aria-labelledby="workspaceIntroTitle">
-        <div class="workspace-intro-copy">
-            <span class="intro-kicker">BASE SECURITY CHECKS</span>
-            <h2 id="workspaceIntroTitle">Analyze a website URL before you trust it.</h2>
-            <p>Submit a full website URL and review the evidence returned by PayGuard. Missing evidence is never treated as safe.</p>
+    <section class="workspace-intro url-hero" aria-labelledby="workspaceIntroTitle">
+      <div class="workspace-intro-copy url-hero-copy">
+        <div class="url-hero-copy-text">
+          <span class="intro-kicker">URL SECURITY ANALYSIS · BASE MAINNET</span>
+          <h2 id="workspaceIntroTitle">Verify the website before you trust the link.</h2>
+          <p>Review URL structure, domain identity and threat-intelligence evidence before opening a website. Missing or unavailable evidence is never presented as a clean result.</p>
+          <div class="url-hero-features">
+            <span><svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/><path d="m8 12 2.5 2.5L16.5 8"/></svg>URL inspection</span>
+            <span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>Domain signals</span>
+            <span><svg viewBox="0 0 24 24"><path d="M12 3 20 6v6c0 4.5-3.4 7.7-8 9-4.6-1.3-8-4.5-8-9V6l8-3Z"/><path d="m8.5 12.2 2.3 2.3 4.8-5"/></svg>Threat evidence</span>
+          </div>
+          <div class="url-hero-note"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Read-only checks · No wallet connection or signature</div>
         </div>
-        <a class="intro-stock-link" href="#stockshield">
-            <span class="intro-stock-mark" aria-hidden="true">S</span>
-            <span><strong>Checking tokenized stocks?</strong><small>Verify issuer identity and review Base pool liquidity</small></span>
-            <span class="intro-link-arrow" aria-hidden="true">→</span>
-        </a>
+        <div class="url-hero-art" aria-hidden="true">
+          <div class="url-hero-map"></div><div class="url-orbit orbit-a"></div><div class="url-orbit orbit-b"></div>
+          <div class="url-logo-tile"><img src="/assets/payguard-mark.svg" alt="" width="108" height="108"></div>
+          <div class="url-domain-chip"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span>https://example.com</span><small>URL INPUT</small></div>
+          <div class="url-proof-chip"><svg viewBox="0 0 24 24"><path d="M12 3 20 6v6c0 4.5-3.4 7.7-8 9-4.6-1.3-8-4.5-8-9V6l8-3Z"/><path d="m8.5 12.2 2.3 2.3 4.8-5"/></svg><span><strong>Evidence first</strong><small>Unknown stays visible</small></span></div>
+        </div>
+      </div>
+      <a class="intro-stock-link" href="#stockshield"><span class="intro-stock-mark"><svg viewBox="0 0 24 24"><path d="M4 19V5m0 14h17"/><path d="m7 15 4-4 3 2 6-7"/><path d="M16 6h4v4"/></svg></span><span><strong>Checking tokenized stocks?</strong><small>Open StockShield to review issuer identity, market data and Base pool liquidity.</small></span><span class="intro-link-arrow">→</span></a>
     </section>
 
     <!-- 3D Layered Grid -->
     <div class="control-matrix">
-        <!-- Module 2: Node Consensus Health -->
-        <div class="module-card module-span-3">
+        <!-- Module 2: URL service status -->
+        <div class="module-card module-span-3 url-service-status">
             <div class="module-header">
                 <div class="header-label">
                     <svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/><path d="M18 6h.01"/><path d="M18 18h.01"/><path d="M12 10v4"/></svg>
@@ -1392,8 +1404,8 @@
             </div>
         </div>
 
-        <!-- Module 5: Shifted Interactive Security Engine (12-Column Span) -->
-        <div class="module-card module-span-12">
+        <!-- Module 5: URL security workspace -->
+        <div class="module-card module-span-12 url-security-module">
             <div class="module-header">
                 <div class="header-label">
                     <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><circle cx="12" cy="11" r="3"/><line x1="12" y1="5" x2="12" y2="8"/><line x1="12" y1="14" x2="12" y2="17"/><line x1="6" y1="11" x2="9" y2="11"/><line x1="15" y1="11" x2="18" y2="11"/></svg>
@@ -1410,122 +1422,33 @@
                 </button>
             </div>
 
-            <div class="url-analysis-tabs" id="urlAnalysisTabs" role="tablist" aria-label="URL analysis modes">
-                    <button type="button" id="websiteSecurityTab" role="tab" aria-selected="true" aria-controls="websiteSecurityPane" onclick="switchUrlAnalysisTab('website')">Suspicious Website</button>
-                    <button type="button" id="stockUrlAnalysisTab" role="tab" aria-selected="false" aria-controls="stockUrlAnalysisPane" onclick="switchUrlAnalysisTab('stock')">Stock URL Analysis</button>
-                </div>
-                <section id="websiteSecurityPane" class="url-analysis-pane" role="tabpanel" aria-labelledby="websiteSecurityTab">
-                <div class="scanner-body">
-                <div class="preset-strip" id="presetContainer">
-                    <span class="preset-title">URL examples:</span>
-                    <button type="button" class="preset-pill hazard" onclick="loadSample('phish')">
-                        <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-                        <span>Sample suspicious website</span>
-                    </button>
-                    <button type="button" class="preset-pill" onclick="loadSample('safe-url')">
-                        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-                        <span>Base website example</span>
-                    </button>
-                </div>
-
-                <label class="scanner-input-label" for="targetInput">Website URL</label>
-                <p class="scanner-help">Analyze a complete website URL. Use StockShield to verify Base tokenized-stock identity, review market prices, and inspect pool liquidity.</p>
-                <p class="scanner-help" id="urlInputError" role="alert" hidden></p>
-                <div class="scanner-entry-row">
-                    <div class="input-carrier">
-                        <input 
-                            type="text" 
-                            id="targetInput" 
-                            class="terminal-input"
-                            aria-label="Website URL to analyze" 
-                            placeholder="https://example.com"
-                            autocomplete="off"
-                            spellcheck="false"
-                            oninput="updateInputTypeIndicator()"
-                            onkeydown="if(event.key === 'Enter') executeScan()"
-                        >
-                        <span class="input-type-badge" id="inputTypeIndicator">Automatic check</span>
-                    </div>
-                    <button type="button" class="audit-trigger-btn" id="scanButton" onclick="executeScan()">
-                        <svg viewBox="0 0 24 24" id="scanBtnSvg"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                        <span id="scanBtnText">Analyze URL</span>
-                    </button>
-                </div>
-
-
-                <!-- Cockpit Results Panel -->
-                <div class="verdict-cockpit" id="scanResultCard">
-                    <div class="verdict-bar">
-                        <div>
-                            <div class="verdict-seal" id="verdictBadge">
-                                <span id="verdictIcon">
-                                    <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></svg>
-                                </span>
-                                <span id="verdictText">NOT CHECKED</span>
-                            </div>
-                            <div style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-secondary); margin-top: 8px;">
-                                TARGET: <code id="resultTargetName">No URL submitted</code> (<span id="resultTargetType" style="color: var(--accent-cyan);">URL ANALYSIS</span>)
-                            </div>
-                        </div>
-                        <div class="risk-gauge-container">
-                            <span>RISK SCORE: <strong id="riskScoreLabel" style="color: var(--text-secondary); font-variant-numeric: tabular-nums;">NOT SCORED</strong></span>
-                            <div class="gauge-track">
-                                <div class="gauge-fill" id="scoreBarFill" style="width: 0%;"></div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="tri-box" style="margin-top: 18px;" aria-live="polite" aria-label="Machine learning inference result">
-                        <div class="tri-box-title">
-                            <span>Optional model result (separate from the security checks)</span>
-                        </div>
-                        <div class="tri-box-body" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; font-family: var(--font-mono); font-size: 0.75rem;">
-                            <div><span style="color: var(--text-secondary);">STATUS</span><br><strong id="mlStatus">UNAVAILABLE</strong></div>
-                            <div><span style="color: var(--text-secondary);">PREDICTION</span><br><strong id="mlPrediction">UNAVAILABLE</strong></div>
-                            <div><span style="color: var(--text-secondary);">LABEL</span><br><strong id="mlLabel">UNAVAILABLE</strong></div>
-                            <div><span id="mlScoreHeading" style="color: var(--text-secondary);">MODEL SCORE</span><br><strong id="mlProbability">UNAVAILABLE</strong></div>
-                        </div>
-                    </div>
-
-                    <div class="tri-column-grid">
-                        <!-- Diagnostic Column -->
-                        <div class="tri-box">
-                            <div class="tri-box-title">
-                                <svg viewBox="0 0 24 24"><polygon points="12 2 2 7 2 17 12 22 22 17 22 7 12 2"/><polyline points="2 7 12 12 22 7"/><polyline points="12 22 12 12"/></svg>
-                                <span>What the check found</span>
-                            </div>
-                            <div class="tri-box-body" id="resultDiagnosis">Results will appear here after a live security check.</div>
-                        </div>
-
-                        <!-- Identified Vectors Column -->
-                        <div class="tri-box">
-                            <div class="tri-box-title">
-                                <svg viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
-                                <span>Risk signals</span>
-                            </div>
-                            <div class="threat-vector-stream" id="vectorList"></div>
-                        </div>
-
-                        <!-- Directive Column -->
-                        <div class="tri-box">
-                            <div class="tri-box-title">
-                                <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></svg>
-                                <span>What to do next</span>
-                            </div>
-                            <div class="tri-box-body">
-                                <strong style="color: var(--text-secondary);" id="advisoryAction">WAITING FOR URL ANALYSIS</strong>
-                                <p style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 8px;" id="advisoryExplanation">
-                                    Submit a website URL to receive results from the configured security checks.
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                        <div class="url-analysis-tabs" id="urlAnalysisTabs" role="tablist" aria-label="Analysis type">
+              <button type="button" id="websiteSecurityTab" role="tab" aria-selected="true" aria-controls="websiteSecurityPane" onclick="switchUrlAnalysisTab('website')"><svg viewBox="0 0 24 24"><path d="M12 3 20 6v6c0 4.5-3.4 7.7-8 9-4.6-1.3-8-4.5-8-9V6l8-3Z"/><path d="m8.5 12.2 2.3 2.3 4.8-5"/></svg><span>Website Security</span></button>
+              <button type="button" id="stockUrlAnalysisTab" role="tab" aria-selected="false" aria-controls="stockUrlAnalysisPane" onclick="switchUrlAnalysisTab('stock')"><svg viewBox="0 0 24 24"><path d="M4 19V5m0 14h17"/><path d="m7 15 4-4 3 2 6-7"/></svg><span>Stock URL Analysis</span></button>
             </div>
-                </section>
-                <section id="stockUrlAnalysisPane" class="url-analysis-pane" role="tabpanel" aria-labelledby="stockUrlAnalysisTab" hidden>
-                    <iframe id="stockUrlAnalysisFrame" src="/stock-url-analysis?embedded=1" title="Stock URL Analysis detailed checker" loading="lazy"></iframe>
-                </section>
+            <section id="websiteSecurityPane" class="url-analysis-pane url-analysis-redesign" role="tabpanel" aria-labelledby="websiteSecurityTab">
+              <div class="url-coverage-grid">
+                <article class="url-feature-card"><span class="url-feature-icon"><svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/><path d="m8 12 2.5 2.5L16.5 8"/></svg></span><div><h3>URL structure</h3><p>Review host, path and address patterns for suspicious indicators.</p></div></article>
+                <article class="url-feature-card"><span class="url-feature-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span><div><h3>Domain identity</h3><p>Surface lookalike and impersonation signals around expected domains.</p></div></article>
+                <article class="url-feature-card"><span class="url-feature-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></svg></span><div><h3>Threat reputation</h3><p>Show provider-backed signals and clearly label unavailable checks.</p></div></article>
+              </div>
+              <div class="scanner-body url-scanner-panel">
+                <div class="url-scanner-heading"><div><span class="url-kicker">CHECK A WEBSITE</span><h3>Analyze a website address</h3><p>Enter the complete URL to review evidence returned by PayGuard.</p></div><span class="url-readonly"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>READ-ONLY</span></div>
+                <div class="preset-strip" id="presetContainer"><span class="preset-title">Try an example</span><button type="button" class="preset-pill hazard" onclick="loadSample('phish')"><svg viewBox="0 0 24 24"><path d="M12 3 21 20H3L12 3Z"/><path d="M12 9v5m0 3v.01"/></svg><span>Suspicious URL</span></button><button type="button" class="preset-pill" onclick="loadSample('safe-url')"><svg viewBox="0 0 24 24"><path d="M12 3 20 6v6c0 4.5-3.4 7.7-8 9-4.6-1.3-8-4.5-8-9V6l8-3Z"/><path d="m8.5 12.2 2.3 2.3 4.8-5"/></svg><span>Base website example</span></button></div>
+                <label class="scanner-input-label" for="targetInput">Website URL</label><p class="scanner-help">Paste a full website address, including https://. PayGuard does not open the submitted site or request wallet access.</p><p class="scanner-help url-input-error" id="urlInputError" role="alert" hidden></p>
+                <div class="scanner-entry-row"><div class="input-carrier url-input-carrier"><span class="url-input-symbol"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span><input type="text" id="targetInput" class="terminal-input" aria-label="Website URL to analyze" aria-describedby="urlInputError" placeholder="https://example.com" autocomplete="off" autocapitalize="off" spellcheck="false" oninput="updateInputTypeIndicator()" onkeydown="if(event.key === 'Enter') executeScan()"><span class="input-type-badge" id="inputTypeIndicator">URL ONLY</span></div><button type="button" class="audit-trigger-btn" id="scanButton" onclick="executeScan()"><svg viewBox="0 0 24 24" id="scanBtnSvg"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5M8 10.8h5.6M10.8 8v5.6"/></svg><span id="scanBtnText">Analyze URL</span></button></div>
+                <div class="verdict-cockpit url-report" id="scanResultCard">
+                  <div class="url-report-head"><div><span class="url-kicker">SECURITY VERDICT</span><div class="verdict-seal" id="verdictBadge"><span id="verdictIcon"><svg viewBox="0 0 24 24"><path d="M12 3 20 6v6c0 4.5-3.4 7.7-8 9-4.6-1.3-8-4.5-8-9V6l8-3Z"/><path d="m8.5 12.2 2.3 2.3 4.8-5"/></svg></span><span id="verdictText">NOT CHECKED</span></div><div class="url-target"><span>TARGET</span><code id="resultTargetName">No URL submitted</code><small id="resultTargetType">URL ANALYSIS</small></div></div><div class="risk-gauge-container url-risk"><span>RISK SCORE <strong id="riskScoreLabel" style="color:var(--text-secondary)">NOT SCORED</strong></span><div class="gauge-track"><div class="gauge-fill" id="scoreBarFill" style="width:0%"></div></div></div></div>
+                  <div class="url-report-grid">
+                    <article class="tri-box url-report-card"><div class="tri-box-title"><svg viewBox="0 0 24 24"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v5h5M10 13h6m-6 4h6"/></svg><span>Assessment summary</span></div><div class="tri-box-body" id="resultDiagnosis">Results will appear here after a live security check.</div></article>
+                    <article class="tri-box url-report-card"><div class="tri-box-title"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></svg><span>Risk signals</span></div><div class="threat-vector-stream" id="vectorList"></div></article>
+                    <article class="tri-box url-report-card"><div class="tri-box-title"><svg viewBox="0 0 24 24"><path d="M12 3 20 6v6c0 4.5-3.4 7.7-8 9-4.6-1.3-8-4.5-8-9V6l8-3Z"/><path d="M12 8v4m0 4v.01"/></svg><span>Recommended next action</span></div><div class="tri-box-body"><strong id="advisoryAction">WAITING FOR URL ANALYSIS</strong><p id="advisoryExplanation">Submit a website URL to receive results from the configured security checks.</p></div></article>
+                  </div>
+                  <details class="url-model-details"><summary><span class="url-model-title"><svg viewBox="0 0 24 24"><path d="M9 3h6m-5 0v6l-5 10a2 2 0 0 0 1.8 2h10.4a2 2 0 0 0 1.8-2l-5-10V3"/></svg>Experimental model output</span><span class="url-advisory">ADVISORY ONLY</span><svg class="url-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary><div class="url-model-grid"><div><span>STATUS</span><strong id="mlStatus">UNAVAILABLE</strong></div><div><span>PREDICTION</span><strong id="mlPrediction">UNAVAILABLE</strong></div><div><span>LABEL</span><strong id="mlLabel">UNAVAILABLE</strong></div><div><span id="mlScoreHeading">MODEL SCORE</span><strong id="mlProbability">UNAVAILABLE</strong></div></div></details>
+                </div>
+              </div>
+            </section>
+            <section id="stockUrlAnalysisPane" class="url-analysis-pane" role="tabpanel" aria-labelledby="stockUrlAnalysisTab" hidden><iframe id="stockUrlAnalysisFrame" src="/stock-url-analysis?embedded=1" title="Stock URL Analysis detailed checker" loading="lazy"></iframe></section>
         </div>
 
         <!-- Clear explanation instead of simulated activity -->
