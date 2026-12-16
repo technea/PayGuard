@@ -468,12 +468,13 @@ label,.scan label,summary,.m dt,.fh,.f b{font-family:var(--pg-font-ui);letter-sp
       $("#mlBody").textContent = "No experimental model output was returned for this request. Model output is advisory and never changes the security verdict.";
       return;
     }
+    const hasFinite = (value) => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value));
     const rows = [
       ["Status",ml.status],
       ["Prediction",ml.prediction],
       ["Label",ml.label],
-      ["Probability",Number.isFinite(Number(ml.probability)) ? (Number(ml.probability) * 100).toFixed(2) + "%" : null],
-      ["Decision margin (not a probability)",Number.isFinite(Number(ml.decisionScore)) ? Number(ml.decisionScore).toFixed(5) : null]
+      ["Probability",hasFinite(ml.probability) ? (Number(ml.probability) * 100).toFixed(2) + "%" : null],
+      ["Decision margin (not a probability)",hasFinite(ml.decisionScore) ? Number(ml.decisionScore).toFixed(5) : null]
     ].filter((row) => row[1] !== null && row[1] !== undefined && row[1] !== "");
     $("#mlBody").innerHTML = '<div class="kv">' + rows.map((row) =>
       '<div>' + esc(row[0]) + '<b>' + esc(row[1]) + '</b></div>'
