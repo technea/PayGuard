@@ -721,6 +721,7 @@ test("StockShield Agent autocomplete uses the bounded suggestions endpoint and o
   assert.match(server, /parsed\.pathname === "\/api\/stockshield\/suggest"/);
   assert.match(proxy, /suggest: query => `\/stockshield\/agent\/suggest\?q=/);
   assert.doesNotMatch(dashboard, /id="themeToggle"/);
+  assert.match(dashboard, /class="url-analysis-prototype-frame pg-stockshield-frame"/);
   assert.match(shell, /addThemeButton\(header\.querySelector\("\.telemetry-bar"\)\)/);
 });
 
