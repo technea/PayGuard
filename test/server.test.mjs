@@ -159,6 +159,19 @@ test("GET /dashboard serves interactive HTML web application", async () => {
   assert.ok(!html.includes("Wallet Holdings"));
 });
 
+
+test("GET /assets/url-analysis.html serves the live URL-analysis prototype without demo verdicts", async () => {
+  const response = await fetch(baseUrl + "/assets/url-analysis.html");
+  assert.equal(response.status, 200);
+  assert.ok(response.headers.get("content-type")?.includes("text/html"));
+  const html = await response.text();
+  assert.match(html, /Inter/);
+  assert.match(html, /JetBrains Mono/);
+  assert.match(html, /\/api\/analyze-url/);
+  assert.match(html, /EXPECTED_DOMAIN_MATCH/);
+  assert.match(html, /stock-url-analysis\?embedded=1/);
+  assert.doesNotMatch(html, /SAMPLE PREVIEW|simulated delay|Running checks \(simulated\)/i);
+});
 test("GET /stock-url-analysis serves issuer-specific results without general ML fields", async () => {
   const response = await fetch(baseUrl + "/stock-url-analysis?embedded=1");
   assert.equal(response.status, 200);
