@@ -540,7 +540,7 @@ function createLotRow(quantity = "", entryPrice = "") {
 }
 
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
-const prefillInfo = { present: false, stale: false, updated: "", source: "", address: "" };
+const prefillInfo = { present: false, stale: false, updated: "", source: "", address: "", price: null };
 let stockDirectory = [];
 let selectedStock = null;
 let lastAutoPriceValue = "";
@@ -691,7 +691,8 @@ function renderSelectedAssetSummary(stock = selectedStock) {
   const liquidityNode = $("stockshield-summary-liquidity");
   if (symbol) symbol.textContent = stock.symbol || "Base asset";
   if (company) company.textContent = stock.name || "Company name unavailable";
-  const price = positivePrice(stock.market?.price_usd) ?? positivePrice(numberValue("trade-current-price"));
+  const matchingObservation = prefillInfo.address?.toLowerCase() === String(stock.contract_address || "").toLowerCase() ? prefillInfo.price : null;
+  const price = positivePrice(matchingObservation) ?? positivePrice(stock.market?.price_usd);
   if (priceNode) priceNode.textContent = price === null ? "Unavailable" : formatMoney(price);
   const change = marketNumber(stock.market?.price_change_24h_pct);
   if (changeNode) {
@@ -734,6 +735,7 @@ function setAutomaticMarketPrice(price, source, updated) {
   prefillInfo.present = true;
   prefillInfo.source = source || "StockShield market snapshot";
   prefillInfo.updated = updated || "";
+  prefillInfo.price = value;
   prefillInfo.stale = observationIsStale(updated);
   const observed = updated && Number.isFinite(Date.parse(updated))
     ? new Date(updated).toLocaleString()
@@ -832,6 +834,7 @@ function selectDirectoryStock(stock, { refresh = true, preservePrefill = false }
     lastAutoPriceValue = "";
   }
   selectedStock = stock;
+  if (!preservePrefill) { prefillInfo.price = null; prefillInfo.updated = ""; }
   prefillInfo.address = stock.contract_address;
   $("stockshield-asset-search").value = stock.symbol;
   $("trade-asset").value = stock.symbol;
