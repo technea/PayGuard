@@ -247,3 +247,46 @@ button, .ss-button, .pg-sidebar-link, .module-nav-btn { min-height: 44px; }
   .market-history-metrics { grid-template-columns: minmax(0, 1fr); }
   .market-mobile-metrics, .ss-stock-metrics { grid-template-columns: minmax(0, 1fr) !important; }
 }
+
+
+/* StockShield narrow viewport completion (360–390px). */
+@media (max-width: 480px) {
+  .ss-shell, .ss-main, .market-insight-grid, .market-insight-card,
+  .ss-overview.market-summary, .market-summary-card, .market-bar-chart { min-width: 0 !important; max-width: 100% !important; }
+  .ss-overview.market-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 9px !important;
+    background: transparent !important;
+  }
+  .ss-overview.market-summary .market-summary-card {
+    min-width: 0 !important;
+    padding: 13px 12px !important;
+    border: 1px solid var(--ss-line) !important;
+    border-radius: 12px !important;
+  }
+  .market-summary-card .ss-overview-label { line-height: 1.4 !important; overflow-wrap: normal; }
+  .market-insight-card { padding: 14px 12px !important; }
+  .market-bar-row {
+    display: grid !important;
+    grid-template-columns: minmax(68px, .72fr) minmax(0, 1fr) max-content !important;
+    gap: 7px !important;
+    align-items: center !important;
+    min-width: 0 !important;
+  }
+  .market-bar-label { min-width: 0 !important; white-space: nowrap !important; overflow: hidden; text-overflow: ellipsis; }
+  .market-bar-track { width: 100%; min-width: 0 !important; }
+  .market-bar-value {
+    min-width: max-content !important;
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+    overflow-wrap: normal !important;
+    word-break: keep-all !important;
+    font-size: 10px !important;
+    text-align: right !important;
+  }
+}
+@media (max-width: 390px) {
+  .ss-overview.market-summary { gap: 8px !important; }
+  .ss-overview.market-summary .market-summary-card { padding: 12px 10px !important; }
+  .market-bar-row { grid-template-columns: minmax(62px, .68fr) minmax(0, 1fr) max-content !important; gap: 6px !important; }
+}
