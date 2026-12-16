@@ -1121,3 +1121,78 @@ body { margin: 0; }
   .reference-only-pill { margin-left: 0; }
   .asset-summary-stats { grid-template-columns: minmax(0,1fr); }
 }
+
+
+/* Readability pass: larger chart canvas, legible labels, and less compressed typography. */
+.calculator-layout {
+  grid-template-columns: minmax(320px, .38fr) minmax(0, .62fr);
+}
+.card-heading h3 { font-size: 16px; }
+.card-heading > span { font-size: 12px; }
+.metric-note { font-size: 12px; line-height: 1.5; }
+.chart-footnote, .chart-summary, .chart-empty-state {
+  font-size: 12px;
+  line-height: 1.6;
+}
+.chart-summary { font-size: 13px; }
+.chart-empty-state { padding: 18px; }
+.market-chart-tabs { gap: 8px; margin: 10px 0 14px; }
+.market-chart-tab { min-height: 38px; padding: 8px 13px; font-size: 12px; }
+.market-chart-row {
+  grid-template-columns: minmax(78px, .6fr) minmax(64px, 1fr) minmax(108px, .72fr);
+  gap: 12px;
+  padding: 10px 0;
+}
+.market-chart-symbol, .market-chart-value { font-size: 13px; }
+.market-chart-track { height: 14px; border-radius: 4px; }
+.market-chart-bar { border-radius: 4px; }
+.quote-unavailable-notice { padding: 12px 14px; font-size: 13px; line-height: 1.55; }
+.trade-payoff-chart {
+  min-height: 360px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+.trade-payoff-chart svg {
+  width: 100%;
+  min-width: 680px;
+  height: auto;
+  aspect-ratio: 920 / 460;
+}
+.trade-payoff-chart .payoff-axis-label {
+  font-size: 14px;
+}
+.trade-payoff-chart .payoff-axis-title {
+  font-size: 14px;
+}
+.trade-payoff-chart .payoff-marker-label {
+  font-size: 13px;
+}
+.payoff-scenario-control {
+  gap: 8px;
+  padding: 13px 14px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.payoff-scenario-control input { min-height: 34px; }
+.payoff-scenario-readout { font-size: 13px; line-height: 1.5; }
+.payoff-legend { gap: 9px 16px; margin-top: 12px; }
+.payoff-legend span { gap: 7px; font-size: 12px; }
+.payoff-legend span::before { width: 9px; height: 9px; }
+@media (max-width: 1000px) {
+  .calculator-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .trade-payoff-chart { min-height: 320px; margin-inline: -2px; }
+  .trade-payoff-chart svg { min-width: 660px; }
+  .trade-payoff-chart .payoff-axis-label { font-size: 14px; }
+  .trade-payoff-chart .payoff-marker-label { font-size: 13px; }
+  .market-chart-row {
+    grid-template-columns: minmax(72px, .58fr) minmax(54px, 1fr) minmax(100px, .75fr);
+    gap: 8px;
+  }
+  .market-chart-symbol, .market-chart-value { font-size: 12px; }
+  .chart-footnote, .chart-empty-state { font-size: 12px; }
+}
