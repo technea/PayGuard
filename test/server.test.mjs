@@ -160,6 +160,23 @@ test("GET /dashboard serves interactive HTML web application", async () => {
 });
 
 
+
+test("URL Analysis dashboard uses full-width layout when no sidebar is mounted", async () => {
+  const dashboard = await fetch(baseUrl + "/dashboard");
+  assert.equal(dashboard.status, 200);
+  const html = await dashboard.text();
+  assert.match(html, /id="urlAnalysisPrototypeFrame"/);
+  assert.doesNotMatch(html, /class="[^"]*agent-sidebar/);
+
+  const stylesheet = await fetch(baseUrl + "/assets/css/url-analysis-redesign.css");
+  assert.equal(stylesheet.status, 200);
+  const css = await stylesheet.text();
+  assert.match(css, /\.workspace-shell:not\(:has\(\.agent-sidebar\)\)/);
+  assert.match(css, /grid-column:1 \/ -1!important/);
+  assert.match(css, /grid-template-columns:minmax\(0,1fr\)!important/);
+  assert.match(css, /\.url-analysis-prototype-frame/);
+});
+
 test("GET /assets/url-analysis.html serves the live URL-analysis prototype without demo verdicts", async () => {
   const response = await fetch(baseUrl + "/assets/url-analysis.html");
   assert.equal(response.status, 200);
