@@ -120,3 +120,18 @@ test("StockShield renders a logo or branded SVG fallback for every tokenized sto
   assert.match(script, /resolved\.fallbackUrl/);
   assert.match(script, /image\.addEventListener\("error", showFallback\)/);
 });
+
+test("URL Analysis restores ambient motion and gives Stock URL artwork Base blue", () => {
+  const urlAnalysis = readFileSync(new URL("../public/assets/url-analysis.html", import.meta.url), "utf8");
+  const navStyles = readFileSync(new URL("../public/assets/css/dashboard-refinements.css", import.meta.url), "utf8");
+  assert.match(urlAnalysis, /\.bgfx::before\{display:block/);
+  assert.match(urlAnalysis, /\.bgfx i\{display:block/);
+  assert.match(urlAnalysis, /\.fl\{animation:flt/);
+  assert.match(urlAnalysis, /\.coin\{animation:spin/);
+  assert.match(urlAnalysis, /\.hero:has\(#orb2\) \.scene\{--glow:0,82,255\}/);
+  assert.match(urlAnalysis, /stock-ring-pulse/);
+  assert.match(urlAnalysis, /stock-coin-pulse/);
+  assert.match(navStyles, /Shared security navigation refinement/);
+  assert.match(navStyles, /\.agent-sidebar \.pg-sidebar-link\.active/);
+  assert.match(navStyles, /data-theme="dark"\] \.agent-sidebar \.pg-sidebar-link\.active/);
+});

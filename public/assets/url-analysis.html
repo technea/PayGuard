@@ -563,6 +563,72 @@ svg.i{
   .bgfx,.fl,.cube,.ring,.core,.halo,.coin,.gauge,.tape>div,.cov .ci{animation:none!important}
 }
 
+
+/* ===== Restore the original decorative security motion =====
+   Keep the refined typography and palettes; restore only the ambient and artwork motion. */
+.bgfx{z-index:0}
+.top,main,.foot{position:relative;z-index:1}
+.bgfx::before{display:block;opacity:.54;animation:grid 2.6s linear infinite}
+.bgfx::after{background:radial-gradient(60% 44% at 50% 0,rgba(var(--glow),.09),transparent 72%)}
+.bgfx i{display:block;animation:rise var(--t) var(--d) linear infinite}
+.top::after{display:block;opacity:.62;animation:topl 4.2s linear infinite}
+.mark{box-shadow:0 0 0 1px rgba(var(--glow),.38),0 0 17px rgba(var(--glow),.34);animation:mk 3.4s ease-in-out infinite}
+.eyebrow i{box-shadow:0 0 0 0 var(--okc);animation:ping 1.8s infinite}
+.fl{animation:flt 4s ease-in-out infinite}
+.cube{transform-style:preserve-3d;animation:spin 12s linear infinite}
+.face{border-color:rgba(var(--glow),.66);background:rgba(var(--glow),.055);box-shadow:inset 0 0 18px rgba(var(--glow),.17),0 0 12px rgba(var(--glow),.13)}
+.ring{animation:rg var(--s) linear infinite}
+.ring::after{box-shadow:0 0 11px rgba(var(--glow),.48)}
+.core{filter:blur(10px);animation:cp 2s ease-in-out infinite}
+.halo{display:block;animation:hl2 4s ease-in-out infinite}
+.cov{perspective:900px}
+.cov .ci{animation:bob 3s ease-in-out infinite}
+.cov .card:nth-child(2) .ci{animation-delay:-1s}
+.cov .card:nth-child(3) .ci{animation-delay:-2s}
+.iso::before{animation:r 2.2s linear infinite}
+.pl{box-shadow:0 0 16px -5px rgba(var(--glow),.28)}
+.coin{animation:spin 7s linear infinite}
+.gauge{animation:gt 4s ease-in-out infinite}
+.gauge .pg{animation:gf 1.2s .5s cubic-bezier(.2,.8,.2,1) both;filter:drop-shadow(0 0 4px var(--sc))}
+.sg:hover .gauge{animation-play-state:paused}
+.tape>div{animation:tp 30s linear infinite}
+.rep::after{display:block;animation:rsw 1.5s .2s ease-out both}
+.f{animation:fin3 .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(.35s + var(--i)*.09s);transform-origin:0 50%}
+.f:hover{background:rgba(var(--glow),.045);transform:translateX(2px)}
+.verdict.s-critical{animation:crit 2.4s 1.2s ease-in-out infinite}
+.scan{transition:border-color .16s ease,box-shadow .16s ease,transform .18s ease-out}
+
+/* Stock URL artwork uses Base blue, independent of the main URL-security globe. */
+.hero:has(#orb2) .scene{--glow:0,82,255}
+.hero:has(#orb2) .ring{
+  border-color:rgba(var(--glow),.58);
+  animation:rg var(--s) linear infinite,stock-ring-pulse 3.6s ease-in-out infinite;
+}
+.hero:has(#orb2) .r2{animation-delay:0s,-1.2s}
+.hero:has(#orb2) .r3{animation-delay:0s,-2.1s}
+.hero:has(#orb2) .coin{
+  animation:spin 6.5s linear infinite,stock-coin-pulse 3.4s ease-in-out infinite;
+}
+.hero:has(#orb2) .coin>div{
+  border-color:rgba(var(--glow),.78);
+  background:radial-gradient(circle at 35% 30%,rgba(var(--glow),.31),rgba(var(--glow),.045));
+  box-shadow:inset 0 0 19px rgba(var(--glow),.24),0 0 13px rgba(var(--glow),.2);
+}
+.hero:has(#orb2) .coin .cf{text-shadow:0 0 12px rgba(var(--glow),.42)}
+@keyframes stock-ring-pulse{
+  0%,100%{opacity:.62;filter:drop-shadow(0 0 2px rgba(var(--glow),.08))}
+  50%{opacity:1;filter:drop-shadow(0 0 8px rgba(var(--glow),.34))}
+}
+@keyframes stock-coin-pulse{
+  0%,100%{filter:drop-shadow(0 0 4px rgba(var(--glow),.12))}
+  50%{filter:drop-shadow(0 0 15px rgba(var(--glow),.38))}
+}
+@media(prefers-reduced-motion:reduce){
+  .bgfx,.bgfx::before,.bgfx i,.top::after,.mark,.eyebrow i,.fl,.cube,.ring,.core,.halo,
+  .cov .ci,.iso::before,.coin,.gauge,.gauge .pg,.tape>div,.rep::after,.f,
+  .verdict.s-critical{animation:none!important}
+}
+
 </style>
 </head>
 <body>
