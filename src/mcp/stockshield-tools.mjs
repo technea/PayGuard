@@ -15,6 +15,7 @@
  */
 import { proxyStockShieldRequest } from "../stockshield-proxy.mjs";
 import { calculateTrade } from "../../public/assets/js/calculators-core.js";
+import { interpretResult } from "./stockshield-interpret.mjs";
 
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 const SOURCE = "PayGuard StockShield backend";
@@ -51,9 +52,11 @@ function envelope(tool, now, { status, data = null, sources = [], limitations = 
   if (status === "UNAVAILABLE" && errors.length === 0) {
     errors = sources.map(source => source?.error).filter(Boolean);
   }
+  const warnings = Array.isArray(extra.warnings) ? extra.warnings : [];
   return {
     tool,
     status,
+    interpretation: interpretResult(tool, { status, data, errors, warnings }),
     read_only: true,
     advisory_only: true,
     observed_at: now().toISOString(),
@@ -107,7 +110,7 @@ export function createStockShieldTools({ proxy = proxyStockShieldRequest, now = 
     backendTool({
       name: "search_stocks",
       title: "Search Base tokenized stocks",
-      description: "Search the Coinbase tokenized-stock directory by ticker, company name or contract address. Returns the backend's own match status (MATCH_FOUND, MULTIPLE_MATCHES, NOT_FOUND). A ticker match is a lookup only; it does not verify a contract.",
+      description: "Search the Coinbase tokenized-stock directory by ticker, company name or contract address. Returns the backend's own match status (MATCH_FOUND, MULTIPLE_MATCHES, NOT_FOUND). A ticker match is a lookup only; it does not verify a contract. Use for: \"is this stock on Base?\", resolving a ticker to an address before other tools.",
       schema: { type: "object", additionalProperties: false, required: ["query"], properties: { query: { type: "string", minLength: 1, maxLength: 100 } } },
       async run(input) {
         const query = typeof input?.query === "string" ? input.query.trim() : "";
@@ -122,7 +125,7 @@ export function createStockShieldTools({ proxy = proxyStockShieldRequest, now = 
     backendTool({
       name: "get_stock_details",
       title: "Official identity and contract reference",
-      description: "Issuer/identity evidence for a Base token address from the existing authenticity check (registry match, symbol/name consistency). The backend status is returned unchanged; UNVERIFIED stays UNVERIFIED.",
+      description: "Issuer/identity evidence for a Base token address from the existing authenticity check (registry match, symbol/name consistency). The backend status is returned unchanged; UNVERIFIED stays UNVERIFIED. Use for: \"who issues this token / is it the official one?\" (pair with verify_stock_contract for a security answer).",
       schema: ADDRESS_SCHEMA,
       async run(input) {
         if (!ADDRESS_RE.test(String(input?.address ?? ""))) return badAddress("get_stock_details", now);
@@ -133,7 +136,7 @@ export function createStockShieldTools({ proxy = proxyStockShieldRequest, now = 
     backendTool({
       name: "get_stock_price",
       title: "Latest observed Base DEX price",
-      description: "The latest indexed Base DEX market observation for a token (price, 24h change/volume and liquidity context where the provider returned them). Not a Chainlink NAV, not an executable quote. Missing fields stay missing.",
+      description: "The latest indexed Base DEX market observation for a token (price, 24h change/volume and liquidity context where the provider returned them). Not a Chainlink NAV, not an executable quote. Missing fields stay missing. Use for: \"what is the price?\".",
       schema: ADDRESS_SCHEMA,
       async run(input) {
         if (!ADDRESS_RE.test(String(input?.address ?? ""))) return badAddress("get_stock_price", now);
@@ -147,7 +150,7 @@ export function createStockShieldTools({ proxy = proxyStockShieldRequest, now = 
     backendTool({
       name: "get_stock_liquidity",
       title: "Pool liquidity assessment",
-      description: "The existing liquidity check: indexed pools, reported depth, exclusions and its own status. Aggregate liquidity is provider-reported depth and is never converted into a price-impact estimate here.",
+      description: "The existing liquidity check: indexed pools, reported depth, exclusions and its own status. Aggregate liquidity is provider-reported depth and is never converted into a price-impact estimate here. Use for: \"is there enough liquidity?\".",
       schema: ADDRESS_SCHEMA,
       async run(input) {
         if (!ADDRESS_RE.test(String(input?.address ?? ""))) return badAddress("get_stock_liquidity", now);
@@ -161,7 +164,7 @@ export function createStockShieldTools({ proxy = proxyStockShieldRequest, now = 
     backendTool({
       name: "get_stock_market_overview",
       title: "Base tokenized stock market overview",
-      description: "Directory-wide market observations from the existing discovery snapshot. Returns coverage counts and up to `limit` rows ordered by provider-reported liquidity (rows with no reported liquidity come last, never as zero).",
+      description: "Directory-wide market observations from the existing discovery snapshot. Returns coverage counts and up to `limit` rows ordered by provider-reported liquidity (rows with no reported liquidity come last, never as zero). Use for: market-wide questions, not for one token.",
       schema: { type: "object", additionalProperties: false, properties: { limit: { type: "integer", minimum: 1, maximum: 100, default: 20 } } },
       async run(input) {
         const limit = Number.isInteger(input?.limit) ? Math.min(Math.max(input.limit, 1), 100) : 20;
@@ -189,7 +192,7 @@ export function createStockShieldTools({ proxy = proxyStockShieldRequest, now = 
     backendTool({
       name: "compare_stock_markets",
       title: "Compare observed markets side by side",
-      description: "Compare 2 to 5 tokens. Each entry is a full Base address or a ticker/name that resolves to exactly one directory match; ambiguous or unknown entries are reported as unresolved, never guessed. Values come from the existing market observation and are shown side by side; missing values stay null.",
+      description: "Compare 2 to 5 tokens. Each entry is a full Base address or a ticker/name that resolves to exactly one directory match; ambiguous or unknown entries are reported as unresolved, never guessed. Values come from the existing market observation and are shown side by side; missing values stay null. Use for: \"compare NVDAc and AAPLc\".",
       schema: { type: "object", additionalProperties: false, required: ["tokens"], properties: { tokens: { type: "array", minItems: 2, maxItems: 5, items: { type: "string", minLength: 1, maxLength: 100 } } } },
       async run(input) {
         const tokens = Array.isArray(input?.tokens) ? input.tokens.map(t => String(t ?? "").trim()) : [];
@@ -239,7 +242,7 @@ export function createStockShieldTools({ proxy = proxyStockShieldRequest, now = 
     backendTool({
       name: "verify_stock_contract",
       title: "Contract identity and security evidence",
-      description: "Combines the existing issuer/identity check with the existing contract audit for one Base address. Each status is returned as the backend reported it. Only the identity check's own VERIFIED status means the registry matched; an unavailable audit is UNVERIFIED, never clean.",
+      description: "Combines the existing issuer/identity check with the existing contract audit for one Base address. Each status is returned as the backend reported it. Only the identity check's own VERIFIED status means the registry matched; an unavailable audit is UNVERIFIED, never clean. Use for: \"is this the official contract?\" and, with get_stock_risk_report, \"is it risky?\".",
       schema: ADDRESS_SCHEMA,
       async run(input) {
         if (!ADDRESS_RE.test(String(input?.address ?? ""))) return badAddress("verify_stock_contract", now);
@@ -263,7 +266,7 @@ export function createStockShieldTools({ proxy = proxyStockShieldRequest, now = 
     backendTool({
       name: "get_stock_nav",
       title: "Chainlink NAV / issuer reference",
-      description: "The existing NAV/reference comparison for a Base token: the issuer's Chainlink-based reference price versus the observed Base DEX price, with the backend's own staleness and status. The NAV is a reference, never an executable price.",
+      description: "The existing NAV/reference comparison for a Base token: the issuer's Chainlink-based reference price versus the observed Base DEX price, with the backend's own staleness and status. The NAV is a reference, never an executable price. Use for: \"what is the issuer/NAV reference?\" and NAV-versus-DEX gaps.",
       schema: ADDRESS_SCHEMA,
       async run(input) {
         if (!ADDRESS_RE.test(String(input?.address ?? ""))) return badAddress("get_stock_nav", now);
@@ -277,7 +280,7 @@ export function createStockShieldTools({ proxy = proxyStockShieldRequest, now = 
     backendTool({
       name: "get_stock_risk_report",
       title: "Consolidated StockShield inspection",
-      description: "The existing one-call StockShield inspection for a Base address: identity, NAV/oracle, liquidity, manipulation signals and contract findings with an overall status. UNVERIFIED and NOT_CHECKED are preserved; missing evidence is never clean.",
+      description: "The existing one-call StockShield inspection for a Base address: identity, NAV/oracle, liquidity, manipulation signals and contract findings with an overall status. UNVERIFIED and NOT_CHECKED are preserved; missing evidence is never clean. Use for: \"is this risky?\" and complete assessments.",
       schema: ADDRESS_SCHEMA,
       async run(input) {
         if (!ADDRESS_RE.test(String(input?.address ?? ""))) return badAddress("get_stock_risk_report", now);
@@ -321,7 +324,7 @@ function calculatorTools(now) {
     backendTool({
       name: "calculate_position",
       title: "Risk-sized position (deterministic)",
-      description: "Size a long position from your equity, risk percentage (or fixed risk amount), entry price and stop-loss using the existing trade calculator. Example: equity 5000, riskPct 2. All figures come from that calculator; nothing is invented here.",
+      description: "Size a long position from your equity, risk percentage (or fixed risk amount), entry price and stop-loss using the existing trade calculator. Use for: \"how big should my position be?\". Example: equity 5000, riskPct 2. All figures come from that calculator; nothing is invented here.",
       schema: {
         type: "object", additionalProperties: false, required: ["equity", "entryPrice", "stopLoss"],
         properties: {
@@ -374,7 +377,7 @@ function calculatorTools(now) {
     backendTool({
       name: "calculate_risk",
       title: "Risk of an existing or planned position (deterministic)",
-      description: "Evaluate the risk of a long position you describe (quantity, entry, current price, stop-loss) with the existing trade calculator: maximum loss at stop, break-even, exposure versus equity, risk/reward and warnings. Returns the calculator's outputs unchanged.",
+      description: "Evaluate the risk of a long position you describe (quantity, entry, current price, stop-loss) with the existing trade calculator: maximum loss at stop, break-even, exposure versus equity, risk/reward and warnings. Returns the calculator's outputs unchanged. Use for: \"how risky is my existing position?\".",
       schema: {
         type: "object", additionalProperties: false, required: ["quantity", "entryPrice", "currentPrice"],
         properties: {

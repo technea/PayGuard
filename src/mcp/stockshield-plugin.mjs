@@ -9,6 +9,7 @@
 import basePlugin from "../plugin.mjs";
 import { createMcpHttpHandler } from "./streamable-http.mjs";
 import { createStockShieldTools } from "./stockshield-tools.mjs";
+import { SERVER_INSTRUCTIONS } from "./stockshield-interpret.mjs";
 
 export function stockShieldToolsEnabled(env = process.env) {
   return String(env.MCP_ENABLE_STOCKSHIELD_TOOLS || "").trim().toLowerCase() === "true";
@@ -24,6 +25,7 @@ export function createStockShieldPlugin(options = {}) {
   }
   const plugin = Object.freeze({
     ...basePlugin,
+    instructions: SERVER_INSTRUCTIONS,
     tools: Object.freeze([...basePlugin.tools, ...stockTools]),
     invokeTool(name, input) {
       const tool = byName.get(name);

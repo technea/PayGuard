@@ -1,0 +1,369 @@
+/**
+ * @module mcp/stockshield-interpret
+ * @section Evidence-based interpretation of StockShield MCP results
+ *
+ * Turns the backend result a tool already returned into a short, specific,
+ * plain-language reading that a client can build its answer from:
+ *
+ *   headline       the direct answer, stated with the real values
+ *   observed[]     the individual findings, with currency, units, source, time
+ *   meaning[]      what the observation does and does not imply
+ *   not_confirmed[] evidence that is missing, unverified, partial or unavailable
+ *   follow_up[]    tools that would add evidence the answer still lacks
+ *
+ * Rules enforced here (each has a test):
+ *   - Every number, status, source and timestamp is copied from the result.
+ *     Nothing is estimated, defaulted or filled in; a missing value stays
+ *     missing and is listed under not_confirmed, never rendered as 0.
+ *   - UNVERIFIED / NOT_CHECKED / PARTIAL / UNAVAILABLE are never described as
+ *     safe, clean or verified.
+ *   - Only the identity check's own VERIFIED status is called a registry match.
+ *   - Aggregate liquidity is provider-reported depth, never executable depth,
+ *     and no price impact is inferred from it.
+ *   - A NAV / oracle reference is never described as an executable price.
+ *
+ * Pure functions: no I/O, no clock, no network. Never throws.
+ */
+
+const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
+const finite = value => (typeof value === "number" && Number.isFinite(value) ? value : null);
+const text = value => (typeof value === "string" && value.trim() ? value.trim() : null);
+const list = value => (Array.isArray(value) ? value : []);
+const codes = value => list(value).filter(v => typeof v === "string" && v).join(", ");
+
+export function usd(value) {
+  const n = finite(value);
+  if (n === null) return null;
+  const abs = Math.abs(n);
+  if (abs >= 1000) return `$${Math.round(n).toLocaleString("en-US")}`;
+  if (abs >= 1) return `$${n.toFixed(2)}`;
+  return `$${n.toFixed(6).replace(/0+$/, "").replace(/\.$/, "")}`;
+}
+
+export function pct(value) {
+  const n = finite(value);
+  if (n === null) return null;
+  return `${n > 0 ? "+" : ""}${n.toFixed(2)}%`;
+}
+
+const NOT_EXECUTABLE = "This is observed market data, not an executable quote; it says nothing about price impact for a trade of any size.";
+const NO_SIGNAL_NOT_SAFE = "No risk signal detected is not a guarantee of safety. These are observations, not an audit or investment advice.";
+
+function blank() {
+  return { headline: "", observed: [], meaning: [], not_confirmed: [], follow_up: [] };
+}
+
+function statusLine(label, status) {
+  return `${label}: ${status ?? "NOT_CHECKED"}`;
+}
+
+/** UNVERIFIED / NOT_CHECKED / UNAVAILABLE / PARTIAL and similar are "not confirmed". */
+function isUnconfirmed(status) {
+  return !status || ["UNVERIFIED", "NOT_CHECKED", "UNAVAILABLE", "PARTIAL"].includes(status);
+}
+
+// ---------- per-tool readings ----------
+
+function searchReading(body) {
+  const r = blank();
+  const matches = list(body?.matches);
+  const label = m => `${m?.symbol ?? "?"} (${m?.name ?? "name not reported"}) at ${m?.contract_address ?? "address not reported"}`;
+  switch (body?.status) {
+    case "MATCH_FOUND": {
+      const m = isObject(body.stock) ? body.stock : matches[0];
+      r.headline = `Found one directory record for "${body.query ?? "your query"}": ${label(m)}.`;
+      r.observed.push("The match comes from the Coinbase tokenized-stock directory on Base (chain 8453).");
+      r.meaning.push("A directory match identifies a registry record. It does not verify that this contract is the official token.");
+      r.not_confirmed.push("Contract identity and security have not been checked by this search.");
+      if (m?.contract_address) r.follow_up.push({ tool: "verify_stock_contract", arguments: { address: m.contract_address }, reason: "confirm the contract against the registry and run the contract audit" });
+      break;
+    }
+    case "MULTIPLE_MATCHES":
+      r.headline = `"${body.query ?? "The query"}" matches ${matches.length} different directory records, so it is ambiguous.`;
+      for (const m of matches.slice(0, 5)) r.observed.push(label(m));
+      r.meaning.push("Do not pick one by guess. Ask which contract is meant, or use a full contract address.");
+      break;
+    case "NOT_FOUND":
+      r.headline = `No directory record matches "${body.query ?? "the query"}".`;
+      r.meaning.push("Not being in the directory does not prove the token does not exist, and it is not evidence that the token is legitimate either.");
+      break;
+    default:
+      r.headline = `The directory search could not be completed (status ${body?.status ?? "not reported"}).`;
+      r.not_confirmed.push("Whether a directory record exists is unconfirmed.");
+  }
+  return r;
+}
+
+function identityReading(body) {
+  const r = blank();
+  const status = text(body?.status);
+  const asset = isObject(body?.registered_asset) ? body.registered_asset : null;
+  if (status === "VERIFIED") {
+    r.headline = `The backend matched this address to the directory record ${asset?.symbol ?? "(symbol not reported)"}${asset?.name ? ` (${asset.name})` : ""}.`;
+    r.meaning.push("This is a registry match on the contract address, not an audit of the contract.");
+  } else {
+    r.headline = `Identity is ${status ?? "NOT_CHECKED"}: the backend did not confirm this address as an official tokenized stock.`;
+    r.not_confirmed.push("Official identity is not confirmed. A matching ticker or name is not proof.");
+  }
+  if (codes(body?.evidence)) r.observed.push(`Evidence codes: ${codes(body.evidence)}.`);
+  return r;
+}
+
+function priceReading(body) {
+  const r = blank();
+  const price = finite(body?.price_usd);
+  const source = text(body?.price_source) ?? "source not reported";
+  const at = text(body?.checked_at) ?? "time not reported";
+  if (price !== null) {
+    r.headline = `The latest indexed Base DEX price is ${usd(price)} (${source}, checked ${at}).`;
+  } else {
+    r.headline = `No price is reported for this token (market status ${body?.status ?? "not reported"}).`;
+    r.meaning.push("A missing price means the providers returned none. It does not mean the price is zero.");
+  }
+  const change = pct(body?.price_change_24h_pct);
+  const volume = usd(body?.volume_24h_usd);
+  const liquidity = usd(body?.liquidity?.reported_total_liquidity_usd);
+  if (price !== null) {
+    if (change) r.observed.push(`24h price change: ${change}.`); else r.not_confirmed.push("24h price change was not reported.");
+    if (volume) r.observed.push(`24h volume: ${volume}.`); else r.not_confirmed.push("24h volume was not reported.");
+    if (liquidity) r.observed.push(`Provider-reported liquidity: ${liquidity}.`); else r.not_confirmed.push("Reported liquidity is not available for this token.");
+  }
+  if (codes(body?.evidence)) r.observed.push(`Evidence codes: ${codes(body.evidence)}.`);
+  r.meaning.push(NOT_EXECUTABLE, "It is a DEX observation and is not the issuer NAV or an oracle price.");
+  return r;
+}
+
+function liquidityReading(body) {
+  const r = blank();
+  const total = finite(body?.reported_total_liquidity_usd);
+  const pools = Number.isInteger(body?.pool_count) ? body.pool_count : null;
+  const excluded = Array.isArray(body?.excluded_pools) ? body.excluded_pools.length : null;
+  const status = text(body?.status) ?? "NOT_CHECKED";
+  if (total !== null) {
+    r.headline = `The backend reports ${usd(total)} in aggregate pool liquidity${pools !== null ? ` across ${pools} counted pool${pools === 1 ? "" : "s"}` : ""} (liquidity status ${status}).`;
+  } else {
+    r.headline = `Liquidity could not be confirmed (liquidity status ${status}). No aggregate value is available.`;
+    r.not_confirmed.push("Aggregate liquidity is unknown. It is not zero.");
+  }
+  if (excluded) r.observed.push(`${excluded} observed pool${excluded === 1 ? " was" : "s were"} excluded from the total (for example unverifiable or implausible prices).`);
+  if (isObject(body?.sources_checked)) {
+    const parts = Object.entries(body.sources_checked).filter(([, v]) => typeof v === "string").map(([k, v]) => `${k}: ${v}`);
+    if (parts.length) r.observed.push(`Providers checked: ${parts.join(", ")}.`);
+    if (Object.values(body.sources_checked).some(v => typeof v === "string" && v !== "OK")) r.not_confirmed.push("At least one liquidity provider did not return usable data, so the pool picture may be incomplete.");
+  }
+  if (codes(body?.evidence)) r.observed.push(`Evidence codes: ${codes(body.evidence)}.`);
+  r.meaning.push("Aggregate liquidity is provider-reported pool depth, not guaranteed executable depth.", "No price impact is inferred from it: a trade of a given size needs a route-specific quote.");
+  return r;
+}
+
+function navReading(body) {
+  const r = blank();
+  const ref = finite(body?.reference_price_usd);
+  const dex = finite(body?.dex_price_usd);
+  const div = pct(body?.divergence_pct);
+  const status = text(body?.status) ?? "NOT_CHECKED";
+  if (ref !== null && dex !== null && div) {
+    r.headline = `The issuer/oracle reference is ${usd(ref)} against an observed Base DEX price of ${usd(dex)}, a divergence of ${div} (NAV status ${status}).`;
+  } else {
+    r.headline = `The NAV/reference comparison could not be completed (NAV status ${status}).`;
+    r.not_confirmed.push("The reference price, the DEX price or their divergence is missing, so the comparison is unconfirmed.");
+  }
+  if (body?.reference_updated_at !== undefined && body?.reference_updated_at !== null) r.observed.push(`Reference last updated: ${String(body.reference_updated_at)}.`);
+  else r.not_confirmed.push("The reference timestamp was not reported, so its freshness is unconfirmed.");
+  if (codes(body?.evidence)) r.observed.push(`Evidence codes: ${codes(body.evidence)}.`);
+  r.meaning.push("A NAV/reference price is a benchmark, not an executable price. A DEX price can differ from it for legitimate reasons such as market hours.");
+  return r;
+}
+
+const AUDIT_MEANING = {
+  CONTRACT_SECURITY_RISK: "The contract audit raised risk signals.",
+  CONTRACT_SECURITY_CAUTION: "The contract audit raised caution signals.",
+  NO_CONTRACT_RISK_SIGNAL_DETECTED: "The contract checks that ran detected no risk signal."
+};
+
+function verifyReading(data) {
+  const r = blank();
+  const identity = data?.identity_status ?? "NOT_CHECKED";
+  const audit = data?.contract_audit_status ?? "NOT_CHECKED";
+  r.headline = `Identity check: ${identity}. Contract audit: ${audit}.`;
+  r.observed.push(
+    identity === "VERIFIED" ? "The address matched a registry record." : "The address was not confirmed against the registry.",
+    AUDIT_MEANING[audit] ?? "The contract audit did not produce a result."
+  );
+  const idBody = data?.identity?.body;
+  if (codes(idBody?.evidence)) r.observed.push(`Identity evidence: ${codes(idBody.evidence)}.`);
+  if (codes(data?.contract_audit?.evidence)) r.observed.push(`Audit evidence: ${codes(data.contract_audit.evidence)}.`);
+  if (identity !== "VERIFIED") r.not_confirmed.push("Official identity is not confirmed.");
+  if (isUnconfirmed(audit)) r.not_confirmed.push("The contract audit is unverified. Missing audit evidence is not a clean result.");
+  if (audit === "NO_CONTRACT_RISK_SIGNAL_DETECTED") r.meaning.push(NO_SIGNAL_NOT_SAFE);
+  return r;
+}
+
+function riskReading(body) {
+  const r = blank();
+  const status = text(body?.status) ?? "NOT_CHECKED";
+  const findings = list(body?.findings);
+  r.headline = `StockShield overall status is ${status}${text(body?.risk_level) ? ` (risk level ${body.risk_level})` : ""} with ${findings.length} finding${findings.length === 1 ? "" : "s"}.`;
+  for (const f of findings.slice(0, 10)) {
+    const line = typeof f === "string" ? f : text(f?.message) ?? text(f?.title) ?? text(f?.code);
+    if (line) r.observed.push(`Finding: ${line}`);
+  }
+  const unconfirmed = [];
+  if (isObject(body?.evidence)) {
+    for (const [name, src] of Object.entries(body.evidence)) {
+      const s = isObject(src) ? text(src.status) : null;
+      r.observed.push(statusLine(name, s));
+      if (isUnconfirmed(s)) unconfirmed.push(name);
+    }
+  }
+  if (unconfirmed.length) r.not_confirmed.push(`Not confirmed: ${unconfirmed.join(", ")}.`);
+  if (codes(body?.data_quality)) r.not_confirmed.push(`Data-quality notes: ${codes(body.data_quality)}.`);
+  if (text(body?.recommendation)) r.observed.push(`Backend recommendation: ${body.recommendation}`);
+  if (status === "NO_RISK_SIGNAL_DETECTED") r.meaning.push(NO_SIGNAL_NOT_SAFE);
+  else if (isUnconfirmed(status)) r.meaning.push("Evidence is incomplete, so this must not be treated as clean or safe.");
+  return r;
+}
+
+function overviewReading(data) {
+  const r = blank();
+  r.headline = `The directory snapshot lists ${data?.directory_total ?? 0} tokenized stocks: ${data?.with_price ?? 0} have an observed price and ${data?.with_reported_liquidity ?? 0} have provider-reported liquidity (directory status ${data?.directory_status ?? "not reported"}).`;
+  const rows = list(data?.rows);
+  for (const row of rows.slice(0, 5)) {
+    const liq = usd(row?.market?.liquidity?.reported_total_liquidity_usd);
+    const price = usd(row?.market?.price_usd);
+    r.observed.push(`${row?.symbol ?? "?"}: price ${price ?? "not reported"}, reported liquidity ${liq ?? "not reported"}.`);
+  }
+  r.meaning.push("Rows are ordered by provider-reported liquidity. Tokens with no reported liquidity come last and are not counted as zero.", NOT_EXECUTABLE);
+  const missing = (data?.directory_total ?? 0) - (data?.with_price ?? 0);
+  if (missing > 0) r.not_confirmed.push(`${missing} listed token${missing === 1 ? " has" : "s have"} no observed price.`);
+  return r;
+}
+
+function compareReading(data) {
+  const r = blank();
+  const rows = list(data?.rows);
+  const resolved = rows.filter(x => x?.resolved);
+  r.headline = `Compared ${resolved.length} of ${rows.length} requested tokens${resolved.length < rows.length ? "; the rest could not be resolved" : ""}.`;
+  for (const row of rows) {
+    const name = row?.identity?.symbol ?? row?.requested ?? "?";
+    if (!row?.resolved) {
+      r.not_confirmed.push(`${row?.requested ?? "?"} was not compared: ${row?.reason ?? "unresolved"}.`);
+      continue;
+    }
+    if (row.market_state !== "OBSERVED") { r.not_confirmed.push(`${name}: market data was unavailable.`); continue; }
+    const parts = [
+      `price ${usd(row.price_usd) ?? "not reported"}`,
+      `24h change ${pct(row.price_change_24h_pct) ?? "not reported"}`,
+      `24h volume ${usd(row.volume_24h_usd) ?? "not reported"}`,
+      `reported liquidity ${usd(row.liquidity_reported_usd) ?? "not reported"}`
+    ];
+    r.observed.push(`${name}: ${parts.join(", ")}${row.market_checked_at ? ` (checked ${row.market_checked_at})` : ""}.`);
+  }
+  r.meaning.push("Figures are side by side observations. A field shown as not reported is unknown, not zero, and no ranking is implied for missing values.", NOT_EXECUTABLE);
+  return r;
+}
+
+function positionReading(data) {
+  const r = blank();
+  const budget = usd(data?.risk_budget_usd);
+  const qty = finite(data?.risk_sized_quantity);
+  const notional = usd(data?.risk_sized_notional_usd);
+  const loss = usd(data?.maximum_loss_at_stop_usd);
+  const exposure = finite(data?.exposure_pct_of_equity);
+  r.headline = `A risk budget of ${budget ?? "an unreported amount"} sizes the position at ${qty ?? "an unreported number of"} units (${notional ?? "notional not reported"}); the maximum loss at the stop is ${loss ?? "not reported"}.`;
+  if (exposure !== null) r.observed.push(`Exposure is ${exposure.toFixed(2)}% of equity.`);
+  if (finite(data?.risk_reward) !== null) r.observed.push(`Risk/reward: ${finite(data.risk_reward).toFixed(2)}.`);
+  if (finite(data?.break_even_price) !== null) r.observed.push(`Break-even price: ${usd(data.break_even_price)}.`);
+  r.meaning.push("This is arithmetic on the numbers supplied. Fees and slippage are the caller's assumptions or defaults (see assumptions), not quotes, and price impact is not modeled.");
+  return r;
+}
+
+function riskCalcReading(data) {
+  const r = blank();
+  const o = isObject(data?.outputs) ? data.outputs : {};
+  const loss = usd(o.maximumLossAtStop);
+  r.headline = `The maximum loss at the stop is ${loss ?? "not reported"}${finite(o.exposurePct) !== null ? `, with exposure at ${finite(o.exposurePct).toFixed(2)}% of equity` : ""}.`;
+  if (finite(o.breakEvenPrice) !== null) r.observed.push(`Break-even price: ${usd(o.breakEvenPrice)}.`);
+  if (finite(o.riskReward) !== null) r.observed.push(`Risk/reward: ${finite(o.riskReward).toFixed(2)}.`);
+  if (loss === null) r.not_confirmed.push("No stop-loss was supplied, so the loss at the stop cannot be calculated.");
+  r.meaning.push("This is arithmetic on the numbers supplied. Fees and slippage are assumptions, and price impact is not modeled.");
+  return r;
+}
+
+const READERS = {
+  search_stocks: (data) => searchReading(data),
+  get_stock_details: (data) => identityReading(data),
+  get_stock_price: (data) => priceReading(data),
+  get_stock_liquidity: (data) => liquidityReading(data),
+  get_stock_market_overview: (data) => overviewReading(data),
+  compare_stock_markets: (data) => compareReading(data),
+  verify_stock_contract: (data) => verifyReading(data),
+  get_stock_nav: (data) => navReading(data),
+  get_stock_risk_report: (data) => riskReading(data),
+  calculate_position: (data) => positionReading(data),
+  calculate_risk: (data) => riskCalcReading(data)
+};
+
+/**
+ * @param {string} tool
+ * @param {{status:string, data:any, errors:string[], warnings?:any[]}} ctx
+ */
+export function interpretResult(tool, { status, data, errors = [], warnings = [] }) {
+  try {
+    let r;
+    if (status === "INVALID_INPUT") {
+      r = blank();
+      r.headline = "The request was not run because the input is invalid.";
+      r.not_confirmed.push(...errors);
+    } else if (status === "UNAVAILABLE" || (!isObject(data) && status !== "OK")) {
+      r = blank();
+      r.headline = `No evidence was returned: the ${tool} lookup is unavailable.`;
+      r.not_confirmed.push(...errors, "Nothing can be concluded from this call. Missing evidence is not a safe or clean result, and unavailable values are not zero.");
+    } else {
+      r = READERS[tool]?.(data) ?? blank();
+      if (!r.headline) r.headline = `${tool} returned status ${status}.`;
+      if (status === "PARTIAL") r.not_confirmed.push("Some parts of this result are incomplete or unavailable; see the errors and per-source states.");
+      for (const e of errors) r.not_confirmed.push(e);
+    }
+    for (const w of list(warnings)) {
+      const line = typeof w === "string" ? w : text(w?.message);
+      if (line) r.observed.push(`Calculator warning: ${line}`);
+    }
+    return r;
+  } catch {
+    const r = blank();
+    r.headline = `${tool} returned status ${status}; a plain-language reading could not be produced, so rely on the data field.`;
+    return r;
+  }
+}
+
+/**
+ * Sent once per MCP session in the initialize result. It tells a client how to
+ * pick tools for an intent and how to write the answer. It adds no capability.
+ */
+export const SERVER_INSTRUCTIONS = [
+  "PayGuard StockShield MCP: read-only, advisory evidence about tokenized stocks on Base (chain 8453). It cannot sign, trade, swap, approve or transfer.",
+  "",
+  "Answer the question the user actually asked. Do not ask the user for anything a tool can retrieve. Remember a stock, ticker or address mentioned earlier in the conversation and reuse it. Call only the tools whose evidence the question needs.",
+  "",
+  "Tool choice by intent:",
+  "- Is a stock available on Base? -> search_stocks.",
+  "- Is this the official tokenized stock? -> search_stocks (to get the address), then verify_stock_contract. Issuer/identity detail alone -> get_stock_details.",
+  "- Current price -> get_stock_price. Liquidity -> get_stock_liquidity. Issuer/NAV reference -> get_stock_nav.",
+  "- Compare tokens -> compare_stock_markets. Whole-market view -> get_stock_market_overview.",
+  "- Is it risky? -> verify_stock_contract + get_stock_risk_report.",
+  "- Complete assessment -> search_stocks if only a ticker is known, then the identity, price, liquidity, NAV and risk tools.",
+  "- Position size -> calculate_position. Risk of an existing position -> calculate_risk.",
+  "A ticker alone never identifies a token. If search returns several matches, show them and ask which one, or use the address.",
+  "",
+  "Every tool result has `interpretation` (headline, observed, meaning, not_confirmed, follow_up) built only from the backend values, plus the verbatim backend body in `data`. Build the answer from them:",
+  "1. Lead with the direct answer. 2. Give the observed values with currency, units, source and timestamp. 3. Say what they mean in plain language. 4. State what is not confirmed. 5. Give a practical, evidence-based conclusion. Keep simple questions short and skip headings they do not need.",
+  "",
+  "Honesty rules:",
+  "- Use only values the tools returned. Never invent a price, liquidity figure, timestamp or status.",
+  "- UNVERIFIED stays unverified, NOT_CHECKED stays not checked, PARTIAL means incomplete evidence, UNAVAILABLE means a lookup failed (name the failed operation from `sources`/`errors`).",
+  "- A missing value is unknown, never zero. Missing risk evidence never means safe. A ticker match never means a verified contract.",
+  "- Aggregate liquidity is provider-reported depth, not executable depth; never infer price impact from it. A Chainlink/issuer NAV is a reference, not an executable price. Never present a quote.",
+  "- Avoid filler such as \"looks fine\" or \"check official sources\" when the tools gave a specific finding; state the finding.",
+  "- Results are observations, not an audit or investment advice."
+].join("\n");

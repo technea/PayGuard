@@ -321,3 +321,33 @@ test("unknown tools and malformed arguments are handled without crashing the ser
   const weird = await callTool("get_stock_price", "not-an-object");
   assert.equal(weird.status, "INVALID_INPUT");
 });
+
+test("initialize delivers the routing and honesty instructions when StockShield tools are on, and not otherwise", async () => {
+  const init = await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } });
+  assert.equal(init.status, 200);
+  const instructions = init.json.result.instructions;
+  assert.equal(typeof instructions, "string");
+  for (const name of STOCKSHIELD_TOOL_NAMES) assert.ok(instructions.includes(name), name);
+  assert.match(instructions, /read-only/);
+  assert.match(instructions, /UNVERIFIED stays unverified/);
+
+  delete process.env.MCP_ENABLE_STOCKSHIELD_TOOLS;
+  const base = await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } });
+  assert.equal(base.status, 200);
+  assert.equal(base.json.result.instructions, undefined, "the base 15-tool contract is unchanged");
+});
+
+test("over HTTP, results carry an interpretation built from the backend's real values and unknowns stay unknown", async () => {
+  const price = await callTool("get_stock_price", { address: AAPL });
+  assert.match(price.interpretation.headline, /\$190\.50 \(DexScreener indexed Base pool, checked 2026-12-15T05:00:00Z\)/);
+  const none = await callTool("get_stock_price", { address: NVDA });
+  assert.match(none.interpretation.headline, /No price is reported.*NO_ACTIVE_MARKET/);
+  const verify = await callTool("verify_stock_contract", { address: UNKNOWN });
+  assert.match(verify.interpretation.headline, /Identity check: UNVERIFIED\. Contract audit: UNVERIFIED\./);
+  assert.ok(verify.interpretation.not_confirmed.length >= 2);
+  const broken = await callTool("get_stock_price", { address: BROKEN });
+  assert.equal(broken.status, "UNAVAILABLE");
+  assert.match(broken.interpretation.headline, /No evidence was returned/);
+  assert.ok(!JSON.stringify(broken).includes("INTERNAL SECRET TRACE"));
+  assert.ok(!JSON.stringify(price).includes(BACKEND_KEY));
+});

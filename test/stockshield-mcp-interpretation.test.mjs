@@ -1,0 +1,267 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createStockShieldTools } from "../src/mcp/stockshield-tools.mjs";
+import { SERVER_INSTRUCTIONS, usd, pct } from "../src/mcp/stockshield-interpret.mjs";
+import { STOCKSHIELD_TOOL_NAMES } from "../src/mcp/stockshield-tools.mjs";
+
+const ADDR = "0x1111111111111111111111111111111111111111";
+const NOW = () => new Date("2026-12-16T10:00:00Z");
+
+function tools(responses) {
+  const list = createStockShieldTools({
+    now: NOW,
+    proxy: async ({ operation }) => {
+      const r = responses[operation];
+      if (typeof r === "function") return r();
+      return r ?? { status: 502, body: { error: "StockShield service could not be reached. The evidence is unavailable." } };
+    }
+  });
+  const byName = Object.fromEntries(list.map(t => [t.name, t]));
+  return (name, args) => byName[name].run(args);
+}
+
+const ok = body => ({ status: 200, body });
+const all = i => [i.headline, ...i.observed, ...i.meaning, ...i.not_confirmed].join("\n");
+
+test("formatting helpers copy values without inventing any", () => {
+  assert.equal(usd(190.5), "$190.50");
+  assert.equal(usd(800000), "$800,000");
+  assert.equal(usd(0.000123), "$0.000123");
+  assert.equal(usd(null), null);
+  assert.equal(usd("5"), null);
+  assert.equal(usd(NaN), null);
+  assert.equal(pct(1.25), "+1.25%");
+  assert.equal(pct(-3), "-3.00%");
+  assert.equal(pct(undefined), null);
+});
+
+test("price: states the real value, source, time, and that it is not an executable quote", async () => {
+  const call = tools({ market: ok({ token_address: ADDR, chain_id: 8453, status: "AVAILABLE", evidence: ["BASE_DEX_POOL_INDEXED"], price_usd: 190.5, price_change_24h_pct: 1.25, volume_24h_usd: 12000, price_source: "DexScreener indexed Base pool", checked_at: "2026-12-15T05:00:00Z", liquidity: { reported_total_liquidity_usd: 800000 } }) });
+  const r = await call("get_stock_price", { address: ADDR });
+  const i = r.interpretation;
+  assert.match(i.headline, /\$190\.50/);
+  assert.match(i.headline, /DexScreener indexed Base pool/);
+  assert.match(i.headline, /2026-12-15T05:00:00Z/);
+  assert.ok(i.observed.includes("24h price change: +1.25%."));
+  assert.ok(i.observed.includes("24h volume: $12,000."));
+  assert.ok(i.observed.includes("Provider-reported liquidity: $800,000."));
+  assert.match(all(i), /not an executable quote/);
+  assert.equal(r.data.price_usd, 190.5, "backend body stays verbatim");
+});
+
+test("price: a missing price is reported as missing, never as zero", async () => {
+  const call = tools({ market: ok({ token_address: ADDR, chain_id: 8453, status: "NO_ACTIVE_MARKET", evidence: ["NO_BASE_POOL_INDEXED"], price_usd: null, liquidity: { status: "UNVERIFIED", reported_total_liquidity_usd: null } }) });
+  const i = (await call("get_stock_price", { address: ADDR })).interpretation;
+  assert.match(i.headline, /No price is reported/);
+  assert.match(i.headline, /NO_ACTIVE_MARKET/);
+  assert.match(all(i), /does not mean the price is zero/);
+  assert.ok(!/\$/.test(i.headline), "no dollar amount is invented");
+});
+
+test("price: fields the provider omitted are listed as not reported, not filled in", async () => {
+  const call = tools({ market: ok({ token_address: ADDR, chain_id: 8453, status: "AVAILABLE", evidence: [], price_usd: 10 }) });
+  const i = (await call("get_stock_price", { address: ADDR })).interpretation;
+  assert.match(i.headline, /\$10\.00/);
+  assert.match(i.headline, /source not reported/);
+  assert.match(i.headline, /time not reported/);
+  assert.ok(i.not_confirmed.some(l => /24h price change was not reported/.test(l)));
+  assert.ok(i.not_confirmed.some(l => /24h volume was not reported/.test(l)));
+  assert.ok(i.not_confirmed.some(l => /liquidity is not available/.test(l)));
+});
+
+test("liquidity: aggregate value is described as provider-reported, not executable depth", async () => {
+  const call = tools({ liquidity: ok({ status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS", reported_total_liquidity_usd: 800000.4, pool_count: 3, excluded_pools: [{ price_check: "IMPLAUSIBLE" }], sources_checked: { dexscreener: "OK", cmc: "OK" }, evidence: ["POOLS_INDEXED"] }) });
+  const i = (await call("get_stock_liquidity", { address: ADDR })).interpretation;
+  assert.match(i.headline, /\$800,000 in aggregate pool liquidity across 3 counted pools/);
+  assert.ok(i.observed.some(l => /1 observed pool was excluded/.test(l)));
+  assert.ok(i.observed.some(l => /dexscreener: OK, cmc: OK/.test(l)));
+  assert.match(all(i), /not guaranteed executable depth/);
+  assert.match(all(i), /No price impact is inferred/);
+  assert.equal(i.not_confirmed.length, 0);
+});
+
+test("liquidity: unknown stays unknown and a failed provider is called out", async () => {
+  const call = tools({ liquidity: ok({ status: "UNVERIFIED", evidence: ["NO_VALID_POOL_LIQUIDITY_DATA"], sources_checked: { dexscreener: "UNAVAILABLE", cmc: "OK" } }) });
+  const i = (await call("get_stock_liquidity", { address: ADDR })).interpretation;
+  assert.match(i.headline, /could not be confirmed/);
+  assert.ok(!/\$/.test(i.headline));
+  assert.ok(i.not_confirmed.some(l => /unknown\. It is not zero/.test(l)));
+  assert.ok(i.not_confirmed.some(l => /did not return usable data/.test(l)));
+});
+
+test("nav: reference versus DEX price with divergence, timestamp, and not-an-executable-price", async () => {
+  const call = tools({ nav: ok({ status: "NO_DIVERGENCE_DETECTED", evidence: ["NAV_FRESH"], reference_price_usd: 190, dex_price_usd: 190.5, divergence_pct: 0.26, reference_updated_at: "2026-12-15T04:00:00Z" }) });
+  const i = (await call("get_stock_nav", { address: ADDR })).interpretation;
+  assert.match(i.headline, /\$190\.00 against an observed Base DEX price of \$190\.50, a divergence of \+0\.26%/);
+  assert.ok(i.observed.includes("Reference last updated: 2026-12-15T04:00:00Z."));
+  assert.match(all(i), /not an executable price/);
+});
+
+test("nav: missing reference or timestamp is unconfirmed, not assumed fresh", async () => {
+  const call = tools({ nav: ok({ status: "UNVERIFIED", evidence: ["REFERENCE_UNAVAILABLE"], divergence_pct: null }) });
+  const i = (await call("get_stock_nav", { address: ADDR })).interpretation;
+  assert.match(i.headline, /could not be completed/);
+  assert.ok(i.not_confirmed.some(l => /unconfirmed/.test(l)));
+  assert.ok(i.not_confirmed.some(l => /freshness is unconfirmed/.test(l)));
+});
+
+test("verify: UNVERIFIED identity and audit are never described as verified or clean", async () => {
+  const call = tools({
+    authenticity: ok({ status: "UNVERIFIED", evidence: ["NOT_IN_COINBASE_DIRECTORY"] }),
+    contractSecurity: ok({ status: "UNVERIFIED", chain_id: 8453, token_address: ADDR, evidence: ["OPTIONAL_CONTRACT_AUDIT_UPSTREAM_UNAVAILABLE"] })
+  });
+  const r = await call("verify_stock_contract", { address: ADDR });
+  const i = r.interpretation;
+  assert.equal(i.headline, "Identity check: UNVERIFIED. Contract audit: UNVERIFIED.");
+  assert.ok(i.not_confirmed.some(l => /identity is not confirmed/i.test(l)));
+  assert.ok(i.not_confirmed.some(l => /not a clean result/.test(l)));
+  assert.ok(i.observed.includes("Identity evidence: NOT_IN_COINBASE_DIRECTORY."));
+  assert.ok(!/\b(is|are|was) (safe|clean|verified|official)\b/i.test(all(i)));
+});
+
+test("verify: only the identity check's own VERIFIED counts as a registry match; no-signal is not a guarantee", async () => {
+  const call = tools({
+    authenticity: ok({ status: "VERIFIED", evidence: ["REGISTRY_MATCH"], chain_id: 8453, token_address: ADDR, registered_asset: { symbol: "AAPLc", name: "Apple Inc.", address: ADDR } }),
+    contractSecurity: ok({ status: "NO_CONTRACT_RISK_SIGNAL_DETECTED", chain_id: 8453, token_address: ADDR, evidence: [] })
+  });
+  const i = (await call("verify_stock_contract", { address: ADDR })).interpretation;
+  assert.ok(i.observed.includes("The address matched a registry record."));
+  assert.match(all(i), /not a guarantee of safety/);
+  assert.equal(i.not_confirmed.length, 0);
+  const details = await call("get_stock_details", { address: ADDR });
+  assert.match(details.interpretation.headline, /AAPLc \(Apple Inc\.\)/);
+  assert.match(details.interpretation.meaning[0], /not an audit/);
+});
+
+test("details: unverified identity says it is not confirmed and does not trust a ticker", async () => {
+  const call = tools({ authenticity: ok({ status: "UNVERIFIED", evidence: ["NOT_IN_COINBASE_DIRECTORY"] }) });
+  const i = (await call("get_stock_details", { address: ADDR })).interpretation;
+  assert.match(i.headline, /did not confirm/);
+  assert.match(i.not_confirmed[0], /ticker or name is not proof/);
+});
+
+test("risk report: lists unconfirmed sources and data-quality notes instead of calling it clean", async () => {
+  const src = status => ({ status, evidence: [] });
+  const call = tools({ inspect: ok({ status: "UNVERIFIED", token_address: ADDR, symbol: "AAPLc", findings: [], data_quality: ["CONTRACT_SECURITY_INCOMPLETE"], recommendation: "Do not treat missing evidence as clean.", evidence: { authenticity: src("UNVERIFIED"), oracle: src("VERIFIED"), liquidity: src("UNVERIFIED"), market_manipulation: src("NO_MANIPULATION_SIGNAL_DETECTED") } }) });
+  const i = (await call("get_stock_risk_report", { address: ADDR })).interpretation;
+  assert.match(i.headline, /overall status is UNVERIFIED with 0 findings/);
+  assert.ok(i.not_confirmed.includes("Not confirmed: authenticity, liquidity."));
+  assert.ok(i.not_confirmed.includes("Data-quality notes: CONTRACT_SECURITY_INCOMPLETE."));
+  assert.match(all(i), /must not be treated as clean or safe/);
+});
+
+test("search: a match is a directory record only, and points at verification", async () => {
+  const rec = { symbol: "AAPLc", name: "Apple Inc.", contract_address: ADDR, chain_id: 8453 };
+  const call = tools({ search: ok({ status: "MATCH_FOUND", query: "AAPLc", chain_id: 8453, count: 1, stock: rec, matches: [rec] }) });
+  const i = (await call("search_stocks", { query: "AAPLc" })).interpretation;
+  assert.match(i.headline, /AAPLc \(Apple Inc\.\) at 0x1111/);
+  assert.match(all(i), /does not verify that this contract is the official token/);
+  assert.deepEqual(i.follow_up.map(f => [f.tool, f.arguments.address]), [["verify_stock_contract", ADDR]]);
+});
+
+test("search: ambiguous matches are listed and no follow-up is guessed; not-found is not proof either way", async () => {
+  const a = { symbol: "MSFTc", name: "Microsoft Corp.", contract_address: ADDR };
+  const b = { symbol: "MSFTc", name: "Microsoft Corp. (dup)", contract_address: "0x2222222222222222222222222222222222222222" };
+  const call = tools({ search: ok({ status: "MULTIPLE_MATCHES", query: "MSFTc", chain_id: 8453, count: 2, stock: null, matches: [a, b] }) });
+  const i = (await call("search_stocks", { query: "MSFTc" })).interpretation;
+  assert.match(i.headline, /matches 2 different directory records/);
+  assert.equal(i.observed.length, 2);
+  assert.deepEqual(i.follow_up, []);
+  assert.match(i.meaning[0], /Ask which contract/);
+  const none = tools({ search: ok({ status: "NOT_FOUND", query: "ZZZ", chain_id: 8453, count: 0, stock: null, matches: [] }) });
+  const n = (await none("search_stocks", { query: "ZZZ" })).interpretation;
+  assert.match(n.meaning[0], /does not prove the token does not exist/);
+});
+
+test("unavailable evidence: names the failure, concludes nothing, never echoes upstream bodies", async () => {
+  const call = tools({ liquidity: { status: 502, body: { error: "StockShield service returned an invalid response. Evidence is unavailable." } } });
+  const r = await call("get_stock_liquidity", { address: ADDR });
+  assert.equal(r.status, "UNAVAILABLE");
+  const i = r.interpretation;
+  assert.match(i.headline, /No evidence was returned/);
+  assert.ok(i.not_confirmed.includes("StockShield service returned an invalid response. Evidence is unavailable."));
+  assert.match(all(i), /not a safe or clean result/);
+  assert.ok(!/\$/.test(all(i)));
+});
+
+test("invalid input is explained and nothing is looked up", async () => {
+  let calls = 0;
+  const list = createStockShieldTools({ now: NOW, proxy: async () => { calls += 1; return ok({}); } });
+  const r = await list.find(t => t.name === "get_stock_price").run({ address: "AAPL" });
+  assert.equal(r.status, "INVALID_INPUT");
+  assert.equal(calls, 0);
+  assert.match(r.interpretation.headline, /input is invalid/);
+  assert.ok(r.interpretation.not_confirmed[0].includes("full Base token contract address"));
+});
+
+test("compare: side-by-side values, unresolved entries explained, nulls shown as not reported", async () => {
+  const MSFT_A = "0x3333333333333333333333333333333333333333";
+  const MSFT_B = "0x4444444444444444444444444444444444444444";
+  const m = (a, price, liq) => ok({ token_address: a, chain_id: 8453, status: "AVAILABLE", evidence: [], price_usd: price, price_source: "DexScreener", checked_at: "2026-12-15T05:00:00Z", liquidity: { reported_total_liquidity_usd: liq } });
+  const list = createStockShieldTools({
+    now: NOW,
+    proxy: async ({ operation, address, query }) => {
+      if (operation === "search") {
+        return query === "MSFTc"
+          ? ok({ status: "MULTIPLE_MATCHES", query, chain_id: 8453, count: 2, stock: null, matches: [{ symbol: "MSFTc", name: "A", contract_address: MSFT_A }, { symbol: "MSFTc", name: "B", contract_address: MSFT_B }] })
+          : ok({ status: "MATCH_FOUND", query, chain_id: 8453, count: 1, stock: { symbol: "AAPLc", name: "Apple", contract_address: ADDR }, matches: [{ symbol: "AAPLc", name: "Apple", contract_address: ADDR }] });
+      }
+      return m(address, 190.5, null);
+    }
+  });
+  const r = await list.find(t => t.name === "compare_stock_markets").run({ tokens: ["AAPLc", "MSFTc"] });
+  const i = r.interpretation;
+  assert.match(i.headline, /Compared 1 of 2 requested tokens; the rest could not be resolved/);
+  assert.ok(i.observed[0].startsWith("AAPLc: price $190.50, 24h change not reported, 24h volume not reported, reported liquidity not reported"));
+  assert.ok(i.not_confirmed.includes("MSFTc was not compared: AMBIGUOUS_MATCH."));
+});
+
+test("market overview: counts and ordering note, with unknown liquidity not counted as zero", async () => {
+  const row = (symbol, price, liq) => ({ symbol, name: symbol, contract_address: ADDR, market: { price_usd: price, liquidity: { reported_total_liquidity_usd: liq } } });
+  const call = tools({ discovery: ok({ status: "AVAILABLE", chain_id: 8453, count: 3, stocks: [row("AAPLc", 190.5, 800000), row("NVDAc", null, null), row("TSLAc", 250, 1500000)] }) });
+  const r = await call("get_stock_market_overview", { limit: 2 });
+  const i = r.interpretation;
+  assert.match(i.headline, /lists 3 tokenized stocks: 2 have an observed price and 2 have provider-reported liquidity/);
+  assert.match(i.observed[0], /^TSLAc: price \$250\.00, reported liquidity \$1,500,000\./);
+  assert.ok(i.not_confirmed.includes("1 listed token has no observed price."));
+});
+
+test("calculators: the headline repeats the calculator's own numbers", async () => {
+  const call = tools({});
+  const p = await call("calculate_position", { equity: 5000, riskPct: 2, entryPrice: 50, stopLoss: 48 });
+  assert.equal(p.status, "OK");
+  assert.ok(p.interpretation.headline.includes(usd(p.data.risk_budget_usd)));
+  assert.ok(p.interpretation.headline.includes(usd(p.data.maximum_loss_at_stop_usd)));
+  assert.ok(p.interpretation.headline.includes(`${p.data.risk_sized_quantity} units`));
+  assert.match(p.interpretation.meaning[0], /price impact is not modeled/);
+  const rk = await call("calculate_risk", { quantity: 10, entryPrice: 50, currentPrice: 49 });
+  assert.equal(rk.status, "OK");
+  assert.ok(rk.interpretation.not_confirmed.some(l => /No stop-loss was supplied/.test(l)), "no stop means no loss figure, not zero");
+  assert.ok(rk.interpretation.headline.includes("not reported"));
+});
+
+test("every tool result carries an interpretation and keeps read-only/advisory flags", async () => {
+  const call = tools({});
+  const samples = {
+    search_stocks: { query: "x" }, get_stock_details: { address: ADDR }, get_stock_price: { address: ADDR }, get_stock_liquidity: { address: ADDR },
+    get_stock_market_overview: {}, compare_stock_markets: { tokens: ["a", "b"] }, verify_stock_contract: { address: ADDR }, get_stock_nav: { address: ADDR },
+    get_stock_risk_report: { address: ADDR }, calculate_position: { equity: 1000, riskPct: 1, entryPrice: 10, stopLoss: 9 }, calculate_risk: { quantity: 1, entryPrice: 10, currentPrice: 10 }
+  };
+  assert.deepEqual(Object.keys(samples).sort(), [...STOCKSHIELD_TOOL_NAMES].sort());
+  for (const [name, args] of Object.entries(samples)) {
+    const r = await call(name, args);
+    assert.ok(typeof r.interpretation.headline === "string" && r.interpretation.headline.length > 10, name);
+    for (const key of ["observed", "meaning", "not_confirmed", "follow_up"]) assert.ok(Array.isArray(r.interpretation[key]), `${name}.${key}`);
+    assert.equal(r.read_only, true);
+    assert.equal(r.advisory_only, true);
+    assert.ok(!/\b(safe|clean)\b/i.test(r.interpretation.headline) || /not|never/i.test(r.interpretation.headline), `${name} headline must not call unavailable evidence safe`);
+  }
+});
+
+test("server instructions route every tool by intent and state the honesty rules", () => {
+  for (const name of STOCKSHIELD_TOOL_NAMES) assert.ok(SERVER_INSTRUCTIONS.includes(name), `instructions mention ${name}`);
+  for (const phrase of [
+    "read-only", "cannot sign, trade, swap", "UNVERIFIED stays unverified", "never zero", "not executable depth", "reference, not an executable price",
+    "Never present a quote", "Lead with the direct answer", "Do not ask the user for anything a tool can retrieve", "ticker alone never identifies"
+  ]) assert.ok(SERVER_INSTRUCTIONS.includes(phrase), phrase);
+});
