@@ -34,13 +34,14 @@
     host.appendChild(button);
   };
   const navSvg = {
-    overview: '<img src="https://cdn-icons-png.flaticon.com/512/16194/16194399.png" alt="" width="36" height="36" loading="eager">',
-    url: '<img src="https://cdn-icons-png.flaticon.com/512/10381/10381523.png" alt="" width="36" height="36" loading="eager">',
-    token: '<img src="https://cdn-icons-png.flaticon.com/512/3012/3012945.png" alt="" width="36" height="36" loading="eager">',
-    address: '<img src="https://cdn-icons-png.flaticon.com/512/10381/10381523.png" alt="" width="36" height="36" loading="eager">',
-    calldata: '<img src="https://cdn-icons-png.flaticon.com/512/16194/16194399.png" alt="" width="36" height="36" loading="eager">',
-    stockshield: '<img src="https://cdn-icons-png.flaticon.com/512/3012/3012945.png" alt="" width="36" height="36" loading="eager">',
-    calculator: '<img src="https://cdn-icons-png.flaticon.com/512/3012/3012945.png" alt="" width="36" height="36" loading="eager">'
+    url: '<svg class="pg-nav-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="4" y="5" width="24" height="22" rx="5" stroke="currentColor" stroke-width="1.8"/><path d="M4 11h24" stroke="currentColor" stroke-width="1.8"/><circle cx="8" cy="8" r="1" fill="currentColor"/><circle cx="11" cy="8" r="1" fill="currentColor"/><path d="m10 21 4-4 3 3 5-6" stroke="#20A6B7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 14h3v3" stroke="#20A6B7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    token: '<svg class="pg-nav-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 3.5 27 8v8.2c0 6.1-4.3 10.2-11 12.3C9.3 26.4 5 22.3 5 16.2V8l11-4.5Z" fill="rgba(28,157,125,.12)" stroke="#159A78" stroke-width="1.9" stroke-linejoin="round"/><path d="M9.5 19.5v-5.2m5 5.2V10m5 9.5v-7m4 7V9.5" stroke="#159A78" stroke-width="2.2" stroke-linecap="round"/><path d="m8.5 12.5 5-3 5 1.5 5-4" stroke="#159A78" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    stockshield: '<svg class="pg-nav-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 3.5 27 8v8.2c0 6.1-4.3 10.2-11 12.3C9.3 26.4 5 22.3 5 16.2V8l11-4.5Z" fill="rgba(28,157,125,.12)" stroke="#159A78" stroke-width="1.9" stroke-linejoin="round"/><path d="M9.5 19.5v-5.2m5 5.2V10m5 9.5v-7m4 7V9.5" stroke="#159A78" stroke-width="2.2" stroke-linecap="round"/><path d="m8.5 12.5 5-3 5 1.5 5-4" stroke="#159A78" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    overview: '<svg class="pg-nav-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="6" y="7" width="20" height="17" rx="5" fill="rgba(92,116,210,.12)" stroke="#6479C9" stroke-width="1.8"/><path d="M16 3.5v3M12 14h.01M20 14h.01M12 19h8" stroke="#6479C9" stroke-width="2" stroke-linecap="round"/><path d="M3.5 14h2.3M26.2 14h2.3M11 24v3m10-3v3" stroke="#6479C9" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="14" r="1.3" fill="#6479C9"/></svg>',
+    agent: '<svg class="pg-nav-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="6" y="7" width="20" height="17" rx="5" fill="rgba(92,116,210,.12)" stroke="#6479C9" stroke-width="1.8"/><path d="M16 3.5v3M12 14h.01M20 14h.01M12 19h8" stroke="#6479C9" stroke-width="2" stroke-linecap="round"/><path d="M3.5 14h2.3M26.2 14h2.3M11 24v3m10-3v3" stroke="#6479C9" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="14" r="1.3" fill="#6479C9"/></svg>',
+    address: '<svg class="pg-nav-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 28s9-8.1 9-15a9 9 0 1 0-18 0c0 6.9 9 15 9 15Z" stroke="currentColor" stroke-width="1.8"/><circle cx="16" cy="13" r="3" stroke="currentColor" stroke-width="1.8"/></svg>',
+    calldata: '<svg class="pg-nav-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M10 5H7a2 2 0 0 0-2 2v18a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2v-3" stroke="currentColor" stroke-width="1.8"/><path d="M14 5h13v13H14z" stroke="currentColor" stroke-width="1.8"/><path d="m17 14 3-3 3 3m-3-3v7" stroke="#6479C9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    calculator: '<svg class="pg-nav-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="7" y="4" width="18" height="24" rx="3" stroke="currentColor" stroke-width="1.8"/><path d="M11 9h10v5H11zM11 19h2m5 0h2m-9 4h2m5 0h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>'
   };
   const sidebarMarkup = '<div class="pg-sidebar-brand"><img class="pg-sidebar-brand-mark" src="/assets/payguard-mark.svg" alt="PayGuard" width="36" height="36"><span><strong>PAYGUARD</strong><small>WEB3 SECURITY CHECKS</small></span></div><div class="pg-sidebar-label">URL AND STOCK SECURITY</div>';
   const makeDashboardShell = () => {
@@ -66,11 +67,11 @@
     const links = document.createElement("div");
     links.className = "pg-sidebar-route-links";
     links.setAttribute("aria-label", "PayGuard workspaces");
-    links.innerHTML = '<div class="pg-stockshield-group"><button class="pg-sidebar-link pg-stockshield-tab" type="button" aria-controls="pg-stockshield-view" aria-pressed="false">' + navSvg.stockshield + '<span>StockShield</span></button><button class="pg-sidebar-link pg-agent-tab pg-sidebar-sub-link" type="button" aria-controls="pg-agent-view" aria-pressed="false">' + navSvg.overview + '<span>Agent</span></button></div>';
+    links.innerHTML = '<div class="pg-stockshield-group"><button class="pg-sidebar-link pg-stockshield-tab" type="button" aria-controls="pg-stockshield-view" aria-pressed="false">' + navSvg.stockshield + '<span>StockShield</span></button><button class="pg-sidebar-link pg-agent-tab pg-sidebar-sub-link" type="button" aria-controls="pg-agent-view" aria-pressed="false">' + navSvg.agent + '<span>Agent</span></button></div>';
     aside.appendChild(links);
     const foot = document.createElement("div");
     foot.className = "pg-sidebar-foot";
-    foot.innerHTML = "<strong>BASE MAINNET · 8453</strong>Checks public information only. PayGuard never signs or sends transactions.<small class="pg-icon-credit">Icons: <a href="https://www.flaticon.com/free-icon/stock-market_3012945" target="_blank" rel="noopener">Magnific</a>, <a href="https://www.flaticon.com/free-icon/robot-ai_16194399" target="_blank" rel="noopener">toempong</a> &amp; <a href="https://www.flaticon.com/free-icon/security-shield_10381523" target="_blank" rel="noopener">BizzBox</a> from Flaticon.</small>";
+    foot.innerHTML = "<strong>BASE MAINNET · 8453</strong>Checks public information only. PayGuard never signs or sends transactions.";
     aside.appendChild(foot);
     const main = document.createElement("main"); main.className = "pg-main-column"; main.append(intro, matrix);
     const stockView = document.createElement("section");
@@ -133,7 +134,7 @@
     if (!shell || !header || !main || shell.querySelector(".pg-sidebar")) return;
     const aside = document.createElement("aside");
     aside.className = "pg-sidebar";
-    aside.innerHTML = sidebarMarkup + '<nav class="pg-route-nav" aria-label="Workspaces"><a class="pg-sidebar-link" href="/dashboard#tabUrl">' + navSvg.url + '<span>URL Analysis</span></a><a class="pg-sidebar-link active" href="/stockshield" aria-current="page">' + navSvg.stockshield + '<span>Stock Market</span></a></nav><div class="pg-sidebar-foot"><strong>BASE MAINNET · 8453</strong>Read-only checks. No signing or transaction execution.</div>';
+    aside.innerHTML = sidebarMarkup + '<nav class="pg-route-nav" aria-label="Workspaces"><a class="pg-sidebar-link" href="/dashboard#tabUrl">' + navSvg.url + '<span>URL Analysis</span></a><a class="pg-sidebar-link active" href="/stockshield" aria-current="page">' + navSvg.stockshield + '<span>StockShield</span></a></nav><div class="pg-sidebar-foot"><strong>BASE MAINNET · 8453</strong>Read-only checks. No signing or transaction execution.</div>';
     shell.insertBefore(aside, header);
     addThemeButton(header.querySelector(".ss-topnav"));
   };
