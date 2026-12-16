@@ -135,3 +135,15 @@ test("URL Analysis restores ambient motion and gives Stock URL artwork Base blue
   assert.match(navStyles, /\.agent-sidebar \.pg-sidebar-link\.active/);
   assert.match(navStyles, /data-theme="dark"\] \.agent-sidebar \.pg-sidebar-link\.active/);
 });
+
+test("URL Analysis cards use a rotating conic-gradient edge sweep and refined SVG icons", () => {
+  const page = readFileSync(new URL("../public/assets/url-analysis.html", import.meta.url), "utf8");
+  assert.match(page, /Animated conic-gradient border sweep/);
+  assert.match(page, /@keyframes card-edge-sweep/);
+  assert.match(page, /#p-url \.cov \.card::before/);
+  assert.match(page, /#p-url \.scan::before\{\s*display:block/);
+  assert.match(page, /conic-gradient\(/);
+  assert.match(page, /#p-url \.ci svg\.i/);
+  assert.match(page, /#p-url \.cov \.card:hover \.ci svg\.i/);
+  assert.match(page, /prefers-reduced-motion:reduce/);
+});
