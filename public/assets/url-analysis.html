@@ -832,6 +832,7 @@ h3 { color:var(--ink); font-size:clamp(15px,1.2vw,16px); line-height:1.38; lette
 
 </style>
   <link rel="stylesheet" href="/assets/css/url-analysis-responsive.css">
+<style>.tabs .module-art{width:25px;height:25px;object-fit:contain;flex:none}.face img{width:54px;height:54px;object-fit:contain;display:block}.coin .cf{font-size:0}.coin .cf img{width:64px;height:64px;object-fit:contain;display:block}.coin .cb img{width:46px;height:46px;object-fit:contain;display:block}</style>
 </head>
 <body>
 <div class="bgfx" aria-hidden="true"></div>
@@ -865,8 +866,8 @@ h3 { color:var(--ink); font-size:clamp(15px,1.2vw,16px); line-height:1.38; lette
 
 <main class="wrap">
   <div class="tabs" role="tablist" aria-label="Analysis type">
-    <button class="tab" role="tab" id="tab-url" aria-selected="true" aria-controls="p-url"><svg class="i"><use href="#i-globe"/></svg>URL analysis</button>
-    <button class="tab" role="tab" id="tab-stock" aria-selected="false" aria-controls="p-stock" tabindex="-1"><svg class="i"><use href="#i-db"/></svg>Stock URL analysis</button>
+    <button class="tab" role="tab" id="tab-url" aria-selected="true" aria-controls="p-url"><img class="module-art" src="https://cdn-icons-png.flaticon.com/512/10381/10381523.png" alt="" width="25" height="25">URL analysis</button>
+    <button class="tab" role="tab" id="tab-stock" aria-selected="false" aria-controls="p-stock" tabindex="-1"><img class="module-art" src="https://cdn-icons-png.flaticon.com/512/3012/3012945.png" alt="" width="25" height="25">Stock URL analysis</button>
   </div>
 
   <section id="p-url" role="tabpanel" aria-labelledby="tab-url">
@@ -876,7 +877,7 @@ h3 { color:var(--ink); font-size:clamp(15px,1.2vw,16px); line-height:1.38; lette
       <p class="lead">Check a website address for suspicious structure, lookalikes of official Base domains and threat-intelligence signals before you open it. Missing evidence is never treated as safe.</p></div>
       <div class="scene" aria-hidden="true"><div class="halo"></div><div class="fl"><div class="orb">
         <div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div>
-        <div class="cube"><div class="face q1"><svg class="i"><use href="#i-shield"/></svg></div><div class="face q2"><svg class="i"><use href="#i-shield"/></svg></div><div class="face q3"><svg class="i"><use href="#i-shield"/></svg></div><div class="face q4"><svg class="i"><use href="#i-shield"/></svg></div><div class="face q5"><svg class="i"><use href="#i-shield"/></svg></div><div class="face q6"><svg class="i"><use href="#i-shield"/></svg></div><div class="core"></div></div>
+        <div class="cube"><div class="face q1"><img src="https://cdn-icons-png.flaticon.com/512/10381/10381523.png" alt="" width="54" height="54"></div><div class="face q2"><svg class="i"><use href="#i-shield"/></svg></div><div class="face q3"><svg class="i"><use href="#i-shield"/></svg></div><div class="face q4"><svg class="i"><use href="#i-shield"/></svg></div><div class="face q5"><svg class="i"><use href="#i-shield"/></svg></div><div class="face q6"><svg class="i"><use href="#i-shield"/></svg></div><div class="core"></div></div>
       </div></div></div>
     </div>
 
@@ -939,12 +940,13 @@ h3 { color:var(--ink); font-size:clamp(15px,1.2vw,16px); line-height:1.38; lette
       <p class="lead">Check issuer pages and pool listings against StockShield's issuer-specific checks. A matching ticker alone does not establish token identity.</p></div>
       <div class="scene" aria-hidden="true"><div class="halo"></div><div class="fl"><div class="orb" id="orb2">
         <div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div>
-        <div class="coin"><div class="e" style="--z:-5"></div><div class="e" style="--z:-3"></div><div class="e" style="--z:-1"></div><div class="e" style="--z:1"></div><div class="e" style="--z:3"></div><div class="e" style="--z:5"></div><div class="cf">$</div><div class="cb"><svg class="i"><use href="#i-shield"/></svg></div></div>
+        <div class="coin"><div class="e" style="--z:-5"></div><div class="e" style="--z:-3"></div><div class="e" style="--z:-1"></div><div class="e" style="--z:1"></div><div class="e" style="--z:3"></div><div class="e" style="--z:5"></div><div class="cf"><img src="https://cdn-icons-png.flaticon.com/512/3012/3012945.png" alt="" width="64" height="64"></div><div class="cb"><svg class="i"><use href="#i-shield"/></svg></div></div>
       </div></div></div>
     </div>
     <iframe class="stock-analysis-frame" id="stockUrlAnalysisFrame" src="/stock-url-analysis?embedded=1" title="Stock URL Analysis live checker" loading="lazy"></iframe>
   </section>
   
+<footer class="flaticon-credit" style="position:relative;z-index:2;margin:24px auto 12px;text-align:center;font:11px/1.5 Inter,system-ui,sans-serif;color:var(--mut)">Icons designed by <a href="https://www.flaticon.com/free-icon/security-shield_10381523" target="_blank" rel="noopener">BizzBox</a>, <a href="https://www.flaticon.com/free-icon/stock-market_3012945" target="_blank" rel="noopener">Magnific</a> &amp; <a href="https://www.flaticon.com/free-icon/robot-ai_16194399" target="_blank" rel="noopener">toempong</a> from Flaticon.</footer>
 </main>
 
 <script>

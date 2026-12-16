@@ -141,3 +141,12 @@ button:active:not(:disabled), [role="button"]:active { transform: translateY(1px
   border-color:rgba(115,164,224,.3)!important;
   box-shadow:inset 3px 0 #78adf4,0 1px 3px rgba(0,0,0,.16)!important;
 }
+
+
+/* Colorful Flaticon module artwork; preserve the existing nav geometry and motion. */
+.agent-sidebar .pg-sidebar-link img,
+.agent-sidebar .module-nav-btn img{display:block;width:25px;height:25px;flex:0 0 25px;object-fit:contain;opacity:1;transition:transform 160ms ease}
+.agent-sidebar .pg-sidebar-link:hover img,
+.agent-sidebar .module-nav-btn:hover img{transform:translateY(-1px) scale(1.04)}
+.agent-sidebar .pg-icon-credit{display:block;margin-top:9px;font-size:10px;line-height:1.5;color:var(--pg-muted,#8793a3)}
+.agent-sidebar .pg-icon-credit a{color:inherit;text-decoration:underline;text-underline-offset:2px}
