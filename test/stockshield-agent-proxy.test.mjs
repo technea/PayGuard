@@ -19,13 +19,16 @@ function jsonResponse(payload, status = 200) {
   });
 }
 
-test("main dashboard is URL-only and fails closed when live analysis is unavailable", () => {
-  const html = readFileSync(path.join(process.cwd(), "public", "index.html"), "utf8");
-  assert.ok(html.includes("fetch('/api/analyze-url'"));
-  assert.ok(html.includes("verdict: 'UNVERIFIED'"));
-  assert.ok(html.includes("No local fallback verdict was substituted"));
-  assert.doesNotMatch(html, /isKnownPhish|isSafeCanonical|Honeypot transfer trap signature detected/);
-  assert.doesNotMatch(html, /\/api\/(assess|inspect-calldata|check-payment|scan-wallet-tokens|near-security)/);
+test("main dashboard embeds the URL-only scanner and fails closed when live analysis is unavailable", () => {
+  const dashboard = readFileSync(path.join(process.cwd(), "public", "index.html"), "utf8");
+  const scanner = readFileSync(path.join(process.cwd(), "public", "assets", "url-analysis.html"), "utf8");
+  assert.ok(dashboard.includes('id="urlAnalysisPrototypeFrame"'));
+  assert.ok(dashboard.includes('src="/assets/url-analysis.html"'));
+  assert.ok(scanner.includes('fetch("/api/analyze-url"'));
+  assert.ok(scanner.includes('verdict:"UNVERIFIED"'));
+  assert.ok(scanner.includes("No local fallback verdict was substituted"));
+  assert.doesNotMatch(dashboard, /isKnownPhish|isSafeCanonical|Honeypot transfer trap signature detected/);
+  assert.doesNotMatch(dashboard, /\/api\/(assess|inspect-calldata|check-payment|scan-wallet-tokens|near-security)/);
 });
 test("proxyStockShieldRequest validates address and server config", async () => {
   const badAddr = await proxyStockShieldRequest({ operation: "inspect", address: "0x123", env: ENV });
@@ -721,6 +724,7 @@ test("StockShield Agent autocomplete uses the bounded suggestions endpoint and o
   assert.match(server, /parsed\.pathname === "\/api\/stockshield\/suggest"/);
   assert.match(proxy, /suggest: query => `\/stockshield\/agent\/suggest\?q=/);
   assert.doesNotMatch(dashboard, /id="themeToggle"/);
+  assert.match(dashboard, /class="url-analysis-prototype-frame pg-stockshield-frame"/);
   assert.match(shell, /addThemeButton\(header\.querySelector\("\.telemetry-bar"\)\)/);
 });
 
