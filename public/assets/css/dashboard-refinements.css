@@ -150,3 +150,13 @@ button:active:not(:disabled), [role="button"]:active { transform: translateY(1px
 .agent-sidebar .module-nav-btn:hover img{transform:translateY(-1px) scale(1.04)}
 .agent-sidebar .pg-icon-credit{display:block;margin-top:9px;font-size:10px;line-height:1.5;color:var(--pg-muted,#8793a3)}
 .agent-sidebar .pg-icon-credit a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+
+
+/* Ensure the two workspace destinations remain visible in the generated sidebar. */
+.agent-sidebar .pg-sidebar-route-links{display:flex!important;flex-direction:column!important;width:100%!important;gap:8px!important;padding:10px 0 0!important;visibility:visible!important;opacity:1!important}
+.agent-sidebar .pg-stockshield-group{display:flex!important;flex-direction:column!important;width:100%!important;gap:8px!important}
+.agent-sidebar .pg-sidebar-route-links .pg-sidebar-link{display:flex!important;align-items:center!important;justify-content:flex-start!important;width:100%!important;min-height:58px!important;padding:10px 14px!important;visibility:visible!important;opacity:1!important;overflow:visible!important;text-align:left!important}
+.agent-sidebar .pg-sidebar-route-links .pg-sidebar-link img,.agent-sidebar .module-nav-btn img{display:block!important;width:36px!important;height:36px!important;min-width:36px!important;min-height:36px!important;flex:0 0 36px!important;object-fit:contain!important;image-rendering:auto;border-radius:9px;background:#fff;padding:2px;box-sizing:border-box}
+.agent-sidebar .module-nav-btn{display:flex!important;align-items:center!important;min-height:58px!important;padding:10px 14px!important}
+.agent-sidebar .pg-sidebar-link span,.agent-sidebar .module-nav-btn span{display:inline-block!important;visibility:visible!important;opacity:1!important;white-space:nowrap}
+@media(max-width:760px){.agent-sidebar .pg-sidebar-route-links .pg-sidebar-link,.agent-sidebar .module-nav-btn{min-height:54px!important}.agent-sidebar .pg-sidebar-route-links .pg-sidebar-link img,.agent-sidebar .module-nav-btn img{width:32px!important;height:32px!important;min-width:32px!important;min-height:32px!important;flex-basis:32px!important}}
