@@ -60,7 +60,8 @@ test("Stock Market renders a searchable tape and keeps missing observations visi
   assert.match(script, /Base price and pool liquidity unavailable/);
   assert.match(script, /Liquidity unavailable/);
   assert.doesNotMatch(script, /eligibleStocks/);
-  assert.match(theme, /font-family:"Poppins"/);
+  assert.match(theme, /font-family:"Inter"/);
+  assert.match(theme, /JetBrains Mono/);
   assert.match(theme, /\.market-table tbody td/);
   assert.match(theme, /\.market-mobile-card/);
   assert.match(shell, /pg-agent-tab pg-sidebar-sub-link/);
