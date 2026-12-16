@@ -621,6 +621,44 @@ label,.scan label,summary,.m dt,.fh,.f b{font-family:var(--pg-font-ui);letter-sp
     new ResizeObserver(notifyHeight).observe(document.body);
   }
   window.addEventListener("load",() => { syncStockTheme(); notifyHeight(); });
+
+  // Keep the prototype's decorative motion; scanning itself remains API-backed.
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const background = document.querySelector(".bgfx");
+  if (!reduceMotion && background) {
+    for (let i=0;i<22;i++) {
+      const particle=document.createElement("i");
+      particle.style.cssText="left:"+(Math.random()*100)+"%;--t:"+(8+Math.random()*10)+"s;--d:-"+(Math.random()*14)+"s";
+      background.appendChild(particle);
+    }
+    const orbs=Array.from(document.querySelectorAll(".orb"));
+    window.addEventListener("pointermove",(event) => {
+      const ry=(event.clientX/window.innerWidth-.5)*50;
+      const rx=-18-(event.clientY/window.innerHeight-.5)*30;
+      orbs.forEach((orb) => {
+        orb.style.setProperty("--ry",ry+"deg");
+        orb.style.setProperty("--rx",rx+"deg");
+      });
+    });
+    const scanCard=$("#scan");
+    scanCard.addEventListener("pointermove",(event) => {
+      const rect=scanCard.getBoundingClientRect();
+      const x=(event.clientX-rect.left)/rect.width-.5;
+      const y=(event.clientY-rect.top)/rect.height-.5;
+      scanCard.style.transform="perspective(1200px) rotateY("+(x*3)+"deg) rotateX("+(-y*3)+"deg)";
+    });
+    scanCard.addEventListener("pointerleave",() => { scanCard.style.transform=""; });
+    document.querySelectorAll(".cov .card").forEach((card) => {
+      card.classList.add("tilt");
+      card.addEventListener("pointermove",(event) => {
+        const rect=card.getBoundingClientRect();
+        const x=(event.clientX-rect.left)/rect.width-.5;
+        const y=(event.clientY-rect.top)/rect.height-.5;
+        card.style.transform="perspective(700px) rotateY("+(x*12)+"deg) rotateX("+(-y*12)+"deg) translateZ(6px)";
+      });
+      card.addEventListener("pointerleave",() => { card.style.transform=""; });
+    });
+  }
   empty();
   validate();
 })();
