@@ -15,8 +15,8 @@ button{border:0;border-radius:10px;padding:0 22px;background:var(--cyan);color:#
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px;align-items:stretch}.field{padding:15px;background:#0a111a;border:1px solid var(--line);border-radius:12px;min-width:0}.field small{display:block;color:var(--muted);font:10px 'JetBrains Mono';letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px}.field strong{font-size:14px;overflow-wrap:anywhere}.wide{grid-column:1/-1}.list{margin:8px 0 0;padding-left:18px;color:#c3d0df;font-size:13px;line-height:1.8}.good{color:var(--green)}.warn{color:var(--amber)}.bad{color:var(--red)}.empty{color:var(--muted);font-size:13px}.result-note{margin:8px 0 0;color:var(--pg-muted);font-size:12px;line-height:1.5}.result-note strong{color:var(--pg-text)}
 @media(max-width:680px){body{padding:18px}.entry{flex-direction:column}button{padding:15px}.grid{grid-template-columns:1fr}.wide{grid-column:auto}.top{align-items:flex-start}}
  body.embedded{padding:20px;background:transparent;min-height:0}body.embedded main{max-width:none}body.embedded .top:first-child{display:none}body.embedded .panel:first-of-type{margin-top:0}
-:root{color-scheme:dark;--pg-bg:#060b0f;--pg-panel:#0b1218;--pg-inset:#0f1720;--pg-line:rgba(255,255,255,.10);--pg-text:#f8fafc;--pg-muted:#94a3b8;--pg-subtle:#7c8ca0;--pg-accent:#22d3ee;--pg-shadow:0 12px 32px rgba(0,0,0,.28)}
-html[data-theme="light"]{color-scheme:light;--pg-bg:#f5f7fb;--pg-panel:#fff;--pg-inset:#f1f4f8;--pg-line:#dce3ed;--pg-text:#151b28;--pg-muted:#465267;--pg-subtle:#647187;--pg-accent:#1f4fe0;--pg-shadow:0 8px 24px rgba(22,35,60,.07)}
+:root{color-scheme:dark;--pg-bg:#121214;--pg-panel:#171719;--pg-inset:#101012;--pg-line:#2a2a2e;--pg-text:#ffffff;--pg-muted:#b8b8c0;--pg-subtle:#ababb4;--pg-accent:#9cd6ff;--pg-shadow:0 10px 28px rgba(0,0,0,.24);--green:#3dd68c;--amber:#e2b15a;--red:#ff5d6c}
+html[data-theme="light"]{color-scheme:light;--pg-bg:#fafaf9;--pg-panel:#ffffff;--pg-inset:#f1f1ee;--pg-line:#e4e4e1;--pg-text:#111318;--pg-muted:#3e4451;--pg-subtle:#4b5261;--pg-accent:#1f4fe0;--pg-shadow:0 1px 2px rgba(17,19,24,.05),0 10px 28px -14px rgba(17,19,24,.16);--green:#15803d;--amber:#b45309;--red:#dc2626}
 body{background:var(--pg-bg);color:var(--pg-text)}.panel{background:var(--pg-panel);border-color:var(--pg-line);box-shadow:var(--pg-shadow)}h1,h2,.field strong{color:var(--pg-text)}.sub,.hint,.notice,.back,label,.field small{color:var(--pg-muted)}.brand,a{color:var(--pg-accent)}.back{border-color:var(--pg-line)}input{background:var(--pg-inset);border-color:var(--pg-line);color:var(--pg-text);font-family:'Inter',sans-serif}input::placeholder{color:var(--pg-subtle)}.field{background:var(--pg-inset);border-color:var(--pg-line)}button{background:var(--pg-accent);color:#fff;border-radius:9px;font-family:'Inter',sans-serif}.status{border-color:var(--pg-line)}
 
 /* Shared StockShield typography scale. */
@@ -31,6 +31,20 @@ button { min-height: 44px; font-size: 14px; }
 .field strong { font-size: 15px; line-height: 1.5; }
 .result-note { font-size: 13px; line-height: 1.55; }
 .brand { font-size: 12px; }
+
+
+/* Slight readability refinement; existing component and behavior rules stay intact. */
+body { font-size:15px; line-height:1.6; letter-spacing:-.01em; }
+h1 { font-size:clamp(29px,4vw,36px); line-height:1.14; letter-spacing:-.035em; }
+h2 { font-size:20px; line-height:1.3; letter-spacing:-.02em; }
+.sub,.hint,.notice,.list,.empty { color:var(--pg-muted); font-size:14px; line-height:1.6; }
+label,.field small { color:var(--pg-muted); font-family:"Inter",system-ui,sans-serif; font-size:12px; font-weight:600; line-height:1.45; letter-spacing:.04em; }
+input { color:var(--pg-text); font-size:14px; line-height:1.5; }
+input::placeholder { color:var(--pg-subtle); opacity:1; }
+button { font-size:14px; }
+.field strong { color:var(--pg-text); font-size:15px; line-height:1.5; }
+.result-note { color:var(--pg-muted); font-size:13px; line-height:1.55; }
+.status { font-size:12px; }
 
 </style>
 <script>try{var t=localStorage.getItem("payguard-theme");if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme="dark";}window.addEventListener("message",function(e){if(e.data&&e.data.type==="payguard-theme"&&(e.data.theme==="light"||e.data.theme==="dark"))document.documentElement.dataset.theme=e.data.theme;});</script>
