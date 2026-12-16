@@ -100,7 +100,7 @@
               <div class="field-grid two-col">
                 <label class="field full"><span>Asset label / ticker <small>manual entry allowed</small></span><input id="trade-asset" name="asset" type="text" autocomplete="off" placeholder="e.g. AAPLc" maxlength="80"></label>
                 <div class="field full quantity-field"><span class="label-line"><span>Quantity</span><small>Shares / units across entry lots</small></span><div id="trade-lots" class="lot-list"></div><button class="text-button" id="add-entry-lot" type="button">+ Add entry lot</button></div>
-                <label class="field"><span>Entry / current price <small>USD · exit reference</small></span><input id="trade-current-price" name="currentPrice" type="number" min="0" step="any" inputmode="decimal" placeholder="Required"></label>
+                <label class="field"><span>Current / exit price <small>USD</small></span><input id="trade-current-price" name="currentPrice" type="number" min="0" step="any" inputmode="decimal" placeholder="Required"></label>
                 <label class="field"><span>Stop-loss price <small>USD</small></span><input id="trade-stop" name="stopLoss" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional"></label>
                 <label class="field"><span>Take-profit price <small>USD</small></span><input id="trade-take-profit" name="takeProfit" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional"></label>
                 <label class="field"><span>Account / portfolio equity <small>USD</small></span><input id="trade-equity" name="equity" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional"></label>
@@ -121,7 +121,7 @@
                 <label class="field"><span>Leverage scenario <small>optional · notional multiplier</small></span><input id="trade-leverage" name="leverage" type="number" min="1" max="1000" step="any" placeholder="Not applied to P&amp;L"></label>
               </div>
               <p class="inline-note leverage-note">Leverage is a notional scenario only. It does not change this P&amp;L model; liquidation, margin rules, and funding are not estimated.</p>
-            </details>            <p class="inline-note">Leverage is displayed as a scenario only and does not alter the P&amp;L calculation. Leverage can magnify losses and trigger liquidation. This calculator does not estimate a venue-specific liquidation price.</p>
+            </details>
           </form>
           <div class="analysis-column">
             <section class="output-card position-results-card" aria-live="polite">
