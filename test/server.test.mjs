@@ -469,3 +469,25 @@ test("StockShield Market displays real price and liquidity observations without 
   assert.match(jsText, /reported_total_liquidity_usd/);
   assert.match(jsText, /stock\.market\?\.price_usd/);
 });
+
+
+test("URL Analysis dashboard removes redundant service status and restores persistent theme toggle", async () => {
+  const response = await fetch(baseUrl + "/dashboard");
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /id="themeToggle"/);
+  assert.match(html, /id="themeToggleIcon"/);
+  assert.doesNotMatch(html, /class="[^"]*url-service-status/);
+  assert.doesNotMatch(html, /SOURCE:\s*<strong>\/health/);
+  assert.match(html, /payguard-theme/);
+});
+
+test("URL Analysis page has responsive typography and mobile layout rules", async () => {
+  const response = await fetch(baseUrl + "/assets/url-analysis.html");
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /max-width:460px/);
+  assert.match(html, /clamp\(27px,3\.1vw,36px\)/);
+  assert.match(html, /stroke-width:1\.85/);
+  assert.match(html, /prefers-reduced-motion:reduce/);
+});

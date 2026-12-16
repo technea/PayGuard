@@ -111,3 +111,12 @@
   .workspace-shell:not(:has(.agent-sidebar)) .url-service-status .metric-caption,
   .workspace-shell:not(:has(.agent-sidebar)) .url-service-status .metric-footer{grid-column:1 / -1!important}
 }
+
+
+/* URL Analysis viewport fit */
+html,body{max-width:100%;overflow-x:hidden}
+.workspace-shell:not(:has(.agent-sidebar)){padding-inline:clamp(12px,2.4vw,28px)}
+.workspace-shell:not(:has(.agent-sidebar)) .brand-header{gap:14px}
+.workspace-shell:not(:has(.agent-sidebar)) .telemetry-bar{min-width:0;flex-wrap:wrap}
+.workspace-shell:not(:has(.agent-sidebar)) .url-analysis-prototype-frame{height:1200px;min-height:780px}
+@media(max-width:760px){.workspace-shell:not(:has(.agent-sidebar)){padding-inline:12px}.workspace-shell:not(:has(.agent-sidebar)) .brand-header{padding-bottom:14px;margin-bottom:16px}.workspace-shell:not(:has(.agent-sidebar)) .url-analysis-prototype-frame{height:1600px;min-height:1000px}}

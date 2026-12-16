@@ -1288,7 +1288,12 @@
         .url-analysis-tabs button { background:var(--surface-console); color:var(--text-secondary); border-color:var(--border-hairline); border-radius:9px; font:600 .82rem var(--font-display); }
         .url-analysis-tabs button[aria-selected="true"] { color:var(--accent-cyan); background:color-mix(in srgb,var(--accent-cyan) 9%,var(--surface-card)); border-color:color-mix(in srgb,var(--accent-cyan) 40%,var(--border-hairline)); }
         #stockUrlAnalysisFrame { background:var(--surface-card); border-color:var(--border-hairline); border-radius:12px; }
-        .theme-toggle { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:40px; padding:8px 12px; border:1px solid var(--border-hairline); border-radius:9px; background:var(--surface-card); color:var(--text-primary); font:500 .8rem var(--font-display); cursor:pointer; transition:var(--transition-smooth); }
+        .theme-toggle { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:40px; padding:8px 12px; border:1px solid var(--border-hairline); border-radius:9px; background:var(--surface-card); color:var(--text-primary); font:600 .82rem var(--font-display); cursor:pointer; transition:var(--transition-smooth); white-space:nowrap; }
+        .theme-toggle:focus-visible { outline:2px solid var(--accent-cyan); outline-offset:3px; }
+        .theme-toggle svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+        .theme-toggle:hover { border-color:var(--accent-cyan); transform:translateY(-1px); }
+        @media(max-width:620px){ .brand-header{align-items:flex-start}.telemetry-bar{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tele-stat-pill,.theme-toggle{min-width:0;justify-content:center}.theme-toggle{grid-column:1/-1}.brand-title{font-size:1.25rem}.brand-identity{gap:10px} }
+        @media(max-width:380px){.telemetry-bar{grid-template-columns:1fr}.theme-toggle{grid-column:auto}.tele-stat-pill{justify-content:flex-start}.kernel-pill{font-size:.6rem}}
         .theme-toggle:hover { border-color:var(--accent-cyan); background:var(--surface-console); }
         .theme-toggle svg { width:17px; height:17px; }
         @media(max-width:768px) { .theme-toggle { min-height:42px; } .telemetry-bar { gap:8px; } }
@@ -1359,6 +1364,10 @@
                 <span>TOKENIZED STOCKS:</span>
                 <strong style="color: var(--accent-cyan);">STOCKSHIELD</strong>
             </a>
+            <button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch to light mode" title="Switch theme">
+                <svg id="themeToggleIcon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+                <span id="themeToggleText">Light mode</span>
+            </button>
         </div>
     </header>
 
@@ -1387,24 +1396,7 @@
 
     <!-- 3D Layered Grid -->
     <div class="control-matrix">
-        <!-- Module 2: URL service status -->
-        <div class="module-card module-span-3 url-service-status">
-            <div class="module-header">
-                <div class="header-label">
-                    <svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/><path d="M18 6h.01"/><path d="M18 18h.01"/><path d="M12 10v4"/></svg>
-                    <span>Service status</span>
-                </div>
-                <span class="header-tag" id="healthTag">NOT CHECKED</span>
-            </div>
-            <div class="metric-readout" id="nodeHealthValue">CHECKING</div>
-            <div class="metric-caption">This shows whether the PayGuard service is responding. It does not confirm that every blockchain data provider is available.</div>
-            <div class="metric-footer">
-                <span>SOURCE: <strong>/health</strong></span>
-                <span>STATUS: <strong>LAST CHECK</strong></span>
-            </div>
-        </div>
-
-        <!-- Module 5: URL security workspace -->
+        <!-- URL security workspace -->
         <div class="module-card module-span-12 url-security-module">
             <iframe
                 id="urlAnalysisPrototypeFrame"
@@ -1442,7 +1434,9 @@
             root.dataset.theme=theme;
             try{localStorage.setItem('payguard-theme',theme);}catch(e){}
             const next=theme==='dark'?'light':'dark';
-            if(icon) icon.textContent=next==='light'?'☀':'☾';
+            if(icon) icon.innerHTML=next==='light'
+                ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>'
+                : '<path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"/>';
             if(label) label.textContent=next==='light'?'Light mode':'Dark mode';
             if(button) button.setAttribute('aria-label','Switch to '+next+' mode');
             syncFrameTheme();
@@ -1793,25 +1787,6 @@
             .replace(/"/g, '&quot;')
             .replace(/'/g, '&#039;');
     }
-
-    // Real-Time Health & Metrics Poller
-    async function checkHealthAndMetrics() {
-        if (window.location.protocol.startsWith('http')) {
-            try {
-                const res = await fetch('/health');
-                if (res.ok) {
-                    const data = await res.json();
-                    document.getElementById('nodeHealthValue').textContent = '200 OK';
-                    document.getElementById('healthTag').textContent = 'SERVICE: ONLINE';
-                }
-            } catch (e) {}
-        }
-    }
-
-    // Initialization on Page Load
-    window.addEventListener('DOMContentLoaded', () => {
-        checkHealthAndMetrics();
-    });
 </script>
     <script src="/assets/js/dashboard-shell.js" defer></script>
 </body>
