@@ -52,9 +52,7 @@
     codeView.classList.toggle("is-expanded", expanded);
     document.body.classList.toggle("pg-code-expanded", expanded);
     expandButton.setAttribute("aria-pressed", String(expanded));
-    expandButton.innerHTML = expanded
-      ? ' Close expanded view'
-      : ' Expand';
+    expandButton.textContent = expanded ? "Close expanded view" : "Expand";
 
     if (expanded) {
       codeView.setAttribute("role", "dialog");
@@ -106,10 +104,10 @@
     copyBtn.addEventListener("click", async (e) => {
       e.stopPropagation();
       const markCopied = () => {
-        copyBtn.innerHTML = '';
+        copyBtn.textContent = "Copied";
         copyBtn.classList.add("is-copied");
         setTimeout(() => {
-          copyBtn.innerHTML = '';
+          copyBtn.textContent = "Copy";
           copyBtn.classList.remove("is-copied");
         }, 1500);
       };
