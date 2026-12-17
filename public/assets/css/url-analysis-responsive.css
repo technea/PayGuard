@@ -239,8 +239,7 @@ body { margin: 0; }
   .f { grid-template-columns: minmax(0, 1fr); padding: 12px; gap: 6px 9px; }
   .tags { grid-column: 2; justify-content: flex-start; }
   .stage { grid-template-columns: minmax(0, 1fr); padding: 12px; gap: 8px; }
-  .iso { height: 145px; }
-  .stack { transform: scale(.72) rotateX(58deg) rotateZ(-38deg); }
+
   .priv { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 15px; }
   .kv, .leg { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .stock-analysis-frame { height: auto; min-height: 0; }
