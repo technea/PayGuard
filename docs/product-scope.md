@@ -6,7 +6,7 @@ Last reviewed: 2026-12-11
 
 PayGuard exposes only these three user-facing capabilities:
 
-1. **URL Analysis** — analyze submitted websites and URLs for phishing, malicious reputation, suspicious redirects and available URL-model signals.
+1. **URL Analysis** — inspect submitted URL text for phishing patterns, suspicious redirects, misleading structure and lookalike domains. Experimental URL-model output is separate and advisory; no third-party URL reputation provider is configured.
 2. **Stock Contract Address Analysis** — investigate a submitted Base tokenized-stock contract address against exact, source-attributed issuer references and available contract-security evidence. Source-code verification and official issuer identity remain separate.
 3. **Stock Liquidity Evidence** — show only provider-reported Base pool liquidity, pool records, source status and retrieval evidence. Do not display token prices, NAV, price gaps, price charts or estimated values.
 
