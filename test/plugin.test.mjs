@@ -111,34 +111,33 @@ test('URL Sentinel highlights embedded credentials, HTTP and URL shorteners', as
   assert.ok(credentialUrl.checks.some(c => c.id === 'shortened_url'));
   assert.ok(!credentialUrl.displayedUrl.includes('secret'));
 });
-test('URL Sentinel returns UNVERIFIED for an ordinary URL when there is no reputation provider or trusted domain', async () => {
+test('URL Sentinel returns UNVERIFIED for an ordinary URL without an independently trusted domain', async () => {
   const result = await analyzeUrlSecurity({ url: 'https://example.org/' });
   assert.equal(result.verdict, 'UNVERIFIED');
 });
-test('URL Sentinel optionally queries Web Risk without sending query parameters or putting API key in URL', async () => {
-  let calledUrl = '';
-  let calledOptions = null;
-  const result = await analyzeUrlSecurity(
-    { url: 'https://example.org/path?access_token=DO_NOT_SEND&campaign=test', checkReputation: true },
-    {
-      webRiskApiKey: 'test-api-key',
-      fetchImpl: async (url, options) => {
-        calledUrl = url;
-        calledOptions = options;
-        return { ok: true, json: async () => ({ threat: { threatTypes: ['SOCIAL_ENGINEERING'] } }) };
-      }
-    }
-  );
-  assert.equal(result.verdict, 'KNOWN_MALICIOUS');
-  assert.ok(!calledUrl.includes('DO_NOT_SEND'));
-  assert.ok(!calledUrl.includes('campaign=test'));
-  assert.ok(!calledUrl.includes('test-api-key'));
-  assert.equal(calledOptions.headers['X-Goog-Api-Key'], 'test-api-key');
-});
-test('URL Sentinel handles an unavailable or unconfigured reputation provider without claiming clean', async () => {
-  const result = await analyzeUrlSecurity({ url: 'https://example.org', checkReputation: true }, { webRiskApiKey: '' });
-  assert.ok(['NOT_CONFIGURED', 'UNAVAILABLE'].includes(result.reputation.status));
-  assert.notEqual(result.verdict, 'NO_KNOWN_THREAT');
+test('URL Sentinel ignores the retired checkReputation option and makes no reputation request', async () => {
+  const oldFetch = globalThis.fetch;
+  let networkCalled = false;
+  globalThis.fetch = async () => {
+    networkCalled = true;
+    throw new Error('URL Sentinel must not call an external reputation provider');
+  };
+  try {
+    const result = await analyzeUrlSecurity({
+      url: 'https://example.org/path?access_token=DO_NOT_SEND&campaign=test',
+      checkReputation: true
+    });
+    assert.equal(result.verdict, 'UNVERIFIED');
+    assert.equal(result.privacy.urlOpened, false);
+    assert.equal(Object.hasOwn(result, 'reputation'), false);
+    assert.equal(networkCalled, false);
+
+    const urlTool = plugin.tools.find(tool => tool.name === 'payguard_analyze_url');
+    assert.ok(urlTool);
+    assert.equal(Object.hasOwn(urlTool.inputSchema.properties, 'checkReputation'), false);
+  } finally {
+    globalThis.fetch = oldFetch;
+  }
 });
 test('URL Sentinel rejects unsupported and malformed URLs without network access', async () => {
   const invalid = await analyzeUrlSecurity({ url: 'javascript:alert(1)' });
@@ -149,6 +148,7 @@ test('URL Sentinel rejects unsupported and malformed URLs without network access
 test('Threat report redacts sensitive query values and is explicitly not submitted', async () => {
   const report = await prepareThreatReport({ url: 'https://bad.example/path?access_token=TOPSECRET&redirect=https%3A%2F%2Fevil.example', userNotes: 'Possible wallet recovery page' });
   assert.equal(report.reportStatus, 'DRAFT_NOT_SUBMITTED');
+  assert.equal(Object.hasOwn(report, 'reputation'), false);
   assert.equal(report.submission.automaticNotificationSent, false);
   assert.ok(!report.subject.url.includes('TOPSECRET'));
   assert.ok(report.subject.url.includes('%5BREDACTED%5D') || report.subject.url.includes('%5BVALUE%20REDACTED%5D'));
@@ -223,43 +223,14 @@ test("Official Base domain verification correctly identifies official base.org a
   assert.equal(lookalike.isBaseImpersonation, true);
   assert.ok(lookalike.checks.some(c => c.id === "base_ecosystem_impersonation"));
 });
-test('Adversarial: sensitive path segments (reset tokens, invite codes) are redacted in reputation query and display', async () => {
-  let calledUrl = '';
-  const result = await analyzeUrlSecurity(
-    {
-      url: 'https://service.example/reset-password/secret-token-abc123xyz987longtokenvalue/invite-code-999',
-      checkReputation: true
-    },
-    {
-      webRiskApiKey: 'test-api-key',
-      fetchImpl: async (url) => {
-        calledUrl = url;
-        return { ok: true, json: async () => ({}) };
-      }
-    }
-  );
-  // In the Web Risk query URL, the sensitive token path segments must be redacted
-  assert.ok(!calledUrl.includes('secret-token-abc123xyz987longtokenvalue'), 'Token was exposed in Web Risk lookup!');
-  assert.ok(!calledUrl.includes('invite-code-999'), 'Invite code was exposed in Web Risk lookup!');
-  assert.ok(calledUrl.includes('%5BREDACTED%5D') || calledUrl.includes('[REDACTED]'));
-  assert.equal(result.privacy.pathSegmentsRedactedForReputationProvider, true);
-  // Also redacted in displayedUrl
+test('Adversarial: sensitive path segments are redacted in the displayed URL without external lookup', async () => {
+  const result = await analyzeUrlSecurity({
+    url: 'https://service.example/reset-password/secret-token-abc123xyz987longtokenvalue/invite-code-999'
+  });
   assert.ok(!result.displayedUrl.includes('secret-token-abc123xyz987longtokenvalue'));
-});
-
-test('Adversarial: reputation service network error fails safe without claiming safe', async () => {
-  const result = await analyzeUrlSecurity(
-    { url: 'https://unknown-service.example', checkReputation: true },
-    {
-      webRiskApiKey: 'test-api-key',
-      fetchImpl: async () => {
-        throw new Error('Connection refused / DNS lookup failed');
-      }
-    }
-  );
-  assert.equal(result.reputation.status, 'UNAVAILABLE');
-  assert.notEqual(result.verdict, 'NO_KNOWN_THREAT');
-  assert.ok(result.checks.some(c => c.id === 'threat_intelligence_unavailable'));
+  assert.ok(!result.displayedUrl.includes('invite-code-999'));
+  assert.equal(result.privacy.urlOpened, false);
+  assert.equal(Object.hasOwn(result, 'reputation'), false);
 });
 
 test('Adversarial: payment amount exceeding policy or negative/floating-point values fail closed', async () => {
