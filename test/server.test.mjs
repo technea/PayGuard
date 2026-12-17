@@ -161,6 +161,20 @@ test("GET /dashboard serves interactive HTML web application", async () => {
 
 
 
+test("GET /agent serves the standalone StockShield Agent dashboard", async () => {
+  const response = await fetch(baseUrl + "/agent");
+  assert.equal(response.status, 200);
+  assert.ok(response.headers.get("content-type")?.includes("text/html"));
+  const html = await response.text();
+  assert.match(html, /Security Agent/);
+  assert.match(html, /\/api\/stockshield\/inspect\?address=/);
+  assert.match(html, /\/api\/stockshield\/chat/);
+  assert.match(html, /href="\/dashboard"/);
+  assert.match(html, /href="\/stockshield"/);
+  assert.match(html, /href="\/agent" aria-current="page"/);
+  assert.doesNotMatch(html, /<iframe/i);
+});
+
 test("URL Analysis dashboard uses full-width layout when no sidebar is mounted", async () => {
   const dashboard = await fetch(baseUrl + "/dashboard");
   assert.equal(dashboard.status, 200);

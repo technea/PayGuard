@@ -33,7 +33,8 @@ test("Standalone calculator uses full-width responsive Grid layout", () => {
   assert.match(calculatorCss, /@media\s*\(max-width:\s*520px\)/);
 });
 
-test("Dashboard StockShield iframe remains a separate dashboard integration", () => {
-  assert.match(dashboardShellScript, /frame\.src = "\/stockshield\?embed=1"/);
+test("Dashboard links to StockShield as a separate page", () => {
+  assert.match(dashboardShellScript, /href="\/stockshield"/);
+  assert.doesNotMatch(dashboardShellScript, /pg-stockshield-view|frame\.src = "\/stockshield\?embed=1"/);
   assert.doesNotMatch(dashboardShellScript, /href="\/calculators"/);
 });

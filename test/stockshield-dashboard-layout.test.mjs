@@ -64,11 +64,10 @@ test("Stock Market renders a searchable tape and keeps missing observations visi
   assert.match(theme, /JetBrains Mono/);
   assert.match(theme, /\.market-table tbody td/);
   assert.match(theme, /\.market-mobile-card/);
-  assert.match(shell, /pg-agent-tab pg-sidebar-sub-link/);
-  assert.match(shell, /<span>Agent<\/span>/);
-  assert.match(shell, /pg-agent-view/);
-  assert.match(shell, /\/assets\/stockshield-agent\.html\?embed=1/);
-  assert.match(shell, /id === "stockshield" \|\| id === "agent"/);
+  assert.match(shell, /href="\/dashboard"/);
+  assert.match(shell, /href="\/stockshield"/);
+  assert.match(shell, /href="\/agent"/);
+  assert.doesNotMatch(shell, /pg-agent-view|pg-stockshield-view|stockshield-agent\.html\?embed=1/);
   assert.match(readFileSync(new URL("../public/stockshield-workstation.html", import.meta.url), "utf8"), /embeddedInDashboard/);
 });
 
@@ -142,13 +141,18 @@ test("URL Analysis cards use a rotating conic-gradient edge sweep without icon a
 });
 
 
-test("embedded StockShield fills the dashboard viewport and shares the page scroll", () => {
-  const dashboardStyles = readFileSync(new URL("../public/assets/css/dashboard-refinements.css", import.meta.url), "utf8");
-  assert.match(dashboardStyles, /\.pg-stockshield-view\s*>\s*\.pg-stockshield-frame\s*\{[\s\S]*?display:\s*block/);
-  assert.match(dashboardStyles, /\.pg-stockshield-view\s*>\s*\.pg-stockshield-frame\s*\{[\s\S]*?width:\s*100%/);
-  assert.match(shell, /setAttribute\("scrolling", "no"\)/);
-  assert.match(shell, /Math\.min\(30000, Math\.ceil\(event\.data\.height\)\)/);
-  assert.match(shell, /new ResizeObserver\(notify\)/);
-  assert.match(shell, /payguard-measure-height/);
-  assert.match(shell, /mainElement\?\.scrollHeight/);
+test("URL Analysis, StockShield and Agent are separate top-level dashboards", () => {
+  assert.match(shell, /href="\/dashboard"/);
+  assert.match(shell, /href="\/stockshield"/);
+  assert.match(shell, /href="\/agent"/);
+  assert.doesNotMatch(shell, /pg-agent-view|pg-stockshield-view|frame\.src = "\/stockshield\?embed=1"/);
+
+  const stockPage = readFileSync(new URL("../public/stockshield.html", import.meta.url), "utf8");
+  assert.match(stockPage, /<a href="\/dashboard">URL Analysis<\/a>/);
+
+  const agent = readFileSync(new URL("../public/assets/stockshield-agent.html", import.meta.url), "utf8");
+  assert.match(agent, /class="workspace-nav"/);
+  assert.match(agent, /href="\/dashboard"/);
+  assert.match(agent, /href="\/stockshield"/);
+  assert.match(agent, /href="\/agent" aria-current="page"/);
 });
