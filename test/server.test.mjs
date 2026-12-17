@@ -233,7 +233,7 @@ test("GET /stockshield serves the Stock Market tape", async () => {
   const response = await fetch(baseUrl + "/stockshield");
   assert.equal(response.status, 200);
   const html = await response.text();
-  assert.match(html, /<h1 id="page-title">Base tokenized stocks<\/h1>/);
+  assert.match(html, /<h1 id="page-title"[^>]*>[\s\S]*?<span>Base tokenized stocks<\/span>[\s\S]*?<\/h1>/);
   assert.match(html, /Coinbase issuer NAV/);
   assert.match(html, /Base price/);
   assert.match(html, /Gap/);
@@ -491,7 +491,7 @@ test("URL Analysis dashboard restores shared navigation, theme control, and sing
   assert.match(shell, /payguard-dashboard-theme/);
   assert.match(shell, /Switch to light mode/);
   assert.match(shell, /className = "pg-sidebar agent-sidebar"/);
-  assert.match(shell, /<span>Stocks<\/span>/);
+  assert.match(shell, /<span>StockShield<\/span>/);
   assert.match(shell, /<span>Agent<\/span>/);
   assert.match(shell, /payguard-url-analysis-height/);
   assert.match(shell, /urlAnalysisFrame\.style\.height/);
