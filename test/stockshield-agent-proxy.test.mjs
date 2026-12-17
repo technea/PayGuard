@@ -234,7 +234,7 @@ test("proxyStockShieldRequest rejects contradictory or tampered chat responses a
   }
 });
 
-test("StockShield UI clears stale results, avoids innerHTML for evidence, and is linked in workspace", () => {
+test("StockShield UI clears stale results, avoids innerHTML for evidence, and links separate dashboards", () => {
   const html = readFileSync(path.join(process.cwd(), "public", "stockshield-workstation.html"), "utf8");
   assert.match(html, /clearAnalysisResults\(\)/);
   assert.match(html, /analysisRunId/);
@@ -245,7 +245,8 @@ test("StockShield UI clears stale results, avoids innerHTML for evidence, and is
   assert.match(workspaceHtml, /href="\/stockshield"/, "legacy workspace must retain its direct StockShield route");
 
   const dashboardHtml = readFileSync(path.join(process.cwd(), "public", "index.html"), "utf8");
-  assert.match(dashboardHtml, /href="#stockshield"/, "unified dashboard must use its in-shell StockShield route");
+  assert.match(dashboardHtml, /href="\/stockshield"/, "URL dashboard must link to the standalone StockShield page");
+  assert.doesNotMatch(dashboardHtml, /href="#stockshield"/, "StockShield must not be a hash-switched in-page view");
 });
 
 test("StockShield dashboard renders untrusted values as text, never HTML", async () => {
