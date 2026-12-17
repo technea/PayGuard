@@ -60,7 +60,7 @@ function backendHandler(req, res) {
     const m = FIXTURES.market[tail];
     return m ? sendJson(res, 200, m) : sendJson(res, 404, { detail: "nope" });
   }
-  if (url.pathname.startsWith("/stockshield/liquidity/")) return sendJson(res, 200, { status: "UNVERIFIED", token_address: tail, evidence: ["NO_VALID_POOL_LIQUIDITY_DATA"], sources_checked: { dexscreener: "OK" } });
+  if (url.pathname.startsWith("/stockshield/liquidity/")) return sendJson(res, 200, { status: "UNVERIFIED", token_address: tail, evidence: ["NO_VALID_POOL_LIQUIDITY_DATA"], pools_total: 0, pools_with_liquidity: 0, pools_missing_liquidity: 0, eligible_total_liquidity_usd: 0, reported_total_liquidity_usd: 0, excluded_pools: [], pool_evidence: [], market_source: "DexScreener Base token pairs", source_status: "NO_POOLS_RETURNED" });
   if (url.pathname.startsWith("/stockshield/nav/")) return sendJson(res, 200, { status: "NO_DIVERGENCE_DETECTED", evidence: ["NAV_FRESH"], reference_price_usd: 190, dex_price_usd: 190.5, divergence_pct: 0.26, reference_updated_at: "2026-12-15T04:00:00Z" });
   if (url.pathname.startsWith("/stockshield/authenticity/")) return sendJson(res, 200, tail === UNKNOWN ? { status: "UNVERIFIED", evidence: ["NOT_IN_COINBASE_DIRECTORY"] } : { status: "VERIFIED", evidence: ["REGISTRY_MATCH"], chain_id: 8453, token_address: tail, registered_asset: { symbol: "AAPLc", name: "Apple Inc.", address: tail } });
   if (url.pathname.startsWith("/stockshield/contract-security/")) return sendJson(res, 200, { status: "UNVERIFIED", chain_id: 8453, token_address: tail, evidence: ["OPTIONAL_CONTRACT_AUDIT_UPSTREAM_UNAVAILABLE"] });
