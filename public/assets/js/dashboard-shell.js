@@ -80,6 +80,7 @@
     stockView.setAttribute("aria-label", "StockShield workspace");
     const frame = document.createElement("iframe");
     frame.className = "pg-stockshield-frame"; frame.title = "StockShield tokenized-stock security workspace";
+    frame.setAttribute("scrolling", "no");
     frame.src = "/stockshield?embed=1"; frame.loading = "lazy";
     frame.setAttribute("allow", "clipboard-write");
     stockView.appendChild(frame); main.appendChild(stockView);
@@ -88,6 +89,7 @@
     agentView.setAttribute("aria-label", "StockShield AI Agent workspace");
     const agentFrame = document.createElement("iframe");
     agentFrame.className = "pg-stockshield-frame pg-agent-frame"; agentFrame.title = "StockShield AI Agent security workspace";
+    agentFrame.setAttribute("scrolling", "no");
     agentFrame.src = "/assets/stockshield-agent.html?embed=1"; agentFrame.loading = "lazy";
     agentFrame.setAttribute("allow", "clipboard-write");
     agentView.appendChild(agentFrame); main.appendChild(agentView);
@@ -121,7 +123,7 @@
       if (event.source !== frame.contentWindow && event.source !== agentFrame.contentWindow) return;
       if (event.data?.type === "payguard-stockshield-height" && Number.isFinite(event.data.height)) {
         const sourceFrame = event.source === agentFrame.contentWindow ? agentFrame : frame;
-        sourceFrame.style.height = Math.max(900, Math.min(6000, event.data.height)) + "px";
+        sourceFrame.style.height = Math.max(900, Math.min(30000, Math.ceil(event.data.height))) + "px";
       }
     });
     addThemeButton(header.querySelector(".telemetry-bar"));
@@ -154,6 +156,10 @@
     stockView.hidden = !showStock; agentView.hidden = !showAgent;
     tab?.classList.toggle("active", showStock); tab?.setAttribute("aria-pressed", String(showStock));
     agentTab?.classList.toggle("active", showAgent); agentTab?.setAttribute("aria-pressed", String(showAgent));
+    if (showStock) {
+      const stockFrame = main.querySelector(".pg-stockshield-frame:not(.pg-agent-frame)");
+      window.requestAnimationFrame(() => stockFrame?.contentWindow?.postMessage({ type:"payguard-measure-height" }, location.origin));
+    }
     document.querySelectorAll(".pg-sidebar .module-nav-btn").forEach((button) => {
       button.classList.toggle("active", !showStock && !showAgent && button.id === "tabUrl");
       button.setAttribute("aria-pressed", String(!showStock && !showAgent));
@@ -169,13 +175,46 @@
   const start = () => {
     if (new URLSearchParams(location.search).get("embed") === "1") {
       root.dataset.embed = "true";
-      const notify = () => parent.postMessage({ type:"payguard-stockshield-height", height:document.documentElement.scrollHeight }, location.origin);
+      let lastReportedHeight = 0;
+      let heightUpdateQueued = false;
+      const measureHeight = () => {
+        const rootElement = document.documentElement;
+        const bodyElement = document.body;
+        const mainElement = document.querySelector(".ss-main");
+        return Math.ceil(Math.max(
+          rootElement?.scrollHeight || 0,
+          bodyElement?.scrollHeight || 0,
+          mainElement?.scrollHeight || 0
+        ));
+      };
+      const notify = () => {
+        if (heightUpdateQueued) return;
+        heightUpdateQueued = true;
+        window.requestAnimationFrame(() => {
+          heightUpdateQueued = false;
+          const height = measureHeight();
+          if (height > 0 && Math.abs(height - lastReportedHeight) > 1) {
+            lastReportedHeight = height;
+            parent.postMessage({ type:"payguard-stockshield-height", height }, location.origin);
+          }
+        });
+      };
       if (document.readyState === "complete") notify();
-      window.addEventListener("load", notify);
-      if ("ResizeObserver" in window) new ResizeObserver(notify).observe(document.body);
+      window.addEventListener("load", notify, { once:true });
+      window.addEventListener("resize", notify);
+      if ("ResizeObserver" in window) {
+        const heightObserver = new ResizeObserver(notify);
+        [document.documentElement, document.body, document.querySelector(".ss-main")]
+          .filter(Boolean)
+          .forEach((element) => heightObserver.observe(element));
+      }
+      document.fonts?.ready?.then(notify);
       window.addEventListener("message", (event) => {
-        if (event.origin === location.origin && event.data?.type === "payguard-theme") {
+        if (event.origin !== location.origin) return;
+        if (event.data?.type === "payguard-theme") {
           applyTheme(event.data.theme === "dark" ? "dark" : "light");
+        } else if (event.data?.type === "payguard-measure-height") {
+          notify();
         }
       });
       applyTheme(readTheme());
