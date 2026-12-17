@@ -1399,9 +1399,7 @@
         panel.hidden = !open;
         toggle.setAttribute("aria-expanded", String(open));
         toggle.setAttribute("aria-label", open ? "Close navigation menu" : "Open navigation menu");
-        toggle.innerHTML = open
-          ? ''
-          : '';
+        toggle.textContent = open ? "Close" : "Menu";
         if (!open && restoreFocus) toggle.focus();
       };
 
