@@ -26,7 +26,7 @@ export function buildAssessmentPlan(input) {
       url: input.url,
       ...(has(input, "expectedDomain") ? { expectedDomain: input.expectedDomain } : {}),
       ...(has(input, "trustedDomains") ? { trustedDomains: input.trustedDomains } : {}),
-      ...(has(input, "checkReputation") ? { checkReputation: input.checkReputation } : {})
+      
     }));
     subject.checksRequested.push("url");
   }
@@ -127,7 +127,7 @@ export function buildAssessmentPlan(input) {
         url: input.url,
         ...(has(input, "expectedDomain") ? { expectedDomain: input.expectedDomain } : {}),
         ...(has(input, "trustedDomains") ? { trustedDomains: input.trustedDomains } : {}),
-        ...(has(input, "checkReputation") ? { checkReputation: input.checkReputation } : {})
+        
       }));
     } else {
       tasks.push(task("payguard_prepare_threat_report", null, "Threat report preparation requires a URL."));
