@@ -10,14 +10,14 @@ const theme = readFileSync(new URL("../public/assets/css/afterbook-stockshield.c
 const shell = readFileSync(new URL("../public/assets/js/dashboard-shell.js", import.meta.url), "utf8");
 
 test("Market retains URL Analysis and token analysis routes", () => {
-  assert.match(html, /<h1 id="page-title">Base tokenized stocks<\/h1>/);
+  assert.match(html, /<h1 id="page-title"[^>]*>[\s\S]*?<span>Base tokenized stocks<\/span>[\s\S]*?<\/h1>/);
   assert.match(html, /id="stock-directory"/);
   assert.match(html, /id="contract-investigation"/);
   assert.match(html, /Coinbase issuer NAV/);
   assert.match(html, /Base price/);
   assert.match(html, /Gap/);
   assert.match(html, /Pool liquidity/);
-  assert.match(shell, /<span>Stock Market<\/span>/);
+  assert.match(shell, /<span>StockShield<\/span>/);
   assert.doesNotMatch(html, /Trade now|eth_sendTransaction/i);
 });
 
@@ -101,7 +101,7 @@ test("StockShield visible copy is specific to Base tokenized stocks and verifica
   assert.match(html, /Base pool liquidity is shown when available/);
   assert.doesNotMatch(script, /BStocks|DexScreener|provider-reported|Provider source|Pool-source error type|Base pool source status|Total reported Base pool liquidity|liquidity reports/i);
   const calculatorUi = readFileSync(new URL("../public/assets/js/calculators-ui.js", import.meta.url), "utf8");
-  assert.match(calculatorUi, /aggregate Base pool liquidity/);
+  assert.match(calculatorUi, /Base pool liquidity is not available/);
   assert.doesNotMatch(calculatorUi, /aggregate reported liquidity|Top reported liquidity observations|Reported liquidity is not available/i);
   assert.doesNotMatch(html, /What data is available|Where this information came from|No backend findings|No recommendation returned|BStocks|reported pool liquidity|configured liquidity source|reported Base pools/i);
   assert.doesNotMatch(script, /"No findings returned"|"No recommendation returned"|"Backend risk score"|"Market API unavailable"|"Data unavailable"|"Not reported"|"Connection unavailable"/i);
