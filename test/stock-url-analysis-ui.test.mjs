@@ -53,3 +53,20 @@ test("Stock URL workbench input rejects contract addresses rather than sending t
   assert.match(page, /Use StockShield's separate contract inspection/);
   assert.match(page, /RUN AUDIT/);
 });
+
+test("Stock URL workbench reflows across phone, tablet, and embedded iframe widths", () => {
+  assert.match(page, /@media\\(max-width:900px\\)/);
+  assert.match(page, /@media\\(max-width:680px\\)/);
+  assert.match(page, /@media\\(max-width:420px\\)/);
+  assert.match(page, /@media\\(max-width:350px\\)/);
+  assert.match(page, /grid-template-columns:repeat\\(auto-fit,minmax\\(min\\(100%,150px\\),1fr\\)\\)/);
+  assert.match(page, /#sec-url-input\\{display:block;width:100%;min-height:46px/);
+  assert.match(page, /\\.ledger-row\\{grid-template-columns:24px minmax\\(0,1fr\\)/);
+  assert.match(page, /\\.scanner-telemetry\\{flex-direction:column/);
+  assert.match(page, /\\.detail-grid\\{grid-template-columns:minmax\\(0,1fr\\)\\}/);
+  assert.match(page, /body\\.embedded \\.security-shell\\{padding:14px 12px 18px\\}/);
+  assert.match(parent, /max-width:100%;min-width:0;height:980px/);
+  assert.match(parent, /event\\.origin === location\\.origin/);
+  assert.match(parent, /Math\\.max\\(520,height\\+12\\)/);
+  assert.doesNotMatch(parent, /Math\\.min\\(height\\+8,2200\\)/);
+});
