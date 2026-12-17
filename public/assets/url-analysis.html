@@ -828,6 +828,95 @@ h3 { color:var(--ink); font-size:clamp(15px,1.2vw,16px); line-height:1.38; lette
 </style>
   <link rel="stylesheet" href="/assets/css/url-analysis-responsive.css?v=url-mobile-icons-20261217">
 <style>.tabs .module-art{width:25px;height:25px;flex:none}.face .scene-icon{width:54px;height:54px;stroke-width:1.6}.coin .cf{font-size:0}.coin .cf svg{width:64px;height:64px;display:block;stroke-width:1.55}.coin .cb svg{width:46px;height:46px;display:block}</style>
+
+<style id="payguard-desktop-url-layout">
+/* Give the embedded URL Analysis page the width supplied by the dashboard. */
+main.wrap {
+  width: 100% !important;
+  max-width: 1440px !important;
+  margin-inline: auto !important;
+  padding-inline: clamp(16px, 2vw, 32px) !important;
+  box-sizing: border-box !important;
+}
+#p-url, #p-url > * { min-width: 0; }
+.tabs {
+  width: 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tabs .tab {
+  min-width: 180px;
+  justify-content: center;
+  white-space: nowrap;
+}
+#p-url .scan, #p-url .cov, #p-url .rep, #p-url details, #p-url .priv {
+  min-width: 0;
+  max-width: 100%;
+}
+#p-url .cov .card { align-items: flex-start; }
+#p-url .cov .card > div { min-width: 0; }
+#p-url .priv { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+#p-url > #ml > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+#p-url > #ml > summary > .pill {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+@media (min-width: 900px) {
+  #p-url {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(300px, .8fr);
+    align-items: start;
+    gap: 16px 20px;
+  }
+  #p-url > .hero,
+  #p-url > .sech:nth-child(4),
+  #p-url > #out,
+  #p-url > .sech:nth-child(8),
+  #p-url > .priv {
+    grid-column: 1 / -1;
+  }
+  #p-url > .scan {
+    grid-column: 1;
+    align-self: stretch;
+    margin-top: 0;
+  }
+  #p-url > .cov {
+    grid-column: 2;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    align-content: start;
+    margin-top: 0;
+  }
+  #p-url > #ml { grid-column: 1; }
+  #p-url > details:not(#ml) { grid-column: 2; }
+  #p-url > .sech:nth-child(4),
+  #p-url > .sech:nth-child(8) { margin-top: 8px; }
+}
+@media (min-width: 1100px) {
+  #p-url .url-report-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 899px) {
+  main.wrap { padding-inline: 14px !important; }
+  #p-url .cov { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #p-url .priv { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+}
+@media (max-width: 620px) {
+  .tabs .tab { min-width: max-content; }
+  #p-url .cov { grid-template-columns: minmax(0, 1fr); }
+  #p-url > #ml > summary { align-items: flex-start; }
+}
+</style>
+
 </head>
 <body>
 <div class="bgfx" aria-hidden="true"></div>
