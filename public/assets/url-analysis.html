@@ -954,7 +954,6 @@ h3 { color:var(--ink); font-size:clamp(15px,1.2vw,16px); line-height:1.38; lette
   const esc = (value) => String(value == null ? "" : value).replace(/[&<>"']/g, (char) => ({
     "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
   })[char]);
-  const ic = () => "";
   const states = {
     critical:["Critical","Strong evidence of a known threat. Do not proceed."],
     suspicious:["Suspicious","Warning signs were detected. Verify independently before proceeding."],
@@ -976,8 +975,7 @@ h3 { color:var(--ink); font-size:clamp(15px,1.2vw,16px); line-height:1.38; lette
   function setMessage(state,text) {
     field.dataset.s = state;
     message.dataset.s = state;
-    const icon = state === "ok" ? "expected" : state === "idle" ? "info" : state === "bad" ? "caution" : "caution";
-    message.innerHTML = ic(icon) + "<span>" + esc(text) + "</span>";
+    message.textContent = text;
   }
   function validate() {
     const value = input.value.trim();
@@ -1081,15 +1079,15 @@ h3 { color:var(--ink); font-size:clamp(15px,1.2vw,16px); line-height:1.38; lette
       const id = String(item.id || "security_check").replace(/_/g," ");
       const severity = String(item.severity || "info").toUpperCase();
       const status = String(item.status || "NOT_CHECKED").replace(/_/g," ").toUpperCase();
-      return '<div class="f s-' + key + '" style="--i:' + index + '">' + ic(key) +
+      return '<div class="f s-' + key + '" style="--i:' + index + '">' +
         '<div><b>' + esc(id) + '</b><p>' + esc(item.detail || item.message || "No further detail was returned.") + '</p></div>' +
         '<div class="tags"><span class="sev">Severity: ' + esc(severity) + '</span>' + pill(key,status) + '</div></div>';
-    }).join("") : '<div class="f s-unverified">' + ic("unverified") +
+    }).join("") : '<div class="f s-unverified">' +
       '<div><b>No detailed checks returned</b><p>The service did not return individual check records for this request.</p></div>' +
       '<div class="tags">' + pill("unverified","UNVERIFIED") + '</div></div>';
     const report = '<div class="card rep">' +
       '<div class="samp">LIVE SECURITY ASSESSMENT<span>Evidence returned by PayGuard for this submitted URL.</span></div>' +
-      '<div class="verdict s-' + main[0] + '"><div class="vi">' + ic(main[0]) + '</div><div>' +
+      '<div class="verdict s-' + main[0] + '"><div>' +
       '<small style="color:var(--mut);font-size:12px">Security verdict</small><h3>' + esc(main[1]) + '</h3><p>' + esc(data.summary || "No summary was returned by the security service.") + '</p></div>' +
       '<div class="risk"><small>Risk level</small><b>' + esc(risk) + '</b><div class="meter">' +
       [1,2,3,4,5].map((n) => '<i class="' + (n <= riskSlots ? "on" : "") + '"></i>').join("") + '</div></div></div>' +
@@ -1102,7 +1100,7 @@ h3 { color:var(--ink); font-size:clamp(15px,1.2vw,16px); line-height:1.38; lette
       '<div class="m s3"><dt>Threat intelligence</dt><dd>' + pill(reputation[0],reputation[1]) + '</dd></div>' +
       '<div class="m s3"><dt>Base domain</dt><dd>' + pill(baseStatus[0],baseStatus[1]) + '</dd></div></dl>' +
       '<div class="fh">Findings<span>' + checks.length + ' returned</span></div>' + findings +
-      '<div class="next">' + ic("arrow") + '<div><b>Recommended next action</b><p>' +
+      '<div class="next"><div><b>Recommended next action</b><p>' +
       esc(data.recommendation || "Verify the exact domain independently before connecting, signing, paying or entering sensitive information.") +
       '</p></div></div></div>';
     $("#out").innerHTML = report;
@@ -1118,7 +1116,7 @@ h3 { color:var(--ink); font-size:clamp(15px,1.2vw,16px); line-height:1.38; lette
     });
   }
   function empty() {
-    $("#out").innerHTML = '<div class="empty"><span class="ci">' + ic("search") + '</span><p>No analysis yet. Enter a URL above to request a live security assessment.</p></div>';
+    $("#out").innerHTML = '<div class="empty"><p>No analysis yet. Enter a URL above to request a live security assessment.</p></div>';
     $("#mlBody").textContent = "No model output yet. It appears here only when returned by the live service.";
     notifyHeight();
   }
@@ -1131,7 +1129,7 @@ h3 { color:var(--ink); font-size:clamp(15px,1.2vw,16px); line-height:1.38; lette
     button.innerHTML='<span class="spin"></span><span>Analyzing…</span>';
     scan.classList.add("busy");
     $("#bar").hidden=false;
-    output.innerHTML='<div class="card stage"><div class="iso"><div class="stack"><div class="pl" style="--z:0;--d:1.9s">' + ic("db") + '</div><div class="pl" style="--z:46;--d:1.1s">' + ic("look") + '</div><div class="pl" style="--z:92;--d:.3s">' + ic("struct") + '</div></div></div><div><h3>Running live checks</h3><ul class="ck"><li style="--d:.9s"><i></i>URL structure and domain signals</li><li style="--d:1.7s"><i></i>Threat-intelligence lookup</li><li style="--d:2.5s"><i></i>Evidence and status mapping</li></ul></div></div>';
+    output.innerHTML='<div class="card stage"><div><h3>Running live checks</h3><ul class="ck"><li style="--d:.9s"><i></i>URL structure and domain signals</li><li style="--d:1.7s"><i></i>Threat-intelligence lookup</li><li style="--d:2.5s"><i></i>Evidence and status mapping</li></ul></div></div>';
     setMessage("idle","PayGuard is checking the submitted URL. The target website itself is not opened.");
     try {
       const response=await fetch("/api/analyze-url",{
