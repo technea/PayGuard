@@ -34,7 +34,7 @@ before(async () => {
   baseUrl = "http://127.0.0.1:" + port;
   child = spawn(process.execPath, ["server.mjs"], {
     cwd,
-    env: { ...process.env, HOST: "127.0.0.1", PORT: String(port), GOOGLE_WEB_RISK_API_KEY: "" },
+    env: { ...process.env, HOST: "127.0.0.1", PORT: String(port) },
     stdio: "ignore"
   });
   await waitForReady(baseUrl);
@@ -442,7 +442,8 @@ test("security workspace fails closed and keeps experimental ML diagnostic-only"
   const response = await fetch(baseUrl + "/workspace");
   assert.equal(response.status, 200);
   const html = await response.text();
-  assert.ok(html.includes("checkReputation: true"));
+  assert.ok(!html.includes("checkReputation: true"));
+  assert.ok(!html.includes("GOOGLE_WEB_RISK_API_KEY"));
   assert.ok(html.includes("AbortSignal.timeout(10000)"));
   assert.match(html, /No local heuristic verdict was substituted/);
   assert.match(html, /Experimental model output/);
