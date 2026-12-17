@@ -46,6 +46,50 @@ button { font-size:14px; }
 .result-note { color:var(--pg-muted); font-size:13px; line-height:1.55; }
 .status { font-size:12px; }
 
+/* Match Stock URL Analysis actions to the URL Analysis security-teal CTA. */
+#scanBtn {
+  background:#087f78;
+  border-color:#087f78;
+  color:#ffffff;
+  transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease;
+}
+#scanBtn:hover:not(:disabled) {
+  background:#076a64;
+  border-color:#076a64;
+  box-shadow:0 3px 10px rgba(8,127,120,.22);
+}
+.back {
+  border-color:#087f78;
+  color:#087f78;
+  background:rgba(8,127,120,.06);
+  transition:color .16s ease,background-color .16s ease,border-color .16s ease;
+}
+.back:hover {
+  border-color:#076a64;
+  color:#076a64;
+  background:rgba(8,127,120,.11);
+}
+html[data-theme="dark"] #scanBtn {
+  background:#43c8b8;
+  border-color:#43c8b8;
+  color:#082722;
+}
+html[data-theme="dark"] #scanBtn:hover:not(:disabled) {
+  background:#59d7c7;
+  border-color:#59d7c7;
+  box-shadow:0 3px 10px rgba(67,200,184,.2);
+}
+html[data-theme="dark"] .back {
+  border-color:#43c8b8;
+  color:#43c8b8;
+  background:rgba(67,200,184,.07);
+}
+html[data-theme="dark"] .back:hover {
+  border-color:#59d7c7;
+  color:#59d7c7;
+  background:rgba(67,200,184,.13);
+}
+
 </style>
 <script>try{var t=localStorage.getItem("payguard-theme");if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme="dark";}window.addEventListener("message",function(e){if(e.data&&e.data.type==="payguard-theme"&&(e.data.theme==="light"||e.data.theme==="dark"))document.documentElement.dataset.theme=e.data.theme;});</script>
 </head>
