@@ -648,3 +648,9 @@ html, body { max-width: 100%; overflow-x: clip; }
   .market-insight-title { gap: 8px; }
   .ss-icon-credit { font-size: 9px; }
 }
+
+@media (max-width: 520px) {
+  .market-insight-head { flex-wrap: wrap; align-items: flex-start; }
+  .market-insight-title { flex: 1 1 100%; }
+  .market-chart-note { flex: 0 1 auto; text-align: left; }
+}
