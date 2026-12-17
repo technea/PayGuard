@@ -19,7 +19,7 @@ test("Stock URL Analysis uses the current PayGuard typography and a self-contain
 });
 
 test("Stock URL Analysis continues to use the real issuer-domain API and response schema", () => {
-  assert.match(page, /fetch\("\\/api\\/stock-url-analysis"/);
+  assert.ok(page.includes('fetch("/api/stock-url-analysis"'));
   assert.match(page, /data\.domain_verification/);
   assert.match(page, /data\.threat_intelligence/);
   assert.match(page, /data\.lookalike_warnings/);
