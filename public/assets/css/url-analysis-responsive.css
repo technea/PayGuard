@@ -64,7 +64,6 @@ body { min-width: 320px; }
   .m { padding: 11px 12px; }
   .s4, .s3, .s2 { grid-column: span 1; }
   .f { grid-template-columns: 22px minmax(0, 1fr); padding: 12px; gap: 6px 9px; }
-  .f > svg { width: 19px; height: 19px; }
   .tags { grid-column: 2; justify-content: flex-start; }
   .stage { grid-template-columns: minmax(0, 1fr); padding: 13px; }
   .iso { height: 170px; }
@@ -81,7 +80,6 @@ body { min-width: 320px; }
   .top .wrap > * { min-width: 0; }
   .tbtn { min-width: 44px; }
   .tabs .tab { font-size: 11px; padding-inline: 4px; }
-  .tabs .tab svg.i { width: 16px; height: 16px; }
   .scan { padding: 12px; }
   .field { padding-inline: 10px 6px; }
   .field input { font-size: 15px; }
@@ -141,7 +139,6 @@ body { min-width: 320px; }
     overflow-wrap: normal !important;
     font-size: 12px !important;
   }
-  .tabs .tab .module-art, .tabs .tab svg.i { flex: 0 0 auto; }
 }
 
  
@@ -234,7 +231,6 @@ body { margin: 0; }
   .ex .b2 { width: 100%; min-width: 0; min-height: 42px; justify-content: center; padding-inline: 8px; font-size: 11px; }
   .cov { grid-template-columns: minmax(0, 1fr); gap: 9px; margin-top: 12px; }
   .cov .card { padding: 13px; gap: 11px; }
-  .ci { width: 38px; height: 38px; }
   .sech { margin: 24px 0 10px; }
   .empty { padding: 26px 14px; }
   .verdict { grid-template-columns: 42px minmax(0, 1fr); gap: 10px; padding: 14px; }
