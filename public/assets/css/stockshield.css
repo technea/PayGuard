@@ -568,71 +568,78 @@ html, body { max-width: 100%; overflow-x: clip; }
 
 
 
-/* Flaticon icon system: consistent optical size, clear contrast and stable layout. */
+/* StockShield finance iconography: distinct Flaticon artwork, no generic icon tiles. */
 .ss-title-with-icon {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: 15px;
   min-width: 0;
 }
 .ss-title-with-icon > span:last-child { min-width: 0; }
-.ss-flaticon-tile {
-  display: inline-grid;
-  place-items: center;
-  box-sizing: border-box;
-  flex: 0 0 auto;
-  padding: 5px;
-  background: #f4f7fb;
-  border: 1px solid rgba(130, 153, 181, .28);
-  border-radius: 11px;
-  line-height: 0;
-}
-.ss-flaticon-tile img {
+.ss-title-art {
   display: block;
-  width: 100%;
-  height: 100%;
+  width: 56px;
+  height: 56px;
+  flex: 0 0 56px;
   object-fit: contain;
 }
-.ss-title-icon {
-  width: 46px;
-  height: 46px;
-  padding: 5px;
-  border-radius: 13px;
-}
-.ss-section-nav a {
-  display: inline-flex;
+.ss-overview-label-row {
+  display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 11px;
   min-height: 42px;
-  min-width: 0;
+  margin-block-end: 10px;
 }
-.ss-nav-icon {
-  width: 32px;
-  height: 32px;
-  padding: 4px;
-  border-radius: 9px;
+.ss-metric-icon {
+  display: block;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  object-fit: contain;
+}
+.ss-overview-label-row .ss-overview-label {
+  margin: 0;
+  color: var(--ss-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
 }
 .market-insight-title {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 13px;
   min-width: 0;
 }
 .market-insight-title > div { min-width: 0; }
-.ss-chart-icon {
-  width: 38px;
-  height: 38px;
-  padding: 5px;
-  border-radius: 10px;
+.ss-chart-art {
+  display: block;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  object-fit: contain;
 }
 .market-insight-title h2 { min-width: 0; }
+.ss-section-nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  min-width: 0;
+}
+.ss-nav-art {
+  display: block;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  object-fit: contain;
+}
 .ss-icon-credit {
   display: block;
   flex: 1 1 100%;
   margin-top: 7px;
   color: var(--ss-muted, #8290a3);
   font-size: 10px;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 .ss-icon-credit a {
   color: inherit;
@@ -640,17 +647,20 @@ html, body { max-width: 100%; overflow-x: clip; }
   text-underline-offset: 2px;
 }
 @media (max-width: 520px) {
-  .ss-title-with-icon { gap: 9px; }
-  .ss-title-icon { width: 38px; height: 38px; padding: 4px; border-radius: 10px; }
-  .ss-nav-icon { width: 30px; height: 30px; }
+  .ss-title-with-icon { gap: 10px; }
+  .ss-title-art { width: 46px; height: 46px; flex-basis: 46px; }
+  .ss-overview-label-row { gap: 9px; min-height: 38px; }
+  .ss-metric-icon { width: 38px; height: 38px; flex-basis: 38px; }
+  .market-insight-title { gap: 9px; }
+  .ss-chart-art { width: 42px; height: 42px; flex-basis: 42px; }
   .ss-section-nav a { gap: 7px; min-height: 40px; }
-  .ss-chart-icon { width: 34px; height: 34px; padding: 4px; }
-  .market-insight-title { gap: 8px; }
+  .ss-nav-art { width: 32px; height: 32px; flex-basis: 32px; }
   .ss-icon-credit { font-size: 9px; }
 }
-
-@media (max-width: 520px) {
-  .market-insight-head { flex-wrap: wrap; align-items: flex-start; }
-  .market-insight-title { flex: 1 1 100%; }
-  .market-chart-note { flex: 0 1 auto; text-align: left; }
+@media (max-width: 360px) {
+  .ss-title-art { width: 42px; height: 42px; flex-basis: 42px; }
+  .ss-metric-icon { width: 34px; height: 34px; flex-basis: 34px; }
+  .ss-chart-art { width: 38px; height: 38px; flex-basis: 38px; }
+  .ss-nav-art { width: 29px; height: 29px; flex-basis: 29px; }
+  .ss-section-nav a { font-size: 11px; }
 }
