@@ -162,7 +162,7 @@ export function mapPlannerToolInput(toolCall, planContext, trustedContext = {}) 
       return {
         ...input,
         ...copyTrustedOptions(trustedContext.urlAnalysisOptions, [
-          "expectedDomain", "trustedDomains", "checkReputation"
+          "expectedDomain", "trustedDomains"
         ])
       };
     }
@@ -171,7 +171,7 @@ export function mapPlannerToolInput(toolCall, planContext, trustedContext = {}) 
       return {
         ...input,
         ...copyTrustedOptions(trustedContext.threatReportOptions, [
-          "expectedDomain", "trustedDomains", "checkReputation"
+          "expectedDomain", "trustedDomains"
         ])
       };
     }
