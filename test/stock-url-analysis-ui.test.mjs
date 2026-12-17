@@ -45,6 +45,7 @@ test("Stock URL Analysis stays embedded in the Stock URL tab without a duplicate
   assert.doesNotMatch(stockTab, /<div class="hero">/);
   assert.match(page, /body\.embedded \.security-header/);
   assert.match(page, /payguard-stock-frame-height/);
+  assert.match(page, /new URLSearchParams\(window.location.search\).has\("embedded"\)/);
 });
 
 test("Stock URL workbench input rejects contract addresses rather than sending them to the URL endpoint", () => {
