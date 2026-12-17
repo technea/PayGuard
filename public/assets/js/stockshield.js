@@ -555,7 +555,7 @@
       const tokenSymbol = document.createElement("strong");
       tokenSymbol.textContent = stock.symbol;
       tokenIdentity.append(tokenLabel, tokenSymbol);
-      head.append(icon.cloneNode(true), tokenIdentity);
+      head.appendChild(tokenIdentity);
       const priceBlock = document.createElement("div");
       priceBlock.className = "market-stock-card-price";
       const priceValue = document.createElement("strong");
@@ -873,14 +873,31 @@
       const fallbackLabel = data.market_data_status === "UNVERIFIED" ? "Base stock listings connected · market data unavailable" : "Previous Base market snapshot · live refresh unavailable";
       $("market-live-indicator").innerHTML = "<span></span> " + (discoveredStocks.length ? (fallbackMode ? fallbackLabel : "Base tokenized-stock data connected") : "No Base tokenized-stock listings");
       $("market-live-indicator").classList.toggle("market-live-error", discoveredStocks.length === 0);
-      renderDiscovery();
-      deriveContextFromDiscovery();
+      try {
+        renderDiscovery();
+        deriveContextFromDiscovery();
+      } catch (renderError) {
+        // The API response is already valid. Keep this distinct from a network/API failure.
+        console.error("StockShield discovery rendering failed", renderError);
+        if (!silent) {
+          $("market-live-indicator").textContent = "Stock directory display error";
+          $("market-live-indicator").classList.add("market-live-error");
+          $("discovery-empty").hidden = false;
+          $("discovery-empty").textContent = "Base stock data loaded, but the stock directory could not be displayed. Refresh the page and retry.";
+          $("discovery-status").textContent = "Stock directory rendering failed; the Base market API response was received successfully.";
+        }
+        return;
+      }
       if (data.checked_at) $("discovery-status").textContent += " · updated " + new Date(data.checked_at).toLocaleString();
       if (fallbackMode) $("discovery-status").textContent += " · Base prices and pool liquidity are temporarily unavailable";
     } catch (error) {
       if (!silent) {
         discoveredStocks = [];
-        renderDiscovery();
+        try {
+          renderDiscovery();
+        } catch (renderError) {
+          console.error("StockShield empty-state rendering failed", renderError);
+        }
         $("market-live-indicator").innerHTML = "<span></span> Base stock-market connection unavailable";
         $("market-live-indicator").classList.add("market-live-error");
         $("discovery-empty").hidden = false;
