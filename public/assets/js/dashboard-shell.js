@@ -2,9 +2,6 @@
   "use strict";
   const root = document.documentElement;
   const storageKey = "payguard-dashboard-theme";
-  const icon = (name) => name === "moon"
-    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z"/></svg>'
-    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>';
   const readTheme = () => {
     try {
       const saved = localStorage.getItem(storageKey) || localStorage.getItem("payguard-theme");
@@ -18,7 +15,7 @@
     const themeColor = document.querySelector('meta[name="theme-color"]');
     if (themeColor) themeColor.setAttribute("content", theme === "dark" ? "#121214" : "#ffffff");
     document.querySelectorAll(".pg-theme-toggle").forEach((button) => {
-      button.innerHTML = icon(theme === "dark" ? "sun" : "moon") + '<span>' + (theme === "dark" ? "Light mode" : "Dark mode") + '</span>';
+      button.textContent = theme === "dark" ? "Light mode" : "Dark mode";
       button.setAttribute("aria-label", theme === "dark" ? "Switch to light mode" : "Switch to dark mode");
       button.setAttribute("aria-pressed", String(theme === "dark"));
     });
@@ -33,17 +30,6 @@
     button.addEventListener("click", () => applyTheme(root.dataset.theme === "dark" ? "light" : "dark"));
     host.appendChild(button);
   };
-  // Phosphor Icons (Bold weight): one consistent, optically balanced icon family.
-  const navSvg = {
-    url: '<i class="pg-nav-icon ph-bold ph-globe" aria-hidden="true"></i>',
-    token: '<i class="pg-nav-icon ph-bold ph-shield-check" aria-hidden="true"></i>',
-    stockshield: '<i class="pg-nav-icon ph-bold ph-shield-check" aria-hidden="true"></i>',
-    overview: '<i class="pg-nav-icon ph-bold ph-squares-four" aria-hidden="true"></i>',
-    agent: '<i class="pg-nav-icon ph-bold ph-robot" aria-hidden="true"></i>',
-    address: '<i class="pg-nav-icon ph-bold ph-map-pin" aria-hidden="true"></i>',
-    calldata: '<i class="pg-nav-icon ph-bold ph-code" aria-hidden="true"></i>',
-    calculator: '<i class="pg-nav-icon ph-bold ph-calculator" aria-hidden="true"></i>'
-  };
   const sidebarMarkup = '<div class="pg-sidebar-brand"><img class="pg-sidebar-brand-mark" src="/assets/payguard-mark.svg" alt="PayGuard" width="36" height="36"><span><strong>PAYGUARD</strong><small>WEB3 SECURITY CHECKS</small></span></div><div class="pg-sidebar-label">URL AND STOCK SECURITY</div>';
   const makeDashboardShell = () => {
     const shell = document.querySelector(".workspace-shell");
@@ -56,7 +42,7 @@
       nav = document.createElement("nav");
       nav.className = "module-nav-bar";
       nav.setAttribute("aria-label", "Choose a security module");
-      nav.innerHTML = '<button type="button" class="module-nav-btn active" id="tabUrl" aria-pressed="true">' + navSvg.url + '<span>URL Analysis</span></button>';
+      nav.innerHTML = '<button type="button" class="module-nav-btn active" id="tabUrl" aria-pressed="true"><span>URL Analysis</span></button>';
       matrix.prepend(nav);
     }
     const aside = document.createElement("aside");
@@ -68,7 +54,7 @@
     const links = document.createElement("div");
     links.className = "pg-sidebar-route-links";
     links.setAttribute("aria-label", "PayGuard workspaces");
-    links.innerHTML = '<div class="pg-stockshield-group"><button class="pg-sidebar-link pg-stockshield-tab" type="button" aria-controls="pg-stockshield-view" aria-pressed="false">' + navSvg.stockshield + '<span>StockShield</span></button><button class="pg-sidebar-link pg-agent-tab pg-sidebar-sub-link" type="button" aria-controls="pg-agent-view" aria-pressed="false">' + navSvg.agent + '<span>Agent</span></button></div>';
+    links.innerHTML = '<div class="pg-stockshield-group"><button class="pg-sidebar-link pg-stockshield-tab" type="button" aria-controls="pg-stockshield-view" aria-pressed="false"><span>StockShield</span></button><button class="pg-sidebar-link pg-agent-tab pg-sidebar-sub-link" type="button" aria-controls="pg-agent-view" aria-pressed="false"><span>Agent</span></button></div>';
     aside.appendChild(links);
     const foot = document.createElement("div");
     foot.className = "pg-sidebar-foot";
@@ -137,7 +123,7 @@
     if (!shell || !header || !main || shell.querySelector(".pg-sidebar")) return;
     const aside = document.createElement("aside");
     aside.className = "pg-sidebar";
-    aside.innerHTML = sidebarMarkup + '<nav class="pg-route-nav" aria-label="Workspaces"><a class="pg-sidebar-link" href="/dashboard#tabUrl">' + navSvg.url + '<span>URL Analysis</span></a><a class="pg-sidebar-link active" href="/stockshield" aria-current="page">' + navSvg.stockshield + '<span>StockShield</span></a></nav><div class="pg-sidebar-foot"><strong>BASE MAINNET · 8453</strong>Read-only checks. No signing or transaction execution.</div>';
+    aside.innerHTML = sidebarMarkup + '<nav class="pg-route-nav" aria-label="Workspaces"><a class="pg-sidebar-link" href="/dashboard#tabUrl"><span>URL Analysis</span></a><a class="pg-sidebar-link active" href="/stockshield" aria-current="page"><span>StockShield</span></a></nav><div class="pg-sidebar-foot"><strong>BASE MAINNET · 8453</strong>Read-only checks. No signing or transaction execution.</div>';
     shell.insertBefore(aside, header);
     addThemeButton(header.querySelector(".ss-topnav"));
   };
