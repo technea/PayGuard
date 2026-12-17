@@ -54,19 +54,19 @@ test("Stock URL workbench input rejects contract addresses rather than sending t
   assert.match(page, /RUN AUDIT/);
 });
 
+
 test("Stock URL workbench reflows across phone, tablet, and embedded iframe widths", () => {
-  assert.match(page, /@media\\(max-width:900px\\)/);
-  assert.match(page, /@media\\(max-width:680px\\)/);
-  assert.match(page, /@media\\(max-width:420px\\)/);
-  assert.match(page, /@media\\(max-width:350px\\)/);
-  assert.match(page, /grid-template-columns:repeat\\(auto-fit,minmax\\(min\\(100%,150px\\),1fr\\)\\)/);
-  assert.match(page, /#sec-url-input\\{display:block;width:100%;min-height:46px/);
-  assert.match(page, /\\.ledger-row\\{grid-template-columns:24px minmax\\(0,1fr\\)/);
-  assert.match(page, /\\.scanner-telemetry\\{flex-direction:column/);
-  assert.match(page, /\\.detail-grid\\{grid-template-columns:minmax\\(0,1fr\\)\\}/);
-  assert.match(page, /body\\.embedded \\.security-shell\\{padding:14px 12px 18px\\}/);
-  assert.match(parent, /max-width:100%;min-width:0;height:980px/);
-  assert.match(parent, /event\\.origin === location\\.origin/);
-  assert.match(parent, /Math\\.max\\(520,height\\+12\\)/);
-  assert.doesNotMatch(parent, /Math\\.min\\(height\\+8,2200\\)/);
+  for (const breakpoint of ["@media(max-width:900px)", "@media(max-width:680px)", "@media(max-width:420px)", "@media(max-width:350px)"]) {
+    assert.ok(page.includes(breakpoint), "Missing responsive breakpoint: " + breakpoint);
+  }
+  assert.ok(page.includes("grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))"));
+  assert.ok(page.includes("#sec-url-input{display:block;width:100%;min-height:46px"));
+  assert.ok(page.includes(".ledger-row{grid-template-columns:24px minmax(0,1fr)"));
+  assert.ok(page.includes(".scanner-telemetry{flex-direction:column"));
+  assert.ok(page.includes(".detail-grid{grid-template-columns:minmax(0,1fr)}"));
+  assert.ok(page.includes("body.embedded .security-shell{padding:14px 12px 18px}"));
+  assert.ok(parent.includes("max-width:100%;min-width:0;height:980px"));
+  assert.ok(parent.includes("event.origin === location.origin"));
+  assert.ok(parent.includes("Math.max(520,height+12)"));
+  assert.ok(!parent.includes("Math.min(height+8,2200)"));
 });
