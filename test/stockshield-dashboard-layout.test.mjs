@@ -10,7 +10,7 @@ const theme = readFileSync(new URL("../public/assets/css/afterbook-stockshield.c
 const shell = readFileSync(new URL("../public/assets/js/dashboard-shell.js", import.meta.url), "utf8");
 
 test("Market retains URL Analysis and token analysis routes", () => {
-  assert.match(html, /<h1 id="page-title"[^>]*>[\s\S]*?<span>Base tokenized stocks<\/span>[\s\S]*?<\/h1>/);
+  assert.match(html, /<h1 id="page-title">Base tokenized stocks<\/h1>/);
   assert.match(html, /id="stock-directory"/);
   assert.match(html, /id="contract-investigation"/);
   assert.match(html, /Coinbase issuer NAV/);
@@ -109,17 +109,11 @@ test("StockShield visible copy is specific to Base tokenized stocks and verifica
   assert.match(script, /Base token inspection completed/);
 });
 
-test("StockShield renders a logo or branded SVG fallback for every tokenized stock", () => {
-  const icons = readFileSync(new URL("../public/assets/js/stock-icons.js", import.meta.url), "utf8");
-  assert.match(html, /assets\/js\/stock-icons\.js/);
-  assert.match(icons, /fallbackSvg/);
-  assert.match(icons, /fallbackUrl/);
-  assert.match(icons, /AAPL: "apple"/);
-  assert.match(icons, /BAC: "bankofamerica"/);
-  assert.match(icons, /DIS: "disney"/);
-  assert.match(script, /resolved\.fallbackUrl/);
-  assert.match(script, /image\.addEventListener\("error", showFallback\)/);
+test("StockShield uses text-only stock identities and no UI icon assets", () => {
+  assert.doesNotMatch(html, /ss-title-art|ss-metric-icon|ss-chart-art|ss-nav-art|stock-history-icon|cdn-icons-png|stock-icons\.js|phosphor-icons/i);
+  assert.doesNotMatch(script, /makeStockIcon|market-token-icon|PayGuardStockIcons|simpleicons/i);
 });
+
 
 test("URL Analysis restores ambient motion and gives Stock URL artwork Base blue", () => {
   const urlAnalysis = readFileSync(new URL("../public/assets/url-analysis.html", import.meta.url), "utf8");
@@ -136,15 +130,14 @@ test("URL Analysis restores ambient motion and gives Stock URL artwork Base blue
   assert.match(navStyles, /data-theme="dark"\] \.agent-sidebar \.pg-sidebar-link\.active/);
 });
 
-test("URL Analysis cards use a rotating conic-gradient edge sweep and refined SVG icons", () => {
+test("URL Analysis cards use a rotating conic-gradient edge sweep without icon artwork", () => {
   const page = readFileSync(new URL("../public/assets/url-analysis.html", import.meta.url), "utf8");
   assert.match(page, /Animated conic-gradient border sweep/);
   assert.match(page, /@keyframes card-edge-sweep/);
   assert.match(page, /#p-url \.cov \.card::before/);
   assert.match(page, /#p-url \.scan::before\s*\{\s*display:block/);
   assert.match(page, /conic-gradient\(/);
-  assert.match(page, /#p-url \.ci svg\.i/);
-  assert.match(page, /#p-url \.cov \.card:hover \.ci svg\.i/);
+  assert.doesNotMatch(page, /<svg\b|<use\b|#i-/i);
   assert.match(page, /prefers-reduced-motion:reduce/);
 });
 

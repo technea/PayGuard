@@ -32,13 +32,13 @@
       <section class="pg-panel pg-trust-panel" aria-labelledby="pg-trust-title">
         <div class="pg-panel-head"><div><p class="pg-eyebrow">FEDERATED EVIDENCE</p><h3 id="pg-trust-title">Trust matrix</h3></div><span class="pg-state-tag">NO ACTIVE SCAN</span></div>
         <div class="pg-trust-list">
-          ${evidence.map(item => `<article class="pg-trust-item"><button type="button" class="pg-trust-trigger" aria-expanded="false" aria-controls="pg-evidence-${item.id}"><span class="pg-trust-index">${String(evidence.indexOf(item)+1).padStart(2,"0")}</span><span class="pg-trust-copy"><strong>${item.title}</strong><small>${item.detail}</small></span><span class="pg-unavailable">UNAVAILABLE</span><i class="fa-solid fa-chevron-down pg-chevron" aria-hidden="true"></i></button><div class="pg-evidence" id="pg-evidence-${item.id}" hidden><p>${item.source}</p><small>No timestamp or result is displayed until a real check returns evidence.</small></div></article>`).join("")}
+          ${evidence.map(item => `<article class="pg-trust-item"><button type="button" class="pg-trust-trigger" aria-expanded="false" aria-controls="pg-evidence-${item.id}"><span class="pg-trust-index">${String(evidence.indexOf(item)+1).padStart(2,"0")}</span><span class="pg-trust-copy"><strong>${item.title}</strong><small>${item.detail}</small></span><span class="pg-unavailable">UNAVAILABLE</span></button><div class="pg-evidence" id="pg-evidence-${item.id}" hidden><p>${item.source}</p><small>No timestamp or result is displayed until a real check returns evidence.</small></div></article>`).join("")}
         </div>
-        <p class="pg-matrix-note"><i class="fa-solid fa-circle-info"></i> Unavailable means no result is present. It does not mean verified or safe.</p>
+        <p class="pg-matrix-note"> Unavailable means no result is present. It does not mean verified or safe.</p>
       </section>
     </div>
     <section class="pg-panel pg-code-panel" aria-labelledby="pg-code-title">
-      <div class="pg-panel-head"><div><p class="pg-eyebrow">INSPECTABLE OUTPUT</p><h3 id="pg-code-title">Policy payload viewer</h3></div><div class="pg-code-actions"><button type="button" data-code-action="format">Format JSON</button><button type="button" data-code-action="copy"><i class="fa-regular fa-copy"></i> Copy</button><button type="button" data-code-action="expand"><i class="fa-solid fa-expand"></i> Expand</button></div></div>
+      <div class="pg-panel-head"><div><p class="pg-eyebrow">INSPECTABLE OUTPUT</p><h3 id="pg-code-title">Policy payload viewer</h3></div><div class="pg-code-actions"><button type="button" data-code-action="format">Format JSON</button><button type="button" data-code-action="copy"> Copy</button><button type="button" data-code-action="expand"> Expand</button></div></div>
       <p class="pg-muted pg-code-note">Example schema only — no live scan payload is loaded.</p>
       <p class="pg-code-status" role="status" aria-live="polite">Example schema only. No live scan payload is loaded.</p>
       <pre class="pg-code-view" tabindex="0" aria-label="Example policy JSON"><code id="pg-code-content">{ "chainId": 8453, "status": "awaiting_scan", "evidence": [] }</code></pre>
@@ -52,9 +52,7 @@
     codeView.classList.toggle("is-expanded", expanded);
     document.body.classList.toggle("pg-code-expanded", expanded);
     expandButton.setAttribute("aria-pressed", String(expanded));
-    expandButton.innerHTML = expanded
-      ? '<i class="fa-solid fa-compress"></i> Close expanded view'
-      : '<i class="fa-solid fa-expand"></i> Expand';
+    expandButton.textContent = expanded ? "Close expanded view" : "Expand";
 
     if (expanded) {
       codeView.setAttribute("role", "dialog");
@@ -102,14 +100,14 @@
     copyBtn.className = "pg-copy-btn";
     copyBtn.title = "Copy address to clipboard";
     copyBtn.setAttribute("aria-label", "Copy address " + address);
-    copyBtn.innerHTML = '<i class="fa-regular fa-copy"></i>';
+    copyBtn.textContent = "Copy";
     copyBtn.addEventListener("click", async (e) => {
       e.stopPropagation();
       const markCopied = () => {
-        copyBtn.innerHTML = '<i class="fa-solid fa-check"></i>';
+        copyBtn.textContent = "Copied";
         copyBtn.classList.add("is-copied");
         setTimeout(() => {
-          copyBtn.innerHTML = '<i class="fa-regular fa-copy"></i>';
+          copyBtn.textContent = "Copy";
           copyBtn.classList.remove("is-copied");
         }, 1500);
       };
@@ -312,9 +310,9 @@
     } else if (action.dataset.codeAction === "copy") {
       try {
         await navigator.clipboard.writeText(code.textContent);
-        action.innerHTML = '<i class="fa-solid fa-check"></i> Copied';
+        action.innerHTML = ' Copied';
         codeStatus.textContent = "JSON copied to clipboard.";
-        window.setTimeout(() => { action.innerHTML = '<i class="fa-regular fa-copy"></i> Copy'; }, 1500);
+        window.setTimeout(() => { action.innerHTML = ' Copy'; }, 1500);
       } catch (_) { codeStatus.textContent = "Clipboard access is unavailable in this browser context."; }
     } else if (action.dataset.codeAction === "expand") {
       setExpanded(!codeView.classList.contains("is-expanded"));

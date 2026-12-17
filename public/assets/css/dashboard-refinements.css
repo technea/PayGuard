@@ -102,8 +102,6 @@ button:active:not(:disabled), [role="button"]:active { transform: translateY(1px
   letter-spacing:-.012em!important;
   transition:color 160ms ease,background-color 160ms ease,border-color 160ms ease,box-shadow 160ms ease,transform 160ms ease!important;
 }
-.agent-sidebar .pg-sidebar-link svg,
-.agent-sidebar .module-nav-btn svg{opacity:.88;transition:opacity 160ms ease,transform 160ms ease}
 .agent-sidebar .pg-sidebar-link:hover,
 .agent-sidebar .pg-sidebar-link:focus-visible,
 .agent-sidebar .module-nav-btn:hover,
@@ -143,7 +141,6 @@ button:active:not(:disabled), [role="button"]:active { transform: translateY(1px
 }
 
 
-/* Colorful Flaticon module artwork; preserve the existing nav geometry and motion. */
 .agent-sidebar .pg-sidebar-link img,
 .agent-sidebar .module-nav-btn img{display:block;width:25px;height:25px;flex:0 0 25px;object-fit:contain;opacity:1;transition:transform 160ms ease}
 .agent-sidebar .pg-sidebar-link:hover img,
@@ -227,7 +224,6 @@ button:active:not(:disabled), [role="button"]:active { transform: translateY(1px
   text-decoration: none !important;
   box-shadow: 0 1px 2px rgba(15,23,42,.035) !important;
 }
-.agent-sidebar .pg-nav-icon {
   display: block !important;
   width: 38px !important;
   height: 38px !important;
@@ -332,7 +328,6 @@ button:active:not(:disabled), [role="button"]:active { transform: translateY(1px
     font-size: 12px !important;
     line-height: 1.25 !important;
   }
-  .agent-sidebar .pg-nav-icon {
     width: 36px !important;
     height: 36px !important;
     min-width: 36px !important;
@@ -362,7 +357,6 @@ button:active:not(:disabled), [role="button"]:active { transform: translateY(1px
     padding: 7px 2px !important;
     font-size: 11px !important;
   }
-  .agent-sidebar .pg-nav-icon {
     width: 32px !important;
     height: 32px !important;
     min-width: 32px !important;
@@ -425,7 +419,6 @@ button:active:not(:disabled), [role="button"]:active { transform: translateY(1px
     min-height: 76px !important;
     padding: 7px 2px !important;
   }
-  .agent-sidebar .pg-nav-icon { width: 32px !important; height: 32px !important; min-width: 32px !important; min-height: 32px !important; flex-basis: 32px !important; }
 }
 
 /* Prevent dashboard grid children from forcing the viewport wider than the device. */
@@ -522,7 +515,6 @@ html, body { max-width: 100%; overflow-x: clip; }
     border-radius: 9px !important;
     font-size: 11px !important;
   }
-  .agent-sidebar .pg-nav-icon {
     width: 30px !important; height: 30px !important;
     min-width: 30px !important; min-height: 30px !important;
     flex-basis: 30px !important; padding: 3px !important;
