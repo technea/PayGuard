@@ -35,7 +35,6 @@ h1,h2,h3{text-wrap:balance}
 .ss-overview{border-radius:12px}
 .ss-overview-cell+.ss-overview-cell{border-color:var(--ss-line)}
 .ss-status{display:inline-flex;align-items:center;gap:6px;padding:4px 10px!important;border-radius:6px!important;font-size:12px!important;font-weight:500;letter-spacing:.01em;background:var(--ss-raised)!important;border-color:var(--ss-line)!important;color:var(--ss-secondary)!important;white-space:nowrap}
-.ss-status::before{content:"";width:14px;height:14px;flex-shrink:0;background:currentColor;mask-size:contain;mask-repeat:no-repeat;mask-position:center;-webkit-mask-size:contain;-webkit-mask-repeat:no-repeat;-webkit-mask-position:center}
 .ss-status[data-status="VERIFIED"]::before,.ss-status[data-status="SUPPLY_MATCH"]::before,.ss-status[data-status="READ"]::before,.ss-status[data-status="LIVE_PRICE_AVAILABLE"]::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E")}
 .ss-status[data-status="RISK_DETECTED"]::before,.ss-status[data-status="ERROR"]::before,.ss-status[data-status="SUPPLY_MISMATCH"]::before,.ss-status[data-status="LIQUIDITY_CONCENTRATION_RISK"]::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z'/%3E%3Cpath d='M12 9v4'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E")}
 .ss-status[data-status="REVIEW"]::before,.ss-status[data-status="PENDING"]::before,.ss-status[data-status="UNVERIFIED"]::before,.ss-status[data-status="REFERENCE_DATA_AVAILABLE"]::before,.ss-status[data-status="NO_ACTIVE_MARKET"]::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4'/%3E%3Cpath d='M12 8h.01'/%3E%3C/svg%3E")}
@@ -100,7 +99,6 @@ h1,h2,h3{text-wrap:balance}
 .pg-sidebar-foot{margin-top:auto;padding:12px 10px;border:1px solid rgba(225,237,255,.12);border-radius:9px;color:#aebbd0;font-size:10px;line-height:1.6}
 .pg-sidebar-foot strong{display:block;color:#e8eff8;font-size:11px;margin-bottom:3px}
 .pg-theme-toggle{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:36px;padding:0 11px;color:var(--ss-text);background:var(--ss-surface);border:1px solid var(--ss-line);border-radius:8px;cursor:pointer;font:600 11px "Inter",sans-serif}
-.pg-theme-toggle svg{width:15px;height:15px}
 .ss-topnav{gap:12px}
 :focus-visible{outline:2px solid var(--ss-blue)!important;outline-offset:3px!important}
 @media(max-width:1000px){.ss-shell{grid-template-columns:200px minmax(0,1fr);column-gap:16px}.pg-sidebar{padding:14px 9px}.ss-shell{padding-inline:14px}}
@@ -301,7 +299,6 @@ h1,h2,h3,.ss-overview-value,.market-summary-card .ss-overview-value{font-family:
 .market-table th:nth-child(5),.market-table td:nth-child(5){width:9%}
 .market-table th:nth-child(6),.market-table td:nth-child(6){width:21%}
 .market-stock-identity{display:flex;align-items:center;gap:11px;min-width:0}
-.market-token-icon{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border:1px solid var(--ss-line);border-radius:50%;background:var(--ss-raised);color:var(--ss-secondary);font-size:10px;font-weight:600;letter-spacing:-.03em}
 .market-stock-copy{display:grid;gap:1px;min-width:0}
 .market-stock-copy strong{font-size:12px;font-weight:600;color:var(--ss-text)}
 .market-stock-copy small{overflow:hidden;max-width:240px;color:var(--ss-muted);font-size:10px;text-overflow:ellipsis;white-space:nowrap}
@@ -356,7 +353,5 @@ h1,h2,h3,.ss-overview-value,.market-summary-card .ss-overview-value{font-family:
   --ss-line:#e2e8f0;
   --ss-line-soft:#eef2f7;
 }
-.market-token-icon img{width:24px;height:24px;display:block;object-fit:contain;border-radius:50%}\n.market-token-icon[data-brand="nvidia"]{width:38px;height:38px;flex-basis:38px;border-radius:9px;border-color:#76b900;background:#fff;color:#111}\n.market-token-icon[data-brand="nvidia"] img{width:29px;height:29px;border-radius:0;object-fit:contain}
-.market-token-icon[data-fallback="true"]{font-family:var(--ss-mono);font-size:9px;background:var(--ss-blue-deep);color:var(--ss-blue)}
 .market-section-summary{max-width:62ch;margin:5px 0 0;color:var(--ss-muted);font-size:11px;line-height:1.55}
 :root[data-theme="dark"] .market-section-summary{color:var(--ss-muted)}
