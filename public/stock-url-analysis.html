@@ -18,6 +18,91 @@ html[data-theme=light]{color-scheme:light;--bg:#f4f7fb;--surface:#fff;--raised:#
 @media(max-width:350px){.top-meta{gap:5px}.meta-chip{padding:5px 6px}.brand-name{font-size:11px}.scanner-controls{width:100%}.scanner-readout{flex:1}.node{max-width:45%;white-space:normal}.ledger-row{padding:10px 9px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 </style>
+
+<style id="stock-url-mobile-viewport-fix">
+/* Mobile viewport completion: keep panel headings, status labels and footer readable. */
+html, body {
+  width: 100%;
+  min-width: 320px;
+  max-width: 100%;
+  overflow-x: clip;
+}
+.app, .layout, .workspace, .panel, .workbench,
+.panel-head, .ledger-summary, .ledger-row, .scanner-panel,
+.details, .scope, .detail-grid, .detail {
+  min-width: 0;
+  max-width: 100%;
+}
+.panel-head {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+.panel-head > div {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.panel-title, .panel-caption, .ledger-summary strong,
+.ledger-copy b, .ledger-copy p, .status, .detail strong,
+.detail a, .scope p {
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.ledger-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ledger-summary > div { min-width: 0; }
+.bottom-inner { min-width: 0; }
+@media (max-width: 760px) {
+  .layout {
+    display: block;
+    width: 100%;
+    padding: 14px 12px 20px;
+  }
+  .workspace, .workbench {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+  }
+  .panel-head > div { flex-basis: 100%; }
+  .ledger-row {
+    grid-template-columns: 28px minmax(0, 1fr);
+  }
+  .ledger-row > .status {
+    grid-column: 2;
+    justify-self: start;
+    max-width: 100%;
+    white-space: normal;
+  }
+  .detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+  .topbar-inner, .brand, .top-meta { min-width: 0; max-width: 100%; }
+  .brand { flex-wrap: wrap; }
+  .brand-name { white-space: normal; overflow-wrap: anywhere; }
+  .top-meta { justify-content: flex-start; }
+  .metrics, .ledger-summary, .detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .metrics .metric:last-child { grid-column: auto; }
+  .panel-head { padding: 12px; }
+  .panel-head > div { flex-basis: 100%; }
+  .bottom {
+    position: static;
+    min-height: 0;
+    overflow: visible;
+  }
+  .bottom-inner {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px 12px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .embedded .app { padding-bottom: 0; }
+}
+</style>
+
 </head>
 <body>
 <div class="app">
