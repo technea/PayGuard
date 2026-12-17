@@ -151,8 +151,8 @@ test("URL Analysis cards use a rotating conic-gradient edge sweep and refined SV
 
 test("embedded StockShield fills the dashboard viewport and shares the page scroll", () => {
   const dashboardStyles = readFileSync(new URL("../public/assets/css/dashboard-refinements.css", import.meta.url), "utf8");
-  assert.match(dashboardStyles, /\.pg-stockshield-frame\s*\{[\s\S]*?display:\s*block/);
-  assert.match(dashboardStyles, /\.pg-stockshield-frame\s*\{[\s\S]*?width:\s*100%/);
+  assert.match(dashboardStyles, /\.pg-stockshield-view\s*>\s*\.pg-stockshield-frame\s*\{[\s\S]*?display:\s*block/);
+  assert.match(dashboardStyles, /\.pg-stockshield-view\s*>\s*\.pg-stockshield-frame\s*\{[\s\S]*?width:\s*100%/);
   assert.match(shell, /setAttribute\("scrolling", "no"\)/);
   assert.match(shell, /Math\.min\(30000, Math\.ceil\(event\.data\.height\)\)/);
   assert.match(shell, /new ResizeObserver\(notify\)/);
