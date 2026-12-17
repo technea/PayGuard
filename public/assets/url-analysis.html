@@ -859,40 +859,14 @@ h3 { color:var(--ink); font-size:clamp(15px,1.2vw,16px); line-height:1.38; lette
 </head>
 <body>
 <div class="bgfx" aria-hidden="true"></div>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
-<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
-<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
-<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
-<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></symbol>
-<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></symbol>
-<symbol id="i-critical" viewBox="0 0 24 24"><path d="M8 3h8l5 5v8l-5 5H8l-5-5V8z"/><path d="M12 8v5M12 16.5v.01"/></symbol>
-<symbol id="i-suspicious" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.01"/></symbol>
-<symbol id="i-caution" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16v.01"/></symbol>
-<symbol id="i-nomatch" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8.5 11h5"/></symbol>
-<symbol id="i-expected" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></symbol>
-<symbol id="i-unverified" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17v.01"/></symbol>
-<symbol id="i-notchecked" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><path d="M8 12h8"/></symbol>
-<symbol id="i-unavailable" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M9 5h6a4 4 0 0 1 1 7.9M6.3 8.2A4.5 4.5 0 0 0 7 17h9"/></symbol>
-<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
-<symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
-<symbol id="i-struct" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/><circle cx="16.5" cy="16.5" r="2.5"/><path d="m18.3 18.3 2 2"/></symbol>
-<symbol id="i-look" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path d="M3 3 21 21"/></symbol>
-<symbol id="i-db" viewBox="0 0 24 24"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></symbol>
-<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
-<symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/></symbol>
-<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></symbol>
-<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
-<symbol id="i-candles" viewBox="0 0 24 24"><path d="M5 3v18M12 2v20M19 4v16"/><rect x="2.5" y="7" width="5" height="6" rx="1"/><rect x="9.5" y="10" width="5" height="7" rx="1"/><rect x="16.5" y="6" width="5" height="5" rx="1"/><path d="m3 18 4-3 5 1 7-8 2 1"/></symbol>
-<symbol id="i-shield-scan" viewBox="0 0 24 24"><path d="M12 2.8 20 6v5.5c0 4.9-3.1 8.2-8 9.7-4.9-1.5-8-4.8-8-9.7V6z"/><path d="M8 12h8M12 8v8"/><circle cx="12" cy="12" r="2.2"/></symbol>
-</defs></svg>
+
 
 
 
 <main class="wrap">
   <div class="tabs" role="tablist" aria-label="Analysis type">
-    <button class="tab" role="tab" id="tab-url" aria-selected="true" aria-controls="p-url"><svg class="i module-art" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield-scan"/></svg>URL analysis</button>
-    <button class="tab" role="tab" id="tab-stock" aria-selected="false" aria-controls="p-stock" tabindex="-1"><svg class="i module-art" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-candles"/></svg>Stock URL analysis</button>
+    <button class="tab" role="tab" id="tab-url" aria-selected="true" aria-controls="p-url">URL analysis</button>
+    <button class="tab" role="tab" id="tab-stock" aria-selected="false" aria-controls="p-stock" tabindex="-1">Stock URL analysis</button>
   </div>
 
   <section id="p-url" role="tabpanel" aria-labelledby="tab-url">
@@ -902,7 +876,7 @@ h3 { color:var(--ink); font-size:clamp(15px,1.2vw,16px); line-height:1.38; lette
       <p class="lead">Check a website address for suspicious structure, lookalikes of official Base domains and threat-intelligence signals before you open it. Missing evidence is never treated as safe.</p></div>
       <div class="scene" aria-hidden="true"><div class="halo"></div><div class="fl"><div class="orb">
         <div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div>
-        <div class="cube"><div class="face q1"><svg class="i scene-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield-scan"/></svg></div><div class="face q2"><svg class="i"><use href="#i-shield"/></svg></div><div class="face q3"><svg class="i"><use href="#i-shield"/></svg></div><div class="face q4"><svg class="i"><use href="#i-shield"/></svg></div><div class="face q5"><svg class="i"><use href="#i-shield"/></svg></div><div class="face q6"><svg class="i"><use href="#i-shield"/></svg></div><div class="core"></div></div>
+        <div class="cube"><div class="face q1"></div><div class="face q2"></div><div class="face q3"></div><div class="face q4"></div><div class="face q5"></div><div class="face q6"></div><div class="core"></div></div>
       </div></div></div>
     </div>
 
@@ -910,48 +884,48 @@ h3 { color:var(--ink); font-size:clamp(15px,1.2vw,16px); line-height:1.38; lette
       <label for="url">Website URL</label>
       <div class="row">
         <div class="field" id="field" data-s="idle">
-          <svg class="i"><use href="#i-link"/></svg>
+          
           <input id="url" class="mono" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://example.com/path" aria-describedby="msg">
-          <button class="clr" id="clr" type="button" aria-label="Clear URL" hidden><svg class="i"><use href="#i-x"/></svg></button>
+          <button class="clr" id="clr" type="button" aria-label="Clear URL" hidden>Clear</button>
         </div>
-        <button class="go" id="go" type="button"><svg class="i"><use href="#i-search"/></svg><span>Analyze URL</span></button>
+        <button class="go" id="go" type="button"><span>Analyze URL</span></button>
       </div>
-      <div class="msg" id="msg" data-s="idle" aria-live="polite"><svg class="i"><use href="#i-info"/></svg><span>Paste the full address, starting with https://. No wallet connection or signature is needed.</span></div>
+      <div class="msg" id="msg" data-s="idle" aria-live="polite"><span>Paste the full address, starting with https://. No wallet connection or signature is needed.</span></div>
       <div class="bar" id="bar" hidden><i></i></div>
       <div class="ex">
         <span>Try an example</span>
-        <button class="b2" id="exSus" type="button"><svg class="i"><use href="#i-suspicious"/></svg>Suspicious URL</button>
-        <button class="b2" id="exBase" type="button"><svg class="i"><use href="#i-expected"/></svg>Official Base domain</button>
+        <button class="b2" id="exSus" type="button">Suspicious URL</button>
+        <button class="b2" id="exBase" type="button">Official Base domain</button>
         
       </div>
     </div>
 
     <div class="cov" aria-label="Security coverage">
-      <div class="card"><span class="ci"><svg class="i"><use href="#i-struct"/></svg></span><div><h3>URL structure</h3><p>Suspicious patterns in the host, path and parameters.</p></div></div>
-      <div class="card"><span class="ci"><svg class="i"><use href="#i-look"/></svg></span><div><h3>Domain impersonation</h3><p>Lookalikes of official Base domains.</p></div></div>
-      <div class="card"><span class="ci"><svg class="i"><use href="#i-db"/></svg></span><div><h3>Reputation checks</h3><p>Threat-intelligence provider results.</p></div></div>
+      <div class="card"><div><h3>URL structure</h3><p>Suspicious patterns in the host, path and parameters.</p></div></div>
+      <div class="card"><div><h3>Domain impersonation</h3><p>Lookalikes of official Base domains.</p></div></div>
+      <div class="card"><div><h3>Reputation checks</h3><p>Threat-intelligence provider results.</p></div></div>
     </div>
 
     <div class="sech"><h2>Analysis report</h2></div>
     <div id="out"></div>
 
     <details class="card" id="ml">
-      <summary><svg class="i"><use href="#i-flask"/></svg>Experimental model output<span class="pill s-nomatch" style="font-weight:500">Advisory</span><svg class="i chev"><use href="#i-chev"/></svg></summary>
+      <summary>Experimental model output<span class="pill s-nomatch" style="font-weight:500">Advisory</span></summary>
       <div class="dbody">
-        <div class="note"><svg class="i"><use href="#i-info"/></svg><span>Model output is advisory. It does not control or change the primary security verdict.</span></div>
+        <div class="note"><span>Model output is advisory. It does not control or change the primary security verdict.</span></div>
         <div id="mlBody" style="color:var(--mut);font-size:14px">No model output yet. It appears here after an analysis.</div>
       </div>
     </details>
 
     <details class="card">
-      <summary><svg class="i"><use href="#i-info"/></svg>How to read statuses<svg class="i chev"><use href="#i-chev"/></svg></summary>
+      <summary>How to read statuses</summary>
       <div class="dbody"><div class="leg" id="leg"></div></div>
     </details>
 
     <div class="sech"><h2>Privacy and limitations</h2></div>
     <div class="card priv">
       <div><h3>Never required for URL analysis</h3>
-        <ul><li><svg class="i"><use href="#i-lock"/></svg>Wallet connection</li><li><svg class="i"><use href="#i-lock"/></svg>Signatures or transaction approvals</li><li><svg class="i"><use href="#i-lock"/></svg>Seed phrases or private keys</li></ul></div>
+        <ul><li>Wallet connection</li><li>Signatures or transaction approvals</li><li>Seed phrases or private keys</li></ul></div>
       <div><h3>What a result can and cannot tell you</h3>
         <p>A result reflects only the checks returned for that submission. No known threat match does not mean a website is guaranteed safe.</p>
         <p>Always verify important details independently before you connect, sign or send anything.</p></div>
@@ -965,7 +939,7 @@ h3 { color:var(--ink); font-size:clamp(15px,1.2vw,16px); line-height:1.38; lette
       <p class="lead">Check issuer pages and pool listings against StockShield's issuer-specific checks. A matching ticker alone does not establish token identity.</p></div>
       <div class="scene" aria-hidden="true"><div class="halo"></div><div class="fl"><div class="orb" id="orb2">
         <div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div>
-        <div class="coin"><div class="e" style="--z:-5"></div><div class="e" style="--z:-3"></div><div class="e" style="--z:-1"></div><div class="e" style="--z:1"></div><div class="e" style="--z:3"></div><div class="e" style="--z:5"></div><div class="cf"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-candles"/></svg></div><div class="cb"><svg class="i"><use href="#i-shield"/></svg></div></div>
+        <div class="coin"><div class="e" style="--z:-5"></div><div class="e" style="--z:-3"></div><div class="e" style="--z:-1"></div><div class="e" style="--z:1"></div><div class="e" style="--z:3"></div><div class="e" style="--z:5"></div></div>
       </div></div></div>
     </div>
     <iframe class="stock-analysis-frame" id="stockUrlAnalysisFrame" src="/stock-url-analysis?embedded=1" title="Stock URL Analysis live checker" loading="lazy"></iframe>
@@ -980,7 +954,7 @@ h3 { color:var(--ink); font-size:clamp(15px,1.2vw,16px); line-height:1.38; lette
   const esc = (value) => String(value == null ? "" : value).replace(/[&<>"']/g, (char) => ({
     "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
   })[char]);
-  const ic = (name) => '<svg class="i" aria-hidden="true"><use href="#i-' + name + '"/></svg>';
+  const ic = () => "";
   const states = {
     critical:["Critical","Strong evidence of a known threat. Do not proceed."],
     suspicious:["Suspicious","Warning signs were detected. Verify independently before proceeding."],
