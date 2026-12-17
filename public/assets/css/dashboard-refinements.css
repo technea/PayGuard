@@ -431,7 +431,7 @@ button:active:not(:disabled), [role="button"]:active { transform: translateY(1px
 /* Prevent dashboard grid children from forcing the viewport wider than the device. */
 html, body { max-width: 100%; overflow-x: clip; }
 .workspace-shell, .pg-main-column, .control-matrix, .workspace-intro,
-.pg-stockshield-view, .pg-stockshield-frame { min-width: 0; max-width: 100%; }
+.pg-stockshield-view, .pg-stockshield-view > .pg-stockshield-frame { min-width: 0; max-width: 100%; }
 
  
 /* Mobile selector completion: bounded cards and intact labels. */
@@ -624,7 +624,7 @@ html, body { max-width: 100%; overflow-x: clip; }
     min-width: 0;
     max-width: 100%;
   }
-  .workspace-shell:has(.agent-sidebar) .pg-stockshield-frame {
+  .workspace-shell:has(.agent-sidebar) .pg-stockshield-view > .pg-stockshield-frame {
     width: 100%;
     max-width: 100%;
   }
