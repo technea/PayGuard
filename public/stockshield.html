@@ -9,7 +9,6 @@
   <link rel="icon" type="image/svg+xml" href="/assets/payguard-mark.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="preconnect" href="https://cdn-icons-png.flaticon.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/css/stockshield.css">
   <link rel="stylesheet" href="/assets/css/afterbook-stockshield.css">
@@ -18,10 +17,8 @@
   <link rel="stylesheet" href="/assets/css/dashboard-polish.css">
   <link rel="stylesheet" href="/assets/css/dashboard-refinements.css">
   <link rel="stylesheet" href="/assets/css/stockshield-responsive-final.css?v=mobile-360-390">
-  <script src="/assets/js/stock-icons.js" defer></script>
   <script src="/assets/js/stockshield.js" defer></script>
   <script src="/assets/js/dashboard-shell.js" defer></script>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/bold/style.css">
     <link rel="stylesheet" href="/assets/css/payguard-phosphor-nav.css">
 </head>
 
@@ -42,7 +39,7 @@
       <section class="ss-intro" aria-labelledby="page-title">
         <div>
           <p class="ss-kicker">PAYGUARD · BASE MAINNET</p>
-          <h1 id="page-title" class="ss-title-with-icon"><img class="ss-title-art" src="https://cdn-icons-png.flaticon.com/512/10438/10438502.png" alt="" width="56" height="56" loading="eager" decoding="async"><span>Base tokenized stocks</span></h1>
+          <h1 id="page-title">Base tokenized stocks</h1>
           <p class="ss-lede">Review Base tokenized stocks, compare issuer NAV with Base prices, and inspect pool liquidity and on-chain security.</p>
         </div>
         <div class="ss-network" aria-label="StockShield network">
@@ -54,22 +51,22 @@
 
       <section class="ss-overview market-summary" aria-label="Base tokenized-stock data summary">
         <article class="ss-overview-cell market-summary-card">
-          <div class="ss-overview-label-row"><img class="ss-metric-icon ss-metric-icon-tracked-stocks" src="https://cdn-icons-png.flaticon.com/512/15342/15342554.png" alt="" width="40" height="40" loading="lazy" decoding="async"><div class="ss-overview-label">Tracked tokenized stocks</div></div>
+          <div class="ss-overview-label-row"><div class="ss-overview-label">Tracked tokenized stocks</div></div>
           <div class="ss-overview-value" id="market-total">—</div>
           <p>Base tokenized-stock listings</p>
         </article>
         <article class="ss-overview-cell market-summary-card">
-          <div class="ss-overview-label-row"><img class="ss-metric-icon ss-metric-icon-base-price" src="https://cdn-icons-png.flaticon.com/512/9462/9462875.png" alt="" width="40" height="40" loading="lazy" decoding="async"><div class="ss-overview-label">Stocks with a Base price</div></div>
+          <div class="ss-overview-label-row"><div class="ss-overview-label">Stocks with a Base price</div></div>
           <div class="ss-overview-value" id="market-price-count">—</div>
           <p>Stocks with a Base market price</p>
         </article>
         <article class="ss-overview-cell market-summary-card">
-          <div class="ss-overview-label-row"><img class="ss-metric-icon ss-metric-icon-pool-liquidity" src="https://cdn-icons-png.flaticon.com/512/7038/7038205.png" alt="" width="40" height="40" loading="lazy" decoding="async"><div class="ss-overview-label">Stocks with pool liquidity</div></div>
+          <div class="ss-overview-label-row"><div class="ss-overview-label">Stocks with pool liquidity</div></div>
           <div class="ss-overview-value" id="market-liquidity-count">—</div>
           <p>Stocks with available Base pool liquidity</p>
         </article>
         <article class="ss-overview-cell market-summary-card">
-          <div class="ss-overview-label-row"><img class="ss-metric-icon ss-metric-icon-missing-market-data" src="https://cdn-icons-png.flaticon.com/512/12392/12392683.png" alt="" width="40" height="40" loading="lazy" decoding="async"><div class="ss-overview-label">Stocks missing price or liquidity</div></div>
+          <div class="ss-overview-label-row"><div class="ss-overview-label">Stocks missing price or liquidity</div></div>
           <div class="ss-overview-value" id="market-missing-count">—</div>
           <p>Missing prices and pool data remain visible below</p>
         </article>
@@ -77,17 +74,17 @@
 
       <section class="market-insight-grid" aria-label="Base stock market coverage charts">
         <article class="market-insight-card">
-          <div class="market-insight-head"><div class="market-insight-title"><img class="ss-chart-art ss-chart-art-coverage" src="https://cdn-icons-png.flaticon.com/512/11472/11472055.png" alt="" width="46" height="46" loading="lazy" decoding="async"><div><p class="ss-kicker">STOCK COVERAGE</p><h2>Base stock data coverage</h2></div></div><span class="market-chart-note">498 Base tokenized-stock listings</span></div>
+          <div class="market-insight-head"><div class="market-insight-title"><div><p class="ss-kicker">STOCK COVERAGE</p><h2>Base stock data coverage</h2></div></div><span class="market-chart-note">498 Base tokenized-stock listings</span></div>
           <div id="market-coverage-chart" class="market-bar-chart" role="img" aria-label="Base tokenized-stock price and liquidity coverage chart"></div>
           <p class="market-chart-footnote">Coverage reflects available market data. Missing values are not treated as zero.</p>
         </article>
         <article class="market-insight-card">
-          <div class="market-insight-head"><div class="market-insight-title"><img class="ss-chart-art ss-chart-art-nav" src="https://cdn-icons-png.flaticon.com/512/12513/12513143.png" alt="" width="46" height="46" loading="lazy" decoding="async"><div><p class="ss-kicker">ISSUER NAV GAP</p><h2>Coinbase issuer NAV vs Base pool price</h2></div></div><span class="market-chart-note">Stocks with both prices</span></div>
+          <div class="market-insight-head"><div class="market-insight-title"><div><p class="ss-kicker">ISSUER NAV GAP</p><h2>Coinbase issuer NAV vs Base pool price</h2></div></div><span class="market-chart-note">Stocks with both prices</span></div>
           <div id="market-gap-chart" class="market-bar-chart" role="img" aria-label="Coinbase issuer NAV and Base pool price gap chart"></div>
           <p class="market-chart-footnote">Premium or discount is calculated only when both the Base pool price and issuer NAV are available. It is not an executable quote.</p>
         </article>
         <article class="market-insight-card">
-          <div class="market-insight-head"><div class="market-insight-title"><img class="ss-chart-art ss-chart-art-liquidity" src="https://cdn-icons-png.flaticon.com/512/10503/10503976.png" alt="" width="46" height="46" loading="lazy" decoding="async"><div><p class="ss-kicker">BASE LIQUIDITY</p><h2>Liquidity bands</h2></div></div><span class="market-chart-note">Across Base pools</span></div>
+          <div class="market-insight-head"><div class="market-insight-title"><div><p class="ss-kicker">BASE LIQUIDITY</p><h2>Liquidity bands</h2></div></div><span class="market-chart-note">Across Base pools</span></div>
           <div id="market-liquidity-chart" class="market-bar-chart" role="img" aria-label="Base pool liquidity bands chart"></div>
           <p class="market-chart-footnote">Displayed liquidity is indicative and may differ from executable market depth.</p>
         </article>
@@ -100,9 +97,9 @@
       </section>
 
       <nav class="ss-section-nav" aria-label="StockShield sections">
-        <a href="#stock-directory" aria-current="page"><img class="ss-nav-art" src="https://cdn-icons-png.flaticon.com/512/14815/14815758.png" alt="" width="36" height="36" loading="lazy" decoding="async"><span>Tokenized stocks</span></a>
-        <a href="#contract-investigation"><img class="ss-nav-art" src="https://cdn-icons-png.flaticon.com/512/15755/15755024.png" alt="" width="36" height="36" loading="lazy" decoding="async"><span>Token verification</span></a>
-        <a href="#inspection-results"><img class="ss-nav-art" src="https://cdn-icons-png.flaticon.com/512/17561/17561915.png" alt="" width="36" height="36" loading="lazy" decoding="async"><span>Security evidence</span></a>
+        <a href="#stock-directory" aria-current="page"><span>Tokenized stocks</span></a>
+        <a href="#contract-investigation"><span>Token verification</span></a>
+        <a href="#inspection-results"><span>Security evidence</span></a>
       </nav>
 
       <section id="stock-directory" class="ss-evidence-section ss-discovery market-tape-panel" aria-labelledby="discovery-title">
@@ -147,7 +144,6 @@
         <div class="ss-section-head market-history-head">
           <div class="market-history-heading">
             <button id="stock-history-back" class="market-history-back" type="button">‹ Back to stocks</button>
-            <div id="stock-history-icon" class="market-token-icon market-history-icon" aria-hidden="true"></div>
             <div class="market-history-title-copy">
               <p class="ss-kicker">BASE POOL · REAL OHLCV</p>
               <h2 id="stock-history-title">Base pool price history <span id="stock-history-ticker"></span></h2>
@@ -267,7 +263,7 @@
         <p class="ss-disclaimer">StockShield compares a Base token's public contract and pool evidence with Coinbase issuer references. It does not establish share ownership, custody, redemption rights or underlying-asset backing. Missing evidence keeps the token unverified.</p>
       </section>
     </main>
-    <footer class="ss-footer"><span>PayGuard StockShield</span><span>Read-only security intelligence for Base</span><small class="ss-icon-credit">Flaticon icons by <a href="https://www.flaticon.com/free-icon/stock-market_10438502" target="_blank" rel="noopener noreferrer">kmg design</a>, <a href="https://www.flaticon.com/free-icon/investment-portfolio_15342554" target="_blank" rel="noopener noreferrer">gravisio</a>, <a href="https://www.flaticon.com/free-icon/investment-portfolio_14815758" target="_blank" rel="noopener noreferrer">Indah Rusiati</a>, <a href="https://www.flaticon.com/free-icon/candlestick-chart_9462875" target="_blank" rel="noopener noreferrer">Muhammad_Usman</a>, <a href="https://www.flaticon.com/free-icon/candlestick-chart_11472055" target="_blank" rel="noopener noreferrer">rizal2109</a>, <a href="https://www.flaticon.com/free-icon/liquidity_7038205" target="_blank" rel="noopener noreferrer">Eucalyp</a>, <a href="https://www.flaticon.com/free-icon/warning_12392683" target="_blank" rel="noopener noreferrer">IYIKON</a>, <a href="https://www.flaticon.com/free-icon/price-comparison_12513143" target="_blank" rel="noopener noreferrer">gravisio</a>, <a href="https://www.flaticon.com/free-icon/liquidity_10503976" target="_blank" rel="noopener noreferrer">afif fudin</a>, <a href="https://www.flaticon.com/free-icon/security-shield_15755024" target="_blank" rel="noopener noreferrer">Indah Rusiati</a>, and <a href="https://www.flaticon.com/free-icon/verified-document_17561915" target="_blank" rel="noopener noreferrer">Iconsmeet</a> via <a href="https://www.flaticon.com/free-icons/stock" target="_blank" rel="noopener noreferrer">Flaticon</a>.</small></footer>
+    <footer class="ss-footer"><span>PayGuard StockShield</span><span>Read-only security intelligence for Base</span></footer>
   </div>
 
 </body>
