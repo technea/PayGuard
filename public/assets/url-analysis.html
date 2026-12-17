@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>PayGuard — URL Security Analysis</title>
-<meta name="claude:search" content="A cybersecurity dashboard for checking website URLs for phishing, lookalike Base domains and threat-intelligence signals. Paste a link to see a risk verdict and findings. Dark cyber look with a rotating 3D shield, radar scan animation and a perspective grid. A second tab checks tokenized-stock links (issuer pages, liquidity pools) with a spinning 3D coin, ticker tape and animated gauges. Also known as a URL scanner or phishing checker.">
+<meta name="claude:search" content="A cybersecurity dashboard for checking submitted website URLs for phishing patterns, suspicious URL structure and lookalike Base domains. Paste a link to review local URL signals and an advisory model result. A second tab checks tokenized-stock issuer links and recorded domain evidence.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -855,7 +855,7 @@ h3 { color:var(--ink); font-size:clamp(15px,1.2vw,16px); line-height:1.38; lette
 
 </style>
   <link rel="stylesheet" href="/assets/css/url-analysis-responsive.css?v=url-mobile-icons-20261217">
-<style>.tabs .module-art{width:25px;height:25px;flex:none}.face .scene-icon{width:54px;height:54px;stroke-width:1.6}.coin .cf{font-size:0}.coin .cf svg{width:64px;height:64px;display:block;stroke-width:1.55}.coin .cb svg{width:46px;height:46px;display:block}</style>
+<style>.tabs .module-art{width:25px;height:25px;flex:none}.face .scene-icon{width:54px;height:54px;stroke-width:1.6}.coin .cf{font-size:0}.coin .cf svg{width:64px;height:64px;display:block;stroke-width:1.55}.coin .cb svg{width:46px;height:46px;display:block}#p-url .cov{grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:720px){#p-url .cov{grid-template-columns:1fr}}</style>
 </head>
 <body>
 <div class="bgfx" aria-hidden="true"></div>
@@ -897,9 +897,9 @@ h3 { color:var(--ink); font-size:clamp(15px,1.2vw,16px); line-height:1.38; lette
 
   <section id="p-url" role="tabpanel" aria-labelledby="tab-url">
     <div class="hero">
-      <div><div class="eyebrow mono"><i></i>THREAT INTELLIGENCE · READ-ONLY</div>
+      <div><div class="eyebrow mono"><i></i>URL INSPECTION · READ-ONLY</div>
       <h1>URL <span class="g">security analysis</span></h1>
-      <p class="lead">Check a website address for suspicious structure, lookalikes of official Base domains and threat-intelligence signals before you open it. Missing evidence is never treated as safe.</p></div>
+      <p class="lead">Check submitted URLs for suspicious structure, misleading hostnames, and lookalikes of official Base domains before you open them. PayGuard inspects URL text only; missing evidence remains unverified.</p></div>
       <div class="scene" aria-hidden="true"><div class="halo"></div><div class="fl"><div class="orb">
         <div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div>
         <div class="cube"><div class="face q1"><svg class="i scene-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield-scan"/></svg></div><div class="face q2"><svg class="i"><use href="#i-shield"/></svg></div><div class="face q3"><svg class="i"><use href="#i-shield"/></svg></div><div class="face q4"><svg class="i"><use href="#i-shield"/></svg></div><div class="face q5"><svg class="i"><use href="#i-shield"/></svg></div><div class="face q6"><svg class="i"><use href="#i-shield"/></svg></div><div class="core"></div></div>
@@ -929,7 +929,6 @@ h3 { color:var(--ink); font-size:clamp(15px,1.2vw,16px); line-height:1.38; lette
     <div class="cov" aria-label="Security coverage">
       <div class="card"><span class="ci"><svg class="i"><use href="#i-struct"/></svg></span><div><h3>URL structure</h3><p>Suspicious patterns in the host, path and parameters.</p></div></div>
       <div class="card"><span class="ci"><svg class="i"><use href="#i-look"/></svg></span><div><h3>Domain impersonation</h3><p>Lookalikes of official Base domains.</p></div></div>
-      <div class="card"><span class="ci"><svg class="i"><use href="#i-db"/></svg></span><div><h3>Reputation checks</h3><p>Threat-intelligence provider results.</p></div></div>
     </div>
 
     <div class="sech"><h2>Analysis report</h2></div>
@@ -1032,10 +1031,8 @@ h3 { color:var(--ink); font-size:clamp(15px,1.2vw,16px); line-height:1.38; lette
   }
   function mapVerdict(verdict) {
     const mapping = {
-      KNOWN_MALICIOUS:["critical","Known malicious URL"],
       SUSPICIOUS:["suspicious","Suspicious URL"],
       CAUTION:["caution","Caution"],
-      NO_KNOWN_THREAT:["nomatch","No known threat match"],
       EXPECTED_DOMAIN_MATCH:["expected","Expected domain match"],
       UNVERIFIED:["unverified","Unverified"],
       NOT_CHECKED:["notchecked","Not checked"]
@@ -1052,14 +1049,6 @@ h3 { color:var(--ink); font-size:clamp(15px,1.2vw,16px); line-height:1.38; lette
     if (["unavailable","error","timeout"].includes(status)) return "unavailable";
     if (status === "warning") return severity === "high" ? "suspicious" : "caution";
     return severity === "high" || severity === "critical" ? "suspicious" : (severity === "medium" || severity === "low" ? "caution" : "notchecked");
-  }
-  function reputationState(reputation) {
-    const status = String(reputation && reputation.status || "NOT_CHECKED").toUpperCase();
-    if (status === "MATCH") return ["critical","Threat match"];
-    if (status === "NO_MATCH") return ["nomatch","No matching record"];
-    if (status === "UNAVAILABLE" || status === "ERROR") return ["unavailable","Unavailable"];
-    if (status === "NOT_CONFIGURED" || status === "NOT_REQUESTED") return ["notchecked",status.replace(/_/g," ")];
-    return ["unverified",status.replace(/_/g," ")];
   }
   function safeUrlParts(rawUrl,data) {
     let u;
@@ -1089,7 +1078,6 @@ h3 { color:var(--ink); font-size:clamp(15px,1.2vw,16px); line-height:1.38; lette
     const rawVerdict = String(data.verdict || "UNVERIFIED").toUpperCase();
     const main = mapVerdict(rawVerdict);
     const checks = Array.isArray(data.checks) ? data.checks : (Array.isArray(data.findings) ? data.findings : []);
-    const reputation = reputationState(data.reputation);
     const baseStatus = data.isOfficialBaseProject ? ["expected","Verified official Base domain"] :
       (data.isBaseImpersonation ? ["critical","Possible Base impersonation"] : ["unverified","No official Base match"]);
     const urlParts = safeUrlParts(rawUrl,data);
@@ -1125,7 +1113,6 @@ h3 { color:var(--ink); font-size:clamp(15px,1.2vw,16px); line-height:1.38; lette
       '<dl class="meta" style="margin:0">' +
       '<div class="m s3"><dt>Hostname</dt><dd class="mono">' + esc(data.hostname || urlParts.host) + '</dd></div>' +
       '<div class="m s3"><dt>Checks returned</dt><dd><b>' + checks.length + '</b> <span style="color:var(--mut)">from live analysis</span></dd></div>' +
-      '<div class="m s3"><dt>Threat intelligence</dt><dd>' + pill(reputation[0],reputation[1]) + '</dd></div>' +
       '<div class="m s3"><dt>Base domain</dt><dd>' + pill(baseStatus[0],baseStatus[1]) + '</dd></div></dl>' +
       '<div class="fh">Findings<span>' + checks.length + ' returned</span></div>' + findings +
       '<div class="next">' + ic("arrow") + '<div><b>Recommended next action</b><p>' +
@@ -1140,7 +1127,7 @@ h3 { color:var(--ink); font-size:clamp(15px,1.2vw,16px); line-height:1.38; lette
       verdict:"UNVERIFIED",riskLevel:"UNKNOWN",statusCategory:"UNVERIFIED",
       summary:"Live URL analysis is unavailable. No local fallback verdict was substituted.",
       checks:[{id:"live_analysis",severity:"info",status:"unavailable",detail:String(error || "The PayGuard security service did not return a result.")}],
-      reputation:{status:"UNAVAILABLE"},recommendation:"Retry when the PayGuard API is available. Do not treat this result as safe."
+      recommendation:"Retry when the PayGuard API is available. This result remains UNVERIFIED."
     });
   }
   function empty() {
@@ -1157,12 +1144,12 @@ h3 { color:var(--ink); font-size:clamp(15px,1.2vw,16px); line-height:1.38; lette
     button.innerHTML='<span class="spin"></span><span>Analyzing…</span>';
     scan.classList.add("busy");
     $("#bar").hidden=false;
-    output.innerHTML='<div class="card stage"><div class="iso"><div class="stack"><div class="pl" style="--z:0;--d:1.9s">' + ic("db") + '</div><div class="pl" style="--z:46;--d:1.1s">' + ic("look") + '</div><div class="pl" style="--z:92;--d:.3s">' + ic("struct") + '</div></div></div><div><h3>Running live checks</h3><ul class="ck"><li style="--d:.9s"><i></i>URL structure and domain signals</li><li style="--d:1.7s"><i></i>Threat-intelligence lookup</li><li style="--d:2.5s"><i></i>Evidence and status mapping</li></ul></div></div>';
+    output.innerHTML='<div class="card stage"><div class="iso"><div class="stack"><div class="pl" style="--z:0;--d:1.9s">' + ic("db") + '</div><div class="pl" style="--z:46;--d:1.1s">' + ic("look") + '</div><div class="pl" style="--z:92;--d:.3s">' + ic("struct") + '</div></div></div><div><h3>Running live checks</h3><ul class="ck"><li style="--d:.9s"><i></i>URL structure and domain signals</li><li style="--d:1.7s"><i></i>Official-domain and lookalike checks</li><li style="--d:2.5s"><i></i>Evidence and status mapping</li></ul></div></div>';
     setMessage("idle","PayGuard is checking the submitted URL. The target website itself is not opened.");
     try {
       const response=await fetch("/api/analyze-url",{
         method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({url:rawUrl,checkReputation:true})
+        body:JSON.stringify({url:rawUrl})
       });
       const payload=await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || ("URL analysis failed (HTTP " + response.status + ")."));
