@@ -110,7 +110,7 @@ test("StockShield visible copy is specific to Base tokenized stocks and verifica
 });
 
 test("StockShield uses text-only stock identities and no UI icon assets", () => {
-  assert.doesNotMatch(html, /ss-title-art|ss-metric-icon|ss-chart-art|ss-nav-art|stock-history-icon|cdn-icons-png|stock-icons\\.js|phosphor-icons/i);
+  assert.doesNotMatch(html, /ss-title-art|ss-metric-icon|ss-chart-art|ss-nav-art|stock-history-icon|cdn-icons-png|stock-icons\.js|phosphor-icons/i);
   assert.doesNotMatch(script, /makeStockIcon|market-token-icon|PayGuardStockIcons|simpleicons/i);
 });
 
@@ -137,8 +137,7 @@ test("URL Analysis cards use a rotating conic-gradient edge sweep without icon a
   assert.match(page, /#p-url \.cov \.card::before/);
   assert.match(page, /#p-url \.scan::before\s*\{\s*display:block/);
   assert.match(page, /conic-gradient\(/);
-  assert.match(page, /#p-url \.ci svg\.i/);
-  assert.match(page, /#p-url \.cov \.card:hover \.ci svg\.i/);
+  assert.doesNotMatch(page, /<svg\\b|<use\\b|#i-/i);
   assert.match(page, /prefers-reduced-motion:reduce/);
 });
 
