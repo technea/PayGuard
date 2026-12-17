@@ -448,34 +448,6 @@
     if (observed) params.set("updated", String(observed));
     return `/calculators?${params.toString()}`;
   };
-  const makeStockIcon = (stock, ticker) => {
-    const icon = document.createElement("span");
-    icon.className = "market-token-icon";
-    const label = String(ticker || stock?.symbol || "SS").replace(/[^A-Z0-9]/gi, "").slice(0, 3).toUpperCase() || "SS";
-    const resolved = window.PayGuardStockIcons?.resolve?.(stock, ticker) || { fallback: label };
-    if (resolved.brand) icon.dataset.brand = resolved.brand;
-    const image = document.createElement("img");
-    image.alt = `${stock.name || ticker || stock.symbol} logo`;
-    image.loading = "lazy";
-    image.decoding = "async";
-    image.referrerPolicy = "no-referrer";
-    const showFallback = () => {
-      if (resolved.fallbackUrl && image.src !== resolved.fallbackUrl) {
-        image.src = resolved.fallbackUrl;
-        icon.dataset.fallback = "true";
-        return;
-      }
-      image.removeEventListener("error", showFallback);
-      icon.replaceChildren();
-      icon.textContent = resolved.fallback || label;
-      icon.dataset.fallback = "true";
-    };
-    image.addEventListener("error", showFallback);
-    image.src = resolved.url || resolved.fallbackUrl || "";
-    if (!image.src) showFallback();
-    icon.appendChild(image);
-    return icon;
-  };
   const renderDiscovery = () => {
     const query = $("discovery-search").value.trim().toLowerCase();
     const sort = $("discovery-sort").value;
@@ -527,7 +499,6 @@
       identity.className = "market-stock-column";
       const identityWrap = document.createElement("div");
       identityWrap.className = "market-stock-identity";
-      const icon = makeStockIcon(stock, ticker);
       const textWrap = document.createElement("span");
       textWrap.className = "market-stock-copy";
       const symbol = document.createElement("strong");
@@ -535,7 +506,7 @@
       const name = document.createElement("small");
       name.textContent = stock.name;
       textWrap.append(symbol, name);
-      identityWrap.append(icon, textWrap);
+      identityWrap.appendChild(textWrap);
       identity.appendChild(identityWrap);
 
       const referenceCell = makeCell(referencePrice === null ? "—" : marketMoney(referencePrice), "ss-number market-reference-cell");
@@ -713,8 +684,6 @@
     $("stock-history-current-change").textContent = currentChange === null
       ? "24h price change unavailable"
       : `${currentChange > 0 ? "+" : ""}${currentChange.toFixed(2)}% over 24h`;
-    $("stock-history-icon").replaceChildren();
-    if (ticker) $("stock-history-icon").appendChild(makeStockIcon(data || { symbol: ticker }, ticker));
     for (const period of ["24h", "7d", "1m"]) {
       const metrics = data?.metrics?.[period];
       $(`stock-history-volume-${period}`).textContent = historyUsd(metrics?.volume_usd);
