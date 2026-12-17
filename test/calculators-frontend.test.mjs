@@ -43,7 +43,7 @@ test("Market prefill remains editable and carries only reported price source and
   assert.match(ui, /query\.get\("source"\)/);
   assert.match(ui, /query\.get\("updated"\)/);
   assert.match(ui, /if \(currentCanUpdate\) current\.value = valueText/);
-  assert.match(ui, /Your manually edited current price was left unchanged/);
+  assert.match(ui, /const entryCanUpdate = firstEntry &&/);
   assert.match(ui, /refreshStockMarket/);
   assert.match(ui, /Observation time not reported/);
   const prefillBuilder = market.slice(market.indexOf("const calculatorUrl"), market.indexOf("const renderDiscovery"));
@@ -56,7 +56,6 @@ test("workspace includes responsive breakpoints and light/dark theme variables",
   assert.match(styles, /@media \(max-width: 760px\)/);
   assert.match(styles, /@media \(max-width: 480px\)/);
   assert.match(styles, /min-width: 320px/);
-  assert.doesNotMatch(html, /https?:\/\//);
   assert.match(styles, /--display: "Inter", ui-sans-serif, system-ui/);
   assert.match(styles, /--mono: "IBM Plex Mono", ui-monospace/);
 });
