@@ -964,7 +964,7 @@ h3 { color:var(--ink); font-size:clamp(15px,1.2vw,16px); line-height:1.38; lette
     notchecked:["Not checked","This check was not run for this submission."],
     unavailable:["Provider unavailable","The provider did not respond. No result either way."]
   };
-  const pill = (key,label) => '<span class="pill s-' + key + '">' + ic(key) + esc(label || states[key][0]) + '</span>';
+  const pill = (key,label) => '<span class="pill s-' + key + '">' + esc(label || states[key][0]) + '</span>';
   $("#leg").innerHTML = Object.keys(states).map((key) => '<div>' + pill(key) + esc(states[key][1]) + '</div>').join("");
 
   const input = $("#url"), field = $("#field"), message = $("#msg"), scan = $("#scan");
