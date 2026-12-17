@@ -97,37 +97,6 @@
     shell.insertBefore(aside, header);
     addThemeButton(header.querySelector(".ss-topnav"));
   };
-  const showWorkspaceView = (viewName) => {
-    const main = document.querySelector(".pg-main-column");
-    const intro = main?.querySelector(".workspace-intro");
-    const matrix = main?.querySelector(".control-matrix");
-    const stockView = main?.querySelector("#pg-stockshield-view");
-    const agentView = main?.querySelector("#pg-agent-view");
-    const tab = document.querySelector(".pg-stockshield-tab");
-    const agentTab = document.querySelector(".pg-agent-tab");
-    if (!main || !intro || !matrix || !stockView || !agentView) return;
-    const showStock = viewName === "stockshield";
-    const showAgent = viewName === "agent";
-    intro.hidden = showStock || showAgent; matrix.hidden = showStock || showAgent;
-    stockView.hidden = !showStock; agentView.hidden = !showAgent;
-    tab?.classList.toggle("active", showStock); tab?.setAttribute("aria-pressed", String(showStock));
-    agentTab?.classList.toggle("active", showAgent); agentTab?.setAttribute("aria-pressed", String(showAgent));
-    if (showStock) {
-      const stockFrame = main.querySelector(".pg-stockshield-frame:not(.pg-agent-frame)");
-      window.requestAnimationFrame(() => stockFrame?.contentWindow?.postMessage({ type:"payguard-measure-height" }, location.origin));
-    }
-    document.querySelectorAll(".pg-sidebar .module-nav-btn").forEach((button) => {
-      button.classList.toggle("active", !showStock && !showAgent && button.id === "tabUrl");
-      button.setAttribute("aria-pressed", String(!showStock && !showAgent));
-    });
-  };
-  const activateModuleFromHash = () => {
-    const id = location.hash.slice(1);
-    if (id === "stockshield" || id === "agent") { showWorkspaceView(id); return; }
-    showWorkspaceView(null);
-    const map = { tabUrl:"url" };
-    if (map[id] && typeof window.selectModule === "function") window.selectModule(map[id]);
-  };
   const start = () => {
     if (new URLSearchParams(location.search).get("embed") === "1") {
       root.dataset.embed = "true";
