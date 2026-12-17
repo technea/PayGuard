@@ -177,7 +177,6 @@
             color: var(--text-primary);
         }
 
-        .tele-stat-pill svg {
             width: 14px;
             height: 14px;
             stroke: var(--accent-cyan);
@@ -284,7 +283,6 @@
             color: var(--text-primary);
         }
 
-        .header-label svg {
             width: 17px;
             height: 17px;
             stroke: var(--accent-cyan);
@@ -388,7 +386,6 @@
             white-space: nowrap;
         }
 
-        .module-nav-btn svg {
             width: 14px;
             height: 14px;
             stroke-width: 1.8;
@@ -455,7 +452,6 @@
             gap: 6px;
         }
 
-        .preset-pill svg {
             width: 13px;
             height: 13px;
             stroke-width: 1.8;
@@ -544,7 +540,6 @@
             white-space: nowrap;
         }
 
-        .audit-trigger-btn svg {
             width: 16px;
             height: 16px;
             stroke: #000000;
@@ -626,7 +621,6 @@
             text-transform: uppercase;
         }
 
-        .verdict-seal svg {
             width: 18px;
             height: 18px;
             stroke-width: 2;
@@ -712,7 +706,6 @@
             gap: 6px;
         }
 
-        .tri-box-title svg {
             width: 14px;
             height: 14px;
             stroke: var(--accent-cyan);
@@ -1438,9 +1431,6 @@
                     <div class="verdict-bar">
                         <div>
                             <div class="verdict-seal crit" id="verdictBadge">
-                                <span id="verdictIcon">
-                                    
-                                </span>
                                 <span id="verdictText">CRITICAL THREAT INTERCEPTED</span>
                             </div>
                             <div style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-secondary); margin-top: 8px;">
@@ -1587,11 +1577,6 @@
     let currentBlock = 22481948;
 
     // SVG Icons
-    const ICONS = {
-        block: ``,
-        caution: ``,
-        pass: ``
-    };
 
     // Known Web3 Test Samples
     const SAMPLES = {
@@ -2062,7 +2047,7 @@
         const card = document.getElementById('scanResultCard');
         const badge = document.getElementById('verdictBadge');
         const badgeText = document.getElementById('verdictText');
-        const badgeIcon = document.getElementById('verdictIcon');
+
         const targetName = document.getElementById('resultTargetName');
         const targetType = document.getElementById('resultTargetType');
         const scoreLabel = document.getElementById('riskScoreLabel');
@@ -2084,24 +2069,21 @@
         badge.className = 'verdict-seal';
         if (res.verdict === 'RISK_DETECTED' || res.verdict === 'CRITICAL') {
             badge.classList.add('crit');
-            badgeIcon.innerHTML = ICONS.block;
             badgeText.textContent = 'RISK DETECTED';
             scoreLabel.textContent = `${res.score} / 100 [CRITICAL]`;
             scoreLabel.style.color = 'var(--accent-red)';
             scoreFill.style.backgroundColor = 'var(--accent-red)';
             advisoryAction.style.color = 'var(--accent-red)';
         } else if (['ERROR','UNVERIFIED','NOT_CHECKED','RPC_UNAVAILABLE','PARTIAL','UPCOMING','PENDING'].includes(res.verdict)) {
-            badge.classList.add(['PARTIAL','PENDING'].includes(res.verdict) ? 'warn' : 'neutral'); badgeIcon.innerHTML = ICONS.caution;
-            const stateLabels = { ERROR: 'SECURITY CHECK UNAVAILABLE', UNVERIFIED: 'COULD NOT VERIFY', NOT_CHECKED: 'CHECK NOT PERFORMED', RPC_UNAVAILABLE: 'BASE NETWORK CHECK UNAVAILABLE', PARTIAL: 'PARTIAL RESULTS', UPCOMING: 'NOT AVAILABLE YET', PENDING: 'CHECKING' };
+            badge.classList.add(['PARTIAL','PENDING'].includes(res.verdict) ? 'warn' : 'neutral'); const stateLabels = { ERROR: 'SECURITY CHECK UNAVAILABLE', UNVERIFIED: 'COULD NOT VERIFY', NOT_CHECKED: 'CHECK NOT PERFORMED', RPC_UNAVAILABLE: 'BASE NETWORK CHECK UNAVAILABLE', PARTIAL: 'PARTIAL RESULTS', UPCOMING: 'NOT AVAILABLE YET', PENDING: 'CHECKING' };
             badgeText.textContent = stateLabels[res.verdict];
             scoreLabel.textContent = 'NOT SCORED — INSUFFICIENT EVIDENCE'; scoreLabel.style.color = 'var(--text-secondary)';
             scoreFill.style.backgroundColor = 'var(--text-secondary)'; advisoryAction.style.color = 'var(--text-secondary)';
         } else if (res.verdict === 'NO_RISK_SIGNAL') {
-            badge.classList.add('neutral'); badgeIcon.innerHTML = ICONS.caution; badgeText.textContent = 'NO RISK SIGNAL DETECTED';
+            badge.classList.add('neutral'); badgeText.textContent = 'NO RISK SIGNAL DETECTED';
             scoreLabel.textContent = 'NOT A SAFETY GUARANTEE'; scoreLabel.style.color = 'var(--text-secondary)'; scoreFill.style.backgroundColor = 'var(--text-secondary)'; advisoryAction.style.color = 'var(--text-secondary)';
         } else if (res.verdict === 'WARNING') {
             badge.classList.add('warn');
-            badgeIcon.innerHTML = ICONS.caution;
             badgeText.textContent = 'ADVISORY WARNING';
             scoreLabel.textContent = `${res.score} / 100 [MEDIUM]`;
             scoreLabel.style.color = 'var(--accent-amber)';
@@ -2109,7 +2091,6 @@
             advisoryAction.style.color = 'var(--accent-amber)';
         } else {
             badge.classList.add('neutral');
-            badgeIcon.innerHTML = ICONS.caution;
             badgeText.textContent = 'NO RISK SIGNAL DETECTED';
             scoreLabel.textContent = 'NOT A SAFETY GUARANTEE';
             scoreLabel.style.color = 'var(--text-secondary)';
