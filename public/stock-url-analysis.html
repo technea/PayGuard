@@ -899,6 +899,89 @@ body.embedded .result-panel{margin-top:14px}
   .scanner-telemetry{display:block}
   .scanner-help{text-align:left;margin-top:4px}
 }
+
+/* Responsive workbench refinements: preserve readable controls and prevent clipped content. */
+@media(max-width:900px){
+  .security-shell{width:100%;padding-inline:clamp(14px,3vw,28px)}
+  body.embedded .security-shell{padding-inline:clamp(12px,2.6vw,24px)}
+  .security-header{grid-template-columns:minmax(0,1fr);align-items:start}
+  .posture-grid{max-width:none}
+  .workbench{grid-template-columns:minmax(0,1fr)}
+  .scanner-panel{min-width:0}
+}
+@media(max-width:680px){
+  .security-shell{padding:18px 14px 76px}
+  body.embedded .security-shell{padding:14px 12px 18px}
+  .sec-headline{font-size:clamp(25px,7vw,34px)}
+  .header-subtitle{font-size:13px}
+  .posture-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px}
+  .posture-tile{min-height:64px;padding:10px}
+  .posture-tile small{font-size:10px;letter-spacing:.06em}
+  .posture-tile strong{font-size:11px;overflow-wrap:anywhere}
+  .input-row{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:6px}
+  .input-prefix{display:none}
+  #sec-url-input{display:block;width:100%;min-height:46px;padding:0 10px;font-size:13px}
+  #sec-run-btn{display:block;width:100%;min-height:44px}
+  .preset-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}
+  .sec-preset-btn{width:100%;min-height:40px;font-size:12px}
+  .workbench{grid-template-columns:minmax(0,1fr);gap:12px}
+  .panel-head{min-width:0;gap:8px}
+  .scanner-panel .panel-head{align-items:flex-start}
+  .scanner-controls{max-width:100%;flex-wrap:wrap;justify-content:flex-end}
+  .verdict-head{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+  .verdict-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .metric-cell{text-align:left}
+  .ledger-row{grid-template-columns:24px minmax(0,1fr);gap:8px}
+  .ledger-state{grid-column:2;justify-self:start;min-width:0;max-width:100%;white-space:normal;word-break:break-word}
+  .ledger-foot{flex-direction:column;gap:5px}
+  .ledger-foot span:last-child{white-space:normal}
+  .scanner-viewport{height:clamp(230px,64vw,310px);min-height:220px}
+  .scanner-orb{width:min(58%,230px)}
+  .sec-target-node{max-width:42%;white-space:normal;font-size:clamp(7px,2.1vw,9px);line-height:1.25}
+  .scanner-telemetry{flex-direction:column;gap:6px}
+  .scanner-help{text-align:left}
+  .detail-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
+  .result-panel-head{align-items:flex-start;flex-direction:column;gap:7px}
+  .result-content{padding:12px}
+  .scope-note{font-size:12px;padding:10px 11px}
+}
+@media(max-width:420px){
+  .security-shell{padding-inline:10px}
+  body.embedded .security-shell{padding-inline:10px}
+  .sec-headline{font-size:clamp(24px,7.5vw,29px);overflow-wrap:anywhere}
+  .header-subtitle{font-size:12.5px}
+  .posture-grid{grid-template-columns:minmax(0,1fr)}
+  .posture-tile{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);align-items:center;gap:8px;min-height:52px}
+  .posture-tile small{margin:0;font-size:10px}
+  .posture-tile strong{font-size:11px;text-align:right}
+  .preset-list{grid-template-columns:minmax(0,1fr)}
+  .panel-head{flex-wrap:wrap}
+  .panel-kicker{font-size:9px}
+  .mode-chip{white-space:normal;text-align:center}
+  #verdict-ticker{white-space:normal;overflow-wrap:anywhere}
+  .verdict-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .scanner-panel{padding:10px}
+  .scanner-panel .panel-head{flex-direction:column}
+  .scanner-controls{width:100%;justify-content:flex-start}
+  .scanner-viewport{height:240px;min-height:220px}
+  .sec-target-node{max-width:46%;font-size:7px;padding:4px}
+  .node-custody{left:36%;bottom:4%}
+  .scanner-legend{gap:7px 10px;font-size:9px}
+  .detail-grid{grid-template-columns:minmax(0,1fr)}
+  .detail-card.wide{grid-column:auto}
+  .result-panel-head{padding:12px}
+  .result-disclaimer{font-size:11px}
+}
+@media(max-width:350px){
+  .security-shell,body.embedded .security-shell{padding-inline:8px}
+  .eyebrow{font-size:8px;letter-spacing:.04em}
+  .sec-headline{font-size:24px}
+  .posture-tile{grid-template-columns:minmax(0,1fr)}
+  .posture-tile strong{text-align:left}
+  .ledger-row{padding:10px 8px}
+  .sec-target-node{font-size:6.5px;gap:3px}
+}
+
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
