@@ -830,6 +830,29 @@ h3 { color:var(--ink); font-size:clamp(15px,1.2vw,16px); line-height:1.38; lette
   .samp { font-size:12px; }
 }
 
+
+/* Distinct URL Analysis action color; keep the page's shared accent unchanged. */
+#p-url #go{
+  background:#087f78;
+  border-color:#087f78;
+  color:#ffffff;
+}
+#p-url #go:hover:not(:disabled){
+  background:#076a64;
+  border-color:#076a64;
+  box-shadow:0 3px 10px rgba(8,127,120,.22);
+}
+:root[data-theme="dark"] #p-url #go{
+  background:#43c8b8;
+  border-color:#43c8b8;
+  color:#082722;
+}
+:root[data-theme="dark"] #p-url #go:hover:not(:disabled){
+  background:#59d7c7;
+  border-color:#59d7c7;
+  box-shadow:0 3px 10px rgba(67,200,184,.2);
+}
+
 </style>
   <link rel="stylesheet" href="/assets/css/url-analysis-responsive.css?v=url-mobile-icons-20261217">
 <style>.tabs .module-art{width:25px;height:25px;flex:none}.face .scene-icon{width:54px;height:54px;stroke-width:1.6}.coin .cf{font-size:0}.coin .cf svg{width:64px;height:64px;display:block;stroke-width:1.55}.coin .cb svg{width:46px;height:46px;display:block}</style>
