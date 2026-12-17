@@ -59,7 +59,7 @@ Invalid input to a check is usually reported inside a normal 200 response as a f
 
 ## POST /api/analyze-url
 
-Request fields: `url` (required string), `expectedDomain` (string), `trustedDomains` (array of strings), `checkReputation` (boolean; needs `GOOGLE_WEB_RISK_API_KEY`).
+Request fields: `url` (required string), `expectedDomain` (string), `trustedDomains` (array of strings).
 
 ```bash
 curl -X POST http://localhost:8080/api/analyze-url \
@@ -82,19 +82,13 @@ Response (trimmed):
     { "id": "possible_lookalike_domain", "severity": "high", "status": "warning" },
     { "id": "base_ecosystem_impersonation", "severity": "high", "status": "fail" }
   ],
-  "reputation": { "status": "NOT_REQUESTED", "threatTypes": [] },
-  "privacy": {
-    "urlOpened": false,
-    "externalLookupPerformed": false,
-    "queryParametersSentToReputationProvider": false,
-    "pathSegmentsRedactedForReputationProvider": true
-  },
+  "privacy": { "urlOpened": false },
   "paymentExecuted": false,
   "limitations": ["This analyzer never opens, visits, or downloads content from the submitted URL.", "..."]
 }
 ```
 
-Verdict values in the code: `KNOWN_MALICIOUS`, `SUSPICIOUS`, `CAUTION`, `NO_KNOWN_THREAT`, `EXPECTED_DOMAIN_MATCH`, `UNVERIFIED`. `KNOWN_MALICIOUS` requires a reputation-provider match. Heuristic signals alone yield `SUSPICIOUS` or `CAUTION`.
+Verdict values: `SUSPICIOUS`, `CAUTION`, `EXPECTED_DOMAIN_MATCH`, and `UNVERIFIED`. Local URL signals can raise a warning; an ordinary URL without an independently trusted-domain match remains `UNVERIFIED`.
 
 ---
 

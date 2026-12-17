@@ -16,7 +16,6 @@ export default function () {
   const response = http.post(BASE_URL + "/api/analyze-url", JSON.stringify({
     url: "https://secure-paybox-login.attacker.example/verify-wallet",
     expectedDomain: "paybox.sh",
-    checkReputation: false
   }), { headers: { "Content-Type": "application/json" } });
   check(response, {
     "API responds": r => r.status === 200,

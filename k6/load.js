@@ -20,10 +20,10 @@ export const options = {
 };
 
 const urlCases = [
-  { url: "https://secure-paybox-login.attacker.example/verify-wallet", expectedDomain: "paybox.sh", checkReputation: false },
-  { url: "https://paypa1.com/login", expectedDomain: "paypal.com", checkReputation: false },
-  { url: "https://app.paybox.sh/", expectedDomain: "paybox.sh", checkReputation: false },
-  { url: "https://example.org/", checkReputation: false }
+  { url: "https://secure-paybox-login.attacker.example/verify-wallet", expectedDomain: "paybox.sh" },
+  { url: "https://paypa1.com/login", expectedDomain: "paypal.com" },
+  { url: "https://app.paybox.sh/", expectedDomain: "paybox.sh" },
+  { url: "https://example.org/" }
 ];
 const paymentInput = {
   intent: {

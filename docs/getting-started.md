@@ -49,7 +49,6 @@ PayGuard reads configuration from environment variables. The repository does not
 | Variable | Required | Purpose |
 |----------|----------|---------|
 | `GOPLUS_API_KEY` | No | GoPlus API bearer token for higher rate limits. Set server-side only. |
-| `GOOGLE_WEB_RISK_API_KEY` | No | Enables Google Web Risk reputation lookup in URL Sentinel. Set server-side only. |
 | `PORT` | No | HTTP server port (defaults to 8080). |
 | `HOST` | No | Bind address. The Docker Compose file sets `0.0.0.0`. |
 | `MAX_REQUESTS_PER_WINDOW` | No | Per-IP requests per 60 seconds (default 120). |
@@ -171,7 +170,7 @@ curl -X POST http://localhost:8080/api/scan-wallet-tokens \
 | Hosting | Docker (`node:22-alpine`), or Vercel through `api/index.mjs` |
 | Frontend | Plain HTML, CSS and JavaScript; Tailwind CSS compiled by `npm run build:css` |
 | Dev dependency | `@x402/core` 2.29.0 (x402 SDK) |
-| Providers | Threat intelligence, on-chain indexers, Base public RPC, optional reputation |
+| Providers | GoPlus threat intelligence, on-chain indexers, Base public RPC, optional experimental URL ML diagnostics |
 | Observability | Prometheus metrics at `/metrics`; Prometheus and Grafana in Docker Compose |
 
 ---

@@ -36,7 +36,7 @@ export const BAZAAR_DISCOVERY_METADATA = {
       {
         path: "/api/analyze-url",
         method: "POST",
-        description: "Analyze URL for phishing, homoglyphs, and known threat intelligence.",
+        description: "Analyze submitted URL text for phishing patterns, suspicious structure, and domain impersonation. Optional experimental model output is separate and advisory.",
         input: {
           type: "http",
           body: {
@@ -45,7 +45,6 @@ export const BAZAAR_DISCOVERY_METADATA = {
             properties: {
               url: { type: "string", description: "Target URL to inspect" },
               expectedDomain: { type: "string", description: "Optional trusted domain" },
-              checkReputation: { type: "boolean", description: "Enable external threat intelligence check" }
             }
           }
         }

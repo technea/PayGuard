@@ -44,11 +44,10 @@ Every external API integration (threat intelligence, on-chain indexers, Base RPC
   - GoPlus Security API (`api.gopluslabs.io`)
   - Base Mainnet Public RPC (`mainnet.base.org`)
   - Blockscout Base API v2 (`base.blockscout.com`)
-  - Google Web Risk API (`webrisk.googleapis.com` — opt-in only)
-- **Credential Redaction:** Sensitive query strings (passwords, tokens, bearer secrets) are redacted before any external reputation lookup.
+- **Credential Redaction:** Sensitive query values and embedded credentials are redacted from the displayed URL. URL Sentinel does not send submitted URLs to a third-party reputation provider.
 
 ### 4. Credential Isolation
-- Server-side API keys (`GOPLUS_API_KEY`, `GOOGLE_WEB_RISK_API_KEY`) remain strictly on the backend.
+- Server-side provider credentials (such as `GOPLUS_API_KEY`) remain strictly on the backend.
 - API keys are never exposed in JSON responses, MCP tool outputs, or client-side bundles.
 
 ---
@@ -118,7 +117,7 @@ PayGuard does **not** guarantee that an asset is risk-free, does **not** replace
 |----------|---------|----------------------|
 | Caller input (URL, calldata, addresses) | Validated against schemas and size limits | Content is attacker-controlled and treated as data |
 | x402 policy | Supplied by the user or developer in advance | A payment request is never used to define its own policy |
-| GoPlus, Blockscout, Base RPC, Google Web Risk | Fixed endpoints chosen by the operator | Provider accuracy and availability are not verified by PayGuard |
+| GoPlus, Blockscout, Base RPC | Fixed endpoints chosen by the operator | Provider accuracy and availability are not verified by PayGuard |
 | PayGuard server | Holds optional provider API keys server-side | No authentication; spoofable per-IP rate limit if not behind a trusted proxy |
 | External wallet | Outside PayGuard | PayGuard cannot stop a user from signing there |
 
@@ -128,7 +127,7 @@ PayGuard does **not** guarantee that an asset is risk-free, does **not** replace
 
 | Data | Where it goes | Notes |
 |------|---------------|-------|
-| Submitted URL | Processed in memory | Not fetched. With `checkReputation: true`, a redacted URL goes to Google Web Risk: path segments redacted, query parameters withheld |
+| Submitted URL | Processed in memory; optional experimental model request when configured | The target website is not fetched. URL Sentinel does not call a third-party reputation provider. |
 | Token or wallet address | GoPlus, Blockscout and Base RPC | These providers can see the address you query |
 | Calldata and x402 policy | Processed in memory | No outbound calls for these two checks |
 | Provider results | Process memory, 10 minute TTL | Cleared on restart; no database |

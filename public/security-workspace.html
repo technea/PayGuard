@@ -1668,7 +1668,7 @@
         document.getElementById('targetInput').placeholder = mod.placeholder;
         const descriptions = {
             auto: 'Check a website, token contract, wallet address or transaction data. PayGuard selects the matching security check.',
-            url: 'Check whether a website matches a trusted domain and look for phishing, impersonation and reputation risks.',
+            url: 'Check whether a website matches a trusted domain and look for phishing, suspicious URL structure and domain-impersonation signals.',
             token: 'Check a token contract address for identity mismatches, honeypot behavior, buy or sell restrictions and suspicious permissions.',
             address: 'Inspect a public wallet or contract address for available security signals. An address match alone does not prove ownership.',
             calldata: 'Review transaction data for suspicious methods, approvals and potentially dangerous contract interactions before signing.',
@@ -1836,7 +1836,7 @@
                         const res = await fetch('/api/analyze-url', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ url: query, checkReputation: true }),
+                            body: JSON.stringify({ url: query }),
                             signal: AbortSignal.timeout(10000)
                         });
                         if (!res.ok) throw new Error('URL security API returned HTTP ' + res.status);

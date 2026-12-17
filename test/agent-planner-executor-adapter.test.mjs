@@ -12,8 +12,8 @@ test("maps URL analysis input and merges only trusted URL options", () => {
   assert.deepEqual(mapPlannerToolInput(
     call("payguard_analyze_url", "https://example.com", { url: "https://example.com" }),
     MAINNET,
-    { urlAnalysisOptions: { expectedDomain: "example.com", checkReputation: true, ignored: "no" } }
-  ), { url: "https://example.com", expectedDomain: "example.com", checkReputation: true });
+    { urlAnalysisOptions: { expectedDomain: "example.com", ignored: "no" } }
+  ), { url: "https://example.com", expectedDomain: "example.com" });
 });
 
 test("maps threat report URL and trusted context", () => {

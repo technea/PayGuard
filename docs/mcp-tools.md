@@ -16,9 +16,7 @@ PayGuard exposes Model Context Protocol (MCP) tools via `plugin.tools` (includin
 | `UNVERIFIED` | Insufficient data or provider unavailable. Treat as unknown risk — never as safe. |
 | `SUSPICIOUS` | URL Sentinel: significant heuristic warning signals. |
 | `CAUTION` | URL Sentinel: moderate signals; exercise caution. |
-| `KNOWN_MALICIOUS` | URL Sentinel: Google Web Risk returned a threat match. |
 | `EXPECTED_DOMAIN_MATCH` | URL Sentinel: hostname matched a user-supplied trusted domain. |
-| `NO_KNOWN_THREAT` | URL Sentinel: Web Risk found no match (absence ≠ safety). |
 
 ### Risk Levels
 
@@ -104,8 +102,7 @@ Analyzes a URL for phishing signals, Unicode/Bidi deception, homoglyph attacks, 
 ```json
 {
   "url": "https://paybox.com/checkout",
-  "expectedDomain": "paybox.com",
-  "checkReputation": false
+  "expectedDomain": "paybox.com"
 }
 ```
 
@@ -123,7 +120,6 @@ Analyzes a URL for phishing signals, Unicode/Bidi deception, homoglyph attacks, 
 | `LOOKALIKE_DOMAIN` | Hostname close to `expectedDomain` (Levenshtein distance ≤ 2) | HIGH / REVIEW |
 | `DOMAIN_MISMATCH` | Hostname does not match `expectedDomain` | MEDIUM / REVIEW |
 | `HTTP_NOT_SECURE` | Non-HTTPS protocol | LOW / CAUTION |
-| `GOOGLE_WEB_RISK` | Threat match from Google Web Risk (opt-in) | CRITICAL / BLOCK |
 
 ---
 
