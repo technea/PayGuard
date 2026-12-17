@@ -47,3 +47,14 @@ test("embedded workbench communicates height and honors the parent theme", () =>
   assert.match(parent, /width:calc\(100vw - 48px\)/);
   assert.match(parent, /Math\.max\(520,height\+12\)/);
 });
+
+test("Stock URL Analysis mobile viewport keeps headings, evidence rows and footer readable", () => {
+  assert.match(page, /id="stock-url-mobile-viewport-fix"/);
+  assert.match(page, /\.panel-head\s*\{[^}]*flex-wrap:\s*wrap/s);
+  assert.match(page, /\.panel-head > div\s*\{[^}]*min-width:\s*0/s);
+  assert.match(page, /\.ledger-summary\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/s);
+  assert.match(page, /\.ledger-row\s*\{[^}]*grid-template-columns:\s*28px minmax\(0,\s*1fr\)/s);
+  assert.match(page, /\.bottom\s*\{[^}]*position:\s*static/s);
+  assert.match(page, /\.bottom-inner\s*\{[^}]*white-space:\s*normal/s);
+  assert.match(page, /\.embedded \.app\s*\{[^}]*padding-bottom:\s*0/s);
+});
