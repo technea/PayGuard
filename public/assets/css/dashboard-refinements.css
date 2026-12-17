@@ -271,7 +271,7 @@ button:active:not(:disabled), [role="button"]:active { transform: translateY(1px
   overflow-wrap: anywhere !important;
 }
 
-@media (max-width: 980px) {
+@media (max-width: 767px) {
   .workspace-shell:has(.agent-sidebar) {
     display: grid !important;
     grid-template-columns: minmax(0, 1fr) !important;
@@ -377,7 +377,7 @@ button:active:not(:disabled), [role="button"]:active { transform: translateY(1px
   gap: 8px !important;
   width: 100% !important;
 }
-@media (max-width: 980px) {
+@media (max-width: 767px) {
   .agent-sidebar .pg-route-nav { display: contents !important; }
   .workspace-shell:has(.agent-sidebar) > .pg-main-column {
     grid-column: 1 !important;
@@ -387,7 +387,7 @@ button:active:not(:disabled), [role="button"]:active { transform: translateY(1px
 
 
 /* Mobile navigation overflow fix (360–390px): keep module names intact. */
-@media (max-width: 980px) {
+@media (max-width: 767px) {
   .workspace-shell:has(.agent-sidebar) { min-width: 0 !important; max-width: 100% !important; overflow-x: clip; }
   .workspace-shell:has(.agent-sidebar) > .agent-sidebar { min-width: 0 !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
   .agent-sidebar .module-nav-btn,
@@ -428,7 +428,7 @@ html, body { max-width: 100%; overflow-x: clip; }
 
  
 /* Mobile selector completion: bounded cards and intact labels. */
-@media (max-width: 980px) {
+@media (max-width: 767px) {
   .workspace-shell:has(.agent-sidebar) > .agent-sidebar {
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
     align-items: stretch !important;
@@ -465,7 +465,7 @@ html, body { max-width: 100%; overflow-x: clip; }
 .workspace-shell, .workspace-shell * { min-width: 0; }
 .workspace-shell { width: 100%; max-width: 1680px; }
 .workspace-shell > *, .pg-main-column, .control-matrix, .scanner-body { min-width: 0; max-width: 100%; }
-@media (max-width: 980px) {
+@media (max-width: 767px) {
   body { padding: clamp(8px, 2.5vw, 16px) !important; }
   .workspace-shell:has(.agent-sidebar) { width: 100% !important; max-width: 100% !important; }
   .workspace-shell:has(.agent-sidebar) > .brand-header {
@@ -608,7 +608,7 @@ html, body { max-width: 100%; overflow-x: clip; }
   border: 0;
   overflow: hidden;
 }
-@media (max-width: 980px) {
+@media (max-width: 767px) {
   .workspace-shell:has(.agent-sidebar) > .pg-main-column,
   .workspace-shell:has(.agent-sidebar) .pg-stockshield-view {
     align-self: stretch;
