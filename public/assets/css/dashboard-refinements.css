@@ -466,3 +466,135 @@ html, body { max-width: 100%; overflow-x: clip; }
   .agent-sidebar .pg-sidebar-route-links .pg-sidebar-link,
   .agent-sidebar .pg-route-nav .pg-sidebar-link { padding-inline: 2px !important; }
 }
+
+
+/* URL Analysis workspace shell — compact, readable and overflow-safe on phones. */
+.workspace-shell, .workspace-shell * { min-width: 0; }
+.workspace-shell { width: 100%; max-width: 1680px; }
+.workspace-shell > *, .pg-main-column, .control-matrix, .scanner-body { min-width: 0; max-width: 100%; }
+@media (max-width: 980px) {
+  body { padding: clamp(8px, 2.5vw, 16px) !important; }
+  .workspace-shell:has(.agent-sidebar) { width: 100% !important; max-width: 100% !important; }
+  .workspace-shell:has(.agent-sidebar) > .brand-header {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 10px !important;
+    padding-bottom: 12px !important;
+    margin-bottom: 12px !important;
+  }
+  .brand-identity { min-width: 0; gap: 10px; }
+  .brand-title-wrap { min-width: 0; }
+  .brand-title-row { flex-wrap: wrap; gap: 6px; }
+  .brand-title { font-size: clamp(17px, 4.8vw, 21px) !important; }
+  .kernel-pill { font-size: 9px !important; padding: 3px 7px !important; }
+  .brand-subtitle { font-size: 10px !important; letter-spacing: .02em !important; line-height: 1.4; }
+  .telemetry-bar {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 7px !important;
+    width: 100% !important;
+  }
+  .tele-stat-pill {
+    min-width: 0 !important;
+    min-height: 38px !important;
+    padding: 7px 8px !important;
+    justify-content: center !important;
+    gap: 5px !important;
+    font-size: clamp(9px, 2.4vw, 11px) !important;
+    white-space: normal !important;
+    text-align: center !important;
+  }
+  .tele-stat-pill strong { overflow-wrap: anywhere; }
+  .shift-shortcut-pill { display: none !important; }
+  .workspace-shell:has(.agent-sidebar) > .agent-sidebar {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 7px !important;
+    padding: 9px !important;
+    border-radius: 12px !important;
+  }
+  .agent-sidebar .pg-sidebar-brand { padding: 0 2px 5px !important; }
+  .agent-sidebar .module-nav-btn,
+  .agent-sidebar .pg-sidebar-route-links .pg-sidebar-link,
+  .agent-sidebar .pg-route-nav .pg-sidebar-link {
+    min-height: 70px !important;
+    gap: 5px !important;
+    padding: 7px 3px !important;
+    border-radius: 9px !important;
+    font-size: 11px !important;
+  }
+  .agent-sidebar .pg-nav-icon {
+    width: 30px !important; height: 30px !important;
+    min-width: 30px !important; min-height: 30px !important;
+    flex-basis: 30px !important; padding: 3px !important;
+  }
+  .agent-sidebar .pg-sidebar-link span,
+  .agent-sidebar .module-nav-btn span {
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    line-height: 1.18 !important;
+    text-align: center !important;
+  }
+  .workspace-shell:has(.agent-sidebar) > .pg-main-column {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+  .workspace-shell:has(.agent-sidebar) .module-card {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: clamp(10px, 3vw, 15px) !important;
+    border-radius: 12px !important;
+  }
+  .workspace-shell:has(.agent-sidebar) .module-header {
+    align-items: flex-start !important;
+    gap: 8px !important;
+    flex-wrap: wrap !important;
+    line-height: 1.4 !important;
+  }
+  .workspace-shell:has(.agent-sidebar) .scanner-body { gap: 12px !important; }
+  .workspace-shell:has(.agent-sidebar) .url-analysis-tabs {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    gap: 6px !important;
+    padding: 0 0 7px !important;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+  .workspace-shell:has(.agent-sidebar) .url-analysis-tabs button {
+    flex: 0 0 auto !important;
+    min-height: 42px !important;
+    max-width: none !important;
+    padding: 8px 10px !important;
+    white-space: nowrap !important;
+    font-size: 10px !important;
+  }
+  .workspace-shell:has(.agent-sidebar) #stockUrlAnalysisFrame,
+  #stockUrlAnalysisFrame {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    height: clamp(1100px, 180vh, 1700px) !important;
+    min-height: 0 !important;
+    border-radius: 10px !important;
+  }
+}
+@media (max-width: 390px) {
+  .workspace-shell:has(.agent-sidebar) > .brand-header { gap: 8px !important; }
+  .telemetry-bar { grid-template-columns: minmax(0, 1fr) !important; }
+  .tele-stat-pill { justify-content: flex-start !important; text-align: left !important; padding-inline: 10px !important; }
+  .workspace-shell:has(.agent-sidebar) > .agent-sidebar { gap: 6px !important; padding: 8px !important; }
+  .agent-sidebar .module-nav-btn,
+  .agent-sidebar .pg-sidebar-route-links .pg-sidebar-link,
+  .agent-sidebar .pg-route-nav .pg-sidebar-link { min-height: 66px !important; font-size: 10px !important; }
+}
+@media (max-width: 340px) {
+  .workspace-shell:has(.agent-sidebar) > .agent-sidebar { gap: 4px !important; padding: 6px !important; }
+  .agent-sidebar .module-nav-btn,
+  .agent-sidebar .pg-sidebar-route-links .pg-sidebar-link,
+  .agent-sidebar .pg-route-nav .pg-sidebar-link { padding-inline: 1px !important; font-size: 9.5px !important; }
+}
