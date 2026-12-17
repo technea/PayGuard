@@ -113,7 +113,7 @@ var form=$("audit-form"),input=$("target-url-input"),runButton=$("run-audit-btn"
 var ledgerPanel=$("ledger-panel"),ledgerRows=$("ledger-rows"),evidenceGrid=$("evidence-grid"),resultNotice=$("result-notice");
 var state={domain:"NOT_CHECKED",lookalike:"NOT_CHECKED",threat:"NOT_CHECKED",b20:"NOT_CHECKED",custody:"NOT_CHECKED"};
 function safe(value){return String(value==null?"":value).replace(/[&<>"']/g,function(ch){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch];});}
-function tone(value){var s=String(value||"").toUpperCase();if(["VERIFIED","NO_MATCH","CLEAR","MATCHED","OFFICIAL"].includes(s))return "pass";if(["SUSPICIOUS_LOOKALIKE","THREAT_MATCH","MATCH","UNAPPROVED_SUBDOMAIN","WARNING"].includes(s))return s==="THREAT_MATCH"||s==="SUSPICIOUS_LOOKALIKE"?"fail":"warn";return "neutral";}
+function tone(value){var s=String(value||"").toUpperCase();if(["VERIFIED","MATCHED","OFFICIAL"].includes(s))return "pass";if(["SUSPICIOUS_LOOKALIKE","THREAT_MATCH","MATCH","UNAPPROVED_SUBDOMAIN","WARNING"].includes(s))return s==="THREAT_MATCH"||s==="SUSPICIOUS_LOOKALIKE"?"fail":"warn";return "neutral";}
 function setFeedback(kind,message){feedback.dataset.state=kind;feedback.textContent=message;}
 function setNode(key,value,label){state[key]=value;var node=document.querySelector('[data-node="'+key+'"]');if(!node)return;node.classList.remove("pass","warn","fail");var t=tone(value);if(t!=="neutral")node.classList.add(t);node.textContent=label||key.toUpperCase()+" · "+String(value).replaceAll("_"," ");}
 function row(n,title,detail,label,t){return '<div class="ledger-row"><span class="step">'+n+'</span><div class="ledger-copy"><b>'+safe(title)+'</b><p>'+safe(detail)+'</p></div><span class="status '+(t||"")+'">'+safe(label)+'</span></div>';}
