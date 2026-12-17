@@ -586,7 +586,6 @@ const URL_SENTINEL_SCHEMA = {
     url: { type: "string", minLength: 1, maxLength: MAX_URL_INPUT, description: "The full website URL or hostname to inspect. This tool parses but never opens or fetches the submitted URL." },
     expectedDomain: { type: "string", maxLength: 253, description: "Optional trusted domain from an independent source, such as an official bookmark. Do not derive this from the URL being checked." },
     trustedDomains: { type: "array", maxItems: 30, items: { type: "string", maxLength: 253 }, description: "Optional trusted-domain allowlist supplied by the user or trusted configuration, independently of the submitted URL." },
-    checkReputation: { type: "boolean", description: "Explicitly opt in to a Google Web Risk lookup. The lookup sends the URL origin/path but removes query parameters to reduce data exposure. Requires GOOGLE_WEB_RISK_API_KEY in the server environment." }
   }
 };
 
@@ -598,7 +597,6 @@ const THREAT_REPORT_SCHEMA = {
     url: { type: "string", minLength: 1, maxLength: MAX_URL_INPUT },
     expectedDomain: { type: "string", maxLength: 253 },
     trustedDomains: { type: "array", maxItems: 30, items: { type: "string", maxLength: 253 } },
-    checkReputation: { type: "boolean" },
   }
 };
 
@@ -710,77 +708,12 @@ function redactUrl(raw) {
   return parsed.toString();
 }
 
-function reputationLookupUrl(parsed) {
-  const lookup = new URL(parsed.toString());
-  lookup.username = "";
-  lookup.password = "";
-  lookup.hash = "";
-  // Query strings can contain session tokens, signed URLs, private identifiers, or other secrets.
-  lookup.search = "";
-  // Privacy preservation: Redact sensitive or high-entropy path segments (reset tokens, invite codes, API keys)
-  // before transmitting to external reputation provider, or truncate to origin if path contains secret indicators.
-  const segments = lookup.pathname.split("/").map(segment => {
-    let decoded = segment;
-    try { decoded = decodeURIComponent(segment); } catch {}
-    if (segment.length > 32 || /(?:token|secret|session|reset|recovery|private.?key|signature|auth.?code|invite.?code)/i.test(decoded)) {
-      return "[REDACTED]";
-    }
-    return segment;
-  });
-  lookup.pathname = segments.join("/");
-  return lookup.toString();
-}
-
-function readWebRiskKey() {
-  try {
-    if (typeof process !== "undefined" && process && process.env &&
-        typeof process.env.GOOGLE_WEB_RISK_API_KEY === "string") {
-      return process.env.GOOGLE_WEB_RISK_API_KEY.trim();
-    }
-  } catch { /* Non-Node plugin hosts may not expose environment variables. */ }
-  return "";
-}
-
-async function queryWebRisk(parsed, apiKey, fetchImpl) {
-  const lookupScope = "origin_and_redacted_path_without_query";
-  if (!apiKey) return { status: "NOT_CONFIGURED", threatTypes: [], lookupScope };
-  if (typeof fetchImpl !== "function") return { status: "UNAVAILABLE", threatTypes: [], lookupScope };
-  try {
-    const endpoint = new URL("https://webrisk.googleapis.com/v1/uris:search");
-    endpoint.searchParams.set("uri", reputationLookupUrl(parsed));
-    for (const type of ["MALWARE", "SOCIAL_ENGINEERING", "UNWANTED_SOFTWARE"]) {
-      endpoint.searchParams.append("threatTypes", type);
-    }
-    const requestOptions = { method: "GET", headers: { "X-Goog-Api-Key": apiKey, "Accept": "application/json" } };
-    if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
-      requestOptions.signal = AbortSignal.timeout(5000);
-    }
-    const response = await fetchImpl(endpoint.toString(), requestOptions);
-    if (!response || !response.ok) {
-      return { status: "UNAVAILABLE", threatTypes: [], lookupScope };
-    }
-    const data = await response.json();
-    const threatTypes = data && data.threat && Array.isArray(data.threat.threatTypes)
-      ? data.threat.threatTypes.filter(t => typeof t === "string")
-      : [];
-    return {
-      status: threatTypes.length ? "MATCH" : "NO_MATCH",
-      threatTypes,
-      expireTime: data && data.threat && typeof data.threat.expireTime === "string" ? data.threat.expireTime : undefined,
-      lookupScope
-    };
-  } catch {
-    // Do not surface request details or API credentials in tool output.
-    return { status: "UNAVAILABLE", threatTypes: [], lookupScope };
-  }
-}
-
 /**
- * Analyzes user-provided URL text without opening the URL or contacting that host.
- * Optional Google Web Risk lookup contacts only the fixed Google API endpoint and is
- * performed only when checkReputation=true and GOOGLE_WEB_RISK_API_KEY is configured.
+ * Analyzes submitted URL text locally without opening the target website or calling
+ * a third-party URL reputation provider. Experimental model output is handled
+ * separately by the HTTP route and never changes this primary verdict.
  */
-export async function analyzeUrlSecurity(input, options = {}) {
+export async function analyzeUrlSecurity(input) {
   const checks = [];
   const addUrlCheck = (id, severity, detail, status = "warning") => checks.push({ id, severity, status, detail });
 
@@ -789,7 +722,6 @@ export async function analyzeUrlSecurity(input, options = {}) {
       verdict: "UNVERIFIED", riskLevel: "UNKNOWN", hostname: null, displayedUrl: "[invalid URL omitted]",
       summary: "Provide one valid URL or hostname, no longer than " + MAX_URL_INPUT + " characters.",
       checks: [{ id: "input", severity: "high", status: "fail", detail: "Missing, malformed, or oversized URL input." }],
-      reputation: { status: "NOT_REQUESTED", threatTypes: [] },
       recommendation: "Do not share seed phrases, private keys, passwords, or recovery codes with any website.",
       paymentExecuted: false, urlFetched: false
     };
@@ -815,7 +747,6 @@ export async function analyzeUrlSecurity(input, options = {}) {
       verdict: "SUSPICIOUS", riskLevel: "HIGH", hostname: null, displayedUrl: "[URL not opened]",
       summary: "This URL could not be safely parsed as an HTTP or HTTPS web address.",
       checks: syntaxChecks,
-      reputation: { status: "NOT_REQUESTED", threatTypes: [] },
       recommendation: "Do not proceed to wallet connection, payment, or credential entry. Verify the address independently.",
       paymentExecuted: false, urlFetched: false
     };
@@ -938,30 +869,11 @@ export async function analyzeUrlSecurity(input, options = {}) {
     } catch { /* Ignore malformed nested redirect values; the primary URL is still checked. */ }
   }
 
-  const shouldCheckReputation = input.checkReputation === true;
-  let reputation = { status: shouldCheckReputation ? "NOT_CONFIGURED" : "NOT_REQUESTED", threatTypes: [] };
-  if (shouldCheckReputation) {
-    reputation = await queryWebRisk(parsed, options.webRiskApiKey || readWebRiskKey(), options.fetchImpl || (typeof fetch === "function" ? fetch : null));
-    if (reputation.status === "MATCH") {
-      addUrlCheck("threat_intelligence_match", "critical", "Google Web Risk reports this URL as associated with: " + reputation.threatTypes.join(", ") + ".");
-    } else if (reputation.status === "NO_MATCH") {
-      addUrlCheck("threat_intelligence_no_match", "info", "Google Web Risk returned no matching threat record for the origin/path checked. Absence of a match is not proof that the site is legitimate.", "pass");
-    } else if (reputation.status === "NOT_CONFIGURED") {
-      addUrlCheck("threat_intelligence_not_configured", "info", "Reputation lookup was requested, but GOOGLE_WEB_RISK_API_KEY is not configured on the server.", "unknown");
-    } else {
-      addUrlCheck("threat_intelligence_unavailable", "info", "Reputation lookup could not be completed. The URL is not verified.", "unknown");
-    }
-  }
-
   const highSignal = checks.some(c => c.severity === "critical" || c.severity === "high");
   const mediumCount = checks.filter(c => c.severity === "medium").length;
   const trustedMatched = checks.some(c => c.id === "trusted_domain_match");
   let verdict, riskLevel, summary, recommendation;
-  if (reputation.status === "MATCH") {
-    verdict = "KNOWN_MALICIOUS"; riskLevel = "CRITICAL";
-    summary = "Threat intelligence reports this URL as malicious or unsafe.";
-    recommendation = "Do not open the link, connect a wallet, sign a message, pay, or enter credentials. Report it through a verified security channel.";
-  } else if (highSignal || mediumCount >= 2) {
+  if (highSignal || mediumCount >= 2) {
     verdict = "SUSPICIOUS"; riskLevel = highSignal ? "HIGH" : "MEDIUM";
     summary = "One or more warning signs were detected. This URL has not been proven fraudulent, but it should not be trusted without independent verification.";
     recommendation = "Do not connect a wallet, sign a transaction, pay, or enter secrets until you verify the exact domain through an independent source. Never enter a seed phrase or private key.";
@@ -969,10 +881,6 @@ export async function analyzeUrlSecurity(input, options = {}) {
     verdict = "CAUTION"; riskLevel = "MEDIUM";
     summary = "Some caution signals were detected. Review the findings before proceeding.";
     recommendation = "Confirm the domain independently and do not reveal wallet recovery information.";
-  } else if (reputation.status === "NO_MATCH") {
-    verdict = "NO_KNOWN_THREAT"; riskLevel = "LOW";
-    summary = "The configured reputation lookup found no matching threat record. This does not prove the site is genuine.";
-    recommendation = "Verify the domain independently before connecting a wallet, approving a transaction, or entering sensitive information.";
   } else if (isOfficialBase && !highSignal && mediumCount === 0) {
     verdict = "EXPECTED_DOMAIN_MATCH"; riskLevel = "LOW";
     summary = "The URL is an exact match for an authoritative Base ecosystem official domain (" + host + "). No deceptive signals detected.";
@@ -983,45 +891,39 @@ export async function analyzeUrlSecurity(input, options = {}) {
     recommendation = "Continue to inspect any payment request and never share a seed phrase or private key.";
   } else {
     verdict = "UNVERIFIED"; riskLevel = "UNKNOWN";
-    summary = "No strong local warning signal was found, but this URL has not been verified against a threat-intelligence service or independently trusted domain.";
+    summary = "No strong local warning signal was found, but this URL remains UNVERIFIED without an independently trusted domain match.";
     recommendation = "Verify the exact domain independently. Never enter a seed phrase, private key, or recovery phrase on a website.";
   }
 
   let statusCategory;
   if (isOfficialBase && !highSignal && mediumCount === 0) {
     statusCategory = "VERIFIED OFFICIAL";
-  } else if (reputation.status === "MATCH" || highSignal || isBaseLookalike) {
+  } else if (highSignal || isBaseLookalike) {
     statusCategory = "HIGH RISK";
   } else if (verdict === "SUSPICIOUS" || verdict === "CAUTION") {
     statusCategory = "SUSPICIOUS";
-  } else if (verdict === "NO_KNOWN_THREAT" || verdict === "EXPECTED_DOMAIN_MATCH") {
+  } else if (verdict === "EXPECTED_DOMAIN_MATCH") {
     statusCategory = "NO KNOWN ISSUES FOUND";
   } else {
     statusCategory = "UNVERIFIED";
   }
 
   return {
-    verdict, riskLevel, statusCategory, isOfficialBaseProject: isOfficialBase, isBaseImpersonation: isBaseLookalike, hostname: host, displayedUrl: shownUrl, summary, checks, reputation,
+    verdict, riskLevel, statusCategory, isOfficialBaseProject: isOfficialBase, isBaseImpersonation: isBaseLookalike, hostname: host, displayedUrl: shownUrl, summary, checks,
     recommendation,
-    privacy: {
-      urlOpened: false,
-      externalLookupPerformed: reputation.status === "MATCH" || reputation.status === "NO_MATCH" || reputation.status === "UNAVAILABLE",
-      queryParametersSentToReputationProvider: false,
-      pathSegmentsRedactedForReputationProvider: true
-    },
+    privacy: { urlOpened: false },
     paymentExecuted: false,
     limitations: [
       "This analyzer never opens, visits, or downloads content from the submitted URL.",
-      "URL heuristics can produce false positives and false negatives; only a threat-intelligence match is reported as a known threat.",
-      "A no-match reputation result does not prove that a website is legitimate.",
+      "URL pattern checks are heuristic and can produce false positives and false negatives; they are not a third-party reputation verdict.",
       "This tool does not ask for, process, or need a seed phrase, private key, password, or wallet secret.",
       "The verdict is advisory. It does not enforce a block in PayBox's payment/signing flow."
     ]
   };
 }
 
-export async function prepareThreatReport(input, options = {}) {
-  const analysis = await analyzeUrlSecurity(input, options);
+export async function prepareThreatReport(input) {
+  const analysis = await analyzeUrlSecurity(input);
   // Never copy free-form notes into a shareable report: automatic redaction cannot reliably detect every seed phrase or credential format.
   return {
     schemaVersion: "payguard-threat-report-v1",
@@ -1032,7 +934,6 @@ export async function prepareThreatReport(input, options = {}) {
     riskLevel: analysis.riskLevel,
     summary: analysis.summary,
     findings: analysis.checks,
-    reputation: analysis.reputation,
     submission: {
       status: "NOT_SUBMITTED",
       reason: "No verified PayBox threat-reporting endpoint is configured in this plugin. Review and export this report; submit only through an official, verified route.",
@@ -1188,7 +1089,7 @@ export const payGuardUrlSentinelTool = Object.freeze({
   id: URL_SENTINEL_NAME,
   name: URL_SENTINEL_NAME,
   title: URL_SENTINEL_NAME,
-  description: "Assess a user-supplied URL for common phishing/impersonation signals and optionally query Google Web Risk. Never opens the URL, asks for wallet secrets, or makes payments. A no-match is not proof of legitimacy.",
+  description: "Assess a user-supplied URL for local phishing, URL-structure, and domain-impersonation signals. Never opens the URL, queries a third-party URL reputation provider, asks for wallet secrets, or makes payments.",
   inputSchema: URL_SENTINEL_SCHEMA,
   input_schema: URL_SENTINEL_SCHEMA,
   outputSchema: { type: "object" },
