@@ -621,3 +621,76 @@ html, body { max-width: 100%; overflow-x: clip; }
     max-width: 100%;
   }
 }
+
+/* Desktop URL Analysis layout: keep the sidebar fixed-width and let the main
+   workspace consume the remaining viewport. This is scoped to the shared shell. */
+@media (min-width: 768px) {
+  .workspace-shell:has(> .agent-sidebar) {
+    display: grid !important;
+    grid-template-columns: minmax(216px, 252px) minmax(0, 1fr) !important;
+    grid-template-rows: auto minmax(0, 1fr) !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    align-items: start !important;
+    box-sizing: border-box !important;
+  }
+
+  .workspace-shell:has(> .agent-sidebar) > .brand-header {
+    grid-column: 1 / -1 !important;
+    grid-row: 1 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .workspace-shell:has(> .agent-sidebar) > .agent-sidebar {
+    grid-column: 1 !important;
+    grid-row: 2 !important;
+    position: sticky !important;
+    top: 96px !important;
+    align-self: start !important;
+    width: 100% !important;
+    max-width: 252px !important;
+    min-width: 0 !important;
+  }
+
+  .workspace-shell:has(> .agent-sidebar) > .pg-main-column {
+    grid-column: 2 !important;
+    grid-row: 2 !important;
+    justify-self: stretch !important;
+    align-self: start !important;
+    display: flex !important;
+    flex: 1 1 auto !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+  }
+
+  .workspace-shell:has(> .agent-sidebar) > .pg-main-column > .control-matrix {
+    display: grid !important;
+    grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+    align-self: stretch !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+  }
+
+  .workspace-shell:has(> .agent-sidebar) > .pg-main-column > .control-matrix > .module-card {
+    grid-column: 1 / -1 !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+  }
+
+  .workspace-shell:has(> .agent-sidebar) .url-analysis-prototype-frame {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+  }
+}
+
