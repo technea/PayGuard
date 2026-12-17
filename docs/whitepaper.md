@@ -133,7 +133,7 @@ Verdict vocabularies differ slightly by tool because the evidence differs. See t
 | :--- | :--- |
 | x402 payment policy | `status`: PASS, REVIEW, BLOCK |
 | Calldata, token, address, wallet | `verdict`: PASS, REVIEW, BLOCK, UNVERIFIED |
-| URL Sentinel | `verdict`: KNOWN_MALICIOUS, SUSPICIOUS, CAUTION, NO_KNOWN_THREAT, EXPECTED_DOMAIN_MATCH, UNVERIFIED |
+| URL Sentinel | `verdict`: SUSPICIOUS, CAUTION, EXPECTED_DOMAIN_MATCH, UNVERIFIED |
 
 ---
 
@@ -148,9 +148,9 @@ URL Sentinel analyzes a URL as text. It never opens or fetches the target.
 - Punycode (`xn--`) label detection.
 - Edit-distance comparison against a registry of official Base domains (`BASE_OFFICIAL_DOMAINS`) and any `expectedDomain` or `trustedDomains` the caller supplies.
 - Redaction of credentials and sensitive query values before reporting.
-- Optional external threat intelligence lookup, only when the request sets `checkReputation: true` and the server has a key. Path segments are redacted and query parameters are not sent.
+- No third-party URL reputation provider is configured in this release. URL-analysis findings come from local parsing and domain checks; optional experimental model output is kept separate and advisory.
 
-A result of `NO_KNOWN_THREAT` does not prove a site is legitimate, and an unknown site is not automatically malicious.
+An unknown site is not automatically malicious, and the absence of a local warning is not proof that a site is legitimate.
 
 ### 6.2 Token and smart-contract security — Partially Supported
 
@@ -205,7 +205,7 @@ flowchart TD
 
 **Layer 1, local and deterministic.** URL analysis, calldata decoding, x402 policy comparison and the canonical token registry. No third party is contacted.
 
-**Layer 2, provider evidence.** Multi-signal threat intelligence (token and address reputation), Base public RPC (`eth_call`), on-chain holdings discovery and optionally external web reputation. Providers are fixed, operator-chosen endpoints. Failures return `UNVERIFIED`.
+**Layer 2, provider evidence.** Multi-signal threat intelligence for token and address checks, Base public RPC (`eth_call`), and on-chain holdings discovery. Providers are fixed, operator-chosen endpoints. Failures return `UNVERIFIED`.
 
 **Verdict builder.** Combines checks into one verdict and always returns the individual checks, so a reader can see why.
 
@@ -370,7 +370,7 @@ Schemas and detailed input/output examples are maintained in [MCP Tools](mcp-too
 | Redaction | Credentials and sensitive query values are removed before any external lookup or report. |
 | Credential isolation | Provider API keys live server-side and are not returned in responses. |
 
-**Data handling.** The analyzed URL, address or calldata is processed in memory. Addresses sent to GoPlus, Blockscout and Base RPC leave the server and are visible to those providers. A URL path is sent to Google Web Risk only when reputation lookup is requested, with path segments redacted and query parameters withheld. PayGuard does not persist submitted inputs on its own; cached provider results live in process memory for 10 minutes. See [Security Model](security-model.md) for the full trust-boundary list.
+**Data handling.** Submitted URL text is processed in memory and the target website is never fetched. When the experimental URL ML service is configured, the submitted URL is sent to that service for a separate advisory result. Address checks may send addresses to GoPlus, Blockscout and Base RPC. PayGuard does not persist submitted inputs on its own; cached provider results live in process memory for 10 minutes. See [Security Model](security-model.md) for the full trust-boundary list.
 
 ---
 
@@ -381,7 +381,6 @@ Schemas and detailed input/output examples are maintained in [MCP Tools](mcp-too
 | Capability | Status | Notes |
 | :--- | :--- | :--- |
 | URL Sentinel (local analysis) | Implemented | Heuristic; false positives and negatives are possible |
-| URL reputation (external threat intelligence) | Partially Supported | Opt-in; needs server key |
 | x402 payment-policy guard | Implemented | Checks supplied data against supplied policy |
 | x402 client hook | Implemented | Attaches to `onBeforePaymentCreation` |
 | Calldata inspector | Partially Supported | Three ERC-20 selectors only |
