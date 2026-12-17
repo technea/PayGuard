@@ -565,14 +565,7 @@ html, body { max-width: 100%; overflow-x: clip; }
 
 
 
-.ss-title-with-icon {
-  display: inline-flex;
-  align-items: center;
-  gap: 15px;
-  min-width: 0;
-}
-.ss-title-with-icon > span:last-child { min-width: 0; }
-  display: block;
+display: block;
   width: 56px;
   height: 56px;
   flex: 0 0 56px;
@@ -584,12 +577,6 @@ html, body { max-width: 100%; overflow-x: clip; }
   gap: 11px;
   min-height: 42px;
   margin-block-end: 10px;
-}
-  display: block;
-  width: 42px;
-  height: 42px;
-  flex: 0 0 42px;
-  object-fit: contain;
 }
 .ss-overview-label-row .ss-overview-label {
   margin: 0;
@@ -605,12 +592,6 @@ html, body { max-width: 100%; overflow-x: clip; }
   min-width: 0;
 }
 .market-insight-title > div { min-width: 0; }
-  display: block;
-  width: 48px;
-  height: 48px;
-  flex: 0 0 48px;
-  object-fit: contain;
-}
 .market-insight-title h2 { min-width: 0; }
 .ss-section-nav a {
   display: inline-flex;
@@ -619,31 +600,10 @@ html, body { max-width: 100%; overflow-x: clip; }
   min-height: 44px;
   min-width: 0;
 }
-  display: block;
-  width: 36px;
-  height: 36px;
-  flex: 0 0 36px;
-  object-fit: contain;
-}
-.ss-icon-credit {
-  display: block;
-  flex: 1 1 100%;
-  margin-top: 7px;
-  color: var(--ss-muted, #8290a3);
-  font-size: 10px;
-  line-height: 1.55;
-}
-.ss-icon-credit a {
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
 @media (max-width: 520px) {
-  .ss-title-with-icon { gap: 10px; }
   .ss-overview-label-row { gap: 9px; min-height: 38px; }
   .market-insight-title { gap: 9px; }
   .ss-section-nav a { gap: 7px; min-height: 40px; }
-  .ss-icon-credit { font-size: 9px; }
 }
 @media (max-width: 360px) {
   .ss-section-nav a { font-size: 11px; }
