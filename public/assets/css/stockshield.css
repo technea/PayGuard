@@ -566,3 +566,85 @@ html, body { max-width: 100%; overflow-x: clip; }
   .market-stock-card-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+
+
+/* Flaticon icon system: consistent optical size, clear contrast and stable layout. */
+.ss-title-with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.ss-title-with-icon > span:last-child { min-width: 0; }
+.ss-flaticon-tile {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  padding: 5px;
+  background: #f4f7fb;
+  border: 1px solid rgba(130, 153, 181, .28);
+  border-radius: 11px;
+  line-height: 0;
+}
+.ss-flaticon-tile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.ss-title-icon {
+  width: 46px;
+  height: 46px;
+  padding: 5px;
+  border-radius: 13px;
+}
+.ss-section-nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 42px;
+  min-width: 0;
+}
+.ss-nav-icon {
+  width: 32px;
+  height: 32px;
+  padding: 4px;
+  border-radius: 9px;
+}
+.market-insight-title {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+.market-insight-title > div { min-width: 0; }
+.ss-chart-icon {
+  width: 38px;
+  height: 38px;
+  padding: 5px;
+  border-radius: 10px;
+}
+.market-insight-title h2 { min-width: 0; }
+.ss-icon-credit {
+  display: block;
+  flex: 1 1 100%;
+  margin-top: 7px;
+  color: var(--ss-muted, #8290a3);
+  font-size: 10px;
+  line-height: 1.5;
+}
+.ss-icon-credit a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+@media (max-width: 520px) {
+  .ss-title-with-icon { gap: 9px; }
+  .ss-title-icon { width: 38px; height: 38px; padding: 4px; border-radius: 10px; }
+  .ss-nav-icon { width: 30px; height: 30px; }
+  .ss-section-nav a { gap: 7px; min-height: 40px; }
+  .ss-chart-icon { width: 34px; height: 34px; padding: 4px; }
+  .market-insight-title { gap: 8px; }
+  .ss-icon-credit { font-size: 9px; }
+}
