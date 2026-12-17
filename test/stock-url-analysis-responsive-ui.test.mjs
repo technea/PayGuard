@@ -44,5 +44,5 @@ test("embedded workbench communicates height and honors the parent theme", () =>
   assert.match(page, /payguard-stock-frame-height/);
   assert.match(page, /payguard-theme/);
   assert.match(page, /new URLSearchParams\(location.search\).has\("embedded"\)/);
-  assert.match(parent, /Math\.max\(520,height\+12\)/);
+  assert.match(parent, /width:calc\(100vw - 48px\)/);\n  assert.match(parent, /Math\.max\(520,height\+12\)/);
 });
