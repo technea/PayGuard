@@ -1110,6 +1110,8 @@ body.embedded .result-panel{margin-top:14px}
 (function(){
   "use strict";
 
+  if(new URLSearchParams(window.location.search).has("embedded"))document.body.classList.add("embedded");
+
   var form=document.getElementById("sec-scan-form");
   var input=document.getElementById("sec-url-input");
   var runButton=document.getElementById("sec-run-btn");
@@ -1453,12 +1455,15 @@ body.embedded .result-panel{margin-top:14px}
     var started=performance.now();
     setBusy(true);
     try{
-      var response=await fetch("/api/stock-url-analysis",{
+      var requestOptions={
         method:"POST",
         headers:{"content-type":"application/json","accept":"application/json"},
-        body:JSON.stringify({url:raw}),
-        signal:AbortSignal.timeout?AbortSignal.timeout(12000):undefined
-      });
+        body:JSON.stringify({url:raw})
+      };
+      if(window.AbortSignal&&typeof window.AbortSignal.timeout==="function"){
+        requestOptions.signal=window.AbortSignal.timeout(12000);
+      }
+      var response=await fetch("/api/stock-url-analysis",requestOptions);
       var data;
       try{data=await response.json();}
       catch(error){throw new Error("The analysis service returned an unreadable response. No result was assumed.");}
