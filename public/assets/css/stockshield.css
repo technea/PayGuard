@@ -565,7 +565,6 @@ html, body { max-width: 100%; overflow-x: clip; }
 
 
 
-/* StockShield finance iconography: distinct Flaticon artwork, no generic icon tiles. */
 .ss-title-with-icon {
   display: inline-flex;
   align-items: center;
