@@ -562,15 +562,6 @@ html, body { max-width: 100%; overflow-x: clip; }
   .market-stock-card { min-height: 158px; }
   .market-stock-card-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-
-
-
-display: block;
-  width: 56px;
-  height: 56px;
-  flex: 0 0 56px;
-  object-fit: contain;
-}
 .ss-overview-label-row {
   display: flex;
   align-items: center;
