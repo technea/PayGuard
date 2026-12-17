@@ -133,26 +133,52 @@ function priceReading(body) {
   return r;
 }
 
+/**
+ * Reads the FastAPI /stockshield/liquidity/{address} response. Only fields that
+ * response really has are used: status, eligible_total_liquidity_usd (counted
+ * pools), reported_total_liquidity_usd (all reported pools, including excluded
+ * ones), pool_count / pools_with_liquidity, pools_total, pools_missing_liquidity,
+ * excluded_pools[].reason, top_pool_share_pct, evidence[], market_source,
+ * source_status, provider_error_type, fetched_at and warning.
+ */
 function liquidityReading(body) {
   const r = blank();
-  const total = finite(body?.reported_total_liquidity_usd);
-  const pools = Number.isInteger(body?.pool_count) ? body.pool_count : null;
-  const excluded = Array.isArray(body?.excluded_pools) ? body.excluded_pools.length : null;
   const status = text(body?.status) ?? "NOT_CHECKED";
-  if (total !== null) {
-    r.headline = `The backend reports ${usd(total)} in aggregate pool liquidity${pools !== null ? ` across ${pools} counted pool${pools === 1 ? "" : "s"}` : ""} (liquidity status ${status}).`;
+  const sourceStatus = text(body?.source_status);
+  const eligible = finite(body?.eligible_total_liquidity_usd);
+  const reported = finite(body?.reported_total_liquidity_usd);
+  const counted = Number.isInteger(body?.pool_count) ? body.pool_count
+    : Number.isInteger(body?.pools_with_liquidity) ? body.pools_with_liquidity : null;
+  const total = Number.isInteger(body?.pools_total) ? body.pools_total : null;
+  const excluded = list(body?.excluded_pools);
+  const countable = eligible !== null && counted !== null && counted > 0;
+
+  if (countable) {
+    r.headline = `The backend counts ${usd(eligible)} of pool liquidity across ${counted} pool${counted === 1 ? "" : "s"} (liquidity status ${status}).`;
+  } else if (sourceStatus === "NO_POOLS_RETURNED") {
+    r.headline = `The indexer returned no Base pools for this token (liquidity status ${status}).`;
+    r.not_confirmed.push("No pool liquidity was observed. This is an absence of indexed pools, not a measured zero and not proof that no market exists.");
   } else {
-    r.headline = `Liquidity could not be confirmed (liquidity status ${status}). No aggregate value is available.`;
-    r.not_confirmed.push("Aggregate liquidity is unknown. It is not zero.");
+    r.headline = `No pool liquidity could be counted (liquidity status ${status}${sourceStatus ? `, source status ${sourceStatus}` : ""}).`;
+    r.not_confirmed.push("Pool liquidity is unknown. It is not zero.");
   }
-  if (excluded) r.observed.push(`${excluded} observed pool${excluded === 1 ? " was" : "s were"} excluded from the total (for example unverifiable or implausible prices).`);
-  if (isObject(body?.sources_checked)) {
-    const parts = Object.entries(body.sources_checked).filter(([, v]) => typeof v === "string").map(([k, v]) => `${k}: ${v}`);
-    if (parts.length) r.observed.push(`Providers checked: ${parts.join(", ")}.`);
-    if (Object.values(body.sources_checked).some(v => typeof v === "string" && v !== "OK")) r.not_confirmed.push("At least one liquidity provider did not return usable data, so the pool picture may be incomplete.");
+
+  if (countable && reported !== null && reported !== eligible) {
+    r.observed.push(`Providers reported ${usd(reported)} across ${total ?? "an unreported number of"} pools; only ${usd(eligible)} is counted because ${excluded.length} excluded pool${excluded.length === 1 ? "" : "s"} and any pool without valid liquidity data are left out.`);
   }
+  const reasons = [...new Set(excluded.map(e => text(e?.reason)).filter(Boolean))];
+  if (excluded.length) r.observed.push(`${excluded.length} pool${excluded.length === 1 ? " was" : "s were"} excluded from the counted total${reasons.length ? ` (${reasons.join(", ")})` : ""}.`);
+  const missing = Number.isInteger(body?.pools_missing_liquidity) ? body.pools_missing_liquidity : 0;
+  if (missing > 0) r.not_confirmed.push(`${missing} pool${missing === 1 ? " has" : "s have"} no valid liquidity figure, so the counted total may be incomplete.`);
+  const share = finite(body?.top_pool_share_pct);
+  if (countable && share !== null) r.observed.push(`The largest pool holds ${share.toFixed(2)}% of the counted liquidity.`);
+  if (text(body?.market_source)) r.observed.push(`Source: ${body.market_source}${text(body?.fetched_at) ? `, fetched ${body.fetched_at}` : ""}.`);
+  else if (text(body?.fetched_at)) r.observed.push(`Fetched ${body.fetched_at}.`);
+  if (text(body?.provider_error_type)) r.observed.push(`The provider call failed with ${body.provider_error_type}.`);
   if (codes(body?.evidence)) r.observed.push(`Evidence codes: ${codes(body.evidence)}.`);
-  r.meaning.push("Aggregate liquidity is provider-reported pool depth, not guaranteed executable depth.", "No price impact is inferred from it: a trade of a given size needs a route-specific quote.");
+  if (isUnconfirmed(status) && countable) r.not_confirmed.push(`Liquidity status is ${status}, so the counted total is not a clean result.`);
+  r.meaning.push("Counted liquidity is provider-reported pool depth, not guaranteed executable depth.", "No price impact is inferred from it: a trade of a given size needs a route-specific quote.");
+  if (text(body?.warning)) r.meaning.push(body.warning);
   return r;
 }
 

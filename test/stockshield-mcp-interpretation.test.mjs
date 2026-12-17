@@ -69,24 +69,81 @@ test("price: fields the provider omitted are listed as not reported, not filled 
   assert.ok(i.not_confirmed.some(l => /liquidity is not available/.test(l)));
 });
 
-test("liquidity: aggregate value is described as provider-reported, not executable depth", async () => {
-  const call = tools({ liquidity: ok({ status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS", reported_total_liquidity_usd: 800000.4, pool_count: 3, excluded_pools: [{ price_check: "IMPLAUSIBLE" }], sources_checked: { dexscreener: "OK", cmc: "OK" }, evidence: ["POOLS_INDEXED"] }) });
+// Real FastAPI shape (app/stockshield/liquidity.py): reported_total includes excluded pools, eligible_total does not.
+const REAL_LIQUIDITY = {
+  status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS",
+  reported_total_liquidity_usd: 1000000,
+  eligible_total_liquidity_usd: 800000.4,
+  reported_top_pool_liquidity_usd: 500000,
+  top_pool_share_pct: 62.5,
+  pool_count: 3, pools_total: 4, pools_with_liquidity: 3, pools_missing_liquidity: 0, pools_missing_liquidity_data: 0,
+  excluded_pools: [{ pair_address: "0xaa", dex_id: "okx", eligible_for_aggregate: false, reason: "OKX_LIQUIDITY_SOURCE_UNVERIFIED_EXCLUDED", reported_liquidity_usd: 199999.6 }],
+  pool_evidence: [],
+  evidence: ["REPORTED_LIQUIDITY_MEETS_CONFIGURED_MINIMUMS"],
+  market_source: "DexScreener Base token pairs",
+  source_status: "INDEXED_POOL_DATA_AVAILABLE",
+  advisory_only: true,
+  warning: "DEX-reported liquidity is an estimate, not guaranteed executable depth. Low liquidity does not prove a token is fake."
+};
+
+test("liquidity: counts only eligible pools and explains the gap to the reported total", async () => {
+  const call = tools({ liquidity: ok(REAL_LIQUIDITY) });
   const i = (await call("get_stock_liquidity", { address: ADDR })).interpretation;
-  assert.match(i.headline, /\$800,000 in aggregate pool liquidity across 3 counted pools/);
-  assert.ok(i.observed.some(l => /1 observed pool was excluded/.test(l)));
-  assert.ok(i.observed.some(l => /dexscreener: OK, cmc: OK/.test(l)));
+  assert.equal(i.headline, "The backend counts $800,000 of pool liquidity across 3 pools (liquidity status LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS).");
+  assert.ok(!i.headline.includes("$1,000,000"), "the reported total that includes excluded pools is not the headline");
+  assert.ok(i.observed.some(l => /Providers reported \$1,000,000 across 4 pools; only \$800,000 is counted because 1 excluded pool/.test(l)));
+  assert.ok(i.observed.some(l => /1 pool was excluded from the counted total \(OKX_LIQUIDITY_SOURCE_UNVERIFIED_EXCLUDED\)/.test(l)));
+  assert.ok(i.observed.includes("The largest pool holds 62.50% of the counted liquidity."));
+  assert.ok(i.observed.includes("Source: DexScreener Base token pairs."));
+  assert.ok(i.observed.includes("Evidence codes: REPORTED_LIQUIDITY_MEETS_CONFIGURED_MINIMUMS."));
   assert.match(all(i), /not guaranteed executable depth/);
   assert.match(all(i), /No price impact is inferred/);
   assert.equal(i.not_confirmed.length, 0);
 });
 
-test("liquidity: unknown stays unknown and a failed provider is called out", async () => {
-  const call = tools({ liquidity: ok({ status: "UNVERIFIED", evidence: ["NO_VALID_POOL_LIQUIDITY_DATA"], sources_checked: { dexscreener: "UNAVAILABLE", cmc: "OK" } }) });
+test("liquidity: no countable pools is unknown, never $0, and keeps evidence codes", async () => {
+  const call = tools({ liquidity: ok({ status: "UNVERIFIED", evidence: ["NO_VALID_POOL_LIQUIDITY_DATA"], pools_total: 2, pools_with_liquidity: 0, pools_missing_liquidity: 2, eligible_total_liquidity_usd: 0, reported_total_liquidity_usd: 0, excluded_pools: [], advisory_only: true, source_status: "POOL_RECORDS_WITHOUT_VALID_LIQUIDITY", market_source: "DexScreener Base token pairs" }) });
   const i = (await call("get_stock_liquidity", { address: ADDR })).interpretation;
-  assert.match(i.headline, /could not be confirmed/);
-  assert.ok(!/\$/.test(i.headline));
+  assert.match(i.headline, /No pool liquidity could be counted \(liquidity status UNVERIFIED, source status POOL_RECORDS_WITHOUT_VALID_LIQUIDITY\)/);
+  assert.ok(!/\$/.test(i.headline), "an eligible total of 0 from the backend is not presented as a dollar figure");
   assert.ok(i.not_confirmed.some(l => /unknown\. It is not zero/.test(l)));
-  assert.ok(i.not_confirmed.some(l => /did not return usable data/.test(l)));
+  assert.ok(i.not_confirmed.some(l => /2 pools have no valid liquidity figure/.test(l)));
+  assert.ok(i.observed.includes("Evidence codes: NO_VALID_POOL_LIQUIDITY_DATA."));
+});
+
+test("liquidity: an indexer with no pools is reported as such, not as zero liquidity", async () => {
+  const call = tools({ liquidity: ok({ status: "UNVERIFIED", evidence: ["NO_VALID_POOL_LIQUIDITY_DATA"], pools_total: 0, pools_with_liquidity: 0, pools_missing_liquidity: 0, eligible_total_liquidity_usd: 0, reported_total_liquidity_usd: 0, excluded_pools: [], source_status: "NO_POOLS_RETURNED", market_source: "DexScreener Base token pairs" }) });
+  const i = (await call("get_stock_liquidity", { address: ADDR })).interpretation;
+  assert.match(i.headline, /^The indexer returned no Base pools for this token/);
+  assert.ok(i.not_confirmed.some(l => /not a measured zero and not proof that no market exists/.test(l)));
+});
+
+test("liquidity: a failed provider call surfaces its real fields and evidence code", async () => {
+  const call = tools({ liquidity: ok({ status: "UNVERIFIED", source_status: "SERVICE_ERROR", provider_error_type: "TimeoutError", token_address: ADDR, evidence: ["DEX_LIQUIDITY_SOURCE_UNAVAILABLE"], advisory_only: true }) });
+  const i = (await call("get_stock_liquidity", { address: ADDR })).interpretation;
+  assert.match(i.headline, /No pool liquidity could be counted \(liquidity status UNVERIFIED, source status SERVICE_ERROR\)/);
+  assert.ok(i.observed.includes("The provider call failed with TimeoutError."));
+  assert.ok(i.observed.includes("Evidence codes: DEX_LIQUIDITY_SOURCE_UNAVAILABLE."));
+  assert.ok(i.not_confirmed.some(l => /not zero/.test(l)));
+});
+
+test("liquidity: a counted total with an UNVERIFIED status is not presented as clean", async () => {
+  const call = tools({ liquidity: ok({ ...REAL_LIQUIDITY, status: "UNVERIFIED", pools_missing_liquidity: 1, evidence: ["REPORTED_LIQUIDITY_MEETS_CONFIGURED_MINIMUMS", "SOME_POOLS_MISSING_LIQUIDITY_DATA"] }) });
+  const i = (await call("get_stock_liquidity", { address: ADDR })).interpretation;
+  assert.ok(i.not_confirmed.some(l => /Liquidity status is UNVERIFIED, so the counted total is not a clean result/.test(l)));
+  assert.ok(i.not_confirmed.some(l => /1 pool has no valid liquidity figure/.test(l)));
+});
+
+test("liquidity: the reader uses no field the backend does not return", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../src/mcp/stockshield-interpret.mjs", import.meta.url), "utf8");
+  assert.ok(!src.includes("sources_checked"), "sources_checked is not part of the liquidity response on main");
+  // An unknown extra field changes nothing about the reading.
+  const base = tools({ liquidity: ok(REAL_LIQUIDITY) });
+  const extra = tools({ liquidity: ok({ ...REAL_LIQUIDITY, sources_checked: { dexscreener: "UNAVAILABLE" } }) });
+  const a = (await base("get_stock_liquidity", { address: ADDR })).interpretation;
+  const b = (await extra("get_stock_liquidity", { address: ADDR })).interpretation;
+  assert.deepEqual(b, a);
 });
 
 test("nav: reference versus DEX price with divergence, timestamp, and not-an-executable-price", async () => {
