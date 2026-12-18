@@ -933,9 +933,9 @@ main.wrap {
 
   <section id="p-url" role="tabpanel" aria-labelledby="tab-url">
     <div class="hero">
-      <div><div class="eyebrow mono"><i></i>THREAT INTELLIGENCE · READ-ONLY</div>
+      <div><div class="eyebrow mono"><i></i>URL SECURITY · READ-ONLY</div>
       <h1>URL <span class="g">security analysis</span></h1>
-      <p class="lead">Check a website address for suspicious structure, lookalikes of official Base domains and threat-intelligence signals before you open it. Missing evidence is never treated as safe.</p></div>
+      <p class="lead">Check a website address for suspicious structure, lookalikes of official Base domains and redirect signals before you open it. Missing evidence is never treated as safe.</p></div>
       <div class="scene" aria-hidden="true"><div class="halo"></div><div class="fl"><div class="orb">
         <div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div>
         <div class="cube"><div class="face q1"></div><div class="face q2"></div><div class="face q3"></div><div class="face q4"></div><div class="face q5"></div><div class="face q6"></div><div class="core"></div></div>
@@ -1172,7 +1172,7 @@ main.wrap {
     button.innerHTML='<span class="spin"></span><span>Analyzing…</span>';
     scan.classList.add("busy");
     $("#bar").hidden=false;
-    output.innerHTML='<div class="card stage"><div><h3>Running live checks</h3><ul class="ck"><li style="--d:.9s"><i></i>URL structure and domain signals</li><li style="--d:1.7s"><i></i>Evidence and status mapping</li><li style="--d:2.5s"><i></i>Evidence and status mapping</li></ul></div></div>';
+    output.innerHTML='<div class="card stage"><div><h3>Running live checks</h3><ul class="ck"><li style="--d:.9s"><i></i>URL structure and domain signals</li><li style="--d:1.7s"><i></i>Domain and redirect signals</li><li style="--d:2.5s"><i></i>Evidence and status mapping</li></ul></div></div>';
     setMessage("idle","PayGuard is checking the submitted URL. The target website itself is not opened.");
     try {
       const response=await fetch("/api/analyze-url",{
