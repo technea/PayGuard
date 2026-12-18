@@ -6,7 +6,7 @@ import { getRegistrableDomain } from "../src/domain-intelligence.mjs";
 
 const sourcePath = process.argv[2];
 const outputPath = process.argv[3] || resolve("data/base_ecosystem_catalog.json");
-const SOURCE_URL = "https://github.com/base/web/blob/master/apps/web/src/data/ecosystem.json";
+const SOURCE_URL = "https://raw.githubusercontent.com/base/web/master/apps/web/src/data/ecosystem.json";
 const SOURCE_ID = "base_org_ecosystem";
 const SOURCE_NAME = "Base official ecosystem directory data";
 const TRUST_LEVEL = "first_party_directory_listing_not_security_verification";
@@ -84,7 +84,10 @@ function main() {
     }
     const { registered_domain, host, project } = normalized;
     const uniqueKey = [SOURCE_ID, project.name.toLowerCase(), project.url.toLowerCase()].join("\u0000");
-    if (uniqueProjects.has(uniqueKey)) continue;
+    if (uniqueProjects.has(uniqueKey)) {
+      skipped += 1;
+      continue;
+    }
     uniqueProjects.add(uniqueKey);
     accepted += 1;
 
@@ -156,7 +159,9 @@ function main() {
 
   const previousCore = previous ? { ...previous } : null;
   if (previousCore) delete previousCore.generated_at;
-  const unchanged = previousCore && stable(previousCore) === stable(catalog) &&
+  const catalogCore = { ...catalog };
+  delete catalogCore.generated_at;
+  const unchanged = previousCore && stable(previousCore) === stable(catalogCore) &&
     previous.generated_at === catalog.generated_at;
   if (unchanged) {
     process.stdout.write(JSON.stringify({
