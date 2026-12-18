@@ -1220,8 +1220,11 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
       '<div class="m s3"><dt>Registered</dt><dd>' + esc(rdap.registration_date || "Not returned") + '</dd></div>' +
       '<div class="m s3"><dt>Certificate Transparency</dt><dd>' + esc(ct.status || "NOT_CHECKED") + '</dd></div>' +
       '<div class="m s3"><dt>Certificates observed</dt><dd>' + esc(ct.certificate_count === undefined ? "Not returned" : ct.certificate_count) + '</dd></div>' +
-      '<div class="m s3"><dt>Newest certificate</dt><dd>' + esc(ct.newest_certificate_date || "Not returned") + '</dd></div></dl>' +
-      '<p style="margin:8px 0 0;color:var(--mut);font-size:12px">Registration age and certificate history are contextual evidence, not proof that a website is safe or malicious.</p>' : "";
+      '<div class="m s3"><dt>Newest certificate</dt><dd>' + esc(ct.newest_certificate_date || "Not returned") + '</dd></div>' +
+      '<div class="m s3"><dt>DNS record check</dt><dd>' + esc(domainIntel.dns && domainIntel.dns.status || "NOT_CHECKED") + '</dd></div>' +
+      '<div class="m s3"><dt>DNSSEC authenticated</dt><dd>' + esc(domainIntel.dns && domainIntel.dns.dnssec_authenticated_data === true ? "YES" : "NOT CONFIRMED") + '</dd></div>' +
+      '<div class="m s3"><dt>DNS A / MX / NS</dt><dd>' + esc(domainIntel.dns && domainIntel.dns.record_counts ? [domainIntel.dns.record_counts.A,domainIntel.dns.record_counts.MX,domainIntel.dns.record_counts.NS].map(function(value){return value==null?"?":value;}).join(" / ") : "Not returned") + '</dd></div></dl>' +
+      '<p style="margin:8px 0 0;color:var(--mut);font-size:12px">Registration age, DNS records and certificate history are contextual evidence, not proof that a website is safe or malicious.</p>' : "";
     const report = '<div class="card rep">' +
       '<div class="samp">LIVE SECURITY ASSESSMENT<span>Evidence returned by PayGuard for this submitted URL.</span></div>' +
       '<div class="verdict s-' + main[0] + '"><div>' +
