@@ -69,6 +69,13 @@ test("unknown domains are not called malicious solely for lacking a registry mat
   assert.equal(result.lookalike_warnings.length,0);
 });
 
+test("uses the registrable root for multi-label public suffixes",()=>{
+  const result=analyzeStockUrl("https://investor.example.co.uk");
+  assert.equal(result.registered_domain,"example.co.uk");
+  assert.equal(result.domain_verification.status,"NO_VERIFIED_MATCH");
+  assert.equal(result.domain_verification.company,null);
+});
+
 test("detects likely lookalikes without asserting that they are malicious",()=>{
   for(const url of ["https://apple.net","https://amaz0n.com","https://paypa1.com","https://apple.com.evil.io","https://apple-login.com"]){
     const result=analyzeStockUrl(url);
