@@ -413,3 +413,32 @@ button:disabled { cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
+
+/* Consistent primary-action blue for URL Analysis and Stock URL Analysis. */
+:root { --pg-action-blue: #0000ff; --pg-action-blue-hover: #0000cc; }
+:root[data-theme="dark"] { --pg-action-blue: #3d70f5; --pg-action-blue-hover: #5b88ff; }
+.go,
+.run-btn {
+  background: var(--pg-action-blue) !important;
+  border-color: var(--pg-action-blue) !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+.go:hover:not(:disabled),
+.run-btn:hover:not(:disabled) {
+  background: var(--pg-action-blue-hover) !important;
+  border-color: var(--pg-action-blue-hover) !important;
+  color: #ffffff !important;
+}
+.go:focus-visible,
+.run-btn:focus-visible {
+  outline: 2px solid var(--pg-action-blue) !important;
+  outline-offset: 3px !important;
+}
+.b2, .clear, .module-nav-btn {
+  border-color: color-mix(in srgb, var(--pg-action-blue) 38%, var(--pg-base-border)) !important;
+}
+.b2:hover, .clear:hover, .module-nav-btn:hover {
+  border-color: var(--pg-action-blue) !important;
+  color: var(--pg-action-blue) !important;
+}
