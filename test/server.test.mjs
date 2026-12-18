@@ -125,6 +125,7 @@ test("URL Analysis UI hides optional reputation providers and keeps passive host
   assert.match(html, /Network \/ ASN attribution/);
   assert.match(html, /URL-structure findings/);
   assert.match(html, /feed entries/);
+  assert.match(html, /No threat-intelligence match was found for this hostname/);
   assert.match(html, /No URL-structure warning findings/);
   assert.doesNotMatch(html, /URL v2 diagnostics|url_v2_analysis_service|mlDiagnostics/);
   assert.match(html, /DNSSEC validation/);
