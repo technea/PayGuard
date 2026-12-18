@@ -3,6 +3,7 @@ import tls from "node:tls";
 import net from "node:net";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { domainToASCII } from "node:url";
 
 const IANA_RDAP_BOOTSTRAP = "https://data.iana.org/rdap/dns.json";
 const CRT_SH_ENDPOINT = "https://crt.sh/";
@@ -30,13 +31,14 @@ function loadPublicSuffixRules() {
       const line = rawLine.trim().toLowerCase();
       if (!line || line.startsWith("//")) continue;
       if (line.startsWith("!")) {
-        const rule = line.slice(1);
+        const rule = domainToASCII(line.slice(1));
         if (rule) exceptions.add(rule);
       } else if (line.startsWith("*.")) {
-        const rule = line.slice(2);
+        const rule = domainToASCII(line.slice(2));
         if (rule) wildcard.add(rule);
       } else {
-        exact.add(line);
+        const rule = domainToASCII(line);
+        if (rule) exact.add(rule);
       }
     }
     if (!exact.size) return null;
