@@ -63,14 +63,14 @@ test("GET /agent serves the redesigned evidence-first StockShield Agent and reta
   assert.doesNotMatch(html, /TOKEN_DB|96 \/ 100|100\.2% Chainlink PoR|38ms/);
 });
 
-test("URL Analysis UI opts into live reputation and passive hostname intelligence checks", async () => {
+test("URL Analysis UI hides optional reputation providers and keeps passive hostname intelligence", async () => {
   const response = await fetch(baseUrl + "/assets/url-analysis.html");
   assert.equal(response.status, 200);
   const html = await response.text();
-  assert.match(html, /checkReputation:true/);
+  assert.doesNotMatch(html, /checkReputation:true|PhishTank|URLhaus|Phishing and malware reputation|reputationBlock/i);
   assert.match(html, /checkDomainIntelligence:true/);
   assert.match(html, /public RDAP, DNS and certificate databases/i);
-  assert.ok(html.includes("body:JSON.stringify({url:rawUrl,checkReputation:true,checkDomainIntelligence:true})"));
+  assert.ok(html.includes("body:JSON.stringify({url:rawUrl,checkDomainIntelligence:true})"));
   assert.match(html, /URL structure and domain signals/);
   assert.match(html, /Evidence and status mapping/);
 });
