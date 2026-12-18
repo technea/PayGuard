@@ -295,6 +295,7 @@ button,input {font-family:var(--ui)}
 }
 </style>
 
+  <link rel="stylesheet" href="/assets/css/base-product-ui.css?v=base-cockpit-v1">
 </head>
 <body>
 <div class="app">
@@ -302,16 +303,18 @@ button,input {font-family:var(--ui)}
 <aside class="rail" aria-label="PayGuard navigation">
   <nav class="rail-card rail-nav">
     <a class="rail-link" href="/dashboard"><span>URL Analysis</span><span class="mono">01</span></a>
-    <a class="rail-link active" href="/stockshield"><span>StockShield</span><span class="mono">02</span></a>
-    <a class="rail-link" href="/agent"><span>Agent</span><span class="mono">03</span></a>
+    <a class="rail-link" href="/stockshield"><span>StockShield</span><span class="mono">02</span></a>
+    <a class="rail-link active" href="/stock-url-analysis" aria-current="page"><span>Stock URL Analysis</span><span class="mono">03</span></a>
+    <a class="rail-link" href="/agent"><span>Agent</span><span class="mono">04</span></a>
   </nav>
   <div class="rail-card rail-note"><p>Public-information checks only. PayGuard does not sign or send transactions.</p></div>
 </aside>
 <main class="workspace">
 <section class="panel hero">
   <div class="hero-copy">
+    <span class="eyebrow-pill">ISSUER DOMAIN VERIFICATION</span>
     <h1>Stock URL Analysis</h1>
-    <p>Review issuer-domain evidence and lookalike signals for a company website. A verified company domain does not authenticate a B20 token, custody arrangement, reserve, pool, or investment offer.</p>
+    <p>Review a company or issuer website for official-domain matches and lookalike signals. A verified domain alone does not authenticate a Base token, backing, custody, reserves, pool liquidity or an investment offer.</p>
   </div>
   <div class="metrics">
     <div class="metric"><small>ISSUER REGISTRY</small><strong id="metric-registry" class="pass">AWAITING ANALYSIS</strong></div>
