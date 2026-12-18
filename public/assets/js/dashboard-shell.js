@@ -33,7 +33,17 @@
     button.addEventListener("click", () => applyTheme(root.dataset.theme === "dark" ? "light" : "dark"));
     host.appendChild(button);
   };
-  const sidebarMarkup = '<div class="pg-sidebar-brand"><img class="pg-sidebar-brand-mark" src="/assets/payguard-mark.svg" alt="PayGuard" width="36" height="36"><span><strong>PAYGUARD</strong><small>WEB3 SECURITY CHECKS</small></span></div><div class="pg-sidebar-label">WORKSPACES</div>';
+  const sidebarMarkup = '<div class="pg-sidebar-brand"><img class="pg-sidebar-brand-mark" src="/assets/payguard-mark.svg" alt="PayGuard" width="36" height="36"><span><strong>PayGuard</strong><small>BASE NETWORK</small></span></div>';
+  const addWorkspaceSwitcher = (header, active) => {
+    if (!header || header.querySelector(".pg-header-switcher")) return;
+    const nav = document.createElement("nav");
+    nav.className = "pg-header-switcher";
+    nav.setAttribute("aria-label", "Primary workspaces");
+    nav.innerHTML = '<a href="/dashboard" ' + (active === "url" ? 'aria-current="page"' : '') + '>URL Analysis</a><a href="/stockshield" ' + (active === "stock" ? 'aria-current="page"' : '') + '>Stock Analysis</a>';
+    const telemetry = header.querySelector(".telemetry-bar");
+    if (telemetry) header.insertBefore(nav, telemetry);
+    else header.appendChild(nav);
+  };
   const makeDashboardShell = () => {
     const shell = document.querySelector(".workspace-shell");
     const header = shell?.querySelector(".brand-header");
@@ -48,7 +58,7 @@
       matrix.prepend(nav);
     }
     nav.setAttribute("aria-label", "PayGuard workspaces");
-    nav.innerHTML = '<a class="module-nav-btn active" href="/dashboard" aria-current="page"><span>URL Analysis</span></a>';
+    nav.innerHTML = '<div class="pg-sidebar-section"><div class="pg-sidebar-label">Intelligence</div><a class="module-nav-btn active" href="/dashboard" aria-current="page"><span>URL Analysis</span></a><a class="pg-sidebar-link" href="/stockshield"><span>Stock Analysis</span></a></div>';
 
     const aside = document.createElement("aside");
     aside.className = "pg-sidebar agent-sidebar";
@@ -59,7 +69,7 @@
     const links = document.createElement("nav");
     links.className = "pg-sidebar-route-links";
     links.setAttribute("aria-label", "Other PayGuard workspaces");
-    links.innerHTML = '<a class="pg-sidebar-link" href="/stockshield"><span>StockShield</span></a><a class="pg-sidebar-link" href="/agent"><span>Agent</span></a>';
+    links.innerHTML = '<div class="pg-sidebar-section"><div class="pg-sidebar-label">Verification Tools</div><a class="pg-sidebar-link" href="/stock-url-analysis"><span>Stock URL Analysis</span></a></div><div class="pg-sidebar-section"><div class="pg-sidebar-label">Workspace</div><a class="pg-sidebar-link" href="/agent"><span>Security Agent</span></a></div>';
     aside.appendChild(links);
 
     const foot = document.createElement("div");
@@ -87,6 +97,7 @@
         urlAnalysisFrame.style.height = Math.max(700, Math.min(18000, Math.ceil(height + 8))) + "px";
       }
     });
+    addWorkspaceSwitcher(header, "url");
     addThemeButton(header.querySelector(".telemetry-bar"));
   };
   const makeStockShieldShell = () => {
@@ -96,9 +107,14 @@
     if (!shell || !header || !main || shell.querySelector(".pg-sidebar")) return;
     const aside = document.createElement("aside");
     aside.className = "pg-sidebar";
-    aside.innerHTML = sidebarMarkup + '<nav class="pg-route-nav" aria-label="Workspaces"><a class="pg-sidebar-link" href="/dashboard"><span>URL Analysis</span></a><a class="pg-sidebar-link active" href="/stockshield" aria-current="page"><span>StockShield</span></a><a class="pg-sidebar-link" href="/agent"><span>Agent</span></a></nav><div class="pg-sidebar-foot"><strong>BASE MAINNET · 8453</strong>Read-only checks. No signing or transaction execution.</div>';
+    aside.innerHTML = sidebarMarkup + '<nav class="pg-route-nav" aria-label="Workspaces"><div class="pg-sidebar-section"><div class="pg-sidebar-label">Intelligence</div><a class="pg-sidebar-link" href="/dashboard"><span>URL Analysis</span></a><a class="pg-sidebar-link active" href="/stockshield" aria-current="page"><span>Stock Analysis</span></a></div><div class="pg-sidebar-section"><div class="pg-sidebar-label">Verification Tools</div><a class="pg-sidebar-link" href="/stock-url-analysis"><span>Stock URL Analysis</span></a></div><div class="pg-sidebar-section"><div class="pg-sidebar-label">Workspace</div><a class="pg-sidebar-link" href="/agent"><span>Security Agent</span></a></div></nav><div class="pg-sidebar-foot"><strong>BASE MAINNET · 8453</strong>Read-only checks. No signing or transaction execution.</div>';
     shell.insertBefore(aside, header);
-    addThemeButton(header.querySelector(".ss-topnav"));
+    const topNav = header.querySelector(".ss-topnav");
+    if (topNav) {
+      topNav.classList.add("pg-header-switcher");
+      topNav.innerHTML = '<a href="/dashboard">URL Analysis</a><a href="/stockshield" aria-current="page">Stock Analysis</a>';
+    }
+    addThemeButton(topNav);
   };
   const start = () => {
     if (new URLSearchParams(location.search).get("embed") === "1") {
