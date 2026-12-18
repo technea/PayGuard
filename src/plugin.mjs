@@ -927,6 +927,13 @@ export async function analyzeUrlSecurity(input, options = {}) {
   const host = parsed.hostname.toLowerCase().replace(/\.$/, "");
 
   const shownUrl = redactUrl(input.url);
+  // Emit neutral primary findings for checks that completed successfully.
+  // These are evidence records, not a positive safety or ownership verdict.
+  addUrlCheck("url_syntax_valid", "info", "The submitted URL parsed successfully as an HTTP or HTTPS address.", "pass");
+  addUrlCheck("hostname_format_valid", "info", "The hostname is syntactically valid and was extracted for analysis.", "pass");
+  if (parsed.protocol === "https:") {
+    addUrlCheck("https_scheme_present", "info", "The submitted URL uses HTTPS. Transport encryption alone does not establish site legitimacy.", "pass");
+  }
   const expectedDomain = input.expectedDomain ? normalizeTrustedDomain(input.expectedDomain) : null;
   const suppliedTrustedDomains = Array.isArray(input.trustedDomains)
     ? input.trustedDomains.map(normalizeTrustedDomain).filter(Boolean).slice(0, 30)

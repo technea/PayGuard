@@ -8,7 +8,7 @@ The current directory snapshot is the 596 importable project records from the Ba
 
 ## Separate evidence layers
 
-- `baseEcosystem`: Base directory membership only. `VERIFIED` means the exact submitted hostname appears in the Base first-party ecosystem directory snapshot; it verifies directory membership only, not domain ownership, endorsement or website safety. A subdomain whose registrable domain is listed but whose exact hostname is absent returns `RELATED_SUBDOMAIN_UNVERIFIED`. The bundled snapshot supplies this deterministic lookup without a runtime backend/API call.
+- `baseEcosystem`: Base ecosystem membership only. `BASE_ECOSYSTEM_VERIFIED` means the submitted hostname's registrable domain appears in the Base first-party ecosystem directory snapshot; the root domain and its subdomains inherit membership for this display only. `exact_hostname_match` separately indicates whether the exact hostname itself is listed. This does not verify domain ownership, endorsement or website safety. `NOT_PART_OF_BASE_ECOSYSTEM` means the registrable domain is absent from the current snapshot, not that it is malicious. The bundled snapshot supplies this deterministic lookup without a runtime backend/API call.
 - `baseEcosystemSource`: identifies the bundled `BUNDLED_LOCAL_SNAPSHOT` used for deterministic, offline directory membership checks. The snapshot is synchronized daily through a reviewed PR.
 - `verdict`: Existing URL phishing/threat assessment. Base directory membership never changes this verdict.
 - `registrable_domain_source`: the bundled Mozilla-licensed Public Suffix List (ICANN and PRIVATE sections), used locally to derive the registrable domain. Its scan-time parser performs no network request.

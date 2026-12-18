@@ -60,7 +60,7 @@ test("Phantom feed uses the canonical raw.githubusercontent.com branch URL", asy
   const phantom = status.find(source => source.source === "phantom");
   assert.equal(phantom.status, "AVAILABLE");
   assert.equal(phantom.count, 2);
-  assert.equal(phantomUrl, "https://raw.githubusercontent.com/phantom/blocklist/master/blocklist.yaml");
+  assert.equal(phantomUrl, "https://raw.githubusercontent.com/phantom/blocklist/master/blocklist/blocklist.yaml");
 });
 
 test("Phantom feed falls back to jsDelivr and parses the upstream YAML list schema", async () => {

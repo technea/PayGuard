@@ -42,17 +42,21 @@ export function lookupLocalBaseEcosystem(value) {
   const sourceIds = Array.isArray(entry?.source_ids) ? entry.source_ids : [];
   const projects = Array.isArray(entry?.projects) ? entry.projects.slice(0, 10) : [];
   const listed = Boolean(entry);
-  const normalizedHostname = hostname.toLowerCase().replace(/\\.$/, "");
+  const normalizedHostname = hostname.toLowerCase().replace(/\.$/, "");
   const exactHostnameMatch = Boolean(entry?.hosts?.some(host => String(host).toLowerCase() === normalizedHostname));
-  const status = exactHostnameMatch ? "VERIFIED" : listed ? "RELATED_SUBDOMAIN_UNVERIFIED" : "UNKNOWN";
+  // Ecosystem membership is determined at the registrable-domain level.
+  // A listed project domain includes its root and subdomains for membership display;
+  // exact hostname presence remains separately exposed as provenance detail.
+  const status = listed ? "BASE_ECOSYSTEM_VERIFIED" : "NOT_PART_OF_BASE_ECOSYSTEM";
 
   return {
     status,
     registered_domain: registeredDomain,
     hostname: normalizedHostname,
     exact_hostname_match: exactHostnameMatch,
-    base_directory_verified: exactHostnameMatch,
-    verification_scope: exactHostnameMatch ? "BASE_FIRST_PARTY_ECOSYSTEM_DIRECTORY_MEMBERSHIP" : null,
+    is_part_of_base_ecosystem: listed,
+    base_directory_verified: listed,
+    verification_scope: listed ? "BASE_ECOSYSTEM_DIRECTORY_MEMBERSHIP" : null,
     verified_official: false,
     source: "BUNDLED_LOCAL_SNAPSHOT",
     lookup_method: "bundled_json_no_runtime_network",
@@ -65,11 +69,9 @@ export function lookupLocalBaseEcosystem(value) {
       category: project.category || null,
       source_id: project.source_id || null
     })),
-    note: exactHostnameMatch
-      ? "Exact hostname match in Base's first-party ecosystem directory. This verifies directory membership only; it does not prove domain ownership, endorsement or website safety."
-      : listed
-        ? "The registrable domain is listed by Base, but this exact hostname is not. Subdomain membership is not automatically verified."
-        : "Not found in the bundled Base ecosystem snapshot. UNKNOWN does not mean malicious and this catalog is not an exhaustive list of all Base-related domains."
+    note: listed
+      ? "The registrable domain is listed in the Base ecosystem directory. This status confirms ecosystem membership only; it does not prove domain ownership, endorsement or website safety."
+      : "Not listed in the bundled Base ecosystem directory snapshot. This means not part of the currently catalogued Base ecosystem; it does not mean malicious."
   };
 }
 

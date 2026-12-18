@@ -8,12 +8,13 @@ import {
 
 test("uses the bundled Base catalog to resolve Morpho without network access", () => {
   const result = lookupLocalBaseEcosystem("https://morpho.org/");
-  assert.equal(result.status, "VERIFIED");
+  assert.equal(result.status, "BASE_ECOSYSTEM_VERIFIED");
   assert.equal(result.registered_domain, "morpho.org");
   assert.equal(result.hostname, "morpho.org");
   assert.equal(result.exact_hostname_match, true);
   assert.equal(result.base_directory_verified, true);
-  assert.equal(result.verification_scope, "BASE_FIRST_PARTY_ECOSYSTEM_DIRECTORY_MEMBERSHIP");
+  assert.equal(result.is_part_of_base_ecosystem, true);
+  assert.equal(result.verification_scope, "BASE_ECOSYSTEM_DIRECTORY_MEMBERSHIP");
   assert.equal(result.verified_official, false);
   assert.equal(result.source, "BUNDLED_LOCAL_SNAPSHOT");
   assert.equal(result.lookup_method, "bundled_json_no_runtime_network");
@@ -22,20 +23,31 @@ test("uses the bundled Base catalog to resolve Morpho without network access", (
   assert.equal(result.source_ids.includes("base_org_ecosystem"), true);
 });
 
-test("does not promote an unlisted subdomain just because its registrable domain is listed", () => {
+test("marks subdomains of a catalogued Base project as ecosystem members without claiming exact-host listing", () => {
   const result = lookupLocalBaseEcosystem("https://random.morpho.org/");
-  assert.equal(result.status, "RELATED_SUBDOMAIN_UNVERIFIED");
+  assert.equal(result.status, "BASE_ECOSYSTEM_VERIFIED");
   assert.equal(result.exact_hostname_match, false);
-  assert.equal(result.base_directory_verified, false);
+  assert.equal(result.base_directory_verified, true);
+  assert.equal(result.is_part_of_base_ecosystem, true);
   assert.equal(result.verified_official, false);
 });
 
-test("returns UNKNOWN for a domain absent from the bundled catalog, never malicious", () => {
+test("marks Aave root domain as Base ecosystem membership when app.aave.com is the listed host", () => {
+  const result = lookupLocalBaseEcosystem("https://aave.com/");
+  assert.equal(result.status, "BASE_ECOSYSTEM_VERIFIED");
+  assert.equal(result.is_part_of_base_ecosystem, true);
+  assert.equal(result.registered_domain, "aave.com");
+  assert.equal(result.exact_hostname_match, false);
+  assert.equal(result.matched_projects[0].name, "Aave");
+  assert.equal(result.verified_official, false);
+});
+
+test("returns NOT_PART_OF_BASE_ECOSYSTEM for a domain absent from the bundled catalog", () => {
   const result = lookupLocalBaseEcosystem("https://example.com/");
-  assert.equal(result.status, "UNKNOWN");
+  assert.equal(result.status, "NOT_PART_OF_BASE_ECOSYSTEM");
   assert.equal(result.verified_official, false);
   assert.deepEqual(result.matched_projects, []);
-  assert.match(result.note, /UNKNOWN does not mean malicious/i);
+  assert.match(result.note, /does not mean malicious/i);
 });
 
 test("catalog snapshot metadata exposes its provenance and coverage", () => {
