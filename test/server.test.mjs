@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import net from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { readFile } from "node:fs/promises";
 
 const cwd = fileURLToPath(new URL("..", import.meta.url));
 let child;
@@ -61,6 +62,12 @@ test("GET /agent serves the redesigned evidence-first StockShield Agent and reta
     "/api/stockshield/contract-security", "/api/stockshield/chat"
   ]) assert.ok(html.includes(token), "Missing Agent page token " + token);
   assert.doesNotMatch(html, /TOKEN_DB|96 \/ 100|100\.2% Chainlink PoR|38ms/);
+});
+
+test("URL analysis proxy forwards Base directory evidence from URL v2", async () => {
+  const source = await readFile(new URL("../server.mjs", import.meta.url), "utf8");
+  assert.match(source, /baseEcosystem:\\s*data\\.base_ecosystem/);
+  assert.match(source, /baseEcosystem:\\s*ml\\?\\.baseEcosystem \\|\\| null/);
 });
 
 test("URL Analysis UI hides optional reputation providers and keeps passive hostname intelligence", async () => {
