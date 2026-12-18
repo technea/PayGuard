@@ -453,14 +453,38 @@ const routes = new Map([
         ? Promise.resolve({ status: "NOT_REQUESTED", findings: [], sources: [] })
         : inspectThreatIntelligence(input.url)
     ]);
-    // Base membership is resolved only from the bundled first-party directory.
-    // URL analysis has no dependency on the separate ML service or its credentials.
+    // Exact Base catalog membership is directory evidence only, never a security verdict.
     const baseEcosystem = lookupLocalBaseEcosystem(input?.url);
-    recordVerdict("analyze_url", baseResult.verdict);
+    const combinedResult = { ...baseResult };
+    if (threatIntelligence.status === "MATCH") {
+      combinedResult.verdict = "KNOWN_MALICIOUS";
+      combinedResult.riskLevel = "CRITICAL";
+      combinedResult.statusCategory = "HIGH RISK";
+      combinedResult.summary = "A configured threat-intelligence blocklist returned an exact match for this hostname.";
+      combinedResult.recommendation = "Do not open the link, connect a wallet, sign, pay, or enter credentials.";
+      combinedResult.checks = [...(combinedResult.checks || []), {
+        id: "multi_source_threat_intelligence_match", severity: "critical", status: "fail",
+        detail: "Exact malicious-domain match returned by: " + threatIntelligence.findings.filter(item => item.type === "EXACT_BLOCKLIST_MATCH").map(item => item.source).join(", ") + "."
+      }];
+    } else if (threatIntelligence.verdict === "SUSPICIOUS_LOOKALIKE" &&
+      !["KNOWN_MALICIOUS", "SUSPICIOUS"].includes(combinedResult.verdict)) {
+      combinedResult.verdict = "SUSPICIOUS";
+      combinedResult.riskLevel = "MEDIUM";
+      combinedResult.statusCategory = "SUSPICIOUS";
+      combinedResult.summary = "Threat intelligence returned a fuzzy lookalike-domain signal. Independently verify the exact hostname.";
+      combinedResult.checks = [...(combinedResult.checks || []), {
+        id: "multi_source_lookalike_signal", severity: "medium", status: "warning",
+        detail: "A configured threat-intelligence source returned a fuzzy lookalike match."
+      }];
+    } else if (threatIntelligence.status === "NO_MATCH" && combinedResult.verdict === "UNVERIFIED") {
+      combinedResult.verdict = "NO_KNOWN_THREAT";
+      combinedResult.riskLevel = "LOW";
+      combinedResult.statusCategory = "NO KNOWN THREAT MATCH";
+      combinedResult.summary = "All configured threat-intelligence sources returned no matching record. This is not proof that the website is safe or genuine.";
+    }
+    recordVerdict("analyze_url", combinedResult.verdict);
     return {
-      ...baseResult,
-      domainIntelligence,
-      baseEcosystem,
+      ...combinedResult, domainIntelligence, baseEcosystem,
       baseEcosystemSource: baseEcosystem?.source || "BUNDLED_LOCAL_SNAPSHOT",
       threatIntelligence
     };
