@@ -81,6 +81,17 @@ async function loadSource(id, fetchImpl = globalThis.fetch) {
   else if (id === "scamsnifferAddresses") addresses = asStrings(parsed).filter(value => /^0x[a-f0-9]{40}$/i.test(value)).map(value => value.toLowerCase());
   else if (id === "phantom") domains = extractYamlDomains(parsed);
   else if (id === "defillama") protocols = Array.isArray(parsed) ? parsed : [];
+  const validSchema = id === "metamask"
+    ? Array.isArray(parsed?.blacklist || parsed?.blocklist) && Array.isArray(parsed?.whitelist || parsed?.allowlist) && Array.isArray(parsed?.fuzzylist)
+    : id === "scamsnifferDomains" ? Array.isArray(parsed) && domains.length > 0
+    : id === "scamsnifferAddresses" ? Array.isArray(parsed) && addresses.length > 0
+    : id === "phantom" ? domains.length > 0
+    : id === "defillama" ? Array.isArray(parsed) && protocols.length > 0
+    : false;
+  if (!validSchema) {
+    if (cached?.value?.status === "AVAILABLE") return { ...structuredClone(cached.value), freshness: "STALE", refresh_status: "INVALID_RESPONSE" };
+    return { source: id, name: definition.name, status: "INVALID_RESPONSE", fetched_at: null, count: 0 };
+  }
   const snapshot = {
     source: id, name: definition.name, status: "AVAILABLE", fetched_at: fetched.fetchedAt, freshness: "FRESH",
     domains: normalizeDomainSet(domains), allowlist: normalizeDomainSet(allowlist), fuzzylist: normalizeDomainSet(fuzzylist),

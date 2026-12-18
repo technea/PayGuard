@@ -94,3 +94,16 @@ test("invalid hostnames and addresses are rejected with 422-compatible errors", 
   await assert.rejects(() => inspectThreatIntelligence("http://localhost", { fetchImpl: fixtureFetch() }), error => error.statusCode === 422);
   await assert.rejects(() => inspectThreatAddress("not-an-address", { fetchImpl: fixtureFetch() }), error => error.statusCode === 422);
 });
+
+test("malformed upstream schemas are reported as INVALID_RESPONSE, not empty clean feeds", async () => {
+  clearThreatIntelligenceCacheForTests();
+  const fetchImpl = async url => {
+    const value = String(url);
+    if (value.includes("eth-phishing-detect")) return Response.json({ unexpected: [] });
+    return new Response("offline", { status: 503 });
+  };
+  const result = await inspectThreatIntelligence("https://unknown.example", { fetchImpl });
+  const metamask = result.sources.find(source => source.source === "metamask");
+  assert.equal(metamask.status, "INVALID_RESPONSE");
+  assert.equal(result.verdict, "UNKNOWN");
+});
