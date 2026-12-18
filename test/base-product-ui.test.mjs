@@ -63,12 +63,12 @@ test("the supplied visual sample's simulated scores, RPC latencies and prices ar
   }
 });
 
-test("URL Analysis and Stock URL Analysis retain their existing live API requests", () => {
+test("Dashboard URL Analysis is a single-purpose URL scanner; Stock URL Analysis stays on its own workspace route", () => {
   assert.match(urlAnalysis, /fetch\("\/api\/analyze-url"/);
   assert.match(stockUrl, /fetch\("\/api\/stock-url-analysis"/);
-  assert.match(urlAnalysis, /id="tab-url"[^>]*aria-controls="p-url"/);
-  assert.match(urlAnalysis, /id="tab-stock"[^>]*aria-controls="p-stock"/);
-  assert.match(urlAnalysis, /id="stockUrlAnalysisFrame"[^>]+src="\/stock-url-analysis\?embedded=1"/);
+  assert.match(urlAnalysis, /id="url"/);
+  assert.doesNotMatch(urlAnalysis, /tab-stock|p-stock|stockUrlAnalysisFrame|stock-analysis-frame/);
+  assert.match(dashboard, /href="\/stock-url-analysis"/);
   assert.match(stockUrl, /payguard-theme/);
 });
 
