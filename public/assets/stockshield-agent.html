@@ -227,7 +227,7 @@ const root=document.documentElement,themeButton=$("agent-theme-toggle");
  let savedTheme="light";try{savedTheme=localStorage.getItem("payguard-theme")==="dark"?"dark":"light";}catch{}
  applyTheme(savedTheme);
  if(themeButton)themeButton.addEventListener("click",()=>{const next=root?.dataset?.theme==="dark"?"light":"dark";applyTheme(next);try{localStorage.setItem("payguard-theme",next);}catch{}});
- window.addEventListener("storage",event=>{if(event.key==="payguard-theme"&&(event.newValue==="light"||event.newValue==="dark"))applyTheme(event.newValue);});
+ if(typeof window.addEventListener==="function")window.addEventListener("storage",event=>{if(event.key==="payguard-theme"&&(event.newValue==="light"||event.newValue==="dark"))applyTheme(event.newValue);});
  const params=new URLSearchParams(location.search);if(params.get("embed")==="1"){const notify=()=>parent.postMessage({type:"payguard-stockshield-height",height:document.documentElement.scrollHeight},location.origin);window.addEventListener("load",notify);if("ResizeObserver"in window)new ResizeObserver(notify).observe(document.body);window.addEventListener("message",e=>{if(e.origin===location.origin&&e.data?.type==="payguard-theme")applyTheme(e.data.theme);});}
 })();
 </script></body></html>
