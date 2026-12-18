@@ -1143,6 +1143,11 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
     const tlsCert = domainIntel && domainIntel.tls_certificate && typeof domainIntel.tls_certificate === "object" ? domainIntel.tls_certificate : {};
     const hosting = domainIntel && domainIntel.hosting && typeof domainIntel.hosting === "object" ? domainIntel.hosting : {};
     const asnLookup = hosting.asn_lookup && typeof hosting.asn_lookup === "object" ? hosting.asn_lookup : {};
+    const emailSecurity = domainIntel && domainIntel.dns && domainIntel.dns.email_security &&
+      typeof domainIntel.dns.email_security === "object" ? domainIntel.dns.email_security : {};
+    const emailRecordLabel = item => item && item.record
+      ? item.status + " · " + item.record
+      : (item && item.policy ? item.status + " · policy=" + item.policy : item && item.status || "NOT_CHECKED");
     const asnRows = Array.isArray(asnLookup.records) ? asnLookup.records.slice(0,5).map(record =>
       '<div class="m s3"><dt>' + esc(record.ip_address || "Resolved IP") + '</dt><dd>' +
       esc(record.asn ? "AS" + record.asn : "ASN not returned") +
@@ -1227,6 +1232,10 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
       '<div class="m s3"><dt>DNS record check</dt><dd>' + esc(domainIntel.dns && domainIntel.dns.status || "NOT_CHECKED") + '</dd></div>' +
       '<div class="m s3"><dt>DNSSEC validation</dt><dd>' + esc(domainIntel.dns && domainIntel.dns.dnssec_status === "NOT_CHECKED" ? "NOT_CHECKED (system resolver does not expose the validation bit)" : domainIntel.dns && domainIntel.dns.dnssec_authenticated_data === true ? "Authenticated response reported" : "NOT CONFIRMED") + '</dd></div>' +
       '<div class="m s3"><dt>DNS A / MX / NS</dt><dd>' + esc(domainIntel.dns && domainIntel.dns.record_counts ? [domainIntel.dns.record_counts.A,domainIntel.dns.record_counts.MX,domainIntel.dns.record_counts.NS].map(function(value){return value==null?"?":value;}).join(" / ") : "Not returned") + '</dd></div>' +
+      '<div class="m s3"><dt>SPF policy</dt><dd>' + esc(emailRecordLabel(emailSecurity.spf)) + '</dd></div>' +
+      '<div class="m s3"><dt>DMARC policy</dt><dd>' + esc(emailRecordLabel(emailSecurity.dmarc)) + '</dd></div>' +
+      '<div class="m s3"><dt>MTA-STS</dt><dd>' + esc(emailRecordLabel(emailSecurity.mta_sts)) + '</dd></div>' +
+      '<div class="m s3"><dt>SMTP TLS reporting</dt><dd>' + esc(emailRecordLabel(emailSecurity.tls_reporting)) + '</dd></div>' +
       '<div class="m s3"><dt>Resolved IP addresses</dt><dd class="mono" style="overflow-wrap:anywhere">' + esc(Array.isArray(hosting.resolved_ip_addresses) ? hosting.resolved_ip_addresses.join(", ") || "None returned" : "Not returned") + '</dd></div>' +
       '<div class="m s3"><dt>Network / ASN attribution</dt><dd>' + esc(asnLookup.status || hosting.organisation_status || "NOT_CHECKED") + '</dd></div>' +
       asnRows +
