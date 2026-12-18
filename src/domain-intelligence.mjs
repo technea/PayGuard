@@ -1,3 +1,8 @@
+import dns from "node:dns/promises";
+import tls from "node:tls";
+import net from "node:net";
+import { createHash } from "node:crypto";
+
 const IANA_RDAP_BOOTSTRAP = "https://data.iana.org/rdap/dns.json";
 const CRT_SH_ENDPOINT = "https://crt.sh/";
 const CACHE_LIMIT = 500;
@@ -121,6 +126,25 @@ function chooseRdapBase(domain, services) {
   return null;
 }
 
+function classifyDomainAge(ageDays) {
+  if (!Number.isFinite(ageDays) || ageDays < 0) return "UNKNOWN";
+  if (ageDays < 30) return "VERY_NEW";
+  if (ageDays < 180) return "NEW";
+  if (ageDays < 365) return "RECENT";
+  if (ageDays < 1825) return "ESTABLISHED";
+  if (ageDays < 3650) return "MATURE";
+  return "LONG_ESTABLISHED";
+}
+
+function entityDisplayName(entity) {
+  const card = Array.isArray(entity?.vcardArray?.[1]) ? entity.vcardArray[1] : [];
+  const fn = card.find(item => Array.isArray(item) && String(item[0]).toLowerCase() === "fn");
+  if (typeof fn?.[3] === "string" && fn[3].trim()) return fn[3].trim().slice(0, 160);
+  const org = card.find(item => Array.isArray(item) && String(item[0]).toLowerCase() === "org");
+  if (typeof org?.[3] === "string" && org[3].trim()) return org[3].trim().slice(0, 160);
+  return null;
+}
+
 function parseRdapRegistration(data, domain) {
   const events = Array.isArray(data?.events) ? data.events : [];
   const eventDate = action => {
@@ -143,6 +167,8 @@ function parseRdapRegistration(data, domain) {
     expiration_date: expiresAt,
     last_changed: changedAt,
     age_days: ageDays,
+    age_classification: classifyDomainAge(ageDays),
+    registrar: entityDisplayName(Array.isArray(data?.entities) ? data.entities.find(entity => Array.isArray(entity?.roles) && entity.roles.some(role => String(role).toLowerCase() === "registrar")) : null),
     nameserver_count: Array.isArray(data?.nameservers) ? data.nameservers.length : null,
     rdap_status: Array.isArray(data?.status) ? data.status.filter(value => typeof value === "string").slice(0, 12) : [],
     object_class: typeof data?.objectClassName === "string" ? data.objectClassName : "domain"
@@ -195,7 +221,18 @@ function parseCertificateTransparency(data, domain) {
     unique_name_count: names.size,
     oldest_certificate_date: oldest && oldest <= now ? new Date(oldest).toISOString() : null,
     newest_certificate_date: newest ? new Date(newest).toISOString() : null,
-    wildcard_names_present: records.some(item => typeof item.name_value === "string" && item.name_value.split(/\r?\n/).some(name => name.trim().startsWith("*.")))
+    wildcard_names_present: records.some(item => typeof item.name_value === "string" && item.name_value.split(/\r?\n/).some(name => name.trim().startsWith("*."))),
+    recent_certificates: records.slice()
+      .sort((a, b) => Date.parse(b?.not_before || "") - Date.parse(a?.not_before || ""))
+      .slice(0, 10)
+      .map(item => ({
+        certificate_id: String(item.id || "").slice(0, 80) || null,
+        issuer: typeof item.issuer_name === "string" ? item.issuer_name.slice(0, 240) : null,
+        common_name: typeof item.common_name === "string" ? item.common_name.slice(0, 160) : null,
+        not_before: typeof item.not_before === "string" ? item.not_before : null,
+        not_after: typeof item.not_after === "string" ? item.not_after : null,
+        names: typeof item.name_value === "string" ? item.name_value.split(/\r?\n/).map(name => name.trim().toLowerCase()).filter(Boolean).slice(0, 20) : []
+      }))
   };
 }
 
@@ -241,7 +278,8 @@ async function queryDns(domain, fetchImpl) {
     const matching = Array.isArray(dnsResponse.Answer)
       ? dnsResponse.Answer.filter(record => Number(record?.type) === ({ A: 1, NS: 2, CAA: 257, MX: 15, AAAA: 28 }[type]))
       : [];
-    return { type, status: "AVAILABLE", count: matching.length, authenticated: dnsResponse.AD === true };
+    return { type, status: "AVAILABLE", count: matching.length, authenticated: dnsResponse.AD === true,
+      records: matching.slice(0, 10).map(record => String(record.data || "").slice(0, 240)) };
   }));
   const completed = answers.filter(item => item.status === "AVAILABLE" || item.status === "NOT_FOUND").length;
   const result = {
@@ -249,6 +287,7 @@ async function queryDns(domain, fetchImpl) {
     status: completed === types.length ? "AVAILABLE" : completed > 0 ? "PARTIAL" : "UNAVAILABLE",
     domain,
     record_counts: Object.fromEntries(answers.map(item => [item.type, item.count])),
+    _record_values: Object.fromEntries(answers.map(item => [item.type, item.records || []])),
     query_status: Object.fromEntries(answers.map(item => [item.type, item.status])),
     dnssec_authenticated_data: answers.some(item => item.authenticated),
     nxdomain: answers.length > 0 && answers.every(item => item.status === "NOT_FOUND"),
@@ -256,6 +295,138 @@ async function queryDns(domain, fetchImpl) {
   };
   if (result.status === "AVAILABLE") cacheSet(key, result, 10 * 60 * 1000);
   return result;
+}
+
+
+function isPublicAddress(value) {
+  const family = net.isIP(value);
+  if (family === 4) {
+    const octets = value.split(".").map(Number);
+    if (octets.length !== 4 || octets.some(part => !Number.isInteger(part) || part < 0 || part > 255)) return false;
+    const [a, b, c] = octets;
+    if (a === 0 || a === 10 || a === 127 || a >= 224) return false;
+    if (a === 169 && b === 254) return false;
+    if (a === 172 && b >= 16 && b <= 31) return false;
+    if (a === 192 && b === 168) return false;
+    if (a === 100 && b >= 64 && b <= 127) return false;
+    if (a === 192 && b === 0 && (c === 0 || c === 2)) return false;
+    if (a === 198 && (b === 18 || b === 19 || b === 51 && c === 100)) return false;
+    if (a === 203 && b === 0 && c === 113) return false;
+    return true;
+  }
+  if (family === 6) {
+    const ip = value.toLowerCase().split("%")[0];
+    if (ip.startsWith("::ffff:")) {
+      const mapped = ip.slice(7);
+      return net.isIP(mapped) === 4 && isPublicAddress(mapped);
+    }
+    if (ip === "::" || ip === "::1" || ip.startsWith("fc") || ip.startsWith("fd") ||
+        ip.startsWith("fe8") || ip.startsWith("fe9") || ip.startsWith("fea") || ip.startsWith("feb") ||
+        ip.startsWith("ff") || ip.startsWith("2001:db8:") || ip.startsWith("2001:10:")) return false;
+    const first = Number.parseInt(ip.split(":")[0] || "0", 16);
+    return Number.isInteger(first) && first >= 0x2000 && first <= 0x3fff;
+  }
+  return false;
+}
+
+function certificateName(value) {
+  if (!value || typeof value !== "object") return null;
+  return value.CN || value.O || value.organizationName || value.commonName || null;
+}
+
+function inspectTlsCertificate(host, options = {}) {
+  const lookupImpl = options.lookupImpl || dns.lookup;
+  const connectImpl = options.connectImpl || tls.connect;
+  return new Promise(async resolve => {
+    let settled = false;
+    const finish = value => {
+      if (settled) return;
+      settled = true;
+      resolve(value);
+    };
+    let addresses;
+    try {
+      addresses = await lookupImpl(host, { all: true, verbatim: true });
+    } catch {
+      finish({ provider: "Node TLS", status: "DNS_LOOKUP_FAILED", hostname: host });
+      return;
+    }
+    const publicAddress = (Array.isArray(addresses) ? addresses : []).find(item => item && isPublicAddress(item.address));
+    if (!publicAddress) {
+      finish({ provider: "Node TLS", status: "NO_PUBLIC_ADDRESS", hostname: host,
+        note: "TLS inspection was skipped because the hostname did not resolve to a public IP address." });
+      return;
+    }
+    let socket;
+    let timer;
+    try {
+      socket = connectImpl({ host: publicAddress.address, port: 443, servername: host,
+        rejectUnauthorized: false, minVersion: "TLSv1.2" });
+      timer = setTimeout(() => {
+        try { socket.destroy(); } catch {}
+        finish({ provider: "Node TLS", status: "TIMEOUT", hostname: host });
+      }, 5000);
+      socket.once("secureConnect", () => {
+        clearTimeout(timer);
+        try {
+          const cert = socket.getPeerCertificate(true);
+          if (!cert || !Object.keys(cert).length) {
+            finish({ provider: "Node TLS", status: "NO_CERTIFICATE", hostname: host });
+            socket.destroy();
+            return;
+          }
+          const nameError = tls.checkServerIdentity(host, cert);
+          const fromMs = Date.parse(cert.valid_from || "");
+          const toMs = Date.parse(cert.valid_to || "");
+          const now = Date.now();
+          const chain = [];
+          const seen = new Set();
+          let current = cert;
+          while (current && chain.length < 8) {
+            const fingerprint = String(current.fingerprint256 || current.fingerprint || "");
+            if (!fingerprint || seen.has(fingerprint)) break;
+            seen.add(fingerprint);
+            chain.push({ subject: certificateName(current.subject), issuer: certificateName(current.issuer),
+              fingerprint_sha256: current.fingerprint256 || null });
+            if (!current.issuerCertificate || current.issuerCertificate === current) break;
+            current = current.issuerCertificate;
+          }
+          const chainValid = socket.authorized === true;
+          const timeValid = Number.isFinite(fromMs) && Number.isFinite(toMs) && fromMs <= now && toMs >= now;
+          const status = nameError ? "HOSTNAME_MISMATCH" :
+            !timeValid ? (Number.isFinite(toMs) && toMs < now ? "EXPIRED" : "NOT_YET_VALID") :
+            chainValid ? "VALID" : "INVALID_CHAIN";
+          const rawFingerprint = cert.fingerprint256 || (cert.raw
+            ? createHash("sha256").update(cert.raw).digest("hex").toUpperCase().match(/.{2}/g)?.join(":")
+            : null);
+          finish({
+            provider: "Node TLS", status, hostname: host, resolved_ip: publicAddress.address,
+            tls_protocol: typeof socket.getProtocol === "function" ? socket.getProtocol() : null,
+            cipher: typeof socket.getCipher === "function" ? socket.getCipher()?.name || null : null,
+            hostname_match: !nameError, chain_trusted: chainValid,
+            authorization_error: socket.authorizationError ? String(socket.authorizationError).slice(0, 160) : null,
+            issuer: certificateName(cert.issuer), subject: certificateName(cert.subject),
+            subject_alt_names: typeof cert.subjectaltname === "string"
+              ? cert.subjectaltname.split(/,\\s*/).slice(0, 40).map(value => value.slice(0, 180)) : [],
+            valid_from: Number.isFinite(fromMs) ? new Date(fromMs).toISOString() : null,
+            valid_to: Number.isFinite(toMs) ? new Date(toMs).toISOString() : null,
+            days_until_expiry: Number.isFinite(toMs) ? Math.floor((toMs - now) / 86_400_000) : null,
+            fingerprint_sha256: rawFingerprint, chain_length: chain.length, certificate_chain: chain
+          });
+        } catch {
+          finish({ provider: "Node TLS", status: "INSPECTION_FAILED", hostname: host });
+        } finally { socket.destroy(); }
+      });
+      socket.once("error", error => {
+        clearTimeout(timer);
+        finish({ provider: "Node TLS", status: error?.code === "ETIMEDOUT" ? "TIMEOUT" : "HANDSHAKE_FAILED",
+          hostname: host, error_code: typeof error?.code === "string" ? error.code.slice(0, 60) : null });
+      });
+    } catch {
+      if (timer) clearTimeout(timer);
+      finish({ provider: "Node TLS", status: "CONNECTION_FAILED", hostname: host });
+    }
+  });
 }
 
 export async function inspectDomainIntelligence(value, options = {}) {
@@ -267,14 +438,20 @@ export async function inspectDomainIntelligence(value, options = {}) {
       domain: null,
       checked_at: new Date().toISOString(),
       rdap: { provider: "IANA RDAP bootstrap", status: "NOT_APPLICABLE" },
-      certificate_transparency: { provider: "crt.sh Certificate Transparency", status: "NOT_APPLICABLE" }
+      certificate_transparency: { provider: "crt.sh Certificate Transparency", status: "NOT_APPLICABLE" },
+      tls_certificate: { provider: "Node TLS", status: "NOT_APPLICABLE" },
+      hosting: { status: "NOT_CHECKED", reason: "IP network/hosting attribution is not configured." },
+      independent_audits: { status: "NOT_CHECKED", providers: ["CertiK"] }
     };
   }
   const fetchImpl = options.fetchImpl || globalThis.fetch;
-  const [rdap, certificateTransparency, dns] = await Promise.all([
+  const tlsInspector = options.tlsInspector || inspectTlsCertificate;
+  const [rdap, certificateTransparency, dns, tlsCertificate] = await Promise.all([
     queryRdap(domain, fetchImpl),
     queryCertificateTransparency(domain, fetchImpl),
-    queryDns(domain, fetchImpl)
+    queryDns(domain, fetchImpl),
+    Promise.resolve().then(() => tlsInspector(host, options.tlsOptions || {}))
+      .catch(() => ({ provider: "Node TLS", status: "INSPECTION_FAILED", hostname: host }))
   ]);
   const states = [rdap.status, certificateTransparency.status, dns.status];
   const available = states.filter(status =>
@@ -287,6 +464,19 @@ export async function inspectDomainIntelligence(value, options = {}) {
     rdap,
     certificate_transparency: certificateTransparency,
     dns,
+    tls_certificate: tlsCertificate,
+    hosting: {
+      status: "PARTIAL",
+      resolved_ip_addresses: [...(dns._record_values?.A || []), ...(dns._record_values?.AAAA || [])].slice(0, 10),
+      nameservers: dns._record_values?.NS || [],
+      organisation_status: "NOT_CHECKED",
+      note: "DNS IP and nameserver records are shown. Hosting organisation/ASN attribution requires a separate IP registration lookup."
+    },
+    independent_audits: {
+      status: "NOT_CHECKED",
+      providers: ["CertiK"],
+      note: "Independent smart-contract audit providers are not queried in this domain-intelligence pass."
+    },
     interpretation: "Registration age, DNS records and certificate history are contextual signals, not proof that a website is legitimate or malicious. Registrable-domain extraction uses a curated common multi-label public-suffix list and may not cover every private suffix."
   };
 }
