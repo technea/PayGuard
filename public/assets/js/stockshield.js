@@ -292,7 +292,7 @@
     status.textContent = title;
     note.textContent = detail;
   };
-  // Fallback context uses available Base market observations and issuer NAV.
+  // Fallback context uses available Base market observations and Coinbase reference NAV.
   // It is advisory, never "Verified"; absent data stays Unverified.
   const contextFlags = { basis: false, tape: false };
   const deriveContextFromDiscovery = () => {
@@ -307,9 +307,9 @@
       if (gaps.length) {
         const median = gaps[Math.floor(gaps.length / 2)];
         setContextCard("basis", "ok", "Calculated (advisory)",
-          `Base price vs issuer NAV · ${gaps.length} of ${stocks.length} stocks · median gap ${median.toFixed(2)}% (not an alert; NAV can remain unchanged while the market is closed)`);
+          `Base price vs Coinbase reference NAV · ${gaps.length} of ${stocks.length} stocks · median gap ${median.toFixed(2)}% (not an alert; NAV can remain unchanged while the market is closed)`);
       } else {
-        setContextCard("basis", "warn", "Not enough data", "A Base price and issuer NAV reference are needed to calculate this comparison.");
+        setContextCard("basis", "warn", "Not enough data", "A Base pool price and Coinbase reference NAV are needed to calculate this comparison.");
       }
     }
     if (!contextFlags.tape) {
@@ -335,7 +335,7 @@
     }
     contextFlags.basis = basis?.status === "REFERENCE_AVAILABLE";
     contextFlags.tape = tape?.status === "REFERENCE_AVAILABLE";
-    if (contextFlags.basis) setContextCard("basis", "ok", "Reference loaded", `${basis.freshness || "Issuer NAV reference"} · advisory only`);
+    if (contextFlags.basis) setContextCard("basis", "ok", "Reference loaded", `${basis.freshness || "Coinbase reference NAV"} · advisory only`);
     if (contextFlags.tape) setContextCard("tape", "ok", "Available", `${tape.freshness || "Provider reference"} · market-wide`);
     deriveContextFromDiscovery();
   };
@@ -448,34 +448,6 @@
     if (observed) params.set("updated", String(observed));
     return `/calculators?${params.toString()}`;
   };
-  const makeStockIcon = (stock, ticker) => {
-    const icon = document.createElement("span");
-    icon.className = "market-token-icon";
-    const label = String(ticker || stock?.symbol || "SS").replace(/[^A-Z0-9]/gi, "").slice(0, 3).toUpperCase() || "SS";
-    const resolved = window.PayGuardStockIcons?.resolve?.(stock, ticker) || { fallback: label };
-    if (resolved.brand) icon.dataset.brand = resolved.brand;
-    const image = document.createElement("img");
-    image.alt = `${stock.name || ticker || stock.symbol} logo`;
-    image.loading = "lazy";
-    image.decoding = "async";
-    image.referrerPolicy = "no-referrer";
-    const showFallback = () => {
-      if (resolved.fallbackUrl && image.src !== resolved.fallbackUrl) {
-        image.src = resolved.fallbackUrl;
-        icon.dataset.fallback = "true";
-        return;
-      }
-      image.removeEventListener("error", showFallback);
-      icon.replaceChildren();
-      icon.textContent = resolved.fallback || label;
-      icon.dataset.fallback = "true";
-    };
-    image.addEventListener("error", showFallback);
-    image.src = resolved.url || resolved.fallbackUrl || "";
-    if (!image.src) showFallback();
-    icon.appendChild(image);
-    return icon;
-  };
   const renderDiscovery = () => {
     const query = $("discovery-search").value.trim().toLowerCase();
     const sort = $("discovery-sort").value;
@@ -527,7 +499,6 @@
       identity.className = "market-stock-column";
       const identityWrap = document.createElement("div");
       identityWrap.className = "market-stock-identity";
-      const icon = makeStockIcon(stock, ticker);
       const textWrap = document.createElement("span");
       textWrap.className = "market-stock-copy";
       const symbol = document.createElement("strong");
@@ -535,7 +506,7 @@
       const name = document.createElement("small");
       name.textContent = stock.name;
       textWrap.append(symbol, name);
-      identityWrap.append(icon, textWrap);
+      identityWrap.appendChild(textWrap);
       identity.appendChild(identityWrap);
 
       const referenceCell = makeCell(referencePrice === null ? "—" : marketMoney(referencePrice), "ss-number market-reference-cell");
@@ -584,7 +555,7 @@
       const tokenSymbol = document.createElement("strong");
       tokenSymbol.textContent = stock.symbol;
       tokenIdentity.append(tokenLabel, tokenSymbol);
-      head.append(icon.cloneNode(true), tokenIdentity);
+      head.appendChild(tokenIdentity);
       const priceBlock = document.createElement("div");
       priceBlock.className = "market-stock-card-price";
       const priceValue = document.createElement("strong");
@@ -642,7 +613,7 @@
         metrics.appendChild(item);
       };
       addMetric("Issuer", "Base");
-      addMetric("Issuer NAV", referencePrice === null ? "Issuer NAV unavailable" : marketMoney(referencePrice));
+      addMetric("Coinbase reference NAV", referencePrice === null ? "Coinbase reference NAV unavailable" : marketMoney(referencePrice));
       addMetric("Base pool price", price === null ? "Base pool price unavailable" : marketMoney(price));
       addMetric("Gap", gapPct === null ? "—" : `${gapPct > 0 ? "+" : ""}${gapPct.toFixed(2)}%`);
       addMetric("24h price change", change === null ? "—" : `${change > 0 ? "+" : ""}${change.toFixed(2)}%`);
@@ -713,8 +684,6 @@
     $("stock-history-current-change").textContent = currentChange === null
       ? "24h price change unavailable"
       : `${currentChange > 0 ? "+" : ""}${currentChange.toFixed(2)}% over 24h`;
-    $("stock-history-icon").replaceChildren();
-    if (ticker) $("stock-history-icon").appendChild(makeStockIcon(data || { symbol: ticker }, ticker));
     for (const period of ["24h", "7d", "1m"]) {
       const metrics = data?.metrics?.[period];
       $(`stock-history-volume-${period}`).textContent = historyUsd(metrics?.volume_usd);
@@ -725,9 +694,9 @@
     $("stock-history-nav").textContent = nav?.nav_status === "FRESH" ? historyUsd(nav.effective_nav_usd ?? nav.nav_price_usd) : "—";
     $("stock-history-nav-state").textContent = nav?.nav_status === "FRESH"
       ? (Number.isFinite(Number(data.multiplier)) && Number(data.multiplier) > 0
-        ? `Fresh Coinbase issuer NAV · token multiplier ${Number(data.multiplier).toLocaleString(undefined, { maximumFractionDigits: 6 })}`
-        : "Fresh Coinbase issuer NAV · token multiplier unavailable")
-      : nav?.nav_status === "STALE" ? `Coinbase issuer NAV stale since ${nav.nav_price_updated_at || "date not returned"}` : "Coinbase issuer NAV unavailable";
+        ? `Fresh Coinbase reference NAV · token multiplier ${Number(data.multiplier).toLocaleString(undefined, { maximumFractionDigits: 6 })}`
+        : "Fresh Coinbase reference NAV · token multiplier unavailable")
+      : nav?.nav_status === "STALE" ? `Coinbase reference NAV stale since ${nav.nav_price_updated_at || "date not returned"}` : "Coinbase reference NAV unavailable";
     for (const button of document.querySelectorAll("[data-history-period]")) {
       button.setAttribute("aria-pressed", String(button.dataset.historyPeriod === selectedHistoryPeriod));
     }
@@ -904,14 +873,31 @@
       const fallbackLabel = data.market_data_status === "UNVERIFIED" ? "Base stock listings connected · market data unavailable" : "Previous Base market snapshot · live refresh unavailable";
       $("market-live-indicator").innerHTML = "<span></span> " + (discoveredStocks.length ? (fallbackMode ? fallbackLabel : "Base tokenized-stock data connected") : "No Base tokenized-stock listings");
       $("market-live-indicator").classList.toggle("market-live-error", discoveredStocks.length === 0);
-      renderDiscovery();
-      deriveContextFromDiscovery();
+      try {
+        renderDiscovery();
+        deriveContextFromDiscovery();
+      } catch (renderError) {
+        // The API response is already valid. Keep this distinct from a network/API failure.
+        console.error("StockShield discovery rendering failed", renderError);
+        if (!silent) {
+          $("market-live-indicator").textContent = "Stock directory display error";
+          $("market-live-indicator").classList.add("market-live-error");
+          $("discovery-empty").hidden = false;
+          $("discovery-empty").textContent = "Base stock data loaded, but the stock directory could not be displayed. Refresh the page and retry.";
+          $("discovery-status").textContent = "Stock directory rendering failed; the Base market API response was received successfully.";
+        }
+        return;
+      }
       if (data.checked_at) $("discovery-status").textContent += " · updated " + new Date(data.checked_at).toLocaleString();
       if (fallbackMode) $("discovery-status").textContent += " · Base prices and pool liquidity are temporarily unavailable";
     } catch (error) {
       if (!silent) {
         discoveredStocks = [];
-        renderDiscovery();
+        try {
+          renderDiscovery();
+        } catch (renderError) {
+          console.error("StockShield empty-state rendering failed", renderError);
+        }
         $("market-live-indicator").innerHTML = "<span></span> Base stock-market connection unavailable";
         $("market-live-indicator").classList.add("market-live-error");
         $("discovery-empty").hidden = false;

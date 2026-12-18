@@ -102,8 +102,6 @@ button:active:not(:disabled), [role="button"]:active { transform: translateY(1px
   letter-spacing:-.012em!important;
   transition:color 160ms ease,background-color 160ms ease,border-color 160ms ease,box-shadow 160ms ease,transform 160ms ease!important;
 }
-.agent-sidebar .pg-sidebar-link svg,
-.agent-sidebar .module-nav-btn svg{opacity:.88;transition:opacity 160ms ease,transform 160ms ease}
 .agent-sidebar .pg-sidebar-link:hover,
 .agent-sidebar .pg-sidebar-link:focus-visible,
 .agent-sidebar .module-nav-btn:hover,
@@ -143,7 +141,6 @@ button:active:not(:disabled), [role="button"]:active { transform: translateY(1px
 }
 
 
-/* Colorful Flaticon module artwork; preserve the existing nav geometry and motion. */
 .agent-sidebar .pg-sidebar-link img,
 .agent-sidebar .module-nav-btn img{display:block;width:25px;height:25px;flex:0 0 25px;object-fit:contain;opacity:1;transition:transform 160ms ease}
 .agent-sidebar .pg-sidebar-link:hover img,
@@ -227,7 +224,6 @@ button:active:not(:disabled), [role="button"]:active { transform: translateY(1px
   text-decoration: none !important;
   box-shadow: 0 1px 2px rgba(15,23,42,.035) !important;
 }
-.agent-sidebar .pg-nav-icon {
   display: block !important;
   width: 38px !important;
   height: 38px !important;
@@ -275,7 +271,7 @@ button:active:not(:disabled), [role="button"]:active { transform: translateY(1px
   overflow-wrap: anywhere !important;
 }
 
-@media (max-width: 980px) {
+@media (max-width: 767px) {
   .workspace-shell:has(.agent-sidebar) {
     display: grid !important;
     grid-template-columns: minmax(0, 1fr) !important;
@@ -332,7 +328,6 @@ button:active:not(:disabled), [role="button"]:active { transform: translateY(1px
     font-size: 12px !important;
     line-height: 1.25 !important;
   }
-  .agent-sidebar .pg-nav-icon {
     width: 36px !important;
     height: 36px !important;
     min-width: 36px !important;
@@ -362,7 +357,6 @@ button:active:not(:disabled), [role="button"]:active { transform: translateY(1px
     padding: 7px 2px !important;
     font-size: 11px !important;
   }
-  .agent-sidebar .pg-nav-icon {
     width: 32px !important;
     height: 32px !important;
     min-width: 32px !important;
@@ -383,7 +377,7 @@ button:active:not(:disabled), [role="button"]:active { transform: translateY(1px
   gap: 8px !important;
   width: 100% !important;
 }
-@media (max-width: 980px) {
+@media (max-width: 767px) {
   .agent-sidebar .pg-route-nav { display: contents !important; }
   .workspace-shell:has(.agent-sidebar) > .pg-main-column {
     grid-column: 1 !important;
@@ -393,7 +387,7 @@ button:active:not(:disabled), [role="button"]:active { transform: translateY(1px
 
 
 /* Mobile navigation overflow fix (360–390px): keep module names intact. */
-@media (max-width: 980px) {
+@media (max-width: 767px) {
   .workspace-shell:has(.agent-sidebar) { min-width: 0 !important; max-width: 100% !important; overflow-x: clip; }
   .workspace-shell:has(.agent-sidebar) > .agent-sidebar { min-width: 0 !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
   .agent-sidebar .module-nav-btn,
@@ -425,7 +419,6 @@ button:active:not(:disabled), [role="button"]:active { transform: translateY(1px
     min-height: 76px !important;
     padding: 7px 2px !important;
   }
-  .agent-sidebar .pg-nav-icon { width: 32px !important; height: 32px !important; min-width: 32px !important; min-height: 32px !important; flex-basis: 32px !important; }
 }
 
 /* Prevent dashboard grid children from forcing the viewport wider than the device. */
@@ -435,7 +428,7 @@ html, body { max-width: 100%; overflow-x: clip; }
 
  
 /* Mobile selector completion: bounded cards and intact labels. */
-@media (max-width: 980px) {
+@media (max-width: 767px) {
   .workspace-shell:has(.agent-sidebar) > .agent-sidebar {
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
     align-items: stretch !important;
@@ -472,7 +465,7 @@ html, body { max-width: 100%; overflow-x: clip; }
 .workspace-shell, .workspace-shell * { min-width: 0; }
 .workspace-shell { width: 100%; max-width: 1680px; }
 .workspace-shell > *, .pg-main-column, .control-matrix, .scanner-body { min-width: 0; max-width: 100%; }
-@media (max-width: 980px) {
+@media (max-width: 767px) {
   body { padding: clamp(8px, 2.5vw, 16px) !important; }
   .workspace-shell:has(.agent-sidebar) { width: 100% !important; max-width: 100% !important; }
   .workspace-shell:has(.agent-sidebar) > .brand-header {
@@ -522,7 +515,6 @@ html, body { max-width: 100%; overflow-x: clip; }
     border-radius: 9px !important;
     font-size: 11px !important;
   }
-  .agent-sidebar .pg-nav-icon {
     width: 30px !important; height: 30px !important;
     min-width: 30px !important; min-height: 30px !important;
     flex-basis: 30px !important; padding: 3px !important;
@@ -616,7 +608,7 @@ html, body { max-width: 100%; overflow-x: clip; }
   border: 0;
   overflow: hidden;
 }
-@media (max-width: 980px) {
+@media (max-width: 767px) {
   .workspace-shell:has(.agent-sidebar) > .pg-main-column,
   .workspace-shell:has(.agent-sidebar) .pg-stockshield-view {
     align-self: stretch;
@@ -629,3 +621,76 @@ html, body { max-width: 100%; overflow-x: clip; }
     max-width: 100%;
   }
 }
+
+/* Desktop URL Analysis layout: keep the sidebar fixed-width and let the main
+   workspace consume the remaining viewport. This is scoped to the shared shell. */
+@media (min-width: 768px) {
+  .workspace-shell:has(> .agent-sidebar) {
+    display: grid !important;
+    grid-template-columns: minmax(216px, 252px) minmax(0, 1fr) !important;
+    grid-template-rows: auto minmax(0, 1fr) !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    align-items: start !important;
+    box-sizing: border-box !important;
+  }
+
+  .workspace-shell:has(> .agent-sidebar) > .brand-header {
+    grid-column: 1 / -1 !important;
+    grid-row: 1 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .workspace-shell:has(> .agent-sidebar) > .agent-sidebar {
+    grid-column: 1 !important;
+    grid-row: 2 !important;
+    position: sticky !important;
+    top: 96px !important;
+    align-self: start !important;
+    width: 100% !important;
+    max-width: 252px !important;
+    min-width: 0 !important;
+  }
+
+  .workspace-shell:has(> .agent-sidebar) > .pg-main-column {
+    grid-column: 2 !important;
+    grid-row: 2 !important;
+    justify-self: stretch !important;
+    align-self: start !important;
+    display: flex !important;
+    flex: 1 1 auto !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+  }
+
+  .workspace-shell:has(> .agent-sidebar) > .pg-main-column > .control-matrix {
+    display: grid !important;
+    grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+    align-self: stretch !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+  }
+
+  .workspace-shell:has(> .agent-sidebar) > .pg-main-column > .control-matrix > .module-card {
+    grid-column: 1 / -1 !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+  }
+
+  .workspace-shell:has(> .agent-sidebar) .url-analysis-prototype-frame {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+  }
+}
+

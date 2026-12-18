@@ -16,7 +16,7 @@ body { min-width: 320px; }
 .cov { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .meta { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .meta > * { min-width: 0; }
-.stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.stage { display: grid; grid-template-columns: minmax(0, 1fr); }
 .verdict { min-width: 0; }
 .verdict h3, .verdict p, .m dd, .f p, .next p { overflow-wrap: anywhere; }
 .field { min-width: 0; }
@@ -55,20 +55,17 @@ body { min-width: 320px; }
   .cov { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
   .cov .card { min-width: 0; padding: 12px; }
   .sech { align-items: flex-start; }
-  .verdict { grid-template-columns: 42px minmax(0, 1fr); gap: 10px; padding: 15px; }
-  .vi { width: 42px; height: 42px; }
-  .verdict h3 { font-size: 19px; }
+  .verdict { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 15px; }
+    .verdict h3 { font-size: 19px; }
   .risk { grid-column: 1 / -1; text-align: left; }
   .meter { justify-content: flex-start; }
   .meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .m { padding: 11px 12px; }
   .s4, .s3, .s2 { grid-column: span 1; }
-  .f { grid-template-columns: 22px minmax(0, 1fr); padding: 12px; gap: 6px 9px; }
-  .f > svg { width: 19px; height: 19px; }
-  .tags { grid-column: 2; justify-content: flex-start; }
+  .f { grid-template-columns: minmax(0, 1fr); padding: 12px; gap: 6px 9px; }
+  .tags { grid-column: 1 / -1; justify-content: flex-start; }
   .stage { grid-template-columns: minmax(0, 1fr); padding: 13px; }
-  .iso { height: 170px; }
-  .stage h3 { margin-bottom: 9px; }
+    .stage h3 { margin-bottom: 9px; }
   .priv { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px; }
   .kv, .leg { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .stock-analysis-frame { height: clamp(1450px, 175vh, 1900px); min-height: 1450px; }
@@ -81,7 +78,6 @@ body { min-width: 320px; }
   .top .wrap > * { min-width: 0; }
   .tbtn { min-width: 44px; }
   .tabs .tab { font-size: 11px; padding-inline: 4px; }
-  .tabs .tab svg.i { width: 16px; height: 16px; }
   .scan { padding: 12px; }
   .field { padding-inline: 10px 6px; }
   .field input { font-size: 15px; }
@@ -93,16 +89,14 @@ body { min-width: 320px; }
   .risk { grid-column: auto; }
   .meta { grid-template-columns: minmax(0, 1fr); }
   .meta > * { grid-column: 1 / -1; }
-  .f { grid-template-columns: 21px minmax(0, 1fr); }
-  .tags { grid-column: 1 / -1; margin-left: 30px; }
+  .f { grid-template-columns: minmax(0, 1fr); }
+  .tags { grid-column: 1 / -1; margin-left: 0; }
   .samp { flex-wrap: wrap; gap: 5px 8px; font-size: 10px; }
   .samp span { flex: 0 0 100%; }
   .anat { padding: 12px; }
   .anat .u { font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; }
   .stage { padding: 10px; }
-  .iso { height: 145px; }
-  .stack { transform: scale(.72) rotateX(58deg) rotateZ(-38deg); }
-  .kv, .leg { grid-template-columns: minmax(0, 1fr); }
+      .kv, .leg { grid-template-columns: minmax(0, 1fr); }
   .stock-analysis-frame { height: clamp(1500px, 190vh, 2000px); min-height: 1500px; }
 }
 @media (max-width: 360px) {
@@ -141,7 +135,6 @@ body { min-width: 320px; }
     overflow-wrap: normal !important;
     font-size: 12px !important;
   }
-  .tabs .tab .module-art, .tabs .tab svg.i { flex: 0 0 auto; }
 }
 
  
@@ -198,7 +191,7 @@ body { margin: 0; }
 .cov h3, .cov p, .lead, .msg, .priv p, .priv li span { overflow-wrap: anywhere; }
 .empty { min-width: 0; padding: clamp(24px, 6vw, 44px) 14px; }
 .empty p { overflow-wrap: anywhere; }
-.f { grid-template-columns: 24px minmax(0, 1fr) auto; }
+.f { grid-template-columns: minmax(0, 1fr) auto; }
 .f > * { min-width: 0; }
 .f p, .f b, .pill, .sev { overflow-wrap: anywhere; }
 .stock-analysis-frame { width: 100%; max-width: 100%; }
@@ -234,21 +227,19 @@ body { margin: 0; }
   .ex .b2 { width: 100%; min-width: 0; min-height: 42px; justify-content: center; padding-inline: 8px; font-size: 11px; }
   .cov { grid-template-columns: minmax(0, 1fr); gap: 9px; margin-top: 12px; }
   .cov .card { padding: 13px; gap: 11px; }
-  .ci { width: 38px; height: 38px; }
   .sech { margin: 24px 0 10px; }
   .empty { padding: 26px 14px; }
-  .verdict { grid-template-columns: 42px minmax(0, 1fr); gap: 10px; padding: 14px; }
+  .verdict { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px; }
   .verdict h3 { font-size: 18px; }
   .risk { grid-column: 1 / -1; text-align: left; }
   .meter { justify-content: flex-start; }
   .meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .meta > * { grid-column: span 1; }
   .m { padding: 11px 12px; }
-  .f { grid-template-columns: 22px minmax(0, 1fr); padding: 12px; gap: 6px 9px; }
+  .f { grid-template-columns: minmax(0, 1fr); padding: 12px; gap: 6px 9px; }
   .tags { grid-column: 2; justify-content: flex-start; }
   .stage { grid-template-columns: minmax(0, 1fr); padding: 12px; gap: 8px; }
-  .iso { height: 145px; }
-  .stack { transform: scale(.72) rotateX(58deg) rotateZ(-38deg); }
+
   .priv { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 15px; }
   .kv, .leg { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .stock-analysis-frame { height: auto; min-height: 0; }

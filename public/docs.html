@@ -8,7 +8,6 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <style>
     :root {
       --bg-dark: #070a12;
@@ -1245,9 +1244,7 @@
         <a href="/docs" class="nav-link" id="nav-docs">Docs</a>
         <a href="/faq" class="nav-link" id="nav-faq">FAQ</a>
       </nav>
-      <button id="docs-menu-toggle" class="docs-menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="docs-mobile-nav">
-        <i class="fa-solid fa-bars" aria-hidden="true"></i>
-      </button>
+      <button id="docs-menu-toggle" class="docs-menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="docs-mobile-nav">Menu</button>
       <nav id="docs-mobile-nav" class="docs-mobile-nav" aria-label="Mobile navigation" hidden>
         <a href="/#products">Products</a>
         <a href="/#features">Security Mesh</a>
@@ -1264,7 +1261,7 @@
           <span>Base Mainnet</span>
         </div>
         <button id="wallet-connect-btn" class="nav-cta btn-connect-wallet" onclick="handleWalletClick()">
-          <i class="fa-solid fa-wallet" style="margin-right: 0.35rem;"></i>
+          
           <span id="wallet-btn-label">Connect Wallet</span>
         </button>
       </div>
@@ -1275,22 +1272,22 @@
     <!-- Sidebar Navigation -->
     <aside>
       <div class="sidebar-heading">Core Documentation</div>
-      <a href="/docs" class="doc-nav-item" data-doc="index"><i class="fa-solid fa-book-open"></i> Overview</a>
-      <a href="/whitepaper" class="doc-nav-item" data-doc="whitepaper"><i class="fa-solid fa-file-contract"></i> Whitepaper</a>
-      <a href="/faq" class="doc-nav-item" data-doc="faq"><i class="fa-solid fa-circle-question"></i> FAQ</a>
+      <a href="/docs" class="doc-nav-item" data-doc="index"> Overview</a>
+      <a href="/whitepaper" class="doc-nav-item" data-doc="whitepaper"> Whitepaper</a>
+      <a href="/faq" class="doc-nav-item" data-doc="faq"> FAQ</a>
 
       <div class="sidebar-heading">Architecture & Tools</div>
-      <a href="/docs/architecture" class="doc-nav-item" data-doc="architecture"><i class="fa-solid fa-sitemap"></i> Architecture</a>
-      <a href="/docs/security-model" class="doc-nav-item" data-doc="security-model"><i class="fa-solid fa-shield-virus"></i> Security Model</a>
-      <a href="/docs/mcp-tools" class="doc-nav-item" data-doc="mcp-tools"><i class="fa-solid fa-robot"></i> 7 MCP Tools</a>
-      <a href="/docs/api-reference" class="doc-nav-item" data-doc="api-reference"><i class="fa-solid fa-code"></i> API Reference</a>
-      <a href="/docs/getting-started" class="doc-nav-item" data-doc="getting-started"><i class="fa-solid fa-rocket"></i> Getting Started</a>
+      <a href="/docs/architecture" class="doc-nav-item" data-doc="architecture"> Architecture</a>
+      <a href="/docs/security-model" class="doc-nav-item" data-doc="security-model"> Security Model</a>
+      <a href="/docs/mcp-tools" class="doc-nav-item" data-doc="mcp-tools"> 7 MCP Tools</a>
+      <a href="/docs/api-reference" class="doc-nav-item" data-doc="api-reference"> API Reference</a>
+      <a href="/docs/getting-started" class="doc-nav-item" data-doc="getting-started"> Getting Started</a>
 
       <div class="sidebar-heading">Evaluation & Future</div>
-      <a href="/docs/ai-security-agent" class="doc-nav-item" data-doc="ai-security-agent"><i class="fa-solid fa-user-shield"></i> AI Security Agent (Planned)</a>
-      <a href="/docs/limitations-roadmap" class="doc-nav-item" data-doc="limitations-roadmap"><i class="fa-solid fa-road"></i> Limitations & Roadmap</a>
-      <a href="/docs/judge-brief" class="doc-nav-item" data-doc="judge-brief"><i class="fa-solid fa-award"></i> Judge Brief</a>
-      <a href="/docs/demo-script" class="doc-nav-item" data-doc="demo-script"><i class="fa-solid fa-terminal"></i> Demo Script</a>
+      <a href="/docs/ai-security-agent" class="doc-nav-item" data-doc="ai-security-agent"> AI Security Agent (Planned)</a>
+      <a href="/docs/limitations-roadmap" class="doc-nav-item" data-doc="limitations-roadmap"> Limitations & Roadmap</a>
+      <a href="/docs/judge-brief" class="doc-nav-item" data-doc="judge-brief"> Judge Brief</a>
+      <a href="/docs/demo-script" class="doc-nav-item" data-doc="demo-script"> Demo Script</a>
     </aside>
 
     <!-- Main Content Reader -->
@@ -1402,9 +1399,7 @@
         panel.hidden = !open;
         toggle.setAttribute("aria-expanded", String(open));
         toggle.setAttribute("aria-label", open ? "Close navigation menu" : "Open navigation menu");
-        toggle.innerHTML = open
-          ? '<i class="fa-solid fa-xmark" aria-hidden="true"></i>'
-          : '<i class="fa-solid fa-bars" aria-hidden="true"></i>';
+        toggle.textContent = open ? "Close" : "Menu";
         if (!open && restoreFocus) toggle.focus();
       };
 

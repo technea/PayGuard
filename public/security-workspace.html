@@ -177,7 +177,6 @@
             color: var(--text-primary);
         }
 
-        .tele-stat-pill svg {
             width: 14px;
             height: 14px;
             stroke: var(--accent-cyan);
@@ -284,7 +283,6 @@
             color: var(--text-primary);
         }
 
-        .header-label svg {
             width: 17px;
             height: 17px;
             stroke: var(--accent-cyan);
@@ -388,7 +386,6 @@
             white-space: nowrap;
         }
 
-        .module-nav-btn svg {
             width: 14px;
             height: 14px;
             stroke-width: 1.8;
@@ -455,7 +452,6 @@
             gap: 6px;
         }
 
-        .preset-pill svg {
             width: 13px;
             height: 13px;
             stroke-width: 1.8;
@@ -544,7 +540,6 @@
             white-space: nowrap;
         }
 
-        .audit-trigger-btn svg {
             width: 16px;
             height: 16px;
             stroke: #000000;
@@ -626,7 +621,6 @@
             text-transform: uppercase;
         }
 
-        .verdict-seal svg {
             width: 18px;
             height: 18px;
             stroke-width: 2;
@@ -712,7 +706,6 @@
             gap: 6px;
         }
 
-        .tri-box-title svg {
             width: 14px;
             height: 14px;
             stroke: var(--accent-cyan);
@@ -1177,8 +1170,6 @@
     <link rel="stylesheet" href="/assets/css/dashboard-polish.css">
     <link rel="stylesheet" href="/assets/css/dashboard-refinements.css?v=nav-v2">
     <script src="/assets/js/dashboard-shell.js?v=nav-v2" defer></script>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/bold/style.css">
-    <link rel="stylesheet" href="/assets/css/payguard-phosphor-nav.css">
 </head>
 
 <body>
@@ -1229,22 +1220,22 @@
                 <strong id="activeModulePill">AUTO DETECT</strong>
             </button>
             <div class="tele-stat-pill">
-                <svg viewBox="0 0 24 24"><polygon points="12 2 2 7 2 17 12 22 22 17 22 7 12 2"/><polyline points="2 7 12 12 22 7"/><polyline points="12 22 12 12"/></svg>
+                
                 <span>CHAIN:</span>
                 <strong>BASE [8453]</strong>
             </div>
             <div class="tele-stat-pill">
-                <svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+                
                 <span>BLOCK:</span>
                 <strong id="blockHeightDisplay">#22,481,948</strong>
             </div>
             <div class="tele-stat-pill">
-                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 14 14"/></svg>
+                
                 <span>CONSENSUS:</span>
                 <strong style="color: var(--accent-green);" id="consensusDisplay">SYNCHRONIZED (14ms)</strong>
             </div>
             <a href="/stockshield" class="tele-stat-pill" style="text-decoration:none;border-color:rgba(0,242,255,0.4);" title="Open Base Tokenized Stock AI Security Agent">
-                <svg viewBox="0 0 24 24"><path d="M12 2L3 7v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-9-5z"/></svg>
+                
                 <span>STOCKSHIELD:</span>
                 <strong style="color: var(--accent-cyan);">B20 AI AGENT</strong>
             </a>
@@ -1256,8 +1247,8 @@
         <div class="pg-sidebar-brand"><img class="pg-sidebar-brand-mark" src="/assets/payguard-mark.svg" alt="PayGuard" width="29" height="29"><span><strong>PAYGUARD</strong><small>WEB3 SECURITY CHECKS</small></span></div>
         <div class="pg-sidebar-label">URL AND STOCK SECURITY</div>
         <nav class="pg-route-nav" aria-label="Workspaces">
-            <a class="pg-sidebar-link active" href="/agent" aria-current="page"><svg class="pg-nav-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="6" y="7" width="20" height="17" rx="5" fill="rgba(92,116,210,.12)" stroke="#6479C9" stroke-width="1.8"/><path d="M16 3.5v3M12 14h.01M20 14h.01M12 19h8" stroke="#6479C9" stroke-width="2" stroke-linecap="round"/><path d="M3.5 14h2.3M26.2 14h2.3M11 24v3m10-3v3" stroke="#6479C9" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="14" r="1.3" fill="#6479C9"/></svg><span>Agent</span></a>
-            <a class="pg-sidebar-link" href="/stockshield"><svg class="pg-nav-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 3.5 27 8v8.2c0 6.1-4.3 10.2-11 12.3C9.3 26.4 5 22.3 5 16.2V8l11-4.5Z" fill="rgba(28,157,125,.12)" stroke="#159A78" stroke-width="1.9" stroke-linejoin="round"/><path d="M9.5 19.5v-5.2m5 5.2V10m5 9.5v-7m4 7V9.5" stroke="#159A78" stroke-width="2.2" stroke-linecap="round"/><path d="m8.5 12.5 5-3 5 1.5 5-4" stroke="#159A78" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>StockShield</span></a>
+            <a class="pg-sidebar-link active" href="/agent" aria-current="page"><span>Agent</span></a>
+            <a class="pg-sidebar-link" href="/stockshield"><span>StockShield</span></a>
         </nav>
         <div class="pg-sidebar-foot"><strong>BASE MAINNET · 8453</strong>Read-only checks. No signing or transaction execution.</div>
     </aside>
@@ -1268,7 +1259,7 @@
         <div class="module-card module-span-3 status-critical" id="threatCard">
             <div class="module-header">
                 <div class="header-label">
-                    <svg viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                    
                     <span>Active Threat Vectors</span>
                 </div>
                 <span class="header-tag alert" id="threatTag">ELEVATED</span>
@@ -1285,7 +1276,7 @@
         <div class="module-card module-span-3 status-pass">
             <div class="module-header">
                 <div class="header-label">
-                    <svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/><path d="M18 6h.01"/><path d="M18 18h.01"/><path d="M12 10v4"/></svg>
+                    
                     <span>Node Consensus Health</span>
                 </div>
                 <span class="header-tag" id="healthTag">GATEWAYS OK</span>
@@ -1302,7 +1293,7 @@
         <div class="module-card module-span-3">
             <div class="module-header">
                 <div class="header-label">
-                    <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                    
                     <span>Pre-Execution Audits</span>
                 </div>
                 <span class="header-tag">CUMULATIVE</span>
@@ -1319,7 +1310,7 @@
         <div class="module-card module-span-3">
             <div class="module-header">
                 <div class="header-label">
-                    <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 6a6 6 0 1 0 6 6"/><circle cx="12" cy="12" r="2"/><line x1="12" y1="12" x2="19" y2="5"/></svg>
+                    
                     <span>Ecosystem Sentinel</span>
                 </div>
                 <span class="header-tag">RADAR ACTIVE</span>
@@ -1336,7 +1327,7 @@
         <div class="module-card module-span-12">
             <div class="module-header">
                 <div class="header-label">
-                    <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><circle cx="12" cy="11" r="3"/><line x1="12" y1="5" x2="12" y2="8"/><line x1="12" y1="14" x2="12" y2="17"/><line x1="6" y1="11" x2="9" y2="11"/><line x1="15" y1="11" x2="18" y2="11"/></svg>
+                    
                     <span id="activeModuleHeader">Web3 Security Checks</span>
                 </div>
                 <span class="header-tag" id="activeModeBadge">MODE: AUTO-DETECT</span>
@@ -1345,35 +1336,35 @@
             <!-- Shifted Multi-Module Navigation Tabs -->
             <div class="module-nav-bar" role="tablist">
                 <button type="button" class="module-nav-btn active" id="tabAuto" onclick="selectModule('auto')">
-                    <svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                    
                     <span>Auto Detect</span>
                 </button>
                 <button type="button" class="module-nav-btn" id="tabUrl" onclick="selectModule('url')">
-                    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                    
                     <span>URL Analysis</span>
                 </button>
                 <button type="button" class="module-nav-btn" id="tabToken" onclick="selectModule('token')">
-                    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10"/><path d="M15 9.5H9.5a2 2 0 0 0 0 4h5a2 2 0 0 1 0 4H9"/></svg>
+                    
                     <span>Token Security</span>
                 </button>
                 <button type="button" class="module-nav-btn" id="tabAddress" onclick="selectModule('address')">
-                    <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                    
                     <span>Address Security</span>
                 </button>
                 <button type="button" class="module-nav-btn" id="tabCalldata" onclick="selectModule('calldata')">
-                    <svg viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                    
                     <span>Transaction Security</span>
                 </button>
                 <button type="button" class="module-nav-btn" id="tabPayment" onclick="selectModule('payment')">
-                    <svg viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+                    
                     <span>Payment Security</span>
                 </button>
                 <button type="button" class="module-nav-btn" id="tabWallet" onclick="selectModule('wallet')">
-                    <svg viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>
+                    
                     <span>Wallet Security</span>
                 </button>
                 <button type="button" class="module-nav-btn" id="tabNear" onclick="selectModule('near')">
-                    <svg viewBox="0 0 24 24"><polygon points="12 2 2 7 2 17 12 22 22 17 22 7 12 2"/></svg>
+                    
                     <span>NEAR Security</span>
                 </button>
             </div>
@@ -1388,23 +1379,23 @@
                 <div class="preset-strip" id="presetContainer">
                     <span class="preset-title">Try a sample check:</span>
                     <button type="button" class="preset-pill hazard" onclick="loadSample('honeypot')">
-                        <svg viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                        
                         <span>Honeypot Contract</span>
                     </button>
                     <button type="button" class="preset-pill hazard" onclick="loadSample('phish')">
-                        <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                        
                         <span>Suspicious Website</span>
                     </button>
                     <button type="button" class="preset-pill hazard" onclick="loadSample('calldata')">
-                        <svg viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                        
                         <span>Risky Transaction Data</span>
                     </button>
                     <button type="button" class="preset-pill" onclick="loadSample('safe-token')">
-                        <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                        
                         <span>Example Token (WETH)</span>
                     </button>
                     <button type="button" class="preset-pill" onclick="loadSample('safe-url')">
-                        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                        
                         <span>Example Website (Base.org)</span>
                     </button>
                 </div>
@@ -1424,7 +1415,7 @@
                         <span class="input-type-badge" id="inputTypeIndicator">AUTO DETECT</span>
                     </div>
                     <button type="button" class="audit-trigger-btn" id="scanButton" onclick="executeScan()">
-                        <svg viewBox="0 0 24 24" id="scanBtnSvg"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                        
                         <span id="scanBtnText">CHECK SECURITY</span>
                     </button>
                 </div>
@@ -1440,9 +1431,6 @@
                     <div class="verdict-bar">
                         <div>
                             <div class="verdict-seal crit" id="verdictBadge">
-                                <span id="verdictIcon">
-                                    <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></svg>
-                                </span>
                                 <span id="verdictText">CRITICAL THREAT INTERCEPTED</span>
                             </div>
                             <div style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-secondary); margin-top: 8px;">
@@ -1474,7 +1462,7 @@
                         <!-- Diagnostic Column -->
                         <div class="tri-box">
                             <div class="tri-box-title">
-                                <svg viewBox="0 0 24 24"><polygon points="12 2 2 7 2 17 12 22 22 17 22 7 12 2"/><polyline points="2 7 12 12 22 7"/><polyline points="12 22 12 12"/></svg>
+                                
                                 <span>Diagnostic Assessment</span>
                             </div>
                             <div class="tri-box-body" id="resultDiagnosis">
@@ -1485,7 +1473,7 @@
                         <!-- Identified Vectors Column -->
                         <div class="tri-box">
                             <div class="tri-box-title">
-                                <svg viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+                                
                                 <span>Threat Intelligence Vectors</span>
                             </div>
                             <div class="threat-vector-stream" id="vectorList">
@@ -1498,7 +1486,7 @@
                         <!-- Directive Column -->
                         <div class="tri-box">
                             <div class="tri-box-title">
-                                <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></svg>
+                                
                                 <span>Action Directive</span>
                             </div>
                             <div class="tri-box-body">
@@ -1522,7 +1510,7 @@
         <div class="module-card module-span-12">
             <div class="module-header">
                 <div class="header-label">
-                    <svg viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+                    
                     <span>Autonomous Agent Telemetry & Mempool Stream</span>
                 </div>
                 <div class="telemetry-console-head">
@@ -1589,11 +1577,6 @@
     let currentBlock = 22481948;
 
     // SVG Icons
-    const ICONS = {
-        block: `<svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></svg>`,
-        caution: `<svg viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>`,
-        pass: `<svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>`
-    };
 
     // Known Web3 Test Samples
     const SAMPLES = {
@@ -2064,7 +2047,7 @@
         const card = document.getElementById('scanResultCard');
         const badge = document.getElementById('verdictBadge');
         const badgeText = document.getElementById('verdictText');
-        const badgeIcon = document.getElementById('verdictIcon');
+
         const targetName = document.getElementById('resultTargetName');
         const targetType = document.getElementById('resultTargetType');
         const scoreLabel = document.getElementById('riskScoreLabel');
@@ -2086,24 +2069,21 @@
         badge.className = 'verdict-seal';
         if (res.verdict === 'RISK_DETECTED' || res.verdict === 'CRITICAL') {
             badge.classList.add('crit');
-            badgeIcon.innerHTML = ICONS.block;
             badgeText.textContent = 'RISK DETECTED';
             scoreLabel.textContent = `${res.score} / 100 [CRITICAL]`;
             scoreLabel.style.color = 'var(--accent-red)';
             scoreFill.style.backgroundColor = 'var(--accent-red)';
             advisoryAction.style.color = 'var(--accent-red)';
         } else if (['ERROR','UNVERIFIED','NOT_CHECKED','RPC_UNAVAILABLE','PARTIAL','UPCOMING','PENDING'].includes(res.verdict)) {
-            badge.classList.add(['PARTIAL','PENDING'].includes(res.verdict) ? 'warn' : 'neutral'); badgeIcon.innerHTML = ICONS.caution;
-            const stateLabels = { ERROR: 'SECURITY CHECK UNAVAILABLE', UNVERIFIED: 'COULD NOT VERIFY', NOT_CHECKED: 'CHECK NOT PERFORMED', RPC_UNAVAILABLE: 'BASE NETWORK CHECK UNAVAILABLE', PARTIAL: 'PARTIAL RESULTS', UPCOMING: 'NOT AVAILABLE YET', PENDING: 'CHECKING' };
+            badge.classList.add(['PARTIAL','PENDING'].includes(res.verdict) ? 'warn' : 'neutral'); const stateLabels = { ERROR: 'SECURITY CHECK UNAVAILABLE', UNVERIFIED: 'COULD NOT VERIFY', NOT_CHECKED: 'CHECK NOT PERFORMED', RPC_UNAVAILABLE: 'BASE NETWORK CHECK UNAVAILABLE', PARTIAL: 'PARTIAL RESULTS', UPCOMING: 'NOT AVAILABLE YET', PENDING: 'CHECKING' };
             badgeText.textContent = stateLabels[res.verdict];
             scoreLabel.textContent = 'NOT SCORED — INSUFFICIENT EVIDENCE'; scoreLabel.style.color = 'var(--text-secondary)';
             scoreFill.style.backgroundColor = 'var(--text-secondary)'; advisoryAction.style.color = 'var(--text-secondary)';
         } else if (res.verdict === 'NO_RISK_SIGNAL') {
-            badge.classList.add('neutral'); badgeIcon.innerHTML = ICONS.caution; badgeText.textContent = 'NO RISK SIGNAL DETECTED';
+            badge.classList.add('neutral'); badgeText.textContent = 'NO RISK SIGNAL DETECTED';
             scoreLabel.textContent = 'NOT A SAFETY GUARANTEE'; scoreLabel.style.color = 'var(--text-secondary)'; scoreFill.style.backgroundColor = 'var(--text-secondary)'; advisoryAction.style.color = 'var(--text-secondary)';
         } else if (res.verdict === 'WARNING') {
             badge.classList.add('warn');
-            badgeIcon.innerHTML = ICONS.caution;
             badgeText.textContent = 'ADVISORY WARNING';
             scoreLabel.textContent = `${res.score} / 100 [MEDIUM]`;
             scoreLabel.style.color = 'var(--accent-amber)';
@@ -2111,7 +2091,6 @@
             advisoryAction.style.color = 'var(--accent-amber)';
         } else {
             badge.classList.add('neutral');
-            badgeIcon.innerHTML = ICONS.caution;
             badgeText.textContent = 'NO RISK SIGNAL DETECTED';
             scoreLabel.textContent = 'NOT A SAFETY GUARANTEE';
             scoreLabel.style.color = 'var(--text-secondary)';

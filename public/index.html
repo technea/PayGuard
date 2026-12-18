@@ -1298,16 +1298,52 @@
         .theme-toggle svg { width:17px; height:17px; }
         @media(max-width:768px) { .theme-toggle { min-height:42px; } .telemetry-bar { gap:8px; } }
 
+    
+        /* Global analysis viewport: edge-to-edge on phones, desktop spacing unchanged. */
+        @media (max-width:639px) {
+            html, body {
+                width:100%;
+                max-width:100%;
+                padding:0 !important;
+                overflow-x:clip !important;
+            }
+            .workspace-shell {
+                width:100%;
+                max-width:none !important;
+                min-width:0;
+                margin:0;
+                padding-inline:8px;
+                overflow-x:clip;
+            }
+            .pg-main-column, .control-matrix, .url-security-module {
+                width:100%;
+                max-width:100%;
+                min-width:0;
+            }
+            .url-security-module {
+                padding:0 !important;
+                border:0 !important;
+                border-radius:0 !important;
+                background:transparent !important;
+                box-shadow:none !important;
+            }
+            #urlAnalysisPrototypeFrame {
+                display:block;
+                width:100%;
+                max-width:100%;
+                min-width:0;
+                border:0 !important;
+                border-radius:0 !important;
+                background:transparent;
+            }
+        }
     </style>
     <link rel="stylesheet" href="/assets/css/afterbook-dashboard.css">
     <link rel="stylesheet" href="/assets/css/dashboard-polish.css">
-    <link rel="stylesheet" href="/assets/css/dashboard-refinements.css?v=mobile-360-390">
-    <link rel="stylesheet" href="/assets/css/url-analysis-redesign.css">
-    <link rel="stylesheet" href="/assets/css/url-analysis-redesign.css">
+    <link rel="stylesheet" href="/assets/css/dashboard-refinements.css?v=desktop-grid-v1">
+    <link rel="stylesheet" href="/assets/css/url-analysis-redesign.css?v=desktop-grid-v1">
 
-    <script>try{var pgTheme=localStorage.getItem("payguard-theme");if(pgTheme!=="light"&&pgTheme!=="dark")pgTheme=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=pgTheme;}catch(e){document.documentElement.dataset.theme="dark";}</script>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/bold/style.css">
-    <link rel="stylesheet" href="/assets/css/payguard-phosphor-nav.css">
+    <script>try{var pgTheme=localStorage.getItem("payguard-theme");if(pgTheme!=="light"&&pgTheme!=="dark")pgTheme="light";document.documentElement.dataset.theme=pgTheme;document.documentElement.classList.toggle("dark",pgTheme==="dark");}catch(e){document.documentElement.dataset.theme="light";document.documentElement.classList.remove("dark");}</script>
 </head>
 <body>
 
@@ -1352,17 +1388,17 @@
         <div class="telemetry-bar">
 
             <div class="tele-stat-pill">
-                <svg viewBox="0 0 24 24"><polygon points="12 2 2 7 2 17 12 22 22 17 22 7 12 2"/><polyline points="2 7 12 12 22 7"/><polyline points="12 22 12 12"/></svg>
+                
                 <span>NETWORK:</span>
                 <strong>BASE [8453]</strong>
             </div>
             <div class="tele-stat-pill">
-                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 14 14"/></svg>
+                
                 <span>ACCESS:</span>
                 <strong style="color: var(--accent-cyan);" id="consensusDisplay">READ-ONLY</strong>
             </div>
-            <a href="#stockshield" class="tele-stat-pill" style="text-decoration:none;border-color:rgba(0,242,255,0.4);" title="Open Base Tokenized Stock AI Security Agent">
-                <svg viewBox="0 0 24 24"><path d="M12 2L3 7v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-9-5z"/></svg>
+            <a href="/stockshield" class="tele-stat-pill" style="text-decoration:none;border-color:rgba(0,242,255,0.4);" title="Open Base Tokenized Stock AI Security Agent">
+                
                 <span>TOKENIZED STOCKS:</span>
                 <strong style="color: var(--accent-cyan);">STOCKSHIELD</strong>
             </a>
@@ -1376,20 +1412,20 @@
           <h2 id="workspaceIntroTitle">Verify the website before you trust the link.</h2>
           <p>Review URL structure, domain identity and threat-intelligence evidence before opening a website. Missing or unavailable evidence is never presented as a clean result.</p>
           <div class="url-hero-features">
-            <span><svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/><path d="m8 12 2.5 2.5L16.5 8"/></svg>URL inspection</span>
-            <span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>Domain signals</span>
-            <span><svg viewBox="0 0 24 24"><path d="M12 3 20 6v6c0 4.5-3.4 7.7-8 9-4.6-1.3-8-4.5-8-9V6l8-3Z"/><path d="m8.5 12.2 2.3 2.3 4.8-5"/></svg>Threat evidence</span>
+            <span>URL inspection</span>
+            <span>Domain signals</span>
+            <span>Threat evidence</span>
           </div>
-          <div class="url-hero-note"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Read-only checks · No wallet connection or signature</div>
+          <div class="url-hero-note">Read-only checks · No wallet connection or signature</div>
         </div>
         <div class="url-hero-art" aria-hidden="true">
           <div class="url-hero-map"></div><div class="url-orbit orbit-a"></div><div class="url-orbit orbit-b"></div>
           <div class="url-logo-tile"><img src="/assets/payguard-mark.svg" alt="" width="108" height="108"></div>
-          <div class="url-domain-chip"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span>https://example.com</span><small>URL INPUT</small></div>
-          <div class="url-proof-chip"><svg viewBox="0 0 24 24"><path d="M12 3 20 6v6c0 4.5-3.4 7.7-8 9-4.6-1.3-8-4.5-8-9V6l8-3Z"/><path d="m8.5 12.2 2.3 2.3 4.8-5"/></svg><span><strong>Evidence first</strong><small>Unknown stays visible</small></span></div>
+          <div class="url-domain-chip"><span>https://example.com</span><small>URL INPUT</small></div>
+          <div class="url-proof-chip"><span><strong>Evidence first</strong><small>Unknown stays visible</small></span></div>
         </div>
       </div>
-      <a class="intro-stock-link" href="#stockshield"><span class="intro-stock-mark"><svg viewBox="0 0 24 24"><path d="M4 19V5m0 14h17"/><path d="m7 15 4-4 3 2 6-7"/><path d="M16 6h4v4"/></svg></span><span><strong>Checking tokenized stocks?</strong><small>Open StockShield to review issuer identity, market data and Base pool liquidity.</small></span><span class="intro-link-arrow">→</span></a>
+      <a class="intro-stock-link" href="/stockshield"><span><strong>Checking tokenized stocks?</strong><small>Open StockShield to review issuer identity, market data and Base pool liquidity.</small></span><span class="intro-link-arrow">→</span></a>
     </section>
 
     <!-- 3D Layered Grid -->

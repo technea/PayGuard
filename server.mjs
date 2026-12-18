@@ -47,6 +47,22 @@ function loadStockShieldHtml() {
 
 let cachedStockShieldHtml = "";
 
+function loadStockShieldAgentHtml() {
+  const candidates = [
+    new URL("./public/assets/stockshield-agent.html", import.meta.url),
+    path.join(process.cwd(), "public", "assets", "stockshield-agent.html")
+  ];
+  for (const candidate of candidates) {
+    try {
+      return readFileSync(candidate, "utf8");
+    } catch {
+      // Try next location.
+    }
+  }
+  return "";
+}
+let cachedStockShieldAgentHtml = "";
+
 function loadStockUrlAnalysisHtml() {
   try { return readFileSync(new URL("./public/stock-url-analysis.html", import.meta.url), "utf8"); }
   catch { return ""; }
@@ -936,6 +952,19 @@ async function requestHandler(req, res) {
       }
       const responseHtml = cachedStockShieldHtml || "<!DOCTYPE html><html><head><title>PayGuard StockShield</title></head><body><h1>PayGuard StockShield</h1></body></html>";
       res.writeHead(statusCode, {
+        "content-type": "text/html; charset=utf-8",
+        "content-length": Buffer.byteLength(responseHtml),
+        "cache-control": "no-cache",
+        "access-control-allow-origin": "*"
+      });
+      return res.end(responseHtml);
+    }
+
+    // Dedicated StockShield Agent dashboard; no iframe or dashboard-tab embedding.
+    if (req.method === "GET" && parsed.pathname === "/agent") {
+      if (!cachedStockShieldAgentHtml) cachedStockShieldAgentHtml = loadStockShieldAgentHtml();
+      const responseHtml = cachedStockShieldAgentHtml || "<!doctype html><title>PayGuard Agent unavailable</title><h1>PayGuard Agent dashboard unavailable</h1>";
+      res.writeHead(200, {
         "content-type": "text/html; charset=utf-8",
         "content-length": Buffer.byteLength(responseHtml),
         "cache-control": "no-cache",

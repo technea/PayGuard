@@ -13,11 +13,13 @@ test("Market retains URL Analysis and token analysis routes", () => {
   assert.match(html, /<h1 id="page-title">Base tokenized stocks<\/h1>/);
   assert.match(html, /id="stock-directory"/);
   assert.match(html, /id="contract-investigation"/);
-  assert.match(html, /Coinbase issuer NAV/);
+  assert.match(html, /Coinbase reference NAV/);
+  assert.doesNotMatch(html, /issuer NAV|Issuer NAV/);
+  assert.match(html, /COINBASE REFERENCE NAV GAP/);
   assert.match(html, /Base price/);
   assert.match(html, /Gap/);
   assert.match(html, /Pool liquidity/);
-  assert.match(shell, /<span>Stock Market<\/span>/);
+  assert.match(shell, /<span>StockShield<\/span>/);
   assert.doesNotMatch(html, /Trade now|eth_sendTransaction/i);
 });
 
@@ -25,7 +27,8 @@ test("Stock Market renders a searchable tape and keeps missing observations visi
   assert.match(html, /market-context-label\">NAV comparison/);
   assert.match(html, /Checking NAV comparison/);
   assert.match(script, /Calculated \(advisory\)/);
-  assert.match(script, /Base price vs issuer NAV/);
+  assert.match(script, /Base price vs Coinbase reference NAV/);
+  assert.doesNotMatch(script, /issuer NAV|Issuer NAV|Coinbase Coinbase reference NAV/);
   assert.doesNotMatch(script, /setContextCard\("basis", "ok", "Available/);
   assert.doesNotMatch(script, /DEX price vs Coinbase NAV/);
   assert.doesNotThrow(() => new Script(script, { filename: "public/assets/js/stockshield.js" }));
@@ -42,11 +45,11 @@ test("Stock Market renders a searchable tape and keeps missing observations visi
   assert.match(script, /addMetric\("Issuer", "Base"\)/);
   assert.match(script, /auth\.chain_id === 8453 \? "Base"/);
   assert.match(script, /addCardMetric\("Gap"/);
-  assert.doesNotMatch(script, /addCardMetric\("Issuer NAV"|addCardMetric\("NAV gap"/);
+  assert.doesNotMatch(script, /addCardMetric\("Coinbase reference NAV"|addCardMetric\("NAV gap"/);
   assert.match(script, /calcLink\.textContent = "Calculator"/);
   assert.match(script, /discovery-stock-grid"\)\.hidden = true/);
   assert.match(css, /market-stock-card-calculator:focus-visible/);
-  assert.match(html, /Review Base tokenized stocks, compare issuer NAV with Base prices/);
+  assert.match(html, /Review Base tokenized stocks, compare Coinbase reference NAV with Base prices/);
   assert.match(script, /MAX_DISCOVERY_STOCKS = 1000/);
   assert.match(script, /data\.stocks\.length > MAX_DISCOVERY_STOCKS/);
   assert.match(html, /id="discovery-stock-grid"/);
@@ -64,18 +67,17 @@ test("Stock Market renders a searchable tape and keeps missing observations visi
   assert.match(theme, /JetBrains Mono/);
   assert.match(theme, /\.market-table tbody td/);
   assert.match(theme, /\.market-mobile-card/);
-  assert.match(shell, /pg-agent-tab pg-sidebar-sub-link/);
-  assert.match(shell, /<span>Agent<\/span>/);
-  assert.match(shell, /pg-agent-view/);
-  assert.match(shell, /\/assets\/stockshield-agent\.html\?embed=1/);
-  assert.match(shell, /id === "stockshield" \|\| id === "agent"/);
+  assert.match(shell, /href="\/dashboard"/);
+  assert.match(shell, /href="\/stockshield"/);
+  assert.match(shell, /href="\/agent"/);
+  assert.doesNotMatch(shell, /pg-agent-view|pg-stockshield-view|stockshield-agent\.html\?embed=1/);
   assert.match(readFileSync(new URL("../public/stockshield-workstation.html", import.meta.url), "utf8"), /embeddedInDashboard/);
 });
 
 test("Market UI does not add trading or fabricate observations", () => {
   assert.doesNotMatch(html, /Trade now|Buy stock|Sell stock/i);
   assert.doesNotMatch(script, /executeTrade|eth_sendTransaction/);
-  assert.match(html, /Review Base tokenized stocks, compare issuer NAV with Base prices/);
+  assert.match(html, /Review Base tokenized stocks, compare Coinbase reference NAV with Base prices/);
   assert.match(script, /Base stock-market request timed out. No refreshed prices or pool-liquidity values are available/);
 });
 
@@ -101,7 +103,7 @@ test("StockShield visible copy is specific to Base tokenized stocks and verifica
   assert.match(html, /Base pool liquidity is shown when available/);
   assert.doesNotMatch(script, /BStocks|DexScreener|provider-reported|Provider source|Pool-source error type|Base pool source status|Total reported Base pool liquidity|liquidity reports/i);
   const calculatorUi = readFileSync(new URL("../public/assets/js/calculators-ui.js", import.meta.url), "utf8");
-  assert.match(calculatorUi, /aggregate Base pool liquidity/);
+  assert.match(calculatorUi, /Base pool liquidity is not available/);
   assert.doesNotMatch(calculatorUi, /aggregate reported liquidity|Top reported liquidity observations|Reported liquidity is not available/i);
   assert.doesNotMatch(html, /What data is available|Where this information came from|No backend findings|No recommendation returned|BStocks|reported pool liquidity|configured liquidity source|reported Base pools/i);
   assert.doesNotMatch(script, /"No findings returned"|"No recommendation returned"|"Backend risk score"|"Market API unavailable"|"Data unavailable"|"Not reported"|"Connection unavailable"/i);
@@ -109,17 +111,11 @@ test("StockShield visible copy is specific to Base tokenized stocks and verifica
   assert.match(script, /Base token inspection completed/);
 });
 
-test("StockShield renders a logo or branded SVG fallback for every tokenized stock", () => {
-  const icons = readFileSync(new URL("../public/assets/js/stock-icons.js", import.meta.url), "utf8");
-  assert.match(html, /assets\/js\/stock-icons\.js/);
-  assert.match(icons, /fallbackSvg/);
-  assert.match(icons, /fallbackUrl/);
-  assert.match(icons, /AAPL: "apple"/);
-  assert.match(icons, /BAC: "bankofamerica"/);
-  assert.match(icons, /DIS: "disney"/);
-  assert.match(script, /resolved\.fallbackUrl/);
-  assert.match(script, /image\.addEventListener\("error", showFallback\)/);
+test("StockShield uses text-only stock identities and no UI icon assets", () => {
+  assert.doesNotMatch(html, /ss-title-art|ss-metric-icon|ss-chart-art|ss-nav-art|stock-history-icon|cdn-icons-png|stock-icons\.js|phosphor-icons/i);
+  assert.doesNotMatch(script, /makeStockIcon|market-token-icon|PayGuardStockIcons|simpleicons/i);
 });
+
 
 test("URL Analysis restores ambient motion and gives Stock URL artwork Base blue", () => {
   const urlAnalysis = readFileSync(new URL("../public/assets/url-analysis.html", import.meta.url), "utf8");
@@ -136,26 +132,30 @@ test("URL Analysis restores ambient motion and gives Stock URL artwork Base blue
   assert.match(navStyles, /data-theme="dark"\] \.agent-sidebar \.pg-sidebar-link\.active/);
 });
 
-test("URL Analysis cards use a rotating conic-gradient edge sweep and refined SVG icons", () => {
+test("URL Analysis cards use a rotating conic-gradient edge sweep without icon artwork", () => {
   const page = readFileSync(new URL("../public/assets/url-analysis.html", import.meta.url), "utf8");
   assert.match(page, /Animated conic-gradient border sweep/);
   assert.match(page, /@keyframes card-edge-sweep/);
   assert.match(page, /#p-url \.cov \.card::before/);
   assert.match(page, /#p-url \.scan::before\s*\{\s*display:block/);
   assert.match(page, /conic-gradient\(/);
-  assert.match(page, /#p-url \.ci svg\.i/);
-  assert.match(page, /#p-url \.cov \.card:hover \.ci svg\.i/);
+  assert.doesNotMatch(page, /<svg\b|<use\b|#i-/i);
   assert.match(page, /prefers-reduced-motion:reduce/);
 });
 
 
-test("embedded StockShield fills the dashboard viewport and shares the page scroll", () => {
-  const dashboardStyles = readFileSync(new URL("../public/assets/css/dashboard-refinements.css", import.meta.url), "utf8");
-  assert.match(dashboardStyles, /\.pg-stockshield-view\s*>\s*\.pg-stockshield-frame\s*\{[\s\S]*?display:\s*block/);
-  assert.match(dashboardStyles, /\.pg-stockshield-view\s*>\s*\.pg-stockshield-frame\s*\{[\s\S]*?width:\s*100%/);
-  assert.match(shell, /setAttribute\("scrolling", "no"\)/);
-  assert.match(shell, /Math\.min\(30000, Math\.ceil\(event\.data\.height\)\)/);
-  assert.match(shell, /new ResizeObserver\(notify\)/);
-  assert.match(shell, /payguard-measure-height/);
-  assert.match(shell, /mainElement\?\.scrollHeight/);
+test("URL Analysis, StockShield and Agent are separate top-level dashboards", () => {
+  assert.match(shell, /href="\/dashboard"/);
+  assert.match(shell, /href="\/stockshield"/);
+  assert.match(shell, /href="\/agent"/);
+  assert.doesNotMatch(shell, /pg-agent-view|pg-stockshield-view|frame\.src = "\/stockshield\?embed=1"/);
+
+  const stockPage = readFileSync(new URL("../public/stockshield.html", import.meta.url), "utf8");
+  assert.match(stockPage, /<a href="\/dashboard">URL Analysis<\/a>/);
+
+  const agent = readFileSync(new URL("../public/assets/stockshield-agent.html", import.meta.url), "utf8");
+  assert.match(agent, /class="workspace-nav"/);
+  assert.match(agent, /href="\/dashboard"/);
+  assert.match(agent, /href="\/stockshield"/);
+  assert.match(agent, /href="\/agent" aria-current="page"/);
 });

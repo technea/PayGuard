@@ -48,6 +48,16 @@ test("health endpoint reports read-only service mode", async () => {
   assert.equal(body.ok, true);
   assert.equal(body.paymentExecution, false);
 });
+test("URL Analysis UI does not request or display the removed Google Web Risk integration", async () => {
+  const response = await fetch(baseUrl + "/assets/url-analysis.html");
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.doesNotMatch(html, /checkReputation: true|Google Web Risk|Web Risk|threat intelligence/i);
+  assert.ok(html.includes("body:JSON.stringify({url:rawUrl})"));
+  assert.match(html, /URL structure and domain signals/);
+  assert.match(html, /Evidence and status mapping/);
+});
+
 test("URL API flags PayBox-lookalike pattern without visiting URL", async () => {
   const response = await fetch(baseUrl + "/api/analyze-url", {
     method: "POST", headers: { "content-type": "application/json" },
@@ -161,6 +171,20 @@ test("GET /dashboard serves interactive HTML web application", async () => {
 
 
 
+test("GET /agent serves the standalone StockShield Agent dashboard", async () => {
+  const response = await fetch(baseUrl + "/agent");
+  assert.equal(response.status, 200);
+  assert.ok(response.headers.get("content-type")?.includes("text/html"));
+  const html = await response.text();
+  assert.match(html, /Security Agent/);
+  assert.match(html, /\/api\/stockshield\/inspect\?address=/);
+  assert.match(html, /\/api\/stockshield\/chat/);
+  assert.match(html, /href="\/dashboard"/);
+  assert.match(html, /href="\/stockshield"/);
+  assert.match(html, /href="\/agent" aria-current="page"/);
+  assert.doesNotMatch(html, /<iframe/i);
+});
+
 test("URL Analysis dashboard uses full-width layout when no sidebar is mounted", async () => {
   const dashboard = await fetch(baseUrl + "/dashboard");
   assert.equal(dashboard.status, 200);
@@ -234,7 +258,7 @@ test("GET /stockshield serves the Stock Market tape", async () => {
   assert.equal(response.status, 200);
   const html = await response.text();
   assert.match(html, /<h1 id="page-title">Base tokenized stocks<\/h1>/);
-  assert.match(html, /Coinbase issuer NAV/);
+  assert.match(html, /Coinbase reference NAV/);
   assert.match(html, /Base price/);
   assert.match(html, /Gap/);
   assert.match(html, /Pool liquidity/);
@@ -462,7 +486,7 @@ test("StockShield Market displays real price and liquidity observations without 
   assert.match(html, /Pool liquidity/);
   assert.match(html, /BASE LIQUIDITY/);
   assert.doesNotMatch(html, /BStocks|reported pool liquidity|configured liquidity source|reported Base pools/i);
-  assert.match(html, /Review Base tokenized stocks, compare issuer NAV with Base prices/);
+  assert.match(html, /Review Base tokenized stocks, compare Coinbase reference NAV with Base prices/);
   assert.doesNotMatch(html, /Trade now|eth_sendTransaction/i);
   const jsResponse = await fetch(baseUrl + "/assets/js/stockshield.js");
   const jsText = await jsResponse.text();
@@ -488,10 +512,11 @@ test("URL Analysis dashboard restores shared navigation, theme control, and sing
   assert.equal(shellResponse.status, 200);
   const shell = await shellResponse.text();
   assert.match(shell, /pg-theme-toggle/);
-  assert.match(shell, /payguard-dashboard-theme/);
+  assert.match(shell, /localStorage\.getItem\("payguard-theme"\)/);
+  assert.doesNotMatch(shell, /payguard-dashboard-theme/);
   assert.match(shell, /Switch to light mode/);
   assert.match(shell, /className = "pg-sidebar agent-sidebar"/);
-  assert.match(shell, /<span>Stocks<\/span>/);
+  assert.match(shell, /<span>StockShield<\/span>/);
   assert.match(shell, /<span>Agent<\/span>/);
   assert.match(shell, /payguard-url-analysis-height/);
   assert.match(shell, /urlAnalysisFrame\.style\.height/);
