@@ -20,6 +20,7 @@ test("the root dashboard owns the single persisted global theme with light as de
 test("embedded URL and Stock URL pages mirror the root theme without their own toggle or persistence", () => {
   assert.match(root, /pg-theme-toggle/);
   assert.match(url, /type:"payguard-theme"/);
+  assert.match(url, /syncStockTheme\(\)/);
   assert.match(stock, /event\.source===window\.parent/);
   assert.doesNotMatch(stock, /theme-toggle-btn|function setTheme|localStorage\.(getItem|setItem)\("payguard-theme"/);
   assert.match(stock, /classList\.toggle\("dark",event\.data\.theme==="dark"\)/);
