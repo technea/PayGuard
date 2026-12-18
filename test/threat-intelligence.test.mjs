@@ -44,6 +44,21 @@ test("exact matches from MetaMask, ScamSniffer and Phantom are independent high-
   }
 });
 
+test("Phantom feed uses the canonical GitHub raw refs/heads URL", async () => {
+  clearThreatIntelligenceCacheForTests();
+  let phantomUrl = null;
+  const fixture = fixtureFetch();
+  const fetchImpl = async url => {
+    if (String(url).includes("phantom/blocklist")) phantomUrl = String(url);
+    return fixture(url);
+  };
+  const status = await getThreatIntelligenceSourceStatus({ fetchImpl });
+  const phantom = status.find(source => source.source === "phantom");
+  assert.equal(phantom.status, "AVAILABLE");
+  assert.equal(phantom.count, 1);
+  assert.equal(phantomUrl, "https://raw.githubusercontent.com/phantom/blocklist/refs/heads/master/blocklist.yaml");
+});
+
 test("MetaMask allowlist never suppresses an exact blocklist match", async () => {
   clearThreatIntelligenceCacheForTests();
   const result = await inspectThreatIntelligence("https://bad.example", { fetchImpl: fixtureFetch() });
