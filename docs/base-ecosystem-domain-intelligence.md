@@ -8,8 +8,10 @@ The current directory snapshot is the 596 importable project records from the Ba
 
 ## Separate evidence layers
 
-- `baseEcosystem`: Base directory match only. `ECOSYSTEM_LISTED_UNVERIFIED` means the submitted registered domain matched a project URL in the Base directory catalogue. It is not an assertion of domain ownership or website safety.
+- `baseEcosystem`: Base directory match only. `ECOSYSTEM_LISTED_UNVERIFIED` means the submitted registered domain matched a project URL in the Base directory catalogue. When the internal FastAPI service is unavailable or its catalog snapshot is older, a bundled frontend snapshot supplies the same read-only membership lookup without a runtime backend/API call. It is not an assertion of domain ownership or website safety.
+- `baseEcosystemSource`: identifies whether the selected membership record came from `BUNDLED_LOCAL_SNAPSHOT` or `BACKEND_URL_V2`. The backend remains the source of truth for catalog generation; the frontend snapshot is synchronized daily through a reviewed PR.
 - `verdict`: Existing URL phishing/threat assessment. Base directory membership never changes this verdict.
+- `mlDiagnostics`: URL v2 model/catalog service status and returned backend checks displayed separately from primary URL findings. Unavailable ML output does not change the local verdict.
 - `registrable_domain_source`: the bundled Mozilla-licensed Public Suffix List (ICANN and PRIVATE sections), used locally to derive the registrable domain. Its scan-time parser performs no network request.
 - `domainIntelligence.rdap`: IANA RDAP registration date, domain age, age classification, registrar and expiry where returned.
 - `domainIntelligence.dns`: DNS A/AAAA/MX/NS/CAA/TXT, DMARC, MTA-STS and SMTP TLS-reporting records queried through Node's standard DNS resolver and the host's configured recursive DNS servers. SPF, DMARC, MTA-STS and TLS-reporting are informational email-domain posture signals only. The native resolver does not expose the DNSSEC AD validation bit, so DNSSEC is explicitly `NOT_CHECKED`; successful DNS resolution is not presented as DNSSEC validation.
@@ -38,13 +40,13 @@ The current directory snapshot is the 596 importable project records from the Ba
 - ASN attribution sends the resolved public IP address in a Team Cymru DNS query. It does not send the submitted path, query string or fragment. The response is contextual BGP-origin information, not domain ownership or security verification.
 - Native DNS checks use the runtime's configured resolver; DNSSEC validation is not asserted when the resolver API does not expose an authenticated-data flag.
 - RDAP age, DNS, TLS, CT and audit records are contextual evidence. They do not prove project legitimacy.
-- The submitted website is not crawled by this feature.
+- The submitted page is not fetched, rendered or crawled by this feature. A TLS handshake may be established to inspect the certificate.
 - Do not convert missing provider evidence to a clean or safe verdict.
-- URL v2 model/catalog diagnostics are merged into the live findings list. When the VM endpoint is not configured or unreachable, the UI must show `UNAVAILABLE` rather than silently showing zero checks or treating the catalog as empty.
+- URL v2 model/catalog diagnostics are rendered in a separate panel, not merged into primary URL findings. When the VM endpoint is not configured or unreachable, the UI must show `UNAVAILABLE` for the backend service while the bundled catalog may still provide local Base directory membership.
 
 ## Current limitations
 
-- The 596-record Base snapshot is not an exhaustive on-chain census and will need a controlled refresh.
+- The 596-record Base snapshot is not an exhaustive on-chain census. The frontend's bundled copy is synchronized daily from `technea/PayGuard-backend/url_v2/base_ecosystem_catalog.json` through a reviewed pull request; this is an offline lookup at scan time, not a second catalog service.
 - Team Cymru DNS ASN attribution is best-effort and can be unavailable, especially where outbound DNS TXT queries are restricted. It can identify CDN/shared-network operators instead of origin hosting.
 - The system DNS resolver does not expose the DNSSEC authenticated-data bit through the current Node interface; DNSSEC remains `NOT_CHECKED`.
 - CertiK or other audit provider integrations are not implemented yet.
