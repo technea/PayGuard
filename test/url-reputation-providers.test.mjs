@@ -63,3 +63,17 @@ test("no configured reputation provider returns NOT_CONFIGURED, not a clean resu
   assert.equal(result.reputation.status, "NOT_CONFIGURED");
   assert.equal(result.verdict, "UNVERIFIED");
 });
+
+
+test("flags cross-brand typo domains and Unicode lookalikes without flagging an exact official subdomain", async () => {
+  const typosquat = await analyzeUrlSecurity({ url: "https://paypa1.com" });
+  assert.ok(typosquat.checks.some(check => check.id === "known_brand_impersonation"));
+  assert.equal(typosquat.verdict, "SUSPICIOUS");
+
+  const unicodeLookalike = await analyzeUrlSecurity({ url: "https://раураl.com" });
+  assert.ok(unicodeLookalike.checks.some(check => check.id === "known_brand_impersonation"));
+  assert.equal(unicodeLookalike.verdict, "SUSPICIOUS");
+
+  const officialSubdomain = await analyzeUrlSecurity({ url: "https://login.paypal.com" });
+  assert.equal(officialSubdomain.checks.some(check => check.id === "known_brand_impersonation"), false);
+});
