@@ -5,9 +5,15 @@ import { readFileSync } from "node:fs";
 const page = readFileSync(new URL("../public/stock-url-analysis.html", import.meta.url), "utf8");
 const parent = readFileSync(new URL("../public/assets/url-analysis.html", import.meta.url), "utf8");
 
-test("Stock URL Analysis uses PayGuard fonts and the full-width responsive workbench", () => {
-  assert.match(page, /family=Inter/);
-  assert.match(page, /family=JetBrains\+Mono/);
+test("StockShield removes the technical banner and uses Base-aligned typography", () => {
+  assert.match(page, /family=Inter\\+Tight/);
+  assert.match(page, /family=Inter:wght/);
+  assert.match(page, /family=Roboto\\+Mono/);
+  assert.match(page, /--display:"Inter Tight"/);
+  assert.match(parent, /family=Inter\\+Tight/);
+  assert.match(parent, /family=Roboto\\+Mono/);
+  assert.match(parent, /--pg-font-display:"Inter Tight"/);
+  assert.doesNotMatch(page, /class="topbar"|SECURITY CHECKS|NETWORK:\\s*<strong>|ACCESS:\\s*<strong>|MODULE:\\s*<strong>|TOKENIZED ASSETS · BASE MAINNET · B20|class="rail-brand"/);
   assert.match(page, /grid-template-columns:230px minmax\(0,1fr\)/);
   assert.match(page, /@media\(max-width:1050px\)/);
   assert.match(page, /@media\(max-width:760px\)/);
