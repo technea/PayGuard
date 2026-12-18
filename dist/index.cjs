@@ -9,6 +9,7 @@ const { scanBaseWalletTokens, getWalletTokenBalance, getWalletPortfolio, verifyW
 const { analyzeNearSecurity, NEAR_AGENT_TOOL_NAME, NEAR_AGENT_TOOL_DESCRIPTION, NEAR_AGENT_INPUT_SCHEMA, payGuardNearSecurityTool } = require('./near-security.cjs');
 const { inspectZeroExPrice, inspectZeroExQuote, getZeroExConfigStatus, sanitizeZeroExSwapInput } = require('./zeroex-swap.cjs');
 const { decodeZeroExTransaction, ZEROEX_ALLOWANCE_HOLDER_BASE, ZEROEX_SELECTORS } = require('./zeroex-decoder.cjs');
+const { queryUrlhaus } = require('./urlhaus-reputation.cjs');
 /**
  * PayGuard: policy-based x402 payment-intent checker.
  *
@@ -570,7 +571,7 @@ const URL_SENTINEL_SCHEMA = {
     url: { type: "string", minLength: 1, maxLength: MAX_URL_INPUT, description: "The full website URL or hostname to inspect. This tool parses but never opens or fetches the submitted URL." },
     expectedDomain: { type: "string", maxLength: 253, description: "Optional trusted domain from an independent source, such as an official bookmark. Do not derive this from the URL being checked." },
     trustedDomains: { type: "array", maxItems: 30, items: { type: "string", maxLength: 253 }, description: "Optional trusted-domain allowlist supplied by the user or trusted configuration, independently of the submitted URL." },
-    checkReputation: { type: "boolean", description: "Explicitly opt in to a Google Web Risk lookup. The lookup sends the URL origin/path but removes query parameters to reduce data exposure. Requires GOOGLE_WEB_RISK_API_KEY in the server environment." }
+    checkReputation: { type: "boolean", description: "Explicitly opt in to PhishTank phishing and URLhaus malware reputation lookups. Each provider requires its own server-side key; query parameters are withheld and sensitive path segments are redacted." }
   }
 };
 
@@ -636,7 +637,7 @@ function registrableGuess(host) {
   const labels = host.toLowerCase().replace(/\.$/, "").split(".");
   if (labels.length <= 2) return labels.join(".");
   const lastTwo = labels.slice(-2).join(".");
-  const compoundSuffixes = new Set(["co.uk", "org.uk", "com.au", "net.au", "co.nz", "co.jp", "com.br", "com.sg", "co.in", "co.za"]);
+  const compoundSuffixes = new Set(["co.uk","org.uk","ac.uk","gov.uk","com.au","net.au","org.au","edu.au","co.nz","net.nz","org.nz","co.jp","ne.jp","or.jp","co.kr","or.kr","com.br","net.br","org.br","com.sg","com.my","com.ph","com.tr","com.mx","com.ar","com.tw","com.hk","co.in","firm.in","net.in","org.in","gen.in","ind.in","co.za","org.za","net.za","com.cn","com.ua","com.pl"]);
   return compoundSuffixes.has(lastTwo) && labels.length >= 3 ? labels.slice(-3).join(".") : lastTwo;
 }
 
@@ -654,6 +655,62 @@ function editDistanceAtMostOne(a, b) {
   }
   if (i < a.length || j < b.length) edits++;
   return edits > 1 ? 2 : edits;
+}
+
+
+const KNOWN_BRAND_DOMAINS = Object.freeze([
+  ["Apple","apple.com"],["Microsoft","microsoft.com"],["Google","google.com"],
+  ["Amazon","amazon.com"],["PayPal","paypal.com"],["Coinbase","coinbase.com"],
+  ["MetaMask","metamask.io"],["Uniswap","uniswap.org"],["Ledger","ledger.com"],
+  ["Trezor","trezor.io"],["Binance","binance.com"],["OpenAI","openai.com"],
+  ["Robinhood","robinhood.com"],["BlackRock","blackrock.com"],["Visa","visa.com"],
+  ["Mastercard","mastercard.com"],["NVIDIA","nvidia.com"],["Stripe","stripe.com"],
+  ["Kraken","kraken.com"],["OpenSea","opensea.io"],["Phantom","phantom.app"],
+  ["Trust Wallet","trustwallet.com"],["JPMorgan","jpmorganchase.com"]
+]);
+
+const CONFUSABLE_LATIN = Object.freeze({
+  "а":"a","ɑ":"a","α":"a","в":"b","Ь":"b","с":"c","ϲ":"c","ԁ":"d","е":"e","ε":"e",
+  "ё":"e","ғ":"f","һ":"h","н":"h","і":"i","ι":"i","ј":"j","к":"k","κ":"k","м":"m",
+  "ո":"n","п":"n","о":"o","ο":"o","р":"p","ρ":"p","ѕ":"s","т":"t","τ":"t","υ":"u",
+  "ѵ":"v","х":"x","χ":"x","у":"y","ӏ":"l","ⅼ":"l","０":"0","１":"1"
+});
+
+function foldConfusables(value) {
+  let normalized = String(value || "").normalize("NFKC").toLowerCase();
+  for (const [confusable, latin] of Object.entries(CONFUSABLE_LATIN)) {
+    normalized = normalized.replaceAll(confusable, latin);
+  }
+  return normalized;
+}
+
+function detectKnownBrandLookalikes(host, rawHost) {
+  const findings = [];
+  const root = registrableGuess(host);
+  const rootLabel = root.split(".")[0];
+  const rawRoot = rawHost ? registrableGuess(foldConfusables(rawHost)) : "";
+  const rawLabel = rawRoot ? rawRoot.split(".")[0] : "";
+  for (const [brand, officialDomain] of KNOWN_BRAND_DOMAINS) {
+    const officialLabel = officialDomain.split(".")[0];
+    if (hostnameMatches(host, officialDomain)) continue;
+    const embeddedHost = host.includes("." + officialDomain + ".") ||
+      host.startsWith(officialDomain + ".") ||
+      host.split(".").some(label => label === officialLabel + "-login" ||
+        label === officialLabel + "-verify" || label === officialLabel + "-support" ||
+        label === "login-" + officialLabel || label === "verify-" + officialLabel);
+    const typo = rootLabel !== officialLabel && editDistanceAtMostOne(rootLabel, officialLabel) === 1;
+    const confusable = rawLabel === officialLabel && /[^\x00-\x7f]/i.test(rawHost || "");
+    if (embeddedHost || typo || confusable) {
+      findings.push({
+        brand,
+        reference_domain: officialDomain,
+        matched_host: host,
+        reason: embeddedHost ? "BRAND_DOMAIN_EMBEDDED_IN_UNRELATED_HOST" :
+          confusable ? "UNICODE_CONFUSABLE_BRAND_DOMAIN" : "POSSIBLE_BRAND_TYPOSQUAT"
+      });
+    }
+  }
+  return findings.slice(0, 5);
 }
 
 function extractUrlHostRaw(raw) {
@@ -715,54 +772,103 @@ function reputationLookupUrl(parsed) {
   return lookup.toString();
 }
 
-function readWebRiskKey() {
-  try {
-    if (typeof process !== "undefined" && process && process.env &&
-        typeof process.env.GOOGLE_WEB_RISK_API_KEY === "string") {
-      return process.env.GOOGLE_WEB_RISK_API_KEY.trim();
-    }
-  } catch { /* Non-Node plugin hosts may not expose environment variables. */ }
-  return "";
+const PHISHTANK_CACHE_TTL_MS = 5 * 60 * 1000;
+const PHISHTANK_CACHE_MAX_ENTRIES = 500;
+const phishTankCache = new Map();
+
+function phishTankFlag(value) {
+  return value === true || value === 1 || value === "1" || value === "true" || value === "yes" || value === "y";
 }
 
-async function queryWebRisk(parsed, apiKey, fetchImpl) {
-  const lookupScope = "origin_and_redacted_path_without_query";
-  if (!apiKey) return { status: "NOT_CONFIGURED", threatTypes: [], lookupScope };
-  if (typeof fetchImpl !== "function") return { status: "UNAVAILABLE", threatTypes: [], lookupScope };
-  try {
-    const endpoint = new URL("https://webrisk.googleapis.com/v1/uris:search");
-    endpoint.searchParams.set("uri", reputationLookupUrl(parsed));
-    for (const type of ["MALWARE", "SOCIAL_ENGINEERING", "UNWANTED_SOFTWARE"]) {
-      endpoint.searchParams.append("threatTypes", type);
-    }
-    const requestOptions = { method: "GET", headers: { "X-Goog-Api-Key": apiKey, "Accept": "application/json" } };
-    if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
-      requestOptions.signal = AbortSignal.timeout(5000);
-    }
-    const response = await fetchImpl(endpoint.toString(), requestOptions);
-    if (!response || !response.ok) {
-      return { status: "UNAVAILABLE", threatTypes: [], lookupScope };
-    }
-    const data = await response.json();
-    const threatTypes = data && data.threat && Array.isArray(data.threat.threatTypes)
-      ? data.threat.threatTypes.filter(t => typeof t === "string")
-      : [];
-    return {
-      status: threatTypes.length ? "MATCH" : "NO_MATCH",
-      threatTypes,
-      expireTime: data && data.threat && typeof data.threat.expireTime === "string" ? data.threat.expireTime : undefined,
-      lookupScope
-    };
-  } catch {
-    // Do not surface request details or API credentials in tool output.
-    return { status: "UNAVAILABLE", threatTypes: [], lookupScope };
+function cachePhishTankResult(key, result, now = Date.now()) {
+  if (result.status !== "MATCH" && result.status !== "NO_MATCH") return;
+  if (phishTankCache.size >= PHISHTANK_CACHE_MAX_ENTRIES) {
+    const oldestKey = phishTankCache.keys().next().value;
+    if (oldestKey !== undefined) phishTankCache.delete(oldestKey);
   }
+  phishTankCache.set(key, { result, expiresAt: now + PHISHTANK_CACHE_TTL_MS });
+}
+
+async function queryPhishTank(parsed, apiKey, fetchImpl) {
+  const lookupScope = "origin_and_redacted_path_without_query";
+  if (!apiKey) return { provider: "PhishTank", status: "NOT_CONFIGURED", lookupScope };
+  if (typeof fetchImpl !== "function") return { provider: "PhishTank", status: "UNAVAILABLE", lookupScope };
+
+  const lookupUrl = reputationLookupUrl(parsed);
+  const canCache = typeof globalThis.fetch === "function" && fetchImpl === globalThis.fetch;
+  if (canCache) {
+    const cached = phishTankCache.get(lookupUrl);
+    if (cached && cached.expiresAt > Date.now()) return { ...cached.result, cache: "HIT" };
+    if (cached) phishTankCache.delete(lookupUrl);
+  }
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    let response;
+    try {
+      response = await fetchImpl("https://checkurl.phishtank.com/checkurl/", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded", "accept": "application/json", "user-agent": "PayGuard URL Sentinel/1.0" },
+        body: new URLSearchParams({ url: lookupUrl, format: "json", app_key: apiKey }).toString(),
+        signal: controller.signal,
+        redirect: "manual"
+      });
+    } finally { clearTimeout(timer); }
+    if (!response || !response.ok || (response.status >= 300 && response.status < 400)) {
+      return { provider: "PhishTank", status: "UNAVAILABLE", lookupScope };
+    }
+    const text = await response.text();
+    if (new TextEncoder().encode(text).byteLength > 128_000) return { provider: "PhishTank", status: "UNAVAILABLE", lookupScope };
+    const data = JSON.parse(text);
+    const result = data && data.results && typeof data.results === "object" ? data.results : null;
+    if (!result || !["boolean", "string", "number"].includes(typeof result.in_database)) return { provider: "PhishTank", status: "UNAVAILABLE", lookupScope };
+    const inDatabase = phishTankFlag(result.in_database);
+    if (!inDatabase) {
+      const cleanResult = { provider: "PhishTank", status: "NO_MATCH", lookupScope };
+      if (canCache) cachePhishTankResult(lookupUrl, cleanResult);
+      return cleanResult;
+    }
+    const verified = phishTankFlag(result.verified);
+    const valid = phishTankFlag(result.valid);
+    if (verified && valid) {
+      const match = { provider: "PhishTank", status: "MATCH", lookupScope, verified: true, valid: true, phishId: Number.isInteger(Number(result.phish_id)) && Number(result.phish_id) > 0 ? Number(result.phish_id) : null };
+      if (canCache) cachePhishTankResult(lookupUrl, match);
+      return match;
+    }
+    return { provider: "PhishTank", status: "REVIEW", lookupScope, verified, valid };
+  } catch {
+    return { provider: "PhishTank", status: "UNAVAILABLE", lookupScope };
+  }
+}
+function aggregateReputationProviders(providers) {
+  const configured = providers.filter(provider => provider.status !== "NOT_CONFIGURED");
+  const matches = configured.filter(provider => provider.status === "MATCH");
+  const status = matches.length ? "MATCH" :
+    configured.length === 0 ? "NOT_CONFIGURED" :
+    configured.every(provider => provider.status === "NO_MATCH") ? "NO_MATCH" :
+    configured.some(provider => provider.status === "NO_MATCH" || provider.status === "REVIEW") ? "PARTIAL" :
+    "UNAVAILABLE";
+  return {
+    status,
+    provider: providers.filter(provider => provider.status !== "NOT_CONFIGURED").map(provider => provider.provider).join(" + ") || null,
+    providers,
+    sources: matches.map(provider => provider.provider),
+    matched: matches.length > 0,
+    threatTypes: providers.flatMap(provider => Array.isArray(provider.threatTypes) ? provider.threatTypes : []),
+    lookupScope: "origin_and_redacted_path_without_query",
+    note: status === "NO_MATCH"
+      ? "All configured reputation providers returned no match. This does not establish that the domain is legitimate."
+      : status === "MATCH"
+        ? "At least one provider returned a confirmed threat match."
+        : "Provider unavailability or incomplete coverage is not a clean result."
+  };
 }
 
 /**
  * Analyzes user-provided URL text without opening the URL or contacting that host.
- * Optional Google Web Risk lookup contacts only the fixed Google API endpoint and is
- * performed only when checkReputation=true and GOOGLE_WEB_RISK_API_KEY is configured.
+ * Optional PhishTank and URLhaus lookups contact only their fixed provider endpoints
+ * and run only when checkReputation=true and their respective server-side keys exist.
  */
 async function analyzeUrlSecurity(input, options = {}) {
   const checks = [];
@@ -885,6 +991,16 @@ async function analyzeUrlSecurity(input, options = {}) {
   }
 
   const rawHost = extractUrlHostRaw(input.url);
+  const knownBrandLookalikes = detectKnownBrandLookalikes(host, rawHost);
+  if (knownBrandLookalikes.length) {
+    const brands = knownBrandLookalikes.map(item => item.brand).join(", ");
+    addUrlCheck(
+      "known_brand_impersonation",
+      "high",
+      "The hostname resembles or embeds a known brand domain (" + brands + ") without matching its recorded official domain. This is an impersonation warning, not proof that the site is malicious.",
+      "fail"
+    );
+  }
   if (/[^\x00-\x7F]/.test(rawHost) && !checks.some(c => c.id === "idn_punycode")) {
     addUrlCheck("unicode_hostname", "medium", "The URL contains Unicode characters in its hostname, which can be used for visual impersonation.");
   }
@@ -923,17 +1039,55 @@ async function analyzeUrlSecurity(input, options = {}) {
   }
 
   const shouldCheckReputation = input.checkReputation === true;
-  let reputation = { status: shouldCheckReputation ? "NOT_CONFIGURED" : "NOT_REQUESTED", threatTypes: [] };
+  let reputation = {
+    status: shouldCheckReputation ? "NOT_CONFIGURED" : "NOT_REQUESTED",
+    threatTypes: [],
+    providers: [],
+    provider: null,
+    matched: false,
+    lookupScope: "origin_and_redacted_path_without_query"
+  };
   if (shouldCheckReputation) {
-    reputation = await queryWebRisk(parsed, options.webRiskApiKey || readWebRiskKey(), options.fetchImpl || (typeof fetch === "function" ? fetch : null));
+    const phishTankKey = typeof options.phishTankApiKey === "string"
+      ? options.phishTankApiKey.trim()
+      : (typeof process !== "undefined" && process?.env && typeof process.env.PHISHTANK_API_KEY === "string"
+        ? process.env.PHISHTANK_API_KEY.trim() : "");
+    const urlhausKey = typeof options.urlhausAuthKey === "string" ? options.urlhausAuthKey.trim() : undefined;
+    const fetchImpl = options.fetchImpl || (typeof fetch === "function" ? fetch : null);
+    const providerResults = await Promise.all([
+      queryPhishTank(parsed, phishTankKey, fetchImpl),
+      queryUrlhaus(parsed, { authKey: urlhausKey, fetchImpl })
+    ]);
+    reputation = aggregateReputationProviders(providerResults);
     if (reputation.status === "MATCH") {
-      addUrlCheck("threat_intelligence_match", "critical", "Google Web Risk reports this URL as associated with: " + reputation.threatTypes.join(", ") + ".");
+      addUrlCheck(
+        "threat_intelligence_match",
+        "critical",
+        "Threat intelligence returned a confirmed match from: " + reputation.sources.join(", ") + "."
+      );
     } else if (reputation.status === "NO_MATCH") {
-      addUrlCheck("threat_intelligence_no_match", "info", "Google Web Risk returned no matching threat record for the origin/path checked. Absence of a match is not proof that the site is legitimate.", "pass");
+      addUrlCheck(
+        "threat_intelligence_no_match",
+        "info",
+        "All configured reputation providers returned no matching records for the redacted URL scope. Absence of a match is not proof of legitimacy.",
+        "pass"
+      );
     } else if (reputation.status === "NOT_CONFIGURED") {
-      addUrlCheck("threat_intelligence_not_configured", "info", "Reputation lookup was requested, but GOOGLE_WEB_RISK_API_KEY is not configured on the server.", "unknown");
+      addUrlCheck(
+        "threat_intelligence_not_configured",
+        "info",
+        "Reputation lookup was requested, but PHISHTANK_API_KEY and URLHAUS_AUTH_KEY are not configured on the server.",
+        "unknown"
+      );
     } else {
-      addUrlCheck("threat_intelligence_unavailable", "info", "Reputation lookup could not be completed. The URL is not verified.", "unknown");
+      addUrlCheck(
+        reputation.status === "UNAVAILABLE"
+          ? "threat_intelligence_unavailable"
+          : "threat_intelligence_incomplete",
+        "info",
+        "Threat-intelligence coverage is incomplete or unavailable. This URL is not verified.",
+        "unknown"
+      );
     }
   }
 
@@ -955,7 +1109,7 @@ async function analyzeUrlSecurity(input, options = {}) {
     recommendation = "Confirm the domain independently and do not reveal wallet recovery information.";
   } else if (reputation.status === "NO_MATCH") {
     verdict = "NO_KNOWN_THREAT"; riskLevel = "LOW";
-    summary = "The configured reputation lookup found no matching threat record. This does not prove the site is genuine.";
+    summary = "All configured reputation providers returned no matching records for this redacted URL scope. This does not prove the site is genuine.";
     recommendation = "Verify the domain independently before connecting a wallet, approving a transaction, or entering sensitive information.";
   } else if (isOfficialBase && !highSignal && mediumCount === 0) {
     verdict = "EXPECTED_DOMAIN_MATCH"; riskLevel = "LOW";
@@ -989,8 +1143,9 @@ async function analyzeUrlSecurity(input, options = {}) {
     recommendation,
     privacy: {
       urlOpened: false,
-      externalLookupPerformed: reputation.status === "MATCH" || reputation.status === "NO_MATCH" || reputation.status === "UNAVAILABLE",
+      externalLookupPerformed: Array.isArray(reputation.providers) && reputation.providers.some(provider => provider.status !== "NOT_CONFIGURED"),
       queryParametersSentToReputationProvider: false,
+      reputationProviders: Array.isArray(reputation.providers) ? reputation.providers.map(provider => ({ provider: provider.provider, status: provider.status })) : [],
       pathSegmentsRedactedForReputationProvider: true
     },
     paymentExecuted: false,
@@ -1172,7 +1327,7 @@ const payGuardUrlSentinelTool = Object.freeze({
   id: URL_SENTINEL_NAME,
   name: URL_SENTINEL_NAME,
   title: URL_SENTINEL_NAME,
-  description: "Assess a user-supplied URL for common phishing/impersonation signals and optionally query Google Web Risk. Never opens the URL, asks for wallet secrets, or makes payments. A no-match is not proof of legitimacy.",
+  description: "Assess a user-supplied URL for common phishing/impersonation signals and optionally query PhishTank. Never opens the URL, asks for wallet secrets, or makes payments. A no-match is not proof of legitimacy.",
   inputSchema: URL_SENTINEL_SCHEMA,
   input_schema: URL_SENTINEL_SCHEMA,
   outputSchema: { type: "object" },
