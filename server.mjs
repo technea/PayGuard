@@ -1342,6 +1342,15 @@ async function requestHandler(req, res) {
     }
 
     if (req.method === "GET" && (parsed.pathname === "/api/threat-intelligence" || parsed.pathname === "/api/threat-intelligence/status")) {
+      if (inFlight > MAX_CONCURRENT_REQUESTS) {
+        statusCode = 429;
+        return sendJson(res, statusCode, { error: "Server busy: maximum concurrency limit reached." });
+      }
+      const statusClientIp = resolveClientIp(req);
+      if (!checkRateLimit(statusClientIp)) {
+        statusCode = 429;
+        return sendJson(res, statusCode, { error: "Rate limit exceeded. Try again later." });
+      }
       const statuses = await getThreatIntelligenceSourceStatus();
       statusCode = 200;
       return sendJson(res, statusCode, {
