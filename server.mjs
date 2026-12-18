@@ -1090,9 +1090,14 @@ async function requestHandler(req, res) {
         version: "0.1.0",
         mode: "read-only",
         threatIntelligenceConfigured: Boolean(process.env.GOPLUS_API_KEY && process.env.GOPLUS_API_KEY.trim()),
-        externalReputationConfigured: Boolean(process.env.GOOGLE_WEB_RISK_API_KEY && process.env.GOOGLE_WEB_RISK_API_KEY.trim()),
+        externalReputationConfigured: Boolean(
+          (process.env.GOOGLE_WEB_RISK_API_KEY && process.env.GOOGLE_WEB_RISK_API_KEY.trim()) ||
+          (process.env.PHISHTANK_API_KEY && process.env.PHISHTANK_API_KEY.trim())
+        ),
         goPlusConfigured: Boolean(process.env.GOPLUS_API_KEY && process.env.GOPLUS_API_KEY.trim()),
         webRiskConfigured: Boolean(process.env.GOOGLE_WEB_RISK_API_KEY && process.env.GOOGLE_WEB_RISK_API_KEY.trim()),
+        phishTankConfigured: Boolean(process.env.PHISHTANK_API_KEY && process.env.PHISHTANK_API_KEY.trim()),
+        domainIntelligenceProviders: ["IANA RDAP", "Cloudflare DNS over HTTPS", "crt.sh Certificate Transparency"],
         zeroexStatus: getZeroExConfigStatus(),
         supportedChains: ["8453"],
         stockshieldConfigured: Boolean(process.env.STOCKSHIELD_BACKEND_URL && process.env.STOCKSHIELD_API_KEY),
