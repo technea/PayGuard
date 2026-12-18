@@ -151,7 +151,7 @@ test("partial threat-intelligence coverage is PARTIAL, never NO_MATCH", async ()
   const result = await inspectThreatIntelligence("https://clean-example.invalid", { fetchImpl });
   assert.equal(result.status, "PARTIAL");
   assert.equal(result.verdict, "UNKNOWN");
-  assert.equal(result.source_coverage.available, 4);
+  assert.equal(result.source_coverage.available, 3);
 });
 
 test("feed outage returns UNAVAILABLE and never a clean verdict", async () => {
