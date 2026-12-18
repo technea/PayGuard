@@ -672,6 +672,60 @@ function editDistanceAtMostOne(a, b) {
   return edits > 1 ? 2 : edits;
 }
 
+
+const KNOWN_BRAND_DOMAINS = Object.freeze([
+  ["Apple","apple.com"],["Microsoft","microsoft.com"],["Google","google.com"],
+  ["Amazon","amazon.com"],["PayPal","paypal.com"],["Coinbase","coinbase.com"],
+  ["MetaMask","metamask.io"],["Uniswap","uniswap.org"],["Ledger","ledger.com"],
+  ["Trezor","trezor.io"],["Binance","binance.com"],["OpenAI","openai.com"],
+  ["Robinhood","robinhood.com"],["BlackRock","blackrock.com"],["Visa","visa.com"],
+  ["Mastercard","mastercard.com"],["NVIDIA","nvidia.com"],["Stripe","stripe.com"],
+  ["Kraken","kraken.com"],["OpenSea","opensea.io"],["Phantom","phantom.app"],
+  ["Trust Wallet","trustwallet.com"],["JPMorgan","jpmorganchase.com"]
+]);
+
+const CONFUSABLE_LATIN = Object.freeze({
+  "а":"a","ɑ":"a","α":"a","в":"b","Ь":"b","с":"c","ϲ":"c","ԁ":"d","е":"e","ε":"e",
+  "ё":"e","ғ":"f","һ":"h","н":"h","і":"i","ι":"i","ј":"j","к":"k","κ":"k","м":"m",
+  "ո":"n","п":"n","о":"o","ο":"o","р":"p","ρ":"p","ѕ":"s","т":"t","τ":"t","υ":"u",
+  "ѵ":"v","х":"x","χ":"x","у":"y","ӏ":"l","ⅼ":"l","０":"0","１":"1"
+});
+
+function foldConfusables(value) {
+  return String(value || "").normalize("NFKC").toLowerCase().replace(/[аɑαвЬсϲԁеεёғһніιјкκмոпоορρѕтτυѵхχуӏⅼ０１]/g, character =>
+    CONFUSABLE_LATIN[character] || character
+  );
+}
+
+function detectKnownBrandLookalikes(host, rawHost) {
+  const findings = [];
+  const root = registrableGuess(host);
+  const rootLabel = root.split(".")[0];
+  const rawRoot = rawHost ? registrableGuess(foldConfusables(rawHost)) : "";
+  const rawLabel = rawRoot ? rawRoot.split(".")[0] : "";
+  for (const [brand, officialDomain] of KNOWN_BRAND_DOMAINS) {
+    const officialLabel = officialDomain.split(".")[0];
+    if (hostnameMatches(host, officialDomain)) continue;
+    const embeddedHost = host.includes("." + officialDomain + ".") ||
+      host.startsWith(officialDomain + ".") ||
+      host.split(".").some(label => label === officialLabel + "-login" ||
+        label === officialLabel + "-verify" || label === officialLabel + "-support" ||
+        label === "login-" + officialLabel || label === "verify-" + officialLabel);
+    const typo = rootLabel !== officialLabel && editDistanceAtMostOne(rootLabel, officialLabel) === 1;
+    const confusable = rawLabel === officialLabel && /[^\\x00-\\x7f]/i.test(rawHost || "");
+    if (embeddedHost || typo || confusable) {
+      findings.push({
+        brand,
+        reference_domain: officialDomain,
+        matched_host: host,
+        reason: embeddedHost ? "BRAND_DOMAIN_EMBEDDED_IN_UNRELATED_HOST" :
+          confusable ? "UNICODE_CONFUSABLE_BRAND_DOMAIN" : "POSSIBLE_BRAND_TYPOSQUAT"
+      });
+    }
+  }
+  return findings.slice(0, 5);
+}
+
 function extractUrlHostRaw(raw) {
   const match = raw.match(/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/([^/?#]*)/);
   if (!match) return "";
@@ -977,6 +1031,16 @@ export async function analyzeUrlSecurity(input, options = {}) {
   }
 
   const rawHost = extractUrlHostRaw(input.url);
+  const knownBrandLookalikes = detectKnownBrandLookalikes(host, rawHost);
+  if (knownBrandLookalikes.length) {
+    const brands = knownBrandLookalikes.map(item => item.brand).join(", ");
+    addUrlCheck(
+      "known_brand_impersonation",
+      "high",
+      "The hostname resembles or embeds a known brand domain (" + brands + ") without matching its recorded official domain. This is an impersonation warning, not proof that the site is malicious.",
+      "fail"
+    );
+  }
   if (/[^\x00-\x7F]/.test(rawHost) && !checks.some(c => c.id === "idn_punycode")) {
     addUrlCheck("unicode_hostname", "medium", "The URL contains Unicode characters in its hostname, which can be used for visual impersonation.");
   }
