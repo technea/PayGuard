@@ -93,6 +93,18 @@ test("the whitepaper uses the scoped Base editorial design system", () => {
   assert.match(docsTemplate, /@media\(max-width:600px\)/);
 });
 
+test("light and dark themes are available only on the Whitepaper route", () => {
+  assert.match(docsTemplate, /id="whitepaper-theme-toggle"/);
+  assert.match(docsTemplate, /\.whitepaper-page \.whitepaper-theme-toggle/);
+  assert.match(docsTemplate, /body\.whitepaper-page\[data-theme="dark"\]/);
+  assert.match(docsTemplate, /payguard-whitepaper-theme/);
+  assert.match(docsTemplate, /themeToggle\?\.addEventListener\('click'/);
+  assert.match(docsTemplate, /document\.body\.classList\.add\('whitepaper-page'\)/);
+  assert.match(docsTemplate, /aria-pressed/);
+  assert.doesNotMatch(agentic, /whitepaper-theme-toggle|payguard-whitepaper-theme/);
+  assert.doesNotMatch(dashboard, /whitepaper-theme-toggle|payguard-whitepaper-theme/);
+});
+
 test("the whitepaper distinguishes shipped capabilities from incomplete roadmap work", () => {
   assert.match(whitepaper, /Version 1\.5\.0/);
   assert.match(whitepaper, /Node\.js \(JavaScript ES modules\)/);
