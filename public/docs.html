@@ -1312,6 +1312,248 @@ body.whitepaper-page header.sec-header {
 .whitepaper-page .footer-links-grid { grid-template-columns:repeat(3,minmax(0,1fr))!important; }
 .whitepaper-page .footer-col:last-child { display:none!important; }
 .whitepaper-page .footer-col:first-child li:last-child { display:none!important; }
+
+/* Whitepaper-only appearance control. This selector never applies to Docs, FAQ or app pages. */
+.whitepaper-theme-toggle {
+  display:none;
+  min-height:42px;
+  align-items:center;
+  justify-content:center;
+  gap:.45rem;
+  padding:.55rem .85rem;
+  border:1px solid var(--wp-line);
+  border-radius:8px;
+  background:var(--wp-paper);
+  color:var(--wp-ink);
+  font-family:"Inter",sans-serif;
+  font-size:.82rem;
+  font-weight:650;
+  white-space:nowrap;
+  cursor:pointer;
+  transition:background .18s ease,border-color .18s ease,color .18s ease;
+}
+.whitepaper-page .whitepaper-theme-toggle { display:inline-flex!important; }
+.whitepaper-page .whitepaper-theme-toggle:hover { border-color:var(--wp-blue); color:var(--wp-blue); }
+.whitepaper-page .whitepaper-theme-toggle:focus-visible { outline:2px solid var(--wp-blue); outline-offset:3px; }
+
+/* Dark palette is activated only after /whitepaper sets data-theme="dark" on its body. */
+body.whitepaper-page[data-theme="dark"] {
+  --wp-ink:#edf1f7;
+  --wp-muted:#c0c8d4;
+  --wp-dim:#929eae;
+  --wp-line:#303a49;
+  --wp-line-soft:#252f3c;
+  --wp-paper:#121a25;
+  --wp-canvas:#0b1119;
+  --doc-accent:#8298ff;
+  background:var(--wp-canvas)!important;
+  color:var(--wp-ink)!important;
+}
+body.whitepaper-page[data-theme="dark"] header.sec-header {
+  background:rgba(12,18,27,.96)!important;
+  border-bottom-color:var(--wp-line)!important;
+  box-shadow:0 1px 0 rgba(0,0,0,.25)!important;
+}
+body.whitepaper-page[data-theme="dark"] .brand-link,
+body.whitepaper-page[data-theme="dark"] .brand-title-text {
+  color:var(--wp-ink)!important;
+  -webkit-text-fill-color:var(--wp-ink)!important;
+}
+body.whitepaper-page[data-theme="dark"] .logo-badge {
+  background:#121a25!important;
+  border-color:var(--wp-line)!important;
+}
+body.whitepaper-page[data-theme="dark"] .brand-tag {
+  color:#aab7ff!important;
+  background:#1b2540!important;
+  border-color:#35436d!important;
+}
+body.whitepaper-page[data-theme="dark"] .nav-link,
+body.whitepaper-page[data-theme="dark"] .nav-status {
+  color:#c0c8d4!important;
+}
+body.whitepaper-page[data-theme="dark"] .nav-status {
+  background:#151f2c!important;
+  border-color:var(--wp-line)!important;
+}
+body.whitepaper-page[data-theme="dark"] .nav-link:hover,
+body.whitepaper-page[data-theme="dark"] .nav-link.active {
+  color:#9aa9ff!important;
+}
+body.whitepaper-page[data-theme="dark"] .nav-cta {
+  color:#fff!important;
+  background:#3349d8!important;
+  border-color:#5265ed!important;
+}
+body.whitepaper-page[data-theme="dark"] .nav-cta:hover {
+  background:#4359e8!important;
+  border-color:#7180ff!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-layout > aside:first-child {
+  border-right-color:var(--wp-line)!important;
+}
+body.whitepaper-page[data-theme="dark"] .sidebar-heading,
+body.whitepaper-page[data-theme="dark"] .forta-toc-title {
+  color:#929eae!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-nav-item {
+  color:#b3bdcb!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-nav-item:hover,
+body.whitepaper-page[data-theme="dark"] .doc-nav-item.active {
+  color:#aab7ff!important;
+  background:#1a2340!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-nav-item.active {
+  border-left-color:#8797ff!important;
+}
+body.whitepaper-page[data-theme="dark"] #docViewer,
+body.whitepaper-page[data-theme="dark"] .doc-content {
+  color:var(--wp-ink)!important;
+  background:var(--wp-paper)!important;
+  border-color:var(--wp-line)!important;
+  box-shadow:0 12px 38px rgba(0,0,0,.22)!important;
+}
+body.whitepaper-page[data-theme="dark"] #docViewer > h1 {
+  color:#f2f5fa!important;
+  -webkit-text-fill-color:#f2f5fa!important;
+  border-bottom-color:var(--wp-line)!important;
+}
+body.whitepaper-page[data-theme="dark"] #docViewer > h1 + p {
+  color:#9eacff!important;
+}
+body.whitepaper-page[data-theme="dark"] #docViewer > h1 + p + p {
+  color:#c5ceda!important;
+}
+body.whitepaper-page[data-theme="dark"] #docViewer > h1 + p + p + p {
+  color:#929eae!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content h2 {
+  color:#eef2f8!important;
+  border-bottom-color:var(--wp-line-soft)!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content h3 {
+  color:#dce4f0!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content h4 {
+  color:#b9c6ff!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content p,
+body.whitepaper-page[data-theme="dark"] .doc-content li,
+body.whitepaper-page[data-theme="dark"] .doc-content td {
+  color:#c4cedb!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content strong {
+  color:#f0f3f8!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content li::marker {
+  color:#9aa8ff!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content a {
+  color:#aab7ff!important;
+  text-decoration-color:rgba(170,183,255,.45)!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content a:hover {
+  text-decoration-color:#aab7ff!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content .table-scroll {
+  background:#101823!important;
+  border-color:var(--wp-line)!important;
+  scrollbar-color:#586477 #182230!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content table {
+  background:#121a25!important;
+  color:var(--wp-ink)!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content th {
+  color:#edf1f7!important;
+  background:#202b39!important;
+  border-bottom-color:#354152!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content td {
+  color:#c4cedb!important;
+  background:#121a25!important;
+  border-bottom-color:#263241!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content tr:nth-child(even) td {
+  background:#17212e!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content code {
+  color:#c2cbff!important;
+  background:#202946!important;
+  border-color:#35436d!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content pre {
+  background:#0b1119!important;
+  border-color:#303a49!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content pre code {
+  color:#d2d9e5!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content blockquote {
+  color:#d3dbea!important;
+  background:#1a2340!important;
+  border-left-color:#8797ff!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content blockquote strong {
+  color:#b4c0ff!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content .doc-divider {
+  border-top-color:var(--wp-line)!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content .doc-toc {
+  color:var(--wp-ink)!important;
+  background:#17212e!important;
+  border-color:var(--wp-line)!important;
+}
+body.whitepaper-page[data-theme="dark"] .forta-toc-sidebar {
+  border-left-color:var(--wp-line)!important;
+}
+body.whitepaper-page[data-theme="dark"] .forta-toc-link {
+  color:#aeb9c8!important;
+}
+body.whitepaper-page[data-theme="dark"] .forta-toc-link:hover,
+body.whitepaper-page[data-theme="dark"] .forta-toc-link.active {
+  color:#aab7ff!important;
+}
+body.whitepaper-page[data-theme="dark"] footer {
+  background:#080d14!important;
+  color:#aeb8c7!important;
+  border-top-color:#27313e!important;
+}
+body.whitepaper-page[data-theme="dark"] footer a {
+  color:#c4cde0!important;
+}
+body.whitepaper-page[data-theme="dark"] .docs-menu-toggle,
+body.whitepaper-page[data-theme="dark"] .docs-mobile-nav {
+  background:#121a25!important;
+  border-color:var(--wp-line)!important;
+  color:var(--wp-ink)!important;
+}
+body.whitepaper-page[data-theme="dark"] .docs-mobile-nav a {
+  background:#17212e!important;
+  border-color:var(--wp-line)!important;
+  color:#c4cedb!important;
+}
+body.whitepaper-page[data-theme="dark"] .docs-mobile-nav a:hover {
+  color:#b4c0ff!important;
+  border-color:#5869d8!important;
+  background:#202946!important;
+}
+body.whitepaper-page[data-theme="dark"] .whitepaper-theme-toggle {
+  color:#edf1f7!important;
+  background:#17212e!important;
+  border-color:#3a4658!important;
+}
+body.whitepaper-page[data-theme="dark"] .whitepaper-theme-toggle:hover {
+  color:#b4c0ff!important;
+  border-color:#8797ff!important;
+}
+@media(max-width:600px) {
+  body.whitepaper-page .nav-actions { gap:.45rem; }
+  body.whitepaper-page .whitepaper-theme-toggle { min-height:40px; padding:.48rem .62rem; font-size:.76rem; }
+}
+
 </style>
 </head>
 <body>
@@ -1355,6 +1597,7 @@ body.whitepaper-page header.sec-header {
           <span class="nav-pulse"></span>
           <span>Base Mainnet</span>
         </div>
+        <button type="button" id="whitepaper-theme-toggle" class="whitepaper-theme-toggle" aria-label="Switch to dark mode" aria-pressed="false">Dark mode</button>
         <button id="wallet-connect-btn" class="nav-cta btn-connect-wallet" onclick="handleWalletClick()">
           
           <span id="wallet-btn-label">Connect Wallet</span>
@@ -1477,6 +1720,40 @@ body.whitepaper-page header.sec-header {
     });
     if (path.includes('whitepaper')) {
       document.body.classList.add('whitepaper-page');
+
+      // This preference belongs only to the Whitepaper route; it does not read
+      // or modify the dashboard / global application theme.
+      const themeToggle = document.getElementById('whitepaper-theme-toggle');
+      const whitepaperThemeKey = 'payguard-whitepaper-theme';
+      let savedWhitepaperTheme = 'light';
+      try {
+        savedWhitepaperTheme = window.localStorage.getItem(whitepaperThemeKey) === 'dark' ? 'dark' : 'light';
+      } catch (error) {
+        // Keep the page usable when browser storage is unavailable.
+      }
+
+      const applyWhitepaperTheme = (theme, persist = false) => {
+        const nextTheme = theme === 'dark' ? 'dark' : 'light';
+        document.body.dataset.theme = nextTheme;
+        if (themeToggle) {
+          const nextLabel = nextTheme === 'dark' ? 'Light mode' : 'Dark mode';
+          themeToggle.textContent = nextLabel;
+          themeToggle.setAttribute('aria-label', 'Switch to ' + nextLabel.toLowerCase());
+          themeToggle.setAttribute('aria-pressed', String(nextTheme === 'dark'));
+        }
+        if (persist) {
+          try {
+            window.localStorage.setItem(whitepaperThemeKey, nextTheme);
+          } catch (error) {
+            // Theme still changes for this page view if storage is unavailable.
+          }
+        }
+      };
+
+      applyWhitepaperTheme(savedWhitepaperTheme);
+      themeToggle?.addEventListener('click', () => {
+        applyWhitepaperTheme(document.body.dataset.theme === 'dark' ? 'light' : 'dark', true);
+      });
       document.getElementById('nav-whitepaper')?.classList.add('active');
     } else if (path.includes('faq')) {
       document.getElementById('nav-faq')?.classList.add('active');
