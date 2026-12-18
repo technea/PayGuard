@@ -42,7 +42,10 @@ test("dashboard menu and global theme control are present in server-rendered HTM
     assert.ok(dashboard.includes('href="' + path + '"'), "Dashboard HTML is missing " + path);
   }
   assert.match(navigationCss, /\.workspace-shell \.pg-theme-toggle\s*\{/);
-  assert.match(navigationCss, /@media\(max-width:620px\)/);\n  assert.match(navigationCss, /\\.pg-theme-toggle \\.pg-theme-icon/);\n  assert.match(shell, /pg-theme-icon-moon/);\n  assert.match(shell, /pg-theme-icon-sun/);
+  assert.match(navigationCss, /@media\(max-width:620px\)/);
+  assert.match(navigationCss, /\.pg-theme-toggle \.pg-theme-icon/);
+  assert.match(shell, /pg-theme-icon-moon/);
+  assert.match(shell, /pg-theme-icon-sun/);
 });
 
 test("dashboard shell enhances pre-rendered controls without duplicating or skipping them", () => {
