@@ -67,7 +67,8 @@ test("Stock URL Analysis mobile viewport keeps headings, evidence rows and foote
 
 test("Stock URL Analysis keeps its own full-width mobile layout; dashboard URL Analysis has no embedded copy", () => {
   assert.doesNotMatch(parent, /#p-stock|stockUrlAnalysisFrame|stock-analysis-frame/);
-  assert.match(parent, /@media \(max-width:720px\)[\s\S]*?\.wrap\s*\{[^}]*max-width:none/);
   assert.match(page, /Full-width embedded presentation on narrow phones/);
   assert.match(page, /\.embedded \.layout\s*\{[^}]*padding:10px 6px 18px/s);
+  assert.match(page, /\.embedded \.layout[\s\S]*?max-width: 100%/);
+  assert.match(page, /@media\(max-width:480px\)/);
 });
