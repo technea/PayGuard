@@ -73,6 +73,12 @@ test("URL Analysis UI hides optional reputation providers and keeps passive host
   assert.ok(html.includes("body:JSON.stringify({url:rawUrl,checkDomainIntelligence:true})"));
   assert.match(html, /URL structure and domain signals/);
   assert.match(html, /Evidence and status mapping/);
+  assert.match(html, /BASE DIRECTORY MATCH/);
+  assert.match(html, /Base ecosystem directory/);
+  assert.match(html, /TLS certificate/);
+  assert.match(html, /TLS hostname match/);
+  assert.match(html, /Recent certificate transparency observations/);
+  assert.match(html, /CertiK audit lookup/);
 });
 
 test("URL API flags PayBox-lookalike pattern without visiting URL", async () => {
