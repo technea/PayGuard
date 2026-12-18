@@ -1,45 +1,41 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mergeUrlAnalysisChecks } from "../src/url-analysis-checks.mjs";
+import { buildUrlV2Diagnostics } from "../src/url-analysis-checks.mjs";
 
-test("merges backend URL v2 checks and prefers richer Base directory evidence", () => {
-  const checks = mergeUrlAnalysisChecks(
-    [{ id: "local_check", severity: "info", status: "warning", detail: "Local check." },
-     { id: "base_ecosystem_directory", severity: "info", status: "unknown", detail: "Older local directory detail." }],
-    {
-      status: "AVAILABLE",
-      baseEcosystem: { status: "ECOSYSTEM_LISTED_UNVERIFIED" },
-      checks: [
-        { id: "base_ecosystem_directory", severity: "info", status: "ECOSYSTEM_LISTED_UNVERIFIED", detail: "Matched by the imported Base catalog." },
-        { id: "official_domain_registry", severity: "info", status: "NO_MATCH", detail: "No reviewed official registry match." }
-      ]
-    }
-  );
-  assert.equal(checks.length, 4);
-  assert.equal(checks[0].id, "local_check");
-  assert.equal(checks.find(item => item.id === "base_ecosystem_directory").detail, "Matched by the imported Base catalog.");
-  assert.equal(checks.find(item => item.id === "official_domain_registry").status, "NO_MATCH");
-  assert.equal(checks.find(item => item.id === "url_v2_analysis_service").status, "unknown");
+test("keeps URL v2 backend checks separate from primary URL security findings", () => {
+  const diagnostics = buildUrlV2Diagnostics({
+    status: "AVAILABLE",
+    baseEcosystem: { status: "ECOSYSTEM_LISTED_UNVERIFIED" },
+    checks: [
+      { id: "base_ecosystem_directory", severity: "info", status: "ECOSYSTEM_LISTED_UNVERIFIED", detail: "Matched in the Base directory." },
+      { id: "official_domain_registry", severity: "info", status: "NO_MATCH", detail: "No reviewed registry match." }
+    ]
+  });
+  assert.equal(diagnostics.length, 3);
+  assert.equal(diagnostics.some(item => item.id === "base_ecosystem_directory"), true);
+  assert.equal(diagnostics.some(item => item.id === "official_domain_registry"), true);
+  assert.equal(diagnostics.some(item => item.id === "url_v2_analysis_service"), true);
 });
 
 test("surfaces an unavailable backend and Base catalog without inventing a negative verdict", () => {
-  const checks = mergeUrlAnalysisChecks([], {
+  const diagnostics = buildUrlV2Diagnostics({
     status: "NOT_CONFIGURED",
     reason: "The VM-hosted ML endpoint and its access token are not configured.",
     baseEcosystem: null
   });
-  assert.equal(checks.length, 2);
-  assert.equal(checks.find(item => item.id === "url_v2_analysis_service").status, "unavailable");
-  assert.match(checks.find(item => item.id === "url_v2_analysis_service").detail, /NOT_CONFIGURED/);
-  assert.equal(checks.find(item => item.id === "base_ecosystem_directory").status, "unavailable");
-  assert.doesNotMatch(checks.map(item => item.detail).join(" "), /malicious|phishing/i);
+  assert.equal(diagnostics.length, 2);
+  assert.equal(diagnostics.find(item => item.id === "url_v2_analysis_service").status, "unavailable");
+  assert.match(diagnostics.find(item => item.id === "url_v2_analysis_service").detail, /NOT_CONFIGURED/);
+  assert.equal(diagnostics.find(item => item.id === "base_ecosystem_directory").status, "unavailable");
+  assert.doesNotMatch(diagnostics.map(item => item.detail).join(" "), /malicious|phishing/i);
 });
 
-test("limits returned diagnostics and ignores malformed entries", () => {
-  const checks = mergeUrlAnalysisChecks(
-    Array.from({ length: 50 }, (_, index) => ({ id: "local_" + index, status: "unknown" })).concat([null, "bad"]),
-    { status: "AVAILABLE", checks: [], baseEcosystem: { status: "UNKNOWN" } }
-  );
-  assert.equal(checks.length, 40);
-  assert.ok(checks.every(item => item && typeof item === "object"));
+test("limits URL v2 diagnostics and ignores malformed entries", () => {
+  const diagnostics = buildUrlV2Diagnostics({
+    status: "AVAILABLE",
+    baseEcosystem: { status: "UNKNOWN" },
+    checks: Array.from({ length: 50 }, (_, index) => ({ id: "check_" + index, status: "unknown" })).concat([null, "bad"])
+  });
+  assert.equal(diagnostics.length, 40);
+  assert.ok(diagnostics.every(item => item && typeof item === "object"));
 });
