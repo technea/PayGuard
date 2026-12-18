@@ -234,6 +234,7 @@ test("GET /assets/url-analysis.html serves the live URL-analysis prototype witho
   assert.match(html, /JetBrains Mono/);
   assert.match(html, /\/api\/analyze-url/);
   assert.match(html, /EXPECTED_DOMAIN_MATCH/);
+  assert.doesNotMatch(html, /Experimental model output|mlBody|renderModel|Decision margin \(not a probability\)/i);
   assert.doesNotMatch(html, /stock-url-analysis\?embedded=1|stockUrlAnalysisFrame|tab-stock|p-stock/);
   assert.doesNotMatch(html, /SAMPLE PREVIEW|simulated delay|Running checks \(simulated\)/i);
 });
@@ -493,9 +494,8 @@ test("security workspace fails closed and keeps experimental ML diagnostic-only"
   assert.ok(html.includes("checkReputation: true"));
   assert.ok(html.includes("AbortSignal.timeout(10000)"));
   assert.match(html, /No local heuristic verdict was substituted/);
-  assert.match(html, /Experimental model output/);
-  assert.match(html, /does not determine the security result/);
-  assert.ok(html.includes("DECISION MARGIN (NOT A PROBABILITY)"));
+  assert.doesNotMatch(html, /Experimental model output|MODEL PREDICTION|MODEL LABEL|DECISION MARGIN \(NOT A PROBABILITY\)/i);
+  assert.doesNotMatch(html, /mlPrediction|mlDecisionMargin/);
   assert.ok(!html.includes("mlProbability") && !html.includes("VERIFIED PREDICTION"));
   assert.ok(!html.includes("isKnownPhish") && !html.includes("Honeypot transfer trap signature detected"));
   assert.ok(html.includes("apiResult?.overallStatus"));
