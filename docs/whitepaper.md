@@ -277,13 +277,13 @@ flowchart LR
 
 ## 11. MCP Integration and Agent Interoperability
 
-PayGuard exposes its existing security capabilities to MCP-compatible clients. The production remote endpoint is:
+PayGuard exposes its existing security capabilities to MCP-compatible clients. The configured remote endpoint is:
 
 ```text
 https://pay-guard-orcin.vercel.app/mcp
 ```
 
-It uses the MCP **Streamable HTTP** transport (JSON-RPC 2.0), with session handling and protocol-version negotiation. Local stdio integration remains available for developers running the repository themselves. When `MCP_ENABLE_STOCKSHIELD_TOOLS=true`, the production registry combines **15 core PayGuard tools + 11 StockShield tools = 26 tools**. The 11 StockShield tools have been exercised in a live Claude client session; availability of provider-backed data still depends on the relevant upstream service and configured credentials.
+It uses the MCP **Streamable HTTP** transport (JSON-RPC 2.0), with session handling and protocol-version negotiation. Local stdio integration remains available for developers running the repository themselves. When `MCP_ENABLE_STOCKSHIELD_TOOLS=true` and StockShield backend configuration is available, the server can register **15 core PayGuard tools plus 11 StockShield tools (26 total)**. This is a configuration-dependent tool inventory, not a guarantee that every upstream data provider is available. Tool discovery, authentication, and live data availability must be verified in the target client and deployment.
 
 ### 11.1 Tool groups
 
@@ -310,7 +310,7 @@ For Claude Desktop or another Claude client that supports remote custom connecto
 
 For Claude Code, add the same remote endpoint using the client's HTTP MCP server configuration and supply the token through a protected environment variable or secret manager. Avoid putting a literal token in a shared project config or shell command history.
 
-### 11.5 What to ask your AI agent
+### 11.4 What to ask your AI agent
 
 Once the connector is added and its tools are visible, users can ask questions in ordinary language. A useful request names the asset or URL, specifies Base Mainnet where relevant, and asks the agent to show evidence and uncertainty rather than guessing.
 
@@ -344,7 +344,7 @@ Analyze this URL for phishing or Base/Coinbase impersonation signals. Do not ope
 
 The [Agentic setup guide](/agentic) provides the visual connection walkthrough. This whitepaper section is the reference for asking clear questions and interpreting tool output safely.
 
-### 11.4 Using the tools safely
+### 11.5 Using the tools safely
 
 MCP tools return structured evidence; they do not create an independent guarantee of safety. Missing or stale data must remain `UNVERIFIED`, `NOT_CHECKED`, or unavailable as returned by the underlying service. Market prices and pool liquidity are provider observations, not guaranteed executable depth. Position and risk calculators are arithmetic utilities using caller-supplied assumptions, not investment recommendations.
 
@@ -358,60 +358,56 @@ Schemas and detailed input/output examples are maintained in [MCP Tools](mcp-too
 
 | Principle | What it means in practice |
 | :--- | :--- |
-| Non-custodial | No private keys, seed phrases or user funds. PayGuard never signs for users. |
-| Advisory | Verdicts are advisory and require user or agent review before external action. |
-| Minimal outbound surface | Fixed provider endpoints only. User-supplied URLs are never fetched by the current tools. |
-| Fail closed | Timeouts, rate limits and missing data return `UNVERIFIED`. |
-| Redaction | Credentials and sensitive query values are removed before any external lookup or report. |
-| Credential isolation | Provider API keys live server-side and are not returned in responses. |
+| Non-custodial | No private keys, seed phrases or user funds. PayGuard does not sign for users. |
+| Read-only | Security checks and MCP tools do not submit transactions, trade, settle payments or change onchain state. |
+| Advisory | A result is evidence for review, not permission to take an external action or a guarantee of safety. |
+| Minimal outbound surface | Fixed provider endpoints only. User-supplied URLs are never fetched by URL Analysis. |
+| Fail closed | Missing, stale, partial, timed-out or unavailable evidence remains explicit and is not treated as safe. |
+| Credential isolation | Provider credentials and the MCP server token remain server-side and are not returned in tool results. |
 
-**Data handling.** The analyzed URL, address or calldata is processed in memory. Addresses sent to GoPlus, Blockscout and Base RPC leave the server and are visible to those providers. A URL path is sent to Google Web Risk only when reputation lookup is requested, with path segments redacted and query parameters withheld. PayGuard does not persist submitted inputs on its own; cached provider results live in process memory for 10 minutes. See [Security Model](security-model.md) for the full trust-boundary list.
+**Data handling.** The submitted URL is parsed locally. When optional reputation checks are requested, a redacted URL scope is sent to configured reputation providers; query parameters are withheld. When passive domain intelligence is requested, the registrable domain—not the page content or full URL—is sent to RDAP, DNS and certificate-data providers. Contract and address checks send the queried identifiers to their respective providers or Base RPC. These external services can observe the requests they receive.
 
----
+PayGuard does not intentionally persist submitted inputs in a durable application database. Some provider outputs are cached in process memory using module-specific lifetimes; that cache is not a durable audit log. Provider keys remain in server environment variables. Remote MCP requests require Bearer-token authentication; this is separate from authentication for the general REST API. See [Security Model](security-model.md) for the detailed trust boundaries.
 
 ## 13. Current Implementation and Technical Limitations
 
 ### 13.1 Status table
 
-| Capability | Status | Notes |
+| Capability | Status | Verified scope and limitation |
 | :--- | :--- | :--- |
-| URL Sentinel (local analysis) | Implemented | Heuristic; false positives and negatives are possible |
-| URL reputation (external threat intelligence) | Partially Supported | Opt-in; needs server key |
-| x402 payment-policy guard | Implemented | Checks supplied data against supplied policy |
-| x402 client hook | Implemented | Attaches to `onBeforePaymentCreation` |
-| Calldata inspector | Partially Supported | Three ERC-20 selectors only |
-| Token security | Partially Supported | Provider data, Base 8453 only |
-| Address security | Partially Supported | Provider data, Base 8453 only |
-| Wallet token scanner | Partially Supported | Full discovery depends on public indexer; fallback is partial |
-| MCP server (26 tools when StockShield tools are enabled) | Implemented | Remote Streamable HTTP at `/mcp`; local stdio also available |
-| REST API and dashboard | Implemented | No authentication |
-| Paid-endpoint x402 mode | Partially Supported | Not verified against live settlement in this review |
-| Threat-intelligence feeds (OpenPhish, URLhaus) and passive scanner | Planned for main | Exists on an unmerged branch (PR 5); not part of main |
-| Permit, Permit2, EIP-712 inspection | Planned | |
-| EIP-7702 delegation inspection | Planned | |
-| Transaction simulation | Planned | |
-| Authentication, quotas | Planned | |
-| StockShield Agent dashboard section | Implemented | Deterministic policy checks, blocked events, evidence trail, theme control, and advisory-only boundary |
-| Cross-tool AI orchestration | Partially Supported | MCP exposes existing tools; autonomous multi-step orchestration and evidence correlation remain separate work |
+| URL structure and lookalike analysis | Implemented | Local URL parsing and deterministic structural checks; the submitted site is not fetched. |
+| External URL reputation | Partially supported | Opt-in Google Web Risk and PhishTank checks; server keys and upstream availability are required. No continuous feed refresh is implemented on `main`. |
+| Passive domain intelligence | Implemented, supplemental | Optional RDAP, DNS and Certificate Transparency evidence; not a domain-safety certification. |
+| Token and address security | Partially supported | Provider-backed signals for supported Base Mainnet checks; not an independent smart-contract audit. |
+| Wallet token discovery | Partially supported | Coverage depends on the configured indexer; the RPC fallback is explicitly partial. |
+| Calldata inspection | Partially supported | The library and MCP tool cover selected ERC-20 selectors; unsupported methods remain review/unknown. |
+| x402 payment-policy guard | Implemented in library/tool layer | Compares caller-supplied requirements with explicit policy; does not authorize or execute payment. |
+| StockShield Agent | Implemented, read-only | Dashboard policy/explanation surface; no wallet signing, trading or transaction execution. |
+| Remote MCP | Implemented | Streamable HTTP endpoint with Bearer-token authentication. The optional 11-tool StockShield extension depends on configuration. |
+| General REST API | Partially secured | Rate and concurrency limits exist, but there is no general API-key/JWT authentication layer on the main REST routes. |
+| Threat-intelligence feeds and passive website scanner | Not merged | A draft implementation exists in [PR #5](https://github.com/technea/PayGuard/pull/5); feed refresh/storage and production review are not part of `main`. |
+| Deterministic agent evidence and orchestration library | Partially implemented | Evidence normalization, bounded explicit-plan execution, reports and payment/transfer correlation are in `main`; this is not an autonomous LLM planner. |
+| Composite agent MCP tool | Not merged | [PR #15](https://github.com/technea/PayGuard/pull/15) remains open; the composite tool is not registered in the main MCP plugin. |
+| Agent evaluation benchmark | Not merged | [PR #16](https://github.com/technea/PayGuard/pull/16) remains open; its proposed fixtures are synthetic, not real-world accuracy evidence. |
 
 ### 13.2 Known limitations
 
-- Base Mainnet only for provider-backed checks.
-- No authentication or per-user quota. The API applies a per-IP rate limit (default 120 requests per 60 seconds), a concurrency cap (default 100) and a 64 KB body limit. The limiter reads the client address from forwarded headers, so it is reliable only behind a trusted proxy.
-- Provider verdicts depend on upstream threat intelligence and on public RPC and indexer availability, and PayGuard does not audit that data.
-- Brand-new contracts may be unindexed and return `UNVERIFIED`.
-- The test suite is run with `npm test` and in CI. This paper does not quote a test count because it changes with each commit.
-- Public pages load fonts and icons from third-party CDNs.
-- A LICENSE file is not yet present in the repository root, although the README states MIT.
-- No independent security review has been performed.
+- **REST authentication:** the general REST API has no built-in API-key or JWT identity layer. Remote MCP Bearer authentication does not protect unrelated REST routes.
+- **Rate limiting:** the Node server applies an in-memory per-IP limit (default 120 requests per 60 seconds), a concurrency cap (default 100) and a 64 KB request-body limit. These are not durable per-user quotas and are not shared across serverless instances.
+- **Trusted proxies:** the limiter uses the socket peer unless it is listed in `TRUSTED_PROXY_IPS`; only a single `X-Real-IP` value from a trusted peer is accepted. `X-Forwarded-For` is intentionally ignored.
+- **Outbound egress controls:** fixed provider destinations are used by current checks, but a complete deployment-level egress policy and the passive-collection protections proposed in PR #5 are not established by the application code alone.
+- **Provider quality and freshness:** PayGuard does not independently audit external threat-intelligence source data or scoring. New or unindexed threats can be missed.
+- **Base scope:** provider-backed token/address checks are focused on Base Mainnet (chain ID 8453).
+- **Discovery completeness:** public indexer limitations can force a curated-token RPC fallback. Such results are explicitly partial.
+- **Build and test evidence:** a fixed test count is intentionally not quoted because it changes with each commit. The generated CommonJS bundle and its CI export/syntax checks must pass in the current build before a release is called complete.
+- **Repository trust:** `.env.example` is present, but `LICENSE` and `SECURITY.md` are absent from the audited root of `main`. Public repository visibility alone does not establish an open-source license.
+- **Independent assurance:** no independent security audit or external review report is published.
 
-Detail is in [Limitations and Roadmap](limitations-roadmap.md).
-
----
+See [Limitations and Roadmap](limitations-roadmap.md) for further technical detail.
 
 ## 14. Development Roadmap
 
-This is a development proposal, ordered by dependency. It is not a commitment, and dates are deliberately omitted.
+This roadmap is a status-based engineering plan, not a release commitment. The checkpoint below reflects a repository inspection of `main` on 18 December 2026. These numbered roadmap phases are separate from the agent-module labels Phase B, C, D, E and F used in implementation documents and feature branches.
 
 | Phase | Focus | Deliverables | Evidence that it is done |
 | :--- | :--- | :--- | :--- |
@@ -423,6 +419,17 @@ This is a development proposal, ordered by dependency. It is not a commitment, a
 | 6. Assurance | Independent validation | External security review, testnet demonstration | Review report and findings addressed |
 
 ---
+
+### 14.1 Verified implementation checkpoint — 18 December 2026
+
+| Roadmap phase | Current status | What is already present | What is still outstanding |
+| :--- | :--- | :--- | :--- |
+| **1. Foundation** | **Incomplete** | `.env.example`, build scripts, source and test structure are present. | Root `LICENSE` and `SECURITY.md` are missing. A green current CI result for the CommonJS build/export gate still needs to be recorded. |
+| **2. Production safety** | **Partial** | Per-IP rate limiting, concurrency/body limits, and explicit trusted-proxy handling exist. Remote MCP uses Bearer authentication. | General REST API-key/JWT authentication, durable per-identity quotas, and deployment-level egress controls are not complete. |
+| **3. Threat intelligence** | **Partial** | Opt-in Web Risk/PhishTank reputation checks, provider-state aggregation, and optional RDAP/DNS/CT integration are present. | Continuous feed ingestion/refresh, secure persistent feed storage, and a reviewed/merged passive scanner are not present on `main`; [PR #5](https://github.com/technea/PayGuard/pull/5) remains a draft. |
+| **5. Coordinating AI Agent** | **Partial** | Evidence normalization, bounded explicit-plan orchestration, deterministic reports, and payment-to-transfer correlation exist in `src/agent/`. | Composite MCP tool [PR #15](https://github.com/technea/PayGuard/pull/15) and benchmark [PR #16](https://github.com/technea/PayGuard/pull/16) remain open. The library is not an autonomous planner, and no published real-world evaluation exists. |
+
+**Interpretation.** The claim that Phases 1, 2, 3 and 5 are all complete is not supported by the current `main` tree. Phase 3's provider aggregation code is present, but its feed-refresh/storage exit criteria are not met. Phase 5 has meaningful deterministic foundations, but its composite MCP registration and evaluation deliverables are not merged. The figure “710 tests passed” is not quoted here because the exact run, commit SHA and CI log were not available to independently verify it.
 
 ## 15. Ecosystem Impact and Potential Adoption
 
@@ -437,18 +444,20 @@ Credible adoption signals to track in future are installs, API integrations, age
 
 ---
 
-## 16. Open-Source Approach and Sustainability
+## 16. Repository, Licensing and Sustainability
 
-PayGuard is developed in the open on GitHub. The README states an MIT license; a LICENSE file will be added so reuse terms are unambiguous. The core checks are intended to remain free for users. Planned sustainability steps are a documented contribution process, a security-disclosure policy (SECURITY.md), reproducible CI, and optional operator-run hosting. Mandatory paywalls, custody and on-chain control over assets are explicit non-goals.
+PayGuard is maintained in a publicly accessible GitHub repository. The audited `main` branch does not yet contain a root `LICENSE` file, although some project documentation refers to MIT. Until the license file is added, the repository should not be described as formally licensed open-source software; public visibility alone does not establish reuse permissions.
+
+The intended product model is free access to read-only security intelligence, with sustainability considered separately from custody or transaction execution. A `SECURITY.md` disclosure policy, clear contribution guidance, reproducible CI, and independent review remain repository-trust priorities.
 
 ### Grant proposal outline
 
-PayGuard has not received a grant. If a grant is sought, the work above can be offered as milestones with the evidence listed in Section 14: repository trust and authentication first, then threat-intelligence verification and coverage gaps, then the AI Security Agent, then independent review. What has been built already is the Implemented set in Section 13. What funding would enable is the Planned set, in particular the review and live verification work that a single maintainer cannot credibly self-certify.
-
----
+PayGuard has not received a grant. Any future proposal should distinguish shipped code from work still requiring integration and validation. The priority evidence is the Phase 1–5 checkpoint in Section 14: repository trust, API security, durable threat intelligence, merged agent integration, and independent evaluation.
 
 ## 17. Conclusion
 
-PayGuard currently provides read-only checks for supported URLs, token and address signals, wallet holdings, selected ERC-20 calldata and x402 payment requirements. Results include the evidence available to the relevant module and disclose where coverage ends. The present boundaries matter: calldata support is limited to three selectors; token and address findings depend on external providers; provider-backed checks target Base Mainnet; and the public API has no authentication.
+PayGuard currently combines local URL analysis, provider-backed token and address signals, wallet discovery, selected calldata checks, x402 policy comparison, StockShield evidence, and remote MCP access. Each result is only as complete as the evidence available to that specific check. Provider outages, partial discovery, stale data, unsupported operations and missing credentials must remain visible.
 
-The next engineering priorities are to close documented coverage and deployment gaps, validate provider integrations under live conditions, and publish independent assurance evidence. The StockShield Agent now organizes deterministic portfolio and payment-policy evidence in the dashboard, while the landing page explains the same boundary without implying execution. The next agent milestone is cross-tool coordination, with the same read-only and fail-closed boundaries.
+The implementation is primarily Node.js JavaScript using native ES modules, with HTML/CSS/browser JavaScript for the interface and Markdown for technical documentation. The product remains read-only and advisory; it does not sign, trade, transfer, or settle.
+
+The next priorities are concrete: complete repository licensing and security disclosure, add authentication and durable quotas to REST endpoints, establish deployment egress controls, finish threat-feed refresh/storage, merge the composite agent integration and evaluation work, and obtain independent assurance. Until those items have their own tests and deployment evidence, the corresponding roadmap phases should remain partial or incomplete.
