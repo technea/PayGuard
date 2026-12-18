@@ -246,6 +246,22 @@ label,.scan label,summary,.m dt,.fh,.f b{font-family:var(--pg-font-ui);letter-sp
 .stock-analysis-frame{display:block;position:relative;left:auto;transform:none;width:100%;max-width:100%;min-width:0;height:980px;min-height:520px;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;background:var(--surf)}
 #p-stock{display:block;width:100%;min-width:0;max-width:100%;overflow:clip}
 @media(max-width:720px){.stock-analysis-frame{left:auto;transform:none;width:100%;height:1100px;min-height:520px}}
+/* Give the Stock URL Analysis workbench the full available viewport width. */
+#p-stock { width:100%; max-width:none; min-width:0; padding:0; }
+.stock-analysis-frame { display:block; width:100%; max-width:100%; min-width:0; margin:0; box-sizing:border-box; }
+@media (min-width:721px) {
+  #p-stock { width:100%; }
+  .stock-analysis-frame { min-height:700px; }
+}
+@media (max-width:720px) {
+  .wrap { width:100%; max-width:none; padding-inline:8px; }
+  #p-stock { width:100%; margin:0; }
+  .stock-analysis-frame { width:100%; max-width:100%; min-width:0; height:calc(100dvh - 170px); min-height:760px; border-radius:8px; }
+}
+@media (max-width:460px) {
+  .wrap { padding-inline:6px; }
+  .stock-analysis-frame { height:calc(100dvh - 150px); min-height:760px; }
+}
 
 
 /* ===== Responsive typography and refined security icon system ===== */
@@ -933,9 +949,9 @@ main.wrap {
 
   <section id="p-url" role="tabpanel" aria-labelledby="tab-url">
     <div class="hero">
-      <div><div class="eyebrow mono"><i></i>THREAT INTELLIGENCE · READ-ONLY</div>
+      <div><div class="eyebrow mono"><i></i>URL SECURITY · READ-ONLY</div>
       <h1>URL <span class="g">security analysis</span></h1>
-      <p class="lead">Check a website address for suspicious structure, lookalikes of official Base domains and threat-intelligence signals before you open it. Missing evidence is never treated as safe.</p></div>
+      <p class="lead">Check a website address for suspicious structure, lookalikes of official Base domains and redirect signals before you open it. Missing evidence is never treated as safe.</p></div>
       <div class="scene" aria-hidden="true"><div class="halo"></div><div class="fl"><div class="orb">
         <div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div>
         <div class="cube"><div class="face q1"></div><div class="face q2"></div><div class="face q3"></div><div class="face q4"></div><div class="face q5"></div><div class="face q6"></div><div class="core"></div></div>
@@ -1078,14 +1094,6 @@ main.wrap {
     if (status === "warning") return severity === "high" ? "suspicious" : "caution";
     return severity === "high" || severity === "critical" ? "suspicious" : (severity === "medium" || severity === "low" ? "caution" : "notchecked");
   }
-  function reputationState(reputation) {
-    const status = String(reputation && reputation.status || "NOT_CHECKED").toUpperCase();
-    if (status === "MATCH") return ["critical","Threat match"];
-    if (status === "NO_MATCH") return ["nomatch","No matching record"];
-    if (status === "UNAVAILABLE" || status === "ERROR") return ["unavailable","Unavailable"];
-    if (status === "NOT_CONFIGURED" || status === "NOT_REQUESTED") return ["notchecked",status.replace(/_/g," ")];
-    return ["unverified",status.replace(/_/g," ")];
-  }
   function safeUrlParts(rawUrl,data) {
     let u;
     try { u = new URL(rawUrl); } catch (_) { return {scheme:"",host:String(data.hostname || ""),path:""}; }
@@ -1114,7 +1122,6 @@ main.wrap {
     const rawVerdict = String(data.verdict || "UNVERIFIED").toUpperCase();
     const main = mapVerdict(rawVerdict);
     const checks = Array.isArray(data.checks) ? data.checks : (Array.isArray(data.findings) ? data.findings : []);
-    const reputation = reputationState(data.reputation);
     const baseStatus = data.isOfficialBaseProject ? ["expected","Verified official Base domain"] :
       (data.isBaseImpersonation ? ["critical","Possible Base impersonation"] : ["unverified","No official Base match"]);
     const urlParts = safeUrlParts(rawUrl,data);
@@ -1150,7 +1157,6 @@ main.wrap {
       '<dl class="meta" style="margin:0">' +
       '<div class="m s3"><dt>Hostname</dt><dd class="mono">' + esc(data.hostname || urlParts.host) + '</dd></div>' +
       '<div class="m s3"><dt>Checks returned</dt><dd><b>' + checks.length + '</b> <span style="color:var(--mut)">from live analysis</span></dd></div>' +
-      '<div class="m s3"><dt>Threat intelligence</dt><dd>' + pill(reputation[0],reputation[1]) + '</dd></div>' +
       '<div class="m s3"><dt>Base domain</dt><dd>' + pill(baseStatus[0],baseStatus[1]) + '</dd></div></dl>' +
       '<div class="fh">Findings<span>' + checks.length + ' returned</span></div>' + findings +
       '<div class="next"><div><b>Recommended next action</b><p>' +
@@ -1182,12 +1188,12 @@ main.wrap {
     button.innerHTML='<span class="spin"></span><span>Analyzing…</span>';
     scan.classList.add("busy");
     $("#bar").hidden=false;
-    output.innerHTML='<div class="card stage"><div><h3>Running live checks</h3><ul class="ck"><li style="--d:.9s"><i></i>URL structure and domain signals</li><li style="--d:1.7s"><i></i>Threat-intelligence lookup</li><li style="--d:2.5s"><i></i>Evidence and status mapping</li></ul></div></div>';
+    output.innerHTML='<div class="card stage"><div><h3>Running live checks</h3><ul class="ck"><li style="--d:.9s"><i></i>URL structure and domain signals</li><li style="--d:1.7s"><i></i>Domain and redirect signals</li><li style="--d:2.5s"><i></i>Evidence and status mapping</li></ul></div></div>';
     setMessage("idle","PayGuard is checking the submitted URL. The target website itself is not opened.");
     try {
       const response=await fetch("/api/analyze-url",{
         method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({url:rawUrl,checkReputation:true})
+        body:JSON.stringify({url:rawUrl})
       });
       const payload=await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || ("URL analysis failed (HTTP " + response.status + ")."));

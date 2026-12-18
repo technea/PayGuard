@@ -48,6 +48,16 @@ test("health endpoint reports read-only service mode", async () => {
   assert.equal(body.ok, true);
   assert.equal(body.paymentExecution, false);
 });
+test("URL Analysis UI does not request or display the removed Google Web Risk integration", async () => {
+  const response = await fetch(baseUrl + "/assets/url-analysis.html");
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.doesNotMatch(html, /checkReputation: true|Google Web Risk|Web Risk|threat intelligence/i);
+  assert.ok(html.includes("body:JSON.stringify({url:rawUrl})"));
+  assert.match(html, /URL structure and domain signals/);
+  assert.match(html, /Evidence and status mapping/);
+});
+
 test("URL API flags PayBox-lookalike pattern without visiting URL", async () => {
   const response = await fetch(baseUrl + "/api/analyze-url", {
     method: "POST", headers: { "content-type": "application/json" },

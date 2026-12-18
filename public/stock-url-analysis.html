@@ -140,6 +140,19 @@ html, body, .app, .layout, .workspace, .hero, .hero-copy,
   .embedded .hero h1 { font-size: clamp(24px, 6vw, 32px); }
   .embedded .hero-copy { overflow-wrap: anywhere; }
 }
+
+/* Full-width embedded presentation on narrow phones; preserve desktop layout. */
+@media (max-width:760px) {
+  .embedded .app { width:100%; max-width:100%; }
+  .embedded .layout { width:100%; max-width:100%; margin:0; padding:10px 6px 18px; }
+  .embedded .workspace,.embedded .panel,.embedded .hero,.embedded .workbench { width:100%; max-width:100%; min-width:0; }
+  .embedded .hero { padding:clamp(14px,4vw,20px); }
+  .embedded .input-panel,.embedded .scanner-panel,.embedded .scope { padding-inline:clamp(12px,3.5vw,18px); }
+}
+@media (max-width:460px) {
+  .embedded .layout { padding-inline:4px; }
+  .embedded .panel { border-radius:5px; }
+}
 </style>
 
 </head>
