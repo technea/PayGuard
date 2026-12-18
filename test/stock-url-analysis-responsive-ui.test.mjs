@@ -23,7 +23,13 @@ test("Stock URL Analysis keeps company-domain wording while preserving the API e
     assert.ok(page.includes(field), "Missing API field " + field);
   }
   assert.match(page, /No verdict was fabricated/);
-  assert.match(page, /NOT CHECKED/);\n  for (const phrase of ["ISSUER REGISTRY", "COMPANY / ISSUER WEBSITE", "Issuer-domain", "ISSUER DOMAIN", "VERIFIED ISSUER DOMAIN"]) {\n    assert.ok(!page.includes(phrase), "Generic issuer wording remains: " + phrase);\n  }\n  assert.match(page, /COMPANY DOMAIN REGISTRY/);\n  assert.match(page, /COMPANY WEBSITE/);\n  assert.match(page, /VERIFIED COMPANY DOMAIN/);
+  assert.match(page, /NOT CHECKED/);
+  for (const phrase of ["ISSUER REGISTRY", "COMPANY / ISSUER WEBSITE", "Issuer-domain", "ISSUER DOMAIN", "VERIFIED ISSUER DOMAIN"]) {
+    assert.ok(!page.includes(phrase), "Generic issuer wording remains: " + phrase);
+  }
+  assert.match(page, /COMPANY DOMAIN REGISTRY/);
+  assert.match(page, /COMPANY WEBSITE/);
+  assert.match(page, /VERIFIED COMPANY DOMAIN/);
 });
 
 test("UI examples only populate the input and never create preset verdicts or prices", () => {
