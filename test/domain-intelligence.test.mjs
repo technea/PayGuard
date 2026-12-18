@@ -41,11 +41,6 @@ test("returns RDAP registration events and Certificate Transparency evidence", a
         status: ["active"]
       });
     }
-    if (String(url).startsWith("https://cloudflare-dns.com/dns-query")) {
-      const type = new URL(String(url)).searchParams.get("type");
-      const recordType = { A: 1, AAAA: 28, MX: 15, NS: 2, CAA: 257 }[type];
-      return response({ Status: 0, AD: true, Answer: [{ type: recordType, data: "record.example" }] });
-    }
     if (String(url).startsWith("https://crt.sh/")) {
       assert.match(new URL(String(url)).searchParams.get("q"), /^%\.example\.com$/);
       return response([
@@ -56,8 +51,21 @@ test("returns RDAP registration events and Certificate Transparency evidence", a
     throw new Error("Unexpected outbound destination: " + url);
   };
 
+  const dnsResolver = {
+    resolve4: async () => ["93.184.216.34"],
+    resolve6: async () => { const error = new Error("no AAAA"); error.code = "ENODATA"; throw error; },
+    resolveMx: async () => [{ exchange: "mx.example.com", priority: 10 }],
+    resolveNs: async () => ["ns1.example.com"],
+    resolveCaa: async () => [{ critical: 0, issue: "letsencrypt.org" }],
+    resolveTxt: async name => {
+      if (name === "34.216.184.93.origin.asn.cymru.com") return [["15169 | 93.184.216.0/24 | US | arin | 2000-03-30"]];
+      if (name === "AS15169.asn.cymru.com") return [["15169 | US | arin | 2000-03-30 | GOOGLE, US"]];
+      const error = new Error("no TXT mapping"); error.code = "ENODATA"; throw error;
+    }
+  };
   const result = await inspectDomainIntelligence("login.example.com", {
     fetchImpl,
+    dnsResolver,
     tlsInspector: async host => ({
       provider: "Node TLS", status: "VALID", hostname: host, issuer: "Example Issuing CA",
       hostname_match: true, chain_trusted: true, tls_protocol: "TLSv1.3",
@@ -78,8 +86,15 @@ test("returns RDAP registration events and Certificate Transparency evidence", a
   assert.equal(result.certificate_transparency.wildcard_names_present, true);
   assert.equal(result.certificate_transparency.recent_certificates[0].issuer, "Example Issuing CA");
   assert.equal(result.dns.status, "AVAILABLE");
-  assert.deepEqual(result.dns.record_counts, { A: 1, AAAA: 1, MX: 1, NS: 1, CAA: 1 });
-  assert.deepEqual(result.dns.record_values.A, ["record.example"]);
+  assert.deepEqual(result.dns.record_counts, { A: 1, AAAA: 0, MX: 1, NS: 1, CAA: 1 });
+  assert.deepEqual(result.dns.record_values.A, ["93.184.216.34"]);
+  assert.equal(result.dns.provider, "System-configured DNS resolver (Node DNS)");
+  assert.equal(result.dns.dnssec_status, "NOT_CHECKED");
+  assert.equal(result.dns.dnssec_authenticated_data, null);
+  assert.equal(result.hosting.asn_lookup.provider, "Team Cymru IP-to-ASN DNS");
+  assert.equal(result.hosting.asn_lookup.status, "AVAILABLE");
+  assert.equal(result.hosting.asn_lookup.records[0].asn, 15169);
+  assert.equal(result.hosting.asn_lookup.records[0].network_name, "GOOGLE, US");
   assert.equal(result.tls_certificate.status, "VALID");
   assert.equal(result.tls_certificate.hostname_match, true);
   assert.equal(result.tls_certificate.issuer, "Example Issuing CA");
@@ -98,16 +113,26 @@ test("provider failures are reported as partial or unavailable, never as clean",
     }
     if (String(url).startsWith("https://rdap.verisign.com/")) return response({}, 404);
     if (String(url).startsWith("https://crt.sh/")) return response({ error: "temporarily unavailable" }, 503);
-    if (String(url).startsWith("https://cloudflare-dns.com/dns-query")) return response({ error: "temporarily unavailable" }, 503);
-    throw new Error("Unexpected destination");
+    throw new Error("Unexpected HTTP destination: " + url);
+  };
+  const dnsResolver = {
+    resolve4: async () => { const error = new Error("not found"); error.code = "ENOTFOUND"; throw error; },
+    resolve6: async () => { const error = new Error("not found"); error.code = "ENOTFOUND"; throw error; },
+    resolveMx: async () => { const error = new Error("not found"); error.code = "ENOTFOUND"; throw error; },
+    resolveNs: async () => { const error = new Error("not found"); error.code = "ENOTFOUND"; throw error; },
+    resolveCaa: async () => { const error = new Error("not found"); error.code = "ENOTFOUND"; throw error; },
+    resolveTxt: async () => { const error = new Error("not found"); error.code = "ENODATA"; throw error; }
   };
   const result = await inspectDomainIntelligence("not-registered.example.com", {
     fetchImpl,
+    dnsResolver,
     tlsInspector: async host => ({ provider: "Node TLS", status: "HANDSHAKE_FAILED", hostname: host })
   });
   assert.equal(result.status, "PARTIAL");
   assert.equal(result.rdap.status, "NOT_FOUND");
   assert.equal(result.certificate_transparency.status, "UNAVAILABLE");
+  assert.equal(result.dns.status, "NOT_FOUND");
+  assert.equal(result.dns.dnssec_status, "NOT_CHECKED");
   assert.match(result.interpretation, /not proof/i);
 });
 
@@ -120,6 +145,33 @@ test("does not perform public domain lookups for private or invalid hosts", asyn
   assert.equal(calls, 0);
 });
 
+
+test("native DNS enrichment does not call a third-party DNS-over-HTTPS endpoint", async () => {
+  clearDomainIntelligenceCache();
+  const httpCalls = [];
+  const fetchImpl = async url => {
+    httpCalls.push(String(url));
+    if (String(url) === "https://data.iana.org/rdap/dns.json") return response({ services: [] });
+    if (String(url).startsWith("https://crt.sh/")) return response([]);
+    throw new Error("Unexpected HTTP DNS provider call: " + url);
+  };
+  const dnsResolver = {
+    resolve4: async () => ["93.184.216.34"],
+    resolve6: async () => { const error = new Error("no AAAA"); error.code = "ENODATA"; throw error; },
+    resolveMx: async () => { const error = new Error("no MX"); error.code = "ENODATA"; throw error; },
+    resolveNs: async () => ["ns1.example.com"],
+    resolveCaa: async () => { const error = new Error("no CAA"); error.code = "ENODATA"; throw error; },
+    resolveTxt: async () => { const error = new Error("no mapping"); error.code = "ENODATA"; throw error; }
+  };
+  const result = await inspectDomainIntelligence("native-dns.example.com", {
+    fetchImpl,
+    dnsResolver,
+    tlsInspector: async host => ({ provider: "Node TLS", status: "VALID", hostname: host })
+  });
+  assert.equal(result.dns.status, "AVAILABLE");
+  assert.equal(result.dns.provider, "System-configured DNS resolver (Node DNS)");
+  assert.equal(httpCalls.some(url => url.includes("cloudflare-dns.com")), false);
+});
 
 test("TLS inspector refuses private or loopback DNS resolutions before opening a socket", async () => {
   let connected = false;
