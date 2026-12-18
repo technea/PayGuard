@@ -542,7 +542,9 @@ test("URL Analysis dashboard restores shared navigation, theme control, and sing
   assert.match(shell, /pg-theme-toggle/);
   assert.match(shell, /localStorage\.getItem\("payguard-theme"\)/);
   assert.doesNotMatch(shell, /payguard-dashboard-theme/);
-  assert.match(shell, /Switch to /);\n  assert.match(shell, /pg-theme-icon-moon/);\n  assert.match(shell, /pg-theme-icon-sun/);
+  assert.match(shell, /Switch to /);
+  assert.match(shell, /pg-theme-icon-moon/);
+  assert.match(shell, /pg-theme-icon-sun/);
   assert.match(shell, /className = "pg-sidebar agent-sidebar"/);
   assert.match(shell, /<span>StockShield<\/span>/);
   assert.match(shell, /<span>Agent<\/span>/);
