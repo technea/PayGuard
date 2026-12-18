@@ -349,9 +349,9 @@ function normalizeDnsRecords(type, records) {
   return records.slice(0, 10).filter(value => typeof value === "string").map(value => value.slice(0, 253));
 }
 
-function statusForTxtRecords(records, status) {
-  if (Array.isArray(records) && records.length) return "AVAILABLE";
-  if (status === "NO_RECORD" || status === "NXDOMAIN") return "NOT_FOUND";
+function statusForTxtRecord(record, status) {
+  if (record) return "AVAILABLE";
+  if (["AVAILABLE", "NO_RECORD", "NXDOMAIN"].includes(status)) return "NOT_FOUND";
   return status || "NOT_CHECKED";
 }
 
@@ -366,14 +366,14 @@ function buildEmailSecuritySummary(dnsRecords, queryStatus) {
   const mtaSts = mtaStsTxt.find(value => /^v=STSv1(?:\s*;|$)/i.test(value)) || null;
   const tlsRpt = tlsRptTxt.find(value => /^v=TLSRPTv1(?:\s*;|$)/i.test(value)) || null;
   return {
-    spf: { status: spf ? "AVAILABLE" : statusForTxtRecords(rootTxt, queryStatus.TXT), record: spf },
+    spf: { status: spf ? "AVAILABLE" : statusForTxtRecord(spf, queryStatus.TXT), record: spf },
     dmarc: {
-      status: dmarc ? "AVAILABLE" : statusForTxtRecords(dmarcTxt, queryStatus.DMARC),
+      status: dmarc ? "AVAILABLE" : statusForTxtRecord(dmarc, queryStatus.DMARC),
       record: dmarc,
       policy: dmarcPolicy
     },
-    mta_sts: { status: mtaSts ? "AVAILABLE" : statusForTxtRecords(mtaStsTxt, queryStatus.MTA_STS), record: mtaSts },
-    tls_reporting: { status: tlsRpt ? "AVAILABLE" : statusForTxtRecords(tlsRptTxt, queryStatus.TLS_RPT), record: tlsRpt },
+    mta_sts: { status: mtaSts ? "AVAILABLE" : statusForTxtRecord(mtaSts, queryStatus.MTA_STS), record: mtaSts },
+    tls_reporting: { status: tlsRpt ? "AVAILABLE" : statusForTxtRecord(tlsRpt, queryStatus.TLS_RPT), record: tlsRpt },
     note: "These DNS records describe email-domain policy and reporting posture. Their presence does not prove a website is legitimate or prevent phishing."
   };
 }
