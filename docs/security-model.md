@@ -49,7 +49,7 @@ Every external API integration (threat intelligence, on-chain indexers, Base RPC
   - IANA RDAP DNS bootstrap (`data.iana.org`), followed only by HTTPS RDAP services listed in that authoritative bootstrap
   - Cloudflare DNS over HTTPS (`cloudflare-dns.com`)
   - Certificate Transparency search (`crt.sh`)
-- **No Target-Site Fetching:** RDAP, DNS and certificate-history checks receive only the normalized registrable domain. URL reputation checks send a redacted URL only to fixed reputation-provider endpoints. The target website itself is never opened, crawled or downloaded. `POST /api/scan-website-snapshot` analyzes only caller-supplied HTML/headers and makes zero network requests.
+- **No Target-Page Fetching:** URL Analysis does not issue an HTTP request to download or render the target page. It can resolve the submitted hostname and establish a TLS handshake to inspect the certificate. RDAP and Certificate Transparency checks use the normalized registrable domain. URL reputation checks, when explicitly enabled, send a redacted URL only to fixed provider endpoints. `POST /api/scan-website-snapshot` analyzes only caller-supplied HTML/headers and makes zero network requests.
 - **Credential Redaction:** Sensitive path segments are redacted and query strings are withheld before external reputation lookups. Reputation checks run only when `checkReputation: true` is explicitly supplied.
 
 ### 4. Credential Isolation
