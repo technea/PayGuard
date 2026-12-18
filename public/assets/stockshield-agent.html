@@ -211,6 +211,7 @@ async function sendQuestion(message,automatic=false){
  }catch(e){appendBubble("agent","The agent could not complete this request: "+(e.message||"Unknown error")+" Your earlier messages are kept; you can retry.");}
  finally{$("send").disabled=false;$("question").value="";}
 }
+$("inspect").addEventListener("click",()=>inspect());
 $("inspect-form").addEventListener("submit",e=>{e.preventDefault();inspect();});
 document.querySelectorAll("[data-prompt]").forEach(button=>button.addEventListener("click",()=>{const input=$("question");input.value=button.dataset.prompt||"";input.focus();$("chatform").requestSubmit();}));
 $("address").addEventListener("input",()=>{
