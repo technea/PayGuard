@@ -40,7 +40,7 @@ function extractYamlDomains(text) {
   for (const line of String(text || "").split(/\r?\n/)) {
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith("#") || /^(blocklist|domains|items):\s*$/i.test(trimmed) || /^versionTag:/i.test(trimmed)) continue;
-    const match = trimmed.match(/^\\s*-\\s+(?:url|domain|hostname):\\s*(?:"([^"]+)"|'([^']+)'|([^\\s#]+))/i);
+    const match = trimmed.match(/^\s*-\s+(?:url|domain|hostname):\s*(?:"([^"]+)"|'([^']+)'|([^\s#]+))/i);
     if (match) values.push(match[1] || match[2] || match[3]);
   }
   return values;
