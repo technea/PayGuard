@@ -187,7 +187,7 @@ export async function inspectThreatIntelligence(input, { fetchImpl = globalThis.
     freshness: feed.freshness || (feed.status === "AVAILABLE" ? "FRESH" : "UNKNOWN"),
     fetched_at: feed.fetched_at || null, count: feed.count || 0, refresh_status: feed.refresh_status || null
   }));
-  const available = sources.filter(source => source.status === "AVAILABLE").length;
+  const available = sources.filter(source => source.status === "AVAILABLE" && source.freshness === "FRESH").length;
   const exactMatch = findings.some(item => item.type === "EXACT_BLOCKLIST_MATCH");
   const coverageComplete = available === sources.length;
   return {
