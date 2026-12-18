@@ -1,23 +1,23 @@
 /**
- * Merge the existing local URL-analysis checks with the URL v2 model/catalog
- * diagnostics. The model is advisory; these records never change the verdict.
+ * Keep URL v2 model/catalog diagnostics separate from primary URL security checks.
+ * Model output and directory membership are advisory metadata and must not alter
+ * the independently computed local verdict or its primary evidence list.
  */
-export function mergeUrlAnalysisChecks(baseChecks, ml) {
-  const merged = [];
+export function buildUrlV2Diagnostics(ml) {
+  const diagnostics = [];
   const positions = new Map();
-  const add = (check, preferExisting = false) => {
+  const add = check => {
     if (!check || typeof check !== "object" || Array.isArray(check)) return;
-    const id = typeof check.id === "string" && check.id ? check.id : "security_check";
+    const id = typeof check.id === "string" && check.id ? check.id : "url_v2_diagnostic";
     if (positions.has(id)) {
-      if (!preferExisting) merged[positions.get(id)] = check;
+      diagnostics[positions.get(id)] = check;
       return;
     }
-    positions.set(id, merged.length);
-    merged.push(check);
+    positions.set(id, diagnostics.length);
+    diagnostics.push(check);
   };
 
-  for (const check of Array.isArray(baseChecks) ? baseChecks : []) add(check, true);
-  for (const check of Array.isArray(ml?.checks) ? ml.checks : []) add(check, false);
+  for (const check of Array.isArray(ml?.checks) ? ml.checks : []) add(check);
 
   const mlAvailable = ml?.status === "AVAILABLE";
   add({
@@ -39,5 +39,5 @@ export function mergeUrlAnalysisChecks(baseChecks, ml) {
       detail: "Base ecosystem directory lookup was unavailable because the URL v2 backend did not return catalog membership."
     });
   }
-  return merged.slice(0, 40);
+  return diagnostics.slice(0, 40);
 }
