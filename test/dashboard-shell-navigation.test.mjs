@@ -33,16 +33,16 @@ const navigationCss = readFileSync(new URL("../public/assets/css/payguard-worksp
 
 test("dashboard menu and global theme control are present in server-rendered HTML", () => {
   assert.match(dashboard, /<aside class="pg-sidebar agent-sidebar pg-workspace-sidebar"/);
-  assert.match(dashboard, /id="payguard-theme-toggle"[^>]*>Dark mode<\/button>/);
+  assert.match(dashboard, /id="payguard-theme-toggle"[^>]*>[\s\S]*pg-theme-icon-sun[\s\S]*pg-theme-label[\s\S]*Dark mode[\s\S]*<\/button>/);
   assert.equal([...dashboard.matchAll(/class="pg-theme-toggle"/g)].length, 1);
   assert.match(dashboard, /<main class="pg-main-column">/);
-  assert.match(dashboard, /dashboard-shell\.js\?v=nav-v3/);
-  assert.match(dashboard, /payguard-workspace-nav\.css\?v=workspace-nav-v2/);
+  assert.match(dashboard, /dashboard-shell\.js\?v=nav-v4/);
+  assert.match(dashboard, /payguard-workspace-nav\.css\?v=workspace-nav-v3/);
   for (const path of ["/dashboard", "/stockshield", "/stock-url-analysis", "/agent"]) {
     assert.ok(dashboard.includes('href="' + path + '"'), "Dashboard HTML is missing " + path);
   }
   assert.match(navigationCss, /\.workspace-shell \.pg-theme-toggle\s*\{/);
-  assert.match(navigationCss, /@media\(max-width:620px\)/);
+  assert.match(navigationCss, /@media\(max-width:620px\)/);\n  assert.match(navigationCss, /\.pg-theme-toggle \\.pg-theme-icon/);\n  assert.match(shell, /pg-theme-icon-moon/);\n  assert.match(shell, /pg-theme-icon-sun/);
 });
 
 test("dashboard shell enhances pre-rendered controls without duplicating or skipping them", () => {
