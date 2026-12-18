@@ -652,7 +652,7 @@ function registrableGuess(host) {
   const labels = host.toLowerCase().replace(/\.$/, "").split(".");
   if (labels.length <= 2) return labels.join(".");
   const lastTwo = labels.slice(-2).join(".");
-  const compoundSuffixes = new Set(["co.uk", "org.uk", "com.au", "net.au", "co.nz", "co.jp", "com.br", "com.sg", "co.in", "co.za"]);
+  const compoundSuffixes = new Set(["co.uk","org.uk","ac.uk","gov.uk","com.au","net.au","org.au","edu.au","co.nz","net.nz","org.nz","co.jp","ne.jp","or.jp","co.kr","or.kr","com.br","net.br","org.br","com.sg","com.my","com.ph","com.tr","com.mx","com.ar","com.tw","com.hk","co.in","firm.in","net.in","org.in","gen.in","ind.in","co.za","org.za","net.za","com.cn","com.ua","com.pl"]);
   return compoundSuffixes.has(lastTwo) && labels.length >= 3 ? labels.slice(-3).join(".") : lastTwo;
 }
 
@@ -712,7 +712,7 @@ function detectKnownBrandLookalikes(host, rawHost) {
         label === officialLabel + "-verify" || label === officialLabel + "-support" ||
         label === "login-" + officialLabel || label === "verify-" + officialLabel);
     const typo = rootLabel !== officialLabel && editDistanceAtMostOne(rootLabel, officialLabel) === 1;
-    const confusable = rawLabel === officialLabel && /[^\\x00-\\x7f]/i.test(rawHost || "");
+    const confusable = rawLabel === officialLabel && /[^\x00-\x7f]/i.test(rawHost || "");
     if (embeddedHost || typo || confusable) {
       findings.push({
         brand,
