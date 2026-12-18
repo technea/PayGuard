@@ -36,7 +36,7 @@ test("UI examples only populate the input and never create preset verdicts or pr
 test("B20 contract, custody, reserves, pool and price remain outside URL-only checks", () => {
   assert.match(page, /B20 contract, custody and pool checks/);
   assert.match(page, /NOT CHECKED/);
-  assert.match(page, /does not authenticate a B20 token/);
+  assert.match(page, /A domain match is not token verification/);
   assert.match(page, /separate StockShield checks/);
 });
 
