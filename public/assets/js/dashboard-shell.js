@@ -26,13 +26,6 @@
       if (frame.contentWindow) frame.contentWindow.postMessage({ type: "payguard-theme", theme }, location.origin);
     });
   };
-  const addThemeButton = (host) => {
-    if (!host || host.querySelector(".pg-theme-toggle")) return;
-    const button = document.createElement("button");
-    button.type = "button"; button.className = "pg-theme-toggle";
-    button.addEventListener("click", () => applyTheme(root.dataset.theme === "dark" ? "light" : "dark"));
-    host.appendChild(button);
-  };
   const sidebarMarkup = '<div class="pg-sidebar-brand"><img class="pg-sidebar-brand-mark" src="/assets/payguard-mark.svg" alt="PayGuard" width="36" height="36"><span><strong>PAYGUARD</strong><small>WEB3 SECURITY CHECKS</small></span></div><div class="pg-sidebar-label">WORKSPACES</div>';
   const workspaceLinks = [
     ["/dashboard", "URL Analysis", '<a class="pg-sidebar-link pg-workspace-link" href="/dashboard"><span>URL Analysis</span></a>'],
