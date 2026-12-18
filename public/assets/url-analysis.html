@@ -1150,6 +1150,15 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
     const ct = domainIntel && domainIntel.certificate_transparency && typeof domainIntel.certificate_transparency === "object" ? domainIntel.certificate_transparency : {};
     const tlsCert = domainIntel && domainIntel.tls_certificate && typeof domainIntel.tls_certificate === "object" ? domainIntel.tls_certificate : {};
     const hosting = domainIntel && domainIntel.hosting && typeof domainIntel.hosting === "object" ? domainIntel.hosting : {};
+    const asnLookup = hosting.asn_lookup && typeof hosting.asn_lookup === "object" ? hosting.asn_lookup : {};
+    const asnRows = Array.isArray(asnLookup.records) ? asnLookup.records.slice(0,5).map(record =>
+      '<div class="m s3"><dt>' + esc(record.ip_address || "Resolved IP") + '</dt><dd>' +
+      esc(record.asn ? "AS" + record.asn : "ASN not returned") +
+      (record.network_name ? " · " + esc(record.network_name) : "") +
+      (record.prefix ? " · " + esc(record.prefix) : "") +
+      (record.country_code ? " · " + esc(record.country_code) : "") +
+      (record.registry ? " · " + esc(record.registry) : "") + '</dd></div>'
+    ).join("") : "";
     const auditInfo = domainIntel && domainIntel.independent_audits && typeof domainIntel.independent_audits === "object" ? domainIntel.independent_audits : {};
     const ageLabel = rdap.age_days === null || rdap.age_days === undefined ? "Not returned" : Number(rdap.age_days).toLocaleString() + " days";
     const certHistory = Array.isArray(ct.recent_certificates) ? ct.recent_certificates.slice(0,5).map(item =>
@@ -1211,13 +1220,14 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
       '<div class="m s3"><dt>TLS protocol</dt><dd>' + esc(tlsCert.tls_protocol || "Not returned") + '</dd></div>' +
       '<div class="m s3"><dt>SHA-256 fingerprint</dt><dd class="mono" style="overflow-wrap:anywhere">' + esc(tlsCert.fingerprint_sha256 || "Not returned") + '</dd></div>' +
       '<div class="m s3"><dt>DNS record check</dt><dd>' + esc(domainIntel.dns && domainIntel.dns.status || "NOT_CHECKED") + '</dd></div>' +
-      '<div class="m s3"><dt>DNSSEC authenticated</dt><dd>' + esc(domainIntel.dns && domainIntel.dns.dnssec_authenticated_data === true ? "YES" : "NOT CONFIRMED") + '</dd></div>' +
+      '<div class="m s3"><dt>DNSSEC validation</dt><dd>' + esc(domainIntel.dns && domainIntel.dns.dnssec_status === "NOT_CHECKED" ? "NOT_CHECKED (system resolver does not expose the validation bit)" : domainIntel.dns && domainIntel.dns.dnssec_authenticated_data === true ? "Authenticated response reported" : "NOT CONFIRMED") + '</dd></div>' +
       '<div class="m s3"><dt>DNS A / MX / NS</dt><dd>' + esc(domainIntel.dns && domainIntel.dns.record_counts ? [domainIntel.dns.record_counts.A,domainIntel.dns.record_counts.MX,domainIntel.dns.record_counts.NS].map(function(value){return value==null?"?":value;}).join(" / ") : "Not returned") + '</dd></div>' +
       '<div class="m s3"><dt>Resolved IP addresses</dt><dd class="mono" style="overflow-wrap:anywhere">' + esc(Array.isArray(hosting.resolved_ip_addresses) ? hosting.resolved_ip_addresses.join(", ") || "None returned" : "Not returned") + '</dd></div>' +
-      '<div class="m s3"><dt>Hosting organisation</dt><dd>' + esc(hosting.organisation_status || "NOT_CHECKED") + '</dd></div>' +
+      '<div class="m s3"><dt>Network / ASN attribution</dt><dd>' + esc(asnLookup.status || hosting.organisation_status || "NOT_CHECKED") + '</dd></div>' +
+      asnRows +
       '<div class="m s3"><dt>CertiK audit lookup</dt><dd>' + esc(auditInfo.status || "NOT_CHECKED") + '</dd></div></dl>' +
       (certHistory ? '<div class="fh">Recent certificate transparency observations<span>Up to 5 records</span></div><dl class="meta" style="margin:0">' + certHistory + '</dl>' : "") +
-      '<p style="margin:8px 0 0;color:var(--mut);font-size:12px">RDAP, DNS, TLS and certificate history are contextual evidence. They do not prove project ownership or website safety. CertiK and hosting organisation lookups are separate integrations.</p>' : "";
+      '<p style="margin:8px 0 0;color:var(--mut);font-size:12px">RDAP, DNS, ASN, TLS and certificate history are contextual evidence. ASN identifies the network announcing an IP and may reflect a CDN or shared edge, not the origin host. Native DNS does not expose DNSSEC validation status here. None of these checks proves project ownership or website safety. CertiK audit information remains NOT_CHECKED.</p>' : "";
     const report = '<div class="card rep">' +
       '<div class="samp">LIVE SECURITY ASSESSMENT<span>Evidence returned by PayGuard for this submitted URL.</span></div>' +
       '<div class="verdict s-' + main[0] + '"><div>' +
