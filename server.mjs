@@ -25,6 +25,7 @@ import { proxyStockShieldRequest } from "./src/stockshield-proxy.mjs";
 import { analyzeStockUrl } from "./src/stock-url-analysis.mjs";
 import { inspectDomainIntelligence } from "./src/domain-intelligence.mjs";
 import { buildUrlV2Diagnostics } from "./src/url-analysis-checks.mjs";
+import { lookupLocalBaseEcosystem } from "./src/base-ecosystem-catalog.mjs";
 import { analyzeWebsiteSnapshot } from "./src/website-scanner/index.mjs";
 import { listBaseTokenizedStocks } from "./src/tokenized-stock-directory.mjs";
 import { getStockShieldHistory, StockShieldHistoryError } from "./src/stockshield-history.mjs";
@@ -684,15 +685,38 @@ const routes = new Map([
         ? inspectDomainIntelligence(domainHostname)
         : Promise.resolve({ status: "NOT_REQUESTED", domain: null })
     ]);
-    // Experimental URL ML and passive domain metadata are diagnostic only and cannot promote a domain to trusted.
+    // A bundled Base directory snapshot supplies offline membership evidence when
+    // the internal FastAPI service is unavailable or its catalog snapshot is older.
+    // This is directory evidence only and never changes the independent verdict.
+    const localBaseEcosystem = lookupLocalBaseEcosystem(input?.url);
+    const backendBaseEcosystem = ml?.baseEcosystem && typeof ml.baseEcosystem === "object"
+      ? ml.baseEcosystem : null;
+    const backendCatalogTime = Date.parse(backendBaseEcosystem?.catalog_generated_at || "");
+    const localCatalogTime = Date.parse(localBaseEcosystem?.catalog_generated_at || "");
+    const useLocalCatalog = Boolean(localBaseEcosystem) && (
+      !backendBaseEcosystem ||
+      (Number.isFinite(localCatalogTime) &&
+        (!Number.isFinite(backendCatalogTime) || localCatalogTime > backendCatalogTime))
+    );
+    const baseEcosystem = useLocalCatalog ? localBaseEcosystem : backendBaseEcosystem;
+
+    // URL v2 diagnostics remain separate from primary checks and local catalog evidence.
     recordVerdict("analyze_url", baseResult.verdict);
-    const mlDiagnostics = buildUrlV2Diagnostics(ml);
+    const mlForDiagnostics = {
+      ...ml,
+      baseEcosystem,
+      checks: Array.isArray(ml?.checks)
+        ? ml.checks.filter(check => check?.id !== "base_ecosystem_directory")
+        : []
+    };
+    const mlDiagnostics = buildUrlV2Diagnostics(mlForDiagnostics);
     return {
       ...baseResult,
       mlDiagnostics,
       ml,
       domainIntelligence,
-      baseEcosystem: ml?.baseEcosystem || null
+      baseEcosystem,
+      baseEcosystemSource: baseEcosystem?.source || "BACKEND_URL_V2"
     };
   }],
   ["/api/check-payment", async input => {
