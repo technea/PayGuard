@@ -111,9 +111,12 @@ test("StockShield visible copy is specific to Base tokenized stocks and verifica
   assert.match(script, /Base token inspection completed/);
 });
 
-test("StockShield uses text-only stock identities and no UI icon assets", () => {
+test("StockShield adds official tokenized-stock marks without using them as security evidence", () => {
   assert.doesNotMatch(html, /ss-title-art|ss-metric-icon|ss-chart-art|ss-nav-art|stock-history-icon|cdn-icons-png|stock-icons\.js|phosphor-icons/i);
-  assert.doesNotMatch(script, /makeStockIcon|market-token-icon|PayGuardStockIcons|simpleicons/i);
+  assert.match(script, /api\.coinbase\.com\/v1\/tokenized-stocks\/images\//);
+  assert.match(script, /STOCK_LOGO_BRANDS/);
+  assert.match(script, /market-stock-logo-fallback/);
+  assert.match(script, /createStockIdentity\(stock\)/);
 });
 
 
