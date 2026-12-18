@@ -600,7 +600,10 @@ async function requestUrlMlPrediction(url) {
       decisionScore: Number.isFinite(decisionScore) ? decisionScore : null,
       scoreType: typeof data.score_type === "string" ? data.score_type : "model_output",
       modelStatus: typeof data.model_status === "string" ? data.model_status : "EXPERIMENTAL",
-      threatIntel: normalizePhishuntThreatIntel(data)
+      threatIntel: normalizePhishuntThreatIntel(data),
+      // Base ecosystem membership is directory evidence only; it never changes the threat verdict.
+      baseEcosystem: data.base_ecosystem && typeof data.base_ecosystem === "object"
+        ? data.base_ecosystem : null
     };
   } catch (error) {
     return {
@@ -673,7 +676,12 @@ const routes = new Map([
       : { status: "NOT_REQUESTED", domain: null };
     // Experimental URL ML and passive domain metadata are diagnostic only and cannot promote a domain to trusted.
     recordVerdict("analyze_url", baseResult.verdict);
-    return { ...baseResult, ml, domainIntelligence };
+    return {
+      ...baseResult,
+      ml,
+      domainIntelligence,
+      baseEcosystem: ml?.baseEcosystem || null
+    };
   }],
   ["/api/check-payment", async input => {
     return { status: "UPCOMING", feature: "Payment Check", message: "Payment Check is on the roadmap and is not active in this release." };
