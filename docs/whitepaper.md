@@ -1,12 +1,16 @@
-# PayGuard — Technical Whitepaper: Security Agent
+# PayGuard — Technical Whitepaper
 
-**Read-only evidence and policy preflight for Base tokenized markets**
+**BASE ECOSYSTEM · SECURITY INTELLIGENCE · TECHNICAL EDITION**
 
-**Version 1.4.0 | December 2026**
+*Read-only evidence and policy preflight for Base tokenized markets.*
+
+**Version 1.5.0 · 18 December 2026**
+
+**Implementation stack:** Node.js (JavaScript ES modules), native HTTP APIs, HTML, CSS, browser JavaScript, and Markdown technical documentation.
 
 **Operating principle:** Verify before you trust.
 
-Repository: [github.com/technea/PayGuard](https://github.com/technea/PayGuard) (branch: main)
+Repository: [github.com/technea/PayGuard](https://github.com/technea/PayGuard) · Branch: `main`
 
 > [!IMPORTANT]
 > This paper separates shipped behavior from future work. The StockShield Agent section in the dashboard is implemented as a read-only policy and explanation layer for Base tokenized stocks. A general-purpose coordinating AI agent remains planned. PayGuard has not received a grant, funding or measured ecosystem adoption.
@@ -32,36 +36,32 @@ Companion documents: [Architecture](architecture.md), [Security Model](security-
 13. Current Implementation and Technical Limitations
 14. Development Roadmap
 15. Ecosystem Impact and Potential Adoption
-16. Open-Source Approach and Sustainability
+16. Repository, Licensing and Sustainability
 17. Conclusion
 
 ---
 
 ## 1. Executive Summary
 
-On Base, the critical security decision often happens before a transaction is signed. A familiar token symbol may belong to an unrelated contract. A convincing domain may imitate an official service. An approval may grant more spending authority than the user intended. In automated payment flows, an agent may accept a recipient or amount without a person reviewing each field.
+On Base, important security decisions happen before a user connects, signs, approves, transfers, or pays. A familiar ticker can identify the wrong contract. A convincing hostname can imitate a legitimate service. A payment request can specify an unexpected asset, recipient, network, or amount.
 
-PayGuard is a free, open-source inspection toolkit focused on that decision point. It evaluates supported inputs, returns a structured result, and exposes the checks and limitations behind the result. The current implementation covers five areas:
+PayGuard is a Base-first inspection system that returns structured evidence for supported URLs and domains, token and contract signals, wallet and address checks, selected transaction calldata, and x402 payment-policy requirements. Its purpose is to make the checks, sources, timestamps, uncertainty, and limitations visible before a user or a separate executor acts.
 
-- URL and domain analysis (look-alike hostnames, Unicode tricks, Base impersonation).
-- Token and contract risk (honeypot, tax and owner-privilege flags from a threat-intelligence provider).
-- Wallet and address screening (holdings scan and counterparty reputation).
-- Transaction calldata inspection (ERC-20 `approve`, `transfer`, `transferFrom`).
-- x402 payment-policy verification (compare a payment request against a policy the user wrote in advance).
+PayGuard is **read-only and advisory**. It does not custody assets, request a wallet signature, approve tokens, broadcast transactions, transfer funds, trade, or settle payments. A successful check is not a guarantee that an asset or destination is safe.
 
-The checks are available through a REST API, a browser dashboard and a remote Model Context Protocol (MCP) endpoint. The production MCP registry combines 15 core PayGuard tools with 11 StockShield tools (26 total when the StockShield tools are enabled). These interfaces share the same underlying security modules; they are not separate detection engines.
+The production codebase is primarily **JavaScript running on Node.js with native ES modules**. The HTTP server uses Node's built-in APIs rather than Express or Fastify. Browser experiences are built with HTML, CSS, and browser JavaScript. Technical documents, including this paper, are authored in Markdown and rendered by the application.
 
-The implementation has four explicit boundaries: **non-custodial** (it does not hold keys or sign transactions), **fail-closed** (missing or unavailable evidence is reported as `UNVERIFIED`), **advisory** (results inform a decision but cannot guarantee safety), and **Base-first** (provider-backed checks currently target Base Mainnet, chain ID 8453).
+The remote MCP service exposes 15 core PayGuard tools. When `MCP_ENABLE_STOCKSHIELD_TOOLS=true` and StockShield backend configuration is available, an additional 11 StockShield tools can be registered. The remote MCP endpoint uses Bearer-token authentication. The general REST API does not yet have built-in API-key or JWT authentication.
 
-The StockShield Agent workspace is shipped as a read-only policy and explanation surface. A general coordinating AI Security Agent remains future work. Its intended role and limitations are set out in Section 10 and the [design document](ai-security-agent.md).
+**Implementation boundary.** The StockShield Agent is a read-only policy and explanation surface. A deterministic evidence and orchestration library is present in the repository, but it is not an autonomous LLM planner. Composite MCP registration and a repeatable evaluation benchmark remain separate integration work.
 
----
+**Repository and licensing note.** The GitHub repository is publicly accessible, but a root `LICENSE` file is not present in the audited `main` branch. This paper therefore does not describe the current repository snapshot as formally licensed open-source software. PayGuard has not received a grant, and no measured ecosystem adoption is claimed.
 
 ## 2. The Problem: Web3 Security and Trust Challenges
 
 ### 2.1 Finality shifts risk to the moment before signing
 
-There is no chargeback on Base. The only reliable control point is before a wallet signs or an agent pays. At that moment the person or agent must decide using limited information, often under time pressure.
+Onchain transfers are generally not reversible by the sender once finalized; there is no native card-style chargeback. One of the most important practical control points is therefore before a wallet signs or an agent pays. At that moment, the person or agent must decide using limited information, often under time pressure.
 
 ### 2.2 Common attack patterns
 
@@ -83,7 +83,7 @@ AI agents that pay for APIs and services over HTTP (the x402 pattern) act withou
 
 1. **HTTPS does not prove legitimacy.** TLS encrypts the connection. Certificates for any domain can be issued automatically in seconds, so phishing sites routinely present a padlock.
 2. **Verified contract source does not prove a token is safe or official.** A verification badge shows that source code compiles to the deployed bytecode. Deployers of malicious contracts can and do verify them.
-3. **A token name or symbol does not establish identity.** `name()` and `symbol()` are free-form strings. The contract address is the only authoritative identifier.
+3. **A token name or symbol does not establish identity.** `name()` and `symbol()` are free-form strings. For an EVM asset, the chain ID and contract address—not the display name or ticker—form the relevant onchain identifier.
 
 ---
 
@@ -108,7 +108,7 @@ PayGuard brings local checks and attributed provider signals into one response f
 
 **Purpose — Verify Before You Trust.** Put evidence in front of the decision to connect, approve, transfer or pay. A useful result must show what was checked, what was found and what remains unknown.
 
-**Long-term direction.** Extend the same evidence-first workflow across links, tokens, wallet activity, transaction permissions and machine-initiated payments. The current checks are described in Section 6. Cross-tool investigation and evidence correlation remain future work under the proposal in Section 10.
+**Long-term direction.** Extend the same evidence-first workflow across links, tokens, wallet activity, transaction permissions and machine-initiated payments. The repository now contains deterministic evidence normalization, bounded explicit-plan execution, and a limited payment-to-transaction correlation library. Composite MCP registration and a published evaluation suite remain pending; a general autonomous planner is not claimed.
 
 ---
 
@@ -141,16 +141,13 @@ Verdict vocabularies differ slightly by tool because the evidence differs. See t
 
 ### 6.1 URL and domain security — Implemented
 
-URL Sentinel analyzes a URL as text. It never opens or fetches the target.
+URL Sentinel parses and evaluates submitted URL text. It does not open, crawl, or download the submitted website. Local checks include URL syntax, suspicious host structure, Unicode and bidirectional-control characters, punycode, known-brand lookalikes, and comparisons with expected or trusted domains supplied independently by the caller.
 
-- Bidirectional Unicode control detection (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069).
-- NFKC normalization and homoglyph detection.
-- Punycode (`xn--`) label detection.
-- Edit-distance comparison against a registry of official Base domains (`BASE_OFFICIAL_DOMAINS`) and any `expectedDomain` or `trustedDomains` the caller supplies.
-- Redaction of credentials and sensitive query values before reporting.
-- Optional external threat intelligence lookup, only when the request sets `checkReputation: true` and the server has a key. Path segments are redacted and query parameters are not sent.
+External reputation checks are opt-in. When a request sets `checkReputation: true`, the main-branch implementation can query Google Web Risk and PhishTank using server-side credentials. Provider results are retained separately and aggregated into explicit states such as `MATCH`, `NO_MATCH`, `PARTIAL`, `UNAVAILABLE`, and `NOT_CONFIGURED`. A no-match result is not proof that a domain is legitimate. Query strings are withheld from reputation lookups, and sensitive path segments are redacted.
 
-A result of `NO_KNOWN_THREAT` does not prove a site is legitimate, and an unknown site is not automatically malicious.
+Passive domain intelligence is a separate optional check. When `checkDomainIntelligence: true` is supplied to the URL Analysis API, PayGuard can query IANA RDAP, Cloudflare DNS over HTTPS, and Certificate Transparency data from crt.sh using the registrable domain. These registration, DNS, and certificate observations are contextual evidence; they do not authenticate the site or establish that it is safe.
+
+Provider availability, API keys, coverage and freshness affect the returned status. An unavailable or unconfigured provider remains unknown rather than being treated as a clean result.
 
 ### 6.2 Token and smart-contract security — Partially Supported
 
@@ -194,24 +191,22 @@ The guard checks the supplied data against the supplied policy. It does not auth
 
 ```mermaid
 flowchart TD
-    C["Clients: people, apps, AI agents"] --> I["Interfaces: Dashboard, REST API, MCP stdio, x402 hook"]
-    I --> V["Input validation: schemas, size limits"]
-    V --> L["Layer 1: local deterministic checks"]
-    V --> P["Layer 2: provider evidence, opt-in or cached"]
-    L --> R["Verdict builder: checks, reasons, limitations"]
+    C["Users, applications and AI clients"] --> I["Dashboard, REST API and MCP"]
+    I --> V["Input validation and size limits"]
+    V --> L["Local deterministic analysis"]
+    V --> P["Fixed provider and Base RPC evidence"]
+    L --> R["Evidence mapping and report"]
     P --> R
-    R --> O["Structured result: verdict + evidence + advisory notice"]
+    R --> O["Structured result, source, status and limitations"]
 ```
 
-**Layer 1, local and deterministic.** URL analysis, calldata decoding, x402 policy comparison and the canonical token registry. No third party is contacted.
+**Local deterministic layer.** URL parsing and lookalike checks, calldata decoding for supported selectors, payment-policy comparison, input validation, and evidence normalization run in the application code.
 
-**Layer 2, provider evidence.** Multi-signal threat intelligence (token and address reputation), Base public RPC (`eth_call`), on-chain holdings discovery and optionally external web reputation. Providers are fixed, operator-chosen endpoints. Failures return `UNVERIFIED`.
+**Provider and chain layer.** Depending on the requested tool, PayGuard can call GoPlus, Blockscout, Base RPC, optional Google Web Risk and PhishTank reputation checks, and optional RDAP, DNS, and Certificate Transparency sources. Provider endpoints are fixed by the implementation; the URL Analysis tools do not fetch the submitted target website.
 
-**Verdict builder.** Combines checks into one verdict and always returns the individual checks, so a reader can see why.
+**Evidence and report layer.** Tool outcomes are normalized into explicit states and returned with source attribution and limitations. A missing, stale, partial, or unavailable result is not promoted to verified status.
 
-Detail for each module is in [Architecture](architecture.md).
-
----
+**Agent library.** The deterministic agent modules can normalize tool results, assemble a bounded investigation from an explicit caller-supplied plan, and correlate a supplied payment option with supported decoded transfer calldata. This library does not autonomously decide what to inspect and does not execute transactions.
 
 ## 8. Evidence-Based Risk Assessment
 
