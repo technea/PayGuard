@@ -681,13 +681,10 @@ const routes = new Map([
   ["/api/analyze-url", async input => {
     let domainHostname = null;
     if (typeof input?.url === "string") {
-      try {
-        domainHostname = new URL(input.url).hostname;
-      } catch {}
+      try { domainHostname = new URL(input.url).hostname; } catch {}
     }
-    const [baseResult, ml, domainIntelligence, threatIntelligence] = await Promise.all([
+    const [baseResult, domainIntelligence, threatIntelligence] = await Promise.all([
       analyzeUrlSecurity(input),
-      requestUrlMlPrediction(input?.url),
       input?.checkDomainIntelligence === true
         ? inspectDomainIntelligence(domainHostname)
         : Promise.resolve({ status: "NOT_REQUESTED", domain: null }),
@@ -695,30 +692,40 @@ const routes = new Map([
         ? Promise.resolve({ status: "NOT_REQUESTED", findings: [], sources: [] })
         : inspectThreatIntelligence(input.url)
     ]);
-    // A bundled Base directory snapshot supplies offline membership evidence when
-    // the internal FastAPI service is unavailable or its catalog snapshot is older.
-    // This is directory evidence only and never changes the independent verdict.
-    const localBaseEcosystem = lookupLocalBaseEcosystem(input?.url);
-    const baseSelection = selectBaseEcosystemRecord(ml?.baseEcosystem, localBaseEcosystem);
-    const baseEcosystem = baseSelection.record;
-
-    // URL v2 diagnostics remain separate from primary checks and local catalog evidence.
-    recordVerdict("analyze_url", baseResult.verdict);
-    const mlForDiagnostics = {
-      ...ml,
-      baseEcosystem,
-      checks: Array.isArray(ml?.checks)
-        ? ml.checks.filter(check => check?.id !== "base_ecosystem_directory")
-        : []
-    };
-    const mlDiagnostics = buildUrlV2Diagnostics(mlForDiagnostics);
+    // Base directory membership comes only from the bundled first-party snapshot.
+    // It is independent of URL security and never promotes a site to safe/official.
+    const baseEcosystem = lookupLocalBaseEcosystem(input?.url);
+    const combinedResult = { ...baseResult };
+    if (threatIntelligence.status === "MATCH") {
+      combinedResult.verdict = "KNOWN_MALICIOUS";
+      combinedResult.riskLevel = "CRITICAL";
+      combinedResult.statusCategory = "HIGH RISK";
+      combinedResult.summary = "A configured threat-intelligence blocklist returned an exact match for this hostname.";
+      combinedResult.recommendation = "Do not open the link, connect a wallet, sign, pay, or enter credentials.";
+      combinedResult.checks = [...(combinedResult.checks || []), {
+        id: "multi_source_threat_intelligence_match", severity: "critical", status: "fail",
+        detail: "Exact malicious-domain match returned by: " + threatIntelligence.findings.filter(item => item.type === "EXACT_BLOCKLIST_MATCH").map(item => item.source).join(", ") + "."
+      }];
+    } else if (threatIntelligence.verdict === "SUSPICIOUS_LOOKALIKE" &&
+      !["KNOWN_MALICIOUS", "SUSPICIOUS"].includes(combinedResult.verdict)) {
+      combinedResult.verdict = "SUSPICIOUS";
+      combinedResult.riskLevel = "MEDIUM";
+      combinedResult.statusCategory = "SUSPICIOUS";
+      combinedResult.summary = "Threat intelligence returned a fuzzy lookalike-domain signal. Independently verify the exact hostname.";
+      combinedResult.checks = [...(combinedResult.checks || []), {
+        id: "multi_source_lookalike_signal", severity: "medium", status: "warning",
+        detail: "A configured threat-intelligence source returned a fuzzy lookalike match."
+      }];
+    } else if (threatIntelligence.status === "NO_MATCH" && combinedResult.verdict === "UNVERIFIED") {
+      combinedResult.verdict = "NO_KNOWN_THREAT";
+      combinedResult.riskLevel = "LOW";
+      combinedResult.statusCategory = "NO KNOWN THREAT MATCH";
+      combinedResult.summary = "All configured threat-intelligence sources returned no matching record. This is not proof that the website is safe or genuine.";
+    }
+    recordVerdict("analyze_url", combinedResult.verdict);
     return {
-      ...baseResult,
-      mlDiagnostics,
-      ml,
-      domainIntelligence,
-      baseEcosystem,
-      baseEcosystemSource: baseSelection.source,
+      ...combinedResult, domainIntelligence, baseEcosystem,
+      baseEcosystemSource: baseEcosystem?.source || "BUNDLED_LOCAL_SNAPSHOT",
       threatIntelligence
     };
   }],
