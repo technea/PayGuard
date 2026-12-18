@@ -501,7 +501,7 @@
     image.referrerPolicy = "no-referrer";
     const candidates = [];
     const supplied = [stock.logo_url, stock.logo_uri, stock.image_url, stock.icon_url, stock.logo]
-      .find(value => typeof value === "string" && /^https:\\/\\//i.test(value.trim()));
+      .find(value => typeof value === "string" && /^https:\/\//i.test(value.trim()));
     if (supplied) candidates.push(supplied.trim());
     if (brand?.slug) candidates.push("https://cdn.simpleicons.org/" + encodeURIComponent(brand.slug));
     if (brand?.domain) candidates.push("https://www.google.com/s2/favicons?domain=" + encodeURIComponent(brand.domain) + "&sz=64");
