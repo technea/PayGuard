@@ -16,7 +16,8 @@ test("Stock URL Analysis uses PayGuard fonts and the full-width responsive workb
   assert.match(page, /\.embedded \.layout\{display:block;max-width:none/);
   assert.match(page, /prefers-reduced-motion:reduce/);
   assert.doesNotMatch(page, /cdn\.tailwindcss\.com|three\.min\.js/i);
-  assert.match(parent, /\.wrap\s*\{[^}]*padding-inline:0/s);\n  assert.match(parent, /\.stock-analysis-frame\s*\{[^}]*width:100%/s);
+  assert.match(parent, /\.wrap\s*\{[^}]*padding-inline:0/s);
+  assert.match(parent, /\.stock-analysis-frame\s*\{[^}]*width:100%/s);
 });
 
 test("Stock URL Analysis preserves the live issuer-domain API and its real response fields", () => {
