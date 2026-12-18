@@ -4,7 +4,7 @@ const SOURCES = Object.freeze({
   metamask: { name: "MetaMask eth-phishing-detect", url: "https://raw.githubusercontent.com/MetaMask/eth-phishing-detect/main/src/config.json", ttlMs: 900000 },
   scamsnifferDomains: { name: "ScamSniffer domain database", url: "https://raw.githubusercontent.com/scamsniffer/scam-database/main/blacklist/domains.json", ttlMs: 900000 },
   scamsnifferAddresses: { name: "ScamSniffer address database", url: "https://raw.githubusercontent.com/scamsniffer/scam-database/main/blacklist/address.json", ttlMs: 900000 },
-  phantom: { name: "Phantom blocklist", url: "https://raw.githubusercontent.com/phantom/blocklist/refs/heads/master/blocklist.yaml", ttlMs: 1800000 },
+  phantom: { name: "Phantom blocklist", url: "https://raw.githubusercontent.com/phantom/blocklist/refs/heads/master/blocklist.yaml", fallbackUrls: ["https://cdn.jsdelivr.net/gh/phantom/blocklist@master/blocklist.yaml"], ttlMs: 1800000 },
   defillama: { name: "DefiLlama protocol directory", url: "https://api.llama.fi/protocols", ttlMs: 3600000 }
 });
 const cache = new Map();
@@ -40,7 +40,7 @@ function extractYamlDomains(text) {
   for (const line of String(text || "").split(/\r?\n/)) {
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith("#") || /^(blocklist|domains|items):\s*$/i.test(trimmed) || /^versionTag:/i.test(trimmed)) continue;
-    const match = trimmed.match(/^[-]\s+(?:url|domain|hostname):\s*(?:"([^"]+)"|'([^']+)'|([^\s#]+))/i);
+    const match = trimmed.match(/^\\s*-\\s+(?:url|domain|hostname):\\s*(?:"([^"]+)"|'([^']+)'|([^\\s#]+))/i);
     if (match) values.push(match[1] || match[2] || match[3]);
   }
   return values;
@@ -63,7 +63,14 @@ async function loadSource(id, fetchImpl = globalThis.fetch) {
   const cached = cache.get(id);
   if (cached && cached.expiresAt > Date.now()) return structuredClone(cached.value);
   if (typeof fetchImpl !== "function") return { source: id, status: "UNAVAILABLE" };
-  const fetched = await fetchText(definition.url, fetchImpl);
+  let fetched = await fetchText(definition.url, fetchImpl);
+  if (fetched.status !== "AVAILABLE") {
+    for (const fallbackUrl of definition.fallbackUrls || []) {
+      const fallback = await fetchText(fallbackUrl, fetchImpl);
+      if (fallback.status === "AVAILABLE") { fetched = fallback; break; }
+      if (fallback.status !== "NOT_FOUND") fetched = fallback;
+    }
+  }
   if (fetched.status !== "AVAILABLE") {
     if (cached?.value?.status === "AVAILABLE") return { ...structuredClone(cached.value), freshness: "STALE", refresh_status: fetched.status };
     return { source: id, name: definition.name, status: fetched.status, fetched_at: null, count: 0 };
