@@ -1,0 +1,43 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const root = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+const shell = readFileSync(new URL("../public/assets/js/dashboard-shell.js", import.meta.url), "utf8");
+const url = readFileSync(new URL("../public/assets/url-analysis.html", import.meta.url), "utf8");
+const stock = readFileSync(new URL("../public/stock-url-analysis.html", import.meta.url), "utf8");
+
+test("the root dashboard owns the single persisted global theme with light as default", () => {
+  assert.match(root, /localStorage\.getItem\("payguard-theme"\)/);
+  assert.match(root, /pgTheme="light"/);
+  assert.match(shell, /localStorage\.getItem\("payguard-theme"\)/);
+  assert.match(shell, /return "light"/);
+  assert.match(shell, /localStorage\.setItem\("payguard-theme", theme\)/);
+  assert.doesNotMatch(shell, /payguard-dashboard-theme/);
+  assert.match(shell, /root\.classList\.toggle\("dark", theme === "dark"\)/);
+});
+
+test("embedded URL and Stock URL pages mirror the root theme without their own toggle or persistence", () => {
+  assert.match(shell, /className = "pg-theme-toggle"/);
+  assert.match(url, /type:"payguard-theme"/);
+  assert.match(url, /syncStockTheme\(\)/);
+  assert.match(stock, /event\.source===window\.parent/);
+  assert.doesNotMatch(stock, /theme-toggle-btn|function setTheme|localStorage\.(getItem|setItem)\("payguard-theme"/);
+  assert.match(stock, /classList\.toggle\("dark",event\.data\.theme==="dark"\)/);
+});
+
+test("mobile root and URL Analysis wrappers use full width and a single 8px gutter", () => {
+  assert.match(root, /@media \(max-width:639px\)/);
+  assert.match(root, /\.workspace-shell\s*\{[^}]*padding-inline:8px/s);
+  assert.match(root, /\.url-security-module\s*\{[^}]*border:0 !important/s);
+  assert.match(url, /\.wrap\s*\{[^}]*padding-inline:8px/s);
+  assert.match(url, /#p-url, #p-stock/);
+});
+
+test("Stock URL status cards and inputs remain full-width and unclipped on phones", () => {
+  assert.match(stock, /@media \(max-width:639px\)/);
+  assert.match(stock, /\.embedded \.layout\s*\{[^}]*padding:0 4px 16px/s);
+  assert.match(stock, /\.embedded \.input-wrap, \.embedded \.run-btn\s*\{[^}]*width:100%/s);
+  assert.match(stock, /\.embedded \.metrics\s*\{[^}]*grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/s);
+  assert.match(stock, /\.embedded \.metrics, \.embedded \.detail-grid/);
+});

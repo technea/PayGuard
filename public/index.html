@@ -1298,13 +1298,52 @@
         .theme-toggle svg { width:17px; height:17px; }
         @media(max-width:768px) { .theme-toggle { min-height:42px; } .telemetry-bar { gap:8px; } }
 
+    
+        /* Global analysis viewport: edge-to-edge on phones, desktop spacing unchanged. */
+        @media (max-width:639px) {
+            html, body {
+                width:100%;
+                max-width:100%;
+                padding:0 !important;
+                overflow-x:clip !important;
+            }
+            .workspace-shell {
+                width:100%;
+                max-width:none !important;
+                min-width:0;
+                margin:0;
+                padding-inline:8px;
+                overflow-x:clip;
+            }
+            .pg-main-column, .control-matrix, .url-security-module {
+                width:100%;
+                max-width:100%;
+                min-width:0;
+            }
+            .url-security-module {
+                padding:0 !important;
+                border:0 !important;
+                border-radius:0 !important;
+                background:transparent !important;
+                box-shadow:none !important;
+            }
+            #urlAnalysisPrototypeFrame {
+                display:block;
+                width:100%;
+                max-width:100%;
+                min-width:0;
+                border:0 !important;
+                border-radius:0 !important;
+                background:transparent;
+            }
+        }
     </style>
     <link rel="stylesheet" href="/assets/css/afterbook-dashboard.css">
     <link rel="stylesheet" href="/assets/css/dashboard-polish.css">
     <link rel="stylesheet" href="/assets/css/dashboard-refinements.css?v=desktop-grid-v1">
     <link rel="stylesheet" href="/assets/css/url-analysis-redesign.css?v=desktop-grid-v1">
 
-    <script>try{var pgTheme=localStorage.getItem("payguard-theme");if(pgTheme!=="light"&&pgTheme!=="dark")pgTheme=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=pgTheme;}catch(e){document.documentElement.dataset.theme="dark";}</script>
+    <script>try{var pgTheme=localStorage.getItem("payguard-theme");if(pgTheme!=="light"&&pgTheme!=="dark")pgTheme="light";document.documentElement.dataset.theme=pgTheme;document.documentElement.classList.toggle("dark",pgTheme==="dark");}catch(e){document.documentElement.dataset.theme="light";document.documentElement.classList.remove("dark");}</script>
 </head>
 <body>
 

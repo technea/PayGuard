@@ -258,7 +258,7 @@ test("GET /stockshield serves the Stock Market tape", async () => {
   assert.equal(response.status, 200);
   const html = await response.text();
   assert.match(html, /<h1 id="page-title">Base tokenized stocks<\/h1>/);
-  assert.match(html, /Coinbase issuer NAV/);
+  assert.match(html, /Coinbase reference NAV/);
   assert.match(html, /Base price/);
   assert.match(html, /Gap/);
   assert.match(html, /Pool liquidity/);
@@ -486,7 +486,7 @@ test("StockShield Market displays real price and liquidity observations without 
   assert.match(html, /Pool liquidity/);
   assert.match(html, /BASE LIQUIDITY/);
   assert.doesNotMatch(html, /BStocks|reported pool liquidity|configured liquidity source|reported Base pools/i);
-  assert.match(html, /Review Base tokenized stocks, compare issuer NAV with Base prices/);
+  assert.match(html, /Review Base tokenized stocks, compare Coinbase reference NAV with Base prices/);
   assert.doesNotMatch(html, /Trade now|eth_sendTransaction/i);
   const jsResponse = await fetch(baseUrl + "/assets/js/stockshield.js");
   const jsText = await jsResponse.text();
@@ -512,7 +512,8 @@ test("URL Analysis dashboard restores shared navigation, theme control, and sing
   assert.equal(shellResponse.status, 200);
   const shell = await shellResponse.text();
   assert.match(shell, /pg-theme-toggle/);
-  assert.match(shell, /payguard-dashboard-theme/);
+  assert.match(shell, /localStorage\.getItem\("payguard-theme"\)/);
+  assert.doesNotMatch(shell, /payguard-dashboard-theme/);
   assert.match(shell, /Switch to light mode/);
   assert.match(shell, /className = "pg-sidebar agent-sidebar"/);
   assert.match(shell, /<span>StockShield<\/span>/);

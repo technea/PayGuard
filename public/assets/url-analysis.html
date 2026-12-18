@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -932,6 +932,19 @@ main.wrap {
   #p-url .cov { grid-template-columns: minmax(0, 1fr); }
   #p-url > #ml > summary { align-items: flex-start; }
 }
+
+/* Embedded URL Analysis fills the parent column without nested mobile gutters. */
+@media (max-width:639px) {
+  html, body { width:100%; max-width:100%; min-width:0; overflow-x:clip; }
+  .wrap { width:100%; max-width:none; min-width:0; margin:0; padding-inline:0; }
+  .top .wrap { padding-inline:8px; }
+  .tabs { width:100%; min-width:0; gap:4px; }
+  .tab { flex:1 1 0; min-width:0; padding-inline:8px; }
+  #p-url, #p-stock { width:100%; max-width:100%; min-width:0; overflow-x:clip; }
+  .scan, .card { width:100%; max-width:100%; min-width:0; }
+  .scan { padding:14px; }
+  .stock-analysis-frame { width:100%; max-width:100%; min-width:0; border:0; border-radius:0; }
+}
 </style>
 
 </head>
@@ -1245,7 +1258,11 @@ main.wrap {
   }
   window.addEventListener("message",(event) => {
     if (event.source === window.parent && event.origin === location.origin && event.data && event.data.type === "payguard-theme") {
-      if (event.data.theme === "dark" || event.data.theme === "light") document.documentElement.dataset.theme=event.data.theme;
+      if (event.data.theme === "dark" || event.data.theme === "light") {
+        document.documentElement.dataset.theme=event.data.theme;
+        document.documentElement.classList.toggle("dark",event.data.theme==="dark");
+        syncStockTheme();
+      }
     }
     if (stockFrame && event.source === stockFrame.contentWindow && event.origin === location.origin && event.data && event.data.type === "payguard-stock-frame-height") {
       const height=Number(event.data.height);

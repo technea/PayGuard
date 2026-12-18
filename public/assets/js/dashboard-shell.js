@@ -1,17 +1,16 @@
 (() => {
   "use strict";
   const root = document.documentElement;
-  const storageKey = "payguard-dashboard-theme";
   const readTheme = () => {
     try {
-      const saved = localStorage.getItem(storageKey) || localStorage.getItem("payguard-theme");
+      const saved = localStorage.getItem("payguard-theme");
       if (saved === "dark" || saved === "light") return saved;
     } catch {}
-    return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    return "light";
   };
-  const applyTheme = (theme) => {
+  const paintTheme = (theme) => {
     root.dataset.theme = theme;
-    try { localStorage.setItem(storageKey, theme); localStorage.setItem("payguard-theme", theme); } catch {}
+    root.classList.toggle("dark", theme === "dark");
     const themeColor = document.querySelector('meta[name="theme-color"]');
     if (themeColor) themeColor.setAttribute("content", theme === "dark" ? "#121214" : "#ffffff");
     document.querySelectorAll(".pg-theme-toggle").forEach((button) => {
@@ -19,6 +18,10 @@
       button.setAttribute("aria-label", theme === "dark" ? "Switch to light mode" : "Switch to dark mode");
       button.setAttribute("aria-pressed", String(theme === "dark"));
     });
+  };
+  const applyTheme = (theme) => {
+    paintTheme(theme);
+    try { localStorage.setItem("payguard-theme", theme); } catch {}
     document.querySelectorAll(".pg-stockshield-frame").forEach((frame) => {
       if (frame.contentWindow) frame.contentWindow.postMessage({ type: "payguard-theme", theme }, location.origin);
     });
@@ -137,12 +140,13 @@
       window.addEventListener("message", (event) => {
         if (event.origin !== location.origin) return;
         if (event.data?.type === "payguard-theme") {
-          applyTheme(event.data.theme === "dark" ? "dark" : "light");
+          // Embedded pages mirror the root theme; they never persist or own it.
+          paintTheme(event.data.theme === "dark" ? "dark" : "light");
         } else if (event.data?.type === "payguard-measure-height") {
           notify();
         }
       });
-      applyTheme(readTheme());
+      paintTheme(readTheme());
       return;
     }
     makeDashboardShell(); makeStockShieldShell(); applyTheme(readTheme());

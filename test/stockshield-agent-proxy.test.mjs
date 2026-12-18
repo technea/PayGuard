@@ -524,7 +524,7 @@ test("StockShield Market uses the full issuer directory endpoint and Stock Marke
   assert.match(clientScript, /\/api\/stockshield\/discovery/);
   assert.match(proxy, /stockshield\/discovery\?limit=500/);
   assert.match(html, /href="\/dashboard"/);
-  assert.match(html, /Review Base tokenized stocks, compare issuer NAV with Base prices/);
+  assert.match(html, /Review Base tokenized stocks, compare Coinbase reference NAV with Base prices/);
   assert.doesNotMatch(html, /eth_requestAccounts|eth_sendTransaction/);
 });
 
