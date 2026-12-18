@@ -883,8 +883,8 @@ function aggregateReputationProviders(providers) {
 
 /**
  * Analyzes user-provided URL text without opening the URL or contacting that host.
- * Optional PhishTank lookup contacts only the fixed PhishTank API endpoint and is
- * performed only when checkReputation=true and PHISHTANK_API_KEY is configured.
+ * Optional PhishTank and URLhaus lookups contact only their fixed provider endpoints
+ * and run only when checkReputation=true and their respective server-side keys exist.
  */
 export async function analyzeUrlSecurity(input, options = {}) {
   const checks = [];
@@ -1070,10 +1070,11 @@ export async function analyzeUrlSecurity(input, options = {}) {
         ? process.env.PHISHTANK_API_KEY.trim() : "");
     const urlhausKey = typeof options.urlhausAuthKey === "string" ? options.urlhausAuthKey.trim() : undefined;
     const fetchImpl = options.fetchImpl || (typeof fetch === "function" ? fetch : null);
-    reputation = aggregateReputationProviders([
-      await queryPhishTank(parsed, phishTankKey, fetchImpl),
-      await queryUrlhaus(parsed, { authKey: urlhausKey, fetchImpl })
+    const providerResults = await Promise.all([
+      queryPhishTank(parsed, phishTankKey, fetchImpl),
+      queryUrlhaus(parsed, { authKey: urlhausKey, fetchImpl })
     ]);
+    reputation = aggregateReputationProviders(providerResults);
     if (reputation.status === "MATCH") {
       addUrlCheck(
         "threat_intelligence_match",
@@ -1084,7 +1085,7 @@ export async function analyzeUrlSecurity(input, options = {}) {
       addUrlCheck(
         "threat_intelligence_no_match",
         "info",
-        "Configured PhishTank and URLhaus lookups returned no matching records for the redacted URL scope. Absence of a match is not proof of legitimacy.",
+        "All configured reputation providers returned no matching records for the redacted URL scope. Absence of a match is not proof of legitimacy.",
         "pass"
       );
     } else if (reputation.status === "NOT_CONFIGURED") {
@@ -1124,7 +1125,7 @@ export async function analyzeUrlSecurity(input, options = {}) {
     recommendation = "Confirm the domain independently and do not reveal wallet recovery information.";
   } else if (reputation.status === "NO_MATCH") {
     verdict = "NO_KNOWN_THREAT"; riskLevel = "LOW";
-    summary = "Configured PhishTank and URLhaus lookups returned no matching records for this redacted URL scope. This does not prove the site is genuine.";
+    summary = "All configured reputation providers returned no matching records for this redacted URL scope. This does not prove the site is genuine.";
     recommendation = "Verify the domain independently before connecting a wallet, approving a transaction, or entering sensitive information.";
   } else if (isOfficialBase && !highSignal && mediumCount === 0) {
     verdict = "EXPECTED_DOMAIN_MATCH"; riskLevel = "LOW";
