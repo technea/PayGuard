@@ -35,7 +35,15 @@ before(async () => {
   baseUrl = "http://127.0.0.1:" + port;
   child = spawn(process.execPath, ["server.mjs"], {
     cwd,
-    env: { ...process.env, HOST: "127.0.0.1", PORT: String(port), PHISHTANK_API_KEY: "", URLHAUS_AUTH_KEY: "" },
+    env: {
+      ...process.env,
+      HOST: "127.0.0.1",
+      PORT: String(port),
+      PHISHTANK_API_KEY: "",
+      URLHAUS_AUTH_KEY: "",
+      PAYGUARD_ML_API_URL: "",
+      PAYGUARD_ML_API_TOKEN: ""
+    },
     stdio: "ignore"
   });
   await waitForReady(baseUrl);
@@ -70,6 +78,21 @@ test("URL analysis proxy forwards Base directory evidence from URL v2", async ()
   assert.match(source, /baseEcosystem:\s*ml\?\.baseEcosystem \|\| null/);
 });
 
+test("URL analysis reports unavailable URL v2 and Base catalog checks explicitly", async () => {
+  const response = await fetch(baseUrl + "/api/analyze-url", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ url: "https://morpho.org/" })
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.verdict, "UNVERIFIED");
+  assert.equal(body.ml.status, "NOT_CONFIGURED");
+  assert.equal(body.baseEcosystem, null);
+  assert.ok(body.checks.some(item => item.id === "url_v2_analysis_service" && item.status === "unavailable"));
+  assert.ok(body.checks.some(item => item.id === "base_ecosystem_directory" && item.status === "unavailable"));
+});
+
 test("URL Analysis UI hides optional reputation providers and keeps passive hostname intelligence", async () => {
   const response = await fetch(baseUrl + "/assets/url-analysis.html");
   assert.equal(response.status, 200);
@@ -86,6 +109,9 @@ test("URL Analysis UI hides optional reputation providers and keeps passive host
   assert.match(html, /TLS hostname match/);
   assert.match(html, /Recent certificate transparency observations/);
   assert.match(html, /CertiK audit lookup/);
+  assert.match(html, /Network \/ ASN attribution/);
+  assert.match(html, /DNSSEC validation/);
+  assert.match(html, /system resolver does not expose the validation bit/);
 });
 
 test("URL API flags PayBox-lookalike pattern without visiting URL", async () => {
