@@ -57,4 +57,14 @@ test("prefers the newest catalog snapshot and reports where it came from", () =>
   const backendSelected = selectBaseEcosystemRecord(newerBackend, local);
   assert.equal(backendSelected.record, newerBackend);
   assert.equal(backendSelected.source, "BACKEND_URL_V2");
+
+  const exactLocal = lookupLocalBaseEcosystem("https://morpho.org/");
+  const newerBackendForExactHost = {
+    status: "ECOSYSTEM_LISTED_UNVERIFIED",
+    catalog_generated_at: "2026-12-20T00:00:00Z"
+  };
+  const verifiedSelection = selectBaseEcosystemRecord(newerBackendForExactHost, exactLocal);
+  assert.equal(verifiedSelection.record, exactLocal);
+  assert.equal(verifiedSelection.record.status, "VERIFIED");
+  assert.equal(verifiedSelection.source, "BUNDLED_LOCAL_SNAPSHOT");
 });
