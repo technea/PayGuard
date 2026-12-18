@@ -1108,11 +1108,9 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
     const rawVerdict = String(data.verdict || "UNVERIFIED").toUpperCase();
     const main = mapVerdict(rawVerdict);
     const baseEcosystem = data.baseEcosystem && typeof data.baseEcosystem === "object" ? data.baseEcosystem : null;
-    const mlAnalysis = data.ml && typeof data.ml === "object" ? data.ml : null;
     const baseIsVerified = baseEcosystem && baseEcosystem.status === "VERIFIED" && baseEcosystem.base_directory_verified === true;
     const baseIsListed = baseIsVerified || (baseEcosystem && baseEcosystem.status === "ECOSYSTEM_LISTED_UNVERIFIED");
     const checks = Array.isArray(data.checks) ? [...data.checks] : (Array.isArray(data.findings) ? [...data.findings] : []);
-    const mlDiagnostics = Array.isArray(data.mlDiagnostics) ? data.mlDiagnostics.slice(0,40) : [];
     const baseStatus = baseIsVerified ? ["expected","Base directory verified"] :
       (baseIsListed ? ["notchecked","Base directory listed (unverified)"] :
       (baseEcosystem && baseEcosystem.status === "RELATED_SUBDOMAIN_UNVERIFIED" ? ["notchecked","Related Base domain · hostname not listed"] :
@@ -1191,18 +1189,6 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
       }).join("") : "";
     const catalogSnapshotDate = baseEcosystem && baseEcosystem.catalog_generated_at
       ? String(baseEcosystem.catalog_generated_at) : "Not returned";
-    const mlDiagnosticsBlock = mlDiagnostics.length
-      ? '<div class="fh">URL v2 diagnostics (separate from primary verdict)<span>' + mlDiagnostics.length + ' returned</span></div>' +
-        mlDiagnostics.map((item,index) => {
-          const key = checkClass(item);
-          const id = String(item.id || "url_v2_diagnostic").replace(/_/g," ");
-          const severity = String(item.severity || "info").toUpperCase();
-          const status = String(item.status || "NOT_CHECKED").replace(/_/g," ").toUpperCase();
-          return '<div class="f s-' + key + '" style="--i:' + index + '">' +
-            '<div><b>' + esc(id) + '</b><p>' + esc(item.detail || item.message || "No additional diagnostic detail.") + '</p></div>' +
-            '<div class="tags"><span class="sev">Severity: ' + esc(severity) + '</span>' + pill(key,status) + '</div></div>';
-        }).join("")
-      : "";
     const baseProjectBlock = baseEcosystem ? '<div class="fh">Base ecosystem directory<span>' +
       esc(baseIsVerified ? "BASE DIRECTORY VERIFIED" : baseIsListed ? "BASE DIRECTORY MATCH" : baseEcosystem.status || "UNKNOWN") + '</span></div>' +
       '<p style="margin:0 0 8px;color:var(--mut);font-size:12px">' +
@@ -1210,10 +1196,10 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
       '<dl class="meta" style="margin:0">' + projectRows +
       '<div class="m s3"><dt>Registered domain match</dt><dd class="mono">' + esc(baseEcosystem.registered_domain || data.hostname || "Not returned") + '</dd></div>' +
       '<div class="m s3"><dt>Catalog snapshot generated</dt><dd>' + esc(catalogSnapshotDate) + '</dd></div>' +
-      '<div class="m s3"><dt>Lookup source</dt><dd>' + esc(data.baseEcosystemSource || baseEcosystem.source || "BACKEND_URL_V2") + '</dd></div>' +
+      '<div class="m s3"><dt>Lookup source</dt><dd>' + esc(data.baseEcosystemSource || baseEcosystem.source || "BUNDLED_LOCAL_SNAPSHOT") + '</dd></div>' +
       '<div class="m s3"><dt>Listing source IDs</dt><dd>' + esc(Array.isArray(baseEcosystem.source_ids) ? baseEcosystem.source_ids.join(", ") : "Not returned") + '</dd></div>' +
       listingSources + '</dl>' :
-      '<div class="fh">Base ecosystem directory<span>NOT AVAILABLE</span></div><p style="margin:0;color:var(--mut);font-size:12px">The live ML/catalog response did not include Base ecosystem membership for this request.</p>';
+      '<div class="fh">Base ecosystem directory<span>NOT AVAILABLE</span></div><p style="margin:0;color:var(--mut);font-size:12px">The bundled Base directory snapshot did not include an exact hostname match for this request.</p>';
     const threatSourceRows = Array.isArray(threatIntel.sources) ? threatIntel.sources.map(source =>
       '<div class="m s3"><dt>' + esc(source.name || source.source || "Threat source") + '</dt><dd>' +
       esc((source.status || "UNKNOWN") + " · " + (source.freshness || "UNKNOWN") + " · " + (source.count || 0) + " records") + '</dd></div>'
@@ -1281,7 +1267,6 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
       '<div class="m s3"><dt>Hostname</dt><dd class="mono">' + esc(data.hostname || urlParts.host) + '</dd></div>' +
       '<div class="m s3"><dt>Primary URL findings</dt><dd><b>' + checks.length + '</b> <span style="color:var(--mut)">structural and reputation findings</span></dd></div>' +
       '<div class="m s3"><dt>Base directory</dt><dd>' + pill(baseStatus[0],baseStatus[1]) + '</dd></div></dl>' +
-      mlDiagnosticsBlock +
       baseProjectBlock +
       domainIntelBlock +
       threatIntelBlock +
