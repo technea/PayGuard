@@ -17,7 +17,7 @@ function fixtureFetch({ unavailable = false } = {}) {
     });
     if (value.includes("scam-database") && value.endsWith("domains.json")) return Response.json(["scam.example"]);
     if (value.includes("scam-database") && value.endsWith("address.json")) return Response.json([address]);
-    if (value.includes("phantom/blocklist")) return new Response("blocklist:\n  - url: phantom-bad.example\n", { status: 200 });
+    if (value.includes("phantom/blocklist")) return new Response("---\n  - url: phantom-bad.example\n    versionTag: "0.13.0"\n  - url: phantom-second.example\n", { status: 200 });
     if (value.endsWith("/protocols")) return Response.json([
       { name: "Example Protocol", slug: "example-protocol", url: "https://protocol.example", category: "DEX" }
     ]);
@@ -57,6 +57,29 @@ test("Phantom feed uses the canonical GitHub raw refs/heads URL", async () => {
   assert.equal(phantom.status, "AVAILABLE");
   assert.equal(phantom.count, 1);
   assert.equal(phantomUrl, "https://raw.githubusercontent.com/phantom/blocklist/refs/heads/master/blocklist.yaml");
+});
+
+test("Phantom feed falls back to jsDelivr and parses the upstream YAML list schema", async () => {
+  clearThreatIntelligenceCacheForTests();
+  const calls = [];
+  const fixture = fixtureFetch();
+  const fetchImpl = async url => {
+    const value = String(url);
+    if (value.includes("raw.githubusercontent.com/phantom/blocklist")) {
+      calls.push("primary");
+      return new Response("not found", { status: 404 });
+    }
+    if (value.includes("cdn.jsdelivr.net/gh/phantom/blocklist")) {
+      calls.push("fallback");
+      return new Response("---\\n  - url: phantom-one.example\\n    versionTag: \\"0.13.0\\"\\n  - url: phantom-two.example\\n", { status: 200 });
+    }
+    return fixture(url);
+  };
+  const status = await getThreatIntelligenceSourceStatus({ fetchImpl });
+  const phantom = status.find(source => source.source === "phantom");
+  assert.deepEqual(calls, ["primary", "fallback"]);
+  assert.equal(phantom.status, "AVAILABLE");
+  assert.equal(phantom.count, 2);
 });
 
 test("MetaMask allowlist never suppresses an exact blocklist match", async () => {
