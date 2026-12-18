@@ -295,6 +295,18 @@ function parseCertificateTransparency(data, domain) {
   };
 }
 
+function parseCertSpotterIssuances(data, domain) {
+  if (!Array.isArray(data)) return { provider: "SSLMate Cert Spotter", status: "INVALID_RESPONSE", domain };
+  const normalized = data.filter(item => item && typeof item === "object").map(item => ({
+    id: item.id, not_before: item.not_before, not_after: item.not_after,
+    issuer_name: item.issuer?.friendly_name || item.issuer?.name || null,
+    common_name: Array.isArray(item.dns_names) ? item.dns_names.find(name => name === domain) || item.dns_names[0] || null : null,
+    name_value: Array.isArray(item.dns_names) ? item.dns_names.join("\\n") : ""
+  }));
+  const parsed = parseCertificateTransparency(normalized, domain);
+  return { ...parsed, provider: "SSLMate Cert Spotter", source: "CERTSPOTTER_FALLBACK" };
+}
+
 async function queryCertificateTransparency(domain, fetchImpl) {
   const key = "ct:" + domain;
   const cached = cacheGet(key);
@@ -302,14 +314,30 @@ async function queryCertificateTransparency(domain, fetchImpl) {
   const endpoint = new URL(CRT_SH_ENDPOINT);
   endpoint.searchParams.set("q", "%." + domain);
   endpoint.searchParams.set("output", "json");
-  const fetched = await readJson(endpoint.toString(), fetchImpl, {
-    timeoutMs: 6000,
-    maxBytes: 2_000_000,
-    headers: { accept: "application/json" }
+  const primary = await readJson(endpoint.toString(), fetchImpl, {
+    timeoutMs: 6000, maxBytes: 2_000_000, headers: { accept: "application/json" }
   });
-  const result = fetched.status === "OK"
-    ? parseCertificateTransparency(fetched.response, domain)
-    : { provider: "crt.sh Certificate Transparency", status: fetched.status, domain };
+  let result = primary.status === "OK"
+    ? parseCertificateTransparency(primary.response, domain)
+    : { provider: "crt.sh Certificate Transparency", status: primary.status, domain };
+  if (["TIMEOUT", "UNAVAILABLE", "INVALID_RESPONSE", "RESPONSE_TOO_LARGE"].includes(result.status)) {
+    const fallbackUrl = new URL("https://api.certspotter.com/v1/issuances");
+    fallbackUrl.searchParams.set("domain", domain);
+    fallbackUrl.searchParams.set("include_subdomains", "true");
+    fallbackUrl.searchParams.set("match_wildcards", "true");
+    fallbackUrl.searchParams.append("expand", "dns_names");
+    fallbackUrl.searchParams.append("expand", "issuer");
+    const fallback = await readJson(fallbackUrl.toString(), fetchImpl, {
+      timeoutMs: 5000, maxBytes: 2_000_000, headers: { accept: "application/json" }
+    });
+    if (fallback.status === "OK") {
+      result = { ...parseCertSpotterIssuances(fallback.response, domain), primary_status: primary.status, fallback_used: true };
+    } else {
+      result = { provider: "crt.sh + SSLMate Cert Spotter",
+        status: fallback.status === "NOT_FOUND" ? primary.status : fallback.status,
+        primary_status: primary.status, fallback_status: fallback.status, domain };
+    }
+  }
   if (result.status === "AVAILABLE" || result.status === "NO_CERTIFICATES_RETURNED") cacheSet(key, result, 30 * 60 * 1000);
   return result;
 }
