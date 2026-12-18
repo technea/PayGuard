@@ -119,7 +119,9 @@ test("URL Analysis UI hides optional reputation providers and keeps passive host
   assert.match(html, /TLS certificate/);
   assert.match(html, /TLS hostname match/);
   assert.match(html, /Recent certificate transparency observations/);
-  assert.match(html, /CertiK audit lookup/);
+  assert.match(html, /Multi-source threat intelligence/);
+  assert.match(html, /DefiLlama audit references/);
+  assert.doesNotMatch(html, /CertiK audit lookup/);
   assert.match(html, /Network \/ ASN attribution/);
   assert.match(html, /URL v2 diagnostics/);
   assert.match(html, /Primary findings/);
