@@ -189,8 +189,9 @@ export async function inspectThreatIntelligence(input, { fetchImpl = globalThis.
   }));
   const available = sources.filter(source => source.status === "AVAILABLE").length;
   const exactMatch = findings.some(item => item.type === "EXACT_BLOCKLIST_MATCH");
+  const coverageComplete = available === sources.length;
   return {
-    status: exactMatch ? "MATCH" : available ? "NO_MATCH" : "UNAVAILABLE",
+    status: exactMatch ? "MATCH" : coverageComplete ? "NO_MATCH" : available > 0 ? "PARTIAL" : "UNAVAILABLE",
     verdict: exactMatch ? "KNOWN_MALICIOUS" : fuzzy ? "SUSPICIOUS_LOOKALIKE" : "UNKNOWN",
     matched: exactMatch, host, registrable_domain: getRegistrableDomain(host) || host,
     allowlist_match: allowlistMatch,
