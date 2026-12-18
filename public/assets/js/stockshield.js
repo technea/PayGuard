@@ -448,6 +448,90 @@
     if (observed) params.set("updated", String(observed));
     return `/calculators?${params.toString()}`;
   };
+  // Brand imagery is presentation only and is never used as issuer evidence.
+  const STOCK_LOGO_BRANDS = Object.freeze({
+    AAPL:{slug:"apple",domain:"apple.com"},MSFT:{slug:"microsoft",domain:"microsoft.com"},
+    NVDA:{slug:"nvidia",domain:"nvidia.com"},AMZN:{slug:"amazon",domain:"amazon.com"},
+    GOOGL:{slug:"google",domain:"abc.xyz"},GOOG:{slug:"google",domain:"abc.xyz"},
+    META:{slug:"meta",domain:"meta.com"},TSLA:{slug:"tesla",domain:"tesla.com"},
+    "BRK.B":{domain:"berkshirehathaway.com"},JPM:{domain:"jpmorgan",domain:"jpmorganchase.com"},
+    WMT:{slug:"walmart",domain:"walmart.com"},LLY:{slug:"elililly",domain:"lilly.com"},
+    AVGO:{slug:"broadcom",domain:"broadcom.com"},ORCL:{slug:"oracle",domain:"oracle.com"},
+    COST:{slug:"costco",domain:"costco.com"},V:{slug:"visa",domain:"visa.com"},
+    MA:{slug:"mastercard",domain:"mastercard.com"},NFLX:{slug:"netflix",domain:"netflix.com"},
+    AMD:{slug:"amd",domain:"amd.com"},CRM:{slug:"salesforce",domain:"salesforce.com"},
+    ADBE:{slug:"adobe",domain:"adobe.com"},QCOM:{slug:"qualcomm",domain:"qualcomm.com"},
+    CSCO:{slug:"cisco",domain:"cisco.com"},IBM:{slug:"ibm",domain:"ibm.com"},
+    INTC:{slug:"intel",domain:"intel.com"},UBER:{slug:"uber",domain:"uber.com"},
+    ABNB:{slug:"airbnb",domain:"airbnb.com"},DIS:{slug:"disney",domain:"thewaltdisneycompany.com"},
+    KO:{slug:"cocacola",domain:"coca-colacompany.com"},PEP:{slug:"pepsi",domain:"pepsico.com"},
+    MCD:{slug:"mcdonalds",domain:"mcdonalds.com"},NKE:{slug:"nike",domain:"nike.com"},
+    PG:{slug:"pg",domain:"pg.com"},HD:{slug:"homedepot",domain:"homedepot.com"},
+    CVX:{slug:"chevron",domain:"chevron.com"},XOM:{slug:"exxonmobil",domain:"exxonmobil.com"},
+    TM:{slug:"toyota",domain:"toyota.com"},SONY:{slug:"sony",domain:"sony.com"},
+    TSM:{slug:"tsmc",domain:"tsmc.com"},ASML:{slug:"asml",domain:"asml.com"},
+    SAP:{slug:"sap",domain:"sap.com"},HSBC:{slug:"hsbc",domain:"hsbc.com"},
+    NVS:{slug:"novartis",domain:"novartis.com"},RHHBY:{slug:"roche",domain:"roche.com"},
+    AZN:{slug:"astrazeneca",domain:"astrazeneca.com"},PFE:{slug:"pfizer",domain:"pfizer.com"},
+    MRK:{slug:"merck",domain:"merck.com"},NVO:{slug:"novonordisk",domain:"novonordisk.com"},
+    MC:{slug:"lvmh",domain:"lvmh.com"},OR:{slug:"loreal",domain:"loreal.com"},
+    SIE:{slug:"siemens",domain:"siemens.com"},SU:{slug:"schneiderelectric",domain:"se.com"},
+    CAT:{slug:"caterpillar",domain:"caterpillar.com"},GE:{slug:"generalelectric",domain:"geaerospace.com"},
+    BA:{slug:"boeing",domain:"boeing.com"},LMT:{slug:"lockheedmartin",domain:"lockheedmartin.com"},
+    GS:{slug:"goldmansachs",domain:"goldmansachs.com"},MS:{slug:"morganstanley",domain:"morganstanley.com"},
+    BAC:{slug:"bankofamerica",domain:"bankofamerica.com"},BLK:{slug:"blackrock",domain:"blackrock.com"},
+    PYPL:{slug:"paypal",domain:"paypal.com"}
+  });
+  const stockLogoTicker = (stock) => String(stock.underlying_ticker || stock.underlying_symbol || stock.symbol || "")
+    .replace(/c$/i, "").trim().toUpperCase();
+  const createStockLogo = (stock) => {
+    const ticker = stockLogoTicker(stock);
+    const brand = STOCK_LOGO_BRANDS[ticker];
+    const wrapper = document.createElement("span");
+    wrapper.className = "market-stock-logo";
+    wrapper.setAttribute("aria-hidden", "true");
+    const fallback = document.createElement("span");
+    fallback.className = "market-stock-logo-fallback";
+    fallback.textContent = ticker.replace(/[^A-Z0-9]/g, "").slice(0, 2) || "ST";
+    const image = document.createElement("img");
+    image.className = "market-stock-logo-image";
+    image.alt = "";
+    image.loading = "lazy";
+    image.decoding = "async";
+    image.referrerPolicy = "no-referrer";
+    const candidates = [];
+    const supplied = [stock.logo_url, stock.logo_uri, stock.image_url, stock.icon_url, stock.logo]
+      .find(value => typeof value === "string" && /^https:\\/\\//i.test(value.trim()));
+    if (supplied) candidates.push(supplied.trim());
+    if (brand?.slug) candidates.push("https://cdn.simpleicons.org/" + encodeURIComponent(brand.slug));
+    if (brand?.domain) candidates.push("https://www.google.com/s2/favicons?domain=" + encodeURIComponent(brand.domain) + "&sz=64");
+    if (candidates.length) {
+      let candidateIndex = 0;
+      image.addEventListener("load", () => { fallback.hidden = true; });
+      image.addEventListener("error", () => {
+        candidateIndex += 1;
+        if (candidateIndex < candidates.length) image.src = candidates[candidateIndex];
+        else image.remove();
+      });
+      image.src = candidates[0];
+      wrapper.append(image);
+    }
+    wrapper.append(fallback);
+    return wrapper;
+  };
+  const createStockIdentity = (stock) => {
+    const identity = document.createElement("div");
+    identity.className = "market-stock-identity";
+    const text = document.createElement("span");
+    text.className = "market-stock-copy";
+    const symbol = document.createElement("strong");
+    symbol.textContent = stock.symbol;
+    const name = document.createElement("small");
+    name.textContent = stock.name;
+    text.append(symbol, name);
+    identity.append(createStockLogo(stock), text);
+    return identity;
+  };
   const renderDiscovery = () => {
     const query = $("discovery-search").value.trim().toLowerCase();
     const sort = $("discovery-sort").value;
@@ -497,16 +581,7 @@
       tr.className = "market-table-row";
       const identity = document.createElement("td");
       identity.className = "market-stock-column";
-      const identityWrap = document.createElement("div");
-      identityWrap.className = "market-stock-identity";
-      const textWrap = document.createElement("span");
-      textWrap.className = "market-stock-copy";
-      const symbol = document.createElement("strong");
-      symbol.textContent = stock.symbol;
-      const name = document.createElement("small");
-      name.textContent = stock.name;
-      textWrap.append(symbol, name);
-      identityWrap.appendChild(textWrap);
+      const identityWrap = createStockIdentity(stock);
       identity.appendChild(identityWrap);
 
       const referenceCell = makeCell(referencePrice === null ? "—" : marketMoney(referencePrice), "ss-number market-reference-cell");
@@ -555,7 +630,7 @@
       const tokenSymbol = document.createElement("strong");
       tokenSymbol.textContent = stock.symbol;
       tokenIdentity.append(tokenLabel, tokenSymbol);
-      head.appendChild(tokenIdentity);
+      head.append(createStockLogo(stock), tokenIdentity);
       const priceBlock = document.createElement("div");
       priceBlock.className = "market-stock-card-price";
       const priceValue = document.createElement("strong");
@@ -596,7 +671,7 @@
       card.className = "market-mobile-card";
       const cardHead = document.createElement("div");
       cardHead.className = "market-mobile-head";
-      const cardIdentity = identityWrap.cloneNode(true);
+      const cardIdentity = createStockIdentity(stock);
       const cardStatus = statusPill.cloneNode(true);
       cardHead.append(cardIdentity, cardStatus);
       const metrics = document.createElement("div");
