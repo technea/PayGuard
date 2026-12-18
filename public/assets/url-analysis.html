@@ -1078,14 +1078,6 @@ main.wrap {
     if (status === "warning") return severity === "high" ? "suspicious" : "caution";
     return severity === "high" || severity === "critical" ? "suspicious" : (severity === "medium" || severity === "low" ? "caution" : "notchecked");
   }
-  function reputationState(reputation) {
-    const status = String(reputation && reputation.status || "NOT_CHECKED").toUpperCase();
-    if (status === "MATCH") return ["critical","Threat match"];
-    if (status === "NO_MATCH") return ["nomatch","No matching record"];
-    if (status === "UNAVAILABLE" || status === "ERROR") return ["unavailable","Unavailable"];
-    if (status === "NOT_CONFIGURED" || status === "NOT_REQUESTED") return ["notchecked",status.replace(/_/g," ")];
-    return ["unverified",status.replace(/_/g," ")];
-  }
   function safeUrlParts(rawUrl,data) {
     let u;
     try { u = new URL(rawUrl); } catch (_) { return {scheme:"",host:String(data.hostname || ""),path:""}; }
@@ -1114,7 +1106,6 @@ main.wrap {
     const rawVerdict = String(data.verdict || "UNVERIFIED").toUpperCase();
     const main = mapVerdict(rawVerdict);
     const checks = Array.isArray(data.checks) ? data.checks : (Array.isArray(data.findings) ? data.findings : []);
-    const reputation = reputationState(data.reputation);
     const baseStatus = data.isOfficialBaseProject ? ["expected","Verified official Base domain"] :
       (data.isBaseImpersonation ? ["critical","Possible Base impersonation"] : ["unverified","No official Base match"]);
     const urlParts = safeUrlParts(rawUrl,data);
@@ -1150,7 +1141,6 @@ main.wrap {
       '<dl class="meta" style="margin:0">' +
       '<div class="m s3"><dt>Hostname</dt><dd class="mono">' + esc(data.hostname || urlParts.host) + '</dd></div>' +
       '<div class="m s3"><dt>Checks returned</dt><dd><b>' + checks.length + '</b> <span style="color:var(--mut)">from live analysis</span></dd></div>' +
-      '<div class="m s3"><dt>Threat intelligence</dt><dd>' + pill(reputation[0],reputation[1]) + '</dd></div>' +
       '<div class="m s3"><dt>Base domain</dt><dd>' + pill(baseStatus[0],baseStatus[1]) + '</dd></div></dl>' +
       '<div class="fh">Findings<span>' + checks.length + ' returned</span></div>' + findings +
       '<div class="next"><div><b>Recommended next action</b><p>' +
@@ -1182,12 +1172,12 @@ main.wrap {
     button.innerHTML='<span class="spin"></span><span>Analyzing…</span>';
     scan.classList.add("busy");
     $("#bar").hidden=false;
-    output.innerHTML='<div class="card stage"><div><h3>Running live checks</h3><ul class="ck"><li style="--d:.9s"><i></i>URL structure and domain signals</li><li style="--d:1.7s"><i></i>Threat-intelligence lookup</li><li style="--d:2.5s"><i></i>Evidence and status mapping</li></ul></div></div>';
+    output.innerHTML='<div class="card stage"><div><h3>Running live checks</h3><ul class="ck"><li style="--d:.9s"><i></i>URL structure and domain signals</li><li style="--d:1.7s"><i></i>Evidence and status mapping</li><li style="--d:2.5s"><i></i>Evidence and status mapping</li></ul></div></div>';
     setMessage("idle","PayGuard is checking the submitted URL. The target website itself is not opened.");
     try {
       const response=await fetch("/api/analyze-url",{
         method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({url:rawUrl,checkReputation:true})
+        body:JSON.stringify({url:rawUrl})
       });
       const payload=await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || ("URL analysis failed (HTTP " + response.status + ")."));
