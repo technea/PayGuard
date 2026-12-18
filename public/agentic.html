@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -146,26 +146,6 @@ Header: Authorization: Bearer &lt;access-token-issued-to-you&gt;</span>
   </main>
   <footer class="wrap footer">PayGuard · Verify Before You Trust · Base Mainnet (8453) · <a href="/whitepaper">Technical whitepaper</a></footer>
   <script>
-    (() => {
-      const root = document.documentElement;
-      const readTheme = () => {
-        try {
-          const saved = localStorage.getItem("payguard-dashboard-theme") || localStorage.getItem("payguard-theme");
-          if (saved === "dark" || saved === "light") return saved;
-        } catch {}
-        return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-      };
-      const apply = theme => {
-        root.dataset.theme = theme;
-        try {
-          localStorage.setItem("payguard-dashboard-theme", theme);
-          localStorage.setItem("payguard-theme", theme);
-        } catch {}
-        const themeColor = document.querySelector('meta[name="theme-color"]');
-        if (themeColor) themeColor.setAttribute("content", theme === "dark" ? "#0b1118" : "#f7f9fc");
-      };
-      apply(readTheme());
-    })();
     (() => {
       const nav = document.querySelector(".site-nav");
       const toggle = nav?.querySelector(".mobile-menu-toggle");
