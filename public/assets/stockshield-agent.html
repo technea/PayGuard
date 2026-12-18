@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="application-name" content="PayGuard StockShield Security Agent">
 <title>StockShield Agent | PayGuard</title>
 <style>
 @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap");
@@ -44,7 +44,7 @@
     <div class="progress" id="progress" aria-label="Inspection stages"><span class="step" data-step="identity">Issuer identity</span><span class="step" data-step="contract">Contract security</span><span class="step" data-step="liquidity">Liquidity</span><span class="step" data-step="oracle">NAV / oracle</span><span class="step" data-step="market">Market signals</span></div>
    </div>
   </section>
-  <section id="report" class="panel dossier hidden" aria-live="polite"><div class="dossier-top"><div><span class="step-label">DETERMINISTIC STOCKSHIELD DOSSIER</span><h2 id="dossier-title">Inspection result</h2><div class="dossier-subtitle" id="dossier-subtitle">Base contract inspection · Read-only evidence</div></div><span id="verdict" class="status warn">UNVERIFIED</span></div>
+  <section id="report" class="panel dossier hidden" aria-live="polite"><div class="dossier-top"><div><span class="step-label">DETERMINISTIC VERDICT · STOCKSHIELD DOSSIER</span><h2 id="dossier-title">Inspection result</h2><div class="dossier-subtitle" id="dossier-subtitle">Base contract inspection · Read-only evidence</div></div><span id="verdict" class="status warn">UNVERIFIED</span></div>
    <div class="stats"><div class="stat"><small>Risk level</small><strong id="risk">Unknown</strong></div><div class="stat"><small>Findings</small><strong id="findingCount">0</strong></div><div class="stat"><small>Evidence streams</small><strong id="sourceCount">0</strong></div></div>
    <p id="recommendation" class="recommendation">No recommendation has been returned.</p>
    <div class="report-section"><div class="sectionhead"><h3>Findings</h3><span class="section-caption">DETERMINISTIC OUTPUT</span></div><div id="findings" class="findings"></div></div>
@@ -223,10 +223,10 @@ $("address").addEventListener("input",()=>{
 $("chatform").addEventListener("submit",e=>{e.preventDefault();const q=$("question").value.trim();if(q)sendQuestion(q,false);});
 $("address").addEventListener("keydown",e=>{if(e.key==="Enter")inspect();});
 const root=document.documentElement,themeButton=$("agent-theme-toggle");
- const applyTheme=theme=>{const value=theme==="dark"?"dark":"light";root.dataset.theme=value;root.classList.toggle("dark",value==="dark");themeButton.textContent=value==="dark"?"Light mode":"Dark mode";themeButton.setAttribute("aria-label",value==="dark"?"Switch to light mode":"Switch to dark mode");themeButton.setAttribute("aria-pressed",String(value==="dark"));};
+ const applyTheme=theme=>{const value=theme==="dark"?"dark":"light";root.dataset.theme=value;root.classList.toggle("dark",value==="dark");if(themeButton){themeButton.textContent=value==="dark"?"Light mode":"Dark mode";themeButton.setAttribute("aria-label",value==="dark"?"Switch to light mode":"Switch to dark mode");themeButton.setAttribute("aria-pressed",String(value==="dark"));}};
  let savedTheme="light";try{savedTheme=localStorage.getItem("payguard-theme")==="dark"?"dark":"light";}catch{}
  applyTheme(savedTheme);
- themeButton.addEventListener("click",()=>{const next=root.dataset.theme==="dark"?"light":"dark";applyTheme(next);try{localStorage.setItem("payguard-theme",next);}catch{}});
+ if(themeButton)themeButton.addEventListener("click",()=>{const next=root.dataset.theme==="dark"?"light":"dark";applyTheme(next);try{localStorage.setItem("payguard-theme",next);}catch{}});
  window.addEventListener("storage",event=>{if(event.key==="payguard-theme"&&(event.newValue==="light"||event.newValue==="dark"))applyTheme(event.newValue);});
  const params=new URLSearchParams(location.search);if(params.get("embed")==="1"){const notify=()=>parent.postMessage({type:"payguard-stockshield-height",height:document.documentElement.scrollHeight},location.origin);window.addEventListener("load",notify);if("ResizeObserver"in window)new ResizeObserver(notify).observe(document.body);window.addEventListener("message",e=>{if(e.origin===location.origin&&e.data?.type==="payguard-theme")applyTheme(e.data.theme);});}
 })();
