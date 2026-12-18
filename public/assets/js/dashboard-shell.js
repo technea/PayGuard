@@ -96,7 +96,9 @@
     if (!shell || !header || !main || shell.querySelector(".pg-sidebar")) return;
     const aside = createWorkspaceSidebar("/stockshield");
     shell.insertBefore(aside, header);
-    addThemeButton(header.querySelector(".ss-topnav"));
+    const topNav = header.querySelector(".ss-topnav");
+    topNav?.querySelectorAll("a").forEach((link) => link.remove());
+    addThemeButton(topNav);
   };
   const makeStockUrlAnalysisShell = () => {
     const layout = document.querySelector(".app > .layout");
