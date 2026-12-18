@@ -751,7 +751,7 @@ async function queryWebRisk(parsed, apiKey, fetchImpl) {
     for (const type of ["MALWARE", "SOCIAL_ENGINEERING", "UNWANTED_SOFTWARE"]) {
       endpoint.searchParams.append("threatTypes", type);
     }
-    const requestOptions = { method: "GET", headers: { "X-Goog-Api-Key": apiKey, "Accept": "application/json" } };
+    const requestOptions = { method: "GET", headers: { "X-Goog-Api-Key": apiKey, "Accept": "application/json" }, redirect: "manual" };
     if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
       requestOptions.signal = AbortSignal.timeout(5000);
     }
@@ -807,7 +807,7 @@ async function queryPhishTank(parsed, apiKey, fetchImpl) {
       return { provider: "PhishTank", status: "UNAVAILABLE", lookupScope };
     }
     const text = await response.text();
-    if (Buffer.byteLength(text, "utf8") > 128_000) return { provider: "PhishTank", status: "UNAVAILABLE", lookupScope };
+    if (new TextEncoder().encode(text).byteLength > 128_000) return { provider: "PhishTank", status: "UNAVAILABLE", lookupScope };
     const data = JSON.parse(text);
     const result = data && data.results && typeof data.results === "object" ? data.results : {};
     if (result.in_database === true && result.verified === true && result.valid === true) {
