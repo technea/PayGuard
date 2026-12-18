@@ -6,7 +6,6 @@ import {
   LockKeyhole,
   Search,
   ShieldCheck,
-  Sparkles,
   Waves,
   type LucideIcon,
 } from "lucide-react";
