@@ -6,7 +6,7 @@
 <title>PayGuard — URL Security Analysis</title>
 <meta name="claude:search" content="A cybersecurity dashboard for checking website URLs for phishing, lookalike Base domains and threat-intelligence signals. Paste a link to see a risk verdict and findings. Dark cyber look with a rotating 3D shield, radar scan animation and a perspective grid. A second tab checks tokenized-stock links (issuer pages, liquidity pools) with a spinning 3D coin, ticker tape and animated gauges. Also known as a URL scanner or phishing checker.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Inter:wght@400;500;600&family=Roboto+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#f4f6f9;--surf:#fff;--surf2:#eef1f6;--ink:#101828;--mut:#566175;--line:#dce1ea;--acc:#2347d9;--accfg:#fff;--accb:#e8edff;--ring:rgba(35,71,217,.22);--badc:#b42318;--okc:#0b7a53;--warnc:#8a6100;--sh:0 1px 2px rgba(16,24,40,.05),0 10px 28px -14px rgba(16,24,40,.18)}
 [data-theme=dark]{--bg:#0b1018;--surf:#121925;--surf2:#18212f;--ink:#e7ecf4;--mut:#99a4b8;--line:#263146;--acc:#8fb0ff;--accfg:#0b1018;--accb:#1a2748;--ring:rgba(143,176,255,.25);--badc:#ff8a80;--okc:#4cd29b;--warnc:#f2c94c;--sh:none}
@@ -944,6 +944,56 @@ main.wrap {
   .scan, .card { width:100%; max-width:100%; min-width:0; }
   .scan { padding:14px; }
   .stock-analysis-frame { width:100%; max-width:100%; min-width:0; border:0; border-radius:0; }
+}
+</style>
+
+
+<style id="base-typography-polish">
+:root {
+  --pg-font-display:"Inter Tight","Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --pg-font-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --pg-font-data:"Roboto Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+body,button,input,select,textarea {
+  font-family:var(--pg-font-body);
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+}
+body {
+  font-size:15px;
+  line-height:1.62;
+  letter-spacing:-.005em;
+}
+h1,h2,h3,.verdict h3,.cov h3,.priv h3,.next b,.url-model-title {
+  font-family:var(--pg-font-display);
+  font-weight:500;
+  letter-spacing:-.02em;
+}
+h1 {
+  font-size:clamp(29px,3.1vw,37px);
+  line-height:1.12;
+  letter-spacing:-.035em;
+  text-wrap:balance;
+}
+h2 {font-size:clamp(19px,1.8vw,22px);line-height:1.3}
+h3 {font-size:clamp(15px,1.2vw,17px);line-height:1.38}
+.lead,.verdict p,.msg,.ex,.cov p,.empty,.foot,.next p,.f p,.note,.priv p,.ck li {
+  font-family:var(--pg-font-body);
+  line-height:1.62;
+}
+button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
+.mono,.chip,.field input,.samp,.anat .u,.sev,.kv b {
+  font-family:var(--pg-font-data);
+  font-variant-numeric:tabular-nums;
+}
+.m dt,.risk small,.anat .key,.sev,.chip,.samp {
+  font-family:var(--pg-font-data);
+}
+.m dd,.m dd.mono,.field strong,.sg strong {
+  font-variant-numeric:tabular-nums;
+}
+@media(max-width:460px) {
+  h1 {font-size:clamp(27px,7vw,32px)}
 }
 </style>
 

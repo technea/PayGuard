@@ -7,7 +7,8 @@ const parent = readFileSync(new URL("../public/assets/url-analysis.html", import
 
 test("Stock URL Analysis is a full-width responsive PayGuard workbench", () => {
   assert.match(page, /family=Inter/);
-  assert.match(page, /family=JetBrains\+Mono/);
+  assert.match(page, /family=Roboto\+Mono/);
+  assert.match(page, /family=Inter\+Tight/);
   assert.match(page, /grid-template-columns:230px minmax\(0,1fr\)/);
   assert.match(page, /@media\(max-width:760px\)/);
   assert.match(page, /@media\(max-width:480px\)/);
