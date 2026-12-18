@@ -10,9 +10,9 @@ test("shared dashboard shell parses and can initialize navigation", () => {
     () => new Script(shell, { filename: "public/assets/js/dashboard-shell.js" }),
     "A syntax error in this shared script prevents every workspace menu from mounting."
   );
-  assert.equal([...shell.matchAll(/^\\s*const addThemeButton\\s*=/gm)].length, 1);
-  assert.match(shell, /const createWorkspaceSidebar = \\(activePath\\)/);
-  assert.match(shell, /makeDashboardShell\\(\\); makeStockShieldShell\\(\\); makeStockUrlAnalysisShell\\(\\); makeAgentShell\\(\\)/);
+  assert.equal([...shell.matchAll(/^\s*const addThemeButton\s*=/gm)].length, 1);
+  assert.match(shell, /const createWorkspaceSidebar = \(activePath\)/);
+  assert.match(shell, /makeDashboardShell\(\); makeStockShieldShell\(\); makeStockUrlAnalysisShell\(\); makeAgentShell\(\)/);
 });
 
 test("shared workspace navigation contains every supported module destination", () => {
@@ -22,7 +22,7 @@ test("shared workspace navigation contains every supported module destination", 
     ["/stock-url-analysis", "Stock URL Analysis"],
     ["/agent", "Agent"]
   ]) {
-    assert.ok(shell.includes(path), `Missing workspace destination ${path}`);
-    assert.ok(shell.includes(label), `Missing workspace label ${label}`);
+    assert.ok(shell.includes(path), \`Missing workspace destination \${path}\`);
+    assert.ok(shell.includes(label), \`Missing workspace label \${label}\`);
   }
 });
