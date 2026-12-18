@@ -549,11 +549,7 @@ export const BASE_OFFICIAL_DOMAINS = Object.freeze([
   "coinbase.com",
   "wallet.coinbase.com",
   "basescan.org",
-  "sepolia.basescan.org",
-  "aerodrome.finance",
-  "app.uniswap.org",
-  "virtuals.io",
-  "app.virtuals.io"
+  "sepolia.basescan.org"
 ]);
 
 const BIDI_CONTROL_CHARS = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/;
@@ -977,7 +973,7 @@ export async function analyzeUrlSecurity(input, options = {}) {
 
   const isOfficialBase = BASE_OFFICIAL_DOMAINS.some(d => hostnameMatches(host, d));
   if (isOfficialBase) {
-    addUrlCheck("verified_official_base_domain", "info", "The hostname is a verified, authentic Base ecosystem domain (" + host + ") recorded in the authoritative Base project registry.", "pass");
+    addUrlCheck("base_infrastructure_reference", "info", "The hostname matches a known Base/Coinbase infrastructure reference. This is contextual identity evidence only and does not verify page content or website safety.", "pass");
   }
 
   // Detect impersonation / typosquatting of Base official infrastructure
@@ -1127,10 +1123,6 @@ export async function analyzeUrlSecurity(input, options = {}) {
     verdict = "NO_KNOWN_THREAT"; riskLevel = "LOW";
     summary = "All configured reputation providers returned no matching records for this redacted URL scope. This does not prove the site is genuine.";
     recommendation = "Verify the domain independently before connecting a wallet, approving a transaction, or entering sensitive information.";
-  } else if (isOfficialBase && !highSignal && mediumCount === 0) {
-    verdict = "EXPECTED_DOMAIN_MATCH"; riskLevel = "LOW";
-    summary = "The URL is an exact match for an authoritative Base ecosystem official domain (" + host + "). No deceptive signals detected.";
-    recommendation = "Verified official Base infrastructure. Standard operational care applies.";
   } else if (trustedMatched) {
     verdict = "EXPECTED_DOMAIN_MATCH"; riskLevel = "LOW";
     summary = "The URL matches a separately supplied trusted domain and no heuristic warning was found. This is not a guarantee that the page or payment request is safe.";
@@ -1142,9 +1134,7 @@ export async function analyzeUrlSecurity(input, options = {}) {
   }
 
   let statusCategory;
-  if (isOfficialBase && !highSignal && mediumCount === 0) {
-    statusCategory = "VERIFIED OFFICIAL";
-  } else if (reputation.status === "MATCH" || highSignal || isBaseLookalike) {
+  if (reputation.status === "MATCH" || highSignal || isBaseLookalike) {
     statusCategory = "HIGH RISK";
   } else if (verdict === "SUSPICIOUS" || verdict === "CAUTION") {
     statusCategory = "SUSPICIOUS";

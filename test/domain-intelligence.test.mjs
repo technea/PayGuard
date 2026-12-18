@@ -120,6 +120,39 @@ test("returns RDAP registration events and Certificate Transparency evidence", a
   assert.equal(calls.some(call => new URL(call.url).hostname === "example.com"), false);
 });
 
+test("Certificate Transparency falls back to SSLMate when crt.sh is unavailable", async () => {
+  clearDomainIntelligenceCache();
+  const calls = [];
+  const fetchImpl = async url => {
+    const value = String(url); calls.push(value);
+    if (value.startsWith("https://crt.sh/")) return new Response("temporarily unavailable", { status: 503 });
+    if (value.startsWith("https://api.certspotter.com/v1/issuances")) return Response.json([{
+      id: "cert-123", not_before: "2025-01-01T00:00:00Z", not_after: "2026-01-01T00:00:00Z",
+      issuer: { friendly_name: "Example CA" }, dns_names: ["example.com", "www.example.com"]
+    }]);
+    if (value === "https://data.iana.org/rdap/dns.json") return response({ services: [] });
+    throw new Error("Unexpected URL: " + value);
+  };
+  const result = await inspectDomainIntelligence("example.com", {
+    fetchImpl,
+    dnsResolver: {
+      resolve4: async () => ["93.184.216.34"],
+      resolve6: async () => { const e = new Error("no AAAA"); e.code = "ENODATA"; throw e; },
+      resolveMx: async () => { const e = new Error("no MX"); e.code = "ENODATA"; throw e; },
+      resolveNs: async () => ["ns1.example.com"],
+      resolveCaa: async () => { const e = new Error("no CAA"); e.code = "ENODATA"; throw e; },
+      resolveTxt: async () => { const e = new Error("no TXT"); e.code = "ENODATA"; throw e; }
+    },
+    tlsInspector: async host => ({ provider: "Node TLS", status: "VALID", hostname: host })
+  });
+  assert.equal(result.certificate_transparency.status, "AVAILABLE");
+  assert.equal(result.certificate_transparency.provider, "SSLMate Cert Spotter");
+  assert.equal(result.certificate_transparency.fallback_used, true);
+  assert.equal(result.certificate_transparency.certificate_count, 1);
+  assert.equal(result.certificate_transparency.unique_name_count, 2);
+  assert.ok(calls.some(url => url.startsWith("https://api.certspotter.com/v1/issuances")));
+});
+
 test("provider failures are reported as partial or unavailable, never as clean", async () => {
   clearDomainIntelligenceCache();
   const fetchImpl = async url => {
