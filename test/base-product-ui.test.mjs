@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { markdownToHtml } from "../scripts/render-docs.mjs";
 
 const dashboard = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
 const urlAnalysis = readFileSync(new URL("../public/assets/url-analysis.html", import.meta.url), "utf8");
@@ -10,6 +11,8 @@ const stockAgent = readFileSync(new URL("../public/assets/stockshield-agent.html
 const agentic = readFileSync(new URL("../public/agentic.html", import.meta.url), "utf8");
 const dashboardShell = readFileSync(new URL("../public/assets/js/dashboard-shell.js", import.meta.url), "utf8");
 const baseCss = readFileSync(new URL("../public/assets/css/base-product-ui.css", import.meta.url), "utf8");
+const docsTemplate = readFileSync(new URL("../public/docs.html", import.meta.url), "utf8");
+const whitepaper = readFileSync(new URL("../docs/whitepaper.md", import.meta.url), "utf8");
 
 test("Base typography is shared by URL Analysis and Stock URL Analysis only", () => {
   for (const page of [dashboard, urlAnalysis, stockUrl]) {
@@ -63,12 +66,12 @@ test("the supplied visual sample's simulated scores, RPC latencies and prices ar
   }
 });
 
-test("URL Analysis and Stock URL Analysis retain their existing live API requests", () => {
+test("Dashboard URL Analysis is a single-purpose URL scanner; Stock URL Analysis stays on its own workspace route", () => {
   assert.match(urlAnalysis, /fetch\("\/api\/analyze-url"/);
   assert.match(stockUrl, /fetch\("\/api\/stock-url-analysis"/);
-  assert.match(urlAnalysis, /id="tab-url"[^>]*aria-controls="p-url"/);
-  assert.match(urlAnalysis, /id="tab-stock"[^>]*aria-controls="p-stock"/);
-  assert.match(urlAnalysis, /id="stockUrlAnalysisFrame"[^>]+src="\/stock-url-analysis\?embedded=1"/);
+  assert.match(urlAnalysis, /id="url"/);
+  assert.doesNotMatch(urlAnalysis, /tab-stock|p-stock|stockUrlAnalysisFrame|stock-analysis-frame/);
+  assert.match(dashboardShell, /href="\/stock-url-analysis"/);
   assert.match(stockUrl, /payguard-theme/);
 });
 
@@ -78,4 +81,33 @@ test("the scoped product stylesheet has balanced rules and honours reduced motio
   assert.match(baseCss, /#p-url \.scan/);
   assert.match(baseCss, /\.hero h1/);
   assert.equal((baseCss.match(/\{/g) || []).length, (baseCss.match(/\}/g) || []).length);
+});
+
+test("the whitepaper uses the scoped Base editorial design system", () => {
+  assert.match(docsTemplate, /family=Inter\+Tight/);
+  assert.match(docsTemplate, /family=Roboto\+Mono/);
+  assert.match(docsTemplate, /body\.whitepaper-page/);
+  assert.match(docsTemplate, /--wp-blue:#0000ff/);
+  assert.match(docsTemplate, /--wp-line:#dee1e7/);
+  assert.match(docsTemplate, /whitepaper-page \.doc-content h2/);
+  assert.match(docsTemplate, /@media\(max-width:600px\)/);
+});
+
+test("the whitepaper distinguishes shipped capabilities from incomplete roadmap work", () => {
+  assert.match(whitepaper, /Version 1\.5\.0/);
+  assert.match(whitepaper, /Node\.js \(JavaScript ES modules\)/);
+  assert.match(whitepaper, /does not yet contain a root `LICENSE` file/);
+  assert.match(whitepaper, /general REST API does not yet have built-in API-key or JWT authentication/);
+  assert.match(whitepaper, /14\.1 Verified implementation checkpoint/);
+  assert.match(whitepaper, /\*\*Incomplete\*\*/);
+  assert.match(whitepaper, /\*\*Partial\*\*/);
+  assert.match(whitepaper, /commit-specific CI run/);
+  assert.doesNotMatch(whitepaper, /710 tests passed/);
+  assert.ok(whitepaper.indexOf("### 11.4 What to ask your AI agent") < whitepaper.indexOf("### 11.5 Using the tools safely"));
+  assert.match(whitepaper, /\[PR #15\]/);
+  assert.match(whitepaper, /\[PR #16\]/);
+});
+
+test("Markdown horizontal rules receive the whitepaper-scoped divider class", () => {
+  assert.match(markdownToHtml("---"), /<hr class="doc-divider">/);
 });

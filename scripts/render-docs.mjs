@@ -76,14 +76,14 @@ export function markdownToHtml(markdown) {
   text = text.replace(/^## (.*?)$/gm, (_m, h) => `<h2 id="${createHeadingId(h)}">${formatInline(h)}</h2>`);
   text = text.replace(/^# (.*?)$/gm, (_m, h) => `<h1 id="${createHeadingId(h)}">${formatInline(h)}</h1>`);
   // Horizontal rules
-  text = text.replace(/^---$/gm, '<hr style="border:0;border-top:1px solid rgba(255,255,255,0.1);margin:2rem 0;">');
+  text = text.replace(/^---$/gm, '<hr class="doc-divider">');
 
   // Blockquotes / Alerts
   text = text.replace(/^> \[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\n([\s\S]*?)(?=\n\n|$)/gm, (_m, type, body) => {
     const alertColors = {
       NOTE: "var(--cyan)",
       TIP: "var(--emerald)",
-      IMPORTANT: "var(--violet)",
+      IMPORTANT: "var(--doc-accent, var(--violet))",
       WARNING: "var(--amber)",
       CAUTION: "var(--rose)"
     };
