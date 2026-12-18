@@ -103,6 +103,45 @@ html, body {
 }
 </style>
 
+<style id="stock-url-embedded-width-fix">
+/* The embedded workbench must size to its iframe, never the device viewport. */
+html, body, .app, .layout, .workspace, .hero, .hero-copy,
+.metrics, .panel, .workbench, .details, .scope {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.embedded .layout {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding-inline: clamp(10px, 2.4vw, 18px);
+}
+.embedded .workspace,
+.embedded .hero,
+.embedded .hero-copy,
+.embedded .panel {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+}
+.embedded .hero h1,
+.embedded .hero p,
+.embedded .panel-title,
+.embedded .panel-caption {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  .embedded .layout { padding-inline: 10px; }
+  .embedded .hero { padding: 14px; }
+  .embedded .hero h1 { font-size: clamp(24px, 6vw, 32px); }
+  .embedded .hero-copy { overflow-wrap: anywhere; }
+}
+</style>
+
 </head>
 <body>
 <div class="app">
