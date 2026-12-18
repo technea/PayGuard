@@ -1171,15 +1171,29 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
     const domainIntelBlock = domainIntel ? '<div class="fh">Passive domain intelligence<span>' + esc(domainIntel.status || "UNKNOWN") + '</span></div>' +
       '<dl class="meta" style="margin:0">' +
       '<div class="m s3"><dt>Registration data (RDAP)</dt><dd>' + esc(rdap.status || "NOT_CHECKED") + '</dd></div>' +
-      '<div class="m s3"><dt>Domain age</dt><dd>' + esc(ageLabel) + '</dd></div>' +
+      '<div class="m s3"><dt>Domain age</dt><dd>' + esc(ageLabel + (rdap.age_classification ? " · " + rdap.age_classification.replace(/_/g," ") : "")) + '</dd></div>' +
       '<div class="m s3"><dt>Registered</dt><dd>' + esc(rdap.registration_date || "Not returned") + '</dd></div>' +
+      '<div class="m s3"><dt>Registrar</dt><dd>' + esc(rdap.registrar || "Not returned") + '</dd></div>' +
+      '<div class="m s3"><dt>Domain expiry</dt><dd>' + esc(rdap.expiration_date || "Not returned") + '</dd></div>' +
       '<div class="m s3"><dt>Certificate Transparency</dt><dd>' + esc(ct.status || "NOT_CHECKED") + '</dd></div>' +
       '<div class="m s3"><dt>Certificates observed</dt><dd>' + esc(ct.certificate_count === undefined ? "Not returned" : ct.certificate_count) + '</dd></div>' +
-      '<div class="m s3"><dt>Newest certificate</dt><dd>' + esc(ct.newest_certificate_date || "Not returned") + '</dd></div>' +
+      '<div class="m s3"><dt>Oldest CT certificate</dt><dd>' + esc(ct.oldest_certificate_date || "Not returned") + '</dd></div>' +
+      '<div class="m s3"><dt>Newest CT certificate</dt><dd>' + esc(ct.newest_certificate_date || "Not returned") + '</dd></div>' +
+      '<div class="m s3"><dt>TLS certificate</dt><dd>' + esc(tlsCert.status || "NOT_CHECKED") + '</dd></div>' +
+      '<div class="m s3"><dt>TLS issuer</dt><dd>' + esc(tlsCert.issuer || "Not returned") + '</dd></div>' +
+      '<div class="m s3"><dt>TLS valid until</dt><dd>' + esc(tlsCert.valid_to || "Not returned") + '</dd></div>' +
+      '<div class="m s3"><dt>TLS hostname match</dt><dd>' + esc(tlsCert.hostname_match === true ? "YES" : tlsCert.hostname_match === false ? "NO" : "NOT CHECKED") + '</dd></div>' +
+      '<div class="m s3"><dt>TLS chain trusted</dt><dd>' + esc(tlsCert.chain_trusted === true ? "YES" : tlsCert.chain_trusted === false ? "NO" : "NOT CHECKED") + '</dd></div>' +
+      '<div class="m s3"><dt>TLS protocol</dt><dd>' + esc(tlsCert.tls_protocol || "Not returned") + '</dd></div>' +
+      '<div class="m s3"><dt>SHA-256 fingerprint</dt><dd class="mono" style="overflow-wrap:anywhere">' + esc(tlsCert.fingerprint_sha256 || "Not returned") + '</dd></div>' +
       '<div class="m s3"><dt>DNS record check</dt><dd>' + esc(domainIntel.dns && domainIntel.dns.status || "NOT_CHECKED") + '</dd></div>' +
       '<div class="m s3"><dt>DNSSEC authenticated</dt><dd>' + esc(domainIntel.dns && domainIntel.dns.dnssec_authenticated_data === true ? "YES" : "NOT CONFIRMED") + '</dd></div>' +
-      '<div class="m s3"><dt>DNS A / MX / NS</dt><dd>' + esc(domainIntel.dns && domainIntel.dns.record_counts ? [domainIntel.dns.record_counts.A,domainIntel.dns.record_counts.MX,domainIntel.dns.record_counts.NS].map(function(value){return value==null?"?":value;}).join(" / ") : "Not returned") + '</dd></div></dl>' +
-      '<p style="margin:8px 0 0;color:var(--mut);font-size:12px">Registration age, DNS records and certificate history are contextual evidence, not proof that a website is safe or malicious.</p>' : "";
+      '<div class="m s3"><dt>DNS A / MX / NS</dt><dd>' + esc(domainIntel.dns && domainIntel.dns.record_counts ? [domainIntel.dns.record_counts.A,domainIntel.dns.record_counts.MX,domainIntel.dns.record_counts.NS].map(function(value){return value==null?"?":value;}).join(" / ") : "Not returned") + '</dd></div>' +
+      '<div class="m s3"><dt>Resolved IP addresses</dt><dd class="mono" style="overflow-wrap:anywhere">' + esc(Array.isArray(hosting.resolved_ip_addresses) ? hosting.resolved_ip_addresses.join(", ") || "None returned" : "Not returned") + '</dd></div>' +
+      '<div class="m s3"><dt>Hosting organisation</dt><dd>' + esc(hosting.organisation_status || "NOT_CHECKED") + '</dd></div>' +
+      '<div class="m s3"><dt>CertiK audit lookup</dt><dd>' + esc(auditInfo.status || "NOT_CHECKED") + '</dd></div></dl>' +
+      (certHistory ? '<div class="fh">Recent certificate transparency observations<span>Up to 5 records</span></div><dl class="meta" style="margin:0">' + certHistory + '</dl>' : "") +
+      '<p style="margin:8px 0 0;color:var(--mut);font-size:12px">RDAP, DNS, TLS and certificate history are contextual evidence. They do not prove project ownership or website safety. CertiK and hosting organisation lookups are separate integrations.</p>' : "";
     const report = '<div class="card rep">' +
       '<div class="samp">LIVE SECURITY ASSESSMENT<span>Evidence returned by PayGuard for this submitted URL.</span></div>' +
       '<div class="verdict s-' + main[0] + '"><div>' +
@@ -1192,7 +1206,8 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
       '<dl class="meta" style="margin:0">' +
       '<div class="m s3"><dt>Hostname</dt><dd class="mono">' + esc(data.hostname || urlParts.host) + '</dd></div>' +
       '<div class="m s3"><dt>Checks returned</dt><dd><b>' + checks.length + '</b> <span style="color:var(--mut)">from live analysis</span></dd></div>' +
-      '<div class="m s3"><dt>Base domain</dt><dd>' + pill(baseStatus[0],baseStatus[1]) + '</dd></div></dl>' +
+      '<div class="m s3"><dt>Base directory</dt><dd>' + pill(baseStatus[0],baseStatus[1]) + '</dd></div></dl>' +
+      baseProjectBlock +
       domainIntelBlock +
       '<div class="fh">Findings<span>' + checks.length + ' returned</span></div>' + findings +
       '<div class="next"><div><b>Recommended next action</b><p>' +
