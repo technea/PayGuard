@@ -17,7 +17,7 @@ test("Stock URL Analysis is a full-width responsive PayGuard workbench", () => {
   assert.doesNotMatch(page, /cdn\.tailwindcss\.com|three\.min\.js/i);
 });
 
-test("Stock URL Analysis keeps the real issuer-domain API and response evidence", () => {
+test("Stock URL Analysis keeps company-domain wording while preserving the API evidence", () => {
   assert.ok(page.includes('fetch("/api/stock-url-analysis"'));
   for (const field of ["domain_verification","threat_intelligence","lookalike_warnings","structural_flags","verification_source","investor_relations_url","matched_official_domain"]) {
     assert.ok(page.includes(field), "Missing API field " + field);
