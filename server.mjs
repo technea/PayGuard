@@ -523,7 +523,7 @@ async function requestUrlMlPrediction(url) {
     if (target.protocol !== "https:") throw new Error("HTTPS is required.");
     // Older deployment instructions configured the disabled v1 /predict route.
     // Preserve that host while routing the experimental diagnostic request to v2.
-    const configuredPath = target.pathname.replace(/\\/+$/, "");
+    const configuredPath = target.pathname.replace(/\/+$/, "");
     if (configuredPath.endsWith("/predict")) {
       target.pathname = configuredPath.slice(0, -"/predict".length) + "/analyze-v2";
     }
