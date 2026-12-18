@@ -88,10 +88,14 @@ test("URL analysis reports unavailable URL v2 and Base catalog checks explicitly
   const body = await response.json();
   assert.equal(typeof body.verdict, "string");
   assert.equal(body.ml.status, "NOT_CONFIGURED");
-  assert.equal(body.baseEcosystem, null);
+  assert.equal(body.baseEcosystem.status, "ECOSYSTEM_LISTED_UNVERIFIED");
+  assert.equal(body.baseEcosystem.source, "BUNDLED_LOCAL_SNAPSHOT");
+  assert.equal(body.baseEcosystem.matched_projects[0].name, "Morpho");
+  assert.equal(body.baseEcosystem.verified_official, false);
+  assert.equal(body.baseEcosystemSource, "BUNDLED_LOCAL_SNAPSHOT");
   assert.ok(Array.isArray(body.mlDiagnostics));
   assert.ok(body.mlDiagnostics.some(item => item.id === "url_v2_analysis_service" && item.status === "unavailable"));
-  assert.ok(body.mlDiagnostics.some(item => item.id === "base_ecosystem_directory" && item.status === "unavailable"));
+  assert.equal(body.mlDiagnostics.some(item => item.id === "base_ecosystem_directory" && item.status === "unavailable"), false);
   assert.equal(body.checks.some(item => item.id === "url_v2_analysis_service"), false);
   assert.equal(body.checks.some(item => item.id === "base_ecosystem_directory"), false);
 });
