@@ -218,6 +218,45 @@ async function queryCertificateTransparency(domain, fetchImpl) {
   return result;
 }
 
+
+async function queryDns(domain, fetchImpl) {
+  const key = "dns:" + domain;
+  const cached = cacheGet(key);
+  if (cached) return cached;
+  const types = ["A", "AAAA", "MX", "NS", "CAA"];
+  const answers = await Promise.all(types.map(async type => {
+    const endpoint = new URL("https://cloudflare-dns.com/dns-query");
+    endpoint.searchParams.set("name", domain);
+    endpoint.searchParams.set("type", type);
+    const fetched = await readJson(endpoint.toString(), fetchImpl, {
+      timeoutMs: 5000,
+      maxBytes: 256_000,
+      headers: { accept: "application/dns-json" }
+    });
+    if (fetched.status !== "OK") return { type, status: fetched.status, count: null, authenticated: false };
+    const dnsResponse = fetched.response;
+    if (!Number.isInteger(dnsResponse?.Status)) return { type, status: "INVALID_RESPONSE", count: null, authenticated: false };
+    if (dnsResponse.Status === 3) return { type, status: "NOT_FOUND", count: 0, authenticated: dnsResponse.AD === true };
+    if (dnsResponse.Status !== 0) return { type, status: "DNS_ERROR", count: null, authenticated: dnsResponse.AD === true };
+    const matching = Array.isArray(dnsResponse.Answer)
+      ? dnsResponse.Answer.filter(record => Number(record?.type) === ({ A: 1, NS: 2, CAA: 257, MX: 15, AAAA: 28 }[type]))
+      : [];
+    return { type, status: "AVAILABLE", count: matching.length, authenticated: dnsResponse.AD === true };
+  }));
+  const completed = answers.filter(item => item.status === "AVAILABLE" || item.status === "NOT_FOUND").length;
+  const result = {
+    provider: "Cloudflare DNS over HTTPS",
+    status: completed === types.length ? "AVAILABLE" : completed > 0 ? "PARTIAL" : "UNAVAILABLE",
+    domain,
+    record_counts: Object.fromEntries(answers.map(item => [item.type, item.count])),
+    query_status: Object.fromEntries(answers.map(item => [item.type, item.status])),
+    dnssec_authenticated_data: answers.some(item => item.authenticated),
+    checked_record_types: types
+  };
+  if (result.status === "AVAILABLE") cacheSet(key, result, 10 * 60 * 1000);
+  return result;
+}
+
 export async function inspectDomainIntelligence(value, options = {}) {
   const host = normalizePublicHostname(value);
   const domain = getRegistrableDomain(value);
@@ -231,19 +270,23 @@ export async function inspectDomainIntelligence(value, options = {}) {
     };
   }
   const fetchImpl = options.fetchImpl || globalThis.fetch;
-  const [rdap, certificateTransparency] = await Promise.all([
+  const [rdap, certificateTransparency, dns] = await Promise.all([
     queryRdap(domain, fetchImpl),
-    queryCertificateTransparency(domain, fetchImpl)
+    queryCertificateTransparency(domain, fetchImpl),
+    queryDns(domain, fetchImpl)
   ]);
-  const states = [rdap.status, certificateTransparency.status];
-  const available = states.filter(status => status === "AVAILABLE" || status === "NO_CERTIFICATES_RETURNED" || status === "NOT_FOUND").length;
+  const states = [rdap.status, certificateTransparency.status, dns.status];
+  const available = states.filter(status =>
+    status === "AVAILABLE" || status === "NO_CERTIFICATES_RETURNED" || status === "NOT_FOUND"
+  ).length;
   return {
-    status: available === 2 ? "AVAILABLE" : available === 1 ? "PARTIAL" : "UNAVAILABLE",
+    status: available === 3 ? "AVAILABLE" : available > 0 ? "PARTIAL" : "UNAVAILABLE",
     domain,
     checked_at: new Date().toISOString(),
     rdap,
     certificate_transparency: certificateTransparency,
-    interpretation: "Registration age and certificate history are contextual signals, not proof that a website is legitimate or malicious."
+    dns,
+    interpretation: "Registration age, DNS records and certificate history are contextual signals, not proof that a website is legitimate or malicious."
   };
 }
 
