@@ -406,10 +406,14 @@ async function queryDns(domain, dnsResolver = DEFAULT_DNS_RESOLVER) {
   const completed = answers.filter(item =>
     ["AVAILABLE", "NO_RECORD", "NXDOMAIN"].includes(item.status)
   ).length;
-  const allNxDomain = answers.every(item => item.status === "NXDOMAIN");
+  const addressStatuses = answers.filter(item => item.type === "A" || item.type === "AAAA");
+  // A resolver may answer NXDOMAIN for the apex while returning NO_RECORD for
+  // optional TXT subdomains. Use both apex address lookups to decide host absence.
+  const hostnameNxDomain = addressStatuses.length === 2 &&
+    addressStatuses.every(item => item.status === "NXDOMAIN");
   const result = {
     provider: "System-configured DNS resolver (Node DNS)",
-    status: allNxDomain ? "NOT_FOUND" :
+    status: hostnameNxDomain ? "NOT_FOUND" :
       completed === types.length ? "AVAILABLE" : completed > 0 ? "PARTIAL" : "UNAVAILABLE",
     domain,
     record_counts: Object.fromEntries(answers.map(item => [item.type, item.count])),
@@ -423,7 +427,7 @@ async function queryDns(domain, dnsResolver = DEFAULT_DNS_RESOLVER) {
     // DNSSEC validation from ordinary successful DNS answers.
     dnssec_authenticated_data: null,
     dnssec_status: "NOT_CHECKED",
-    nxdomain: allNxDomain,
+    nxdomain: hostnameNxDomain,
     checked_record_types: types
   };
   if (["AVAILABLE", "NOT_FOUND"].includes(result.status)) cacheSet(key, result, 10 * 60 * 1000);
