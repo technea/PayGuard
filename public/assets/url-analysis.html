@@ -1090,7 +1090,7 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
     const status = String(item.status || "").toLowerCase();
     const severity = String(item.severity || "").toLowerCase();
     const id = String(item.id || "").toLowerCase();
-    if (id === "base_ecosystem_directory" && status === "listed") return "expected";
+    if (id === "base_ecosystem_directory" && status === "listed") return "notchecked";
     if (status === "fail" || status === "match") return severity === "critical" ? "critical" : (severity === "high" ? "suspicious" : "caution");
     if (status === "pass") return /official|trusted_domain_match/.test(id) ? "expected" : "nomatch";
     if (["unknown","not_checked","not_configured"].includes(status)) return "notchecked";
@@ -1108,6 +1108,7 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
     const rawVerdict = String(data.verdict || "UNVERIFIED").toUpperCase();
     const main = mapVerdict(rawVerdict);
     const baseEcosystem = data.baseEcosystem && typeof data.baseEcosystem === "object" ? data.baseEcosystem : null;
+    const mlAnalysis = data.ml && typeof data.ml === "object" ? data.ml : null;
     const baseIsListed = baseEcosystem && baseEcosystem.status === "ECOSYSTEM_LISTED_UNVERIFIED";
     const checks = Array.isArray(data.checks) ? [...data.checks] : (Array.isArray(data.findings) ? [...data.findings] : []);
     if (baseEcosystem && !checks.some(item => item && item.id === "base_ecosystem_directory")) {
@@ -1120,7 +1121,7 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
           : (baseEcosystem.note || "No matching project was found in the currently imported Base ecosystem directory.")
       });
     }
-    const baseStatus = baseIsListed ? ["expected","Base directory match"] :
+    const baseStatus = baseIsListed ? ["notchecked","Base directory listed (unverified)"] :
       (data.isOfficialBaseProject ? ["expected","Official Base infrastructure"] :
       (data.isBaseImpersonation ? ["critical","Possible Base impersonation"] :
       (baseEcosystem ? ["notchecked","No current Base directory match"] : ["unavailable","Base catalog lookup unavailable"])));
@@ -1191,6 +1192,12 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
       }).join("") : "";
     const catalogSnapshotDate = baseEcosystem && baseEcosystem.catalog_generated_at
       ? String(baseEcosystem.catalog_generated_at) : "Not returned";
+    const mlServiceBlock = mlAnalysis ? '<div class="fh">URL v2 model / catalog service<span>' +
+      esc(mlAnalysis.status || "UNKNOWN") + '</span></div><p style="margin:0 0 8px;color:var(--mut);font-size:12px">' +
+      esc(mlAnalysis.reason || mlAnalysis.label || (mlAnalysis.status === "AVAILABLE"
+        ? "The URL v2 model and catalog response was received. ML output is advisory only."
+        : "The URL v2 service did not return a usable result. This does not indicate the submitted domain is malicious.")) +
+      '</p>' : "";
     const baseProjectBlock = baseEcosystem ? '<div class="fh">Base ecosystem directory<span>' +
       esc(baseIsListed ? "BASE DIRECTORY MATCH" : baseEcosystem.status || "UNKNOWN") + '</span></div>' +
       '<p style="margin:0 0 8px;color:var(--mut);font-size:12px">' +
@@ -1241,6 +1248,7 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
       '<div class="m s3"><dt>Hostname</dt><dd class="mono">' + esc(data.hostname || urlParts.host) + '</dd></div>' +
       '<div class="m s3"><dt>Checks returned</dt><dd><b>' + checks.length + '</b> <span style="color:var(--mut)">from live analysis</span></dd></div>' +
       '<div class="m s3"><dt>Base directory</dt><dd>' + pill(baseStatus[0],baseStatus[1]) + '</dd></div></dl>' +
+      mlServiceBlock +
       baseProjectBlock +
       domainIntelBlock +
       '<div class="fh">Findings<span>' + checks.length + ' returned</span></div>' + findings +
