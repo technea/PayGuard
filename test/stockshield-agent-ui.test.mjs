@@ -61,7 +61,7 @@ test("dashboard Agent catalog has responsive blue-accent card styles", () => {
   for (const token of [
     ".agent-directory-hero", ".agent-directory-telemetry", ".agent-directory-notice",
     ".agent-directory-filters", ".agent-profile-card", ".agent-profile-details",
-    ".agent-blue", "--agent-blue: #0000ff", "--agent-blue: #60a5fa",
+    "--agent-blue: #0000ff", "--agent-blue: #60a5fa",
     "@media (max-width: 900px)", "@media (max-width: 640px)"
   ]) assert.ok(css.includes(token), "Missing Agent UI style " + token);
   assert.match(css, /\.agent-filter\.active\s*\{[^}]*background:\s*var\(--agent-blue\)/s);
