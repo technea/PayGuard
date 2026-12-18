@@ -52,7 +52,7 @@ test("URL Analysis UI does not request or display the removed Google Web Risk in
   const response = await fetch(baseUrl + "/assets/url-analysis.html");
   assert.equal(response.status, 200);
   const html = await response.text();
-  assert.doesNotMatch(html, /checkReputation\\s*:\\s*true|Google Web Risk|Threat intelligence/i);
+  assert.doesNotMatch(html, /checkReputation\\s*:\\s*true|Google Web Risk|Web Risk|threat intelligence/i);
   assert.match(html, /body:JSON.stringify\\(\\{url:rawUrl\\}\\)/);
   assert.match(html, /URL structure and domain signals/);
   assert.match(html, /Evidence and status mapping/);
