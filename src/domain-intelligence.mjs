@@ -1,11 +1,11 @@
-import dns from "node:dns/promises";
+import dns, { Resolver } from "node:dns/promises";
 import tls from "node:tls";
 import net from "node:net";
 import { createHash } from "node:crypto";
 
 const IANA_RDAP_BOOTSTRAP = "https://data.iana.org/rdap/dns.json";
 const CRT_SH_ENDPOINT = "https://crt.sh/";
-const DEFAULT_DNS_RESOLVER = new dns.Resolver({ timeout: 3500, tries: 1 });
+const DEFAULT_DNS_RESOLVER = new Resolver({ timeout: 3500, tries: 1 });
 const CACHE_LIMIT = 500;
 const cache = new Map();
 let bootstrapCache = { expiresAt: 0, value: null };
@@ -565,7 +565,7 @@ export async function inspectDomainIntelligence(value, options = {}) {
       rdap: { provider: "IANA RDAP bootstrap", status: "NOT_APPLICABLE" },
       certificate_transparency: { provider: "crt.sh Certificate Transparency", status: "NOT_APPLICABLE" },
       tls_certificate: { provider: "Node TLS", status: "NOT_APPLICABLE" },
-      hosting: { status: "NOT_CHECKED", reason: "IP network/hosting attribution is not configured." },
+      hosting: { status: "NOT_CHECKED", reason: "No public IP address was available for ASN attribution." },
       independent_audits: { status: "NOT_CHECKED", providers: ["CertiK"] }
     };
   }
