@@ -74,3 +74,21 @@ export function getLocalBaseEcosystemCatalogMetadata() {
     lookup_method: "bundled_json_no_runtime_network"
   };
 }
+
+/**
+ * Prefer a fresh backend catalog response; fall back to the bundled snapshot
+ * when the service is absent or its generated_at timestamp is older.
+ */
+export function selectBaseEcosystemRecord(backendRecord, localRecord) {
+  const backend = backendRecord && typeof backendRecord === "object" ? backendRecord : null;
+  const local = localRecord && typeof localRecord === "object" ? localRecord : null;
+  if (!local) return { record: backend, source: backend ? "BACKEND_URL_V2" : "UNAVAILABLE" };
+  if (!backend) return { record: local, source: "BUNDLED_LOCAL_SNAPSHOT" };
+
+  const backendTime = Date.parse(backend.catalog_generated_at || "");
+  const localTime = Date.parse(local.catalog_generated_at || "");
+  if (Number.isFinite(localTime) && (!Number.isFinite(backendTime) || localTime > backendTime)) {
+    return { record: local, source: "BUNDLED_LOCAL_SNAPSHOT" };
+  }
+  return { record: backend, source: "BACKEND_URL_V2" };
+}
