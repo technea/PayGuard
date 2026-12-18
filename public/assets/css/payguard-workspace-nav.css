@@ -123,3 +123,18 @@ body.pg-agent-workspace .badge{font-size:10px;line-height:1.4}
     width:100%;
   }
 }
+
+
+/* Accessible Sun/Moon theme switcher shared across workspace headers. */
+.pg-theme-toggle {
+  appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:9px;
+  min-width:112px;min-height:40px;padding:8px 13px;border:1px solid var(--pg-base-border,var(--pg-border,#cbd5e1));
+  border-radius:9px;color:var(--pg-base-ink,var(--pg-ink,#142033));
+  background:var(--pg-base-surface,var(--pg-surface,#fff));font:600 12px/1.25 Inter,system-ui,sans-serif;
+  white-space:nowrap;cursor:pointer;transition:background .16s ease,border-color .16s ease,color .16s ease;
+}
+.pg-theme-toggle .pg-theme-icon{display:block;flex:0 0 18px;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.pg-theme-toggle:hover{border-color:var(--pg-base-blue,var(--pg-accent,#2563eb));background:var(--pg-accent-soft,#eff6ff)}
+:root[data-theme="dark"] .pg-theme-toggle{color:#e8eef5;background:#111923;border-color:rgba(255,255,255,.18)}
+:root[data-theme="dark"] .pg-theme-toggle:hover{background:rgba(59,130,246,.16);border-color:rgba(115,164,224,.42)}
+@media(max-width:620px){.workspace-shell .telemetry-bar .pg-theme-toggle{grid-column:1/-1;width:100%}}
