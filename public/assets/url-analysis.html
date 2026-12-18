@@ -1157,9 +1157,13 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
       esc(item.issuer || item.common_name || "Issuer not returned") + ' · ' + esc(item.not_before || "Date not returned") + '</dd></div>'
     ).join("") : "";
     const projectRows = baseIsListed && Array.isArray(baseEcosystem.matched_projects)
-      ? baseEcosystem.matched_projects.slice(0,10).map(project =>
-        '<div class="m s3"><dt>' + esc(project.name || "Base project") + '</dt><dd>' + esc(project.category || "Category not returned") + '</dd></div>'
-      ).join("") : "";
+      ? baseEcosystem.matched_projects.slice(0,10).map(project => {
+        const projectUrl = typeof project.url === "string" && /^https?:\\/\\//i.test(project.url) ? project.url : "";
+        return '<div class="m s3"><dt>' + esc(project.name || "Base project") + '</dt><dd>' +
+          esc(project.category || "Category not returned") + (projectUrl
+            ? ' · <a href="' + esc(projectUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(projectUrl) + '</a>'
+            : ' · Project URL not returned') + '</dd></div>';
+      }).join("") : "";
     const baseProjectBlock = baseEcosystem ? '<div class="fh">Base ecosystem directory<span>' +
       esc(baseIsListed ? "BASE DIRECTORY MATCH" : baseEcosystem.status || "UNKNOWN") + '</span></div>' +
       '<p style="margin:0 0 8px;color:var(--mut);font-size:12px">' +
