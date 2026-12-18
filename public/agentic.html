@@ -30,10 +30,76 @@
     .code{background:var(--code-bg);color:var(--text);border-color:var(--line)}.notice{background:var(--panel);color:var(--muted);border-left-color:var(--blue)}
     .step:before{background:var(--accent-soft);color:var(--accent)}.footer{border-color:var(--line)}
     @media(max-width:720px){.nav{position:sticky;top:0}.nav>div{gap:12px;flex-wrap:wrap}.nav>div:last-child{overflow-x:auto;white-space:nowrap}.nav a:not(.brand){margin-left:0}.nav{align-items:center}.wrap{width:calc(100% - 28px)}}
+    
+    /* Landing-page navigation system, adapted to Agentic page theme tokens. */
+    .site-nav{position:sticky;top:0;z-index:100;width:100%;max-width:none;margin:0;padding:1.1rem clamp(1rem,4vw,4rem);display:flex;justify-content:space-between;align-items:center;gap:1.5rem;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
+    .brand-link{display:flex;align-items:center;gap:.75rem;min-width:0;text-decoration:none;color:var(--text)}
+    .logo-badge{width:40px;height:40px;flex:0 0 40px;border-radius:10px;background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));display:flex;align-items:center;justify-content:center}
+    .logo-badge img{width:25px;height:25px;object-fit:contain}
+    .brand-title-wrap{display:flex;align-items:center;gap:.5rem;min-width:0}
+    .brand-title-text{font-weight:800;font-size:1.18rem;letter-spacing:-.02em;color:var(--text)}
+    .brand-tag{font:700 .62rem var(--mono);color:var(--accent);background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 25%,var(--line));padding:.15rem .45rem;border-radius:5px}
+    .site-nav .nav-links{display:flex;align-items:center;gap:clamp(.85rem,1.7vw,2rem);list-style:none;margin:0;padding:0;min-width:0}
+    .site-nav .nav-links a{display:inline-flex;align-items:center;color:var(--muted);font-size:.88rem;font-weight:600;text-decoration:none;white-space:nowrap;transition:color .2s ease}
+    .site-nav .nav-links a:hover,.site-nav .nav-links a[aria-current="page"]{color:var(--accent)}
+    .nav-actions{display:flex;align-items:center;justify-content:flex-end;gap:.7rem;flex:0 0 auto}
+    .nav-status{display:inline-flex;align-items:center;gap:.5rem;padding:.35rem .7rem;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--muted);font:600 .68rem var(--mono);white-space:nowrap}
+    .nav-pulse{width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#0d9f82;box-shadow:0 0 8px #0d9f82}
+    .nav-cta{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;min-height:40px;padding:.6rem 1rem;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));border-radius:8px;background:var(--accent-soft);color:var(--accent);font-size:.84rem;font-weight:700;text-decoration:none;white-space:nowrap;transition:border-color .2s ease,background .2s ease}
+    .nav-cta:hover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 13%,var(--panel))}
+    .mobile-menu-toggle{display:none;flex:0 0 42px;flex-direction:column;justify-content:center;gap:5px;width:42px;height:42px;padding:9px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));border-radius:10px;background:var(--accent-soft);color:var(--accent);cursor:pointer}
+    .mobile-menu-toggle span{display:block;width:100%;height:2px;border-radius:2px;background:currentColor;transition:transform .2s ease,opacity .2s ease}
+    .site-nav.menu-open .mobile-menu-toggle span:first-child{transform:translateY(7px) rotate(45deg)}
+    .site-nav.menu-open .mobile-menu-toggle span:nth-child(2){opacity:0}
+    .site-nav.menu-open .mobile-menu-toggle span:last-child{transform:translateY(-7px) rotate(-45deg)}
+    @media(max-width:960px){
+      .site-nav{gap:1rem}
+      .site-nav .nav-links{display:none}
+      .mobile-menu-toggle{display:inline-flex;margin-left:auto}
+    }
+    @media(max-width:760px){
+      .site-nav{padding:.85rem 1rem;flex-wrap:wrap;row-gap:.75rem}
+      .brand-link{gap:.55rem}
+      .logo-badge{width:36px;height:36px;flex-basis:36px}
+      .brand-title-text{font-size:1.08rem}
+      .brand-tag{font-size:.58rem}
+      .nav-actions{order:3;flex:1 1 100%;width:100%;gap:.55rem}
+      .nav-status{display:none}
+      .nav-cta{margin-left:auto;padding:.55rem .8rem;font-size:.78rem}
+      .theme-toggle{min-height:40px;padding:7px 10px}
+      .site-nav.menu-open .nav-links{display:flex;order:4;flex:0 0 100%;width:100%;flex-direction:column;align-items:stretch;gap:0;padding:.4rem 0 .2rem;border-top:1px solid var(--line)}
+      .site-nav.menu-open .nav-links li{width:100%}
+      .site-nav.menu-open .nav-links a{display:flex;width:100%;padding:.78rem .35rem;font-size:.92rem;white-space:normal}
+    }
+    @media(max-width:420px){.site-nav{padding-left:.8rem;padding-right:.8rem}.brand-title-text{font-size:1rem}.brand-tag{display:none}}
+    @media(prefers-reduced-motion:reduce){.mobile-menu-toggle span{transition:none}}
+
   </style>
 </head>
 <body>
-  <header class="wrap nav"><a class="brand" href="/"><img src="/assets/payguard-mark.svg" alt="PayGuard logo" width="27" height="27">PayGuard</a><div><a href="/">Home</a><a href="/#products">Products</a><a href="/dashboard">Dashboard</a><a href="/whitepaper">Whitepaper</a><a href="/docs">Docs</a><a href="/faq">FAQ</a><button class="theme-toggle pg-theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false"><span>Dark mode</span></button></div></header>
+  <nav class="site-nav" aria-label="Main navigation">
+    <a class="brand-link" href="/" aria-label="PayGuard home">
+      <span class="logo-badge"><img src="/assets/payguard-mark.svg" alt="" width="25" height="25"></span>
+      <span class="brand-title-wrap"><span class="brand-title-text">PayGuard</span><span class="brand-tag">v0.1.0</span></span>
+    </a>
+    <button class="mobile-menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="agenticNavLinks">
+      <span></span><span></span><span></span>
+    </button>
+    <ul class="nav-links" id="agenticNavLinks">
+      <li><a href="/#products">Products</a></li>
+      <li><a href="/agentic" aria-current="page">Agent</a></li>
+      <li><a href="/#features">Agent flow</a></li>
+      <li><a href="/dashboard">Dashboard</a></li>
+      <li><a href="/whitepaper">Whitepaper</a></li>
+      <li><a href="/docs">Docs</a></li>
+      <li><a href="/faq">FAQ</a></li>
+    </ul>
+    <div class="nav-actions">
+      <div class="nav-status"><span class="nav-pulse"></span><span>Base Mainnet</span></div>
+      <button class="theme-toggle pg-theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false"><span>Dark mode</span></button>
+      <a href="/dashboard" class="nav-cta">Launch App <span aria-hidden="true">→</span></a>
+    </div>
+  </nav>
   <main class="wrap">
     <section class="hero">
       <div class="eyebrow">AI client setup</div>
@@ -106,6 +172,28 @@ Header: Authorization: Bearer &lt;access-token-issued-to-you&gt;</span>
       };
       apply(readTheme());
       button.addEventListener("click", () => apply(root.dataset.theme === "dark" ? "light" : "dark"));
+    })();
+    (() => {
+      const nav = document.querySelector(".site-nav");
+      const toggle = nav?.querySelector(".mobile-menu-toggle");
+      if (!nav || !toggle) return;
+      const setMenuOpen = open => {
+        nav.classList.toggle("menu-open", open);
+        toggle.setAttribute("aria-expanded", String(open));
+        toggle.setAttribute("aria-label", open ? "Close navigation menu" : "Open navigation menu");
+      };
+      toggle.addEventListener("click", () => {
+        setMenuOpen(toggle.getAttribute("aria-expanded") !== "true");
+      });
+      nav.querySelectorAll(".nav-links a").forEach(link => {
+        link.addEventListener("click", () => setMenuOpen(false));
+      });
+      document.addEventListener("keydown", event => {
+        if (event.key === "Escape") setMenuOpen(false);
+      });
+      window.addEventListener("resize", () => {
+        if (window.innerWidth > 960) setMenuOpen(false);
+      });
     })();
     document.getElementById("copy-url").addEventListener("click", async () => {
       const value = document.getElementById("mcp-url").textContent;
