@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>PayGuard — URL Security Analysis</title>
-<meta name="claude:search" content="A Base-first URL security workspace for phishing, lookalike-domain and threat-intelligence analysis. Paste a URL to inspect its structure and available evidence. Stock URL Analysis is available as a separate workspace destination. The submitted website is not opened by URL Analysis.">
+<meta name="claude:search" content="A Base-first URL security workspace for phishing, lookalike-domain and threat-intelligence analysis. Paste a URL to inspect its structure and available evidence. Stock URL Analysis is available as a separate workspace destination. The page is not fetched or rendered; hostname DNS and TLS may be inspected.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Inter:wght@400;500;600&family=Roboto+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -966,7 +966,7 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
     <div class="hero">
       <div><div class="eyebrow mono"><i></i>URL SENTINEL · EVIDENCE-FIRST SECURITY</div>
       <h1>URL <span class="g">Phishing Analysis.</span></h1>
-      <p class="lead">Review a website address for suspicious URL structure, lookalikes of official Base domains and returned threat evidence before you open it. Missing or unavailable evidence is never treated as safe. Passive domain lookups send the registrable domain only to public RDAP, DNS and certificate databases. The submitted website is never opened.</p></div>
+      <p class="lead">Review a website address for suspicious URL structure, lookalikes of official Base domains and returned threat evidence before you open it. Missing or unavailable evidence is never treated as safe. Passive domain lookups send the registrable domain only to public RDAP and Certificate Transparency sources. The hostname is resolved through DNS and may receive a TLS handshake; page HTML is not fetched or rendered.</p></div>
       <div class="scene" aria-hidden="true"><div class="halo"></div><div class="fl"><div class="orb">
         <div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div>
         <div class="cube"><div class="face q1"></div><div class="face q2"></div><div class="face q3"></div><div class="face q4"></div><div class="face q5"></div><div class="face q6"></div><div class="core"></div></div>
@@ -1090,7 +1090,7 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
     const status = String(item.status || "").toLowerCase();
     const severity = String(item.severity || "").toLowerCase();
     const id = String(item.id || "").toLowerCase();
-    if (id === "base_ecosystem_directory" && status === "listed") return "expected";
+    if (id === "base_ecosystem_directory" && status === "listed") return "notchecked";
     if (status === "fail" || status === "match") return severity === "critical" ? "critical" : (severity === "high" ? "suspicious" : "caution");
     if (status === "pass") return /official|trusted_domain_match/.test(id) ? "expected" : "nomatch";
     if (["unknown","not_checked","not_configured"].includes(status)) return "notchecked";
@@ -1108,19 +1108,11 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
     const rawVerdict = String(data.verdict || "UNVERIFIED").toUpperCase();
     const main = mapVerdict(rawVerdict);
     const baseEcosystem = data.baseEcosystem && typeof data.baseEcosystem === "object" ? data.baseEcosystem : null;
+    const mlAnalysis = data.ml && typeof data.ml === "object" ? data.ml : null;
     const baseIsListed = baseEcosystem && baseEcosystem.status === "ECOSYSTEM_LISTED_UNVERIFIED";
     const checks = Array.isArray(data.checks) ? [...data.checks] : (Array.isArray(data.findings) ? [...data.findings] : []);
-    if (baseEcosystem && !checks.some(item => item && item.id === "base_ecosystem_directory")) {
-      checks.push({
-        id: "base_ecosystem_directory",
-        severity: "info",
-        status: baseIsListed ? "listed" : "unknown",
-        detail: baseIsListed
-          ? "This hostname matches a project listed in the Base ecosystem directory. Directory membership confirms the listing source only; it does not independently verify domain ownership or website security."
-          : (baseEcosystem.note || "No matching project was found in the currently imported Base ecosystem directory.")
-      });
-    }
-    const baseStatus = baseIsListed ? ["expected","Base directory match"] :
+    const mlDiagnostics = Array.isArray(data.mlDiagnostics) ? data.mlDiagnostics.slice(0,40) : [];
+    const baseStatus = baseIsListed ? ["notchecked","Base directory listed (unverified)"] :
       (data.isOfficialBaseProject ? ["expected","Official Base infrastructure"] :
       (data.isBaseImpersonation ? ["critical","Possible Base impersonation"] :
       (baseEcosystem ? ["notchecked","No current Base directory match"] : ["unavailable","Base catalog lookup unavailable"])));
@@ -1150,6 +1142,20 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
     const ct = domainIntel && domainIntel.certificate_transparency && typeof domainIntel.certificate_transparency === "object" ? domainIntel.certificate_transparency : {};
     const tlsCert = domainIntel && domainIntel.tls_certificate && typeof domainIntel.tls_certificate === "object" ? domainIntel.tls_certificate : {};
     const hosting = domainIntel && domainIntel.hosting && typeof domainIntel.hosting === "object" ? domainIntel.hosting : {};
+    const asnLookup = hosting.asn_lookup && typeof hosting.asn_lookup === "object" ? hosting.asn_lookup : {};
+    const emailSecurity = domainIntel && domainIntel.dns && domainIntel.dns.email_security &&
+      typeof domainIntel.dns.email_security === "object" ? domainIntel.dns.email_security : {};
+    const emailRecordLabel = item => item && item.record
+      ? item.status + " · " + item.record
+      : (item && item.policy ? item.status + " · policy=" + item.policy : item && item.status || "NOT_CHECKED");
+    const asnRows = Array.isArray(asnLookup.records) ? asnLookup.records.slice(0,5).map(record =>
+      '<div class="m s3"><dt>' + esc(record.ip_address || "Resolved IP") + '</dt><dd>' +
+      esc(record.asn ? "AS" + record.asn : "ASN not returned") +
+      (record.network_name ? " · " + esc(record.network_name) : "") +
+      (record.prefix ? " · " + esc(record.prefix) : "") +
+      (record.country_code ? " · " + esc(record.country_code) : "") +
+      (record.registry ? " · " + esc(record.registry) : "") + '</dd></div>'
+    ).join("") : "";
     const auditInfo = domainIntel && domainIntel.independent_audits && typeof domainIntel.independent_audits === "object" ? domainIntel.independent_audits : {};
     const ageLabel = rdap.age_days === null || rdap.age_days === undefined ? "Not returned" : Number(rdap.age_days).toLocaleString() + " days";
     const certHistory = Array.isArray(ct.recent_certificates) ? ct.recent_certificates.slice(0,5).map(item =>
@@ -1182,6 +1188,18 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
       }).join("") : "";
     const catalogSnapshotDate = baseEcosystem && baseEcosystem.catalog_generated_at
       ? String(baseEcosystem.catalog_generated_at) : "Not returned";
+    const mlDiagnosticsBlock = mlDiagnostics.length
+      ? '<div class="fh">URL v2 diagnostics (separate from primary verdict)<span>' + mlDiagnostics.length + ' returned</span></div>' +
+        mlDiagnostics.map((item,index) => {
+          const key = checkClass(item);
+          const id = String(item.id || "url_v2_diagnostic").replace(/_/g," ");
+          const severity = String(item.severity || "info").toUpperCase();
+          const status = String(item.status || "NOT_CHECKED").replace(/_/g," ").toUpperCase();
+          return '<div class="f s-' + key + '" style="--i:' + index + '">' +
+            '<div><b>' + esc(id) + '</b><p>' + esc(item.detail || item.message || "No additional diagnostic detail.") + '</p></div>' +
+            '<div class="tags"><span class="sev">Severity: ' + esc(severity) + '</span>' + pill(key,status) + '</div></div>';
+        }).join("")
+      : "";
     const baseProjectBlock = baseEcosystem ? '<div class="fh">Base ecosystem directory<span>' +
       esc(baseIsListed ? "BASE DIRECTORY MATCH" : baseEcosystem.status || "UNKNOWN") + '</span></div>' +
       '<p style="margin:0 0 8px;color:var(--mut);font-size:12px">' +
@@ -1189,12 +1207,14 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
       '<dl class="meta" style="margin:0">' + projectRows +
       '<div class="m s3"><dt>Registered domain match</dt><dd class="mono">' + esc(baseEcosystem.registered_domain || data.hostname || "Not returned") + '</dd></div>' +
       '<div class="m s3"><dt>Catalog snapshot generated</dt><dd>' + esc(catalogSnapshotDate) + '</dd></div>' +
+      '<div class="m s3"><dt>Lookup source</dt><dd>' + esc(data.baseEcosystemSource || baseEcosystem.source || "BACKEND_URL_V2") + '</dd></div>' +
       '<div class="m s3"><dt>Listing source IDs</dt><dd>' + esc(Array.isArray(baseEcosystem.source_ids) ? baseEcosystem.source_ids.join(", ") : "Not returned") + '</dd></div>' +
       listingSources + '</dl>' :
       '<div class="fh">Base ecosystem directory<span>NOT AVAILABLE</span></div><p style="margin:0;color:var(--mut);font-size:12px">The live ML/catalog response did not include Base ecosystem membership for this request.</p>';
     const domainIntelBlock = domainIntel ? '<div class="fh">Passive domain intelligence<span>' + esc(domainIntel.status || "UNKNOWN") + '</span></div>' +
       '<dl class="meta" style="margin:0">' +
       '<div class="m s3"><dt>Registration data (RDAP)</dt><dd>' + esc(rdap.status || "NOT_CHECKED") + '</dd></div>' +
+      '<div class="m s3"><dt>Domain parsing source</dt><dd>' + esc(domainIntel.registrable_domain_source || "NOT_CHECKED") + '</dd></div>' +
       '<div class="m s3"><dt>Domain age</dt><dd>' + esc(ageLabel + (rdap.age_classification ? " · " + rdap.age_classification.replace(/_/g," ") : "")) + '</dd></div>' +
       '<div class="m s3"><dt>Registered</dt><dd>' + esc(rdap.registration_date || "Not returned") + '</dd></div>' +
       '<div class="m s3"><dt>Registrar</dt><dd>' + esc(rdap.registrar || "Not returned") + '</dd></div>' +
@@ -1211,13 +1231,18 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
       '<div class="m s3"><dt>TLS protocol</dt><dd>' + esc(tlsCert.tls_protocol || "Not returned") + '</dd></div>' +
       '<div class="m s3"><dt>SHA-256 fingerprint</dt><dd class="mono" style="overflow-wrap:anywhere">' + esc(tlsCert.fingerprint_sha256 || "Not returned") + '</dd></div>' +
       '<div class="m s3"><dt>DNS record check</dt><dd>' + esc(domainIntel.dns && domainIntel.dns.status || "NOT_CHECKED") + '</dd></div>' +
-      '<div class="m s3"><dt>DNSSEC authenticated</dt><dd>' + esc(domainIntel.dns && domainIntel.dns.dnssec_authenticated_data === true ? "YES" : "NOT CONFIRMED") + '</dd></div>' +
+      '<div class="m s3"><dt>DNSSEC validation</dt><dd>' + esc(domainIntel.dns && domainIntel.dns.dnssec_status === "NOT_CHECKED" ? "NOT_CHECKED (system resolver does not expose the validation bit)" : domainIntel.dns && domainIntel.dns.dnssec_authenticated_data === true ? "Authenticated response reported" : "NOT CONFIRMED") + '</dd></div>' +
       '<div class="m s3"><dt>DNS A / MX / NS</dt><dd>' + esc(domainIntel.dns && domainIntel.dns.record_counts ? [domainIntel.dns.record_counts.A,domainIntel.dns.record_counts.MX,domainIntel.dns.record_counts.NS].map(function(value){return value==null?"?":value;}).join(" / ") : "Not returned") + '</dd></div>' +
+      '<div class="m s3"><dt>SPF policy</dt><dd>' + esc(emailRecordLabel(emailSecurity.spf)) + '</dd></div>' +
+      '<div class="m s3"><dt>DMARC policy</dt><dd>' + esc(emailRecordLabel(emailSecurity.dmarc)) + '</dd></div>' +
+      '<div class="m s3"><dt>MTA-STS</dt><dd>' + esc(emailRecordLabel(emailSecurity.mta_sts)) + '</dd></div>' +
+      '<div class="m s3"><dt>SMTP TLS reporting</dt><dd>' + esc(emailRecordLabel(emailSecurity.tls_reporting)) + '</dd></div>' +
       '<div class="m s3"><dt>Resolved IP addresses</dt><dd class="mono" style="overflow-wrap:anywhere">' + esc(Array.isArray(hosting.resolved_ip_addresses) ? hosting.resolved_ip_addresses.join(", ") || "None returned" : "Not returned") + '</dd></div>' +
-      '<div class="m s3"><dt>Hosting organisation</dt><dd>' + esc(hosting.organisation_status || "NOT_CHECKED") + '</dd></div>' +
+      '<div class="m s3"><dt>Network / ASN attribution</dt><dd>' + esc(asnLookup.status || hosting.organisation_status || "NOT_CHECKED") + '</dd></div>' +
+      asnRows +
       '<div class="m s3"><dt>CertiK audit lookup</dt><dd>' + esc(auditInfo.status || "NOT_CHECKED") + '</dd></div></dl>' +
       (certHistory ? '<div class="fh">Recent certificate transparency observations<span>Up to 5 records</span></div><dl class="meta" style="margin:0">' + certHistory + '</dl>' : "") +
-      '<p style="margin:8px 0 0;color:var(--mut);font-size:12px">RDAP, DNS, TLS and certificate history are contextual evidence. They do not prove project ownership or website safety. CertiK and hosting organisation lookups are separate integrations.</p>' : "";
+      '<p style="margin:8px 0 0;color:var(--mut);font-size:12px">RDAP, DNS, ASN, TLS and certificate history are contextual evidence. ASN identifies the network announcing an IP and may reflect a CDN or shared edge, not the origin host. Native DNS does not expose DNSSEC validation status here. None of these checks proves project ownership or website safety. CertiK audit information remains NOT_CHECKED.</p>' : "";
     const report = '<div class="card rep">' +
       '<div class="samp">LIVE SECURITY ASSESSMENT<span>Evidence returned by PayGuard for this submitted URL.</span></div>' +
       '<div class="verdict s-' + main[0] + '"><div>' +
@@ -1231,9 +1256,10 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
       '<div class="m s3"><dt>Hostname</dt><dd class="mono">' + esc(data.hostname || urlParts.host) + '</dd></div>' +
       '<div class="m s3"><dt>Checks returned</dt><dd><b>' + checks.length + '</b> <span style="color:var(--mut)">from live analysis</span></dd></div>' +
       '<div class="m s3"><dt>Base directory</dt><dd>' + pill(baseStatus[0],baseStatus[1]) + '</dd></div></dl>' +
+      mlDiagnosticsBlock +
       baseProjectBlock +
       domainIntelBlock +
-      '<div class="fh">Findings<span>' + checks.length + ' returned</span></div>' + findings +
+      '<div class="fh">Primary findings<span>' + checks.length + ' returned</span></div>' + findings +
       '<div class="next"><div><b>Recommended next action</b><p>' +
       esc(data.recommendation || "Verify the exact domain independently before connecting, signing, paying or entering sensitive information.") +
       '</p></div></div></div>';
@@ -1262,7 +1288,7 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
     scan.classList.add("busy");
     $("#bar").hidden=false;
     output.innerHTML='<div class="card stage"><div><h3>Running live checks</h3><ul class="ck"><li style="--d:.9s"><i></i>URL structure and domain signals</li><li style="--d:1.7s"><i></i>Domain and redirect signals</li><li style="--d:2.5s"><i></i>Evidence and status mapping</li></ul></div></div>';
-    setMessage("idle","PayGuard is checking the submitted URL. The target website itself is not opened.");
+    setMessage("idle","PayGuard is checking URL evidence. It may resolve DNS and perform a TLS handshake, but it does not fetch or render the target page.");
     try {
       const response=await fetch("/api/analyze-url",{
         method:"POST",headers:{"Content-Type":"application/json"},

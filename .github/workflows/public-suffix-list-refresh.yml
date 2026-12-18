@@ -1,0 +1,60 @@
+name: Refresh Public Suffix List snapshot
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "42 5 * * *"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  refresh-psl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Download the canonical Public Suffix List
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --retry-delay 2 --max-time 60 \
+            https://publicsuffix.org/list/public_suffix_list.dat \
+            --output data/public_suffix_list.dat
+          grep -q 'Mozilla Public License' data/public_suffix_list.dat
+          grep -q '===BEGIN ICANN DOMAINS===' data/public_suffix_list.dat
+          grep -q '===BEGIN PRIVATE DOMAINS===' data/public_suffix_list.dat
+          grep -q '===END PRIVATE DOMAINS===' data/public_suffix_list.dat
+          python - <<'PY'
+          import json
+          from datetime import datetime, timezone
+          from pathlib import Path
+          path = Path("data/public_suffix_list.metadata.json")
+          metadata = json.loads(path.read_text(encoding="utf-8"))
+          metadata["snapshot_date"] = datetime.now(timezone.utc).date().isoformat()
+          metadata["canonical_refresh_url"] = "https://publicsuffix.org/list/public_suffix_list.dat"
+          metadata["includes_private_domains"] = True
+          path.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+          PY
+
+      - name: Open reviewed snapshot update pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: automation/public-suffix-list-refresh
+          delete-branch: true
+          commit-message: "chore: refresh Public Suffix List snapshot"
+          title: "chore: refresh Public Suffix List snapshot"
+          body: |
+            Daily refresh of the locally bundled Public Suffix List from its canonical publicsuffix.org endpoint.
+
+            Review the rule diff and updated snapshot metadata before merging.
+            The scanner continues to use the bundled snapshot at runtime and does not call the PSL endpoint per scan.
+          add-paths: |
+            data/public_suffix_list.dat
+            data/public_suffix_list.metadata.json

@@ -24,6 +24,8 @@ import { BAZAAR_DISCOVERY_METADATA, build402Challenge, verifyPaymentProof } from
 import { proxyStockShieldRequest } from "./src/stockshield-proxy.mjs";
 import { analyzeStockUrl } from "./src/stock-url-analysis.mjs";
 import { inspectDomainIntelligence } from "./src/domain-intelligence.mjs";
+import { buildUrlV2Diagnostics } from "./src/url-analysis-checks.mjs";
+import { lookupLocalBaseEcosystem, selectBaseEcosystemRecord } from "./src/base-ecosystem-catalog.mjs";
 import { analyzeWebsiteSnapshot } from "./src/website-scanner/index.mjs";
 import { listBaseTokenizedStocks } from "./src/tokenized-stock-directory.mjs";
 import { getStockShieldHistory, StockShieldHistoryError } from "./src/stockshield-history.mjs";
@@ -599,8 +601,11 @@ async function requestUrlMlPrediction(url) {
         ? probability : null,
       decisionScore: Number.isFinite(decisionScore) ? decisionScore : null,
       scoreType: typeof data.score_type === "string" ? data.score_type : "model_output",
+      modelVersion: typeof data.model_version === "string" ? data.model_version : null,
       modelStatus: typeof data.model_status === "string" ? data.model_status : "EXPERIMENTAL",
       threatIntel: normalizePhishuntThreatIntel(data),
+      checks: Array.isArray(data.checks) ? data.checks.filter(check => check && typeof check === "object").slice(0, 30) : [],
+      registeredDomain: typeof data.registered_domain === "string" ? data.registered_domain : null,
       // Base ecosystem membership is directory evidence only; it never changes the threat verdict.
       baseEcosystem: data.base_ecosystem && typeof data.base_ecosystem === "object"
         ? data.base_ecosystem : null
@@ -680,13 +685,30 @@ const routes = new Map([
         ? inspectDomainIntelligence(domainHostname)
         : Promise.resolve({ status: "NOT_REQUESTED", domain: null })
     ]);
-    // Experimental URL ML and passive domain metadata are diagnostic only and cannot promote a domain to trusted.
+    // A bundled Base directory snapshot supplies offline membership evidence when
+    // the internal FastAPI service is unavailable or its catalog snapshot is older.
+    // This is directory evidence only and never changes the independent verdict.
+    const localBaseEcosystem = lookupLocalBaseEcosystem(input?.url);
+    const baseSelection = selectBaseEcosystemRecord(ml?.baseEcosystem, localBaseEcosystem);
+    const baseEcosystem = baseSelection.record;
+
+    // URL v2 diagnostics remain separate from primary checks and local catalog evidence.
     recordVerdict("analyze_url", baseResult.verdict);
+    const mlForDiagnostics = {
+      ...ml,
+      baseEcosystem,
+      checks: Array.isArray(ml?.checks)
+        ? ml.checks.filter(check => check?.id !== "base_ecosystem_directory")
+        : []
+    };
+    const mlDiagnostics = buildUrlV2Diagnostics(mlForDiagnostics);
     return {
       ...baseResult,
+      mlDiagnostics,
       ml,
       domainIntelligence,
-      baseEcosystem: ml?.baseEcosystem || null
+      baseEcosystem,
+      baseEcosystemSource: baseSelection.source
     };
   }],
   ["/api/check-payment", async input => {

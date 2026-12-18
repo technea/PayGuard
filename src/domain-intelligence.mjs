@@ -1,10 +1,13 @@
-import dns from "node:dns/promises";
+import dns, { Resolver } from "node:dns/promises";
 import tls from "node:tls";
 import net from "node:net";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { domainToASCII } from "node:url";
 
 const IANA_RDAP_BOOTSTRAP = "https://data.iana.org/rdap/dns.json";
 const CRT_SH_ENDPOINT = "https://crt.sh/";
+const DEFAULT_DNS_RESOLVER = new Resolver({ timeout: 3500, tries: 1 });
 const CACHE_LIMIT = 500;
 const cache = new Map();
 let bootstrapCache = { expiresAt: 0, value: null };
@@ -17,6 +20,38 @@ const MULTI_LABEL_SUFFIXES = new Set([
   "org.in", "gen.in", "ind.in", "co.za", "org.za", "net.za", "com.cn",
   "com.ua", "com.pl", "com.de", "com.fr"
 ]);
+
+function loadPublicSuffixRules() {
+  try {
+    const source = readFileSync(new URL("../data/public_suffix_list.dat", import.meta.url), "utf8");
+    const exact = new Set();
+    const wildcard = new Set();
+    const exceptions = new Set();
+    for (const rawLine of source.split(/\r?\n/)) {
+      const line = rawLine.trim().toLowerCase();
+      if (!line || line.startsWith("//")) continue;
+      if (line.startsWith("!")) {
+        const rule = domainToASCII(line.slice(1));
+        if (rule) exceptions.add(rule);
+      } else if (line.startsWith("*.")) {
+        const rule = domainToASCII(line.slice(2));
+        if (rule) wildcard.add(rule);
+      } else {
+        const rule = domainToASCII(line);
+        if (rule) exact.add(rule);
+      }
+    }
+    if (!exact.size) return null;
+    return { exact, wildcard, exceptions };
+  } catch {
+    return null;
+  }
+}
+
+const PUBLIC_SUFFIX_RULES = loadPublicSuffixRules();
+const PUBLIC_SUFFIX_LIST_SOURCE = PUBLIC_SUFFIX_RULES
+  ? "Bundled Public Suffix List (ICANN and PRIVATE sections)"
+  : "Curated fallback suffix list";
 
 function normalizePublicHostname(value) {
   if (typeof value !== "string" || !value.trim() || value.length > 253) return null;
@@ -37,9 +72,33 @@ export function getRegistrableDomain(value) {
   const host = normalizePublicHostname(value);
   if (!host) return null;
   const labels = host.split(".");
-  if (labels.length <= 2) return host;
-  const suffix2 = labels.slice(-2).join(".");
-  return MULTI_LABEL_SUFFIXES.has(suffix2) ? labels.slice(-3).join(".") : suffix2;
+  if (!PUBLIC_SUFFIX_RULES) {
+    if (labels.length <= 2) return host;
+    const suffix2 = labels.slice(-2).join(".");
+    return MULTI_LABEL_SUFFIXES.has(suffix2) ? labels.slice(-3).join(".") : suffix2;
+  }
+
+  let publicSuffixLength = 1; // PSL implicit default rule: "*"
+  let exceptionLength = 0;
+  for (let index = 0; index < labels.length; index += 1) {
+    const candidate = labels.slice(index).join(".");
+    const candidateLength = labels.length - index;
+    if (PUBLIC_SUFFIX_RULES.exceptions.has(candidate)) {
+      exceptionLength = Math.max(exceptionLength, candidateLength);
+    }
+    if (PUBLIC_SUFFIX_RULES.exact.has(candidate)) {
+      publicSuffixLength = Math.max(publicSuffixLength, candidateLength);
+    }
+    if (index < labels.length - 1) {
+      const wildcardBase = labels.slice(index + 1).join(".");
+      if (PUBLIC_SUFFIX_RULES.wildcard.has(wildcardBase)) {
+        publicSuffixLength = Math.max(publicSuffixLength, candidateLength);
+      }
+    }
+  }
+  if (exceptionLength > 0) publicSuffixLength = exceptionLength - 1;
+  if (labels.length <= publicSuffixLength) return null;
+  return labels.slice(-(publicSuffixLength + 1)).join(".");
 }
 
 function cacheGet(key) {
@@ -256,47 +315,217 @@ async function queryCertificateTransparency(domain, fetchImpl) {
 }
 
 
-async function queryDns(domain, fetchImpl) {
+function dnsErrorStatus(error) {
+  const code = String(error?.code || "");
+  if (code === "ENODATA") return "NO_RECORD";
+  if (code === "ENOTFOUND" || code === "NXDOMAIN") return "NXDOMAIN";
+  if (code === "ETIMEOUT" || code === "ETIMEDOUT") return "TIMEOUT";
+  if (code === "EAI_AGAIN" || code === "SERVFAIL") return "TEMPORARY_FAILURE";
+  if (code === "EREFUSED" || code === "ECONNREFUSED") return "REFUSED";
+  return "UNAVAILABLE";
+}
+
+function normalizeDnsRecords(type, records) {
+  if (!Array.isArray(records)) return [];
+  if (type === "MX") {
+    return records.slice(0, 10).map(record => ({
+      exchange: String(record?.exchange || "").slice(0, 253),
+      priority: Number.isInteger(record?.priority) ? record.priority : null
+    })).filter(record => record.exchange);
+  }
+  if (type === "CAA") {
+    return records.slice(0, 10).map(record => ({
+      critical: Number.isInteger(record?.critical) ? record.critical : null,
+      issue: typeof record?.issue === "string" ? record.issue.slice(0, 253) : null,
+      issuewild: typeof record?.issuewild === "string" ? record.issuewild.slice(0, 253) : null,
+      iodef: typeof record?.iodef === "string" ? record.iodef.slice(0, 253) : null
+    }));
+  }
+  if (["TXT", "DMARC", "MTA_STS", "TLS_RPT"].includes(type)) {
+    return records.slice(0, 10).map(chunks =>
+      (Array.isArray(chunks) ? chunks.join("") : String(chunks || "")).slice(0, 500)
+    ).filter(Boolean);
+  }
+  return records.slice(0, 10).filter(value => typeof value === "string").map(value => value.slice(0, 253));
+}
+
+function statusForTxtRecord(record, status) {
+  if (record) return "AVAILABLE";
+  if (["AVAILABLE", "NO_RECORD", "NXDOMAIN"].includes(status)) return "NOT_FOUND";
+  return status || "NOT_CHECKED";
+}
+
+function buildEmailSecuritySummary(dnsRecords, queryStatus) {
+  const rootTxt = Array.isArray(dnsRecords.TXT) ? dnsRecords.TXT : [];
+  const dmarcTxt = Array.isArray(dnsRecords.DMARC) ? dnsRecords.DMARC : [];
+  const mtaStsTxt = Array.isArray(dnsRecords.MTA_STS) ? dnsRecords.MTA_STS : [];
+  const tlsRptTxt = Array.isArray(dnsRecords.TLS_RPT) ? dnsRecords.TLS_RPT : [];
+  const spf = rootTxt.find(value => /^v=spf1(?:\s|$)/i.test(value)) || null;
+  const dmarc = dmarcTxt.find(value => /^v=DMARC1(?:\s*;|$)/i.test(value)) || null;
+  const dmarcPolicy = dmarc?.match(/(?:^|;)\s*p\s*=\s*(none|quarantine|reject)(?:;|$)/i)?.[1]?.toLowerCase() || null;
+  const mtaSts = mtaStsTxt.find(value => /^v=STSv1(?:\s*;|$)/i.test(value)) || null;
+  const tlsRpt = tlsRptTxt.find(value => /^v=TLSRPTv1(?:\s*;|$)/i.test(value)) || null;
+  return {
+    spf: { status: spf ? "AVAILABLE" : statusForTxtRecord(spf, queryStatus.TXT), record: spf },
+    dmarc: {
+      status: dmarc ? "AVAILABLE" : statusForTxtRecord(dmarc, queryStatus.DMARC),
+      record: dmarc,
+      policy: dmarcPolicy
+    },
+    mta_sts: { status: mtaSts ? "AVAILABLE" : statusForTxtRecord(mtaSts, queryStatus.MTA_STS), record: mtaSts },
+    tls_reporting: { status: tlsRpt ? "AVAILABLE" : statusForTxtRecord(tlsRpt, queryStatus.TLS_RPT), record: tlsRpt },
+    note: "These DNS records describe email-domain policy and reporting posture. Their presence does not prove a website is legitimate or prevent phishing."
+  };
+}
+
+async function queryDns(domain, dnsResolver = DEFAULT_DNS_RESOLVER) {
   const key = "dns:" + domain;
   const cached = cacheGet(key);
   if (cached) return cached;
-  const types = ["A", "AAAA", "MX", "NS", "CAA"];
+  const resolvers = {
+    A: () => dnsResolver.resolve4(domain),
+    AAAA: () => dnsResolver.resolve6(domain),
+    MX: () => dnsResolver.resolveMx(domain),
+    NS: () => dnsResolver.resolveNs(domain),
+    CAA: () => dnsResolver.resolveCaa(domain),
+    TXT: () => dnsResolver.resolveTxt(domain),
+    DMARC: () => dnsResolver.resolveTxt("_dmarc." + domain),
+    MTA_STS: () => dnsResolver.resolveTxt("_mta-sts." + domain),
+    TLS_RPT: () => dnsResolver.resolveTxt("_smtp._tls." + domain)
+  };
+  const types = Object.keys(resolvers);
   const answers = await Promise.all(types.map(async type => {
-    const endpoint = new URL("https://cloudflare-dns.com/dns-query");
-    endpoint.searchParams.set("name", domain);
-    endpoint.searchParams.set("type", type);
-    const fetched = await readJson(endpoint.toString(), fetchImpl, {
-      timeoutMs: 5000,
-      maxBytes: 256_000,
-      headers: { accept: "application/dns-json" }
-    });
-    if (fetched.status !== "OK") return { type, status: fetched.status, count: null, authenticated: false };
-    const dnsResponse = fetched.response;
-    if (!Number.isInteger(dnsResponse?.Status)) return { type, status: "INVALID_RESPONSE", count: null, authenticated: false };
-    if (dnsResponse.Status === 3) return { type, status: "NOT_FOUND", count: 0, authenticated: dnsResponse.AD === true };
-    if (dnsResponse.Status !== 0) return { type, status: "DNS_ERROR", count: null, authenticated: dnsResponse.AD === true };
-    const matching = Array.isArray(dnsResponse.Answer)
-      ? dnsResponse.Answer.filter(record => Number(record?.type) === ({ A: 1, NS: 2, CAA: 257, MX: 15, AAAA: 28 }[type]))
-      : [];
-    return { type, status: "AVAILABLE", count: matching.length, authenticated: dnsResponse.AD === true,
-      records: matching.slice(0, 10).map(record => String(record.data || "").slice(0, 240)) };
+    try {
+      const records = normalizeDnsRecords(type, await resolvers[type]());
+      return { type, status: "AVAILABLE", count: records.length, records };
+    } catch (error) {
+      const status = dnsErrorStatus(error);
+      return { type, status, count: status === "NO_RECORD" || status === "NXDOMAIN" ? 0 : null, records: [] };
+    }
   }));
-  const completed = answers.filter(item => item.status === "AVAILABLE" || item.status === "NOT_FOUND").length;
+  const completed = answers.filter(item =>
+    ["AVAILABLE", "NO_RECORD", "NXDOMAIN"].includes(item.status)
+  ).length;
+  const addressStatuses = answers.filter(item => item.type === "A" || item.type === "AAAA");
+  // A resolver may answer NXDOMAIN for the apex while returning NO_RECORD for
+  // optional TXT subdomains. Use both apex address lookups to decide host absence.
+  const hostnameNxDomain = addressStatuses.length === 2 &&
+    addressStatuses.every(item => item.status === "NXDOMAIN");
   const result = {
-    provider: "Cloudflare DNS over HTTPS",
-    status: completed === types.length ? "AVAILABLE" : completed > 0 ? "PARTIAL" : "UNAVAILABLE",
+    provider: "System-configured DNS resolver (Node DNS)",
+    status: hostnameNxDomain ? "NOT_FOUND" :
+      completed === types.length ? "AVAILABLE" : completed > 0 ? "PARTIAL" : "UNAVAILABLE",
     domain,
     record_counts: Object.fromEntries(answers.map(item => [item.type, item.count])),
     _record_values: Object.fromEntries(answers.map(item => [item.type, item.records || []])),
     query_status: Object.fromEntries(answers.map(item => [item.type, item.status])),
-    dnssec_authenticated_data: answers.some(item => item.authenticated),
-    nxdomain: answers.length > 0 && answers.every(item => item.status === "NOT_FOUND"),
+    email_security: buildEmailSecuritySummary(
+      Object.fromEntries(answers.map(item => [item.type, item.records || []])),
+      Object.fromEntries(answers.map(item => [item.type, item.status]))
+    ),
+    // The Node system-resolver API does not expose the DNSSEC AD bit. Do not infer
+    // DNSSEC validation from ordinary successful DNS answers.
+    dnssec_authenticated_data: null,
+    dnssec_status: "NOT_CHECKED",
+    nxdomain: hostnameNxDomain,
     checked_record_types: types
   };
-  if (result.status === "AVAILABLE") cacheSet(key, result, 10 * 60 * 1000);
+  if (["AVAILABLE", "NOT_FOUND"].includes(result.status)) cacheSet(key, result, 10 * 60 * 1000);
   return result;
 }
 
+function reverseIpv6Nibbles(value) {
+  const address = String(value || "").toLowerCase();
+  if (address.includes("%") || address.includes(".")) return null;
+  const parts = address.split("::");
+  if (parts.length > 2) return null;
+  const left = parts[0] ? parts[0].split(":") : [];
+  const right = parts.length === 2 && parts[1] ? parts[1].split(":") : [];
+  const missing = 8 - left.length - right.length;
+  if ((parts.length === 1 && missing !== 0) || (parts.length === 2 && missing < 1)) return null;
+  const groups = parts.length === 1 ? left : [...left, ...Array(missing).fill("0"), ...right];
+  if (groups.length !== 8 || groups.some(group => !/^[0-9a-f]{1,4}$/.test(group))) return null;
+  const hex = groups.map(group => group.padStart(4, "0")).join("");
+  return hex.split("").reverse().join(".");
+}
+
+function buildCymruOriginQuery(address) {
+  const family = net.isIP(address);
+  if (family === 4) return address.split(".").reverse().join(".") + ".origin.asn.cymru.com";
+  if (family === 6) {
+    const reversed = reverseIpv6Nibbles(address);
+    return reversed ? reversed + ".origin6.asn.cymru.com" : null;
+  }
+  return null;
+}
+
+function parseCymruOrigin(txt, address) {
+  const fields = String(txt || "").split("|").map(value => value.trim());
+  if (fields.length < 5 || !/^\d+$/.test(fields[0])) return null;
+  return {
+    ip_address: address,
+    asn: Number(fields[0]),
+    prefix: fields[1] || null,
+    country_code: fields[2] || null,
+    registry: fields[3] || null,
+    allocated: fields[4] || null,
+    network_name: null
+  };
+}
+
+async function queryCymruAsn(address, dnsResolver = DEFAULT_DNS_RESOLVER) {
+  const key = "asn:" + address;
+  const cached = cacheGet(key);
+  if (cached) return cached;
+  const queryName = buildCymruOriginQuery(address);
+  if (!queryName || !isPublicAddress(address)) {
+    return { ip_address: address, status: "NOT_APPLICABLE" };
+  }
+  try {
+    const txt = await dnsResolver.resolveTxt(queryName);
+    const first = Array.isArray(txt?.[0]) ? txt[0].join("") : "";
+    const origin = parseCymruOrigin(first, address);
+    if (!origin) {
+      const result = { ip_address: address, status: "NO_MAPPING" };
+      cacheSet(key, result, 10 * 60 * 1000);
+      return result;
+    }
+    try {
+      const asDetails = await dnsResolver.resolveTxt("AS" + origin.asn + ".asn.cymru.com");
+      const detailText = Array.isArray(asDetails?.[0]) ? asDetails[0].join("") : "";
+      const detailFields = detailText.split("|").map(value => value.trim());
+      if (detailFields.length >= 5 && /^\d+$/.test(detailFields[0])) {
+        origin.network_name = detailFields.slice(4).join(" | ").slice(0, 240) || null;
+      }
+    } catch {
+      // Origin ASN remains useful even when the optional ASN description lookup fails.
+    }
+    const result = { ...origin, status: "AVAILABLE" };
+    cacheSet(key, result, 30 * 60 * 1000);
+    return result;
+  } catch (error) {
+    return { ip_address: address, status: dnsErrorStatus(error) };
+  }
+}
+
+async function queryCymruAsnForAddresses(addresses, dnsResolver = DEFAULT_DNS_RESOLVER) {
+  const unique = [...new Set((Array.isArray(addresses) ? addresses : [])
+    .filter(address => typeof address === "string" && isPublicAddress(address)))].slice(0, 5);
+  if (!unique.length) return {
+    provider: "Team Cymru IP-to-ASN DNS",
+    method: "DNS TXT lookup; no HTTP API or API key",
+    status: "NOT_APPLICABLE",
+    records: []
+  };
+  const records = await Promise.all(unique.map(address => queryCymruAsn(address, dnsResolver)));
+  const available = records.filter(record => record.status === "AVAILABLE").length;
+  return {
+    provider: "Team Cymru IP-to-ASN DNS",
+    method: "DNS TXT lookup; no HTTP API or API key",
+    status: available === records.length ? "AVAILABLE" : available > 0 ? "PARTIAL" : "UNAVAILABLE",
+    records
+  };
+}
 
 function isPublicAddress(value) {
   const family = net.isIP(value);
@@ -440,20 +669,23 @@ export async function inspectDomainIntelligence(value, options = {}) {
       rdap: { provider: "IANA RDAP bootstrap", status: "NOT_APPLICABLE" },
       certificate_transparency: { provider: "crt.sh Certificate Transparency", status: "NOT_APPLICABLE" },
       tls_certificate: { provider: "Node TLS", status: "NOT_APPLICABLE" },
-      hosting: { status: "NOT_CHECKED", reason: "IP network/hosting attribution is not configured." },
+      hosting: { status: "NOT_CHECKED", reason: "No public IP address was available for ASN attribution." },
       independent_audits: { status: "NOT_CHECKED", providers: ["CertiK"] }
     };
   }
   const fetchImpl = options.fetchImpl || globalThis.fetch;
+  const dnsResolver = options.dnsResolver || DEFAULT_DNS_RESOLVER;
   const tlsInspector = options.tlsInspector || inspectTlsCertificate;
   const [rdap, certificateTransparency, dns, tlsCertificate] = await Promise.all([
     queryRdap(domain, fetchImpl),
     queryCertificateTransparency(domain, fetchImpl),
-    queryDns(domain, fetchImpl),
+    queryDns(domain, dnsResolver),
     Promise.resolve().then(() => tlsInspector(host, options.tlsOptions || {}))
       .catch(() => ({ provider: "Node TLS", status: "INSPECTION_FAILED", hostname: host }))
   ]);
   const dnsRecords = dns._record_values || {};
+  const publicAddresses = [...(dnsRecords.A || []), ...(dnsRecords.AAAA || [])].slice(0, 10);
+  const asnLookup = await queryCymruAsnForAddresses(publicAddresses, dnsResolver);
   const dnsPublic = { ...dns, record_values: dnsRecords };
   delete dnsPublic._record_values;
   const states = [rdap.status, certificateTransparency.status, dns.status];
@@ -463,24 +695,27 @@ export async function inspectDomainIntelligence(value, options = {}) {
   return {
     status: available === 3 ? "AVAILABLE" : available > 0 ? "PARTIAL" : "UNAVAILABLE",
     domain,
+    registrable_domain_source: PUBLIC_SUFFIX_LIST_SOURCE,
     checked_at: new Date().toISOString(),
     rdap,
     certificate_transparency: certificateTransparency,
     dns: dnsPublic,
     tls_certificate: tlsCertificate,
     hosting: {
-      status: "PARTIAL",
-      resolved_ip_addresses: [...(dnsRecords.A || []), ...(dnsRecords.AAAA || [])].slice(0, 10),
+      status: asnLookup.status === "AVAILABLE" ? "AVAILABLE" :
+        asnLookup.status === "PARTIAL" ? "PARTIAL" : "NOT_CHECKED",
+      resolved_ip_addresses: publicAddresses,
       nameservers: dnsRecords.NS || [],
-      organisation_status: "NOT_CHECKED",
-      note: "DNS IP and nameserver records are shown. Hosting organisation/ASN attribution requires a separate IP registration lookup."
+      organisation_status: asnLookup.status,
+      asn_lookup: asnLookup,
+      note: "ASN records identify the BGP network announcing the resolved IP. CDNs, shared hosting and anycast can show an edge/network operator rather than the website's origin host."
     },
     independent_audits: {
       status: "NOT_CHECKED",
       providers: ["CertiK"],
       note: "Independent smart-contract audit providers are not queried in this domain-intelligence pass."
     },
-    interpretation: "Registration age, DNS records and certificate history are contextual signals, not proof that a website is legitimate or malicious. Registrable-domain extraction uses a curated common multi-label public-suffix list and may not cover every private suffix."
+    interpretation: "Registration age, DNS records, ASN origin, TLS and certificate history are contextual signals, not proof that a website is legitimate or malicious. DNSSEC is not checked by the system resolver. Registrable-domain extraction uses a curated common multi-label public-suffix list and may not cover every private suffix."
   };
 }
 

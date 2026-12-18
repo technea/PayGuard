@@ -35,7 +35,15 @@ before(async () => {
   baseUrl = "http://127.0.0.1:" + port;
   child = spawn(process.execPath, ["server.mjs"], {
     cwd,
-    env: { ...process.env, HOST: "127.0.0.1", PORT: String(port), PHISHTANK_API_KEY: "", URLHAUS_AUTH_KEY: "" },
+    env: {
+      ...process.env,
+      HOST: "127.0.0.1",
+      PORT: String(port),
+      PHISHTANK_API_KEY: "",
+      URLHAUS_AUTH_KEY: "",
+      PAYGUARD_ML_API_URL: "",
+      PAYGUARD_ML_API_TOKEN: ""
+    },
     stdio: "ignore"
   });
   await waitForReady(baseUrl);
@@ -64,10 +72,33 @@ test("GET /agent serves the redesigned evidence-first StockShield Agent and reta
   assert.doesNotMatch(html, /TOKEN_DB|96 \/ 100|100\.2% Chainlink PoR|38ms/);
 });
 
-test("URL analysis proxy forwards Base directory evidence from URL v2", async () => {
+test("URL analysis uses the local Base snapshot as a fallback and prefers fresher backend metadata", async () => {
   const source = await readFile(new URL("../server.mjs", import.meta.url), "utf8");
-  assert.match(source, /baseEcosystem:\s*data\.base_ecosystem/);
-  assert.match(source, /baseEcosystem:\s*ml\?\.baseEcosystem \|\| null/);
+  assert.match(source, /lookupLocalBaseEcosystem\(input\?\.url\)/);
+  assert.match(source, /selectBaseEcosystemRecord\(ml\?\.baseEcosystem, localBaseEcosystem\)/);
+  assert.match(source, /baseEcosystemSource:\s*baseSelection\.source/);
+});
+
+test("URL analysis reports unavailable URL v2 and Base catalog checks explicitly", async () => {
+  const response = await fetch(baseUrl + "/api/analyze-url", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ url: "https://morpho.org/" })
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(typeof body.verdict, "string");
+  assert.equal(body.ml.status, "NOT_CONFIGURED");
+  assert.equal(body.baseEcosystem.status, "ECOSYSTEM_LISTED_UNVERIFIED");
+  assert.equal(body.baseEcosystem.source, "BUNDLED_LOCAL_SNAPSHOT");
+  assert.equal(body.baseEcosystem.matched_projects[0].name, "Morpho");
+  assert.equal(body.baseEcosystem.verified_official, false);
+  assert.equal(body.baseEcosystemSource, "BUNDLED_LOCAL_SNAPSHOT");
+  assert.ok(Array.isArray(body.mlDiagnostics));
+  assert.ok(body.mlDiagnostics.some(item => item.id === "url_v2_analysis_service" && item.status === "unavailable"));
+  assert.equal(body.mlDiagnostics.some(item => item.id === "base_ecosystem_directory" && item.status === "unavailable"), false);
+  assert.equal(body.checks.some(item => item.id === "url_v2_analysis_service"), false);
+  assert.equal(body.checks.some(item => item.id === "base_ecosystem_directory"), false);
 });
 
 test("URL Analysis UI hides optional reputation providers and keeps passive hostname intelligence", async () => {
@@ -76,16 +107,29 @@ test("URL Analysis UI hides optional reputation providers and keeps passive host
   const html = await response.text();
   assert.doesNotMatch(html, /checkReputation:true|PhishTank|URLhaus|Phishing and malware reputation|reputationBlock/i);
   assert.match(html, /checkDomainIntelligence:true/);
-  assert.match(html, /public RDAP, DNS and certificate databases/i);
+  assert.match(html, /public RDAP and Certificate Transparency sources/i);
+  assert.match(html, /hostname DNS and TLS may be inspected/i);
+  assert.match(html, /does not fetch or render the target page/i);
   assert.ok(html.includes("body:JSON.stringify({url:rawUrl,checkDomainIntelligence:true})"));
   assert.match(html, /URL structure and domain signals/);
   assert.match(html, /Evidence and status mapping/);
   assert.match(html, /BASE DIRECTORY MATCH/);
   assert.match(html, /Base ecosystem directory/);
+  assert.match(html, /Lookup source/);
   assert.match(html, /TLS certificate/);
   assert.match(html, /TLS hostname match/);
   assert.match(html, /Recent certificate transparency observations/);
   assert.match(html, /CertiK audit lookup/);
+  assert.match(html, /Network \/ ASN attribution/);
+  assert.match(html, /URL v2 diagnostics/);
+  assert.match(html, /Primary findings/);
+  assert.match(html, /DNSSEC validation/);
+  assert.match(html, /SPF policy/);
+  assert.match(html, /DMARC policy/);
+  assert.match(html, /MTA-STS/);
+  assert.match(html, /SMTP TLS reporting/);
+  assert.match(html, /Domain parsing source/);
+  assert.match(html, /system resolver does not expose the validation bit/);
 });
 
 test("URL API flags PayBox-lookalike pattern without visiting URL", async () => {
