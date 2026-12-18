@@ -34,8 +34,8 @@
   --pg-accent-soft: #f0f2ff;
   --pg-display: var(--pg-base-body-font);
   --pg-mono: var(--pg-base-mono);
+}
 
-  
 html, body {
   background: var(--pg-base-canvas) !important;
   color: var(--pg-base-ink);
