@@ -487,7 +487,7 @@ test("server rate limiting rejects excessive requests with HTTP 429", async () =
 });
 
 
-test("security workspace fails closed and keeps experimental ML diagnostic-only", async () => {
+test("security workspace fails closed without exposing experimental ML predictions", async () => {
   const response = await fetch(baseUrl + "/workspace");
   assert.equal(response.status, 200);
   const html = await response.text();
