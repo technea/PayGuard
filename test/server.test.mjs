@@ -48,12 +48,14 @@ test("health endpoint reports read-only service mode", async () => {
   assert.equal(body.ok, true);
   assert.equal(body.paymentExecution, false);
 });
-test("URL Analysis UI does not request or display the removed Google Web Risk integration", async () => {
+test("URL Analysis UI opts into live reputation and passive hostname intelligence checks", async () => {
   const response = await fetch(baseUrl + "/assets/url-analysis.html");
   assert.equal(response.status, 200);
   const html = await response.text();
-  assert.doesNotMatch(html, /checkReputation: true|Google Web Risk|Web Risk|threat intelligence/i);
-  assert.ok(html.includes("body:JSON.stringify({url:rawUrl})"));
+  assert.match(html, /checkReputation:true/);
+  assert.match(html, /checkDomainIntelligence:true/);
+  assert.match(html, /public registration and certificate databases/i);
+  assert.ok(html.includes("body:JSON.stringify({url:rawUrl,checkReputation:true,checkDomainIntelligence:true})"));
   assert.match(html, /URL structure and domain signals/);
   assert.match(html, /Evidence and status mapping/);
 });
