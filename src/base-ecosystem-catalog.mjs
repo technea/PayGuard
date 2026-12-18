@@ -92,6 +92,12 @@ export function selectBaseEcosystemRecord(backendRecord, localRecord) {
   const backend = backendRecord && typeof backendRecord === "object" ? backendRecord : null;
   const local = localRecord && typeof localRecord === "object" ? localRecord : null;
   if (!local) return { record: backend, source: backend ? "BACKEND_URL_V2" : "UNAVAILABLE" };
+  // Exact hostname membership from the first-party bundled snapshot is the
+  // authoritative local verification signal; a newer backend catalog must
+  // not downgrade that deterministic exact-host match.
+  if (local.base_directory_verified === true) {
+    return { record: local, source: "BUNDLED_LOCAL_SNAPSHOT" };
+  }
   if (!backend) return { record: local, source: "BUNDLED_LOCAL_SNAPSHOT" };
 
   const backendTime = Date.parse(backend.catalog_generated_at || "");
