@@ -17,7 +17,11 @@ function fixtureFetch({ unavailable = false } = {}) {
     });
     if (value.includes("scam-database") && value.endsWith("domains.json")) return Response.json(["scam.example"]);
     if (value.includes("scam-database") && value.endsWith("address.json")) return Response.json([address]);
-    if (value.includes("phantom/blocklist")) return new Response("---\n  - url: phantom-bad.example\n    versionTag: "0.13.0"\n  - url: phantom-second.example\n", { status: 200 });
+    if (value.includes("phantom/blocklist")) return new Response(`---
+  - url: phantom-bad.example
+    versionTag: '0.13.0'
+  - url: phantom-second.example
+`, { status: 200 });
     if (value.endsWith("/protocols")) return Response.json([
       { name: "Example Protocol", slug: "example-protocol", url: "https://protocol.example", category: "DEX" }
     ]);
@@ -71,7 +75,11 @@ test("Phantom feed falls back to jsDelivr and parses the upstream YAML list sche
     }
     if (value.includes("cdn.jsdelivr.net/gh/phantom/blocklist")) {
       calls.push("fallback");
-      return new Response("---\\n  - url: phantom-one.example\\n    versionTag: \\"0.13.0\\"\\n  - url: phantom-two.example\\n", { status: 200 });
+      return new Response(`---
+  - url: phantom-one.example
+    versionTag: '0.13.0'
+  - url: phantom-two.example
+`, { status: 200 });
     }
     return fixture(url);
   };
