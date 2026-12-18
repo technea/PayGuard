@@ -512,7 +512,8 @@ test("URL Analysis dashboard restores shared navigation, theme control, and sing
   assert.equal(shellResponse.status, 200);
   const shell = await shellResponse.text();
   assert.match(shell, /pg-theme-toggle/);
-  assert.match(shell, /payguard-dashboard-theme/);
+  assert.match(shell, /localStorage\.getItem\("payguard-theme"\)/);
+  assert.doesNotMatch(shell, /payguard-dashboard-theme/);
   assert.match(shell, /Switch to light mode/);
   assert.match(shell, /className = "pg-sidebar agent-sidebar"/);
   assert.match(shell, /<span>StockShield<\/span>/);
