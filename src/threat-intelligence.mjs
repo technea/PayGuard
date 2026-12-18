@@ -4,7 +4,7 @@ const SOURCES = Object.freeze({
   metamask: { name: "MetaMask eth-phishing-detect", url: "https://raw.githubusercontent.com/MetaMask/eth-phishing-detect/main/src/config.json", ttlMs: 900000 },
   scamsnifferDomains: { name: "ScamSniffer domain database", url: "https://raw.githubusercontent.com/scamsniffer/scam-database/main/blacklist/domains.json", ttlMs: 900000 },
   scamsnifferAddresses: { name: "ScamSniffer address database", url: "https://raw.githubusercontent.com/scamsniffer/scam-database/main/blacklist/address.json", ttlMs: 900000 },
-  phantom: { name: "Phantom blocklist", url: "https://raw.githubusercontent.com/phantom/blocklist/master/blocklist/blocklist.yaml", fallbackUrls: ["https://cdn.jsdelivr.net/gh/phantom/blocklist@master/blocklist/blocklist.yaml"], ttlMs: 1800000 },
+  phantom: { name: "Phantom blocklist", url: "https://raw.githubusercontent.com/phantom/blocklist/master/blocklist.yaml", fallbackUrls: ["https://cdn.jsdelivr.net/gh/phantom/blocklist@master/blocklist.yaml"], ttlMs: 1800000 },
   defillama: { name: "DefiLlama protocol directory", url: "https://api.llama.fi/protocols", ttlMs: 3600000 }
 });
 const cache = new Map();
@@ -189,8 +189,9 @@ export async function inspectThreatIntelligence(input, { fetchImpl = globalThis.
   }));
   const available = sources.filter(source => source.status === "AVAILABLE").length;
   const exactMatch = findings.some(item => item.type === "EXACT_BLOCKLIST_MATCH");
+  const coverageComplete = available === sources.length;
   return {
-    status: exactMatch ? "MATCH" : available ? "NO_MATCH" : "UNAVAILABLE",
+    status: exactMatch ? "MATCH" : coverageComplete ? "NO_MATCH" : available > 0 ? "PARTIAL" : "UNAVAILABLE",
     verdict: exactMatch ? "KNOWN_MALICIOUS" : fuzzy ? "SUSPICIOUS_LOOKALIKE" : "UNKNOWN",
     matched: exactMatch, host, registrable_domain: getRegistrableDomain(host) || host,
     allowlist_match: allowlistMatch,
