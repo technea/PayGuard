@@ -1123,7 +1123,9 @@ export async function analyzeUrlSecurity(input, options = {}) {
       );
     } else {
       addUrlCheck(
-        "threat_intelligence_incomplete",
+        reputation.status === "UNAVAILABLE"
+          ? "threat_intelligence_unavailable"
+          : "threat_intelligence_incomplete",
         "info",
         "Threat-intelligence coverage is incomplete or unavailable. This URL is not verified.",
         "unknown"
