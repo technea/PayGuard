@@ -89,7 +89,7 @@ function validRdapService(value) {
     const url = new URL(value);
     return url.protocol === "https:" && !url.username && !url.password &&
       !url.hostname.endsWith(".local") && !url.hostname.endsWith(".localhost") &&
-      url.hostname.includes(".") && !/^\d+(?:\.\d+){3}$/.test(url.hostname);
+      url.hostname.includes(".") && !url.hostname.includes(":") && !/^\d+(?:\.\d+){3}$/.test(url.hostname);
   } catch {
     return false;
   }
