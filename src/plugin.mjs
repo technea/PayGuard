@@ -692,9 +692,11 @@ const CONFUSABLE_LATIN = Object.freeze({
 });
 
 function foldConfusables(value) {
-  return String(value || "").normalize("NFKC").toLowerCase().replace(/[аɑαвЬсϲԁеεёғһніιјкκмոпоορρѕтτυѵхχуӏⅼ０１]/g, character =>
-    CONFUSABLE_LATIN[character] || character
-  );
+  let normalized = String(value || "").normalize("NFKC").toLowerCase();
+  for (const [confusable, latin] of Object.entries(CONFUSABLE_LATIN)) {
+    normalized = normalized.replaceAll(confusable, latin);
+  }
+  return normalized;
 }
 
 function detectKnownBrandLookalikes(host, rawHost) {
