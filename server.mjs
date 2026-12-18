@@ -24,7 +24,7 @@ import { BAZAAR_DISCOVERY_METADATA, build402Challenge, verifyPaymentProof } from
 import { proxyStockShieldRequest } from "./src/stockshield-proxy.mjs";
 import { analyzeStockUrl } from "./src/stock-url-analysis.mjs";
 import { inspectDomainIntelligence } from "./src/domain-intelligence.mjs";
-import { mergeUrlAnalysisChecks } from "./src/url-analysis-checks.mjs";
+import { buildUrlV2Diagnostics } from "./src/url-analysis-checks.mjs";
 import { analyzeWebsiteSnapshot } from "./src/website-scanner/index.mjs";
 import { listBaseTokenizedStocks } from "./src/tokenized-stock-directory.mjs";
 import { getStockShieldHistory, StockShieldHistoryError } from "./src/stockshield-history.mjs";
@@ -686,10 +686,10 @@ const routes = new Map([
     ]);
     // Experimental URL ML and passive domain metadata are diagnostic only and cannot promote a domain to trusted.
     recordVerdict("analyze_url", baseResult.verdict);
-    const checks = mergeUrlAnalysisChecks(baseResult.checks, ml);
+    const mlDiagnostics = buildUrlV2Diagnostics(ml);
     return {
       ...baseResult,
-      checks,
+      mlDiagnostics,
       ml,
       domainIntelligence,
       baseEcosystem: ml?.baseEcosystem || null
