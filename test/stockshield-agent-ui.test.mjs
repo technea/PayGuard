@@ -9,7 +9,7 @@ const css = readFileSync(new URL("../dashboard/client/src/index.css", import.met
 test("dedicated StockShield Agent uses responsive Base-inspired light and dark presentation", () => {
   for (const token of [
     "Investigate a token.", "Understand the evidence.", "workspace-grid", "telemetry",
-    "agent-theme-toggle", "data-theme=\\"dark\\"", "--blue:#0000ff", "--blue:#60a5fa",
+    "agent-theme-toggle", 'data-theme="dark"', "--blue:#0000ff", "--blue:#60a5fa",
     "max-width:1050px", "max-width:760px", "max-width:480px", "prefers-reduced-motion:reduce"
   ]) assert.ok(page.includes(token), "Missing Agent UI token " + token);
   assert.match(page, /background:var\(--blue\)/);
