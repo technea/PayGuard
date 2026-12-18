@@ -25,8 +25,7 @@ import { proxyStockShieldRequest } from "./src/stockshield-proxy.mjs";
 import { analyzeStockUrl } from "./src/stock-url-analysis.mjs";
 import { inspectDomainIntelligence } from "./src/domain-intelligence.mjs";
 import { inspectThreatIntelligence, inspectThreatAddress, getThreatIntelligenceSourceStatus } from "./src/threat-intelligence.mjs";
-import { buildUrlV2Diagnostics } from "./src/url-analysis-checks.mjs";
-import { lookupLocalBaseEcosystem, selectBaseEcosystemRecord } from "./src/base-ecosystem-catalog.mjs";
+import { lookupLocalBaseEcosystem } from "./src/base-ecosystem-catalog.mjs";
 import { analyzeWebsiteSnapshot } from "./src/website-scanner/index.mjs";
 import { listBaseTokenizedStocks } from "./src/tokenized-stock-directory.mjs";
 import { getStockShieldHistory, StockShieldHistoryError } from "./src/stockshield-history.mjs";
@@ -386,246 +385,6 @@ async function readJson(req) {
     throw error;
   }
 }
-const PHISHUNT_SOURCE_FLAGS = new Set([
-  "malicious_google",
-  "malicious_openphish",
-  "malicious_phishtank",
-  "malicious_tweetfeed",
-  "malicious_urlscan"
-]);
-
-function normalizePhishuntThreatIntel(payload) {
-  const raw = payload?.threat_intel;
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-
-  const allowedStatuses = new Set(["MATCH", "NO_MATCH", "UNAVAILABLE"]);
-  const allowedRiskLevels = new Set(["CRITICAL", "HIGH", "MEDIUM", "LOW", "NONE", "UNKNOWN"]);
-  const allowedVerdicts = new Set(["critical", "high", "medium", "low", "noise", "unknown"]);
-  const allowedScopes = new Set(["DOMAIN", "URL"]);
-
-  const sourceFlags = Array.isArray(raw.source_flags)
-    ? raw.source_flags.filter(value => typeof value === "string" && PHISHUNT_SOURCE_FLAGS.has(value)).slice(0, 5)
-    : [];
-  const topSignals = Array.isArray(raw.top_signals)
-    ? raw.top_signals.slice(0, 5).map(signal => {
-      if (!signal || typeof signal !== "object") return null;
-      const label = typeof signal.label === "string" ? signal.label.slice(0, 100) : null;
-      const name = typeof signal.signal === "string" ? signal.signal.slice(0, 80) : null;
-      const points = Number(signal.points);
-      return label || name
-        ? { signal: name, label, points: Number.isFinite(points) && points >= 0 && points <= 100 ? points : null }
-        : null;
-    }).filter(Boolean)
-    : [];
-  const score = Number(raw.score);
-
-  return {
-    provider: "Phishunt",
-    status: allowedStatuses.has(raw.status) ? raw.status : "UNAVAILABLE",
-    feedState: ["FRESH", "STALE", "UNAVAILABLE"].includes(raw.feed_state) ? raw.feed_state : "UNAVAILABLE",
-    matched: raw.matched === true,
-    matchScope: allowedScopes.has(raw.match_scope) ? raw.match_scope : null,
-    domain: typeof raw.domain === "string" ? raw.domain.slice(0, 253) : null,
-    verdict: allowedVerdicts.has(raw.verdict) ? raw.verdict : "unknown",
-    riskLevel: allowedRiskLevels.has(raw.risk_level) ? raw.risk_level : "UNKNOWN",
-    score: Number.isFinite(score) && score >= 0 && score <= 100 ? score : null,
-    sourceFlags,
-    topSignals
-  };
-}
-
-function applyPhishuntEvidence(analysis, threatIntel) {
-  const result = { ...analysis, threatIntel: threatIntel || null };
-  if (!threatIntel || threatIntel.status !== "MATCH" || threatIntel.matched !== true) return result;
-
-  const severityByRisk = {
-    CRITICAL: "critical",
-    HIGH: "high",
-    MEDIUM: "medium",
-    LOW: "low"
-  };
-  const severity = severityByRisk[threatIntel.riskLevel];
-  if (!severity) return result;
-
-  const sourceText = threatIntel.sourceFlags.length
-    ? threatIntel.sourceFlags.join(", ")
-    : "no corroborating source flag recorded";
-  const signalText = threatIntel.topSignals.length
-    ? threatIntel.topSignals.map(signal => signal.label || signal.signal).filter(Boolean).join(", ")
-    : "no additional signals supplied";
-  const scope = threatIntel.matchScope === "DOMAIN" ? "domain" : "URL";
-  const target = threatIntel.domain || analysis.hostname || "submitted URL";
-  const scoreText = threatIntel.score === null ? "not supplied" : String(threatIntel.score);
-
-  const checks = Array.isArray(analysis.checks) ? [...analysis.checks] : [];
-  checks.push({
-    id: "phishunt_feed_match",
-    severity,
-    status: "match",
-    detail: `Phishunt reports a ${threatIntel.verdict} ${scope} match for ${target} (Phishunt feed score: ${scoreText}). Source flags: ${sourceText}. Signals: ${signalText}. This is advisory feed evidence, not independent confirmation.`
-  });
-
-  result.checks = checks;
-
-  const currentPriority = {
-    KNOWN_MALICIOUS: 5,
-    SUSPICIOUS: 4,
-    CAUTION: 3,
-    UNVERIFIED: 2,
-    NO_KNOWN_THREAT: 1,
-    EXPECTED_DOMAIN_MATCH: 0
-  };
-  const currentVerdictPriority = currentPriority[result.verdict] ?? 2;
-
-  if (severity === "critical" || severity === "high") {
-    if (currentVerdictPriority < currentPriority.SUSPICIOUS) {
-      result.verdict = "SUSPICIOUS";
-      result.riskLevel = threatIntel.riskLevel;
-      result.statusCategory = "SUSPICIOUS";
-      result.summary = "Phishunt returned a high-risk match for this URL. Treat it as suspicious; the feed result is advisory and is not independent confirmation.";
-      result.recommendation = "Do not connect a wallet, sign a transaction, pay, or enter credentials until you independently verify the exact domain.";
-    }
-  } else if (currentVerdictPriority < currentPriority.CAUTION) {
-    result.verdict = "CAUTION";
-    result.riskLevel = threatIntel.riskLevel;
-    result.statusCategory = "CAUTION";
-    result.summary = `Phishunt returned a ${threatIntel.riskLevel.toLowerCase()}-risk match for this URL. Review this advisory signal and verify the exact domain independently.`;
-    result.recommendation = "Review the Phishunt match before proceeding. Do not connect a wallet, sign a transaction, pay, or enter credentials until you verify the exact domain independently.";
-  }
-
-  return result;
-}
-
-async function requestUrlMlPrediction(url) {
-  const endpoint = process.env.PAYGUARD_ML_API_URL;
-  const token = process.env.PAYGUARD_ML_API_TOKEN;
-  if (!endpoint || !token) {
-    return {
-      status: "NOT_CONFIGURED",
-      prediction: null,
-      label: null,
-      probability: null,
-      decisionScore: null,
-      reason: "The VM-hosted ML endpoint and its access token are not configured."
-    };
-  }
-
-  if (typeof url !== "string" || url.length < 8 || url.length > 2048) {
-    return {
-      status: "DEGRADED",
-      prediction: null,
-      label: null,
-      probability: null,
-      decisionScore: null,
-      reason: "A valid URL is required for ML inference."
-    };
-  }
-
-  let target;
-  try {
-    target = new URL(endpoint);
-    if (target.protocol !== "https:") throw new Error("HTTPS is required.");
-    // Older deployment instructions configured the disabled v1 /predict route.
-    // Preserve that host while routing the experimental diagnostic request to v2.
-    const configuredPath = target.pathname.replace(/\/+$/, "");
-    if (configuredPath.endsWith("/predict")) {
-      target.pathname = configuredPath.slice(0, -"/predict".length) + "/analyze-v2";
-    }
-  } catch {
-    return {
-      status: "DEGRADED",
-      prediction: null,
-      label: null,
-      probability: null,
-      decisionScore: null,
-      reason: "The configured ML endpoint is invalid; HTTPS is required."
-    };
-  }
-
-  try {
-    const response = await fetch(target, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: `Bearer ${token}`
-      },
-      body: JSON.stringify({ url }),
-      signal: AbortSignal.timeout(4000)
-    });
-    if (!response.ok) {
-      return {
-        status: "DEGRADED",
-        prediction: null,
-        label: null,
-        probability: null,
-        decisionScore: null,
-        reason: `ML service returned HTTP ${response.status}.`
-      };
-    }
-
-    const data = await response.json();
-    const targetLabel = data?.target_label;
-    if (targetLabel !== 0 && targetLabel !== 1) {
-      return {
-        status: "DEGRADED",
-        prediction: null,
-        label: null,
-        probability: null,
-        decisionScore: null,
-        reason: "ML response did not contain a valid binary target_label."
-      };
-    }
-
-    const probability = data.malicious_probability === null || data.malicious_probability === undefined
-      ? Number.NaN : Number(data.malicious_probability);
-    const decisionScore = data.decision_score === null || data.decision_score === undefined
-      ? Number.NaN : Number(data.decision_score);
-    if (data.model_version === "url_model_v2" &&
-        !(Number.isFinite(probability) && probability >= 0 && probability <= 1)) {
-      // e.g. INVALID_URL: nothing was scored, so do not let the UI render a null score as 0%.
-      return {
-        status: "DEGRADED",
-        prediction: null,
-        label: null,
-        probability: null,
-        decisionScore: null,
-        reason: typeof data.headline === "string" ? data.headline.slice(0, 120) : "URL could not be scored."
-      };
-    }
-    return {
-      status: "AVAILABLE",
-      prediction: targetLabel,
-      // url_model_v2 returns a verdict headline; a bare 0/1 cannot express "uncertain" or "verified".
-      label: typeof data.headline === "string" && data.model_version === "url_model_v2" && data.headline.length <= 120
-        ? data.headline
-        : (targetLabel === 1 ? "PHISHING" : "BENIGN"),
-      probability: Number.isFinite(probability) && probability >= 0 && probability <= 1
-        ? probability : null,
-      decisionScore: Number.isFinite(decisionScore) ? decisionScore : null,
-      scoreType: typeof data.score_type === "string" ? data.score_type : "model_output",
-      modelVersion: typeof data.model_version === "string" ? data.model_version : null,
-      modelStatus: typeof data.model_status === "string" ? data.model_status : "EXPERIMENTAL",
-      threatIntel: normalizePhishuntThreatIntel(data),
-      checks: Array.isArray(data.checks) ? data.checks.filter(check => check && typeof check === "object").slice(0, 30) : [],
-      registeredDomain: typeof data.registered_domain === "string" ? data.registered_domain : null,
-      // Base ecosystem membership is directory evidence only; it never changes the threat verdict.
-      baseEcosystem: data.base_ecosystem && typeof data.base_ecosystem === "object"
-        ? data.base_ecosystem : null
-    };
-  } catch (error) {
-    return {
-      status: "DEGRADED",
-      prediction: null,
-      label: null,
-      probability: null,
-      decisionScore: null,
-      reason: error?.name === "TimeoutError"
-        ? "ML service request timed out."
-        : "ML service could not be reached."
-    };
-  }
-}
-
 async function stockUrlAnalysisHandler(input) {
     if (typeof input?.url !== "string" || !input.url.trim() || input.url.length > 2048) {
       const error = new Error("Enter a valid company website URL.");
@@ -685,9 +444,8 @@ const routes = new Map([
         domainHostname = new URL(input.url).hostname;
       } catch {}
     }
-    const [baseResult, ml, domainIntelligence, threatIntelligence] = await Promise.all([
+    const [baseResult, domainIntelligence, threatIntelligence] = await Promise.all([
       analyzeUrlSecurity(input),
-      requestUrlMlPrediction(input?.url),
       input?.checkDomainIntelligence === true
         ? inspectDomainIntelligence(domainHostname)
         : Promise.resolve({ status: "NOT_REQUESTED", domain: null }),
@@ -695,30 +453,15 @@ const routes = new Map([
         ? Promise.resolve({ status: "NOT_REQUESTED", findings: [], sources: [] })
         : inspectThreatIntelligence(input.url)
     ]);
-    // A bundled Base directory snapshot supplies offline membership evidence when
-    // the internal FastAPI service is unavailable or its catalog snapshot is older.
-    // This is directory evidence only and never changes the independent verdict.
-    const localBaseEcosystem = lookupLocalBaseEcosystem(input?.url);
-    const baseSelection = selectBaseEcosystemRecord(ml?.baseEcosystem, localBaseEcosystem);
-    const baseEcosystem = baseSelection.record;
-
-    // URL v2 diagnostics remain separate from primary checks and local catalog evidence.
+    // Base membership is resolved only from the bundled first-party directory.
+    // URL analysis has no dependency on the separate ML service or its credentials.
+    const baseEcosystem = lookupLocalBaseEcosystem(input?.url);
     recordVerdict("analyze_url", baseResult.verdict);
-    const mlForDiagnostics = {
-      ...ml,
-      baseEcosystem,
-      checks: Array.isArray(ml?.checks)
-        ? ml.checks.filter(check => check?.id !== "base_ecosystem_directory")
-        : []
-    };
-    const mlDiagnostics = buildUrlV2Diagnostics(mlForDiagnostics);
     return {
       ...baseResult,
-      mlDiagnostics,
-      ml,
       domainIntelligence,
       baseEcosystem,
-      baseEcosystemSource: baseSelection.source,
+      baseEcosystemSource: baseEcosystem?.source || "BUNDLED_LOCAL_SNAPSHOT",
       threatIntelligence
     };
   }],

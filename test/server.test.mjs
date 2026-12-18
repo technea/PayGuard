@@ -72,14 +72,14 @@ test("GET /agent serves the redesigned evidence-first StockShield Agent and reta
   assert.doesNotMatch(html, /TOKEN_DB|96 \/ 100|100\.2% Chainlink PoR|38ms/);
 });
 
-test("URL analysis uses the local Base snapshot as a fallback and prefers fresher backend metadata", async () => {
+test("URL analysis resolves Base membership from the bundled local snapshot only", async () => {
   const source = await readFile(new URL("../server.mjs", import.meta.url), "utf8");
   assert.match(source, /lookupLocalBaseEcosystem\(input\?\.url\)/);
-  assert.match(source, /selectBaseEcosystemRecord\(ml\?\.baseEcosystem, localBaseEcosystem\)/);
-  assert.match(source, /baseEcosystemSource:\s*baseSelection\.source/);
+  assert.doesNotMatch(source, /selectBaseEcosystemRecord|requestUrlMlPrediction|buildUrlV2Diagnostics/);
+  assert.match(source, /baseEcosystemSource:\s*baseEcosystem\?\.source/);
 });
 
-test("URL analysis reports unavailable URL v2 and Base catalog checks explicitly", async () => {
+test("URL analysis uses the local Base catalog without calling the separate ML service", async () => {
   const response = await fetch(baseUrl + "/api/analyze-url", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -88,7 +88,6 @@ test("URL analysis reports unavailable URL v2 and Base catalog checks explicitly
   assert.equal(response.status, 200);
   const body = await response.json();
   assert.equal(typeof body.verdict, "string");
-  assert.equal(body.ml.status, "NOT_CONFIGURED");
   assert.equal(body.baseEcosystem.status, "VERIFIED");
   assert.equal(body.baseEcosystem.base_directory_verified, true);
   assert.equal(body.baseEcosystem.verification_scope, "BASE_FIRST_PARTY_ECOSYSTEM_DIRECTORY_MEMBERSHIP");
@@ -96,9 +95,8 @@ test("URL analysis reports unavailable URL v2 and Base catalog checks explicitly
   assert.equal(body.baseEcosystem.matched_projects[0].name, "Morpho");
   assert.equal(body.baseEcosystem.verified_official, false);
   assert.equal(body.baseEcosystemSource, "BUNDLED_LOCAL_SNAPSHOT");
-  assert.ok(Array.isArray(body.mlDiagnostics));
-  assert.ok(body.mlDiagnostics.some(item => item.id === "url_v2_analysis_service" && item.status === "unavailable"));
-  assert.equal(body.mlDiagnostics.some(item => item.id === "base_ecosystem_directory" && item.status === "unavailable"), false);
+  assert.equal(Object.hasOwn(body, "ml"), false);
+  assert.equal(Object.hasOwn(body, "mlDiagnostics"), false);
   assert.equal(body.checks.some(item => item.id === "url_v2_analysis_service"), false);
   assert.equal(body.checks.some(item => item.id === "base_ecosystem_directory"), false);
 });
@@ -125,8 +123,11 @@ test("URL Analysis UI hides optional reputation providers and keeps passive host
   assert.match(html, /DefiLlama audit references/);
   assert.doesNotMatch(html, /CertiK audit lookup/);
   assert.match(html, /Network \/ ASN attribution/);
-  assert.match(html, /URL v2 diagnostics/);
-  assert.match(html, /Primary findings/);
+  assert.match(html, /URL-structure findings/);
+  assert.match(html, /feed entries/);
+  assert.match(html, /No threat-intelligence match was found for this hostname/);
+  assert.match(html, /No URL-structure warning findings/);
+  assert.doesNotMatch(html, /URL v2 diagnostics|url_v2_analysis_service|mlDiagnostics/);
   assert.match(html, /DNSSEC validation/);
   assert.match(html, /SPF policy/);
   assert.match(html, /DMARC policy/);
