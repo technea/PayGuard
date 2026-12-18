@@ -18,6 +18,7 @@ test("extracts registrable domains using PSL exact, wildcard, exception and priv
   assert.equal(getRegistrableDomain("a.b.kawasaki.jp"), "a.b.kawasaki.jp");
   assert.equal(getRegistrableDomain("www.city.kawasaki.jp"), "city.kawasaki.jp");
   assert.equal(getRegistrableDomain("furqan.github.io"), "furqan.github.io");
+  assert.equal(getRegistrableDomain("shop.example.公司.cn"), new URL("https://example.公司.cn").hostname);
   assert.equal(getRegistrableDomain("github.io"), null);
   assert.equal(getRegistrableDomain("localhost"), null);
   assert.equal(getRegistrableDomain("127.0.0.1"), null);
