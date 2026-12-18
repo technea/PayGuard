@@ -42,7 +42,7 @@ export function lookupLocalBaseEcosystem(value) {
   const sourceIds = Array.isArray(entry?.source_ids) ? entry.source_ids : [];
   const projects = Array.isArray(entry?.projects) ? entry.projects.slice(0, 10) : [];
   const listed = Boolean(entry);
-  const normalizedHostname = hostname.toLowerCase().replace(/\\.$/, "");
+  const normalizedHostname = hostname.toLowerCase().replace(/\.$/, "");
   const exactHostnameMatch = Boolean(entry?.hosts?.some(host => String(host).toLowerCase() === normalizedHostname));
   // Ecosystem membership is determined at the registrable-domain level.
   // A listed project domain includes its root and subdomains for membership display;
