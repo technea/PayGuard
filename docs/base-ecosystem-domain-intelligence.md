@@ -10,6 +10,7 @@ The current directory snapshot is the 596 importable project records from the Ba
 
 - `baseEcosystem`: Base directory match only. `ECOSYSTEM_LISTED_UNVERIFIED` means the submitted registered domain matched a project URL in the Base directory catalogue. It is not an assertion of domain ownership or website safety.
 - `verdict`: Existing URL phishing/threat assessment. Base directory membership never changes this verdict.
+- `registrable_domain_source`: the bundled Mozilla-licensed Public Suffix List (ICANN and PRIVATE sections), used locally to derive the registrable domain. Its scan-time parser performs no network request.
 - `domainIntelligence.rdap`: IANA RDAP registration date, domain age, age classification, registrar and expiry where returned.
 - `domainIntelligence.dns`: DNS A/AAAA/MX/NS/CAA record counts and samples queried through Node's standard DNS resolver and the host's configured recursive DNS servers. The native resolver does not expose the DNSSEC AD validation bit, so DNSSEC is explicitly `NOT_CHECKED`; successful DNS resolution is not presented as DNSSEC validation.
 - `domainIntelligence.hosting`: Public A/AAAA address and NS samples, plus optional IP-to-BGP-origin enrichment through Team Cymru's DNS TXT zones. This requires no HTTP API or API key, but it does query a third-party DNS data service. Results identify the network announcing an IP and may show a CDN/shared/anycast edge rather than the origin host.
@@ -49,6 +50,7 @@ The current directory snapshot is the 596 importable project records from the Ba
 - CertiK or other audit provider integrations are not implemented yet.
 - Project ownership proof, Base contract deployment history and project launch-date evidence require separate trusted sources.
 - The domain-age classification is a display heuristic based on RDAP creation date, not a security score.
+- Public Suffix List rules are bundled in `data/public_suffix_list.dat` (MPL-2.0) and refreshed daily through a reviewed GitHub pull request from the canonical publicsuffix.org endpoint. The scanner never calls the list service at runtime.
 
 ## MCP handoff later
 
