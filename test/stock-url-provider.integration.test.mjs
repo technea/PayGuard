@@ -46,7 +46,7 @@ test("Stock URL Analysis combines live domain intelligence and reputation withou
     assert.equal(result.threat_intelligence.status, "MATCH");
     assert.equal(result.domain_intelligence.status, "AVAILABLE");
     assert.equal(result.domain_intelligence.rdap.status, "AVAILABLE");
-    assert.equal(result.domain_intelligence.certificate_transparency.certificate_count, 1);
+    assert.equal(result.domain_intelligence.certificate_transparency.certificate_count, 1);\n    assert.equal(result.domain_intelligence.dns.status, "AVAILABLE");
     assert.equal(result.reputation.status, "MATCH");
   } finally {
     globalThis.fetch = oldFetch;
