@@ -60,3 +60,13 @@ test("Stock URL Analysis mobile viewport keeps headings, evidence rows and foote
   assert.match(page, /\.bottom-inner\s*\{[^}]*white-space:\s*normal/s);
   assert.match(page, /\.embedded \.app\s*\{[^}]*padding-bottom:\s*0/s);
 });
+
+
+test("Stock URL Analysis uses the full available mobile width in its parent tab and embedded page", () => {
+  assert.match(parent, /#p-stock\s*\{[^}]*width:100%[^}]*max-width:none/s);
+  assert.match(parent, /\.stock-analysis-frame\s*\{[^}]*width:100%[^}]*max-width:100%/s);
+  assert.match(parent, /@media \(max-width:720px\)[\s\S]*?\.wrap\s*\{[^}]*max-width:none/);
+  assert.match(parent, /height:calc\(100dvh - 170px\)/);
+  assert.match(page, /Full-width embedded presentation on narrow phones/);
+  assert.match(page, /\.embedded \.layout\s*\{[^}]*padding:10px 6px 18px/s);
+});
