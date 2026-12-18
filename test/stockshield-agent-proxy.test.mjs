@@ -365,6 +365,8 @@ test("StockShield chat prefers an explicit message address and keeps it for foll
     appendChild(node) { this.children.push(node); return node; }
     replaceChildren(...nodes) { this._textContent = ""; this.children = [...nodes]; }
     addEventListener(name, callback) { this.handlers[name] = callback; }
+    setAttribute() {}
+    remove() {}
   }
 
   const ids = ["addressInput", "analyzeBtn", "sampleBtn", "rpcBadge", "summaryCard", "evidenceGrid",
@@ -375,6 +377,7 @@ test("StockShield chat prefers an explicit message address and keeps it for foll
   const document = {
     getElementById: id => elements[id] || (elements[id] = new MockElement(id)),
     querySelectorAll: () => Array.from({ length: 5 }, () => new MockElement("step")),
+    querySelector: () => null,
     createElement: tag => new MockElement(tag),
     createTextNode: text => ({ textContent: String(text) })
   };
@@ -382,13 +385,14 @@ test("StockShield chat prefers an explicit message address and keeps it for foll
     if (url === "/api/stockshield/rpc-health") {
       return { ok: true, json: async () => ({ status: "VERIFIED", latest_block: 1 }) };
     }
-    if (url === "/api/stockshield/chat") {
+    if (url === "/api/stockshield/agent") {
       requests.push(JSON.parse(init.body));
       return {
         ok: true,
         json: async () => ({
-          status: "REVIEW", risk_level: "REVIEW", reply: "Advisory review",
-          tool_calls: [], ai_mode: "deterministic_fallback", checked_at: "test"
+          status: "OK", intent: "overview", headline: "Evidence for test", resolved: null, candidates: [],
+          results: [{ tool: "get_stock_price", status: "OK", interpretation: { headline: "price", observed: ["a"], meaning: [], not_confirmed: ["b"], follow_up: [] }, sources: [{ operation: "market", state: "OBSERVED", requested_at: "t" }], observed_at: "t" }],
+          notes: [], disclaimer: "d", checked_at: "test"
         })
       };
     }
