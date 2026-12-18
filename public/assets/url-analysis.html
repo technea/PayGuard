@@ -1109,10 +1109,12 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
     const main = mapVerdict(rawVerdict);
     const baseEcosystem = data.baseEcosystem && typeof data.baseEcosystem === "object" ? data.baseEcosystem : null;
     const mlAnalysis = data.ml && typeof data.ml === "object" ? data.ml : null;
-    const baseIsListed = baseEcosystem && baseEcosystem.status === "ECOSYSTEM_LISTED_UNVERIFIED";
+    const baseIsVerified = baseEcosystem && baseEcosystem.status === "VERIFIED" && baseEcosystem.base_directory_verified === true;
+    const baseIsListed = baseIsVerified || (baseEcosystem && baseEcosystem.status === "ECOSYSTEM_LISTED_UNVERIFIED");
     const checks = Array.isArray(data.checks) ? [...data.checks] : (Array.isArray(data.findings) ? [...data.findings] : []);
     const mlDiagnostics = Array.isArray(data.mlDiagnostics) ? data.mlDiagnostics.slice(0,40) : [];
-    const baseStatus = baseIsListed ? ["notchecked","Base directory listed (unverified)"] :
+    const baseStatus = baseIsVerified ? ["expected","Base directory verified"] :
+      (baseIsListed ? ["notchecked","Base directory listed (unverified)"] :
       (data.isOfficialBaseProject ? ["expected","Official Base infrastructure"] :
       (data.isBaseImpersonation ? ["critical","Possible Base impersonation"] :
       (baseEcosystem ? ["notchecked","No current Base directory match"] : ["unavailable","Base catalog lookup unavailable"])));
@@ -1201,9 +1203,9 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
         }).join("")
       : "";
     const baseProjectBlock = baseEcosystem ? '<div class="fh">Base ecosystem directory<span>' +
-      esc(baseIsListed ? "BASE DIRECTORY MATCH" : baseEcosystem.status || "UNKNOWN") + '</span></div>' +
+      esc(baseIsVerified ? "BASE DIRECTORY VERIFIED" : baseIsListed ? "BASE DIRECTORY MATCH" : baseEcosystem.status || "UNKNOWN") + '</span></div>' +
       '<p style="margin:0 0 8px;color:var(--mut);font-size:12px">' +
-      esc(baseIsListed ? "Matched against the Base first-party ecosystem directory. This verifies the directory listing, not the domain owner or website safety." : baseEcosystem.note || "No current directory match.") + '</p>' +
+      esc(baseIsVerified ? "Exact hostname matched Base's first-party ecosystem directory. This verifies directory membership only, not domain ownership or website safety." : baseIsListed ? "Matched against the Base first-party ecosystem directory. This verifies the directory listing, not the domain owner or website safety." : baseEcosystem.note || "No current directory match.") + '</p>' +
       '<dl class="meta" style="margin:0">' + projectRows +
       '<div class="m s3"><dt>Registered domain match</dt><dd class="mono">' + esc(baseEcosystem.registered_domain || data.hostname || "Not returned") + '</dd></div>' +
       '<div class="m s3"><dt>Catalog snapshot generated</dt><dd>' + esc(catalogSnapshotDate) + '</dd></div>' +
