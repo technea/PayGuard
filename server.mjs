@@ -24,6 +24,7 @@ import { BAZAAR_DISCOVERY_METADATA, build402Challenge, verifyPaymentProof } from
 import { proxyStockShieldRequest } from "./src/stockshield-proxy.mjs";
 import { analyzeStockUrl } from "./src/stock-url-analysis.mjs";
 import { listBaseTokenizedStocks } from "./src/tokenized-stock-directory.mjs";
+import { runWithClientIp } from "./src/mcp/request-context.mjs";
 import { getStockShieldHistory, StockShieldHistoryError } from "./src/stockshield-history.mjs";
 import { listBaseStocksMarket } from "./src/bstocks-market-directory.mjs";
 import { buildStockShieldRegistryFallback } from "./src/stockshield-registry-fallback.mjs";
@@ -725,12 +726,16 @@ async function requestHandler(req, res) {
         return sendJson(res, statusCode, { error: "Server busy: maximum concurrency limit reached." });
       }
       const clientIp = resolveClientIp(req);
-      if (!checkRateLimit(clientIp)) {
+      // Separate bucket per surface so MCP traffic cannot exhaust the website limit for the same client (and vice versa).
+      if (!checkRateLimit(`mcp:${clientIp}`)) {
         statusCode = 429;
         return sendJson(res, statusCode, { error: "Rate limit exceeded. Try again later." });
       }
-      if (stockShieldToolsEnabled()) await getStockShieldMcpHandler().handleRequest(req, res);
-      else await handleMcpHttpRequest(req, res);
+      // The trusted client IP travels with the request so StockShield backend calls are rate-limited per caller.
+      await runWithClientIp(clientIp, async () => {
+        if (stockShieldToolsEnabled()) await getStockShieldMcpHandler().handleRequest(req, res);
+        else await handleMcpHttpRequest(req, res);
+      });
       statusCode = res.statusCode || 200;
       return;
     }
