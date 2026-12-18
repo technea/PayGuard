@@ -49,7 +49,7 @@ test("embedded workbench communicates height and honors the parent theme", () =>
 });
 
 test("Stock URL Analysis mobile viewport keeps headings, evidence rows and footer readable", () => {
-  assert.match(page, /id="stock-url-mobile-viewport-fix"/);
+  assert.match(page, /id="stock-url-mobile-viewport-fix"/);\n  assert.match(page, /id="stock-url-embedded-width-fix"/);\n  assert.match(page, /\\.embedded \\.layout[\\s\\S]*?max-width: 100%/);
   assert.match(page, /\.panel-head\s*\{[^}]*flex-wrap:\s*wrap/s);
   assert.match(page, /\.panel-head > div\s*\{[^}]*min-width:\s*0/s);
   assert.match(page, /\.ledger-summary\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/s);
