@@ -1,0 +1,54 @@
+/* Light-theme contrast refinements for dashboard chrome and secondary labels. */
+:root:not([data-theme="dark"]) {
+  --pg-border: #cbd5e1;
+  --pg-border-strong: #b6c3d3;
+  --pg-body: #354256;
+  --pg-muted: #3f4d62;
+  --pg-subtle: #526177;
+  --pg-shadow: 0 1px 2px rgba(22, 35, 60, .04), 0 8px 22px rgba(22, 35, 60, .055);
+}
+
+:root:not([data-theme="dark"]) .tele-stat-pill {
+  min-height: 40px;
+  border-color: var(--pg-border-strong) !important;
+  background: var(--pg-surface-2) !important;
+  color: var(--pg-body) !important;
+  font-size: .74rem;
+  font-weight: 600;
+}
+:root:not([data-theme="dark"]) .tele-stat-pill > span {
+  color: var(--pg-muted) !important;
+  font-weight: 650;
+}
+:root:not([data-theme="dark"]) .tele-stat-pill strong {
+  color: var(--pg-ink) !important;
+  font-weight: 750;
+}
+:root:not([data-theme="dark"]) .brand-subtitle,
+:root:not([data-theme="dark"]) .workspace-intro p,
+:root:not([data-theme="dark"]) .intro-stock-link small,
+:root:not([data-theme="dark"]) .metric-caption,
+:root:not([data-theme="dark"]) .metric-footer,
+:root:not([data-theme="dark"]) .scanner-help,
+:root:not([data-theme="dark"]) .activity-disclaimer {
+  color: var(--pg-body) !important;
+}
+:root:not([data-theme="dark"]) .intro-kicker {
+  color: var(--pg-accent-strong) !important;
+  font-weight: 700;
+}
+:root:not([data-theme="dark"]) .kernel-pill,
+:root:not([data-theme="dark"]) .header-tag,
+:root:not([data-theme="dark"]) .input-type-badge {
+  border-color: var(--pg-border-strong) !important;
+  color: var(--pg-body) !important;
+}
+:root:not([data-theme="dark"]) .url-hero-note {
+  border-color: var(--pg-border) !important;
+  color: var(--pg-body) !important;
+}
+:root:not([data-theme="dark"]) .module-header,
+:root:not([data-theme="dark"]) .preset-title,
+:root:not([data-theme="dark"]) .tri-box-title {
+  color: var(--pg-body) !important;
+}

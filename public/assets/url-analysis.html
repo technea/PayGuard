@@ -898,6 +898,7 @@ main.wrap {
   .scan { padding:14px; }
 }
 </style>
+<link rel="stylesheet" href="/assets/css/url-analysis-visual-polish.css?v=report-clarity-20261217">
 
 
 <style id="base-typography-polish">
@@ -1002,26 +1003,59 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
     <div class="sech"><h2>Analysis report</h2></div>
     <div id="out"></div>
 
-    <details class="card" id="ml">
-      <summary>Experimental model output<span class="pill s-nomatch" style="font-weight:500">Advisory</span></summary>
+    <details class="card disclosure-card" id="ml">
+      <summary>
+        <span class="disclosure-heading">
+          <span class="disclosure-icon" aria-hidden="true"><span class="disclosure-symbol">▥</span></span>
+          <span>Experimental model output</span>
+        </span>
+        <span class="pill s-nomatch" style="font-weight:600">Advisory</span>
+        <span class="disclosure-chevron" aria-hidden="true"></span>
+      </summary>
       <div class="dbody">
-        <div class="note"><span>Model output is advisory. It does not control or change the primary security verdict.</span></div>
-        <div id="mlBody" style="color:var(--mut);font-size:14px">No model output yet. It appears here after an analysis.</div>
+        <div class="note"><span>Model output is advisory only. It does not control or change the primary security verdict.</span></div>
+        <div id="mlBody">No model output yet. It appears here after an analysis.</div>
       </div>
     </details>
 
-    <details class="card">
-      <summary>How to read statuses</summary>
-      <div class="dbody"><div class="leg" id="leg"></div></div>
+    <details class="card disclosure-card">
+      <summary>
+        <span class="disclosure-heading">
+          <span class="disclosure-icon" aria-hidden="true"><span class="disclosure-symbol">≡</span></span>
+          <span>How to read statuses</span>
+        </span>
+        <span class="disclosure-chevron" aria-hidden="true"></span>
+      </summary>
+      <div class="dbody">
+        <p class="details-intro">Each status describes the evidence returned by an individual check. Not checked, unavailable, or unverified does not mean safe.</p>
+        <div class="leg" id="leg"></div>
+      </div>
     </details>
 
     <div class="sech"><h2>Privacy and limitations</h2></div>
     <div class="card priv">
-      <div><h3>Never required for URL analysis</h3>
-        <ul><li>Wallet connection</li><li>Signatures or transaction approvals</li><li>Seed phrases or private keys</li></ul></div>
-      <div><h3>What a result can and cannot tell you</h3>
-        <p>A result reflects only the checks returned for that submission. No known threat match does not mean a website is guaranteed safe.</p>
-        <p>Always verify important details independently before you connect, sign or send anything.</p></div>
+      <section class="privacy-block" aria-labelledby="privacy-needed-title">
+        <h3 class="privacy-title" id="privacy-needed-title">
+          <span class="privacy-icon" aria-hidden="true"><span class="privacy-icon-symbol">✓</span></span>
+          <span>Never required for URL analysis</span>
+        </h3>
+        <ul class="privacy-list">
+          <li><span class="privacy-bullet" aria-hidden="true"></span><span>Wallet connection</span></li>
+          <li><span class="privacy-bullet" aria-hidden="true"></span><span>Signatures or transaction approvals</span></li>
+          <li><span class="privacy-bullet" aria-hidden="true"></span><span>Seed phrases or private keys</span></li>
+        </ul>
+      </section>
+      <section class="privacy-block" aria-labelledby="privacy-results-title">
+        <h3 class="privacy-title" id="privacy-results-title">
+          <span class="privacy-icon privacy-icon--info" aria-hidden="true"><span class="privacy-icon-symbol">i</span></span>
+          <span>What a result can and cannot tell you</span>
+        </h3>
+        <ul class="privacy-list privacy-list--info">
+          <li><span class="privacy-bullet privacy-bullet--info" aria-hidden="true"></span><span>A result reflects only the checks returned for that submission.</span></li>
+          <li><span class="privacy-bullet privacy-bullet--info" aria-hidden="true"></span><span>No known threat match does not prove that a website is safe.</span></li>
+          <li><span class="privacy-bullet privacy-bullet--info" aria-hidden="true"></span><span>Verify important details independently before connecting, signing, or sending.</span></li>
+        </ul>
+      </section>
     </div>
   </section>
 
@@ -1214,7 +1248,11 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
     });
   }
   function empty() {
-    $("#out").innerHTML = '<div class="empty"><p>No analysis yet. Enter a URL above to request a live security assessment.</p></div>';
+    $("#out").innerHTML = '<div class="empty" role="status" aria-live="polite">' +
+      '<span class="empty-icon" aria-hidden="true"><span class="empty-search-glyph"></span></span>' +
+      '<div class="empty-copy"><strong>No analysis report yet</strong>' +
+      '<p>Paste a website URL above to run a live, read-only security check. Your report will appear here after evidence is returned.</p>' +
+      '<span class="empty-hint">Waiting for URL submission</span></div></div>';
     $("#mlBody").textContent = "No model output yet. It appears here only when returned by the live service.";
     notifyHeight();
   }
