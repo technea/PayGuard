@@ -66,8 +66,8 @@ test("GET /agent serves the redesigned evidence-first StockShield Agent and reta
 
 test("URL analysis proxy forwards Base directory evidence from URL v2", async () => {
   const source = await readFile(new URL("../server.mjs", import.meta.url), "utf8");
-  assert.match(source, /baseEcosystem:\\s*data\\.base_ecosystem/);
-  assert.match(source, /baseEcosystem:\\s*ml\\?\\.baseEcosystem \\|\\| null/);
+  assert.match(source, /baseEcosystem:\s*data\.base_ecosystem/);
+  assert.match(source, /baseEcosystem:\s*ml\?\.baseEcosystem \|\| null/);
 });
 
 test("URL Analysis UI hides optional reputation providers and keeps passive hostname intelligence", async () => {
