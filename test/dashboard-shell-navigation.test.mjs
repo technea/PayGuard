@@ -22,7 +22,7 @@ test("shared workspace navigation contains every supported module destination", 
     ["/stock-url-analysis", "Stock URL Analysis"],
     ["/agent", "Agent"]
   ]) {
-    assert.ok(shell.includes(path), \`Missing workspace destination \${path}\`);
-    assert.ok(shell.includes(label), \`Missing workspace label \${label}\`);
+    assert.ok(shell.includes(path), "Missing workspace destination " + path);
+    assert.ok(shell.includes(label), "Missing workspace label " + label);
   }
 });
