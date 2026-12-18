@@ -101,7 +101,8 @@ test("the whitepaper distinguishes shipped capabilities from incomplete roadmap 
   assert.match(whitepaper, /14\.1 Verified implementation checkpoint/);
   assert.match(whitepaper, /\*\*Incomplete\*\*/);
   assert.match(whitepaper, /\*\*Partial\*\*/);
-  assert.match(whitepaper, /710 tests passed/);
+  assert.match(whitepaper, /commit-specific CI run/);
+  assert.doesNotMatch(whitepaper, /710 tests passed/);
   assert.ok(whitepaper.indexOf("### 11.4 What to ask your AI agent") < whitepaper.indexOf("### 11.5 Using the tools safely"));
   assert.match(whitepaper, /\[PR #15\]/);
   assert.match(whitepaper, /\[PR #16\]/);
