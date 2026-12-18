@@ -78,6 +78,7 @@ test("returns RDAP registration events and Certificate Transparency evidence", a
   });
   assert.equal(result.status, "AVAILABLE");
   assert.equal(result.domain, "example.com");
+  assert.equal(result.registrable_domain_source, "Bundled Public Suffix List (ICANN and PRIVATE sections)");
   assert.equal(result.rdap.status, "AVAILABLE");
   assert.equal(result.rdap.registration_date, "2010-01-02T00:00:00.000Z");
   assert.ok(result.rdap.age_days >= 1);
