@@ -1094,12 +1094,11 @@ async function requestHandler(req, res) {
         mode: "read-only",
         threatIntelligenceConfigured: Boolean(process.env.GOPLUS_API_KEY && process.env.GOPLUS_API_KEY.trim()),
         externalReputationConfigured: Boolean(
-          (process.env.GOOGLE_WEB_RISK_API_KEY && process.env.GOOGLE_WEB_RISK_API_KEY.trim()) ||
+          
           (process.env.PHISHTANK_API_KEY && process.env.PHISHTANK_API_KEY.trim())
         ),
-        goPlusConfigured: Boolean(process.env.GOPLUS_API_KEY && process.env.GOPLUS_API_KEY.trim()),
-        webRiskConfigured: Boolean(process.env.GOOGLE_WEB_RISK_API_KEY && process.env.GOOGLE_WEB_RISK_API_KEY.trim()),
-        phishTankConfigured: Boolean(process.env.PHISHTANK_API_KEY && process.env.PHISHTANK_API_KEY.trim()),
+        goPlusConfigured: Boolean(process.env.GOPLUS_API_KEY && process.env.GOPLUS_API_KEY.trim()),        phishTankConfigured: Boolean(process.env.PHISHTANK_API_KEY && process.env.PHISHTANK_API_KEY.trim()),
+        urlhausConfigured: Boolean(process.env.URLHAUS_AUTH_KEY && process.env.URLHAUS_AUTH_KEY.trim()),
         domainIntelligenceProviders: ["IANA RDAP", "Cloudflare DNS over HTTPS", "crt.sh Certificate Transparency"],
         zeroexStatus: getZeroExConfigStatus(),
         supportedChains: ["8453"],
