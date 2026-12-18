@@ -17,13 +17,14 @@ test("the root dashboard owns the single persisted global theme with light as de
   assert.match(shell, /root\.classList\.toggle\("dark", theme === "dark"\)/);
 });
 
-test("embedded URL and Stock URL pages mirror the root theme without their own toggle or persistence", () => {
+test("URL Analysis mirrors the root theme and Stock URL Analysis is a separate workspace", () => {
   assert.match(shell, /className = "pg-theme-toggle"/);
-  assert.match(url, /type:"payguard-theme"/);
-  assert.match(url, /syncStockTheme\(\)/);
+  assert.match(url, /event\.data\.type === "payguard-theme"/);
+  assert.doesNotMatch(url, /tab-stock|p-stock|stockUrlAnalysisFrame|syncStockTheme/);
   assert.match(stock, /event\.source===window\.parent/);
   assert.doesNotMatch(stock, /theme-toggle-btn|function setTheme|localStorage\.(getItem|setItem)\("payguard-theme"/);
   assert.match(stock, /classList\.toggle\("dark",event\.data\.theme==="dark"\)/);
+  assert.match(shell, /href="\/stock-url-analysis"/);
 });
 
 test("mobile root and URL Analysis wrappers use full width and a single 8px gutter", () => {
@@ -31,7 +32,8 @@ test("mobile root and URL Analysis wrappers use full width and a single 8px gutt
   assert.match(root, /\.workspace-shell\s*\{[^}]*padding-inline:8px/s);
   assert.match(root, /\.url-security-module\s*\{[^}]*border:0 !important/s);
   assert.match(url, /\.wrap\s*\{[^}]*padding-inline:8px/s);
-  assert.match(url, /#p-url, #p-stock/);
+  assert.match(url, /#p-url/);
+  assert.doesNotMatch(url, /#p-stock|stockUrlAnalysisFrame/);
 });
 
 test("Stock URL status cards and inputs remain full-width and unclipped on phones", () => {
