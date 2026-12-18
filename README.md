@@ -171,7 +171,7 @@ The URL Sentinel Node.js API can call the separately operated Python ML service 
 
 Configure these **server-side Vercel environment variables**:
 
-- `PAYGUARD_ML_API_URL`: the full public HTTPS URL of the VM's `/predict` endpoint.
+- `PAYGUARD_ML_API_URL`: the full public HTTPS URL of the VM's `/analyze-v2` endpoint. A legacy value ending in `/predict` is automatically rewritten to `/analyze-v2` by the frontend.
 - `PAYGUARD_ML_API_TOKEN`: a long random bearer token.
 
 The VM's HTTPS reverse proxy or API gateway must validate the bearer token before forwarding requests to the Python service. Do not expose the unauthenticated Uvicorn port directly to the public internet. Keep the Python service bound to loopback behind that gateway.
