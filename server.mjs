@@ -24,6 +24,7 @@ import { BAZAAR_DISCOVERY_METADATA, build402Challenge, verifyPaymentProof } from
 import { proxyStockShieldRequest } from "./src/stockshield-proxy.mjs";
 import { analyzeStockUrl } from "./src/stock-url-analysis.mjs";
 import { inspectDomainIntelligence } from "./src/domain-intelligence.mjs";
+import { inspectThreatIntelligence, inspectThreatAddress, getThreatIntelligenceSourceStatus } from "./src/threat-intelligence.mjs";
 import { buildUrlV2Diagnostics } from "./src/url-analysis-checks.mjs";
 import { lookupLocalBaseEcosystem, selectBaseEcosystemRecord } from "./src/base-ecosystem-catalog.mjs";
 import { analyzeWebsiteSnapshot } from "./src/website-scanner/index.mjs";
@@ -267,6 +268,7 @@ function routeLabel(path) {
   if (path === "/api/stockshield/search") return "stockshield_search";
   if (path === "/api/stockshield/suggest") return "stockshield_suggest";
   if (path === "/api/analyze-url") return "analyze_url";
+  if (path === "/api/threat-intelligence" || path === "/api/threat-intelligence/address" || path === "/api/threat-intelligence/status") return "threat_intelligence";
   if (path === "/api/scan-website-snapshot") return "scan_website_snapshot";
   if (path === "/api/stock-url-analysis" || path === "/stock-url-analysis") return "stock_url_analysis";
   if (path === "/api/check-payment") return "check_payment";
@@ -638,13 +640,16 @@ async function stockUrlAnalysisHandler(input) {
       throw error;
     }
 
-    const [domainIntelligence, reputationAnalysis] = await Promise.all([
+    const [domainIntelligence, reputationAnalysis, threatIntelligence] = await Promise.all([
       input.checkDomainIntelligence === true
         ? inspectDomainIntelligence(initial.host)
         : Promise.resolve({ status: "NOT_REQUESTED", domain: initial.registered_domain || null }),
       input.checkReputation === true
         ? analyzeUrlSecurity({ url: input.url.trim(), checkReputation: true })
-        : Promise.resolve(null)
+        : Promise.resolve(null),
+      input.checkThreatIntelligence === false
+        ? Promise.resolve({ status: "NOT_REQUESTED", findings: [], sources: [] })
+        : inspectThreatIntelligence(input.url.trim())
     ]);
     const reputation = reputationAnalysis?.reputation || {
       status: "NOT_REQUESTED",
@@ -664,11 +669,13 @@ async function stockUrlAnalysisHandler(input) {
     } : null;
     const result = analyzeStockUrl(input.url.trim(), { threatIntel });
     recordVerdict("stock_url_analysis", result.verdict);
-    return { ...result, domain_intelligence: domainIntelligence, reputation };
+    return { ...result, domain_intelligence: domainIntelligence, reputation, threat_intelligence: { ...result.threat_intelligence, multi_source: threatIntelligence } };
 }
 
 const routes = new Map([
   ["/api/scan-website-snapshot", async input => analyzeWebsiteSnapshot(input)],
+  ["/api/threat-intelligence", async input => inspectThreatIntelligence(input?.url)],
+  ["/api/threat-intelligence/address", async input => inspectThreatAddress(input?.address)],
   ["/api/stock-url-analysis", stockUrlAnalysisHandler],
   ["/stock-url-analysis", stockUrlAnalysisHandler],
   ["/api/analyze-url", async input => {
@@ -678,12 +685,15 @@ const routes = new Map([
         domainHostname = new URL(input.url).hostname;
       } catch {}
     }
-    const [baseResult, ml, domainIntelligence] = await Promise.all([
+    const [baseResult, ml, domainIntelligence, threatIntelligence] = await Promise.all([
       analyzeUrlSecurity(input),
       requestUrlMlPrediction(input?.url),
       input?.checkDomainIntelligence === true
         ? inspectDomainIntelligence(domainHostname)
-        : Promise.resolve({ status: "NOT_REQUESTED", domain: null })
+        : Promise.resolve({ status: "NOT_REQUESTED", domain: null }),
+      input?.checkThreatIntelligence === false || !domainHostname
+        ? Promise.resolve({ status: "NOT_REQUESTED", findings: [], sources: [] })
+        : inspectThreatIntelligence(input.url)
     ]);
     // A bundled Base directory snapshot supplies offline membership evidence when
     // the internal FastAPI service is unavailable or its catalog snapshot is older.
@@ -708,7 +718,8 @@ const routes = new Map([
       ml,
       domainIntelligence,
       baseEcosystem,
-      baseEcosystemSource: baseSelection.source
+      baseEcosystemSource: baseSelection.source,
+      threatIntelligence
     };
   }],
   ["/api/check-payment", async input => {
@@ -1114,6 +1125,9 @@ async function requestHandler(req, res) {
           health: "/health",
           mcp: "/mcp",
           analyzeUrl: "/api/analyze-url",
+          threatIntelligence: "/api/threat-intelligence",
+          threatIntelligenceAddress: "/api/threat-intelligence/address",
+          threatIntelligenceStatus: "/api/threat-intelligence/status",
           stockUrlAnalysis: "/api/stock-url-analysis",
           checkPayment: "/api/check-payment",
           threatReport: "/api/threat-report",
@@ -1134,7 +1148,9 @@ async function requestHandler(req, res) {
         service: "payguard",
         version: "0.1.0",
         mode: "read-only",
-        threatIntelligenceConfigured: Boolean(process.env.GOPLUS_API_KEY && process.env.GOPLUS_API_KEY.trim()),
+        threatIntelligenceConfigured: true,
+        publicThreatIntelligenceConfigured: true,
+        publicThreatIntelligenceSources: ["MetaMask eth-phishing-detect", "ScamSniffer", "Phantom blocklist", "DefiLlama protocols"],
         externalReputationConfigured: Boolean(
           (process.env.PHISHTANK_API_KEY && process.env.PHISHTANK_API_KEY.trim()) ||
           (process.env.URLHAUS_AUTH_KEY && process.env.URLHAUS_AUTH_KEY.trim())
@@ -1323,6 +1339,22 @@ async function requestHandler(req, res) {
         statusCode = upstream.status;
         return sendJson(res, statusCode, upstream.body);
       }
+    }
+
+    if (req.method === "GET" && (parsed.pathname === "/api/threat-intelligence" || parsed.pathname === "/api/threat-intelligence/status")) {
+      const statuses = await getThreatIntelligenceSourceStatus();
+      statusCode = 200;
+      return sendJson(res, statusCode, {
+        service: "payguard-threat-intelligence",
+        mode: "public-sources-no-api-key",
+        sources: statuses,
+        endpoints: {
+          domain: "POST /api/threat-intelligence",
+          address: "POST /api/threat-intelligence/address",
+          urlAnalysis: "POST /api/analyze-url"
+        },
+        notice: "Stale or unavailable feeds are never interpreted as clean."
+      });
     }
 
     if (req.method !== "POST" || !routes.has(parsed.pathname)) {
