@@ -2,6 +2,7 @@ import dns, { Resolver } from "node:dns/promises";
 import tls from "node:tls";
 import net from "node:net";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 
 const IANA_RDAP_BOOTSTRAP = "https://data.iana.org/rdap/dns.json";
 const CRT_SH_ENDPOINT = "https://crt.sh/";
@@ -18,6 +19,37 @@ const MULTI_LABEL_SUFFIXES = new Set([
   "org.in", "gen.in", "ind.in", "co.za", "org.za", "net.za", "com.cn",
   "com.ua", "com.pl", "com.de", "com.fr"
 ]);
+
+function loadPublicSuffixRules() {
+  try {
+    const source = readFileSync(new URL("../data/public_suffix_list.dat", import.meta.url), "utf8");
+    const exact = new Set();
+    const wildcard = new Set();
+    const exceptions = new Set();
+    for (const rawLine of source.split(/\\r?\\n/)) {
+      const line = rawLine.trim().toLowerCase();
+      if (!line || line.startsWith("//")) continue;
+      if (line.startsWith("!")) {
+        const rule = line.slice(1);
+        if (rule) exceptions.add(rule);
+      } else if (line.startsWith("*.")) {
+        const rule = line.slice(2);
+        if (rule) wildcard.add(rule);
+      } else {
+        exact.add(line);
+      }
+    }
+    if (!exact.size) return null;
+    return { exact, wildcard, exceptions };
+  } catch {
+    return null;
+  }
+}
+
+const PUBLIC_SUFFIX_RULES = loadPublicSuffixRules();
+const PUBLIC_SUFFIX_LIST_SOURCE = PUBLIC_SUFFIX_RULES
+  ? "Bundled Public Suffix List (ICANN and PRIVATE sections)"
+  : "Curated fallback suffix list";
 
 function normalizePublicHostname(value) {
   if (typeof value !== "string" || !value.trim() || value.length > 253) return null;
@@ -38,9 +70,33 @@ export function getRegistrableDomain(value) {
   const host = normalizePublicHostname(value);
   if (!host) return null;
   const labels = host.split(".");
-  if (labels.length <= 2) return host;
-  const suffix2 = labels.slice(-2).join(".");
-  return MULTI_LABEL_SUFFIXES.has(suffix2) ? labels.slice(-3).join(".") : suffix2;
+  if (!PUBLIC_SUFFIX_RULES) {
+    if (labels.length <= 2) return host;
+    const suffix2 = labels.slice(-2).join(".");
+    return MULTI_LABEL_SUFFIXES.has(suffix2) ? labels.slice(-3).join(".") : suffix2;
+  }
+
+  let publicSuffixLength = 1; // PSL implicit default rule: "*"
+  let exceptionLength = 0;
+  for (let index = 0; index < labels.length; index += 1) {
+    const candidate = labels.slice(index).join(".");
+    const candidateLength = labels.length - index;
+    if (PUBLIC_SUFFIX_RULES.exceptions.has(candidate)) {
+      exceptionLength = Math.max(exceptionLength, candidateLength);
+    }
+    if (PUBLIC_SUFFIX_RULES.exact.has(candidate)) {
+      publicSuffixLength = Math.max(publicSuffixLength, candidateLength);
+    }
+    if (index < labels.length - 1) {
+      const wildcardBase = labels.slice(index + 1).join(".");
+      if (PUBLIC_SUFFIX_RULES.wildcard.has(wildcardBase)) {
+        publicSuffixLength = Math.max(publicSuffixLength, candidateLength);
+      }
+    }
+  }
+  if (exceptionLength > 0) publicSuffixLength = exceptionLength - 1;
+  if (labels.length <= publicSuffixLength) return null;
+  return labels.slice(-(publicSuffixLength + 1)).join(".");
 }
 
 function cacheGet(key) {
@@ -591,6 +647,7 @@ export async function inspectDomainIntelligence(value, options = {}) {
   return {
     status: available === 3 ? "AVAILABLE" : available > 0 ? "PARTIAL" : "UNAVAILABLE",
     domain,
+    registrable_domain_source: PUBLIC_SUFFIX_LIST_SOURCE,
     checked_at: new Date().toISOString(),
     rdap,
     certificate_transparency: certificateTransparency,
