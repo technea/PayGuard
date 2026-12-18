@@ -10,7 +10,7 @@ const theme = readFileSync(new URL("../public/assets/css/afterbook-stockshield.c
 const shell = readFileSync(new URL("../public/assets/js/dashboard-shell.js", import.meta.url), "utf8");
 
 test("Market retains URL Analysis and token analysis routes", () => {
-  assert.match(html, /<h1 id="page-title">Base tokenized stocks<\/h1>/);
+  assert.match(html, /<h1 id="page-title">Stock Risk Analysis\.<\/h1>/);
   assert.match(html, /id="stock-directory"/);
   assert.match(html, /id="contract-investigation"/);
   assert.match(html, /Coinbase reference NAV/);
@@ -19,7 +19,7 @@ test("Market retains URL Analysis and token analysis routes", () => {
   assert.match(html, /Base price/);
   assert.match(html, /Gap/);
   assert.match(html, /Pool liquidity/);
-  assert.match(shell, /<span>StockShield<\/span>/);
+  assert.match(shell, /<span>Stock Analysis<\/span>/);
   assert.doesNotMatch(html, /Trade now|eth_sendTransaction/i);
 });
 
@@ -49,7 +49,7 @@ test("Stock Market renders a searchable tape and keeps missing observations visi
   assert.match(script, /calcLink\.textContent = "Calculator"/);
   assert.match(script, /discovery-stock-grid"\)\.hidden = true/);
   assert.match(css, /market-stock-card-calculator:focus-visible/);
-  assert.match(html, /Review Base tokenized stocks, compare Coinbase reference NAV with Base prices/);
+  assert.match(html, /Review token identity, Base contract state, Coinbase reference NAV, pool liquidity/);
   assert.match(script, /MAX_DISCOVERY_STOCKS = 1000/);
   assert.match(script, /data\.stocks\.length > MAX_DISCOVERY_STOCKS/);
   assert.match(html, /id="discovery-stock-grid"/);
@@ -77,7 +77,7 @@ test("Stock Market renders a searchable tape and keeps missing observations visi
 test("Market UI does not add trading or fabricate observations", () => {
   assert.doesNotMatch(html, /Trade now|Buy stock|Sell stock/i);
   assert.doesNotMatch(script, /executeTrade|eth_sendTransaction/);
-  assert.match(html, /Review Base tokenized stocks, compare Coinbase reference NAV with Base prices/);
+  assert.match(html, /Review token identity, Base contract state, Coinbase reference NAV, pool liquidity/);
   assert.match(script, /Base stock-market request timed out. No refreshed prices or pool-liquidity values are available/);
 });
 
