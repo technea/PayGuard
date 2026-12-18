@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>PayGuard · StockShield — Stock URL Analysis</title>
-<meta name="description" content="Read-only issuer-domain evidence analysis for tokenized stock research.">
+<meta name="description" content="Read-only official company-domain checks for tokenized stock research.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -169,16 +169,16 @@ html, body, .app, .layout, .workspace, .hero, .hero-copy,
   <div class="hero-copy">
     <span class="eyebrow-pill">TOKENIZED ASSETS · BASE MAINNET · B20</span>
     <h1>Stock URL Analysis</h1>
-    <p>Review issuer-domain evidence and lookalike signals for a company website. A verified company domain does not authenticate a B20 token, custody arrangement, reserve, pool, or investment offer.</p>
+    <p>Check a company website against official domain references and lookalike signals. A verified company domain does not authenticate a B20 token, custody arrangement, reserve, pool, or investment offer.</p>
   </div>
   <div class="metrics">
-    <div class="metric"><small>ISSUER REGISTRY</small><strong id="metric-registry" class="pass">AWAITING ANALYSIS</strong></div>
+    <div class="metric"><small>COMPANY DOMAIN REGISTRY</small><strong id="metric-registry" class="pass">AWAITING ANALYSIS</strong></div>
     <div class="metric"><small>HOST CATEGORY</small><strong id="metric-host">NOT CHECKED</strong></div>
     <div class="metric"><small>CHECK SET</small><strong>5-STAGE · READ-ONLY</strong></div>
   </div>
 </section>
 <section class="panel input-panel">
-  <label class="field-label" for="target-url-input">COMPANY / ISSUER WEBSITE</label>
+  <label class="field-label" for="target-url-input">COMPANY WEBSITE</label>
   <form id="audit-form" class="input-row">
     <div class="input-wrap"><span class="input-prefix">TARGET</span><input id="target-url-input" type="text" value="" placeholder="https://www.nvidia.com or example.com" autocomplete="url" spellcheck="false" aria-describedby="input-feedback"></div>
     <button id="run-audit-btn" class="run-btn" type="submit">RUN AUDIT</button>
@@ -193,19 +193,19 @@ html, body, .app, .layout, .workspace, .hero, .hero-copy,
 </section>
 <div class="workbench">
 <section class="panel ledger-panel" id="ledger-panel">
-  <div class="panel-head"><div><h2 class="panel-title">Issuer-domain evidence ledger</h2><div class="panel-caption">Five stages · statuses come from the live API response</div></div><span class="status">READ-ONLY</span></div>
+  <div class="panel-head"><div><h2 class="panel-title">Official company-domain evidence</h2><div class="panel-caption">Five stages · statuses come from the live API response</div></div><span class="status">READ-ONLY</span></div>
   <div class="ledger-summary"><div><small>INSPECTED TARGET</small><strong id="ledger-target">No target submitted</strong></div><div><small>OVERALL STATUS</small><strong id="ledger-overall">AWAITING ANALYSIS</strong></div></div>
   <div id="ledger-rows">
-    <div class="empty-state">Enter a company website above to request issuer-domain evidence. No sample verdict is preloaded.</div>
+    <div class="empty-state">Enter a company website above to request company-domain evidence. No sample verdict is preloaded.</div>
   </div>
 </section>
 <section class="panel scanner-panel">
-  <div class="scanner-head"><div><div class="eyebrow">VISUAL EVIDENCE MAP</div><h2 class="panel-title" style="margin-top:4px">Issuer &amp; B20 scope scanner</h2></div>
+  <div class="scanner-head"><div><div class="eyebrow">VISUAL EVIDENCE MAP</div><h2 class="panel-title" style="margin-top:4px">Company domain &amp; B20 scope scanner</h2></div>
     <div class="scanner-controls"><span id="scanner-azimuth" class="scanner-readout">AZ 000°</span><button id="zoom-out-btn" class="icon-btn" type="button" aria-label="Zoom out">−</button><button id="zoom-in-btn" class="icon-btn" type="button" aria-label="Zoom in">+</button><button id="reset-view-btn" class="icon-btn" type="button">Reset</button></div>
   </div>
   <div class="scanner-stage" id="scanner-stage" aria-label="Interactive evidence scope visualization. Drag to rotate.">
     <div class="sphere" id="scanner-sphere"><i class="orbit"></i><i class="orbit two"></i><i class="core"></i><i class="sweep"></i></div>
-    <button class="node" data-node="domain" type="button">ISSUER DOMAIN</button>
+    <button class="node" data-node="domain" type="button">COMPANY DOMAIN</button>
     <button class="node" data-node="lookalike" type="button">LOOKALIKE</button>
     <button class="node" data-node="threat" type="button">THREAT INTEL</button>
     <button class="node" data-node="b20" type="button">B20 CONTRACT</button>
@@ -216,7 +216,7 @@ html, body, .app, .layout, .workspace, .hero, .hero-copy,
 </section>
 </div>
 <section class="panel details">
-  <h2>Issuer evidence returned by the service</h2><div class="panel-caption">Threat intelligence (supplementary) · provider status is shown only when returned by the API.</div>
+  <h2>Company-domain evidence returned by the service</h2><div class="panel-caption">Threat intelligence (supplementary) · provider status is shown only when returned by the API.</div>
   <div class="detail-grid" id="evidence-grid"><div class="detail"><small>Evidence</small><strong>Awaiting live response</strong></div></div>
 </section>
 <section class="panel scope">
@@ -244,17 +244,17 @@ function row(n,title,detail,label,t){return '<div class="ledger-row"><span class
 function card(label,value,link){var shown=value==null||value===""?"Not returned":String(value);if(link&&shown!=="Not returned"){var url;try{url=new URL(shown);if(url.protocol!=="https:"&&url.protocol!=="http:")throw Error();return '<div class="detail"><small>'+safe(label)+'</small><a href="'+safe(url.href)+'" target="_blank" rel="noopener noreferrer">'+safe(shown)+'</a></div>';}catch(e){}}return '<div class="detail"><small>'+safe(label)+'</small><strong>'+safe(shown)+'</strong></div>';}
 function renderLedger(rows){ledgerRows.innerHTML=rows.join("");}
 function renderEvidence(data){var d=data.domain_verification||{},ti=data.threat_intelligence||{},warnings=Array.isArray(data.lookalike_warnings)?data.lookalike_warnings:[],flags=Array.isArray(d.structural_flags)?d.structural_flags:[],evidence=Array.isArray(data.evidence)?data.evidence:[];var fields=[["Company",d.company],["Ticker",d.ticker],["Host",data.host],["Registered domain",data.registered_domain],["Matched official domain",d.matched_official_domain],["Canonical candidate domain",d.canonical_domain],["Domain status",d.status],["Verification basis",d.verification_basis],["Verified at",d.verified_at],["Approved subdomains",(d.approved_subdomains||[]).join(", ")],["Structural flags",flags.join(", ")],["Threat-intelligence provider",ti.provider],["Threat-intelligence status",ti.status],["Threat risk level",ti.risk_level],["Threat-intelligence sources",(ti.sources||[]).join(", ")],["Lookalike warnings",warnings.map(function(w){return [w.company,w.reference_domain,w.reason].filter(Boolean).join(" · ");}).join(" | ")],["Evidence",evidence.join(", ")]];fields.push(["Verification source",d.verification_source,"link"],["Investor Relations",d.investor_relations_url,"link"]);evidenceGrid.innerHTML=fields.map(function(f){return card(f[0],f[1],f[2]==="link");}).join("");}
-function verdict(data){var v=String(data.verdict||"UNVERIFIED").toUpperCase();if(v==="VERIFIED")return ["VERIFIED ISSUER DOMAIN","pass"];if(v==="SUSPICIOUS_LOOKALIKE")return ["SUSPICIOUS LOOKALIKE","fail"];if(v==="THREAT_MATCH")return ["THREAT INTELLIGENCE MATCH","fail"];return ["NO VERIFIED MATCH","neutral"];}
+function verdict(data){var v=String(data.verdict||"UNVERIFIED").toUpperCase();if(v==="VERIFIED")return ["VERIFIED COMPANY DOMAIN","pass"];if(v==="SUSPICIOUS_LOOKALIKE")return ["SUSPICIOUS LOOKALIKE","fail"];if(v==="THREAT_MATCH")return ["THREAT INTELLIGENCE MATCH","fail"];return ["NO VERIFIED MATCH","neutral"];}
 function renderResult(raw,data,latency){
 var d=data.domain_verification||{},ti=data.threat_intelligence||{},warnings=Array.isArray(data.lookalike_warnings)?data.lookalike_warnings:[],flags=Array.isArray(d.structural_flags)?d.structural_flags:[];
 var v=verdict(data),domainStatus=String(d.status||"UNKNOWN").toUpperCase(),intelStatus=String(ti.status||"UNAVAILABLE").toUpperCase();
 $("metric-registry").textContent=domainStatus.replaceAll("_"," ");$("metric-registry").className=tone(domainStatus);
-$("metric-host").textContent=d.company?(d.company+" · "+(d.ticker||"ISSUER")):"EXTERNAL / UNMATCHED";
+$("metric-host").textContent=d.company?(d.company+" · "+(d.ticker||"COMPANY")):"EXTERNAL / UNMATCHED";
 $("ledger-target").textContent=data.normalized_url||raw;$("ledger-overall").textContent=v[0];$("ledger-overall").style.color="var(--"+(v[1]==="pass"?"pass":v[1]==="fail"?"fail":"neutral")+")";
 $("scanner-host").textContent=data.host||"HOST NOT RETURNED";$("scanner-latency").textContent=latency+" ms";
 var rows=[
 row("01","URL parsing and normalization","Service accepted the input and returned host "+(data.host||"not supplied")+".", "NORMALIZED",""),
-row("02","Official issuer-domain match",d.company?"Company candidate: "+d.company+" ("+(d.ticker||"ticker not supplied")+"). "+(d.matched_official_domain?"Matched official domain: "+d.matched_official_domain+".":"No verified official-domain match was returned."):"No issuer candidate matched. Absence from the registry does not establish maliciousness.",domainStatus.replaceAll("_"," " ),tone(domainStatus)),
+row("02","Official company-domain match",d.company?"Company candidate: "+d.company+" ("+(d.ticker||"ticker not supplied")+"). "+(d.matched_official_domain?"Matched official domain: "+d.matched_official_domain+".":"No verified official-domain match was returned."):"No company-domain candidate matched. Absence from the registry does not establish maliciousness.",domainStatus.replaceAll("_"," " ),tone(domainStatus)),
 row("03","Lookalike and structural signals",warnings.length+" lookalike warning(s); "+flags.length+" structural flag(s). "+(warnings.length||flags.length?"Review evidence details below.":"No warning returned; this is not a DNS, TLS, or website-content audit."),warnings.length||flags.length?"REVIEW":"NO FLAGS",warnings.length||flags.length?"warn":""),
 row("04","Supplementary threat intelligence","Provider status: "+intelStatus+". "+(ti.high_confidence_match?"High-confidence match returned.":"No conclusion is inferred from an unavailable or unconfigured provider."),intelStatus.replaceAll("_"," "),tone(intelStatus)),
 row("05","B20 contract, custody and pool checks","Not called by this URL endpoint. Contract identity, custody, reserves, liquidity and pricing require separate checks.","NOT CHECKED","")
@@ -264,24 +264,24 @@ setNode("domain",domainStatus,"DOMAIN · "+domainStatus.replaceAll("_"," "));
 setNode("lookalike",warnings.length||flags.length?"WARNING":"NO_FLAGS",warnings.length||flags.length?"LOOKALIKE · REVIEW":"LOOKALIKE · NO FLAGS");
 setNode("threat",intelStatus,"THREAT · "+intelStatus.replaceAll("_"," "));
 setNode("b20","NOT_CHECKED","B20 · NOT CHECKED");setNode("custody","NOT_CHECKED","CUSTODY / POOL · N/C");
-renderEvidence(data);resultNotice.textContent=data.notice||"This result concerns issuer-domain matching only. It does not authenticate a token, custody, reserves, liquidity, investment offer, wallet, smart contract, or transaction.";
-setFeedback("success","Issuer-domain response received in "+latency+" ms. Review each evidence scope independently.");
+renderEvidence(data);resultNotice.textContent=data.notice||"This result concerns company-domain matching only. It does not authenticate a token, custody, reserves, liquidity, investment offer, wallet, smart contract, or transaction.";
+setFeedback("success","Company-domain response received in "+latency+" ms. Review each evidence scope independently.");
 }
 function renderError(message,raw,latency){
 $("metric-registry").textContent="UNAVAILABLE";$("metric-registry").className="";$("metric-host").textContent="NOT RETURNED";$("ledger-target").textContent=raw;$("ledger-overall").textContent="ANALYSIS UNAVAILABLE";$("scanner-host").textContent="NOT AVAILABLE";$("scanner-latency").textContent=latency+" ms";
-renderLedger([row("01","URL parsing and normalization","The request did not return a usable Stock URL Analysis result.","ERROR","warn"),row("02","Official issuer-domain match","No issuer-domain conclusion was returned.","NOT CHECKED",""),row("03","Lookalike and structural signals","No structural or lookalike result was returned.","NOT CHECKED",""),row("04","Supplementary threat intelligence","No provider result was returned.","NOT CHECKED",""),row("05","B20 contract, custody and pool checks","Not covered by this URL-analysis endpoint.","NOT CHECKED","")]);
+renderLedger([row("01","URL parsing and normalization","The request did not return a usable Stock URL Analysis result.","ERROR","warn"),row("02","Official company-domain match","No issuer-domain conclusion was returned.","NOT CHECKED",""),row("03","Lookalike and structural signals","No structural or lookalike result was returned.","NOT CHECKED",""),row("04","Supplementary threat intelligence","No provider result was returned.","NOT CHECKED",""),row("05","B20 contract, custody and pool checks","Not covered by this URL-analysis endpoint.","NOT CHECKED","")]);
 ["domain","lookalike","threat","b20","custody"].forEach(function(k){setNode(k,"NOT_CHECKED",k.toUpperCase()+" · N/C");});
 evidenceGrid.innerHTML=card("Submitted URL",raw)+card("Analysis status","UNAVAILABLE")+card("Request round trip",latency+" ms");
 resultNotice.textContent="No verdict was fabricated. "+message;
 setFeedback("error","Analysis unavailable. No verified or malicious verdict was inferred.");
 }
 async function runAudit(event){event.preventDefault();var raw=input.value.trim();if(!raw){setFeedback("error","Enter a public company website URL or domain.");input.focus();return;}if(/^0x[a-f0-9]{40}$/i.test(raw)){setFeedback("error","This form accepts website URLs or domains. Use StockShield's separate contract inspection for a B20 address.");input.focus();return;}
-var started=performance.now();runButton.disabled=true;input.disabled=true;runButton.textContent="CHECKING…";ledgerPanel.classList.add("busy");setFeedback("idle","Requesting issuer-domain evidence. The target website itself is not opened.");
-try{var options={method:"POST",headers:{"content-type":"application/json","accept":"application/json"},body:JSON.stringify({url:raw})};if(window.AbortSignal&&typeof AbortSignal.timeout==="function")options.signal=AbortSignal.timeout(12000);var response=await fetch("/api/stock-url-analysis",options);var data;try{data=await response.json();}catch(e){throw Error("The analysis service returned an unreadable response.");}var elapsed=Math.max(1,Math.round(performance.now()-started));if(!response.ok)throw Error(data.error||"Stock URL Analysis returned HTTP "+response.status+".");if(!data||typeof data!=="object"||typeof data.verdict!=="string"||!data.domain_verification)throw Error("The response did not contain issuer-domain evidence.");renderResult(raw,data,elapsed);
+var started=performance.now();runButton.disabled=true;input.disabled=true;runButton.textContent="CHECKING…";ledgerPanel.classList.add("busy");setFeedback("idle","Requesting company-domain evidence. The target website itself is not opened.");
+try{var options={method:"POST",headers:{"content-type":"application/json","accept":"application/json"},body:JSON.stringify({url:raw})};if(window.AbortSignal&&typeof AbortSignal.timeout==="function")options.signal=AbortSignal.timeout(12000);var response=await fetch("/api/stock-url-analysis",options);var data;try{data=await response.json();}catch(e){throw Error("The analysis service returned an unreadable response.");}var elapsed=Math.max(1,Math.round(performance.now()-started));if(!response.ok)throw Error(data.error||"Stock URL Analysis returned HTTP "+response.status+".");if(!data||typeof data!=="object"||typeof data.verdict!=="string"||!data.domain_verification)throw Error("The response did not contain company-domain evidence.");renderResult(raw,data,elapsed);
 }catch(error){var elapsedError=Math.max(1,Math.round(performance.now()-started));renderError(error&&error.message?error.message:"The analysis service could not be reached.",raw,elapsedError);}
 finally{runButton.disabled=false;input.disabled=false;runButton.textContent="RUN AUDIT";ledgerPanel.classList.remove("busy");postFrameHeight();}}
 form.addEventListener("submit",runAudit);
-document.querySelectorAll(".preset").forEach(function(button){button.addEventListener("click",function(){input.value=button.getAttribute("data-url")||"";setFeedback("idle","Example loaded. Select RUN AUDIT to request live issuer-domain evidence.");input.focus();});});
+document.querySelectorAll(".preset").forEach(function(button){button.addEventListener("click",function(){input.value=button.getAttribute("data-url")||"";setFeedback("idle","Example loaded. Select RUN AUDIT to request live company-domain evidence.");input.focus();});});
 var themeButton=$("theme-toggle-btn");function setTheme(theme){document.documentElement.dataset.theme=theme;themeButton.textContent=theme==="dark"?"Light mode":"Dark mode";try{localStorage.setItem("payguard-theme",theme);}catch(e){}if(window.parent!==window)window.parent.postMessage({type:"payguard-theme",theme:theme},location.origin);}
 themeButton.addEventListener("click",function(){setTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");});
 window.addEventListener("message",function(event){if(event.source===window.parent&&event.origin===location.origin&&event.data&&event.data.type==="payguard-theme"&&["dark","light"].includes(event.data.theme)){document.documentElement.dataset.theme=event.data.theme;themeButton.textContent=event.data.theme==="dark"?"Light mode":"Dark mode";}});
