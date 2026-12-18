@@ -197,32 +197,6 @@ h1 .g{background:linear-gradient(90deg,var(--ink),rgb(var(--glow)));-webkit-back
 @keyframes crit{50%{box-shadow:inset 0 0 70px -12px var(--sd)}}
 .meter i.on{box-shadow:0 0 8px var(--sc)}
 @media(max-width:720px){.hero{grid-template-columns:1fr}.scene{height:210px;order:-1}.orb{transform:scale(.8) rotateX(var(--rx,-18deg)) rotateY(var(--ry,0deg))}.eyebrow{margin-top:8px}}
-/* ===== Stock tab ===== */
-.coin{position:absolute;left:50%;top:50%;width:112px;height:112px;margin:-56px 0 0 -56px;transform-style:preserve-3d;animation:spin 7s linear infinite}
-.coin>div{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(var(--glow),.9);background:radial-gradient(circle at 35% 30%,rgba(var(--glow),.38),rgba(var(--glow),.08));display:grid;place-items:center;color:rgb(var(--glow));font:700 40px "JetBrains Mono",monospace;box-shadow:inset 0 0 22px rgba(var(--glow),.45),0 0 18px rgba(var(--glow),.3)}
-.coin .e{background:rgba(var(--glow),.6);font-size:0;transform:translateZ(calc(var(--z)*1px))}
-.coin .cf{transform:translateZ(7px)}.coin .cb{transform:rotateY(180deg) translateZ(7px)}.coin .cb svg{width:46px;height:46px;stroke-width:1.5}
-.tape{position:relative;overflow:hidden;margin-top:22px;border:1px solid var(--line);border-radius:10px;background:var(--surf);font:500 12px "JetBrains Mono",monospace;color:var(--mut)}
-.tape::before,.tape::after{content:"";position:absolute;top:0;bottom:0;width:48px;z-index:1;pointer-events:none}
-.tape::before{left:0;background:linear-gradient(90deg,var(--surf),transparent)}.tape::after{right:0;background:linear-gradient(270deg,var(--surf),transparent)}
-.tape>div{display:flex;width:max-content;animation:tp 30s linear infinite}
-.tape span{padding:10px 22px;white-space:nowrap}.tape b{color:rgb(var(--glow));font-weight:500}
-@keyframes tp{to{transform:translateX(-50%)}}
-.sigs{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);perspective:700px}
-.sg{display:flex;align-items:center;gap:14px;padding:16px 20px;border-right:1px solid var(--line)}.sg:last-child{border-right:0}
-.gauge{position:relative;width:64px;height:64px;flex:none;transform-style:preserve-3d;animation:gt 4s ease-in-out infinite}
-@keyframes gt{50%{transform:rotateY(24deg) rotateX(8deg)}}
-.gauge svg{width:64px;height:64px;transform:rotate(-90deg)}
-.gauge circle{fill:none;stroke-width:6;stroke-linecap:round}
-.gauge .tr{stroke:var(--sd);opacity:.45}
-.gauge .pg{stroke:var(--sc);stroke-dasharray:163.4;stroke-dashoffset:calc(163.4*(1 - var(--p)));animation:gf 1.2s .5s cubic-bezier(.2,.8,.2,1) both;filter:drop-shadow(0 0 5px var(--sc))}
-@keyframes gf{from{stroke-dashoffset:163.4}}
-.gauge b{position:absolute;inset:0;display:grid;place-items:center;font:600 13px "JetBrains Mono",monospace;color:var(--sc)}
-.sg small{display:block;color:var(--mut);font-size:12px}.sg strong{font-size:14px}
-.sg:hover .gauge{animation-play-state:paused}
-@media(max-width:720px){.sigs{grid-template-columns:1fr}.sg{border-right:0;border-top:1px solid var(--line)}.sg:first-child{border-top:0}}
-
-
 /* ===== PayGuard shared typography system (typography-only update) ===== */
 :root{
   --pg-font-ui:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
@@ -243,27 +217,6 @@ label,.scan label,summary,.m dt,.fh,.f b{font-family:var(--pg-font-ui);letter-sp
 .sev{font-size:11px;line-height:1.4}
 .m dt,.risk small,.anat .key{font-size:12px;line-height:1.45}
 .msg,.ex,.foot{line-height:1.55}
-.stock-analysis-frame{display:block;position:relative;left:auto;transform:none;width:100%;max-width:100%;min-width:0;height:980px;min-height:520px;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;background:var(--surf)}
-#p-stock{display:block;width:100%;min-width:0;max-width:100%;overflow:clip}
-@media(max-width:720px){.stock-analysis-frame{left:auto;transform:none;width:100%;height:1100px;min-height:520px}}
-/* Give the Stock URL Analysis workbench the full available viewport width. */
-#p-stock { width:100%; max-width:none; min-width:0; padding:0; }
-.stock-analysis-frame { display:block; width:100%; max-width:100%; min-width:0; margin:0; box-sizing:border-box; }
-@media (min-width:721px) {
-  #p-stock { width:100%; }
-  .stock-analysis-frame { min-height:700px; }
-}
-@media (max-width:720px) {
-  .wrap { width:100%; max-width:none; padding-inline:8px; }
-  #p-stock { width:100%; margin:0; }
-  .stock-analysis-frame { width:100%; max-width:100%; min-width:0; height:calc(100dvh - 170px); min-height:760px; border-radius:8px; }
-}
-@media (max-width:460px) {
-  .wrap { padding-inline:6px; }
-  .stock-analysis-frame { height:calc(100dvh - 150px); min-height:760px; }
-}
-
-
 /* ===== Responsive typography and refined security icon system ===== */
 :root{--pg-font-ui:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;--pg-font-data:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
 body{font-family:var(--pg-font-ui);font-size:clamp(14px,1.05vw,15.5px);line-height:1.62;letter-spacing:-.012em}
@@ -940,10 +893,9 @@ main.wrap {
   .top .wrap { padding-inline:8px; }
   .tabs { width:100%; min-width:0; gap:4px; }
   .tab { flex:1 1 0; min-width:0; padding-inline:8px; }
-  #p-url, #p-stock { width:100%; max-width:100%; min-width:0; overflow-x:clip; }
+  #p-url { width:100%; max-width:100%; min-width:0; overflow-x:clip; }
   .scan, .card { width:100%; max-width:100%; min-width:0; }
   .scan { padding:14px; }
-  .stock-analysis-frame { width:100%; max-width:100%; min-width:0; border:0; border-radius:0; }
 }
 </style>
 
@@ -1008,7 +960,6 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
 <main class="wrap">
   <div class="tabs" role="tablist" aria-label="Analysis type">
     <button class="tab" role="tab" id="tab-url" aria-selected="true" aria-controls="p-url">URL analysis</button>
-    <button class="tab" role="tab" id="tab-stock" aria-selected="false" aria-controls="p-stock" tabindex="-1">Stock URL analysis</button>
   </div>
 
   <section id="p-url" role="tabpanel" aria-labelledby="tab-url">
@@ -1074,9 +1025,6 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
     </div>
   </section>
 
-  <section id="p-stock" role="tabpanel" aria-labelledby="tab-stock" hidden>
-    <iframe class="stock-analysis-frame" id="stockUrlAnalysisFrame" src="/stock-url-analysis?embedded=1" title="StockShield Stock URL Analysis workbench" loading="lazy"></iframe>
-  </section>
   
 
 </main>
@@ -1311,24 +1259,6 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
   $("#exSus").addEventListener("click",() => { input.value="https://app.base-claim.example/verify-wallet"; validate(); input.focus(); });
   $("#exBase").addEventListener("click",() => { input.value="https://base.org/"; validate(); input.focus(); });
   button.addEventListener("click",runScan);
-  $("#tab-url").addEventListener("click",() => switchTab("url"));
-  $("#tab-stock").addEventListener("click",() => switchTab("stock"));
-  function switchTab(which) {
-    const stock=which === "stock";
-    $("#tab-url").setAttribute("aria-selected",String(!stock));
-    $("#tab-url").tabIndex=stock ? -1 : 0;
-    $("#tab-stock").setAttribute("aria-selected",String(stock));
-    $("#tab-stock").tabIndex=stock ? 0 : -1;
-    $("#p-url").hidden=stock;
-    $("#p-stock").hidden=!stock;
-    if (stock) syncStockTheme();
-    notifyHeight();
-  }
-  const stockFrame=$("#stockUrlAnalysisFrame");
-  function syncStockTheme() {
-    if (stockFrame && stockFrame.contentWindow) stockFrame.contentWindow.postMessage({type:"payguard-theme",theme:document.documentElement.dataset.theme || "dark"},location.origin);
-  }
-  if (stockFrame) stockFrame.addEventListener("load",() => { syncStockTheme(); notifyHeight(); });
   function notifyHeight() {
     if (window.parent === window) return;
     const height=Math.max(document.documentElement.scrollHeight,document.body.scrollHeight);
@@ -1339,19 +1269,13 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
       if (event.data.theme === "dark" || event.data.theme === "light") {
         document.documentElement.dataset.theme=event.data.theme;
         document.documentElement.classList.toggle("dark",event.data.theme==="dark");
-        syncStockTheme();
       }
-    }
-    if (stockFrame && event.source === stockFrame.contentWindow && event.origin === location.origin && event.data && event.data.type === "payguard-stock-frame-height") {
-      const height=Number(event.data.height);
-      if (Number.isFinite(height) && height > 0) stockFrame.style.height=Math.max(520,height+12) + "px";
-      notifyHeight();
     }
   });
   if (typeof ResizeObserver === "function") {
     new ResizeObserver(notifyHeight).observe(document.body);
   }
-  window.addEventListener("load",() => { syncStockTheme(); notifyHeight(); });
+  window.addEventListener("load",notifyHeight);
 
   // Keep the prototype's decorative motion; scanning itself remains API-backed.
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
