@@ -46,7 +46,7 @@ The current directory snapshot is the 596 importable project records from the Ba
 
 ## Current limitations
 
-- The 596-record Base snapshot is not an exhaustive on-chain census. The frontend's bundled copy is synchronized daily from `technea/PayGuard-backend/url_v2/base_ecosystem_catalog.json` through a reviewed pull request; this is an offline lookup at scan time, not a second catalog service.
+- The 596-record Base snapshot is not an exhaustive on-chain census. The frontend's bundled copy is rebuilt daily from Base's public first-party `ecosystem.json` source using the locally bundled PSL, then proposed in a reviewed pull request. The workflow does not access the private backend repository. This is an offline lookup at scan time, not a second catalog service.
 - Team Cymru DNS ASN attribution is best-effort and can be unavailable, especially where outbound DNS TXT queries are restricted. It can identify CDN/shared-network operators instead of origin hosting.
 - The system DNS resolver does not expose the DNSSEC authenticated-data bit through the current Node interface; DNSSEC remains `NOT_CHECKED`.
 - CertiK or other audit provider integrations are not implemented yet.
