@@ -39,7 +39,12 @@ test("returns RDAP registration events and Certificate Transparency evidence", a
         status: ["active"]
       });
     }
-    if (String(url).startsWith("https://cloudflare-dns.com/dns-query")) {\n      const type = new URL(String(url)).searchParams.get("type");\n      const recordType = { A: 1, AAAA: 28, MX: 15, NS: 2, CAA: 257 }[type];\n      return response({ Status: 0, AD: true, Answer: [{ type: recordType, data: "record.example" }] });\n    }\n    if (String(url).startsWith("https://crt.sh/")) {
+    if (String(url).startsWith("https://cloudflare-dns.com/dns-query")) {
+      const type = new URL(String(url)).searchParams.get("type");
+      const recordType = { A: 1, AAAA: 28, MX: 15, NS: 2, CAA: 257 }[type];
+      return response({ Status: 0, AD: true, Answer: [{ type: recordType, data: "record.example" }] });
+    }
+    if (String(url).startsWith("https://crt.sh/")) {
       assert.match(new URL(String(url)).searchParams.get("q"), /^%\.example\.com$/);
       return response([
         { id: 101, not_before: "2015-01-01T00:00:00Z", name_value: "example.com\nwww.example.com" },
