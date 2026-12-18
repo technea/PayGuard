@@ -2,13 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { routes } from "../server.mjs";
 
-async function withMl(handler, fn) {
+async function withMl(handler, fn, endpoint = "https://ml.example.test/analyze-v2") {
   const saved = { url: process.env.PAYGUARD_ML_API_URL, token: process.env.PAYGUARD_ML_API_TOKEN, fetch: globalThis.fetch };
-  process.env.PAYGUARD_ML_API_URL = "https://ml.example.test/analyze-v2";
+  process.env.PAYGUARD_ML_API_URL = endpoint;
   process.env.PAYGUARD_ML_API_TOKEN = "test-only-bearer-token";
   globalThis.fetch = async (request, options = {}) => {
-    assert.equal(new URL(request).origin, "https://ml.example.test");
-    return handler(options);
+    const target = new URL(request);
+    assert.equal(target.origin, "https://ml.example.test");
+    return handler(options, target);
   };
   try { return await fn(); } finally {
     globalThis.fetch = saved.fetch;
@@ -32,6 +33,21 @@ test("v2 headline is shown as the ML label and never changes the primary verdict
   assert.equal(withV2.ml.prediction, 0);
   const baseline = await routes.get("/api/analyze-url")({ url: "https://base.org" });
   assert.equal(withV2.verdict, baseline.verdict);
+});
+
+test("legacy configured /predict URL is routed to the v2 /analyze-v2 endpoint", async () => {
+  const requestedPaths = [];
+  const r = await withMl(
+    (_options, target) => {
+      requestedPaths.push(target.pathname);
+      return json(200, v2());
+    },
+    () => routes.get("/api/analyze-url")({ url: "https://base.org" }),
+    "https://ml.example.test/predict"
+  );
+  assert.deepEqual(requestedPaths, ["/analyze-v2"]);
+  assert.equal(r.ml.status, "AVAILABLE");
+  assert.equal(r.ml.label, "Verified official domain (registry match)");
 });
 
 test("v2 invalid URL is DEGRADED, not a 0% prediction", async () => {
