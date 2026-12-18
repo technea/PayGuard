@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PayGuard | URL and Stock Security</title>
-    <meta name="description" content="Analyze website URLs for phishing and malicious-site signals.">
+    <title>PayGuard — Web3 Security Intelligence Cockpit</title>
+    <meta name="description" content="Evidence-first URL security and Base tokenized-stock verification from PayGuard.">
     <link rel="icon" type="image/svg+xml" href="/assets/payguard-mark.svg">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Roboto+Mono:wght@400;500;600&display=swap" rel="stylesheet">
     <style>
         :root {
             --bg-black: #000000;
@@ -1342,6 +1342,7 @@
     <link rel="stylesheet" href="/assets/css/dashboard-polish.css">
     <link rel="stylesheet" href="/assets/css/dashboard-refinements.css?v=desktop-grid-v1">
     <link rel="stylesheet" href="/assets/css/url-analysis-redesign.css?v=desktop-grid-v1">
+    <link rel="stylesheet" href="/assets/css/base-product-ui.css?v=base-cockpit-v1">
 
     <script>try{var pgTheme=localStorage.getItem("payguard-theme");if(pgTheme!=="light"&&pgTheme!=="dark")pgTheme="light";document.documentElement.dataset.theme=pgTheme;document.documentElement.classList.toggle("dark",pgTheme==="dark");}catch(e){document.documentElement.dataset.theme="light";document.documentElement.classList.remove("dark");}</script>
 </head>
@@ -1376,12 +1377,9 @@
             <div class="brand-title-wrap">
                 <div class="brand-title-row">
                     <h1 class="brand-title">PAYGUARD</h1>
-                    <span class="kernel-pill">
-                        <span class="kernel-pulse" id="kernelStatusBeacon"></span>
-                        SECURITY CHECKS
-                    </span>
+                    <span class="kernel-pill">BASE</span>
                 </div>
-                <div class="brand-subtitle">Website and Base tokenized-stock security checks</div>
+                <div class="brand-subtitle">Web3 Security Intelligence Cockpit</div>
             </div>
         </div>
 
@@ -1399,7 +1397,7 @@
             </div>
             <a href="/stockshield" class="tele-stat-pill" style="text-decoration:none;border-color:rgba(0,242,255,0.4);" title="Open Base Tokenized Stock AI Security Agent">
                 
-                <span>TOKENIZED STOCKS:</span>
+                <span>STOCK ANALYSIS:</span>
                 <strong style="color: var(--accent-cyan);">STOCKSHIELD</strong>
             </a>
         </div>
@@ -1408,9 +1406,9 @@
     <section class="workspace-intro url-hero" aria-labelledby="workspaceIntroTitle">
       <div class="workspace-intro-copy url-hero-copy">
         <div class="url-hero-copy-text">
-          <span class="intro-kicker">URL SECURITY ANALYSIS · BASE MAINNET</span>
-          <h2 id="workspaceIntroTitle">Verify the website before you trust the link.</h2>
-          <p>Review URL structure, domain identity and threat-intelligence evidence before opening a website. Missing or unavailable evidence is never presented as a clean result.</p>
+          <span class="intro-kicker">URL SENTINEL · EVIDENCE-FIRST SECURITY</span>
+          <h2 id="workspaceIntroTitle">URL Phishing Analysis.</h2>
+          <p>Review a website’s URL structure, domain identity, lookalike signals and returned threat evidence before you open it. Missing or unavailable evidence remains visible — it is never presented as safe.</p>
           <div class="url-hero-features">
             <span>URL inspection</span>
             <span>Domain signals</span>
@@ -1425,7 +1423,7 @@
           <div class="url-proof-chip"><span><strong>Evidence first</strong><small>Unknown stays visible</small></span></div>
         </div>
       </div>
-      <a class="intro-stock-link" href="/stockshield"><span><strong>Checking tokenized stocks?</strong><small>Open StockShield to review issuer identity, market data and Base pool liquidity.</small></span><span class="intro-link-arrow">→</span></a>
+      <a class="intro-stock-link" href="/stockshield"><span><strong>StockShield · Tokenized Equities on Base</strong><small>Review token identity, Coinbase reference NAV, Base pool prices, liquidity and on-chain security evidence.</small></span><span class="intro-link-arrow">→</span></a>
     </section>
 
     <!-- 3D Layered Grid -->
@@ -1436,7 +1434,7 @@
                 id="urlAnalysisPrototypeFrame"
                 class="url-analysis-prototype-frame pg-stockshield-frame"
                 src="/assets/url-analysis.html"
-                title="PayGuard URL Analysis and Stock URL Analysis"
+                title="PayGuard URL Sentinel and Stock URL Analysis"
                 loading="eager"
                 scrolling="no"
             ></iframe>
