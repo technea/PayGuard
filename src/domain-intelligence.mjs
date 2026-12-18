@@ -26,7 +26,7 @@ function loadPublicSuffixRules() {
     const exact = new Set();
     const wildcard = new Set();
     const exceptions = new Set();
-    for (const rawLine of source.split(/\\r?\\n/)) {
+    for (const rawLine of source.split(/\r?\n/)) {
       const line = rawLine.trim().toLowerCase();
       if (!line || line.startsWith("//")) continue;
       if (line.startsWith("!")) {
