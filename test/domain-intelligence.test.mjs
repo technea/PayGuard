@@ -59,7 +59,9 @@ test("returns RDAP registration events and Certificate Transparency evidence", a
   assert.equal(result.certificate_transparency.status, "AVAILABLE");
   assert.equal(result.certificate_transparency.certificate_count, 2);
   assert.equal(result.certificate_transparency.unique_name_count, 2);
-  assert.equal(result.certificate_transparency.wildcard_names_present, true);\n  assert.equal(result.dns.status, "AVAILABLE");\n  assert.deepEqual(result.dns.record_counts, { A: 1, AAAA: 1, MX: 1, NS: 1, CAA: 1 });\n  assert.equal(result.dns.dnssec_authenticated_data, true);
+  assert.equal(result.certificate_transparency.wildcard_names_present, true);
+  assert.equal(result.dns.status, "AVAILABLE");\n  assert.deepEqual(result.dns.record_counts, { A: 1, AAAA: 1, MX: 1, NS: 1, CAA: 1 });
+  assert.equal(result.dns.dnssec_authenticated_data, true);
   assert.equal(calls.every(call => call.options.redirect === "manual"), true);
   assert.equal(calls.some(call => new URL(call.url).hostname === "example.com"), false);
 });
