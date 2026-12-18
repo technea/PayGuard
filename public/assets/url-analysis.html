@@ -1279,7 +1279,7 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
       '<div class="key"><span>' + esc(data.statusCategory || main[1]) + '</span><span>' + esc(risk) + ' risk level</span></div></div>' +
       '<dl class="meta" style="margin:0">' +
       '<div class="m s3"><dt>Hostname</dt><dd class="mono">' + esc(data.hostname || urlParts.host) + '</dd></div>' +
-      '<div class="m s3"><dt>Checks returned</dt><dd><b>' + checks.length + '</b> <span style="color:var(--mut)">from live analysis</span></dd></div>' +
+      '<div class="m s3"><dt>Primary URL findings</dt><dd><b>' + checks.length + '</b> <span style="color:var(--mut)">structural and reputation findings</span></dd></div>' +
       '<div class="m s3"><dt>Base directory</dt><dd>' + pill(baseStatus[0],baseStatus[1]) + '</dd></div></dl>' +
       mlDiagnosticsBlock +
       baseProjectBlock +
