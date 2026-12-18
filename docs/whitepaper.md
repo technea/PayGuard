@@ -143,12 +143,15 @@ Verdict vocabularies differ slightly by tool because the evidence differs. See t
 
 URL Sentinel parses and evaluates submitted URL text. It does not open, crawl, or download the submitted website. Local checks include URL syntax, suspicious host structure, Unicode and bidirectional-control characters, punycode, known-brand lookalikes, and comparisons with expected or trusted domains supplied independently by the caller.
 
-External reputation checks are opt-in. When a request sets `checkReputation: true`, the main-branch implementation can query Google Web Risk and PhishTank using server-side credentials. Provider results are retained separately and aggregated into explicit states such as `MATCH`, `NO_MATCH`, `PARTIAL`, `UNAVAILABLE`, and `NOT_CONFIGURED`. A no-match result is not proof that a domain is legitimate. Query strings are withheld from reputation lookups, and sensitive path segments are redacted.
+External reputation checks are opt-in. When a request sets `checkReputation: true`, URL Sentinel can query PhishTank (phishing) and URLhaus (malware-distribution URLs) using their separate server-side credentials. A PhishTank listing is a confirmed match only when the record is both verified and valid. Provider results are aggregated into explicit states such as `MATCH`, `NO_MATCH`, `PARTIAL`, `UNAVAILABLE`, and `NOT_CONFIGURED`. A no-match result is not proof that a domain is legitimate. Query strings are withheld from reputation lookups, and sensitive path segments are redacted.
 
 Passive domain intelligence is a separate optional check. When `checkDomainIntelligence: true` is supplied to the URL Analysis API, PayGuard can query IANA RDAP, Cloudflare DNS over HTTPS, and Certificate Transparency data from crt.sh using the registrable domain. These registration, DNS, and certificate observations are contextual evidence; they do not authenticate the site or establish that it is safe.
 
 Provider availability, API keys, coverage and freshness affect the returned status. An unavailable or unconfigured provider remains unknown rather than being treated as a clean result.
 
+### 6.1.1 Caller-supplied passive website snapshot — Implemented
+
+`POST /api/scan-website-snapshot` accepts bounded caller-supplied HTML, response headers, and redirect metadata. It makes no network requests, does not retrieve the submitted website, and does not execute JavaScript. Checks cover selected security headers, password inputs on HTTP pages, forms posting to HTTP or another origin, mixed-content references, and inline-script inventory. The response identifies the snapshot as caller-supplied, redacts query values and sensitive path segments, and reports `NO_OBVIOUS_ISSUES_IN_SUPPLIED_SNAPSHOT` rather than `SAFE` when no checks fire. Snapshot origin and freshness are not independently verified.
 ### 6.2 Token and smart-contract security — Partially Supported
 
 Token checks query multi-signal threat intelligence for Base Mainnet and map flags to findings:
@@ -202,7 +205,7 @@ flowchart TD
 
 **Local deterministic layer.** URL parsing and lookalike checks, calldata decoding for supported selectors, payment-policy comparison, input validation, and evidence normalization run in the application code.
 
-**Provider and chain layer.** Depending on the requested tool, PayGuard can call GoPlus, Blockscout, Base RPC, optional Google Web Risk and PhishTank reputation checks, and optional RDAP, DNS, and Certificate Transparency sources. Provider endpoints are fixed by the implementation; the URL Analysis tools do not fetch the submitted target website.
+**Provider and chain layer.** Depending on the requested tool, PayGuard can call GoPlus, Blockscout, Base RPC, optional PhishTank and URLhaus reputation checks, and optional RDAP, DNS, and Certificate Transparency sources. Provider endpoints are fixed by the implementation; the URL Analysis tools do not fetch the submitted target website.
 
 **Evidence and report layer.** Tool outcomes are normalized into explicit states and returned with source attribution and limitations. A missing, stale, partial, or unavailable result is not promoted to verified status.
 
@@ -378,7 +381,7 @@ PayGuard does not intentionally persist submitted inputs in a durable applicatio
 | Capability | Status | Verified scope and limitation |
 | :--- | :--- | :--- |
 | URL structure and lookalike analysis | Implemented | Local URL parsing and deterministic structural checks; the submitted site is not fetched. |
-| External URL reputation | Partially supported | Opt-in Google Web Risk and PhishTank checks; server keys and upstream availability are required. No continuous feed refresh is implemented on `main`. |
+| External URL reputation | Partially supported | Opt-in PhishTank phishing and URLhaus malware-URL checks; each provider key and upstream availability are required. No continuous feed refresh is implemented on `main`. |
 | Passive domain intelligence | Implemented, supplemental | Optional RDAP, DNS and Certificate Transparency evidence; not a domain-safety certification. |
 | Token and address security | Partially supported | Provider-backed signals for supported Base Mainnet checks; not an independent smart-contract audit. |
 | Wallet token discovery | Partially supported | Coverage depends on the configured indexer; the RPC fallback is explicitly partial. |
@@ -387,7 +390,7 @@ PayGuard does not intentionally persist submitted inputs in a durable applicatio
 | StockShield Agent | Implemented, read-only | Dashboard policy/explanation surface; no wallet signing, trading or transaction execution. |
 | Remote MCP | Implemented | Streamable HTTP endpoint with Bearer-token authentication. The optional 11-tool StockShield extension depends on configuration. |
 | General REST API | Partially secured | Rate and concurrency limits exist, but there is no general API-key/JWT authentication layer on the main REST routes. |
-| Threat-intelligence feeds and passive website scanner | Not merged | A draft implementation exists in [PR #5](https://github.com/technea/PayGuard/pull/5); feed refresh/storage and production review are not part of `main`. |
+| Continuous threat-feed ingestion | Not implemented | Periodic feed ingestion, durable storage and freshness monitoring are not part of this release. Provider lookups are per request. |
 | Deterministic agent evidence and orchestration library | Partially implemented | Evidence normalization, bounded explicit-plan execution, reports and payment/transfer correlation are in `main`; this is not an autonomous LLM planner. |
 | Composite agent MCP tool | Not merged | [PR #15](https://github.com/technea/PayGuard/pull/15) remains open; the composite tool is not registered in the main MCP plugin. |
 | Agent evaluation benchmark | Not merged | [PR #16](https://github.com/technea/PayGuard/pull/16) remains open; its proposed fixtures are synthetic, not real-world accuracy evidence. |
@@ -428,10 +431,10 @@ This roadmap is a status-based engineering plan, not a release commitment. The c
 | :--- | :--- | :--- | :--- |
 | **1. Foundation** | **Incomplete** | `.env.example`, build scripts, source and test structure are present. | Root `LICENSE` and `SECURITY.md` are missing. A green current CI result for the CommonJS build/export gate still needs to be recorded. |
 | **2. Production safety** | **Partial** | Per-IP rate limiting, concurrency/body limits, and explicit trusted-proxy handling exist. Remote MCP uses Bearer authentication. | General REST API-key/JWT authentication, durable per-identity quotas, and deployment-level egress controls are not complete. |
-| **3. Threat intelligence** | **Partial** | Opt-in Web Risk/PhishTank reputation checks, provider-state aggregation, and optional RDAP/DNS/CT integration are present. | Continuous feed ingestion/refresh, secure persistent feed storage, and a reviewed/merged passive scanner are not present on `main`; [PR #5](https://github.com/technea/PayGuard/pull/5) remains a draft. |
+| **3. Threat intelligence** | **Partial** | Opt-in PhishTank/URLhaus reputation checks, provider-state aggregation, and optional RDAP/DNS/CT integration are present. | Continuous feed ingestion/refresh, secure persistent feed storage and freshness monitoring are not present. The new caller-supplied passive snapshot endpoint makes no network requests and does not fetch sites. |
 | **5. Coordinating AI Agent** | **Partial** | Evidence normalization, bounded explicit-plan orchestration, deterministic reports, and payment-to-transfer correlation exist in `src/agent/`. | Composite MCP tool [PR #15](https://github.com/technea/PayGuard/pull/15) and benchmark [PR #16](https://github.com/technea/PayGuard/pull/16) remain open. The library is not an autonomous planner, and no published real-world evaluation exists. |
 
-**Interpretation.** The claim that Phases 1, 2, 3 and 5 are all complete is not supported by the current `main` tree. Phase 3's provider aggregation code is present, but its feed-refresh/storage exit criteria are not met. Phase 5 has meaningful deterministic foundations, but its composite MCP registration and evaluation deliverables are not merged. A single total test count is not quoted here because a commit-specific CI run and its full job logs were not available for independent confirmation.
+**Interpretation.** The claim that Phases 1, 2, 3 and 5 are all complete is not supported by the current `main` tree. Phase 3's opt-in provider lookups and caller-supplied snapshot analyzer are implemented in this branch, but its continuous feed-refresh/storage exit criteria are not met. Phase 5 has meaningful deterministic foundations, but its composite MCP registration and evaluation deliverables are not merged. A single total test count is not quoted here because a commit-specific CI run and its full job logs were not available for independent confirmation.
 
 ## 15. Ecosystem Impact and Potential Adoption
 

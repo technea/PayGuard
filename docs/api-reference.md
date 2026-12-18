@@ -39,7 +39,8 @@ Invalid input to a check is usually reported inside a normal 200 response as a f
 
 | Method and path | Purpose | MCP tool |
 | :--- | :--- | :--- |
-| `POST /api/analyze-url` | URL phishing and impersonation signals | `payguard_analyze_url` |
+| `POST /api/analyze-url` | URL phishing, impersonation and optional reputation checks | `payguard_analyze_url` |
+| `POST /api/scan-website-snapshot` | Analyze caller-supplied HTML, response headers and redirects without network requests | none |
 | `POST /api/check-payment` | x402 payment requirement vs. policy | `payguard_check_payment_intent` |
 | `POST /api/threat-report` | Draft report for a suspicious URL | `payguard_prepare_threat_report` |
 | `POST /api/inspect-calldata` | ERC-20 calldata inspection | `payguard_inspect_calldata` |
@@ -59,7 +60,7 @@ Invalid input to a check is usually reported inside a normal 200 response as a f
 
 ## POST /api/analyze-url
 
-Request fields: `url` (required string), `expectedDomain` (string), `trustedDomains` (array of strings), `checkReputation` (boolean; needs `GOOGLE_WEB_RISK_API_KEY`).
+Request fields: `url` (required string), `expectedDomain` (string), `trustedDomains` (array of strings), `checkReputation` (boolean). When true, PayGuard queries each configured provider: PhishTank requires `PHISHTANK_API_KEY`; URLhaus requires `URLHAUS_AUTH_KEY`. Query strings are withheld and sensitive path segments are redacted. PhishTank is phishing intelligence; URLhaus is malware-distribution intelligence. An unavailable/unconfigured source is not a no-match, and no-match is not proof of legitimacy.
 
 ```bash
 curl -X POST http://localhost:8080/api/analyze-url \
@@ -98,6 +99,15 @@ Verdict values in the code: `KNOWN_MALICIOUS`, `SUSPICIOUS`, `CAUTION`, `NO_KNOW
 
 ---
 
+## POST /api/scan-website-snapshot
+
+This is a **caller-supplied passive snapshot analyzer**, not a live website fetcher. It never opens the target URL, performs DNS/TLS/network requests, follows redirects, crawls pages, or executes JavaScript. The caller must already have obtained the HTML and headers through an independently authorized process.
+
+Request fields: `targetUrl` (required HTTP(S) URL without embedded credentials), `finalUrl` (optional HTTP(S) URL), `redirects` (optional array up to 5), `responseHeaders` (optional object up to 100 header names), and `html` (optional string up to 48 KiB UTF-8).
+
+The response includes `networkRequestsMade: 0`, `urlOpened: false`, evidence/remediation per finding, and `NO_OBVIOUS_ISSUES_IN_SUPPLIED_SNAPSHOT` when no configured check fires. That state is not `SAFE`; the report cannot verify snapshot authenticity or freshness. Query strings and sensitive path segments are removed from displayed URLs.
+
+This endpoint inspects selected response headers, password inputs on HTTP pages, forms posting to HTTP or another origin, mixed-content references, and inline-script inventory. It does not actively test the target or prove exploitability.
 ## POST /api/check-payment
 
 Request fields: `intent` (object, required) and `paymentRequirements` (object with `accepts` array, required).

@@ -996,7 +996,7 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
     <div class="cov" aria-label="Security coverage">
       <div class="card"><div><h3>URL structure</h3><p>Suspicious patterns in the host, path and parameters.</p></div></div>
       <div class="card"><div><h3>Domain impersonation</h3><p>Lookalikes of official Base domains.</p></div></div>
-      <div class="card"><div><h3>Reputation checks</h3><p>Threat-intelligence provider results.</p></div></div>
+      <div class="card"><div><h3>Phishing and malware reputation</h3><p>Optional PhishTank phishing and URLhaus malware-URL records.</p></div></div>
     </div>
 
     <div class="sech"><h2>Analysis report</h2></div>
@@ -1174,14 +1174,14 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
       '<div class="m s3"><dt>DNS A / MX / NS</dt><dd>' + esc(domainIntel.dns && domainIntel.dns.record_counts ? [domainIntel.dns.record_counts.A,domainIntel.dns.record_counts.MX,domainIntel.dns.record_counts.NS].map(function(value){return value==null?"?":value;}).join(" / ") : "Not returned") + '</dd></div></dl>' +
       '<p style="margin:8px 0 0;color:var(--mut);font-size:12px">Registration age, DNS records and certificate history are contextual evidence, not proof that a website is safe or malicious.</p>' : "";
     const reputation = data.reputation && typeof data.reputation === "object" ? data.reputation : null;
-    const reputationBlock = reputation ? '<div class="fh">Threat intelligence providers<span>' + esc(reputation.status || "UNKNOWN") + '</span></div>' +
+    const reputationBlock = reputation ? '<div class="fh">Phishing and malware reputation<span>' + esc(reputation.status || "UNKNOWN") + '</span></div>' +
       '<dl class="meta" style="margin:0">' +
       (Array.isArray(reputation.providers) ? reputation.providers.map(function(provider) {
         return '<div class="m s3"><dt>' + esc(provider.provider || "Provider") + '</dt><dd>' +
           esc(provider.status || "UNKNOWN") + '</dd></div>';
       }).join("") : "") +
       '</dl><p style="margin:8px 0 0;color:var(--mut);font-size:12px">' +
-      esc(reputation.note || "Provider results are advisory. A no-match result does not prove legitimacy.") + '</p>' : "";
+      esc(reputation.note || "PhishTank checks phishing reports; URLhaus checks malware-distribution URLs. A no-match result does not prove that a site is legitimate.") + '</p>' : "";
     const report = '<div class="card rep">' +
       '<div class="samp">LIVE SECURITY ASSESSMENT<span>Evidence returned by PayGuard for this submitted URL.</span></div>' +
       '<div class="verdict s-' + main[0] + '"><div>' +

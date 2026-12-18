@@ -34,7 +34,7 @@ before(async () => {
   baseUrl = "http://127.0.0.1:" + port;
   child = spawn(process.execPath, ["server.mjs"], {
     cwd,
-    env: { ...process.env, HOST: "127.0.0.1", PORT: String(port), GOOGLE_WEB_RISK_API_KEY: "" },
+    env: { ...process.env, HOST: "127.0.0.1", PORT: String(port), PHISHTANK_API_KEY: "", URLHAUS_AUTH_KEY: "" },
     stdio: "ignore"
   });
   await waitForReady(baseUrl);

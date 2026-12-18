@@ -24,6 +24,7 @@ import { BAZAAR_DISCOVERY_METADATA, build402Challenge, verifyPaymentProof } from
 import { proxyStockShieldRequest } from "./src/stockshield-proxy.mjs";
 import { analyzeStockUrl } from "./src/stock-url-analysis.mjs";
 import { inspectDomainIntelligence } from "./src/domain-intelligence.mjs";
+import { analyzeWebsiteSnapshot } from "./src/website-scanner/index.mjs";
 import { listBaseTokenizedStocks } from "./src/tokenized-stock-directory.mjs";
 import { getStockShieldHistory, StockShieldHistoryError } from "./src/stockshield-history.mjs";
 import { listBaseStocksMarket } from "./src/bstocks-market-directory.mjs";
@@ -264,6 +265,7 @@ function routeLabel(path) {
   if (path === "/api/stockshield/search") return "stockshield_search";
   if (path === "/api/stockshield/suggest") return "stockshield_suggest";
   if (path === "/api/analyze-url") return "analyze_url";
+  if (path === "/api/scan-website-snapshot") return "scan_website_snapshot";
   if (path === "/api/stock-url-analysis" || path === "/stock-url-analysis") return "stock_url_analysis";
   if (path === "/api/check-payment") return "check_payment";
   if (path === "/api/threat-report") return "threat_report";
@@ -652,6 +654,7 @@ async function stockUrlAnalysisHandler(input) {
 }
 
 const routes = new Map([
+  ["/api/scan-website-snapshot", async input => analyzeWebsiteSnapshot(input)],
   ["/api/stock-url-analysis", stockUrlAnalysisHandler],
   ["/stock-url-analysis", stockUrlAnalysisHandler],
   ["/api/analyze-url", async input => {
@@ -1091,17 +1094,19 @@ async function requestHandler(req, res) {
         mode: "read-only",
         threatIntelligenceConfigured: Boolean(process.env.GOPLUS_API_KEY && process.env.GOPLUS_API_KEY.trim()),
         externalReputationConfigured: Boolean(
-          (process.env.GOOGLE_WEB_RISK_API_KEY && process.env.GOOGLE_WEB_RISK_API_KEY.trim()) ||
-          (process.env.PHISHTANK_API_KEY && process.env.PHISHTANK_API_KEY.trim())
+          (process.env.PHISHTANK_API_KEY && process.env.PHISHTANK_API_KEY.trim()) ||
+          (process.env.URLHAUS_AUTH_KEY && process.env.URLHAUS_AUTH_KEY.trim())
         ),
         goPlusConfigured: Boolean(process.env.GOPLUS_API_KEY && process.env.GOPLUS_API_KEY.trim()),
-        webRiskConfigured: Boolean(process.env.GOOGLE_WEB_RISK_API_KEY && process.env.GOOGLE_WEB_RISK_API_KEY.trim()),
         phishTankConfigured: Boolean(process.env.PHISHTANK_API_KEY && process.env.PHISHTANK_API_KEY.trim()),
+        urlhausConfigured: Boolean(process.env.URLHAUS_AUTH_KEY && process.env.URLHAUS_AUTH_KEY.trim()),
         domainIntelligenceProviders: ["IANA RDAP", "Cloudflare DNS over HTTPS", "crt.sh Certificate Transparency"],
         zeroexStatus: getZeroExConfigStatus(),
         supportedChains: ["8453"],
         stockshieldConfigured: Boolean(process.env.STOCKSHIELD_BACKEND_URL && process.env.STOCKSHIELD_API_KEY),
         endpoints: {
+          urlAnalysis: "/api/analyze-url",
+          websiteSnapshotAnalysis: "/api/scan-website-snapshot",
           stockshield: "/stockshield",
           stockshieldInspect: "/api/stockshield/inspect",
           stockshieldNav: "/api/stockshield/nav",
@@ -1110,6 +1115,7 @@ async function requestHandler(req, res) {
         },
         modules: [
           "url-sentinel",
+          "passive-website-snapshot-analyzer",
           "payment-guard",
           "calldata-inspector",
           "token-security",

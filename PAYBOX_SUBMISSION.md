@@ -2,13 +2,13 @@
 
 ## 1. Project Overview & Product Goal
 **PayGuard** is a security-focused, read-only x402 and Model Context Protocol (MCP) service for AI agents. It provides two core defensive capabilities:
-1. **URL Sentinel**: Inspects user-supplied or agent-discovered URLs for phishing signals, brand impersonation (specifically PayBox and partner domains), Unicode/IDN homoglyph lookalikes, trusted-domain suffix attacks, and known threat intelligence via Google Web Risk.
+1. **URL Sentinel**: Inspects user-supplied or agent-discovered URLs for phishing signals, brand impersonation (specifically PayBox and partner domains), Unicode/IDN homoglyph lookalikes, trusted-domain suffix attacks, and optional phishing and malware URL intelligence via PhishTank and URLhaus.
 2. **Payment Guard**: Compares proposed x402 payment requirements against an independently authored user policy (covering resource URL, network, asset address, recipient address, maximum atomic amount, validity timeout, and payment scheme).
 
 ### Security Boundary & Guarantees
 - **Never Custodial**: PayGuard never handles, requests, logs, or stores wallet seed phrases, private keys, passwords, or credit card information.
 - **SSRF Prevention**: PayGuard parses submitted URLs strictly locally in-memory; it never opens, downloads, fetches, or executes target URLs.
-- **Privacy-Preserving Threat Intelligence**: Google Web Risk lookups redact all query parameters, fragments, credentials, and sensitive/high-entropy path segments (e.g. password reset tokens, session identifiers, invite codes).
+- **Privacy-Preserving Threat Intelligence**: Opt-in PhishTank and URLhaus lookups withhold query parameters and redact sensitive/high-entropy path segments (e.g. password reset tokens, session identifiers, invite codes). PhishTank is used for phishing reports; URLhaus is used for malware-distribution URLs.
 - **Advisory Verdicts**: PASS indicates conformance between payment requirements and the user's explicit policy; it does NOT guarantee merchant safety. BLOCK is advisory unless enforced by the calling execution pipeline.
 
 ---
@@ -19,7 +19,7 @@
 | :--- | :---: | :--- |
 | Zero credential / seed phrase exposure | **VERIFIED** | Audited codebase and test suite; no private keys, seed phrases, or credentials stored or logged. |
 | Strict local URL parsing (No SSRF) | **VERIFIED** | Evaluated strictly via `new URL()` in-memory; zero network calls made to user-supplied targets. |
-| Sensitive path & query redaction for Web Risk | **VERIFIED** | Automated tests confirm query params and sensitive path segments (`token`, `secret`, `reset`, `invite`, etc.) are redacted prior to external lookup. |
+| Sensitive path & query redaction for URL reputation | **VERIFIED** | Automated tests confirm query params and sensitive path segments (`token`, `secret`, `reset`, `invite`, etc.) are redacted prior to external lookup. |
 | Concurrency & rate limiting | **VERIFIED** | Enforced in `server.mjs`: `MAX_CONCURRENT_REQUESTS=100` and IP rate limiter (120 req/min). Test suite confirms HTTP 429 under rapid burst. |
 | Adversarial test coverage | **VERIFIED** | 49 automated tests passing in Node test runner covering suffix attacks, IDN punycode, reputation failures, malformed amounts, recipient substitution, bundled artifacts, and MCP stdio tool discovery. |
 | x402 402/Challenge flow & Bazaar discovery | **VERIFIED** | Verified unpaid request receives HTTP 402 challenge with valid `www-authenticate` header, payment requirements, and Draft 2020-12 Bazaar discovery schema. |

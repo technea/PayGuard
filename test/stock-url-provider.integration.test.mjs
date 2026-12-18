@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { routes } from "../server.mjs";
 import { clearDomainIntelligenceCache } from "../src/domain-intelligence.mjs";
+import { clearUrlhausCache } from "../src/urlhaus-reputation.mjs";
 
 const json = body => new Response(JSON.stringify(body), {
   status: 200,
@@ -10,11 +11,12 @@ const json = body => new Response(JSON.stringify(body), {
 
 test("Stock URL Analysis combines live domain intelligence and reputation without promoting candidate domains", async () => {
   const oldFetch = globalThis.fetch;
-  const oldWebRisk = process.env.GOOGLE_WEB_RISK_API_KEY;
   const oldPhishTank = process.env.PHISHTANK_API_KEY;
-  process.env.GOOGLE_WEB_RISK_API_KEY = "test-webrisk-key";
+  const oldUrlhaus = process.env.URLHAUS_AUTH_KEY;
   process.env.PHISHTANK_API_KEY = "test-phishtank-key";
+  process.env.URLHAUS_AUTH_KEY = "test-urlhaus-key";
   clearDomainIntelligenceCache();
+  clearUrlhausCache();
   globalThis.fetch = async (url, options = {}) => {
     const target = String(url);
     if (target === "https://data.iana.org/rdap/dns.json") {
@@ -30,11 +32,20 @@ test("Stock URL Analysis combines live domain intelligence and reputation withou
       const type = new URL(target).searchParams.get("type");
       return json({ Status: 0, AD: true, Answer: [{ type: { A: 1, AAAA: 28, MX: 15, NS: 2, CAA: 257 }[type], data: "record.example" }] });
     }
-    if (target.startsWith("https://webrisk.googleapis.com/")) {
-      return json({ threat: { threatTypes: ["SOCIAL_ENGINEERING"] } });
-    }
     if (target === "https://checkurl.phishtank.com/checkurl/") {
       return json({ results: { in_database: false } });
+    }
+    if (target === "https://urlhaus-api.abuse.ch/v1/url/") {
+      assert.equal(options.headers["Auth-Key"], "test-urlhaus-key");
+      return json({
+        query_status: "ok",
+        id: "777",
+        url: "https://microsoft.com/",
+        url_status: "online",
+        date_added: "2026-12-18 09:00:00 UTC",
+        threat: "malware_download",
+        tags: ["exe"]
+      });
     }
     throw new Error("Unexpected provider destination: " + target);
   };
@@ -62,10 +73,11 @@ test("Stock URL Analysis combines live domain intelligence and reputation withou
     assert.equal(general.verdict, "UNVERIFIED");
   } finally {
     globalThis.fetch = oldFetch;
-    if (oldWebRisk === undefined) delete process.env.GOOGLE_WEB_RISK_API_KEY;
-    else process.env.GOOGLE_WEB_RISK_API_KEY = oldWebRisk;
     if (oldPhishTank === undefined) delete process.env.PHISHTANK_API_KEY;
     else process.env.PHISHTANK_API_KEY = oldPhishTank;
+    if (oldUrlhaus === undefined) delete process.env.URLHAUS_AUTH_KEY;
+    else process.env.URLHAUS_AUTH_KEY = oldUrlhaus;
     clearDomainIntelligenceCache();
+    clearUrlhausCache();
   }
 });

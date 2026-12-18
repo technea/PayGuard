@@ -49,7 +49,8 @@ PayGuard reads configuration from environment variables. The repository does not
 | Variable | Required | Purpose |
 |----------|----------|---------|
 | `GOPLUS_API_KEY` | No | GoPlus API bearer token for higher rate limits. Set server-side only. |
-| `GOOGLE_WEB_RISK_API_KEY` | No | Enables Google Web Risk reputation lookup in URL Sentinel. Set server-side only. |
+| `PHISHTANK_API_KEY` | No | Enables opt-in phishing reputation checks. Set server-side only. |
+| `URLHAUS_AUTH_KEY` | No | Enables opt-in malware-URL reputation checks. Set server-side only. |
 | `PORT` | No | HTTP server port (defaults to 8080). |
 | `HOST` | No | Bind address. The Docker Compose file sets `0.0.0.0`. |
 | `MAX_REQUESTS_PER_WINDOW` | No | Per-IP requests per 60 seconds (default 120). |
