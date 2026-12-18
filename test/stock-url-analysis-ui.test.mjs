@@ -41,7 +41,7 @@ test("Examples only populate the input and never fabricate verdicts or market pr
 test("B20 contract, custody, reserves, pool and pricing remain NOT CHECKED by URL-only analysis", () => {
   assert.match(page, /B20 contract, custody and pool checks/);
   assert.match(page, /NOT CHECKED/);
-  assert.match(page, /does not authenticate a B20 token/);
+  assert.match(page, /A domain match is not token verification/);
   assert.match(page, /separate StockShield checks/);
   assert.match(page, /No verdict was fabricated/);
 });
