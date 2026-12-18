@@ -1207,6 +1207,7 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
       '<dl class="meta" style="margin:0">' + projectRows +
       '<div class="m s3"><dt>Registered domain match</dt><dd class="mono">' + esc(baseEcosystem.registered_domain || data.hostname || "Not returned") + '</dd></div>' +
       '<div class="m s3"><dt>Catalog snapshot generated</dt><dd>' + esc(catalogSnapshotDate) + '</dd></div>' +
+      '<div class="m s3"><dt>Lookup source</dt><dd>' + esc(data.baseEcosystemSource || baseEcosystem.source || "BACKEND_URL_V2") + '</dd></div>' +
       '<div class="m s3"><dt>Listing source IDs</dt><dd>' + esc(Array.isArray(baseEcosystem.source_ids) ? baseEcosystem.source_ids.join(", ") : "Not returned") + '</dd></div>' +
       listingSources + '</dl>' :
       '<div class="fh">Base ecosystem directory<span>NOT AVAILABLE</span></div><p style="margin:0;color:var(--mut);font-size:12px">The live ML/catalog response did not include Base ecosystem membership for this request.</p>';
