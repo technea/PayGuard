@@ -482,6 +482,24 @@ const routes = new Map([
       combinedResult.statusCategory = "NO KNOWN THREAT MATCH";
       combinedResult.summary = "All configured threat-intelligence sources returned no matching record. This is not proof that the website is safe or genuine.";
     }
+    // Report ecosystem membership as its own informational finding.
+    // It must never change the security verdict or risk level.
+    const membershipCheck = baseEcosystem
+      ? {
+          id: "base_ecosystem_membership",
+          severity: "info",
+          status: baseEcosystem.is_part_of_base_ecosystem ? "pass" : "unknown",
+          detail: baseEcosystem.is_part_of_base_ecosystem
+            ? "The registrable domain is listed in the Base ecosystem directory. Membership only; this is not a security or ownership verification."
+            : "The registrable domain is not listed in the current Base ecosystem directory snapshot."
+        }
+      : {
+          id: "base_ecosystem_membership",
+          severity: "info",
+          status: "unknown",
+          detail: "Base ecosystem membership could not be checked."
+        };
+    combinedResult.checks = [...(Array.isArray(combinedResult.checks) ? combinedResult.checks : []), membershipCheck];
     recordVerdict("analyze_url", combinedResult.verdict);
     return {
       ...combinedResult, domainIntelligence, baseEcosystem,
