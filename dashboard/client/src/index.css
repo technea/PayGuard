@@ -11,8 +11,8 @@ code, .eyebrow, .brand-sub, .side-status, .chain-badge, .rail-note, .status-pill
 .app-shell { display: flex; min-height: 100vh; background: radial-gradient(circle at 76% -10%, #18211a 0, transparent 34rem), #0b0e0e; }
 .sidebar { width: 232px; flex: 0 0 232px; min-height: 100vh; padding: 25px 17px 18px; border-right: 1px solid #252b29; display: flex; flex-direction: column; background: #101413; }
 .brand-lockup { display: flex; align-items: center; gap: 10px; padding: 0 8px 25px; }
-.brand-mark { width: 32px; height: 32px; display: grid; place-items: center; color: #c6f36b; border: 1px solid #657d37; background: linear-gradient(145deg, #24361d, #111a11); clip-path: polygon(50% 0, 92% 22%, 84% 72%, 50% 100%, 16% 72%, 8% 22%); transform: perspective(280px) rotateX(0deg); transition: transform var(--duration-slow) var(--ease-out), box-shadow var(--duration-slow) var(--ease-out); box-shadow: inset 5px 5px 10px #c6f36b12, 0 0 0 #c6f36b00; }
-.brand-mark:hover { transform: perspective(280px) rotateX(14deg) rotateY(-10deg) translateY(-2px); box-shadow: inset 5px 5px 10px #c6f36b1f, 0 10px 28px #c6f36b12; }
+.brand-mark { width: 32px; height: 32px; display: block; object-fit: contain; flex: 0 0 auto; }
+.brand-mark:hover { transform: none; box-shadow: none; }
 .brand-name { color: #e8eee3; font-size: 12px; line-height: 1; letter-spacing: .13em; font-weight: 800; }
 .brand-sub { color: #88938a; font-size: 8px; letter-spacing: .2em; margin-top: 5px; }
 .side-status { padding: 8px 9px; font-size: 8px; letter-spacing: .04em; color: #9da99e; border: 1px solid #2b392c; background: #141b14; }
