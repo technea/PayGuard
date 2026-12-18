@@ -72,11 +72,11 @@ test("GET /agent serves the redesigned evidence-first StockShield Agent and reta
   assert.doesNotMatch(html, /TOKEN_DB|96 \/ 100|100\.2% Chainlink PoR|38ms/);
 });
 
-test("URL analysis uses the local Base snapshot as a fallback and prefers fresher backend metadata", async () => {
+test("URL analysis resolves Base membership from the bundled local snapshot only", async () => {
   const source = await readFile(new URL("../server.mjs", import.meta.url), "utf8");
   assert.match(source, /lookupLocalBaseEcosystem\(input\?\.url\)/);
   assert.doesNotMatch(source, /selectBaseEcosystemRecord|requestUrlMlPrediction|buildUrlV2Diagnostics/);
-  assert.match(source, /baseEcosystemSource:\s*baseSelection\.source/);
+  assert.match(source, /baseEcosystemSource:\s*baseEcosystem\?\.source/);
 });
 
 test("URL analysis uses the local Base catalog without calling the separate ML service", async () => {
