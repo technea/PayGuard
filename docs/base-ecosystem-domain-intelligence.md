@@ -11,8 +11,8 @@ The current directory snapshot is the 596 importable project records from the Ba
 - `baseEcosystem`: Base directory match only. `ECOSYSTEM_LISTED_UNVERIFIED` means the submitted registered domain matched a project URL in the Base directory catalogue. It is not an assertion of domain ownership or website safety.
 - `verdict`: Existing URL phishing/threat assessment. Base directory membership never changes this verdict.
 - `domainIntelligence.rdap`: IANA RDAP registration date, domain age, age classification, registrar and expiry where returned.
-- `domainIntelligence.dns`: DNS record counts and samples, DNSSEC authenticated-data status.
-- `domainIntelligence.hosting`: Public A/AAAA address and NS samples. Hosting organisation / ASN attribution remains `NOT_CHECKED`.
+- `domainIntelligence.dns`: DNS A/AAAA/MX/NS/CAA record counts and samples queried through Node's standard DNS resolver and the host's configured recursive DNS servers. The native resolver does not expose the DNSSEC AD validation bit, so DNSSEC is explicitly `NOT_CHECKED`; successful DNS resolution is not presented as DNSSEC validation.
+- `domainIntelligence.hosting`: Public A/AAAA address and NS samples, plus optional IP-to-BGP-origin enrichment through Team Cymru's DNS TXT zones. This requires no HTTP API or API key, but it does query a third-party DNS data service. Results identify the network announcing an IP and may show a CDN/shared/anycast edge rather than the origin host.
 - `domainIntelligence.tls_certificate`: A direct TLS handshake against a resolved public address with the submitted hostname as SNI; certificate issuer/subject, hostname match, trust-chain status, protocol, validity window and SHA-256 fingerprint where available.
 - `domainIntelligence.certificate_transparency`: Public CT observations from crt.sh, including dates and recent certificate metadata.
 - `domainIntelligence.independent_audits`: CertiK is explicitly `NOT_CHECKED` until an independent audit-data source is integrated.
@@ -34,14 +34,18 @@ The current directory snapshot is the 596 importable project records from the Ba
 - URL query values are not included in the domain-intelligence lookup; lookups use the parsed public hostname / registered domain.
 - TLS connects only to a resolved public IP address. Private, loopback, link-local and other non-public address ranges are rejected before the connection.
 - TLS uses the submitted hostname for SNI and performs an explicit hostname check, validity-date check and CA-chain status check.
+- ASN attribution sends the resolved public IP address in a Team Cymru DNS query. It does not send the submitted path, query string or fragment. The response is contextual BGP-origin information, not domain ownership or security verification.
+- Native DNS checks use the runtime's configured resolver; DNSSEC validation is not asserted when the resolver API does not expose an authenticated-data flag.
 - RDAP age, DNS, TLS, CT and audit records are contextual evidence. They do not prove project legitimacy.
 - The submitted website is not crawled by this feature.
 - Do not convert missing provider evidence to a clean or safe verdict.
+- URL v2 model/catalog diagnostics are merged into the live findings list. When the VM endpoint is not configured or unreachable, the UI must show `UNAVAILABLE` rather than silently showing zero checks or treating the catalog as empty.
 
 ## Current limitations
 
 - The 596-record Base snapshot is not an exhaustive on-chain census and will need a controlled refresh.
-- Hosting provider / ASN attribution is not integrated yet.
+- Team Cymru DNS ASN attribution is best-effort and can be unavailable, especially where outbound DNS TXT queries are restricted. It can identify CDN/shared-network operators instead of origin hosting.
+- The system DNS resolver does not expose the DNSSEC authenticated-data bit through the current Node interface; DNSSEC remains `NOT_CHECKED`.
 - CertiK or other audit provider integrations are not implemented yet.
 - Project ownership proof, Base contract deployment history and project launch-date evidence require separate trusted sources.
 - The domain-age classification is a display heuristic based on RDAP creation date, not a security score.
