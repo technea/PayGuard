@@ -525,7 +525,11 @@ test("URL Analysis dashboard restores shared navigation, theme control, and sing
   const html = await response.text();
   assert.match(html, /id="urlAnalysisPrototypeFrame"/);
   assert.match(html, /class="[^"]*pg-stockshield-frame/);
-  assert.match(html, /assets\/js\/dashboard-shell\.js/);
+  assert.match(html, /assets\/js\/dashboard-shell\.js\?v=nav-v3/);
+  assert.match(html, /class="pg-sidebar agent-sidebar pg-workspace-sidebar"/);
+  assert.match(html, /id="payguard-theme-toggle"/);
+  assert.equal((html.match(/class="pg-theme-toggle"/g) || []).length, 1);
+  assert.match(html, /<main class="pg-main-column">/);
   assert.doesNotMatch(html, /id="themeToggle(?:Icon|Text)?"/);
   assert.doesNotMatch(html, /class="[^"]*url-service-status/);
   assert.doesNotMatch(html, /SOURCE:\s*<strong>\/health/);
@@ -544,7 +548,10 @@ test("URL Analysis dashboard restores shared navigation, theme control, and sing
   assert.match(shell, /<span>Agent<\/span>/);
   assert.match(shell, /payguard-url-analysis-height/);
   assert.match(shell, /urlAnalysisFrame\.style\.height/);
-  assert.match(shell, /nav\.className = "module-nav-bar"/);
+  assert.match(shell, /let aside = shell\.querySelector\(":scope > \.pg-sidebar"\)/);
+  assert.match(shell, /let main = shell\.querySelector\(":scope > \.pg-main-column"\)/);
+  assert.match(shell, /button\.dataset\.themeToggleBound = "true"/);
+  assert.doesNotMatch(shell, /!matrix \|\| shell\.querySelector\("\.pg-sidebar"\)/);
 });
 
 test("URL Analysis page has responsive typography and mobile layout rules", async () => {
