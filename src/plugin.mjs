@@ -25,6 +25,7 @@ import {
   ZEROEX_ALLOWANCE_HOLDER_BASE,
   ZEROEX_SELECTORS
 } from "./zeroex-decoder.mjs";
+import { queryUrlhaus } from "./urlhaus-reputation.mjs";
 /**
  * PayGuard: policy-based x402 payment-intent checker.
  *
@@ -586,7 +587,7 @@ const URL_SENTINEL_SCHEMA = {
     url: { type: "string", minLength: 1, maxLength: MAX_URL_INPUT, description: "The full website URL or hostname to inspect. This tool parses but never opens or fetches the submitted URL." },
     expectedDomain: { type: "string", maxLength: 253, description: "Optional trusted domain from an independent source, such as an official bookmark. Do not derive this from the URL being checked." },
     trustedDomains: { type: "array", maxItems: 30, items: { type: "string", maxLength: 253 }, description: "Optional trusted-domain allowlist supplied by the user or trusted configuration, independently of the submitted URL." },
-    checkReputation: { type: "boolean", description: "Explicitly opt in to a PhishTank phishing-database lookup. Query parameters are withheld and sensitive path segments are redacted. Requires PHISHTANK_API_KEY on the server." }
+    checkReputation: { type: "boolean", description: "Explicitly opt in to PhishTank phishing and URLhaus malware reputation lookups. Each provider requires its own server-side key; query parameters are withheld and sensitive path segments are redacted." }
   }
 };
 
@@ -837,8 +838,9 @@ async function queryPhishTank(parsed, apiKey, fetchImpl) {
     if (new TextEncoder().encode(text).byteLength > 128_000) return { provider: "PhishTank", status: "UNAVAILABLE", lookupScope };
     const data = JSON.parse(text);
     const result = data && data.results && typeof data.results === "object" ? data.results : null;
-    if (!result || typeof result.in_database !== "boolean") return { provider: "PhishTank", status: "UNAVAILABLE", lookupScope };
-    if (result.in_database === false) {
+    if (!result || !["boolean", "string", "number"].includes(typeof result.in_database)) return { provider: "PhishTank", status: "UNAVAILABLE", lookupScope };
+    const inDatabase = phishTankFlag(result.in_database);
+    if (!inDatabase) {
       const cleanResult = { provider: "PhishTank", status: "NO_MATCH", lookupScope };
       if (canCache) cachePhishTankResult(lookupUrl, cleanResult);
       return cleanResult;
@@ -1066,9 +1068,11 @@ export async function analyzeUrlSecurity(input, options = {}) {
       ? options.phishTankApiKey.trim()
       : (typeof process !== "undefined" && process?.env && typeof process.env.PHISHTANK_API_KEY === "string"
         ? process.env.PHISHTANK_API_KEY.trim() : "");
+    const urlhausKey = typeof options.urlhausAuthKey === "string" ? options.urlhausAuthKey.trim() : undefined;
     const fetchImpl = options.fetchImpl || (typeof fetch === "function" ? fetch : null);
     reputation = aggregateReputationProviders([
-      await queryPhishTank(parsed, phishTankKey, fetchImpl)
+      await queryPhishTank(parsed, phishTankKey, fetchImpl),
+      await queryUrlhaus(parsed, { authKey: urlhausKey, fetchImpl })
     ]);
     if (reputation.status === "MATCH") {
       addUrlCheck(
@@ -1080,14 +1084,14 @@ export async function analyzeUrlSecurity(input, options = {}) {
       addUrlCheck(
         "threat_intelligence_no_match",
         "info",
-        "PhishTank returned no matching phishing record for the redacted URL scope. Absence of a match is not proof of legitimacy.",
+        "Configured PhishTank and URLhaus lookups returned no matching records for the redacted URL scope. Absence of a match is not proof of legitimacy.",
         "pass"
       );
     } else if (reputation.status === "NOT_CONFIGURED") {
       addUrlCheck(
         "threat_intelligence_not_configured",
         "info",
-        "Phishing reputation lookup was requested, but PHISHTANK_API_KEY is not configured on the server.",
+        "Reputation lookup was requested, but PHISHTANK_API_KEY and URLHAUS_AUTH_KEY are not configured on the server.",
         "unknown"
       );
     } else {
@@ -1120,7 +1124,7 @@ export async function analyzeUrlSecurity(input, options = {}) {
     recommendation = "Confirm the domain independently and do not reveal wallet recovery information.";
   } else if (reputation.status === "NO_MATCH") {
     verdict = "NO_KNOWN_THREAT"; riskLevel = "LOW";
-    summary = "PhishTank returned no matching phishing record for this redacted URL scope. This does not prove the site is genuine.";
+    summary = "Configured PhishTank and URLhaus lookups returned no matching records for this redacted URL scope. This does not prove the site is genuine.";
     recommendation = "Verify the domain independently before connecting a wallet, approving a transaction, or entering sensitive information.";
   } else if (isOfficialBase && !highSignal && mediumCount === 0) {
     verdict = "EXPECTED_DOMAIN_MATCH"; riskLevel = "LOW";
