@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   getLocalBaseEcosystemCatalogMetadata,
-  lookupLocalBaseEcosystem
+  lookupLocalBaseEcosystem,
+  selectBaseEcosystemRecord
 } from "../src/base-ecosystem-catalog.mjs";
 
 test("uses the bundled Base catalog to resolve Morpho without network access", () => {
@@ -31,4 +32,17 @@ test("catalog snapshot metadata exposes its provenance and coverage", () => {
   assert.equal(result.project_count, 596);
   assert.equal(result.domain_count, 585);
   assert.ok(result.generated_at);
+});
+
+test("prefers the newest catalog snapshot and reports where it came from", () => {
+  const backend = { status: "UNKNOWN", catalog_generated_at: "2026-12-17T00:00:00Z" };
+  const local = { status: "ECOSYSTEM_LISTED_UNVERIFIED", catalog_generated_at: "2026-12-18T00:00:00Z" };
+  const selected = selectBaseEcosystemRecord(backend, local);
+  assert.equal(selected.record, local);
+  assert.equal(selected.source, "BUNDLED_LOCAL_SNAPSHOT");
+
+  const newerBackend = { status: "UNKNOWN", catalog_generated_at: "2026-12-19T00:00:00Z" };
+  const backendSelected = selectBaseEcosystemRecord(newerBackend, local);
+  assert.equal(backendSelected.record, newerBackend);
+  assert.equal(backendSelected.source, "BACKEND_URL_V2");
 });
