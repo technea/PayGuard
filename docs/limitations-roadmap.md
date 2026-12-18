@@ -41,7 +41,7 @@ These are honest, accurate limitations of the current implementation. They repre
 |---|-----------|---------|
 | 16 | **In-memory cache only** | Threat intelligence and address results are cached in process memory with a 10-minute TTL. Cache resets on process restart. |
 | 17 | **No cross-chain threat intelligence support** | Threat intelligence is scoped to Base Mainnet (8453). Ethereum mainnet, Arbitrum, Optimism, and Solana are not supported. |
-| 18 | **External reputation opt-in** | External reputation lookup requires both `checkReputation: true` in the request and a valid `GOOGLE_WEB_RISK_API_KEY` server-side. |
+| 18 | **External reputation opt-in** | Phishing and malware URL lookups require `checkReputation: true` plus server-side `PHISHTANK_API_KEY` and/or `URLHAUS_AUTH_KEY`. Unconfigured providers remain explicit. |
 | 19 | **No document or message analysis** | PayGuard analyzes URLs, EVM calldata, and on-chain addresses. It does not parse PDFs, emails, Discord messages, or social media text. |
 | 20 | **No authentication or quotas** | The API is open. The per-IP rate limit reads forwarded headers and is reliable only behind a trusted proxy. |
 | 21 | **CommonJS build issue** | `dist/index.cjs` fails the CI CommonJS check at the time of this update. ES module use is unaffected. |
