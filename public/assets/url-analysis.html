@@ -1208,6 +1208,7 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
     const domainIntelBlock = domainIntel ? '<div class="fh">Passive domain intelligence<span>' + esc(domainIntel.status || "UNKNOWN") + '</span></div>' +
       '<dl class="meta" style="margin:0">' +
       '<div class="m s3"><dt>Registration data (RDAP)</dt><dd>' + esc(rdap.status || "NOT_CHECKED") + '</dd></div>' +
+      '<div class="m s3"><dt>Domain parsing source</dt><dd>' + esc(domainIntel.registrable_domain_source || "NOT_CHECKED") + '</dd></div>' +
       '<div class="m s3"><dt>Domain age</dt><dd>' + esc(ageLabel + (rdap.age_classification ? " · " + rdap.age_classification.replace(/_/g," ") : "")) + '</dd></div>' +
       '<div class="m s3"><dt>Registered</dt><dd>' + esc(rdap.registration_date || "Not returned") + '</dd></div>' +
       '<div class="m s3"><dt>Registrar</dt><dd>' + esc(rdap.registrar || "Not returned") + '</dd></div>' +
