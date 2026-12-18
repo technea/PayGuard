@@ -1445,19 +1445,6 @@
                         </div>
                     </div>
 
-                    <div class="tri-box" style="margin-top: 18px;" aria-live="polite" aria-label="Experimental model diagnostic">
-                        <div class="tri-box-title">
-                            <span>Experimental model output</span>
-                        </div>
-                        <p class="tri-box-body" style="margin-bottom: 10px;">This model is experimental and does not determine the security result.</p>
-                        <div class="tri-box-body" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; font-family: var(--font-mono); font-size: 0.75rem;">
-                            <div><span style="color: var(--text-secondary);">MODEL STATUS</span><br><strong id="mlStatus">UNAVAILABLE</strong></div>
-                            <div><span style="color: var(--text-secondary);">MODEL PREDICTION</span><br><strong id="mlPrediction">UNAVAILABLE</strong></div>
-                            <div><span style="color: var(--text-secondary);">MODEL LABEL</span><br><strong id="mlLabel">UNAVAILABLE</strong></div>
-                            <div><span style="color: var(--text-secondary);">DECISION MARGIN (NOT A PROBABILITY)</span><br><strong id="mlDecisionMargin">UNAVAILABLE</strong></div>
-                        </div>
-                    </div>
-
                     <div class="tri-column-grid">
                         <!-- Diagnostic Column -->
                         <div class="tri-box">
@@ -2056,10 +2043,6 @@
         const vectorList = document.getElementById('vectorList');
         const advisoryAction = document.getElementById('advisoryAction');
         const advisoryExplanation = document.getElementById('advisoryExplanation');
-        const mlStatus = document.getElementById('mlStatus');
-        const mlPrediction = document.getElementById('mlPrediction');
-        const mlLabel = document.getElementById('mlLabel');
-        const mlDecisionMargin = document.getElementById('mlDecisionMargin');
 
         card.style.display = 'block';
 
@@ -2103,15 +2086,6 @@
         advisoryAction.textContent = res.action;
         advisoryExplanation.textContent = res.explanation;
 
-        const ml = res.ml && typeof res.ml === 'object' ? res.ml : null;
-        const mlAvailable = ml && (ml.status === 'AVAILABLE' || ml.status === 'DEGRADED') && (ml.prediction === 0 || ml.prediction === 1) && typeof ml.label === 'string';
-        const decisionMargin = ml?.decisionScore ?? ml?.decision_margin ?? ml?.decisionMargin;
-        mlStatus.textContent = mlAvailable ? 'EXPERIMENTAL — DIAGNOSTIC ONLY' : (ml?.status || 'UNAVAILABLE');
-        mlPrediction.textContent = mlAvailable ? String(ml.prediction) : 'UNAVAILABLE';
-        mlLabel.textContent = mlAvailable ? ml.label : 'UNAVAILABLE';
-        mlDecisionMargin.textContent = mlAvailable && Number.isFinite(Number(decisionMargin)) ? Number(decisionMargin).toFixed(5) : 'UNAVAILABLE';
-        mlStatus.style.color = 'var(--text-secondary)'; mlPrediction.style.color = 'var(--text-primary)';
-        mlLabel.style.color = 'var(--text-primary)'; mlDecisionMargin.style.color = 'var(--text-primary)';
 
         // Populate Vectors
         vectorList.innerHTML = '';
