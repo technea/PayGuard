@@ -116,6 +116,11 @@ test("URL Analysis UI hides optional reputation providers and keeps passive host
   assert.match(html, /URL v2 diagnostics/);
   assert.match(html, /Primary findings/);
   assert.match(html, /DNSSEC validation/);
+  assert.match(html, /SPF policy/);
+  assert.match(html, /DMARC policy/);
+  assert.match(html, /MTA-STS/);
+  assert.match(html, /SMTP TLS reporting/);
+  assert.match(html, /Domain parsing source/);
   assert.match(html, /system resolver does not expose the validation bit/);
 });
 
