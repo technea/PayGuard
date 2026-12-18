@@ -44,16 +44,16 @@ Every external API integration (threat intelligence, on-chain indexers, Base RPC
   - GoPlus Security API (`api.gopluslabs.io`)
   - Base Mainnet Public RPC (`mainnet.base.org`)
   - Blockscout Base API v2 (`base.blockscout.com`)
-  - Google Web Risk API (`webrisk.googleapis.com` — opt-in per analysis request)
-  - PhishTank check API (`checkurl.phishtank.com` — opt-in, requires `PHISHTANK_API_KEY`)
+  - PhishTank check API (`checkurl.phishtank.com` — opt-in phishing lookup, requires `PHISHTANK_API_KEY`)
+  - URLhaus URL lookup API (`urlhaus-api.abuse.ch` — opt-in malware-distribution lookup, requires `URLHAUS_AUTH_KEY`)
   - IANA RDAP DNS bootstrap (`data.iana.org`), followed only by HTTPS RDAP services listed in that authoritative bootstrap
   - Cloudflare DNS over HTTPS (`cloudflare-dns.com`)
   - Certificate Transparency search (`crt.sh`)
-- **No Target-Site Fetching:** RDAP, DNS and certificate-history checks receive only the normalized registrable domain. The target website is never opened, crawled or downloaded.
+- **No Target-Site Fetching:** RDAP, DNS and certificate-history checks receive only the normalized registrable domain. URL reputation checks send a redacted URL only to fixed reputation-provider endpoints. The target website itself is never opened, crawled or downloaded. `POST /api/scan-website-snapshot` analyzes only caller-supplied HTML/headers and makes zero network requests.
 - **Credential Redaction:** Sensitive path segments are redacted and query strings are withheld before external reputation lookups. Reputation checks run only when `checkReputation: true` is explicitly supplied.
 
 ### 4. Credential Isolation
-- Server-side API keys (`GOPLUS_API_KEY`, `GOOGLE_WEB_RISK_API_KEY`, `PHISHTANK_API_KEY`) remain strictly on the backend.
+- Server-side API keys (`GOPLUS_API_KEY`, `PHISHTANK_API_KEY`, `URLHAUS_AUTH_KEY`) remain strictly on the backend.
 - API keys are never exposed in JSON responses, MCP tool outputs, or client-side bundles.
 
 ---
