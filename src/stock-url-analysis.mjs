@@ -28,9 +28,9 @@ const COMPANY_DOMAINS = Object.freeze([
   investor_relations_url:"https://investor.apple.com/investor-relations/",
   approved_subdomains:Object.freeze(["investor.apple.com"])
   }:{
-  company_name,ticker,registered_domain,verification_status:"VERIFIED",
-  verified_at:DATASET_VERIFIED_AT,verification_basis:"OFFICIAL_COMPANY_DOMAIN",
-  verification_source:`https://${registered_domain}/`,investor_relations_url:null,approved_subdomains:Object.freeze([])
+  company_name,ticker,registered_domain,verification_status:"UNVERIFIED_CANDIDATE",
+  verified_at:null,verification_basis:"CANDIDATE_DOMAIN_ONLY",
+  verification_source:null,investor_relations_url:null,approved_subdomains:Object.freeze([])
 })));
 
 const levenshtein = (a,b) => {
