@@ -1258,7 +1258,11 @@ main.wrap {
   }
   window.addEventListener("message",(event) => {
     if (event.source === window.parent && event.origin === location.origin && event.data && event.data.type === "payguard-theme") {
-      if (event.data.theme === "dark" || event.data.theme === "light") document.documentElement.dataset.theme=event.data.theme;
+      if (event.data.theme === "dark" || event.data.theme === "light") {
+        document.documentElement.dataset.theme=event.data.theme;
+        document.documentElement.classList.toggle("dark",event.data.theme==="dark");
+        syncStockTheme();
+      }
     }
     if (stockFrame && event.source === stockFrame.contentWindow && event.origin === location.origin && event.data && event.data.type === "payguard-stock-frame-height") {
       const height=Number(event.data.height);
