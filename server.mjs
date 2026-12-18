@@ -23,6 +23,7 @@ import { runSecurityAssessment } from "./src/agent/orchestrator.mjs";
 import { BAZAAR_DISCOVERY_METADATA, build402Challenge, verifyPaymentProof } from "./paybox.mjs";
 import { proxyStockShieldRequest } from "./src/stockshield-proxy.mjs";
 import { analyzeStockUrl } from "./src/stock-url-analysis.mjs";
+import { inspectDomainIntelligence } from "./src/domain-intelligence.mjs";
 import { listBaseTokenizedStocks } from "./src/tokenized-stock-directory.mjs";
 import { getStockShieldHistory, StockShieldHistoryError } from "./src/stockshield-history.mjs";
 import { listBaseStocksMarket } from "./src/bstocks-market-directory.mjs";
@@ -613,15 +614,41 @@ async function stockUrlAnalysisHandler(input) {
       error.statusCode = 422;
       throw error;
     }
-    let result;
+    let initial;
     try {
-      result = analyzeStockUrl(input.url.trim());
+      initial = analyzeStockUrl(input.url.trim());
     } catch (error) {
       if (error instanceof TypeError && !Number.isInteger(error.statusCode)) error.statusCode = 422;
       throw error;
     }
+
+    const [domainIntelligence, reputationAnalysis] = await Promise.all([
+      input.checkDomainIntelligence === true
+        ? inspectDomainIntelligence(initial.host)
+        : Promise.resolve({ status: "NOT_REQUESTED", domain: initial.registered_domain || null }),
+      input.checkReputation === true
+        ? analyzeUrlSecurity({ url: input.url.trim(), checkReputation: true })
+        : Promise.resolve(null)
+    ]);
+    const reputation = reputationAnalysis?.reputation || {
+      status: "NOT_REQUESTED",
+      provider: null,
+      providers: [],
+      sources: [],
+      threatTypes: [],
+      lookupScope: "not_requested"
+    };
+    const threatIntel = input.checkReputation === true ? {
+      provider: reputation.provider || "Configured reputation providers",
+      status: reputation.status,
+      matched: reputation.status === "MATCH",
+      riskLevel: reputation.status === "MATCH" ? "HIGH" : "UNKNOWN",
+      sourceFlags: Array.isArray(reputation.sources) ? reputation.sources : [],
+      matchScope: "URL"
+    } : null;
+    const result = analyzeStockUrl(input.url.trim(), { threatIntel });
     recordVerdict("stock_url_analysis", result.verdict);
-    return result;
+    return { ...result, domain_intelligence: domainIntelligence, reputation };
 }
 
 const routes = new Map([
@@ -632,9 +659,12 @@ const routes = new Map([
       analyzeUrlSecurity(input),
       requestUrlMlPrediction(input?.url)
     ]);
-    // Experimental URL ML is diagnostic only and cannot change the primary verdict.
+    const domainIntelligence = input?.checkDomainIntelligence === true
+      ? await inspectDomainIntelligence(baseResult.hostname)
+      : { status: "NOT_REQUESTED", domain: null };
+    // Experimental URL ML and passive domain metadata are diagnostic only and cannot promote a domain to trusted.
     recordVerdict("analyze_url", baseResult.verdict);
-    return { ...baseResult, ml };
+    return { ...baseResult, ml, domainIntelligence };
   }],
   ["/api/check-payment", async input => {
     return { status: "UPCOMING", feature: "Payment Check", message: "Payment Check is on the roadmap and is not active in this release." };
