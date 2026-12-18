@@ -25,8 +25,7 @@ import { proxyStockShieldRequest } from "./src/stockshield-proxy.mjs";
 import { analyzeStockUrl } from "./src/stock-url-analysis.mjs";
 import { inspectDomainIntelligence } from "./src/domain-intelligence.mjs";
 import { inspectThreatIntelligence, inspectThreatAddress, getThreatIntelligenceSourceStatus } from "./src/threat-intelligence.mjs";
-import { buildUrlV2Diagnostics } from "./src/url-analysis-checks.mjs";
-import { lookupLocalBaseEcosystem, selectBaseEcosystemRecord } from "./src/base-ecosystem-catalog.mjs";
+import { lookupLocalBaseEcosystem } from "./src/base-ecosystem-catalog.mjs";
 import { analyzeWebsiteSnapshot } from "./src/website-scanner/index.mjs";
 import { listBaseTokenizedStocks } from "./src/tokenized-stock-directory.mjs";
 import { getStockShieldHistory, StockShieldHistoryError } from "./src/stockshield-history.mjs";
@@ -496,136 +495,6 @@ function applyPhishuntEvidence(analysis, threatIntel) {
   return result;
 }
 
-async function requestUrlMlPrediction(url) {
-  const endpoint = process.env.PAYGUARD_ML_API_URL;
-  const token = process.env.PAYGUARD_ML_API_TOKEN;
-  if (!endpoint || !token) {
-    return {
-      status: "NOT_CONFIGURED",
-      prediction: null,
-      label: null,
-      probability: null,
-      decisionScore: null,
-      reason: "The VM-hosted ML endpoint and its access token are not configured."
-    };
-  }
-
-  if (typeof url !== "string" || url.length < 8 || url.length > 2048) {
-    return {
-      status: "DEGRADED",
-      prediction: null,
-      label: null,
-      probability: null,
-      decisionScore: null,
-      reason: "A valid URL is required for ML inference."
-    };
-  }
-
-  let target;
-  try {
-    target = new URL(endpoint);
-    if (target.protocol !== "https:") throw new Error("HTTPS is required.");
-    // Older deployment instructions configured the disabled v1 /predict route.
-    // Preserve that host while routing the experimental diagnostic request to v2.
-    const configuredPath = target.pathname.replace(/\/+$/, "");
-    if (configuredPath.endsWith("/predict")) {
-      target.pathname = configuredPath.slice(0, -"/predict".length) + "/analyze-v2";
-    }
-  } catch {
-    return {
-      status: "DEGRADED",
-      prediction: null,
-      label: null,
-      probability: null,
-      decisionScore: null,
-      reason: "The configured ML endpoint is invalid; HTTPS is required."
-    };
-  }
-
-  try {
-    const response = await fetch(target, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: `Bearer ${token}`
-      },
-      body: JSON.stringify({ url }),
-      signal: AbortSignal.timeout(4000)
-    });
-    if (!response.ok) {
-      return {
-        status: "DEGRADED",
-        prediction: null,
-        label: null,
-        probability: null,
-        decisionScore: null,
-        reason: `ML service returned HTTP ${response.status}.`
-      };
-    }
-
-    const data = await response.json();
-    const targetLabel = data?.target_label;
-    if (targetLabel !== 0 && targetLabel !== 1) {
-      return {
-        status: "DEGRADED",
-        prediction: null,
-        label: null,
-        probability: null,
-        decisionScore: null,
-        reason: "ML response did not contain a valid binary target_label."
-      };
-    }
-
-    const probability = data.malicious_probability === null || data.malicious_probability === undefined
-      ? Number.NaN : Number(data.malicious_probability);
-    const decisionScore = data.decision_score === null || data.decision_score === undefined
-      ? Number.NaN : Number(data.decision_score);
-    if (data.model_version === "url_model_v2" &&
-        !(Number.isFinite(probability) && probability >= 0 && probability <= 1)) {
-      // e.g. INVALID_URL: nothing was scored, so do not let the UI render a null score as 0%.
-      return {
-        status: "DEGRADED",
-        prediction: null,
-        label: null,
-        probability: null,
-        decisionScore: null,
-        reason: typeof data.headline === "string" ? data.headline.slice(0, 120) : "URL could not be scored."
-      };
-    }
-    return {
-      status: "AVAILABLE",
-      prediction: targetLabel,
-      // url_model_v2 returns a verdict headline; a bare 0/1 cannot express "uncertain" or "verified".
-      label: typeof data.headline === "string" && data.model_version === "url_model_v2" && data.headline.length <= 120
-        ? data.headline
-        : (targetLabel === 1 ? "PHISHING" : "BENIGN"),
-      probability: Number.isFinite(probability) && probability >= 0 && probability <= 1
-        ? probability : null,
-      decisionScore: Number.isFinite(decisionScore) ? decisionScore : null,
-      scoreType: typeof data.score_type === "string" ? data.score_type : "model_output",
-      modelVersion: typeof data.model_version === "string" ? data.model_version : null,
-      modelStatus: typeof data.model_status === "string" ? data.model_status : "EXPERIMENTAL",
-      threatIntel: normalizePhishuntThreatIntel(data),
-      checks: Array.isArray(data.checks) ? data.checks.filter(check => check && typeof check === "object").slice(0, 30) : [],
-      registeredDomain: typeof data.registered_domain === "string" ? data.registered_domain : null,
-      // Base ecosystem membership is directory evidence only; it never changes the threat verdict.
-      baseEcosystem: data.base_ecosystem && typeof data.base_ecosystem === "object"
-        ? data.base_ecosystem : null
-    };
-  } catch (error) {
-    return {
-      status: "DEGRADED",
-      prediction: null,
-      label: null,
-      probability: null,
-      decisionScore: null,
-      reason: error?.name === "TimeoutError"
-        ? "ML service request timed out."
-        : "ML service could not be reached."
-    };
-  }
-}
-
 async function stockUrlAnalysisHandler(input) {
     if (typeof input?.url !== "string" || !input.url.trim() || input.url.length > 2048) {
       const error = new Error("Enter a valid company website URL.");
@@ -685,9 +554,8 @@ const routes = new Map([
         domainHostname = new URL(input.url).hostname;
       } catch {}
     }
-    const [baseResult, ml, domainIntelligence, threatIntelligence] = await Promise.all([
+    const [baseResult, domainIntelligence, threatIntelligence] = await Promise.all([
       analyzeUrlSecurity(input),
-      requestUrlMlPrediction(input?.url),
       input?.checkDomainIntelligence === true
         ? inspectDomainIntelligence(domainHostname)
         : Promise.resolve({ status: "NOT_REQUESTED", domain: null }),
@@ -695,30 +563,15 @@ const routes = new Map([
         ? Promise.resolve({ status: "NOT_REQUESTED", findings: [], sources: [] })
         : inspectThreatIntelligence(input.url)
     ]);
-    // A bundled Base directory snapshot supplies offline membership evidence when
-    // the internal FastAPI service is unavailable or its catalog snapshot is older.
-    // This is directory evidence only and never changes the independent verdict.
-    const localBaseEcosystem = lookupLocalBaseEcosystem(input?.url);
-    const baseSelection = selectBaseEcosystemRecord(ml?.baseEcosystem, localBaseEcosystem);
-    const baseEcosystem = baseSelection.record;
-
-    // URL v2 diagnostics remain separate from primary checks and local catalog evidence.
+    // Base membership is resolved only from the bundled first-party directory.
+    // URL analysis has no dependency on the separate ML service or its credentials.
+    const baseEcosystem = lookupLocalBaseEcosystem(input?.url);
     recordVerdict("analyze_url", baseResult.verdict);
-    const mlForDiagnostics = {
-      ...ml,
-      baseEcosystem,
-      checks: Array.isArray(ml?.checks)
-        ? ml.checks.filter(check => check?.id !== "base_ecosystem_directory")
-        : []
-    };
-    const mlDiagnostics = buildUrlV2Diagnostics(mlForDiagnostics);
     return {
       ...baseResult,
-      mlDiagnostics,
-      ml,
       domainIntelligence,
       baseEcosystem,
-      baseEcosystemSource: baseSelection.source,
+      baseEcosystemSource: baseEcosystem?.source || "BUNDLED_LOCAL_SNAPSHOT",
       threatIntelligence
     };
   }],
