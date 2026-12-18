@@ -1343,7 +1343,7 @@
     <link rel="stylesheet" href="/assets/css/dashboard-refinements.css?v=desktop-grid-v1">
     <link rel="stylesheet" href="/assets/css/url-analysis-redesign.css?v=desktop-grid-v1">
     <link rel="stylesheet" href="/assets/css/base-product-ui.css?v=base-cockpit-v1">
-    <link rel="stylesheet" href="/assets/css/payguard-workspace-nav.css?v=workspace-nav-v1">
+    <link rel="stylesheet" href="/assets/css/payguard-workspace-nav.css?v=workspace-nav-v2">
 
     <script>try{var pgTheme=localStorage.getItem("payguard-theme");if(pgTheme!=="light"&&pgTheme!=="dark")pgTheme="light";document.documentElement.dataset.theme=pgTheme;document.documentElement.classList.toggle("dark",pgTheme==="dark");}catch(e){document.documentElement.dataset.theme="light";document.documentElement.classList.remove("dark");}</script>
 </head>
@@ -1384,9 +1384,27 @@
                 <span>TOKENIZED STOCKS:</span>
                 <strong style="color: var(--accent-cyan);">STOCKSHIELD</strong>
             </a>
+            <button class="pg-theme-toggle" id="payguard-theme-toggle" type="button"
+                    aria-label="Switch to dark mode" aria-pressed="false">Dark mode</button>
         </div>
     </header>
 
+    <aside class="pg-sidebar agent-sidebar pg-workspace-sidebar" aria-label="PayGuard workspaces">
+        <div class="pg-sidebar-brand">
+            <img class="pg-sidebar-brand-mark" src="/assets/payguard-mark.svg" alt="PayGuard" width="36" height="36">
+            <span><strong>PAYGUARD</strong><small>WEB3 SECURITY CHECKS</small></span>
+        </div>
+        <div class="pg-sidebar-label">WORKSPACES</div>
+        <nav class="pg-sidebar-route-links pg-workspace-nav" aria-label="Workspaces">
+            <a class="pg-sidebar-link pg-workspace-link active" href="/dashboard" aria-current="page"><span>URL Analysis</span></a>
+            <a class="pg-sidebar-link pg-workspace-link" href="/stockshield"><span>StockShield</span></a>
+            <a class="pg-sidebar-link pg-workspace-link" href="/stock-url-analysis"><span>Stock URL Analysis</span></a>
+            <a class="pg-sidebar-link pg-workspace-link" href="/agent"><span>Agent</span></a>
+        </nav>
+        <div class="pg-sidebar-foot"><strong>BASE MAINNET · 8453</strong>Read-only security checks. No signing or transaction execution.</div>
+    </aside>
+
+    <main class="pg-main-column">
     <section class="workspace-intro url-hero" aria-labelledby="workspaceIntroTitle">
       <div class="workspace-intro-copy url-hero-copy">
         <div class="url-hero-copy-text">
@@ -1436,6 +1454,7 @@
             </div>
         </section>
     </div>
+    </main>
 </div>
 
 <script>
@@ -1455,6 +1474,6 @@
         sendTheme();
     })();
 </script>
-    <script src="/assets/js/dashboard-shell.js?v=nav-v2" defer></script>
+    <script src="/assets/js/dashboard-shell.js?v=nav-v3" defer></script>
 </body>
 </html>

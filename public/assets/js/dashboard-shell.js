@@ -50,25 +50,42 @@
     return aside;
   };
   const addThemeButton = (host) => {
-    if (!host || host.querySelector(".pg-theme-toggle")) return;
-    const button = document.createElement("button");
-    button.type = "button"; button.className = "pg-theme-toggle";
+    if (!host) return;
+    let button = host.querySelector(".pg-theme-toggle");
+    if (!button) {
+      button = document.createElement("button");
+      button.type = "button";
+      button.className = "pg-theme-toggle";
+      host.appendChild(button);
+    }
+    if (button.dataset.themeToggleBound === "true") return;
     button.addEventListener("click", () => applyTheme(root.dataset.theme === "dark" ? "light" : "dark"));
-    host.appendChild(button);
+    button.dataset.themeToggleBound = "true";
   };
   const makeDashboardShell = () => {
     const shell = document.querySelector(".workspace-shell");
     const header = shell?.querySelector(".brand-header");
     const intro = shell?.querySelector(".workspace-intro");
     const matrix = shell?.querySelector(".control-matrix");
-    if (!shell || !header || !intro || !matrix || shell.querySelector(".pg-sidebar")) return;
-    // Replaces legacy navigation (nav.className = "module-nav-bar") with the single shared sidebar.
+    if (!shell || !header || !intro || !matrix) return;
+    // Support both the server-rendered dashboard shell and legacy pages that
+    // still need their navigation and main-column wrappers mounted at runtime.
     matrix.querySelectorAll(".module-nav-bar").forEach((nav) => nav.remove());
-    const aside = createWorkspaceSidebar("/dashboard");
-    const main = document.createElement("main");
-    main.className = "pg-main-column";
-    main.append(intro, matrix);
-    header.after(aside, main);
+    let aside = shell.querySelector(":scope > .pg-sidebar");
+    let main = shell.querySelector(":scope > .pg-main-column");
+    if (!aside) {
+      aside = createWorkspaceSidebar("/dashboard");
+      header.after(aside);
+    }
+    if (!main) {
+      main = document.createElement("main");
+      main.className = "pg-main-column";
+      main.append(intro, matrix);
+      aside.after(main);
+    } else {
+      if (intro.parentElement !== main) main.prepend(intro);
+      if (matrix.parentElement !== main) main.append(matrix);
+    }
     const urlAnalysisFrame = shell.querySelector("#urlAnalysisPrototypeFrame");
     if (urlAnalysisFrame) {
       urlAnalysisFrame.setAttribute("scrolling", "no");

@@ -26,3 +26,28 @@ test("shared workspace navigation contains every supported module destination", 
     assert.ok(shell.includes(label), "Missing workspace label " + label);
   }
 });
+
+
+const dashboard = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+const navigationCss = readFileSync(new URL("../public/assets/css/payguard-workspace-nav.css", import.meta.url), "utf8");
+
+test("dashboard menu and global theme control are present in server-rendered HTML", () => {
+  assert.match(dashboard, /<aside class="pg-sidebar agent-sidebar pg-workspace-sidebar"/);
+  assert.match(dashboard, /id="payguard-theme-toggle"[^>]*>Dark mode<\/button>/);
+  assert.equal([...dashboard.matchAll(/class="pg-theme-toggle"/g)].length, 1);
+  assert.match(dashboard, /<main class="pg-main-column">/);
+  assert.match(dashboard, /dashboard-shell\.js\?v=nav-v3/);
+  assert.match(dashboard, /payguard-workspace-nav\.css\?v=workspace-nav-v2/);
+  for (const path of ["/dashboard", "/stockshield", "/stock-url-analysis", "/agent"]) {
+    assert.ok(dashboard.includes('href="' + path + '"'), "Dashboard HTML is missing " + path);
+  }
+  assert.match(navigationCss, /\.workspace-shell \.pg-theme-toggle\s*\{/);
+  assert.match(navigationCss, /@media\(max-width:620px\)/);
+});
+
+test("dashboard shell enhances pre-rendered controls without duplicating or skipping them", () => {
+  assert.match(shell, /let aside = shell\.querySelector\(":scope > \.pg-sidebar"\)/);
+  assert.match(shell, /let main = shell\.querySelector\(":scope > \.pg-main-column"\)/);
+  assert.match(shell, /button\.dataset\.themeToggleBound = "true"/);
+  assert.doesNotMatch(shell, /!matrix \|\| shell\.querySelector\("\.pg-sidebar"\)/);
+});
