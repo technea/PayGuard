@@ -245,12 +245,16 @@ test('Adversarial: Unicode homoglyph and IDN punycode are flagged', async () => 
   assert.ok(['CAUTION', 'SUSPICIOUS'].includes(unicodeResult.verdict));
 });
 
-test("Official Base domain verification correctly identifies official base.org and flags lookalikes", async () => {
+test("Base infrastructure references do not bypass the independent URL security verdict", async () => {
   const official = await analyzeUrlSecurity({ url: "https://base.org" });
-  assert.equal(official.verdict, "EXPECTED_DOMAIN_MATCH");
-  assert.equal(official.statusCategory, "VERIFIED OFFICIAL");
+  assert.equal(official.verdict, "UNVERIFIED");
+  assert.equal(official.statusCategory, "UNVERIFIED");
   assert.equal(official.isOfficialBaseProject, true);
-  assert.ok(official.checks.some(c => c.id === "verified_official_base_domain"));
+  assert.ok(official.checks.some(c => c.id === "base_infrastructure_reference"));
+
+  const ecosystemProject = await analyzeUrlSecurity({ url: "https://aerodrome.finance" });
+  assert.equal(ecosystemProject.isOfficialBaseProject, false);
+  assert.equal(ecosystemProject.verdict, "UNVERIFIED");
 
   const lookalike = await analyzeUrlSecurity({ url: "https://bases.org" });
   assert.equal(lookalike.verdict, "SUSPICIOUS");
