@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -153,6 +153,84 @@ html, body, .app, .layout, .workspace, .hero, .hero-copy,
   .embedded .layout { padding-inline:4px; }
   .embedded .panel { border-radius:5px; }
 }
+
+/* Mobile embedded layout: one gutter, no nested outer card frames, full-width controls. */
+@media (max-width:639px) {
+  html, body, .app {
+    width:100%;
+    min-width:0;
+    max-width:100%;
+    overflow-x:clip;
+  }
+  .app { padding:0 !important; }
+  .embedded .layout {
+    display:block;
+    width:100%;
+    max-width:none;
+    min-width:0;
+    margin:0;
+    padding:0 8px 16px !important;
+  }
+  .embedded .workspace {
+    display:grid;
+    width:100%;
+    max-width:100%;
+    min-width:0;
+    gap:12px;
+  }
+  .embedded .workspace > .panel {
+    width:100%;
+    max-width:100%;
+    min-width:0;
+    border:0 !important;
+    border-radius:0 !important;
+    padding:14px !important;
+    box-shadow:none !important;
+  }
+  .embedded .hero { padding:14px !important; }
+  .embedded .metrics {
+    width:100%;
+    min-width:0;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:8px;
+  }
+  .embedded .metric { min-width:0; padding:10px; }
+  .embedded .input-panel { padding:14px !important; }
+  .embedded .input-row {
+    display:flex;
+    flex-direction:column;
+    width:100%;
+    min-width:0;
+  }
+  .embedded .input-wrap, .embedded .run-btn {
+    width:100%;
+    max-width:100%;
+    min-width:0;
+  }
+  .embedded .workbench {
+    display:grid;
+    width:100%;
+    min-width:0;
+    grid-template-columns:minmax(0,1fr);
+  }
+  .embedded .panel-head, .embedded .ledger-summary, .embedded .ledger-row,
+  .embedded .scanner-panel, .embedded .details, .embedded .scope,
+  .embedded .detail-grid, .embedded .detail {
+    width:100%;
+    max-width:100%;
+    min-width:0;
+  }
+  .embedded .scanner-panel, .embedded .details, .embedded .scope {
+    padding:14px !important;
+  }
+  .embedded .detail-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:420px) {
+  .embedded .metrics, .embedded .detail-grid {
+    grid-template-columns:minmax(0,1fr);
+  }
+  .embedded .metric { width:100%; }
+}
 </style>
 
 </head>
@@ -164,7 +242,6 @@ html, body, .app, .layout, .workspace, .hero, .hero-copy,
     <span class="meta-chip">NETWORK: <strong>BASE (8453)</strong></span>
     <span class="meta-chip readonly">ACCESS: <strong>READ-ONLY</strong></span>
     <span class="meta-chip optional">MODULE: <strong>STOCKSHIELD</strong></span>
-    <button id="theme-toggle-btn" class="theme-btn" type="button">Light mode</button>
   </div>
 </div></header>
 <div class="layout">
@@ -295,9 +372,12 @@ try{var options={method:"POST",headers:{"content-type":"application/json","accep
 finally{runButton.disabled=false;input.disabled=false;runButton.textContent="RUN AUDIT";ledgerPanel.classList.remove("busy");postFrameHeight();}}
 form.addEventListener("submit",runAudit);
 document.querySelectorAll(".preset").forEach(function(button){button.addEventListener("click",function(){input.value=button.getAttribute("data-url")||"";setFeedback("idle","Example loaded. Select RUN AUDIT to request live issuer-domain evidence.");input.focus();});});
-var themeButton=$("theme-toggle-btn");function setTheme(theme){document.documentElement.dataset.theme=theme;themeButton.textContent=theme==="dark"?"Light mode":"Dark mode";try{localStorage.setItem("payguard-theme",theme);}catch(e){}if(window.parent!==window)window.parent.postMessage({type:"payguard-theme",theme:theme},location.origin);}
-themeButton.addEventListener("click",function(){setTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");});
-window.addEventListener("message",function(event){if(event.source===window.parent&&event.origin===location.origin&&event.data&&event.data.type==="payguard-theme"&&["dark","light"].includes(event.data.theme)){document.documentElement.dataset.theme=event.data.theme;themeButton.textContent=event.data.theme==="dark"?"Light mode":"Dark mode";}});
+window.addEventListener("message",function(event){
+  if(event.source===window.parent&&event.origin===location.origin&&event.data&&event.data.type==="payguard-theme"&&["dark","light"].includes(event.data.theme)){
+    document.documentElement.dataset.theme=event.data.theme;
+    document.documentElement.classList.toggle("dark",event.data.theme==="dark");
+  }
+});
 var sphere=$("scanner-sphere"),stage=$("scanner-stage"),ry=0,rx=-17,zoom=1,drag=null;
 function paint(){sphere.style.setProperty("--ry",ry+"deg");sphere.style.setProperty("--rx",rx+"deg");sphere.style.setProperty("--zoom",zoom);$("scanner-azimuth").textContent="AZ "+String(((Math.round(ry)%360)+360)%360).padStart(3,"0")+"°";}
 $("zoom-in-btn").addEventListener("click",function(){zoom=Math.min(1.35,zoom+.1);paint();});$("zoom-out-btn").addEventListener("click",function(){zoom=Math.max(.72,zoom-.1);paint();});$("reset-view-btn").addEventListener("click",function(){ry=0;rx=-17;zoom=1;paint();});
@@ -307,7 +387,7 @@ stage.addEventListener("pointermove",function(e){if(!drag||e.pointerId!==drag.id
 var queued=false;function postFrameHeight(){if(window.parent===window||queued)return;queued=true;requestAnimationFrame(function(){queued=false;window.parent.postMessage({type:"payguard-stock-frame-height",height:Math.ceil(document.documentElement.scrollHeight)},location.origin);});}
 window.addEventListener("load",postFrameHeight);window.addEventListener("resize",postFrameHeight);if(window.ResizeObserver){var observer=new ResizeObserver(postFrameHeight);observer.observe(document.querySelector(".app"));}if(document.fonts&&document.fonts.ready)document.fonts.ready.then(postFrameHeight);
 if(new URLSearchParams(location.search).has("embedded"))document.body.classList.add("embedded");
-try{var saved=localStorage.getItem("payguard-theme");if(saved==="light"||saved==="dark")setTheme(saved);else if(window.parent!==window)setTheme(document.documentElement.dataset.theme||"dark");}catch(e){}
+/* Theme is received from the root dashboard; this page never persists it. */
 paint();postFrameHeight();
 })();
 </script>
