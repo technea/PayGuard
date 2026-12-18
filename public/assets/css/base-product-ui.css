@@ -114,8 +114,7 @@ p, li, label, .lead, .ss-lede {
   font-family: var(--pg-base-body-font);
   text-wrap: pretty;
 }
-code, pre, .mono, .ss-mono, .ss-table, .market-table, .ss-overview-value,
-.metric-value, .ss-status, .status, .chip, .eyebrow, .ss-kicker {
+code, pre, .mono, .market-table, .metric-value, .ss-status, .status, .chip, .eyebrow {
   font-family: var(--pg-base-mono);
   font-variant-numeric: tabular-nums;
 }
@@ -198,22 +197,6 @@ button:disabled { cursor: not-allowed; }
   box-shadow: 0 1px 2px rgba(15, 27, 61, .08);
 }
 
-
-.pg-header-switcher .pg-theme-toggle {
-  min-height:32px;
-  margin-left:3px;
-  padding:0 10px;
-  border:1px solid var(--pg-base-border);
-  border-radius:6px;
-  color:var(--pg-base-ink);
-  background:var(--pg-base-surface);
-  font:500 11px var(--pg-base-body-font);
-  white-space:nowrap;
-}
-.pg-header-switcher .pg-theme-toggle:hover {
-  border-color:var(--pg-base-blue);
-  background:var(--pg-base-surface-2);
-}
 
 /* Shared workspace navigation */
 .pg-sidebar {
@@ -371,58 +354,6 @@ button:disabled { cursor: not-allowed; }
 #p-url .stage.card::before, #p-url .empty::before, #p-url .rep::before,
 #p-url .scan::before { display: none !important; }
 
-/* StockShield market and inspection surface */
-.ss-shell {
-  background: var(--pg-base-canvas) !important;
-}
-.ss-topbar {
-  min-height: 64px !important;
-  border-color: var(--pg-base-border) !important;
-  background: var(--pg-base-canvas) !important;
-  box-shadow: none !important;
-}
-.ss-brand {
-  color: var(--pg-base-ink) !important;
-  font: 500 15px var(--pg-base-display) !important;
-}
-.ss-brand-divider { color: var(--pg-base-muted) !important; }
-.ss-topnav a {
-  color: var(--pg-base-muted) !important;
-  font: 500 12px var(--pg-base-body-font) !important;
-}
-.ss-main { color: var(--pg-base-ink) !important; }
-.ss-intro { align-items: end !important; }
-.ss-kicker { color: var(--pg-base-blue) !important; font-family: var(--pg-base-mono) !important; }
-.ss-lede { color: var(--pg-base-muted) !important; max-width: 68ch !important; }
-.ss-network, .ss-overview, .ss-lookup, .ss-results, .ss-evidence-section, .market-insight-card, .market-context-card {
-  border-color: var(--pg-base-border) !important;
-  border-radius: 10px !important;
-  background: var(--pg-base-surface) !important;
-  box-shadow: var(--pg-base-shadow) !important;
-}
-.ss-overview-cell, .market-context-card, .market-insight-card { color: var(--pg-base-ink) !important; }
-.ss-overview-label, .market-context-label, .market-section-summary, .ss-section-note, .ss-help, .ss-context-note {
-  color: var(--pg-base-muted) !important;
-}
-.ss-button-primary {
-  border: 1px solid var(--pg-base-blue) !important;
-  border-radius: 8px !important;
-  color: #fff !important;
-  background: var(--pg-base-blue) !important;
-  box-shadow: none !important;
-  font: 500 13px var(--pg-base-body-font) !important;
-}
-.ss-button-primary:hover:not(:disabled) { background: var(--pg-base-blue-hover) !important; }
-.ss-button-secondary, .ss-copy, .market-history-periods button {
-  border-radius: 8px !important;
-  border-color: var(--pg-base-border) !important;
-  color: var(--pg-base-ink) !important;
-  background: var(--pg-base-surface-2) !important;
-}
-.ss-status { font-family: var(--pg-base-mono) !important; }
-.ss-table th, .market-table th { color: var(--pg-base-muted) !important; }
-.ss-table td, .market-table td { font-variant-numeric: tabular-nums; }
-
 /* Stock URL Analysis workbench */
 .app { background: var(--pg-base-canvas) !important; }
 .rail-card, .panel {
@@ -498,7 +429,6 @@ button:disabled { cursor: not-allowed; }
 }
 @media (max-width: 760px) {
   .brand-header { gap: 8px !important; }
-  .pg-header-switcher { max-width: 100%; overflow-x: auto; }
   .workspace-shell:has(.agent-sidebar) > .agent-sidebar {
     display: flex !important;
     flex-direction: row !important;
@@ -540,12 +470,6 @@ button:disabled { cursor: not-allowed; }
     grid-column: 1 !important;
     grid-row: 3 !important;
   }
-  .pg-header-switcher { display: none; }
-  .ss-shell { display: block !important; padding-inline: 8px !important; }
-  .ss-topbar { position: sticky !important; top: 0; }
-  .ss-main { padding-block: 20px 36px !important; }
-  .ss-intro { display: flex; flex-direction: column; align-items: flex-start !important; gap: 12px !important; }
-  .ss-network { align-self: flex-start; }
   .tabs { width: 100% !important; }
   .tab { flex: 1 1 0; min-width: 0; justify-content: center; padding-inline: 8px !important; }
   .wrap { padding-inline: 12px !important; }
@@ -557,9 +481,6 @@ button:disabled { cursor: not-allowed; }
   .workspace-intro { padding: 14px !important; border-radius: 10px !important; }
   .workspace-intro h2 { font-size: clamp(24px, 8vw, 32px) !important; line-height: 1.12 !important; }
   .wrap { padding-inline: 8px !important; }
-  .ss-shell { padding-inline: 4px !important; }
-  .ss-main { padding-block: 14px 28px !important; }
-  .ss-overview { grid-template-columns: repeat(2, minmax(0,1fr)) !important; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
