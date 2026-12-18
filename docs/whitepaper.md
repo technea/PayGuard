@@ -260,9 +260,11 @@ The agent cannot sign, approve, settle, transfer, trade, or execute a payment. A
 
 The policy engine is deterministic. The explanation layer may describe the decision but may not change it. Missing issuer, contract, market, liquidity, or oracle evidence keeps the asset blocked or unverified according to the mandate. The dashboard preserves the evidence trail and the machine-readable error code.
 
-### 10.3 Future coordinating agent
+### 10.3 Deterministic agent library and next integration step
 
-A later coordinating agent may call the existing PayGuard tools and assemble a report across URLs, token contracts, addresses, calldata, and payments. That work remains planned. It must preserve the same rules: tools produce evidence, the model explains it, uncertainty is explicit, untrusted input remains data, and every recommendation links to its source evidence.
+The repository now includes a deterministic evidence and orchestration library. It can normalize results from the existing seven core tool families, execute a caller-supplied bounded plan, produce an evidence report, and correlate supplied x402 payment requirements with decoded ERC-20 transfer calldata. This is a deterministic library—not an autonomous language-model planner—and it does not independently discover user intent or authorize transactions.
+
+The next integration step is the composite MCP tool proposed in [PR #15](https://github.com/technea/PayGuard/pull/15), followed by the synthetic offline evaluation suite in [PR #16](https://github.com/technea/PayGuard/pull/16). Those changes remain unmerged. Any later model-based explanation must not change deterministic findings, must keep missing evidence explicit, and must map every factual statement to a source record.
 
 ```mermaid
 flowchart LR
