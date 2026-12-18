@@ -1306,6 +1306,12 @@ body.whitepaper-page header.sec-header {
   .whitepaper-page .doc-content .doc-toc ol { grid-template-columns:1fr!important; }
 }
 
+.whitepaper-page #wallet-connect-btn { display:none!important; }
+.whitepaper-page #whitepaper-launch-app { display:inline-flex!important; }
+.whitepaper-page .newsletter-box { display:none!important; }
+.whitepaper-page .footer-links-grid { grid-template-columns:repeat(3,minmax(0,1fr))!important; }
+.whitepaper-page .footer-col:last-child { display:none!important; }
+.whitepaper-page .footer-col:first-child li:last-child { display:none!important; }
 </style>
 </head>
 <body>
@@ -1353,6 +1359,7 @@ body.whitepaper-page header.sec-header {
           
           <span id="wallet-btn-label">Connect Wallet</span>
         </button>
+        <a href="/dashboard" id="whitepaper-launch-app" class="nav-cta">Launch App</a>
       </div>
     </div>
   </header>
