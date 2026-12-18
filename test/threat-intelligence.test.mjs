@@ -125,6 +125,24 @@ test("ScamSniffer address endpoint matches exact normalized EVM addresses", asyn
   assert.equal(result.address, address);
 });
 
+test("partial threat-intelligence coverage is PARTIAL, never NO_MATCH", async () => {
+  clearThreatIntelligenceCacheForTests();
+  const fetchImpl = async url => {
+    const value = String(url);
+    if (value.includes("eth-phishing-detect")) return Response.json({ blacklist: ["bad.example"], whitelist: [], fuzzylist: [] });
+    if (value.includes("scam-database") && value.endsWith("domains.json")) return Response.json(["scam.example"]);
+    if (value.includes("scam-database") && value.endsWith("address.json")) return Response.json([]);
+    if (value.includes("phantom/blocklist")) return new Response("offline", { status: 503 });
+    if (value.endsWith("/protocols")) return Response.json([{ name: "Example", slug: "example", url: "https://example.org" }]);
+    if (value.endsWith("/protocol/example")) return Response.json({ name: "Example", url: "https://example.org" });
+    return new Response("not found", { status: 404 });
+  };
+  const result = await inspectThreatIntelligence("https://clean-example.invalid", { fetchImpl });
+  assert.equal(result.status, "PARTIAL");
+  assert.equal(result.verdict, "UNKNOWN");
+  assert.equal(result.source_coverage.available, 4);
+});
+
 test("feed outage returns UNAVAILABLE and never a clean verdict", async () => {
   clearThreatIntelligenceCacheForTests();
   const result = await inspectThreatIntelligence("https://unknown.example", { fetchImpl: fixtureFetch({ unavailable: true }) });
