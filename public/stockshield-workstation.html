@@ -80,7 +80,9 @@
     .agent-sub { font-size:11px; opacity:.75; margin-top:6px; }
     .agent-label { font-size:11px; text-transform:uppercase; letter-spacing:.04em; opacity:.7; margin-top:8px; }
     .agent-chips { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
-    .agent-chips button { font-size:12px; padding:6px 10px; }
+    body .agent-chips button { font-size:11px; padding:6px 10px; min-height:0; width:auto; text-transform:none; letter-spacing:0; font-weight:600; }
+    body .chat-log { max-height:none; }
+    @media (min-width:641px){ body .chat-log { max-height:520px; } }
     .agent-loading { display:flex; gap:6px; align-items:center; font-size:13px; opacity:.8; }
     .agent-loading span { width:6px; height:6px; border-radius:50%; background:currentColor; animation:agentPulse 1s infinite ease-in-out; }
     .agent-loading span:nth-child(2){animation-delay:.15s} .agent-loading span:nth-child(3){animation-delay:.3s}
@@ -413,6 +415,7 @@
     body[data-theme="light"] button.secondary { background:#f8fafc; color:#1d4ed8; border-color:#b8c5d6; }
     body[data-theme="light"] .step, body[data-theme="light"] .code-pill { background:#f8fafc; border-color:#dbe3ee; color:#52637b; }
     body[data-theme="light"] .msg.agent { background:#f8fafc; border-color:#dbe3ee; }
+    body[data-theme="light"] .msg { color:var(--text); }
     body[data-theme="light"] .section-heading .icon-wrap { background:#eff6ff; border-color:#bfdbfe; color:#2563eb; }
     body[data-theme="light"] .scanner-card { background:linear-gradient(145deg,#eff6ff,#fff 48%) !important; border-color:#bfdbfe !important; }
     body[data-theme="light"] .agent-control-plane { background:linear-gradient(135deg,#f8fbff,#fff 62%); border-color:#c7d7ee; }
@@ -1041,7 +1044,7 @@
     const chatPromptsEl = document.getElementById("chatPrompts");
     for (const prompt of SUGGESTED_PROMPTS) {
       const b = document.createElement("button");
-      b.type = "button"; b.textContent = prompt;
+      b.type = "button"; b.className = "secondary"; b.textContent = prompt;
       b.addEventListener("click", () => { chatInput.value = prompt; chatForm.requestSubmit(); });
       chatPromptsEl.appendChild(b);
     }
