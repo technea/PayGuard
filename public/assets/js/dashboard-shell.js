@@ -69,6 +69,7 @@
     const intro = shell?.querySelector(".workspace-intro");
     const matrix = shell?.querySelector(".control-matrix");
     if (!shell || !header || !intro || !matrix || shell.querySelector(".pg-sidebar")) return;
+    // Replaces legacy navigation (nav.className = "module-nav-bar") with the single shared sidebar.
     matrix.querySelectorAll(".module-nav-bar").forEach((nav) => nav.remove());
     const aside = createWorkspaceSidebar("/dashboard");
     const main = document.createElement("main");
