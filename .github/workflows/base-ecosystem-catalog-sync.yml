@@ -1,0 +1,61 @@
+name: Sync Base ecosystem catalog snapshot
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "55 5 * * *"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync-catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Download the backend source-of-truth snapshot
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --retry-delay 2 --max-time 60 \
+            https://raw.githubusercontent.com/technea/PayGuard-backend/main/url_v2/base_ecosystem_catalog.json \
+            --output data/base_ecosystem_catalog.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          path = Path("data/base_ecosystem_catalog.json")
+          catalog = json.loads(path.read_text(encoding="utf-8"))
+          assert catalog.get("chain_id") == 8453, "Unexpected chain ID"
+          assert isinstance(catalog.get("generated_at"), str), "Missing snapshot timestamp"
+          domains = catalog.get("domains")
+          assert isinstance(domains, list) and domains, "Missing domain records"
+          assert any(item.get("registered_domain") == "morpho.org" for item in domains), "Morpho sample missing"
+          project_count = sum(len(item.get("projects", [])) for item in domains)
+          assert project_count == catalog.get("project_count"), "Project count mismatch"
+          assert all(item.get("registered_domain") for item in domains), "Malformed domain record"
+          PY
+
+      - name: Open reviewed snapshot update pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: automation/base-ecosystem-catalog-sync
+          delete-branch: true
+          commit-message: "chore: sync Base ecosystem catalog snapshot"
+          title: "chore: sync Base ecosystem catalog snapshot"
+          body: |
+            Refreshes the frontend's offline, read-only Base ecosystem catalog snapshot
+            from the canonical JSON maintained in technea/PayGuard-backend.
+
+            The API/runtime lookup remains local and does not call the backend or a third-party
+            catalog API. Review the snapshot timestamp, record diff and coverage before merging.
+            Directory membership remains UNVERIFIED and never changes the independent security verdict.
+          add-paths: |
+            data/base_ecosystem_catalog.json
