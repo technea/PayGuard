@@ -360,11 +360,11 @@ function buildEmailSecuritySummary(dnsRecords, queryStatus) {
   const dmarcTxt = Array.isArray(dnsRecords.DMARC) ? dnsRecords.DMARC : [];
   const mtaStsTxt = Array.isArray(dnsRecords.MTA_STS) ? dnsRecords.MTA_STS : [];
   const tlsRptTxt = Array.isArray(dnsRecords.TLS_RPT) ? dnsRecords.TLS_RPT : [];
-  const spf = rootTxt.find(value => /^v=spf1(?:\\s|$)/i.test(value)) || null;
-  const dmarc = dmarcTxt.find(value => /^v=DMARC1(?:\\s*;|$)/i.test(value)) || null;
-  const dmarcPolicy = dmarc?.match(/(?:^|;)\\s*p\\s*=\\s*(none|quarantine|reject)(?:;|$)/i)?.[1]?.toLowerCase() || null;
-  const mtaSts = mtaStsTxt.find(value => /^v=STSv1(?:\\s*;|$)/i.test(value)) || null;
-  const tlsRpt = tlsRptTxt.find(value => /^v=TLSRPTv1(?:\\s*;|$)/i.test(value)) || null;
+  const spf = rootTxt.find(value => /^v=spf1(?:\s|$)/i.test(value)) || null;
+  const dmarc = dmarcTxt.find(value => /^v=DMARC1(?:\s*;|$)/i.test(value)) || null;
+  const dmarcPolicy = dmarc?.match(/(?:^|;)\s*p\s*=\s*(none|quarantine|reject)(?:;|$)/i)?.[1]?.toLowerCase() || null;
+  const mtaSts = mtaStsTxt.find(value => /^v=STSv1(?:\s*;|$)/i.test(value)) || null;
+  const tlsRpt = tlsRptTxt.find(value => /^v=TLSRPTv1(?:\s*;|$)/i.test(value)) || null;
   return {
     spf: { status: spf ? "AVAILABLE" : statusForTxtRecords(rootTxt, queryStatus.TXT), record: spf },
     dmarc: {
