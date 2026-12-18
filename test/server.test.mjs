@@ -114,6 +114,7 @@ test("URL Analysis UI hides optional reputation providers and keeps passive host
   assert.match(html, /Evidence and status mapping/);
   assert.match(html, /BASE DIRECTORY MATCH/);
   assert.match(html, /Base ecosystem directory/);
+  assert.match(html, /Lookup source/);
   assert.match(html, /TLS certificate/);
   assert.match(html, /TLS hostname match/);
   assert.match(html, /Recent certificate transparency observations/);
