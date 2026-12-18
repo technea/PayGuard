@@ -202,12 +202,19 @@ test("GET /agent serves the standalone StockShield Agent dashboard", async () =>
   assert.doesNotMatch(html, /<iframe/i);
 });
 
-test("URL Analysis dashboard uses full-width layout when no sidebar is mounted", async () => {
+test("URL Analysis dashboard server-renders shared navigation and keeps the responsive main layout", async () => {
   const dashboard = await fetch(baseUrl + "/dashboard");
   assert.equal(dashboard.status, 200);
   const html = await dashboard.text();
   assert.match(html, /id="urlAnalysisPrototypeFrame"/);
-  assert.doesNotMatch(html, /class="[^"]*agent-sidebar/);
+  assert.match(html, /class="pg-sidebar agent-sidebar pg-workspace-sidebar"/);
+  assert.match(html, /id="payguard-theme-toggle"/);
+  assert.equal((html.match(/class="pg-theme-toggle"/g) || []).length, 1);
+  assert.match(html, /<main class="pg-main-column">/);
+  assert.match(html, /dashboard-shell\.js\?v=nav-v3/);
+  for (const path of ["/dashboard", "/stockshield", "/stock-url-analysis", "/agent"]) {
+    assert.ok(html.includes('href="' + path + '"'), "Missing shared navigation link " + path);
+  }
 
   const stylesheet = await fetch(baseUrl + "/assets/css/url-analysis-redesign.css");
   assert.equal(stylesheet.status, 200);
