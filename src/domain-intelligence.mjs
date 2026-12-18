@@ -301,7 +301,7 @@ function parseCertSpotterIssuances(data, domain) {
     id: item.id, not_before: item.not_before, not_after: item.not_after,
     issuer_name: item.issuer?.friendly_name || item.issuer?.name || null,
     common_name: Array.isArray(item.dns_names) ? item.dns_names.find(name => name === domain) || item.dns_names[0] || null : null,
-    name_value: Array.isArray(item.dns_names) ? item.dns_names.join("\\n") : ""
+    name_value: Array.isArray(item.dns_names) ? item.dns_names.join("\n") : ""
   }));
   const parsed = parseCertificateTransparency(normalized, domain);
   return { ...parsed, provider: "SSLMate Cert Spotter", source: "CERTSPOTTER_FALLBACK" };
@@ -320,7 +320,7 @@ async function queryCertificateTransparency(domain, fetchImpl) {
   let result = primary.status === "OK"
     ? parseCertificateTransparency(primary.response, domain)
     : { provider: "crt.sh Certificate Transparency", status: primary.status, domain };
-  if (["TIMEOUT", "UNAVAILABLE", "INVALID_RESPONSE", "RESPONSE_TOO_LARGE"].includes(result.status)) {
+  if (["TIMEOUT", "UNAVAILABLE", "NOT_FOUND", "INVALID_RESPONSE", "RESPONSE_TOO_LARGE"].includes(result.status)) {
     const fallbackUrl = new URL("https://api.certspotter.com/v1/issuances");
     fallbackUrl.searchParams.set("domain", domain);
     fallbackUrl.searchParams.set("include_subdomains", "true");
