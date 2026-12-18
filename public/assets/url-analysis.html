@@ -1002,14 +1002,6 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
     <div class="sech"><h2>Analysis report</h2></div>
     <div id="out"></div>
 
-    <details class="card" id="ml">
-      <summary>Experimental model output<span class="pill s-nomatch" style="font-weight:500">Advisory</span></summary>
-      <div class="dbody">
-        <div class="note"><span>Model output is advisory. It does not control or change the primary security verdict.</span></div>
-        <div id="mlBody" style="color:var(--mut);font-size:14px">No model output yet. It appears here after an analysis.</div>
-      </div>
-    </details>
-
     <details class="card">
       <summary>How to read statuses</summary>
       <div class="dbody"><div class="leg" id="leg"></div></div>
@@ -1112,24 +1104,6 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
     const path = (u.pathname || "/") + (u.search ? "?[query redacted]" : "") + (u.hash ? "#[fragment]" : "");
     return {scheme:u.protocol + "//",host:String(data.hostname || u.hostname) + (u.port ? ":" + u.port : ""),path:path};
   }
-  function renderModel(data) {
-    const ml = data && data.ml && typeof data.ml === "object" ? data.ml : null;
-    if (!ml) {
-      $("#mlBody").textContent = "No experimental model output was returned for this request. Model output is advisory and never changes the security verdict.";
-      return;
-    }
-    const hasFinite = (value) => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value));
-    const rows = [
-      ["Status",ml.status],
-      ["Prediction",ml.prediction],
-      ["Label",ml.label],
-      ["Probability",hasFinite(ml.probability) ? (Number(ml.probability) * 100).toFixed(2) + "%" : null],
-      ["Decision margin (not a probability)",hasFinite(ml.decisionScore) ? Number(ml.decisionScore).toFixed(5) : null]
-    ].filter((row) => row[1] !== null && row[1] !== undefined && row[1] !== "");
-    $("#mlBody").innerHTML = '<div class="kv">' + rows.map((row) =>
-      '<div>' + esc(row[0]) + '<b>' + esc(row[1]) + '</b></div>'
-    ).join("") + '<div>Role<b>Advisory only</b></div></div>';
-  }
   function renderResult(rawUrl,data) {
     const rawVerdict = String(data.verdict || "UNVERIFIED").toUpperCase();
     const main = mapVerdict(rawVerdict);
@@ -1202,7 +1176,6 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
       esc(data.recommendation || "Verify the exact domain independently before connecting, signing, paying or entering sensitive information.") +
       '</p></div></div></div>';
     $("#out").innerHTML = report;
-    renderModel(data);
     notifyHeight();
   }
   function showUnavailable(rawUrl,error) {
@@ -1215,7 +1188,6 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
   }
   function empty() {
     $("#out").innerHTML = '<div class="empty"><p>No analysis yet. Enter a URL above to request a live security assessment.</p></div>';
-    $("#mlBody").textContent = "No model output yet. It appears here only when returned by the live service.";
     notifyHeight();
   }
   async function runScan() {
