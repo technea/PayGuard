@@ -8,14 +8,26 @@ import {
 
 test("uses the bundled Base catalog to resolve Morpho without network access", () => {
   const result = lookupLocalBaseEcosystem("https://morpho.org/");
-  assert.equal(result.status, "ECOSYSTEM_LISTED_UNVERIFIED");
+  assert.equal(result.status, "VERIFIED");
   assert.equal(result.registered_domain, "morpho.org");
+  assert.equal(result.hostname, "morpho.org");
+  assert.equal(result.exact_hostname_match, true);
+  assert.equal(result.base_directory_verified, true);
+  assert.equal(result.verification_scope, "BASE_FIRST_PARTY_ECOSYSTEM_DIRECTORY_MEMBERSHIP");
   assert.equal(result.verified_official, false);
   assert.equal(result.source, "BUNDLED_LOCAL_SNAPSHOT");
   assert.equal(result.lookup_method, "bundled_json_no_runtime_network");
   assert.equal(result.matched_projects[0].name, "Morpho");
   assert.equal(result.matched_projects[0].url, "https://morpho.org/");
   assert.equal(result.source_ids.includes("base_org_ecosystem"), true);
+});
+
+test("does not promote an unlisted subdomain just because its registrable domain is listed", () => {
+  const result = lookupLocalBaseEcosystem("https://random.morpho.org/");
+  assert.equal(result.status, "RELATED_SUBDOMAIN_UNVERIFIED");
+  assert.equal(result.exact_hostname_match, false);
+  assert.equal(result.base_directory_verified, false);
+  assert.equal(result.verified_official, false);
 });
 
 test("returns UNKNOWN for a domain absent from the bundled catalog, never malicious", () => {
@@ -45,4 +57,14 @@ test("prefers the newest catalog snapshot and reports where it came from", () =>
   const backendSelected = selectBaseEcosystemRecord(newerBackend, local);
   assert.equal(backendSelected.record, newerBackend);
   assert.equal(backendSelected.source, "BACKEND_URL_V2");
+
+  const exactLocal = lookupLocalBaseEcosystem("https://morpho.org/");
+  const newerBackendForExactHost = {
+    status: "ECOSYSTEM_LISTED_UNVERIFIED",
+    catalog_generated_at: "2026-12-20T00:00:00Z"
+  };
+  const verifiedSelection = selectBaseEcosystemRecord(newerBackendForExactHost, exactLocal);
+  assert.equal(verifiedSelection.record, exactLocal);
+  assert.equal(verifiedSelection.record.status, "VERIFIED");
+  assert.equal(verifiedSelection.source, "BUNDLED_LOCAL_SNAPSHOT");
 });

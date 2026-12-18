@@ -89,7 +89,9 @@ test("URL analysis reports unavailable URL v2 and Base catalog checks explicitly
   const body = await response.json();
   assert.equal(typeof body.verdict, "string");
   assert.equal(body.ml.status, "NOT_CONFIGURED");
-  assert.equal(body.baseEcosystem.status, "ECOSYSTEM_LISTED_UNVERIFIED");
+  assert.equal(body.baseEcosystem.status, "VERIFIED");
+  assert.equal(body.baseEcosystem.base_directory_verified, true);
+  assert.equal(body.baseEcosystem.verification_scope, "BASE_FIRST_PARTY_ECOSYSTEM_DIRECTORY_MEMBERSHIP");
   assert.equal(body.baseEcosystem.source, "BUNDLED_LOCAL_SNAPSHOT");
   assert.equal(body.baseEcosystem.matched_projects[0].name, "Morpho");
   assert.equal(body.baseEcosystem.verified_official, false);

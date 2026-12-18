@@ -8,7 +8,7 @@ The current directory snapshot is the 596 importable project records from the Ba
 
 ## Separate evidence layers
 
-- `baseEcosystem`: Base directory match only. `ECOSYSTEM_LISTED_UNVERIFIED` means the submitted registered domain matched a project URL in the Base directory catalogue. When the internal FastAPI service is unavailable or its catalog snapshot is older, a bundled frontend snapshot supplies the same read-only membership lookup without a runtime backend/API call. It is not an assertion of domain ownership or website safety.
+- `baseEcosystem`: Base directory membership only. `VERIFIED` means the exact submitted hostname appears in the Base first-party ecosystem directory snapshot; it verifies directory membership only, not domain ownership, endorsement or website safety. A subdomain whose registrable domain is listed but whose exact hostname is absent returns `RELATED_SUBDOMAIN_UNVERIFIED`. The bundled snapshot supplies this deterministic lookup without a runtime backend/API call.
 - `baseEcosystemSource`: identifies whether the selected membership record came from `BUNDLED_LOCAL_SNAPSHOT` or `BACKEND_URL_V2`. The backend remains the source of truth for catalog generation; the frontend snapshot is synchronized daily through a reviewed PR.
 - `verdict`: Existing URL phishing/threat assessment. Base directory membership never changes this verdict.
 - `mlDiagnostics`: URL v2 model/catalog service status and returned backend checks displayed separately from primary URL findings. Unavailable ML output does not change the local verdict.
@@ -24,7 +24,7 @@ The current directory snapshot is the 596 importable project records from the Ba
 
 | Status | Meaning |
 |---|---|
-| `BASE DIRECTORY MATCH` | Exact registered-domain group matched a project in the imported Base directory. |
+| `VERIFIED` | Exact hostname appears in the Base first-party ecosystem directory snapshot; directory membership only. |\n| `RELATED_SUBDOMAIN_UNVERIFIED` | Registrable domain is listed, but the submitted hostname is not an exact listed host. |
 | `UNKNOWN` | No match in the currently imported directory snapshot; not a malicious verdict. |
 | `NOT_CHECKED` | No source/provider lookup was performed. |
 | `AVAILABLE` | The named provider returned usable evidence. |
@@ -46,7 +46,7 @@ The current directory snapshot is the 596 importable project records from the Ba
 
 ## Current limitations
 
-- The 596-record Base snapshot is not an exhaustive on-chain census. The frontend's bundled copy is rebuilt daily from Base's public first-party `ecosystem.json` source using the locally bundled PSL, then proposed in a reviewed pull request. The workflow does not access the private backend repository. This is an offline lookup at scan time, not a second catalog service.
+- The 596-project Base snapshot is not an exhaustive on-chain census. Exact hostname matching is intentional: an unlisted subdomain is not automatically promoted because its parent registrable domain is listed. The frontend's bundled copy is rebuilt daily from Base's public first-party `ecosystem.json` source using the locally bundled PSL, then proposed in a reviewed pull request. The workflow does not access the private backend repository. This is an offline lookup at scan time, not a second catalog service.
 - Team Cymru DNS ASN attribution is best-effort and can be unavailable, especially where outbound DNS TXT queries are restricted. It can identify CDN/shared-network operators instead of origin hosting.
 - The system DNS resolver does not expose the DNSSEC authenticated-data bit through the current Node interface; DNSSEC remains `NOT_CHECKED`.
 - CertiK or other audit provider integrations are not implemented yet.
