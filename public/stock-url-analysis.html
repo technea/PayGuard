@@ -314,7 +314,7 @@ button,input {font-family:var(--ui)}
   <div class="hero-copy">
     <span class="eyebrow-pill">ISSUER DOMAIN VERIFICATION</span>
     <h1>Stock URL Analysis</h1>
-    <p>Review a company or issuer website for official-domain matches and lookalike signals. A verified domain alone does not authenticate a Base token, backing, custody, reserves, pool liquidity or an investment offer.</p>
+    <p>Review a company or issuer website for official-domain matches and lookalike signals. A verified domain alone does not authenticate a Base token, backing, custody, reserves, pool liquidity or an investment offer. Live checks send the registrable domain to RDAP, DNS and certificate sources; configured reputation providers receive a redacted URL with query values withheld. The target website is never opened.</p>
   </div>
   <div class="metrics">
     <div class="metric"><small>ISSUER REGISTRY</small><strong id="metric-registry" class="pass">AWAITING ANALYSIS</strong></div>
@@ -328,7 +328,7 @@ button,input {font-family:var(--ui)}
     <div class="input-wrap"><span class="input-prefix">TARGET</span><input id="target-url-input" type="text" value="" placeholder="https://www.nvidia.com or example.com" autocomplete="url" spellcheck="false" aria-describedby="input-feedback"></div>
     <button id="run-audit-btn" class="run-btn" type="submit">RUN AUDIT</button>
   </form>
-  <div id="input-feedback" class="feedback" role="status" aria-live="polite">URL-only check. No wallet connection, signature, approval, or transaction is requested.</div>
+  <div id="input-feedback" class="feedback" role="status" aria-live="polite">Issuer/domain checks only. Reputation providers receive a redacted URL; registration, DNS and certificate providers receive the registrable domain. No target page is opened and no wallet connection, signature, approval or transaction is requested.</div>
   <div class="presets" aria-label="Example domains">
     <button type="button" class="preset" data-url="https://www.nvidia.com">NVIDIA domain</button>
     <button type="button" class="preset" data-url="https://www.apple.com">Apple domain</button>
