@@ -309,7 +309,7 @@
         setContextCard("basis", "ok", "Calculated (advisory)",
           `Base price vs Coinbase reference NAV · ${gaps.length} of ${stocks.length} stocks · median gap ${median.toFixed(2)}% (not an alert; NAV can remain unchanged while the market is closed)`);
       } else {
-        setContextCard("basis", "warn", "Not enough data", "A Base price and Coinbase reference NAV reference are needed to calculate this comparison.");
+        setContextCard("basis", "warn", "Not enough data", "A Base pool price and Coinbase reference NAV are needed to calculate this comparison.");
       }
     }
     if (!contextFlags.tape) {
@@ -335,7 +335,7 @@
     }
     contextFlags.basis = basis?.status === "REFERENCE_AVAILABLE";
     contextFlags.tape = tape?.status === "REFERENCE_AVAILABLE";
-    if (contextFlags.basis) setContextCard("basis", "ok", "Reference loaded", `${basis.freshness || "Coinbase reference NAV reference"} · advisory only`);
+    if (contextFlags.basis) setContextCard("basis", "ok", "Reference loaded", `${basis.freshness || "Coinbase reference NAV"} · advisory only`);
     if (contextFlags.tape) setContextCard("tape", "ok", "Available", `${tape.freshness || "Provider reference"} · market-wide`);
     deriveContextFromDiscovery();
   };
@@ -694,9 +694,9 @@
     $("stock-history-nav").textContent = nav?.nav_status === "FRESH" ? historyUsd(nav.effective_nav_usd ?? nav.nav_price_usd) : "—";
     $("stock-history-nav-state").textContent = nav?.nav_status === "FRESH"
       ? (Number.isFinite(Number(data.multiplier)) && Number(data.multiplier) > 0
-        ? `Fresh Coinbase Coinbase reference NAV · token multiplier ${Number(data.multiplier).toLocaleString(undefined, { maximumFractionDigits: 6 })}`
-        : "Fresh Coinbase Coinbase reference NAV · token multiplier unavailable")
-      : nav?.nav_status === "STALE" ? `Coinbase Coinbase reference NAV stale since ${nav.nav_price_updated_at || "date not returned"}` : "Coinbase Coinbase reference NAV unavailable";
+        ? `Fresh Coinbase reference NAV · token multiplier ${Number(data.multiplier).toLocaleString(undefined, { maximumFractionDigits: 6 })}`
+        : "Fresh Coinbase reference NAV · token multiplier unavailable")
+      : nav?.nav_status === "STALE" ? `Coinbase reference NAV stale since ${nav.nav_price_updated_at || "date not returned"}` : "Coinbase reference NAV unavailable";
     for (const button of document.querySelectorAll("[data-history-period]")) {
       button.setAttribute("aria-pressed", String(button.dataset.historyPeriod === selectedHistoryPeriod));
     }
