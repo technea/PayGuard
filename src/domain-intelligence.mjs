@@ -407,7 +407,7 @@ export function inspectTlsCertificate(host, options = {}) {
             authorization_error: socket.authorizationError ? String(socket.authorizationError).slice(0, 160) : null,
             issuer: certificateName(cert.issuer), subject: certificateName(cert.subject),
             subject_alt_names: typeof cert.subjectaltname === "string"
-              ? cert.subjectaltname.split(/,\\s*/).slice(0, 40).map(value => value.slice(0, 180)) : [],
+              ? cert.subjectaltname.split(/,\s*/).slice(0, 40).map(value => value.slice(0, 180)) : [],
             valid_from: Number.isFinite(fromMs) ? new Date(fromMs).toISOString() : null,
             valid_to: Number.isFinite(toMs) ? new Date(toMs).toISOString() : null,
             days_until_expiry: Number.isFinite(toMs) ? Math.floor((toMs - now) / 86_400_000) : null,
