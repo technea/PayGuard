@@ -1221,7 +1221,7 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
     const threatIntelBlock = '<div class="fh">Multi-source threat intelligence<span>' + esc(threatIntel.status || "UNAVAILABLE") + ' · ' +
       esc(threatIntel.source_coverage ? threatIntel.source_coverage.available + "/" + threatIntel.source_coverage.total + " sources" : "coverage unknown") + '</span></div>' +
       '<p style="margin:0 0 8px;color:var(--mut);font-size:12px">Exact blocklist matches are strong warnings; fuzzy matches are lookalike evidence. Allowlist entries never override malicious matches. No match is not proof of safety. DefiLlama audit references are links only and do not establish security, current audit coverage or endorsement.</p>' +
-      '<dl class="meta" style="margin:0">' + threatSourceRows + '</dl>' + (threatFindingRows || '<p style="margin:8px 0;color:var(--mut);font-size:12px">No matching source records were returned.</p>');
+      '<dl class="meta" style="margin:0">' + threatSourceRows + '</dl>' + (threatFindingRows || (threatIntel.status === "NO_MATCH" ? '<p style="margin:8px 0;color:var(--mut);font-size:12px">No threat-intelligence match was found for this hostname in the available feeds. Any unavailable source remains unknown.</p>' : '<p style="margin:8px 0;color:var(--mut);font-size:12px">No itemized threat findings were returned; unavailable sources are not treated as clean.</p>'));
     const domainIntelBlock = domainIntel ? '<div class="fh">Passive domain intelligence<span>' + esc(domainIntel.status || "UNKNOWN") + '</span></div>' +
       '<dl class="meta" style="margin:0">' +
       '<div class="m s3"><dt>Registration data (RDAP)</dt><dd>' + esc(rdap.status || "NOT_CHECKED") + '</dd></div>' +
