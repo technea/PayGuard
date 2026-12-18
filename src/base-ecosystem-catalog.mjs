@@ -42,10 +42,17 @@ export function lookupLocalBaseEcosystem(value) {
   const sourceIds = Array.isArray(entry?.source_ids) ? entry.source_ids : [];
   const projects = Array.isArray(entry?.projects) ? entry.projects.slice(0, 10) : [];
   const listed = Boolean(entry);
+  const normalizedHostname = hostname.toLowerCase().replace(/\\.$/, "");
+  const exactHostnameMatch = Boolean(entry?.hosts?.some(host => String(host).toLowerCase() === normalizedHostname));
+  const status = exactHostnameMatch ? "VERIFIED" : listed ? "RELATED_SUBDOMAIN_UNVERIFIED" : "UNKNOWN";
 
   return {
-    status: listed ? "ECOSYSTEM_LISTED_UNVERIFIED" : "UNKNOWN",
+    status,
     registered_domain: registeredDomain,
+    hostname: normalizedHostname,
+    exact_hostname_match: exactHostnameMatch,
+    base_directory_verified: exactHostnameMatch,
+    verification_scope: exactHostnameMatch ? "BASE_FIRST_PARTY_ECOSYSTEM_DIRECTORY_MEMBERSHIP" : null,
     verified_official: false,
     source: "BUNDLED_LOCAL_SNAPSHOT",
     lookup_method: "bundled_json_no_runtime_network",
@@ -58,9 +65,11 @@ export function lookupLocalBaseEcosystem(value) {
       category: project.category || null,
       source_id: project.source_id || null
     })),
-    note: listed
-      ? "Listed by the bundled Base ecosystem discovery catalog. This confirms source membership only, not domain control, endorsement, legitimacy or website safety."
-      : "Not found in the bundled Base ecosystem snapshot. UNKNOWN does not mean malicious and this catalog is not an exhaustive list of all Base-related domains."
+    note: exactHostnameMatch
+      ? "Exact hostname match in Base's first-party ecosystem directory. This verifies directory membership only; it does not prove domain ownership, endorsement or website safety."
+      : listed
+        ? "The registrable domain is listed by Base, but this exact hostname is not. Subdomain membership is not automatically verified."
+        : "Not found in the bundled Base ecosystem snapshot. UNKNOWN does not mean malicious and this catalog is not an exhaustive list of all Base-related domains."
   };
 }
 
