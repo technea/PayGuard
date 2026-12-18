@@ -1199,7 +1199,7 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
       '<div class="m s3"><dt>Lookup source</dt><dd>' + esc(data.baseEcosystemSource || baseEcosystem.source || "BUNDLED_LOCAL_SNAPSHOT") + '</dd></div>' +
       '<div class="m s3"><dt>Listing source IDs</dt><dd>' + esc(Array.isArray(baseEcosystem.source_ids) ? baseEcosystem.source_ids.join(", ") : "Not returned") + '</dd></div>' +
       listingSources + '</dl>' :
-      '<div class="fh">Base ecosystem directory<span>NOT AVAILABLE</span></div><p style="margin:0;color:var(--mut);font-size:12px">The live ML/catalog response did not include Base ecosystem membership for this request.</p>';
+      '<div class="fh">Base ecosystem directory<span>NOT AVAILABLE</span></div><p style="margin:0;color:var(--mut);font-size:12px">The bundled Base ecosystem directory did not return a membership record for this hostname.</p>';
     const threatSourceRows = Array.isArray(threatIntel.sources) ? threatIntel.sources.map(source =>
       '<div class="m s3"><dt>' + esc(source.name || source.source || "Threat source") + '</dt><dd>' +
       esc((source.status || "UNKNOWN") + " · " + (source.freshness || "UNKNOWN") + " · " + (source.count || 0) + " feed entries") + '</dd></div>'
