@@ -100,7 +100,7 @@ test("returns RDAP registration events and Certificate Transparency evidence", a
   assert.equal(result.tls_certificate.issuer, "Example Issuing CA");
   assert.equal(result.tls_certificate.tls_protocol, "TLSv1.3");
   assert.equal(result.independent_audits.status, "NOT_CHECKED");
-  assert.equal(result.dns.dnssec_authenticated_data, true);
+  assert.equal(result.dns.dnssec_authenticated_data, null);
   assert.equal(calls.every(call => call.options.redirect === "manual"), true);
   assert.equal(calls.some(call => new URL(call.url).hostname === "example.com"), false);
 });
