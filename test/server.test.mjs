@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import net from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { readFile } from "node:fs/promises";
 
 const cwd = fileURLToPath(new URL("..", import.meta.url));
 let child;
@@ -63,6 +64,12 @@ test("GET /agent serves the redesigned evidence-first StockShield Agent and reta
   assert.doesNotMatch(html, /TOKEN_DB|96 \/ 100|100\.2% Chainlink PoR|38ms/);
 });
 
+test("URL analysis proxy forwards Base directory evidence from URL v2", async () => {
+  const source = await readFile(new URL("../server.mjs", import.meta.url), "utf8");
+  assert.match(source, /baseEcosystem:\s*data\.base_ecosystem/);
+  assert.match(source, /baseEcosystem:\s*ml\?\.baseEcosystem \|\| null/);
+});
+
 test("URL Analysis UI hides optional reputation providers and keeps passive hostname intelligence", async () => {
   const response = await fetch(baseUrl + "/assets/url-analysis.html");
   assert.equal(response.status, 200);
@@ -73,6 +80,12 @@ test("URL Analysis UI hides optional reputation providers and keeps passive host
   assert.ok(html.includes("body:JSON.stringify({url:rawUrl,checkDomainIntelligence:true})"));
   assert.match(html, /URL structure and domain signals/);
   assert.match(html, /Evidence and status mapping/);
+  assert.match(html, /BASE DIRECTORY MATCH/);
+  assert.match(html, /Base ecosystem directory/);
+  assert.match(html, /TLS certificate/);
+  assert.match(html, /TLS hostname match/);
+  assert.match(html, /Recent certificate transparency observations/);
+  assert.match(html, /CertiK audit lookup/);
 });
 
 test("URL API flags PayBox-lookalike pattern without visiting URL", async () => {

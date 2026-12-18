@@ -600,7 +600,10 @@ async function requestUrlMlPrediction(url) {
       decisionScore: Number.isFinite(decisionScore) ? decisionScore : null,
       scoreType: typeof data.score_type === "string" ? data.score_type : "model_output",
       modelStatus: typeof data.model_status === "string" ? data.model_status : "EXPERIMENTAL",
-      threatIntel: normalizePhishuntThreatIntel(data)
+      threatIntel: normalizePhishuntThreatIntel(data),
+      // Base ecosystem membership is directory evidence only; it never changes the threat verdict.
+      baseEcosystem: data.base_ecosystem && typeof data.base_ecosystem === "object"
+        ? data.base_ecosystem : null
     };
   } catch (error) {
     return {
@@ -664,16 +667,27 @@ const routes = new Map([
   ["/api/stock-url-analysis", stockUrlAnalysisHandler],
   ["/stock-url-analysis", stockUrlAnalysisHandler],
   ["/api/analyze-url", async input => {
-    const [baseResult, ml] = await Promise.all([
+    let domainHostname = null;
+    if (typeof input?.url === "string") {
+      try {
+        domainHostname = new URL(input.url).hostname;
+      } catch {}
+    }
+    const [baseResult, ml, domainIntelligence] = await Promise.all([
       analyzeUrlSecurity(input),
-      requestUrlMlPrediction(input?.url)
+      requestUrlMlPrediction(input?.url),
+      input?.checkDomainIntelligence === true
+        ? inspectDomainIntelligence(domainHostname)
+        : Promise.resolve({ status: "NOT_REQUESTED", domain: null })
     ]);
-    const domainIntelligence = input?.checkDomainIntelligence === true
-      ? await inspectDomainIntelligence(baseResult.hostname)
-      : { status: "NOT_REQUESTED", domain: null };
     // Experimental URL ML and passive domain metadata are diagnostic only and cannot promote a domain to trusted.
     recordVerdict("analyze_url", baseResult.verdict);
-    return { ...baseResult, ml, domainIntelligence };
+    return {
+      ...baseResult,
+      ml,
+      domainIntelligence,
+      baseEcosystem: ml?.baseEcosystem || null
+    };
   }],
   ["/api/check-payment", async input => {
     return { status: "UPCOMING", feature: "Payment Check", message: "Payment Check is on the roadmap and is not active in this release." };

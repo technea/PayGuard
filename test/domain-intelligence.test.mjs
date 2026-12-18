@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import {
   clearDomainIntelligenceCache,
   getRegistrableDomain,
-  inspectDomainIntelligence
+  inspectDomainIntelligence,
+  inspectTlsCertificate
 } from "../src/domain-intelligence.mjs";
 
 const response = (body, status = 200) => new Response(JSON.stringify(body), {
@@ -36,6 +37,7 @@ test("returns RDAP registration events and Certificate Transparency evidence", a
           { eventAction: "last changed", eventDate: "2025-01-02T00:00:00Z" }
         ],
         nameservers: [{ ldhName: "ns1.example.com" }, { ldhName: "ns2.example.com" }],
+        entities: [{ roles: ["registrar"], vcardArray: ["vcard", [["fn", {}, "text", "Example Registrar"]]] }],
         status: ["active"]
       });
     }
@@ -47,26 +49,42 @@ test("returns RDAP registration events and Certificate Transparency evidence", a
     if (String(url).startsWith("https://crt.sh/")) {
       assert.match(new URL(String(url)).searchParams.get("q"), /^%\.example\.com$/);
       return response([
-        { id: 101, not_before: "2015-01-01T00:00:00Z", name_value: "example.com\nwww.example.com" },
-        { id: 102, not_before: "2025-01-01T00:00:00Z", name_value: "*.example.com" }
+        { id: 101, not_before: "2015-01-01T00:00:00Z", not_after: "2016-01-01T00:00:00Z", issuer_name: "Example Root CA", common_name: "example.com", name_value: "example.com\nwww.example.com" },
+        { id: 102, not_before: "2025-01-01T00:00:00Z", not_after: "2026-01-01T00:00:00Z", issuer_name: "Example Issuing CA", common_name: "*.example.com", name_value: "*.example.com" }
       ]);
     }
     throw new Error("Unexpected outbound destination: " + url);
   };
 
-  const result = await inspectDomainIntelligence("login.example.com", { fetchImpl });
+  const result = await inspectDomainIntelligence("login.example.com", {
+    fetchImpl,
+    tlsInspector: async host => ({
+      provider: "Node TLS", status: "VALID", hostname: host, issuer: "Example Issuing CA",
+      hostname_match: true, chain_trusted: true, tls_protocol: "TLSv1.3",
+      valid_to: "2027-01-01T00:00:00.000Z", fingerprint_sha256: "AA:BB"
+    })
+  });
   assert.equal(result.status, "AVAILABLE");
   assert.equal(result.domain, "example.com");
   assert.equal(result.rdap.status, "AVAILABLE");
   assert.equal(result.rdap.registration_date, "2010-01-02T00:00:00.000Z");
   assert.ok(result.rdap.age_days >= 1);
+  assert.equal(result.rdap.age_classification, "LONG_ESTABLISHED");
+  assert.equal(result.rdap.registrar, "Example Registrar");
   assert.equal(result.rdap.nameserver_count, 2);
   assert.equal(result.certificate_transparency.status, "AVAILABLE");
   assert.equal(result.certificate_transparency.certificate_count, 2);
   assert.equal(result.certificate_transparency.unique_name_count, 2);
   assert.equal(result.certificate_transparency.wildcard_names_present, true);
+  assert.equal(result.certificate_transparency.recent_certificates[0].issuer, "Example Issuing CA");
   assert.equal(result.dns.status, "AVAILABLE");
   assert.deepEqual(result.dns.record_counts, { A: 1, AAAA: 1, MX: 1, NS: 1, CAA: 1 });
+  assert.deepEqual(result.dns.record_values.A, ["record.example"]);
+  assert.equal(result.tls_certificate.status, "VALID");
+  assert.equal(result.tls_certificate.hostname_match, true);
+  assert.equal(result.tls_certificate.issuer, "Example Issuing CA");
+  assert.equal(result.tls_certificate.tls_protocol, "TLSv1.3");
+  assert.equal(result.independent_audits.status, "NOT_CHECKED");
   assert.equal(result.dns.dnssec_authenticated_data, true);
   assert.equal(calls.every(call => call.options.redirect === "manual"), true);
   assert.equal(calls.some(call => new URL(call.url).hostname === "example.com"), false);
@@ -83,7 +101,10 @@ test("provider failures are reported as partial or unavailable, never as clean",
     if (String(url).startsWith("https://cloudflare-dns.com/dns-query")) return response({ error: "temporarily unavailable" }, 503);
     throw new Error("Unexpected destination");
   };
-  const result = await inspectDomainIntelligence("not-registered.example.com", { fetchImpl });
+  const result = await inspectDomainIntelligence("not-registered.example.com", {
+    fetchImpl,
+    tlsInspector: async host => ({ provider: "Node TLS", status: "HANDSHAKE_FAILED", hostname: host })
+  });
   assert.equal(result.status, "PARTIAL");
   assert.equal(result.rdap.status, "NOT_FOUND");
   assert.equal(result.certificate_transparency.status, "UNAVAILABLE");
@@ -97,4 +118,52 @@ test("does not perform public domain lookups for private or invalid hosts", asyn
   });
   assert.equal(result.status, "NOT_APPLICABLE");
   assert.equal(calls, 0);
+});
+
+
+test("TLS inspector refuses private or loopback DNS resolutions before opening a socket", async () => {
+  let connected = false;
+  const result = await inspectTlsCertificate("example.com", {
+    lookupImpl: async () => [{ address: "127.0.0.1", family: 4 }],
+    connectImpl: () => { connected = true; throw new Error("must not connect"); }
+  });
+  assert.equal(result.status, "NO_PUBLIC_ADDRESS");
+  assert.equal(connected, false);
+});
+
+test("TLS inspector reports certificate identity, chain and expiry from a live-style handshake", async () => {
+  const { EventEmitter } = await import("node:events");
+  const cert = {
+    subject: { CN: "example.com" },
+    issuer: { CN: "Example CA" },
+    subjectaltname: "DNS:example.com, DNS:www.example.com",
+    valid_from: "Jan 01 00:00:00 2025 GMT",
+    valid_to: "Jan 01 00:00:00 2035 GMT",
+    fingerprint256: "AA:BB:CC",
+    issuerCertificate: null
+  };
+  cert.issuerCertificate = cert;
+  const resultPromise = inspectTlsCertificate("example.com", {
+    lookupImpl: async () => [{ address: "93.184.216.34", family: 4 }],
+    connectImpl: options => {
+      assert.equal(options.host, "93.184.216.34");
+      assert.equal(options.servername, "example.com");
+      const socket = new EventEmitter();
+      socket.authorized = true;
+      socket.authorizationError = null;
+      socket.getPeerCertificate = () => cert;
+      socket.getProtocol = () => "TLSv1.3";
+      socket.getCipher = () => ({ name: "TLS_AES_128_GCM_SHA256" });
+      socket.destroy = () => {};
+      queueMicrotask(() => socket.emit("secureConnect"));
+      return socket;
+    }
+  });
+  const result = await resultPromise;
+  assert.equal(result.status, "VALID");
+  assert.equal(result.hostname_match, true);
+  assert.equal(result.chain_trusted, true);
+  assert.equal(result.issuer, "Example CA");
+  assert.equal(result.tls_protocol, "TLSv1.3");
+  assert.equal(result.fingerprint_sha256, "AA:BB:CC");
 });
