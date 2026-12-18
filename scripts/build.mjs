@@ -10,6 +10,7 @@ const srcWalletScannerFile = new URL('../src/wallet-token-scanner.mjs', import.m
 const srcNearSecurityFile = new URL('../src/near-security.mjs', import.meta.url);
 const srcZeroExDecoderFile = new URL('../src/zeroex-decoder.mjs', import.meta.url);
 const srcZeroExSwapFile = new URL('../src/zeroex-swap.mjs', import.meta.url);
+const srcUrlhausFile = new URL('../src/urlhaus-reputation.mjs', import.meta.url);
 const srcNearDir = new URL('../src/near/', import.meta.url);
 const destNearDir = new URL('../dist/near/', import.meta.url);
 const srcCoreDir = new URL('../src/core/', import.meta.url);
@@ -36,6 +37,8 @@ const destZeroExDecoderMjs = new URL('../dist/zeroex-decoder.mjs', import.meta.u
 const destZeroExDecoderCjs = new URL('../dist/zeroex-decoder.cjs', import.meta.url);
 const destZeroExSwapMjs = new URL('../dist/zeroex-swap.mjs', import.meta.url);
 const destZeroExSwapCjs = new URL('../dist/zeroex-swap.cjs', import.meta.url);
+const destUrlhausMjs = new URL('../dist/urlhaus-reputation.mjs', import.meta.url);
+const destUrlhausCjs = new URL('../dist/urlhaus-reputation.cjs', import.meta.url);
 const destDts = new URL('../dist/index.d.ts', import.meta.url);
 const rootIndexJs = new URL('../index.js', import.meta.url);
 const rootIndexCjs = new URL('../index.cjs', import.meta.url);
@@ -51,6 +54,7 @@ const walletScannerContent = await readFile(srcWalletScannerFile, 'utf8');
 const nearSecurityContent = await readFile(srcNearSecurityFile, 'utf8');
 const zeroExDecoderContent = await readFile(srcZeroExDecoderFile, 'utf8');
 const zeroExSwapContent = await readFile(srcZeroExSwapFile, 'utf8');
+const urlhausContent = await readFile(srcUrlhausFile, 'utf8');
 
 // Verify that the source is self-contained with no external npm imports
 const importMatches = [...srcContent.matchAll(/^(?:import|export)\s+.*?\s+from\s+['"]([^'"]+)['"]/gm)].map(m => m[1]);
@@ -74,6 +78,7 @@ await writeFile(destWalletScannerMjs, walletScannerContent, 'utf8');
 await writeFile(destNearSecurityMjs, nearSecurityContent, 'utf8');
 await writeFile(destZeroExDecoderMjs, zeroExDecoderContent, 'utf8');
 await writeFile(destZeroExSwapMjs, zeroExSwapContent, 'utf8');
+await writeFile(destUrlhausMjs, urlhausContent, 'utf8');
 await cp(srcNearDir, destNearDir, { recursive: true });
 await cp(srcCoreDir, destCoreDir, { recursive: true });
 await cp(srcMcpDir, destMcpDir, { recursive: true });
@@ -89,6 +94,7 @@ function toCommonJS(esmCode) {
     .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/near-security\.mjs['"];?/gm, "const { analyzeNearSecurity, NEAR_AGENT_TOOL_NAME, NEAR_AGENT_TOOL_DESCRIPTION, NEAR_AGENT_INPUT_SCHEMA, payGuardNearSecurityTool } = require('./near-security.cjs');")
     .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/zeroex-swap\.mjs['"];?/gm, "const { inspectZeroExPrice, inspectZeroExQuote, getZeroExConfigStatus, sanitizeZeroExSwapInput } = require('./zeroex-swap.cjs');")
     .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/zeroex-decoder\.mjs['"];?/gm, "const { decodeZeroExTransaction, ZEROEX_ALLOWANCE_HOLDER_BASE, ZEROEX_SELECTORS } = require('./zeroex-decoder.cjs');")
+    .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/urlhaus-reputation\.mjs['"];?/gm, "const { queryUrlhaus } = require('./urlhaus-reputation.cjs');")
     .replace(/^export\s*\{[\s\S]*?\};?/gm, '')
     .replace(/^export\s+async\s+function\s+([a-zA-Z0-9_$]+)/gm, 'async function $1')
     .replace(/^export\s+function\s+([a-zA-Z0-9_$]+)/gm, 'function $1')
@@ -252,6 +258,15 @@ function toZeroExDecoderCJS(esmCode) {
   return cjs;
 }
 
+function toUrlhausCJS(esmCode) {
+  let cjs = esmCode
+    .replace('import { URL } from "node:url";', 'const { URL } = require("node:url");')
+    .replace(/^export\s+async\s+function\s+([a-zA-Z0-9_$]+)/gm, 'async function $1')
+    .replace(/^export\s+function\s+([a-zA-Z0-9_$]+)/gm, 'function $1');
+  cjs += "\nmodule.exports = { queryUrlhaus, clearUrlhausCache };\n";
+  return cjs;
+}
+
 function toZeroExSwapCJS(esmCode) {
   let cjs = esmCode
     .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/zeroex-decoder\.mjs['"];?/gm, "const { decodeZeroExTransaction, ZEROEX_ALLOWANCE_HOLDER_BASE } = require('./zeroex-decoder.cjs');")
@@ -273,6 +288,7 @@ await writeFile(destWalletScannerCjs, toWalletScannerCJS(walletScannerContent), 
 await writeFile(destNearSecurityCjs, toNearSecurityCJS(nearSecurityContent), 'utf8');
 await writeFile(destZeroExDecoderCjs, toZeroExDecoderCJS(zeroExDecoderContent), 'utf8');
 await writeFile(destZeroExSwapCjs, toZeroExSwapCJS(zeroExSwapContent), 'utf8');
+await writeFile(destUrlhausCjs, toUrlhausCJS(urlhausContent), 'utf8');
 
 // 4. Generate TypeScript declaration
 const dtsContent = `export interface PayGuardPlugin {
