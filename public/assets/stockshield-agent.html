@@ -223,10 +223,10 @@ $("address").addEventListener("input",()=>{
 $("chatform").addEventListener("submit",e=>{e.preventDefault();const q=$("question").value.trim();if(q)sendQuestion(q,false);});
 $("address").addEventListener("keydown",e=>{if(e.key==="Enter")inspect();});
 const root=document.documentElement,themeButton=$("agent-theme-toggle");
- const applyTheme=theme=>{const value=theme==="dark"?"dark":"light";root.dataset.theme=value;root.classList.toggle("dark",value==="dark");if(themeButton){themeButton.textContent=value==="dark"?"Light mode":"Dark mode";themeButton.setAttribute("aria-label",value==="dark"?"Switch to light mode":"Switch to dark mode");themeButton.setAttribute("aria-pressed",String(value==="dark"));}};
+ const applyTheme=theme=>{if(!root)return;const value=theme==="dark"?"dark":"light";if(root.dataset)root.dataset.theme=value;if(root.classList?.toggle)root.classList.toggle("dark",value==="dark");if(themeButton){themeButton.textContent=value==="dark"?"Light mode":"Dark mode";themeButton.setAttribute("aria-label",value==="dark"?"Switch to light mode":"Switch to dark mode");themeButton.setAttribute("aria-pressed",String(value==="dark"));}};
  let savedTheme="light";try{savedTheme=localStorage.getItem("payguard-theme")==="dark"?"dark":"light";}catch{}
  applyTheme(savedTheme);
- if(themeButton)themeButton.addEventListener("click",()=>{const next=root.dataset.theme==="dark"?"light":"dark";applyTheme(next);try{localStorage.setItem("payguard-theme",next);}catch{}});
+ if(themeButton)themeButton.addEventListener("click",()=>{const next=root?.dataset?.theme==="dark"?"light":"dark";applyTheme(next);try{localStorage.setItem("payguard-theme",next);}catch{}});
  window.addEventListener("storage",event=>{if(event.key==="payguard-theme"&&(event.newValue==="light"||event.newValue==="dark"))applyTheme(event.newValue);});
  const params=new URLSearchParams(location.search);if(params.get("embed")==="1"){const notify=()=>parent.postMessage({type:"payguard-stockshield-height",height:document.documentElement.scrollHeight},location.origin);window.addEventListener("load",notify);if("ResizeObserver"in window)new ResizeObserver(notify).observe(document.body);window.addEventListener("message",e=>{if(e.origin===location.origin&&e.data?.type==="payguard-theme")applyTheme(e.data.theme);});}
 })();
