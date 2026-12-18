@@ -251,6 +251,7 @@ async function queryDns(domain, fetchImpl) {
     record_counts: Object.fromEntries(answers.map(item => [item.type, item.count])),
     query_status: Object.fromEntries(answers.map(item => [item.type, item.status])),
     dnssec_authenticated_data: answers.some(item => item.authenticated),
+    nxdomain: answers.length > 0 && answers.every(item => item.status === "NOT_FOUND"),
     checked_record_types: types
   };
   if (result.status === "AVAILABLE") cacheSet(key, result, 10 * 60 * 1000);
@@ -277,7 +278,7 @@ export async function inspectDomainIntelligence(value, options = {}) {
   ]);
   const states = [rdap.status, certificateTransparency.status, dns.status];
   const available = states.filter(status =>
-    status === "AVAILABLE" || status === "NO_CERTIFICATES_RETURNED" || status === "NOT_FOUND"
+    status === "AVAILABLE" || status === "PARTIAL" || status === "NO_CERTIFICATES_RETURNED" || status === "NOT_FOUND"
   ).length;
   return {
     status: available === 3 ? "AVAILABLE" : available > 0 ? "PARTIAL" : "UNAVAILABLE",
@@ -286,7 +287,7 @@ export async function inspectDomainIntelligence(value, options = {}) {
     rdap,
     certificate_transparency: certificateTransparency,
     dns,
-    interpretation: "Registration age, DNS records and certificate history are contextual signals, not proof that a website is legitimate or malicious."
+    interpretation: "Registration age, DNS records and certificate history are contextual signals, not proof that a website is legitimate or malicious. Registrable-domain extraction uses a curated common multi-label public-suffix list and may not cover every private suffix."
   };
 }
 
