@@ -124,7 +124,7 @@ PayGuard does **not** guarantee that an asset is risk-free, does **not** replace
 |----------|---------|----------------------|
 | Caller input (URL, calldata, addresses) | Validated against schemas and size limits | Content is attacker-controlled and treated as data |
 | x402 policy | Supplied by the user or developer in advance | A payment request is never used to define its own policy |
-| GoPlus, Blockscout, Base RPC, Google Web Risk | Fixed endpoints chosen by the operator | Provider accuracy and availability are not verified by PayGuard |
+| GoPlus, Blockscout, Base RPC, PhishTank, URLhaus | Fixed endpoints chosen by the operator | Provider accuracy and availability are not verified by PayGuard |
 | PayGuard server | Holds optional provider API keys server-side | No authentication; spoofable per-IP rate limit if not behind a trusted proxy |
 | External wallet | Outside PayGuard | PayGuard cannot stop a user from signing there |
 
@@ -134,7 +134,7 @@ PayGuard does **not** guarantee that an asset is risk-free, does **not** replace
 
 | Data | Where it goes | Notes |
 |------|---------------|-------|
-| Submitted URL | Processed in memory | Never fetched. With `checkReputation: true`, a redacted URL goes to configured Google Web Risk and/or PhishTank providers; query parameters are withheld |
+| Submitted URL | Processed in memory | Never fetched. With `checkReputation: true`, a redacted URL goes only to configured PhishTank (phishing) and/or URLhaus (malware URL) providers; query parameters are withheld |
 | Registrable domain | Sent to public RDAP, DNS and Certificate Transparency providers when `checkDomainIntelligence: true` | Hostname only; no URL path, query string, credentials or page content is sent. Results are contextual evidence, not a safety verdict |
 | Token or wallet address | GoPlus, Blockscout and Base RPC | These providers can see the address you query |
 | Calldata and x402 policy | Processed in memory | No outbound calls for these two checks |
