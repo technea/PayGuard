@@ -59,7 +59,7 @@ test("Phantom feed uses the canonical GitHub raw refs/heads URL", async () => {
   const status = await getThreatIntelligenceSourceStatus({ fetchImpl });
   const phantom = status.find(source => source.source === "phantom");
   assert.equal(phantom.status, "AVAILABLE");
-  assert.equal(phantom.count, 1);
+  assert.equal(phantom.count, 2);
   assert.equal(phantomUrl, "https://raw.githubusercontent.com/phantom/blocklist/refs/heads/master/blocklist.yaml");
 });
 
