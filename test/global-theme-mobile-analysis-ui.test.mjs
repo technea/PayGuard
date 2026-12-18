@@ -36,7 +36,7 @@ test("mobile root and URL Analysis wrappers use full width and a single 8px gutt
 
 test("Stock URL status cards and inputs remain full-width and unclipped on phones", () => {
   assert.match(stock, /@media \(max-width:639px\)/);
-  assert.match(stock, /\.embedded \.layout\s*\{[^}]*padding:0 8px 16px/s);
+  assert.match(stock, /\.embedded \.layout\s*\{[^}]*padding:0 4px 16px/s);
   assert.match(stock, /\.embedded \.input-wrap, \.embedded \.run-btn\s*\{[^}]*width:100%/s);
   assert.match(stock, /\.embedded \.metrics\s*\{[^}]*grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/s);
   assert.match(stock, /\.embedded \.metrics, \.embedded \.detail-grid/);
