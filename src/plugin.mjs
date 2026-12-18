@@ -1338,7 +1338,7 @@ export const payGuardUrlSentinelTool = Object.freeze({
   id: URL_SENTINEL_NAME,
   name: URL_SENTINEL_NAME,
   title: URL_SENTINEL_NAME,
-  description: "Assess a user-supplied URL for common phishing/impersonation signals and optionally query Google Web Risk. Never opens the URL, asks for wallet secrets, or makes payments. A no-match is not proof of legitimacy.",
+  description: "Assess a user-supplied URL for common phishing/impersonation signals and optionally query PhishTank. Never opens the URL, asks for wallet secrets, or makes payments. A no-match is not proof of legitimacy.",
   inputSchema: URL_SENTINEL_SCHEMA,
   input_schema: URL_SENTINEL_SCHEMA,
   outputSchema: { type: "object" },
