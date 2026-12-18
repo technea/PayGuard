@@ -48,6 +48,21 @@ test("health endpoint reports read-only service mode", async () => {
   assert.equal(body.ok, true);
   assert.equal(body.paymentExecution, false);
 });
+test("GET /agent serves the redesigned evidence-first StockShield Agent and retains its live controls", async () => {
+  const response = await fetch(baseUrl + "/agent");
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type") || "", /text\/html/);
+  const html = await response.text();
+  for (const token of [
+    "Investigate a token.", "Understand the evidence.", "agent-theme-toggle",
+    "id=\"inspect-form\"", "id=\"address\"", "id=\"inspect\"", "id=\"report\"",
+    "id=\"chatlog\"", "id=\"chatform\"", "id=\"question\"", "id=\"send\"",
+    "/api/stockshield/suggest", "/api/stockshield/search", "/api/stockshield/inspect",
+    "/api/stockshield/contract-security", "/api/stockshield/chat"
+  ]) assert.ok(html.includes(token), "Missing Agent page token " + token);
+  assert.doesNotMatch(html, /TOKEN_DB|96 \/ 100|100\.2% Chainlink PoR|38ms/);
+});
+
 test("URL Analysis UI opts into live reputation and passive hostname intelligence checks", async () => {
   const response = await fetch(baseUrl + "/assets/url-analysis.html");
   assert.equal(response.status, 200);
