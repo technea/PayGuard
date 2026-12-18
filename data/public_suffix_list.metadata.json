@@ -1,0 +1,10 @@
+{
+  "schema_version": "1.0.0",
+  "snapshot_date": "2026-12-18",
+  "upstream_project": "publicsuffix/list",
+  "canonical_refresh_url": "https://publicsuffix.org/list/public_suffix_list.dat",
+  "bootstrap_source": "https://raw.githubusercontent.com/publicsuffix/list/main/public_suffix_list.dat",
+  "license": "MPL-2.0",
+  "includes_private_domains": true,
+  "refresh_policy": "At most once daily; reviewed update pull request"
+}
