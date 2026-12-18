@@ -22,7 +22,7 @@
     .nav{position:sticky;top:0;z-index:100;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(14px);padding:14px 0;border-bottom:1px solid var(--line)}
     .brand{display:flex;align-items:center;gap:11px;color:var(--text);font-size:20px;letter-spacing:-.04em}
     .brand img{width:27px;height:27px;object-fit:contain}.nav>div{display:flex;align-items:center;gap:clamp(12px,2vw,26px)}
-    .nav a:not(.brand){color:var(--muted);font-weight:600}.theme-toggle{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--text);font:500 12px Inter,sans-serif;cursor:pointer;transition:background-color 150ms ease,border-color 150ms ease}.theme-toggle:hover{border-color:var(--accent)}
+    .nav a:not(.brand){color:var(--muted);font-weight:600}
     .hero{padding:64px 0 42px}.eyebrow{color:var(--accent);font:700 12px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase}
     h1{font-size:clamp(36px,5vw,58px);line-height:1.08;letter-spacing:-.055em}h2{font-size:24px;letter-spacing:-.035em}
     p{color:var(--muted)}.endpoint,.card,.step{background:var(--panel);border-color:var(--line);box-shadow:0 8px 28px rgba(20,40,60,.05)}
@@ -66,7 +66,6 @@
       .nav-actions{order:3;flex:1 1 100%;width:100%;gap:.55rem}
       .nav-status{display:none}
       .nav-cta{margin-left:auto;padding:.55rem .8rem;font-size:.78rem}
-      .theme-toggle{min-height:40px;padding:7px 10px}
       .site-nav.menu-open .nav-links{display:flex;order:4;flex:0 0 100%;width:100%;flex-direction:column;align-items:stretch;gap:0;padding:.4rem 0 .2rem;border-top:1px solid var(--line)}
       .site-nav.menu-open .nav-links li{width:100%}
       .site-nav.menu-open .nav-links a{display:flex;width:100%;padding:.78rem .35rem;font-size:.92rem;white-space:normal}
@@ -96,7 +95,6 @@
     </ul>
     <div class="nav-actions">
       <div class="nav-status"><span class="nav-pulse"></span><span>Base Mainnet</span></div>
-      <button class="theme-toggle pg-theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false"><span>Dark mode</span></button>
       <a href="/dashboard" class="nav-cta">Launch App <span aria-hidden="true">→</span></a>
     </div>
   </nav>
@@ -150,7 +148,6 @@ Header: Authorization: Bearer &lt;access-token-issued-to-you&gt;</span>
   <script>
     (() => {
       const root = document.documentElement;
-      const button = document.getElementById("theme-toggle");
       const readTheme = () => {
         try {
           const saved = localStorage.getItem("payguard-dashboard-theme") || localStorage.getItem("payguard-theme");
@@ -160,9 +157,6 @@ Header: Authorization: Bearer &lt;access-token-issued-to-you&gt;</span>
       };
       const apply = theme => {
         root.dataset.theme = theme;
-        button.textContent = theme === "dark" ? "Light mode" : "Dark mode";
-        button.setAttribute("aria-label", theme === "dark" ? "Switch to light mode" : "Switch to dark mode");
-        button.setAttribute("aria-pressed", String(theme === "dark"));
         try {
           localStorage.setItem("payguard-dashboard-theme", theme);
           localStorage.setItem("payguard-theme", theme);
@@ -171,7 +165,6 @@ Header: Authorization: Bearer &lt;access-token-issued-to-you&gt;</span>
         if (themeColor) themeColor.setAttribute("content", theme === "dark" ? "#0b1118" : "#f7f9fc");
       };
       apply(readTheme());
-      button.addEventListener("click", () => apply(root.dataset.theme === "dark" ? "light" : "dark"));
     })();
     (() => {
       const nav = document.querySelector(".site-nav");
