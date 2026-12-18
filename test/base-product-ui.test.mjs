@@ -1,14 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Script } from "node:vm";
 
 const dashboard = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
 const urlAnalysis = readFileSync(new URL("../public/assets/url-analysis.html", import.meta.url), "utf8");
 const stockUrl = readFileSync(new URL("../public/stock-url-analysis.html", import.meta.url), "utf8");
+const stockShield = readFileSync(new URL("../public/stockshield.html", import.meta.url), "utf8");
+const stockAgent = readFileSync(new URL("../public/assets/stockshield-agent.html", import.meta.url), "utf8");
+const agentic = readFileSync(new URL("../public/agentic.html", import.meta.url), "utf8");
+const dashboardShell = readFileSync(new URL("../public/assets/js/dashboard-shell.js", import.meta.url), "utf8");
 const baseCss = readFileSync(new URL("../public/assets/css/base-product-ui.css", import.meta.url), "utf8");
 
-test("Base typography is loaded only by URL Analysis and Stock URL Analysis surfaces", () => {
+test("Base typography is shared by URL Analysis and Stock URL Analysis only", () => {
   for (const page of [dashboard, urlAnalysis, stockUrl]) {
     assert.match(page, /base-product-ui\.css/);
     assert.match(page, /family=Inter\+Tight/);
@@ -23,6 +26,13 @@ test("Base typography is loaded only by URL Analysis and Stock URL Analysis surf
   assert.match(baseCss, /#0a0b0d/i);
   assert.match(baseCss, /#141519/i);
   assert.doesNotMatch(baseCss, /\.ss-[a-z0-9_-]+|--ss-[a-z0-9_-]+|StockShield|market-table/i);
+});
+
+test("the actual StockShield and Agent pages do not load the analysis-only styles", () => {
+  for (const [name, page] of [["StockShield", stockShield], ["StockShield Agent", stockAgent], ["Agentic", agentic]]) {
+    assert.doesNotMatch(page, /base-product-ui\.css/, name + " must remain outside this visual refresh");
+  }
+  assert.doesNotMatch(dashboardShell, /pg-header-switcher|Primary workspaces/);
 });
 
 test("URL Analysis uses the requested evidence-first phishing analysis wording", () => {
@@ -62,10 +72,10 @@ test("URL Analysis and Stock URL Analysis retain their existing live API request
   assert.match(stockUrl, /payguard-theme/);
 });
 
-test("the scoped product stylesheet is valid CSS and honours reduced motion", () => {
+test("the scoped product stylesheet has balanced rules and honours reduced motion", () => {
   assert.match(baseCss, /^\/\* PayGuard Base-inspired product interface/);
   assert.match(baseCss, /@media \(prefers-reduced-motion: reduce\)/);
   assert.match(baseCss, /#p-url \.scan/);
   assert.match(baseCss, /\.hero h1/);
-  assert.doesNotThrow(() => new Script("void 0"));
+  assert.equal((baseCss.match(/\{/g) || []).length, (baseCss.match(/\}/g) || []).length);
 });
