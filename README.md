@@ -165,17 +165,8 @@ console.log(calldataResult.verdict); // "PASS"
 PayGuard is open-source under the MIT License. Built for the Base ecosystem and autonomous AI agent communities.
 
 
-## Optional VM-hosted URL ML inference
+## URL Analysis and ML separation
 
-The URL Sentinel Node.js API can call the separately operated Python ML service on the PayGuard VM. The Python model, virtual environment, and model artifacts remain on that VM; they are not bundled into this repository or the Vercel deployment.
+The Base URL Analysis workflow does not call the VM-hosted ML service and does not require ML endpoint credentials. Its primary verdict is based on URL structure, independent threat-intelligence feeds, the bundled Base ecosystem directory, and optional passive domain-intelligence evidence.
 
-Configure these **server-side Vercel environment variables**:
-
-- `PAYGUARD_ML_API_URL`: the full public HTTPS URL of the VM's `/analyze-v2` endpoint. A legacy value ending in `/predict` is automatically rewritten to `/analyze-v2` by the frontend.
-- `PAYGUARD_ML_API_TOKEN`: a long random bearer token.
-
-The VM's HTTPS reverse proxy or API gateway must validate the bearer token before forwarding requests to the Python service. Do not expose the unauthenticated Uvicorn port directly to the public internet. Keep the Python service bound to loopback behind that gateway.
-
-When the endpoint or token is absent, or the VM service is unavailable, URL analysis continues using the Node.js checks and returns an explicit ML `NOT_CONFIGURED` or `DEGRADED` status. ML failure does not turn a URL into a safe result.
-
-LinearSVC `decision_score` values are uncalibrated margins, not probabilities. The UI displays them as decision margins and does not convert them to percentages.
+The experimental URL ML model belongs in a separate ML workflow. It must not be presented as Base directory evidence, used as a substitute for threat intelligence, or allowed to change the primary URL Analysis verdict. No `PAYGUARD_ML_API_URL` or `PAYGUARD_ML_API_TOKEN` setting is required for URL Analysis.
