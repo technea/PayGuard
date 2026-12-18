@@ -667,13 +667,13 @@ const routes = new Map([
   ["/api/stock-url-analysis", stockUrlAnalysisHandler],
   ["/stock-url-analysis", stockUrlAnalysisHandler],
   ["/api/analyze-url", async input => {
-    const [baseResult, ml] = await Promise.all([
+    const [baseResult, ml, domainIntelligence] = await Promise.all([
       analyzeUrlSecurity(input),
-      requestUrlMlPrediction(input?.url)
+      requestUrlMlPrediction(input?.url),
+      input?.checkDomainIntelligence === true
+        ? inspectDomainIntelligence(input?.url)
+        : Promise.resolve({ status: "NOT_REQUESTED", domain: null })
     ]);
-    const domainIntelligence = input?.checkDomainIntelligence === true
-      ? await inspectDomainIntelligence(baseResult.hostname)
-      : { status: "NOT_REQUESTED", domain: null };
     // Experimental URL ML and passive domain metadata are diagnostic only and cannot promote a domain to trusted.
     recordVerdict("analyze_url", baseResult.verdict);
     return {
