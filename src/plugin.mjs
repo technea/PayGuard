@@ -775,6 +775,82 @@ async function queryWebRisk(parsed, apiKey, fetchImpl) {
   }
 }
 
+
+async function queryPhishTank(parsed, apiKey, fetchImpl) {
+  const lookupScope = "origin_and_redacted_path_without_query";
+  if (!apiKey) return { provider: "PhishTank", status: "NOT_CONFIGURED", lookupScope };
+  if (typeof fetchImpl !== "function") return { provider: "PhishTank", status: "UNAVAILABLE", lookupScope };
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    let response;
+    try {
+      response = await fetchImpl("https://checkurl.phishtank.com/checkurl/", {
+        method: "POST",
+        headers: {
+          "content-type": "application/x-www-form-urlencoded",
+          "accept": "application/json",
+          "user-agent": "PayGuard URL Sentinel/1.0"
+        },
+        body: new URLSearchParams({
+          url: reputationLookupUrl(parsed),
+          format: "json",
+          app_key: apiKey
+        }).toString(),
+        signal: controller.signal,
+        redirect: "manual"
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+    if (!response || !response.ok || (response.status >= 300 && response.status < 400)) {
+      return { provider: "PhishTank", status: "UNAVAILABLE", lookupScope };
+    }
+    const text = await response.text();
+    if (Buffer.byteLength(text, "utf8") > 128_000) return { provider: "PhishTank", status: "UNAVAILABLE", lookupScope };
+    const data = JSON.parse(text);
+    const result = data && data.results && typeof data.results === "object" ? data.results : {};
+    if (result.in_database === true && result.verified === true && result.valid === true) {
+      return {
+        provider: "PhishTank",
+        status: "MATCH",
+        lookupScope,
+        verified: true,
+        valid: true,
+        phishId: Number.isInteger(Number(result.phish_id)) ? Number(result.phish_id) : null
+      };
+    }
+    if (result.in_database === false) return { provider: "PhishTank", status: "NO_MATCH", lookupScope };
+    return { provider: "PhishTank", status: "REVIEW", lookupScope, verified: result.verified === true, valid: result.valid === true };
+  } catch {
+    return { provider: "PhishTank", status: "UNAVAILABLE", lookupScope };
+  }
+}
+
+function aggregateReputationProviders(providers) {
+  const configured = providers.filter(provider => provider.status !== "NOT_CONFIGURED");
+  const matches = configured.filter(provider => provider.status === "MATCH");
+  const status = matches.length ? "MATCH" :
+    configured.length === 0 ? "NOT_CONFIGURED" :
+    configured.every(provider => provider.status === "NO_MATCH") ? "NO_MATCH" :
+    configured.some(provider => provider.status === "NO_MATCH") ? "PARTIAL" :
+    "UNAVAILABLE";
+  return {
+    status,
+    provider: providers.filter(provider => provider.status !== "NOT_CONFIGURED").map(provider => provider.provider).join(" + ") || null,
+    providers,
+    sources: matches.map(provider => provider.provider),
+    matched: matches.length > 0,
+    threatTypes: providers.flatMap(provider => Array.isArray(provider.threatTypes) ? provider.threatTypes : []),
+    lookupScope: "origin_and_redacted_path_without_query",
+    note: status === "NO_MATCH"
+      ? "All configured reputation providers returned no match. This does not establish that the domain is legitimate."
+      : status === "MATCH"
+        ? "At least one provider returned a confirmed threat match."
+        : "Provider unavailability or incomplete coverage is not a clean result."
+  };
+}
+
 /**
  * Analyzes user-provided URL text without opening the URL or contacting that host.
  * Optional Google Web Risk lookup contacts only the fixed Google API endpoint and is
@@ -939,17 +1015,55 @@ export async function analyzeUrlSecurity(input, options = {}) {
   }
 
   const shouldCheckReputation = input.checkReputation === true;
-  let reputation = { status: shouldCheckReputation ? "NOT_CONFIGURED" : "NOT_REQUESTED", threatTypes: [] };
+  let reputation = {
+    status: shouldCheckReputation ? "NOT_CONFIGURED" : "NOT_REQUESTED",
+    threatTypes: [],
+    providers: [],
+    provider: null,
+    matched: false,
+    lookupScope: "origin_and_redacted_path_without_query"
+  };
   if (shouldCheckReputation) {
-    reputation = await queryWebRisk(parsed, options.webRiskApiKey || readWebRiskKey(), options.fetchImpl || (typeof fetch === "function" ? fetch : null));
+    const webRiskKey = options.webRiskApiKey || readWebRiskKey();
+    const phishTankKey = options.phishTankApiKey ||
+      (typeof process !== "undefined" && process?.env && typeof process.env.PHISHTANK_API_KEY === "string"
+        ? process.env.PHISHTANK_API_KEY.trim() : "");
+    const fetchImpl = options.fetchImpl || (typeof fetch === "function" ? fetch : null);
+    const [webRisk, phishTank] = await Promise.all([
+      queryWebRisk(parsed, webRiskKey, fetchImpl),
+      queryPhishTank(parsed, phishTankKey, fetchImpl)
+    ]);
+    reputation = aggregateReputationProviders([
+      { provider: "Google Web Risk", ...webRisk },
+      phishTank
+    ]);
     if (reputation.status === "MATCH") {
-      addUrlCheck("threat_intelligence_match", "critical", "Google Web Risk reports this URL as associated with: " + reputation.threatTypes.join(", ") + ".");
+      addUrlCheck(
+        "threat_intelligence_match",
+        "critical",
+        "Threat intelligence returned a confirmed match from: " + reputation.sources.join(", ") + "."
+      );
     } else if (reputation.status === "NO_MATCH") {
-      addUrlCheck("threat_intelligence_no_match", "info", "Google Web Risk returned no matching threat record for the origin/path checked. Absence of a match is not proof that the site is legitimate.", "pass");
+      addUrlCheck(
+        "threat_intelligence_no_match",
+        "info",
+        "All configured reputation providers returned no matching threat record for the redacted URL scope. Absence of a match is not proof of legitimacy.",
+        "pass"
+      );
     } else if (reputation.status === "NOT_CONFIGURED") {
-      addUrlCheck("threat_intelligence_not_configured", "info", "Reputation lookup was requested, but GOOGLE_WEB_RISK_API_KEY is not configured on the server.", "unknown");
+      addUrlCheck(
+        "threat_intelligence_not_configured",
+        "info",
+        "Reputation lookup was requested, but no Google Web Risk or PhishTank API key is configured on the server.",
+        "unknown"
+      );
     } else {
-      addUrlCheck("threat_intelligence_unavailable", "info", "Reputation lookup could not be completed. The URL is not verified.", "unknown");
+      addUrlCheck(
+        "threat_intelligence_incomplete",
+        "info",
+        "Threat-intelligence coverage is incomplete or unavailable. This URL is not verified.",
+        "unknown"
+      );
     }
   }
 
@@ -1005,8 +1119,9 @@ export async function analyzeUrlSecurity(input, options = {}) {
     recommendation,
     privacy: {
       urlOpened: false,
-      externalLookupPerformed: reputation.status === "MATCH" || reputation.status === "NO_MATCH" || reputation.status === "UNAVAILABLE",
+      externalLookupPerformed: Array.isArray(reputation.providers) && reputation.providers.some(provider => provider.status !== "NOT_CONFIGURED"),
       queryParametersSentToReputationProvider: false,
+      reputationProviders: Array.isArray(reputation.providers) ? reputation.providers.map(provider => ({ provider: provider.provider, status: provider.status })) : [],
       pathSegmentsRedactedForReputationProvider: true
     },
     paymentExecuted: false,
