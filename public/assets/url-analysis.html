@@ -1090,6 +1090,7 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
     const status = String(item.status || "").toLowerCase();
     const severity = String(item.severity || "").toLowerCase();
     const id = String(item.id || "").toLowerCase();
+    if (id === "base_ecosystem_directory" && status === "listed") return "expected";
     if (status === "fail" || status === "match") return severity === "critical" ? "critical" : (severity === "high" ? "suspicious" : "caution");
     if (status === "pass") return /official|trusted_domain_match/.test(id) ? "expected" : "nomatch";
     if (["unknown","not_checked","not_configured"].includes(status)) return "notchecked";
@@ -1106,9 +1107,23 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
   function renderResult(rawUrl,data) {
     const rawVerdict = String(data.verdict || "UNVERIFIED").toUpperCase();
     const main = mapVerdict(rawVerdict);
-    const checks = Array.isArray(data.checks) ? data.checks : (Array.isArray(data.findings) ? data.findings : []);
-    const baseStatus = data.isOfficialBaseProject ? ["expected","Verified official Base domain"] :
-      (data.isBaseImpersonation ? ["critical","Possible Base impersonation"] : ["unverified","No official Base match"]);
+    const baseEcosystem = data.baseEcosystem && typeof data.baseEcosystem === "object" ? data.baseEcosystem : null;
+    const baseIsListed = baseEcosystem && baseEcosystem.status === "ECOSYSTEM_LISTED_UNVERIFIED";
+    const checks = Array.isArray(data.checks) ? [...data.checks] : (Array.isArray(data.findings) ? [...data.findings] : []);
+    if (baseEcosystem && !checks.some(item => item && item.id === "base_ecosystem_directory")) {
+      checks.push({
+        id: "base_ecosystem_directory",
+        severity: "info",
+        status: baseIsListed ? "listed" : "unknown",
+        detail: baseIsListed
+          ? "This hostname matches a project listed in the Base ecosystem directory. Directory membership confirms the listing source only; it does not independently verify domain ownership or website security."
+          : (baseEcosystem.note || "No matching project was found in the currently imported Base ecosystem directory.")
+      });
+    }
+    const baseStatus = baseIsListed ? ["expected","Base directory match"] :
+      (data.isOfficialBaseProject ? ["expected","Official Base infrastructure"] :
+      (data.isBaseImpersonation ? ["critical","Possible Base impersonation"] :
+      (baseEcosystem ? ["notchecked","No current Base directory match"] : ["unavailable","Base catalog lookup unavailable"])));
     const urlParts = safeUrlParts(rawUrl,data);
     const risk = String(data.riskLevel || "UNKNOWN").toUpperCase();
     const riskSlots = risk === "CRITICAL" ? 5 : risk === "HIGH" ? 4 : risk === "MEDIUM" ? 3 : risk === "LOW" ? 1 : 0;
@@ -1133,7 +1148,26 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
     const domainIntel = data.domainIntelligence && typeof data.domainIntelligence === "object" ? data.domainIntelligence : null;
     const rdap = domainIntel && domainIntel.rdap && typeof domainIntel.rdap === "object" ? domainIntel.rdap : {};
     const ct = domainIntel && domainIntel.certificate_transparency && typeof domainIntel.certificate_transparency === "object" ? domainIntel.certificate_transparency : {};
+    const tlsCert = domainIntel && domainIntel.tls_certificate && typeof domainIntel.tls_certificate === "object" ? domainIntel.tls_certificate : {};
+    const hosting = domainIntel && domainIntel.hosting && typeof domainIntel.hosting === "object" ? domainIntel.hosting : {};
+    const auditInfo = domainIntel && domainIntel.independent_audits && typeof domainIntel.independent_audits === "object" ? domainIntel.independent_audits : {};
     const ageLabel = rdap.age_days === null || rdap.age_days === undefined ? "Not returned" : Number(rdap.age_days).toLocaleString() + " days";
+    const certHistory = Array.isArray(ct.recent_certificates) ? ct.recent_certificates.slice(0,5).map(item =>
+      '<div class="m s3"><dt>CT certificate ' + esc(item.certificate_id || "record") + '</dt><dd>' +
+      esc(item.issuer || item.common_name || "Issuer not returned") + ' · ' + esc(item.not_before || "Date not returned") + '</dd></div>'
+    ).join("") : "";
+    const projectRows = baseIsListed && Array.isArray(baseEcosystem.matched_projects)
+      ? baseEcosystem.matched_projects.slice(0,10).map(project =>
+        '<div class="m s3"><dt>' + esc(project.name || "Base project") + '</dt><dd>' + esc(project.category || "Category not returned") + '</dd></div>'
+      ).join("") : "";
+    const baseProjectBlock = baseEcosystem ? '<div class="fh">Base ecosystem directory<span>' +
+      esc(baseIsListed ? "BASE DIRECTORY MATCH" : baseEcosystem.status || "UNKNOWN") + '</span></div>' +
+      '<p style="margin:0 0 8px;color:var(--mut);font-size:12px">' +
+      esc(baseIsListed ? "Matched against the Base first-party ecosystem directory. This verifies the directory listing, not the domain owner or website safety." : baseEcosystem.note || "No current directory match.") + '</p>' +
+      '<dl class="meta" style="margin:0">' + projectRows +
+      '<div class="m s3"><dt>Registered domain match</dt><dd class="mono">' + esc(baseEcosystem.registered_domain || data.hostname || "Not returned") + '</dd></div>' +
+      '<div class="m s3"><dt>Listing sources</dt><dd>' + esc(Array.isArray(baseEcosystem.source_ids) ? baseEcosystem.source_ids.join(", ") : "Not returned") + '</dd></div></dl>' :
+      '<div class="fh">Base ecosystem directory<span>NOT AVAILABLE</span></div><p style="margin:0;color:var(--mut);font-size:12px">The live ML/catalog response did not include Base ecosystem membership for this request.</p>';
     const domainIntelBlock = domainIntel ? '<div class="fh">Passive domain intelligence<span>' + esc(domainIntel.status || "UNKNOWN") + '</span></div>' +
       '<dl class="meta" style="margin:0">' +
       '<div class="m s3"><dt>Registration data (RDAP)</dt><dd>' + esc(rdap.status || "NOT_CHECKED") + '</dd></div>' +
