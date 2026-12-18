@@ -258,35 +258,44 @@ test("Official Base domain verification correctly identifies official base.org a
   assert.equal(lookalike.isBaseImpersonation, true);
   assert.ok(lookalike.checks.some(c => c.id === "base_ecosystem_impersonation"));
 });
-test('Adversarial: sensitive path segments (reset tokens, invite codes) are redacted in reputation query and display', async () => {
+test('Adversarial: sensitive path segments (reset tokens, invite codes) are redacted before PhishTank reputation lookup and display', async () => {
   let calledUrl = '';
+  let calledBody = '';
   const result = await analyzeUrlSecurity(
     {
       url: 'https://service.example/reset-password/secret-token-abc123xyz987longtokenvalue/invite-code-999',
       checkReputation: true
     },
     {
-      webRiskApiKey: 'test-api-key',
-      fetchImpl: async (url) => {
-        calledUrl = url;
-        return { ok: true, json: async () => ({}) };
+      phishTankApiKey: 'test-api-key',
+      urlhausAuthKey: '',
+      fetchImpl: async (url, options) => {
+        calledUrl = String(url);
+        calledBody = options.body;
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({ results: { in_database: false } })
+        };
       }
     }
   );
-  // In the Web Risk query URL, the sensitive token path segments must be redacted
-  assert.ok(!calledUrl.includes('secret-token-abc123xyz987longtokenvalue'), 'Token was exposed in Web Risk lookup!');
-  assert.ok(!calledUrl.includes('invite-code-999'), 'Invite code was exposed in Web Risk lookup!');
-  assert.ok(calledUrl.includes('%5BREDACTED%5D') || calledUrl.includes('[REDACTED]'));
+  const requestUrl = new URLSearchParams(calledBody).get('url');
+  assert.equal(calledUrl, 'https://checkurl.phishtank.com/checkurl/');
+  assert.ok(!requestUrl.includes('secret-token-abc123xyz987longtokenvalue'), 'Token was exposed in PhishTank lookup!');
+  assert.ok(!requestUrl.includes('invite-code-999'), 'Invite code was exposed in PhishTank lookup!');
+  assert.ok(requestUrl.includes('%5BREDACTED%5D') || requestUrl.includes('[REDACTED]'));
   assert.equal(result.privacy.pathSegmentsRedactedForReputationProvider, true);
-  // Also redacted in displayedUrl
   assert.ok(!result.displayedUrl.includes('secret-token-abc123xyz987longtokenvalue'));
+  assert.ok(!result.displayedUrl.includes('invite-code-999'));
 });
 
-test('Adversarial: reputation service network error fails safe without claiming safe', async () => {
+test('Adversarial: PhishTank reputation service network error fails safe without claiming safe', async () => {
   const result = await analyzeUrlSecurity(
     { url: 'https://unknown-service.example', checkReputation: true },
     {
-      webRiskApiKey: 'test-api-key',
+      phishTankApiKey: 'test-api-key',
+      urlhausAuthKey: '',
       fetchImpl: async () => {
         throw new Error('Connection refused / DNS lookup failed');
       }
