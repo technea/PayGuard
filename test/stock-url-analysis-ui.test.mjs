@@ -23,7 +23,7 @@ test("StockShield removes the technical banner and uses Base-aligned typography"
   assert.match(page, /prefers-reduced-motion:reduce/);
   assert.doesNotMatch(page, /cdn\.tailwindcss\.com|three\.min\.js/i);
   assert.match(parent, /\.wrap\s*\{[^}]*padding-inline:0/s);
-  assert.match(parent, /\.stock-analysis-frame\s*\{[^}]*width:100%/s);
+  assert.doesNotMatch(parent, /tab-stock|p-stock|stockUrlAnalysisFrame|stock-analysis-frame/);
 });
 
 test("Stock URL Analysis preserves the live issuer-domain API and its real response fields", () => {
@@ -49,12 +49,11 @@ test("B20 contract, custody, reserves, pool and pricing remain NOT CHECKED by UR
   assert.match(page, /No verdict was fabricated/);
 });
 
-test("Embedded page keeps parent theme and dynamic iframe-height synchronization", () => {
-  assert.match(parent, /id="stockUrlAnalysisFrame"[^>]+src="\/stock-url-analysis\?embedded=1"/);
+test("Standalone Stock URL Analysis retains optional parent-theme and height messaging without a dashboard iframe", () => {
+  assert.doesNotMatch(parent, /stockUrlAnalysisFrame|tab-stock|p-stock|stock-analysis-frame/);
   assert.match(page, /payguard-stock-frame-height/);
   assert.match(page, /payguard-theme/);
   assert.match(page, /new URLSearchParams\(location.search\).has\("embedded"\)/);
-  assert.match(parent, /Math\.max\(520,height\+12\)/);
 });
 
 test("Website addresses accept only public HTTP(S) targets and reject contract addresses", () => {

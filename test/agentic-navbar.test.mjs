@@ -22,9 +22,11 @@ test("Agentic navigation toggle is accessible and works on mobile", () => {
   assert.match(html, /window\.innerWidth > 960/);
 });
 
-test("Agentic theme and endpoint copy controls remain present", () => {
-  assert.match(html, /id="theme-toggle"/);
-  assert.match(html, /payguard-dashboard-theme/);
+test("Agentic page is dark by default without a local theme toggle or saved-theme override", () => {
+  assert.match(html, /<html lang="en" data-theme="dark">/);
+  assert.match(html, /html\[data-theme="dark"\]/);
+  assert.doesNotMatch(html, /id="theme-toggle"|class="theme-toggle/);
+  assert.doesNotMatch(html, /payguard-dashboard-theme|payguard-theme/);
   assert.match(html, /id="copy-url"/);
   assert.match(html, /https:\/\/pay-guard-orcin\.vercel\.app\/mcp/);
 });

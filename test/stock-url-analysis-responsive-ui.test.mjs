@@ -42,13 +42,13 @@ test("B20 contract, custody, reserves, pool and price remain outside URL-only ch
   assert.match(page, /separate StockShield checks/);
 });
 
-test("embedded workbench communicates height and honors the parent theme", () => {
-  assert.match(parent, /id="stockUrlAnalysisFrame"[^>]+src="\/stock-url-analysis\?embedded=1"/);
+test("Stock URL Analysis remains independently responsive without a duplicate dashboard iframe", () => {
+  assert.doesNotMatch(parent, /tab-stock|p-stock|stockUrlAnalysisFrame|stock-analysis-frame/);
+  assert.match(parent, /event\.data\.type === "payguard-theme"/);
   assert.match(page, /payguard-stock-frame-height/);
   assert.match(page, /payguard-theme/);
   assert.match(page, /new URLSearchParams\(location.search\).has\("embedded"\)/);
-  assert.match(parent, /width:100%;max-width:100%;min-width:0/);
-  assert.match(parent, /Math\.max\(520,height\+12\)/);
+  assert.match(page, /Full-width embedded presentation on narrow phones/);
 });
 
 test("Stock URL Analysis mobile viewport keeps headings, evidence rows and footer readable", () => {
@@ -65,11 +65,9 @@ test("Stock URL Analysis mobile viewport keeps headings, evidence rows and foote
 });
 
 
-test("Stock URL Analysis uses the full available mobile width in its parent tab and embedded page", () => {
-  assert.match(parent, /#p-stock\s*\{[^}]*width:100%[^}]*max-width:none/s);
-  assert.match(parent, /\.stock-analysis-frame\s*\{[^}]*width:100%[^}]*max-width:100%/s);
+test("Stock URL Analysis keeps its own full-width mobile layout; dashboard URL Analysis has no embedded copy", () => {
+  assert.doesNotMatch(parent, /#p-stock|stockUrlAnalysisFrame|stock-analysis-frame/);
   assert.match(parent, /@media \(max-width:720px\)[\s\S]*?\.wrap\s*\{[^}]*max-width:none/);
-  assert.match(parent, /height:calc\(100dvh - 170px\)/);
   assert.match(page, /Full-width embedded presentation on narrow phones/);
   assert.match(page, /\.embedded \.layout\s*\{[^}]*padding:10px 6px 18px/s);
 });

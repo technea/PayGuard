@@ -234,7 +234,7 @@ test("GET /assets/url-analysis.html serves the live URL-analysis prototype witho
   assert.match(html, /JetBrains Mono/);
   assert.match(html, /\/api\/analyze-url/);
   assert.match(html, /EXPECTED_DOMAIN_MATCH/);
-  assert.match(html, /stock-url-analysis\?embedded=1/);
+  assert.doesNotMatch(html, /stock-url-analysis\?embedded=1|stockUrlAnalysisFrame|tab-stock|p-stock/);
   assert.doesNotMatch(html, /SAMPLE PREVIEW|simulated delay|Running checks \(simulated\)/i);
 });
 test("GET /stock-url-analysis serves issuer-specific results without general ML fields", async () => {
