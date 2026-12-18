@@ -453,6 +453,9 @@ export async function inspectDomainIntelligence(value, options = {}) {
     Promise.resolve().then(() => tlsInspector(host, options.tlsOptions || {}))
       .catch(() => ({ provider: "Node TLS", status: "INSPECTION_FAILED", hostname: host }))
   ]);
+  const dnsRecords = dns._record_values || {};
+  const dnsPublic = { ...dns, record_values: dnsRecords };
+  delete dnsPublic._record_values;
   const states = [rdap.status, certificateTransparency.status, dns.status];
   const available = states.filter(status =>
     status === "AVAILABLE" || status === "PARTIAL" || status === "NO_CERTIFICATES_RETURNED" || status === "NOT_FOUND"
@@ -463,12 +466,12 @@ export async function inspectDomainIntelligence(value, options = {}) {
     checked_at: new Date().toISOString(),
     rdap,
     certificate_transparency: certificateTransparency,
-    dns,
+    dns: dnsPublic,
     tls_certificate: tlsCertificate,
     hosting: {
       status: "PARTIAL",
-      resolved_ip_addresses: [...(dns._record_values?.A || []), ...(dns._record_values?.AAAA || [])].slice(0, 10),
-      nameservers: dns._record_values?.NS || [],
+      resolved_ip_addresses: [...(dnsRecords.A || []), ...(dnsRecords.AAAA || [])].slice(0, 10),
+      nameservers: dnsRecords.NS || [],
       organisation_status: "NOT_CHECKED",
       note: "DNS IP and nameserver records are shown. Hosting organisation/ASN attribution requires a separate IP registration lookup."
     },
