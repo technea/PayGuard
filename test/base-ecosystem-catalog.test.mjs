@@ -32,7 +32,17 @@ test("marks subdomains of a catalogued Base project as ecosystem members without
   assert.equal(result.verified_official, false);
 });
 
-test("returns UNKNOWN for a domain absent from the bundled catalog, never malicious", () => {
+test("marks Aave root domain as Base ecosystem membership when app.aave.com is the listed host", () => {
+  const result = lookupLocalBaseEcosystem("https://aave.com/");
+  assert.equal(result.status, "BASE_ECOSYSTEM_VERIFIED");
+  assert.equal(result.is_part_of_base_ecosystem, true);
+  assert.equal(result.registered_domain, "aave.com");
+  assert.equal(result.exact_hostname_match, false);
+  assert.equal(result.matched_projects[0].name, "Aave");
+  assert.equal(result.verified_official, false);
+});
+
+test("returns NOT_PART_OF_BASE_ECOSYSTEM for a domain absent from the bundled catalog", () => {
   const result = lookupLocalBaseEcosystem("https://example.com/");
   assert.equal(result.status, "NOT_PART_OF_BASE_ECOSYSTEM");
   assert.equal(result.verified_official, false);
