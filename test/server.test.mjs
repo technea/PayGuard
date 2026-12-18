@@ -54,7 +54,7 @@ test("URL Analysis UI opts into live reputation and passive hostname intelligenc
   const html = await response.text();
   assert.match(html, /checkReputation:true/);
   assert.match(html, /checkDomainIntelligence:true/);
-  assert.match(html, /public registration and certificate databases/i);
+  assert.match(html, /public RDAP, DNS and certificate databases/i);
   assert.ok(html.includes("body:JSON.stringify({url:rawUrl,checkReputation:true,checkDomainIntelligence:true})"));
   assert.match(html, /URL structure and domain signals/);
   assert.match(html, /Evidence and status mapping/);
