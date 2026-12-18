@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import net from "node:net";
-import { dirname, resolve } from "node:path";
+import { resolve } from "node:path";
 import { getRegistrableDomain } from "../src/domain-intelligence.mjs";
 
 const sourcePath = process.argv[2];
@@ -50,6 +50,12 @@ function normalizeProject(item) {
       source_id: SOURCE_ID
     }
   };
+}
+
+function compareText(left, right) {
+  const a = String(left || "").toLowerCase();
+  const b = String(right || "").toLowerCase();
+  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 function stable(value) {
@@ -104,15 +110,16 @@ function main() {
   if (accepted === 0 || !groups.size) throw new Error("BASE_ECOSYSTEM_SOURCE_EMPTY");
 
   const domains = [...groups.values()].sort((a,b) =>
-    a.registered_domain.localeCompare(b.registered_domain)
+    a.registered_domain < b.registered_domain ? -1 :
+      a.registered_domain > b.registered_domain ? 1 : 0
   );
   for (const entry of domains) {
     entry.hosts.sort();
     entry.source_ids.sort();
     entry.projects.sort((a,b) =>
-      a.source_id.localeCompare(b.source_id) ||
-      a.name.localeCompare(b.name) ||
-      a.url.localeCompare(b.url)
+      compareText(a.source_id, b.source_id) ||
+      compareText(a.name, b.name) ||
+      compareText(a.url, b.url)
     );
   }
   const hostnameCount = new Set(domains.flatMap(item => item.hosts)).size;
