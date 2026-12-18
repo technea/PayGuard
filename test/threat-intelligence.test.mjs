@@ -90,6 +90,17 @@ test("Phantom feed falls back to jsDelivr and parses the upstream YAML list sche
   assert.equal(phantom.count, 2);
 });
 
+test("an available Phantom feed with no matching URL reports NO_MATCH, not a zero-entry feed", async () => {
+  clearThreatIntelligenceCacheForTests();
+  const result = await inspectThreatIntelligence("https://clean-example.invalid", { fetchImpl: fixtureFetch() });
+  const phantom = result.sources.find(source => source.source === "phantom");
+  assert.equal(phantom.status, "AVAILABLE");
+  assert.equal(phantom.count, 2, "count is the number of entries in the provider feed");
+  assert.equal(result.status, "NO_MATCH");
+  assert.equal(result.matched, false);
+  assert.equal(result.findings.some(item => item.source === "PHANTOM"), false);
+});
+
 test("MetaMask allowlist never suppresses an exact blocklist match", async () => {
   clearThreatIntelligenceCacheForTests();
   const result = await inspectThreatIntelligence("https://bad.example", { fetchImpl: fixtureFetch() });
