@@ -77,6 +77,6 @@ test("prefers the newest catalog snapshot and reports where it came from", () =>
   };
   const verifiedSelection = selectBaseEcosystemRecord(newerBackendForExactHost, exactLocal);
   assert.equal(verifiedSelection.record, exactLocal);
-  assert.equal(verifiedSelection.record.status, "VERIFIED");
+  assert.equal(verifiedSelection.record.status, "BASE_ECOSYSTEM_VERIFIED");
   assert.equal(verifiedSelection.source, "BUNDLED_LOCAL_SNAPSHOT");
 });
