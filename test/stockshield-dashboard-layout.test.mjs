@@ -13,7 +13,9 @@ test("Market retains URL Analysis and token analysis routes", () => {
   assert.match(html, /<h1 id="page-title">Base tokenized stocks<\/h1>/);
   assert.match(html, /id="stock-directory"/);
   assert.match(html, /id="contract-investigation"/);
-  assert.match(html, /Coinbase issuer NAV/);
+  assert.match(html, /Coinbase reference NAV/);
+  assert.doesNotMatch(html, /issuer NAV|Issuer NAV/);
+  assert.match(html, /COINBASE REFERENCE NAV GAP/);
   assert.match(html, /Base price/);
   assert.match(html, /Gap/);
   assert.match(html, /Pool liquidity/);
@@ -25,7 +27,8 @@ test("Stock Market renders a searchable tape and keeps missing observations visi
   assert.match(html, /market-context-label\">NAV comparison/);
   assert.match(html, /Checking NAV comparison/);
   assert.match(script, /Calculated \(advisory\)/);
-  assert.match(script, /Base price vs issuer NAV/);
+  assert.match(script, /Base price vs Coinbase reference NAV/);
+  assert.doesNotMatch(script, /issuer NAV|Issuer NAV|Coinbase Coinbase reference NAV/);
   assert.doesNotMatch(script, /setContextCard\("basis", "ok", "Available/);
   assert.doesNotMatch(script, /DEX price vs Coinbase NAV/);
   assert.doesNotThrow(() => new Script(script, { filename: "public/assets/js/stockshield.js" }));
@@ -42,11 +45,11 @@ test("Stock Market renders a searchable tape and keeps missing observations visi
   assert.match(script, /addMetric\("Issuer", "Base"\)/);
   assert.match(script, /auth\.chain_id === 8453 \? "Base"/);
   assert.match(script, /addCardMetric\("Gap"/);
-  assert.doesNotMatch(script, /addCardMetric\("Issuer NAV"|addCardMetric\("NAV gap"/);
+  assert.doesNotMatch(script, /addCardMetric\("Coinbase reference NAV"|addCardMetric\("NAV gap"/);
   assert.match(script, /calcLink\.textContent = "Calculator"/);
   assert.match(script, /discovery-stock-grid"\)\.hidden = true/);
   assert.match(css, /market-stock-card-calculator:focus-visible/);
-  assert.match(html, /Review Base tokenized stocks, compare issuer NAV with Base prices/);
+  assert.match(html, /Review Base tokenized stocks, compare Coinbase reference NAV with Base prices/);
   assert.match(script, /MAX_DISCOVERY_STOCKS = 1000/);
   assert.match(script, /data\.stocks\.length > MAX_DISCOVERY_STOCKS/);
   assert.match(html, /id="discovery-stock-grid"/);
@@ -74,7 +77,7 @@ test("Stock Market renders a searchable tape and keeps missing observations visi
 test("Market UI does not add trading or fabricate observations", () => {
   assert.doesNotMatch(html, /Trade now|Buy stock|Sell stock/i);
   assert.doesNotMatch(script, /executeTrade|eth_sendTransaction/);
-  assert.match(html, /Review Base tokenized stocks, compare issuer NAV with Base prices/);
+  assert.match(html, /Review Base tokenized stocks, compare Coinbase reference NAV with Base prices/);
   assert.match(script, /Base stock-market request timed out. No refreshed prices or pool-liquidity values are available/);
 });
 

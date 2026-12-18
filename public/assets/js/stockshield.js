@@ -292,7 +292,7 @@
     status.textContent = title;
     note.textContent = detail;
   };
-  // Fallback context uses available Base market observations and issuer NAV.
+  // Fallback context uses available Base market observations and Coinbase reference NAV.
   // It is advisory, never "Verified"; absent data stays Unverified.
   const contextFlags = { basis: false, tape: false };
   const deriveContextFromDiscovery = () => {
@@ -307,9 +307,9 @@
       if (gaps.length) {
         const median = gaps[Math.floor(gaps.length / 2)];
         setContextCard("basis", "ok", "Calculated (advisory)",
-          `Base price vs issuer NAV · ${gaps.length} of ${stocks.length} stocks · median gap ${median.toFixed(2)}% (not an alert; NAV can remain unchanged while the market is closed)`);
+          `Base price vs Coinbase reference NAV · ${gaps.length} of ${stocks.length} stocks · median gap ${median.toFixed(2)}% (not an alert; NAV can remain unchanged while the market is closed)`);
       } else {
-        setContextCard("basis", "warn", "Not enough data", "A Base price and issuer NAV reference are needed to calculate this comparison.");
+        setContextCard("basis", "warn", "Not enough data", "A Base pool price and Coinbase reference NAV are needed to calculate this comparison.");
       }
     }
     if (!contextFlags.tape) {
@@ -335,7 +335,7 @@
     }
     contextFlags.basis = basis?.status === "REFERENCE_AVAILABLE";
     contextFlags.tape = tape?.status === "REFERENCE_AVAILABLE";
-    if (contextFlags.basis) setContextCard("basis", "ok", "Reference loaded", `${basis.freshness || "Issuer NAV reference"} · advisory only`);
+    if (contextFlags.basis) setContextCard("basis", "ok", "Reference loaded", `${basis.freshness || "Coinbase reference NAV"} · advisory only`);
     if (contextFlags.tape) setContextCard("tape", "ok", "Available", `${tape.freshness || "Provider reference"} · market-wide`);
     deriveContextFromDiscovery();
   };
@@ -613,7 +613,7 @@
         metrics.appendChild(item);
       };
       addMetric("Issuer", "Base");
-      addMetric("Issuer NAV", referencePrice === null ? "Issuer NAV unavailable" : marketMoney(referencePrice));
+      addMetric("Coinbase reference NAV", referencePrice === null ? "Coinbase reference NAV unavailable" : marketMoney(referencePrice));
       addMetric("Base pool price", price === null ? "Base pool price unavailable" : marketMoney(price));
       addMetric("Gap", gapPct === null ? "—" : `${gapPct > 0 ? "+" : ""}${gapPct.toFixed(2)}%`);
       addMetric("24h price change", change === null ? "—" : `${change > 0 ? "+" : ""}${change.toFixed(2)}%`);
@@ -694,9 +694,9 @@
     $("stock-history-nav").textContent = nav?.nav_status === "FRESH" ? historyUsd(nav.effective_nav_usd ?? nav.nav_price_usd) : "—";
     $("stock-history-nav-state").textContent = nav?.nav_status === "FRESH"
       ? (Number.isFinite(Number(data.multiplier)) && Number(data.multiplier) > 0
-        ? `Fresh Coinbase issuer NAV · token multiplier ${Number(data.multiplier).toLocaleString(undefined, { maximumFractionDigits: 6 })}`
-        : "Fresh Coinbase issuer NAV · token multiplier unavailable")
-      : nav?.nav_status === "STALE" ? `Coinbase issuer NAV stale since ${nav.nav_price_updated_at || "date not returned"}` : "Coinbase issuer NAV unavailable";
+        ? `Fresh Coinbase reference NAV · token multiplier ${Number(data.multiplier).toLocaleString(undefined, { maximumFractionDigits: 6 })}`
+        : "Fresh Coinbase reference NAV · token multiplier unavailable")
+      : nav?.nav_status === "STALE" ? `Coinbase reference NAV stale since ${nav.nav_price_updated_at || "date not returned"}` : "Coinbase reference NAV unavailable";
     for (const button of document.querySelectorAll("[data-history-period]")) {
       button.setAttribute("aria-pressed", String(button.dataset.historyPeriod === selectedHistoryPeriod));
     }

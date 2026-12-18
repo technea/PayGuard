@@ -39,7 +39,7 @@
         <div>
           <p class="ss-kicker">PAYGUARD · BASE MAINNET</p>
           <h1 id="page-title">Base tokenized stocks</h1>
-          <p class="ss-lede">Review Base tokenized stocks, compare issuer NAV with Base prices, and inspect pool liquidity and on-chain security.</p>
+          <p class="ss-lede">Review Base tokenized stocks, compare Coinbase reference NAV with Base prices, and inspect pool liquidity and on-chain security.</p>
         </div>
         <div class="ss-network" aria-label="StockShield network">
           <span class="ss-network-dot" aria-hidden="true"></span>
@@ -78,9 +78,9 @@
           <p class="market-chart-footnote">Coverage reflects available market data. Missing values are not treated as zero.</p>
         </article>
         <article class="market-insight-card">
-          <div class="market-insight-head"><div class="market-insight-title"><div><p class="ss-kicker">ISSUER NAV GAP</p><h2>Coinbase issuer NAV vs Base pool price</h2></div></div><span class="market-chart-note">Stocks with both prices</span></div>
-          <div id="market-gap-chart" class="market-bar-chart" role="img" aria-label="Coinbase issuer NAV and Base pool price gap chart"></div>
-          <p class="market-chart-footnote">Premium or discount is calculated only when both the Base pool price and issuer NAV are available. It is not an executable quote.</p>
+          <div class="market-insight-head"><div class="market-insight-title"><div><p class="ss-kicker">COINBASE REFERENCE NAV GAP</p><h2>Coinbase reference NAV vs Base pool price</h2></div></div><span class="market-chart-note">Stocks with both prices</span></div>
+          <div id="market-gap-chart" class="market-bar-chart" role="img" aria-label="Coinbase reference NAV and Base pool price gap chart"></div>
+          <p class="market-chart-footnote">Premium or discount is calculated only when both the Base pool price and Coinbase reference NAV are available. It is not an executable quote.</p>
         </article>
         <article class="market-insight-card">
           <div class="market-insight-head"><div class="market-insight-title"><div><p class="ss-kicker">BASE LIQUIDITY</p><h2>Liquidity bands</h2></div></div><span class="market-chart-note">Across Base pools</span></div>
@@ -91,7 +91,7 @@
 
       <section class="market-context-strip" aria-label="Base tokenized-stock service status">
         <article class="market-context-card"><span class="market-context-label">Base RPC</span><strong id="rpc-context-status">Checking Base RPC</strong><small id="rpc-context-detail">Base RPC read-only status</small></article>
-        <article class="market-context-card"><span class="market-context-label">NAV comparison</span><strong id="basis-context-status">Checking NAV comparison</strong><small id="basis-context-detail">Comparing Base prices with issuer NAV</small></article>
+        <article class="market-context-card"><span class="market-context-label">NAV comparison</span><strong id="basis-context-status">Checking NAV comparison</strong><small id="basis-context-detail">Comparing Base prices with Coinbase reference NAV</small></article>
         <article class="market-context-card"><span class="market-context-label">Base pool volume</span><strong id="tape-context-status">Checking Base pool volume</strong><small id="tape-context-detail">Cached Base DEX volume status</small></article>
       </section>
 
@@ -123,7 +123,7 @@
           <table class="ss-table market-table">
             <thead><tr>
               <th scope="col" class="market-stock-column">Token stock</th>
-              <th scope="col" class="ss-number">Coinbase issuer NAV</th>
+              <th scope="col" class="ss-number">Coinbase reference NAV</th>
               <th scope="col" class="ss-number">Base price</th>
               <th scope="col" class="ss-number">Gap</th>
               <th scope="col" class="ss-number">24h</th>
@@ -168,9 +168,9 @@
           <div><dt>24h volume</dt><dd id="stock-history-volume-24h">—</dd><small id="stock-history-count-24h">No hourly candles</small></div>
           <div><dt>7d volume</dt><dd id="stock-history-volume-7d">—</dd><small id="stock-history-count-7d">No hourly candles</small></div>
           <div><dt>1m volume</dt><dd id="stock-history-volume-1m">—</dd><small id="stock-history-count-1m">No hourly candles</small></div>
-          <div><dt>Issuer NAV</dt><dd id="stock-history-nav">—</dd><small id="stock-history-nav-state">Issuer NAV unavailable</small></div>
+          <div><dt>Coinbase reference NAV</dt><dd id="stock-history-nav">—</dd><small id="stock-history-nav-state">Coinbase reference NAV unavailable</small></div>
         </dl>
-        <p class="market-chart-footnote">Hourly USD OHLCV from the selected Base/USDC pool. The Coinbase issuer NAV is shown only when its update time is within 24 hours. Missing candles are never filled or estimated.</p>
+        <p class="market-chart-footnote">Hourly USD OHLCV from the selected Base/USDC pool. The Coinbase reference NAV is shown only when its update time is within 24 hours. Missing candles are never filled or estimated.</p>
       </section>
         <p id="discovery-empty" class="ss-empty" hidden>No Coinbase tokenized stocks were returned.</p>
         <p class="ss-context-note"></p>
