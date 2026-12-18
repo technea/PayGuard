@@ -163,67 +163,64 @@ export default function AgentSection() {
 
   return (
     <section className="agent-directory" aria-labelledby="agent-directory-title">
-      <div className="agent-directory-heading">
-        <div>
-          <span className="eyebrow">STOCKSHIELD / SECURITY AGENT CATALOG</span>
-          <h2 id="agent-directory-title">Focused checks. Checkable evidence.</h2>
+      <header className="agent-directory-hero">
+        <div className="agent-hero-copy">
+          <span className="agent-eyebrow">PAYGUARD / STOCKSHIELD · EVIDENCE-FIRST AGENT</span>
+          <h2 id="agent-directory-title">
+            Focused checks. <strong>Checkable evidence.</strong>
+          </h2>
           <p>
-            Six single-purpose profiles for token and issuer security on Base.
-            Grades are rule-based; the agents are designed for read-only checks.
+            Explore the read-only agents available in the StockShield security suite.
+            Each profile describes its input, outputs, evidence checks and limitations.
           </p>
         </div>
-        <div className="agent-directory-badge">
-          <span className="agent-directory-badge-dot" />
-          Catalog preview
+        <div className="agent-hero-aside">
+          <span className="agent-hero-badge">BASE MAINNET · 8453</span>
+          <span className="agent-hero-badge">NO SIGNING · NO APPROVALS · NO TRADES</span>
+        </div>
+      </header>
+
+      <div className="agent-directory-telemetry" aria-label="Agent catalog summary">
+        <div className="agent-telemetry-cell">
+          <span className="agent-eyebrow">AGENT PROFILES</span>
+          <strong>{String(agentProfiles.length).padStart(2, "0")}</strong>
+          <small>Single-purpose checks</small>
+        </div>
+        <div className="agent-telemetry-cell">
+          <span className="agent-eyebrow">NETWORK SCOPE</span>
+          <strong>BASE</strong>
+          <small>Chain ID 8453</small>
+        </div>
+        <div className="agent-telemetry-cell">
+          <span className="agent-eyebrow">OPERATING MODE</span>
+          <strong>READ ONLY</strong>
+          <small>No signing or transfers</small>
+        </div>
+        <div className="agent-telemetry-cell">
+          <span className="agent-eyebrow">CATALOG STATUS</span>
+          <strong>PREVIEW</strong>
+          <small>Profiles are not executable here</small>
         </div>
       </div>
 
       <div className="agent-directory-notice" role="status">
-        <Sparkles size={17} aria-hidden="true" />
+        <span className="agent-notice-mark" aria-hidden="true">i</span>
         <div>
-          <strong>Profiles only — execution is not connected here.</strong>
+          <strong>Catalog preview — agent execution is not connected in this dashboard section.</strong>
           <span>
-            The listed prices are examples from the StockShield brief. Agent
-            endpoints, payment handling, reference data, and external data sources
-            are not configured by this dashboard section.
+            Prices are examples from the StockShield brief. This view documents agent
+            capabilities only; it does not submit calls, payments, approvals or transactions.
           </span>
         </div>
       </div>
 
-      <div className="agent-directory-summary">
-        <div className="agent-summary-card">
-          <span className="eyebrow">AGENT PROFILES</span>
-          <strong>{agentProfiles.length.toString().padStart(2, "0")}</strong>
-          <small>single-purpose checks</small>
-        </div>
-        <div className="agent-summary-card">
-          <span className="eyebrow">NETWORK SCOPE</span>
-          <strong>BASE</strong>
-          <small>chain ID 8453</small>
-        </div>
-        <div className="agent-summary-card">
-          <span className="eyebrow">OPERATING MODE</span>
-          <strong>READ ONLY</strong>
-          <small>no signing or transfers</small>
-        </div>
-      </div>
-
       <div className="agent-directory-toolbar">
-        <div className="agent-category-filters" role="group" aria-label="Filter agents by category">
-          {categories.map(item => (
-            <button
-              key={item.value}
-              type="button"
-              className={category === item.value ? "agent-filter active" : "agent-filter"}
-              aria-pressed={category === item.value}
-              onClick={() => setCategory(item.value)}
-            >
-              {item.label}
-            </button>
-          ))}
+        <div className="agent-toolbar-copy">
+          <span className="agent-eyebrow">AVAILABLE PROFILES</span>
+          <h3>Choose an evidence workflow</h3>
         </div>
         <label className="agent-search">
-          <Search size={15} aria-hidden="true" />
+          <Search size={16} aria-hidden="true" />
           <span className="sr-only">Search agents</span>
           <input
             value={query}
@@ -233,29 +230,48 @@ export default function AgentSection() {
         </label>
       </div>
 
+      <div className="agent-directory-filters" role="group" aria-label="Filter agents by category">
+        {categories.map(item => (
+          <button
+            key={item.value}
+            type="button"
+            className={category === item.value ? "agent-filter active" : "agent-filter"}
+            aria-pressed={category === item.value}
+            onClick={() => setCategory(item.value)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
       {visibleAgents.length > 0 ? (
         <div className="agent-card-grid">
-          {visibleAgents.map(agent => {
+          {visibleAgents.map((agent, index) => {
             const Icon = agent.icon;
             const isExpanded = expandedId === agent.id;
             const detailsId = `agent-details-${agent.id}`;
             return (
               <article className="agent-profile-card" key={agent.id}>
                 <div className="agent-profile-topline">
-                  <span className="agent-profile-icon"><Icon size={17} /></span>
+                  <span className="agent-profile-icon"><Icon size={18} aria-hidden="true" /></span>
                   <span className="agent-category-tag">{categoryName(agent.category)}</span>
                   <span className="agent-connection-state">Not connected</span>
                 </div>
-                <h3>{agent.name}</h3>
-                <code className="agent-profile-id">{agent.id}</code>
+                <div className="agent-profile-heading">
+                  <span className="agent-card-index">{String(index + 1).padStart(2, "0")}</span>
+                  <div>
+                    <h3>{agent.name}</h3>
+                    <code className="agent-profile-id">{agent.id}</code>
+                  </div>
+                </div>
                 <p className="agent-profile-description">{agent.description}</p>
                 <div className="agent-profile-meta">
                   <div>
-                    <span className="eyebrow">EXAMPLE PRICE</span>
+                    <span className="agent-eyebrow">EXAMPLE PRICE</span>
                     <strong>{agent.price} <small>USDC / call</small></strong>
                   </div>
                   <div>
-                    <span className="eyebrow">INPUT</span>
+                    <span className="agent-eyebrow">REQUIRED INPUT</span>
                     <small>{agent.input}</small>
                   </div>
                 </div>
@@ -272,17 +288,17 @@ export default function AgentSection() {
                 {isExpanded && (
                   <div className="agent-profile-details" id={detailsId}>
                     <div>
-                      <span className="eyebrow">RETURNS</span>
+                      <span className="agent-eyebrow">RETURNS</span>
                       <p>{agent.output}</p>
                     </div>
                     <div>
-                      <span className="eyebrow">CHECKS</span>
+                      <span className="agent-eyebrow">CHECKS</span>
                       <ul>
                         {agent.checks.map(check => <li key={check}>{check}</li>)}
                       </ul>
                     </div>
                     <div className="agent-limit-note">
-                      <span className="eyebrow">LIMITS</span>
+                      <span className="agent-eyebrow">LIMITS</span>
                       <p>{agent.limits}</p>
                     </div>
                   </div>
@@ -293,19 +309,19 @@ export default function AgentSection() {
         </div>
       ) : (
         <div className="agent-empty-state">
-          <Search size={20} />
+          <Search size={20} aria-hidden="true" />
           <strong>No matching agents</strong>
           <span>Try another name or category.</span>
         </div>
       )}
 
       <div className="agent-directory-footnote">
-        <Gauge size={15} />
+        <Gauge size={15} aria-hidden="true" />
         <span>
           Risk grades summarize reported evidence only. Optional evidence may be
           unavailable; price and liquidity figures are estimates when provided.
         </span>
       </div>
     </section>
-  );
+
 }
