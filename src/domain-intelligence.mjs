@@ -341,7 +341,41 @@ function normalizeDnsRecords(type, records) {
       iodef: typeof record?.iodef === "string" ? record.iodef.slice(0, 253) : null
     }));
   }
+  if (["TXT", "DMARC", "MTA_STS", "TLS_RPT"].includes(type)) {
+    return records.slice(0, 10).map(chunks =>
+      (Array.isArray(chunks) ? chunks.join("") : String(chunks || "")).slice(0, 500)
+    ).filter(Boolean);
+  }
   return records.slice(0, 10).filter(value => typeof value === "string").map(value => value.slice(0, 253));
+}
+
+function statusForTxtRecords(records, status) {
+  if (Array.isArray(records) && records.length) return "AVAILABLE";
+  if (status === "NO_RECORD" || status === "NXDOMAIN") return "NOT_FOUND";
+  return status || "NOT_CHECKED";
+}
+
+function buildEmailSecuritySummary(dnsRecords, queryStatus) {
+  const rootTxt = Array.isArray(dnsRecords.TXT) ? dnsRecords.TXT : [];
+  const dmarcTxt = Array.isArray(dnsRecords.DMARC) ? dnsRecords.DMARC : [];
+  const mtaStsTxt = Array.isArray(dnsRecords.MTA_STS) ? dnsRecords.MTA_STS : [];
+  const tlsRptTxt = Array.isArray(dnsRecords.TLS_RPT) ? dnsRecords.TLS_RPT : [];
+  const spf = rootTxt.find(value => /^v=spf1(?:\\s|$)/i.test(value)) || null;
+  const dmarc = dmarcTxt.find(value => /^v=DMARC1(?:\\s*;|$)/i.test(value)) || null;
+  const dmarcPolicy = dmarc?.match(/(?:^|;)\\s*p\\s*=\\s*(none|quarantine|reject)(?:;|$)/i)?.[1]?.toLowerCase() || null;
+  const mtaSts = mtaStsTxt.find(value => /^v=STSv1(?:\\s*;|$)/i.test(value)) || null;
+  const tlsRpt = tlsRptTxt.find(value => /^v=TLSRPTv1(?:\\s*;|$)/i.test(value)) || null;
+  return {
+    spf: { status: spf ? "AVAILABLE" : statusForTxtRecords(rootTxt, queryStatus.TXT), record: spf },
+    dmarc: {
+      status: dmarc ? "AVAILABLE" : statusForTxtRecords(dmarcTxt, queryStatus.DMARC),
+      record: dmarc,
+      policy: dmarcPolicy
+    },
+    mta_sts: { status: mtaSts ? "AVAILABLE" : statusForTxtRecords(mtaStsTxt, queryStatus.MTA_STS), record: mtaSts },
+    tls_reporting: { status: tlsRpt ? "AVAILABLE" : statusForTxtRecords(tlsRptTxt, queryStatus.TLS_RPT), record: tlsRpt },
+    note: "These DNS records describe email-domain policy and reporting posture. Their presence does not prove a website is legitimate or prevent phishing."
+  };
 }
 
 async function queryDns(domain, dnsResolver = DEFAULT_DNS_RESOLVER) {
@@ -353,7 +387,11 @@ async function queryDns(domain, dnsResolver = DEFAULT_DNS_RESOLVER) {
     AAAA: () => dnsResolver.resolve6(domain),
     MX: () => dnsResolver.resolveMx(domain),
     NS: () => dnsResolver.resolveNs(domain),
-    CAA: () => dnsResolver.resolveCaa(domain)
+    CAA: () => dnsResolver.resolveCaa(domain),
+    TXT: () => dnsResolver.resolveTxt(domain),
+    DMARC: () => dnsResolver.resolveTxt("_dmarc." + domain),
+    MTA_STS: () => dnsResolver.resolveTxt("_mta-sts." + domain),
+    TLS_RPT: () => dnsResolver.resolveTxt("_smtp._tls." + domain)
   };
   const types = Object.keys(resolvers);
   const answers = await Promise.all(types.map(async type => {
@@ -377,6 +415,10 @@ async function queryDns(domain, dnsResolver = DEFAULT_DNS_RESOLVER) {
     record_counts: Object.fromEntries(answers.map(item => [item.type, item.count])),
     _record_values: Object.fromEntries(answers.map(item => [item.type, item.records || []])),
     query_status: Object.fromEntries(answers.map(item => [item.type, item.status])),
+    email_security: buildEmailSecuritySummary(
+      Object.fromEntries(answers.map(item => [item.type, item.records || []])),
+      Object.fromEntries(answers.map(item => [item.type, item.status]))
+    ),
     // The Node system-resolver API does not expose the DNSSEC AD bit. Do not infer
     // DNSSEC validation from ordinary successful DNS answers.
     dnssec_authenticated_data: null,
