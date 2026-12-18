@@ -107,3 +107,17 @@ PayGuard is an **advisory intelligence platform**. It delivers structured securi
 | Live threat-intelligence feeds, passive website scanner | Planned for main (exists on an unmerged branch) |
 | Authentication, Permit and EIP-712, EIP-7702, simulation, additional chains | Planned |
 | AI Security Agent | Planned |
+
+
+## URL Analysis implementation checkpoint — 18 December 2026
+
+| Area | Implemented on this branch | Remaining limitation |
+| :--- | :--- | :--- |
+| URL structure and impersonation | Local URL parsing, Unicode/Punycode, bidi controls, lookalike checks and independently supplied trusted-domain comparisons | Heuristic signals can be false positives and cannot certify legitimacy. |
+| Reputation lookups | Optional PhishTank phishing and URLhaus malware-URL lookups; strict match attribution, explicit provider states, timeouts, response limits and bounded in-memory caching | Production must configure `PHISHTANK_API_KEY` and/or `URLHAUS_AUTH_KEY`; missing keys remain `NOT_CONFIGURED`. These are lookups, not continuously ingested feeds. |
+| Domain intelligence | Optional RDAP, DNS-over-HTTPS and Certificate Transparency metadata | Registration, DNS and certificate records are contextual signals, not proof that the site is controlled by a claimed brand. |
+| Passive website snapshot | `POST /api/scan-website-snapshot` checks caller-supplied HTML/headers; makes zero network requests | It cannot verify that the snapshot is authentic or current. It is not a live crawler or active vulnerability scanner. |
+| Continuous feeds | Not enabled in this release | Requires approved provider terms, authenticated refresh, durable storage, freshness monitoring, quotas and deployment controls. OpenPhish is not enabled for organization/product/customer-protection use without prior written consent. |
+| Live website fetching | Not enabled in the public API | Do not expose target-site fetching until general API authentication, DNS/IP pinning, SSRF defenses, response caps, redirect policy and deployment-level egress controls are implemented and tested. |
+
+URL Analysis remains read-only. External provider lookups contact fixed reputation services only; the submitted target website is not opened by URL Sentinel.
