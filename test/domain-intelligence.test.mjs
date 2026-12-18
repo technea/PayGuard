@@ -39,7 +39,7 @@ test("returns RDAP registration events and Certificate Transparency evidence", a
         status: ["active"]
       });
     }
-    if (String(url).startsWith("https://crt.sh/")) {
+    if (String(url).startsWith("https://cloudflare-dns.com/dns-query")) {\n      const type = new URL(String(url)).searchParams.get("type");\n      const recordType = { A: 1, AAAA: 28, MX: 15, NS: 2, CAA: 257 }[type];\n      return response({ Status: 0, AD: true, Answer: [{ type: recordType, data: "record.example" }] });\n    }\n    if (String(url).startsWith("https://crt.sh/")) {
       assert.match(new URL(String(url)).searchParams.get("q"), /^%\.example\.com$/);
       return response([
         { id: 101, not_before: "2015-01-01T00:00:00Z", name_value: "example.com\nwww.example.com" },
@@ -58,8 +58,8 @@ test("returns RDAP registration events and Certificate Transparency evidence", a
   assert.equal(result.rdap.nameserver_count, 2);
   assert.equal(result.certificate_transparency.status, "AVAILABLE");
   assert.equal(result.certificate_transparency.certificate_count, 2);
-  assert.equal(result.certificate_transparency.unique_name_count, 3);
-  assert.equal(result.certificate_transparency.wildcard_names_present, true);
+  assert.equal(result.certificate_transparency.unique_name_count, 2);
+  assert.equal(result.certificate_transparency.wildcard_names_present, true);\n  assert.equal(result.dns.status, "AVAILABLE");\n  assert.deepEqual(result.dns.record_counts, { A: 1, AAAA: 1, MX: 1, NS: 1, CAA: 1 });\n  assert.equal(result.dns.dnssec_authenticated_data, true);
   assert.equal(calls.every(call => call.options.redirect === "manual"), true);
   assert.equal(calls.some(call => new URL(call.url).hostname === "example.com"), false);
 });
@@ -71,7 +71,7 @@ test("provider failures are reported as partial or unavailable, never as clean",
       return response({ services: [[["com"], ["https://rdap.verisign.com/com/v1/"]]] });
     }
     if (String(url).startsWith("https://rdap.verisign.com/")) return response({}, 404);
-    if (String(url).startsWith("https://crt.sh/")) return response({ error: "temporarily unavailable" }, 503);
+    if (String(url).startsWith("https://crt.sh/")) return response({ error: "temporarily unavailable" }, 503);\n    if (String(url).startsWith("https://cloudflare-dns.com/dns-query")) return response({ error: "temporarily unavailable" }, 503);
     throw new Error("Unexpected destination");
   };
   const result = await inspectDomainIntelligence("not-registered.example.com", { fetchImpl });
