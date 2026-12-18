@@ -1015,7 +1015,7 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
     <div class="hero">
       <div><div class="eyebrow mono"><i></i>URL SENTINEL · EVIDENCE-FIRST SECURITY</div>
       <h1>URL <span class="g">Phishing Analysis.</span></h1>
-      <p class="lead">Review a website address for suspicious URL structure, lookalikes of official Base domains and returned threat evidence before you open it. Missing or unavailable evidence is never treated as safe.</p></div>
+      <p class="lead">Review a website address for suspicious URL structure, lookalikes of official Base domains and returned threat evidence before you open it. Missing or unavailable evidence is never treated as safe. Passive domain lookups send the registrable domain only to public RDAP, DNS and certificate databases. A redacted URL goes to configured threat-intelligence providers; query values are withheld and the submitted website is never opened.</p></div>
       <div class="scene" aria-hidden="true"><div class="halo"></div><div class="fl"><div class="orb">
         <div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div>
         <div class="cube"><div class="face q1"></div><div class="face q2"></div><div class="face q3"></div><div class="face q4"></div><div class="face q5"></div><div class="face q6"></div><div class="core"></div></div>
@@ -1032,7 +1032,7 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
         </div>
         <button class="go" id="go" type="button"><span>Analyze URL</span></button>
       </div>
-      <div class="msg" id="msg" data-s="idle" aria-live="polite"><span>Paste the full address, starting with https://. No wallet connection or signature is needed.</span></div>
+      <div class="msg" id="msg" data-s="idle" aria-live="polite"><span>Scanning shares a redacted URL with configured reputation providers and the registrable domain with public RDAP, DNS and certificate sources. Query values are withheld; the target website is never opened.</span></div>
       <div class="bar" id="bar" hidden><i></i></div>
       <div class="ex">
         <span>Try an example</span>
@@ -1209,6 +1209,31 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
     }).join("") : '<div class="f s-unverified">' +
       '<div><b>No detailed checks returned</b><p>The service did not return individual check records for this request.</p></div>' +
       '<div class="tags">' + pill("unverified","UNVERIFIED") + '</div></div>';
+    const domainIntel = data.domainIntelligence && typeof data.domainIntelligence === "object" ? data.domainIntelligence : null;
+    const rdap = domainIntel && domainIntel.rdap && typeof domainIntel.rdap === "object" ? domainIntel.rdap : {};
+    const ct = domainIntel && domainIntel.certificate_transparency && typeof domainIntel.certificate_transparency === "object" ? domainIntel.certificate_transparency : {};
+    const ageLabel = rdap.age_days === null || rdap.age_days === undefined ? "Not returned" : Number(rdap.age_days).toLocaleString() + " days";
+    const domainIntelBlock = domainIntel ? '<div class="fh">Passive domain intelligence<span>' + esc(domainIntel.status || "UNKNOWN") + '</span></div>' +
+      '<dl class="meta" style="margin:0">' +
+      '<div class="m s3"><dt>Registration data (RDAP)</dt><dd>' + esc(rdap.status || "NOT_CHECKED") + '</dd></div>' +
+      '<div class="m s3"><dt>Domain age</dt><dd>' + esc(ageLabel) + '</dd></div>' +
+      '<div class="m s3"><dt>Registered</dt><dd>' + esc(rdap.registration_date || "Not returned") + '</dd></div>' +
+      '<div class="m s3"><dt>Certificate Transparency</dt><dd>' + esc(ct.status || "NOT_CHECKED") + '</dd></div>' +
+      '<div class="m s3"><dt>Certificates observed</dt><dd>' + esc(ct.certificate_count === undefined ? "Not returned" : ct.certificate_count) + '</dd></div>' +
+      '<div class="m s3"><dt>Newest certificate</dt><dd>' + esc(ct.newest_certificate_date || "Not returned") + '</dd></div>' +
+      '<div class="m s3"><dt>DNS record check</dt><dd>' + esc(domainIntel.dns && domainIntel.dns.status || "NOT_CHECKED") + '</dd></div>' +
+      '<div class="m s3"><dt>DNSSEC authenticated</dt><dd>' + esc(domainIntel.dns && domainIntel.dns.dnssec_authenticated_data === true ? "YES" : "NOT CONFIRMED") + '</dd></div>' +
+      '<div class="m s3"><dt>DNS A / MX / NS</dt><dd>' + esc(domainIntel.dns && domainIntel.dns.record_counts ? [domainIntel.dns.record_counts.A,domainIntel.dns.record_counts.MX,domainIntel.dns.record_counts.NS].map(function(value){return value==null?"?":value;}).join(" / ") : "Not returned") + '</dd></div></dl>' +
+      '<p style="margin:8px 0 0;color:var(--mut);font-size:12px">Registration age, DNS records and certificate history are contextual evidence, not proof that a website is safe or malicious.</p>' : "";
+    const reputation = data.reputation && typeof data.reputation === "object" ? data.reputation : null;
+    const reputationBlock = reputation ? '<div class="fh">Threat intelligence providers<span>' + esc(reputation.status || "UNKNOWN") + '</span></div>' +
+      '<dl class="meta" style="margin:0">' +
+      (Array.isArray(reputation.providers) ? reputation.providers.map(function(provider) {
+        return '<div class="m s3"><dt>' + esc(provider.provider || "Provider") + '</dt><dd>' +
+          esc(provider.status || "UNKNOWN") + '</dd></div>';
+      }).join("") : "") +
+      '</dl><p style="margin:8px 0 0;color:var(--mut);font-size:12px">' +
+      esc(reputation.note || "Provider results are advisory. A no-match result does not prove legitimacy.") + '</p>' : "";
     const report = '<div class="card rep">' +
       '<div class="samp">LIVE SECURITY ASSESSMENT<span>Evidence returned by PayGuard for this submitted URL.</span></div>' +
       '<div class="verdict s-' + main[0] + '"><div>' +
@@ -1222,6 +1247,8 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
       '<div class="m s3"><dt>Hostname</dt><dd class="mono">' + esc(data.hostname || urlParts.host) + '</dd></div>' +
       '<div class="m s3"><dt>Checks returned</dt><dd><b>' + checks.length + '</b> <span style="color:var(--mut)">from live analysis</span></dd></div>' +
       '<div class="m s3"><dt>Base domain</dt><dd>' + pill(baseStatus[0],baseStatus[1]) + '</dd></div></dl>' +
+      domainIntelBlock +
+      reputationBlock +
       '<div class="fh">Findings<span>' + checks.length + ' returned</span></div>' + findings +
       '<div class="next"><div><b>Recommended next action</b><p>' +
       esc(data.recommendation || "Verify the exact domain independently before connecting, signing, paying or entering sensitive information.") +
@@ -1257,7 +1284,7 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
     try {
       const response=await fetch("/api/analyze-url",{
         method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({url:rawUrl})
+        body:JSON.stringify({url:rawUrl,checkReputation:true,checkDomainIntelligence:true})
       });
       const payload=await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || ("URL analysis failed (HTTP " + response.status + ")."));

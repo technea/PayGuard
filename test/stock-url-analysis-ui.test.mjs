@@ -28,7 +28,10 @@ test("StockShield removes the technical banner and uses Base-aligned typography"
 
 test("Stock URL Analysis preserves the live issuer-domain API and its real response fields", () => {
   assert.ok(page.includes('fetch("/api/stock-url-analysis"'));
-  for (const field of ["domain_verification","threat_intelligence","lookalike_warnings","structural_flags","verification_source","investor_relations_url","matched_official_domain"]) assert.ok(page.includes(field), "Missing " + field);
+  assert.ok(page.includes("checkReputation:true,checkDomainIntelligence:true"));
+  assert.match(page, /DNS and DNSSEC evidence/);
+  assert.match(page, /Candidate domain only; independent issuer evidence is not yet recorded/);
+  for (const field of ["domain_verification","threat_intelligence","lookalike_warnings","structural_flags","verification_source","investor_relations_url","matched_official_domain","domain_intelligence","certificate_transparency","record_counts","dnssec_authenticated_data"]) assert.ok(page.includes(field), "Missing " + field);
   for (const label of ["Matched official domain","Verification source","Investor Relations","Lookalike warnings","Threat intelligence (supplementary)"]) assert.ok(page.includes(label), "Missing evidence label " + label);
 });
 

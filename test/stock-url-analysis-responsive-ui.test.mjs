@@ -20,11 +20,13 @@ test("Stock URL Analysis is a full-width responsive PayGuard workbench", () => {
 
 test("Stock URL Analysis keeps the real issuer-domain API and response evidence", () => {
   assert.ok(page.includes('fetch("/api/stock-url-analysis"'));
-  for (const field of ["domain_verification","threat_intelligence","lookalike_warnings","structural_flags","verification_source","investor_relations_url","matched_official_domain"]) {
+  for (const field of ["domain_verification","threat_intelligence","lookalike_warnings","structural_flags","verification_source","investor_relations_url","matched_official_domain","domain_intelligence","certificate_transparency","record_counts","dnssec_authenticated_data"]) {
     assert.ok(page.includes(field), "Missing API field " + field);
   }
   assert.match(page, /No verdict was fabricated/);
   assert.match(page, /NOT CHECKED/);
+  assert.match(page, /checkDomainIntelligence:true/);
+  assert.match(page, /DNS and DNSSEC evidence/);
 });
 
 test("UI examples only populate the input and never create preset verdicts or prices", () => {

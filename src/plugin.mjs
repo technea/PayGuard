@@ -652,7 +652,7 @@ function registrableGuess(host) {
   const labels = host.toLowerCase().replace(/\.$/, "").split(".");
   if (labels.length <= 2) return labels.join(".");
   const lastTwo = labels.slice(-2).join(".");
-  const compoundSuffixes = new Set(["co.uk", "org.uk", "com.au", "net.au", "co.nz", "co.jp", "com.br", "com.sg", "co.in", "co.za"]);
+  const compoundSuffixes = new Set(["co.uk","org.uk","ac.uk","gov.uk","com.au","net.au","org.au","edu.au","co.nz","net.nz","org.nz","co.jp","ne.jp","or.jp","co.kr","or.kr","com.br","net.br","org.br","com.sg","com.my","com.ph","com.tr","com.mx","com.ar","com.tw","com.hk","co.in","firm.in","net.in","org.in","gen.in","ind.in","co.za","org.za","net.za","com.cn","com.ua","com.pl"]);
   return compoundSuffixes.has(lastTwo) && labels.length >= 3 ? labels.slice(-3).join(".") : lastTwo;
 }
 
@@ -670,6 +670,62 @@ function editDistanceAtMostOne(a, b) {
   }
   if (i < a.length || j < b.length) edits++;
   return edits > 1 ? 2 : edits;
+}
+
+
+const KNOWN_BRAND_DOMAINS = Object.freeze([
+  ["Apple","apple.com"],["Microsoft","microsoft.com"],["Google","google.com"],
+  ["Amazon","amazon.com"],["PayPal","paypal.com"],["Coinbase","coinbase.com"],
+  ["MetaMask","metamask.io"],["Uniswap","uniswap.org"],["Ledger","ledger.com"],
+  ["Trezor","trezor.io"],["Binance","binance.com"],["OpenAI","openai.com"],
+  ["Robinhood","robinhood.com"],["BlackRock","blackrock.com"],["Visa","visa.com"],
+  ["Mastercard","mastercard.com"],["NVIDIA","nvidia.com"],["Stripe","stripe.com"],
+  ["Kraken","kraken.com"],["OpenSea","opensea.io"],["Phantom","phantom.app"],
+  ["Trust Wallet","trustwallet.com"],["JPMorgan","jpmorganchase.com"]
+]);
+
+const CONFUSABLE_LATIN = Object.freeze({
+  "а":"a","ɑ":"a","α":"a","в":"b","Ь":"b","с":"c","ϲ":"c","ԁ":"d","е":"e","ε":"e",
+  "ё":"e","ғ":"f","һ":"h","н":"h","і":"i","ι":"i","ј":"j","к":"k","κ":"k","м":"m",
+  "ո":"n","п":"n","о":"o","ο":"o","р":"p","ρ":"p","ѕ":"s","т":"t","τ":"t","υ":"u",
+  "ѵ":"v","х":"x","χ":"x","у":"y","ӏ":"l","ⅼ":"l","０":"0","１":"1"
+});
+
+function foldConfusables(value) {
+  let normalized = String(value || "").normalize("NFKC").toLowerCase();
+  for (const [confusable, latin] of Object.entries(CONFUSABLE_LATIN)) {
+    normalized = normalized.replaceAll(confusable, latin);
+  }
+  return normalized;
+}
+
+function detectKnownBrandLookalikes(host, rawHost) {
+  const findings = [];
+  const root = registrableGuess(host);
+  const rootLabel = root.split(".")[0];
+  const rawRoot = rawHost ? registrableGuess(foldConfusables(rawHost)) : "";
+  const rawLabel = rawRoot ? rawRoot.split(".")[0] : "";
+  for (const [brand, officialDomain] of KNOWN_BRAND_DOMAINS) {
+    const officialLabel = officialDomain.split(".")[0];
+    if (hostnameMatches(host, officialDomain)) continue;
+    const embeddedHost = host.includes("." + officialDomain + ".") ||
+      host.startsWith(officialDomain + ".") ||
+      host.split(".").some(label => label === officialLabel + "-login" ||
+        label === officialLabel + "-verify" || label === officialLabel + "-support" ||
+        label === "login-" + officialLabel || label === "verify-" + officialLabel);
+    const typo = rootLabel !== officialLabel && editDistanceAtMostOne(rootLabel, officialLabel) === 1;
+    const confusable = rawLabel === officialLabel && /[^\x00-\x7f]/i.test(rawHost || "");
+    if (embeddedHost || typo || confusable) {
+      findings.push({
+        brand,
+        reference_domain: officialDomain,
+        matched_host: host,
+        reason: embeddedHost ? "BRAND_DOMAIN_EMBEDDED_IN_UNRELATED_HOST" :
+          confusable ? "UNICODE_CONFUSABLE_BRAND_DOMAIN" : "POSSIBLE_BRAND_TYPOSQUAT"
+      });
+    }
+  }
+  return findings.slice(0, 5);
 }
 
 function extractUrlHostRaw(raw) {
@@ -751,7 +807,7 @@ async function queryWebRisk(parsed, apiKey, fetchImpl) {
     for (const type of ["MALWARE", "SOCIAL_ENGINEERING", "UNWANTED_SOFTWARE"]) {
       endpoint.searchParams.append("threatTypes", type);
     }
-    const requestOptions = { method: "GET", headers: { "X-Goog-Api-Key": apiKey, "Accept": "application/json" } };
+    const requestOptions = { method: "GET", headers: { "X-Goog-Api-Key": apiKey, "Accept": "application/json" }, redirect: "manual" };
     if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
       requestOptions.signal = AbortSignal.timeout(5000);
     }
@@ -773,6 +829,82 @@ async function queryWebRisk(parsed, apiKey, fetchImpl) {
     // Do not surface request details or API credentials in tool output.
     return { status: "UNAVAILABLE", threatTypes: [], lookupScope };
   }
+}
+
+
+async function queryPhishTank(parsed, apiKey, fetchImpl) {
+  const lookupScope = "origin_and_redacted_path_without_query";
+  if (!apiKey) return { provider: "PhishTank", status: "NOT_CONFIGURED", lookupScope };
+  if (typeof fetchImpl !== "function") return { provider: "PhishTank", status: "UNAVAILABLE", lookupScope };
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    let response;
+    try {
+      response = await fetchImpl("https://checkurl.phishtank.com/checkurl/", {
+        method: "POST",
+        headers: {
+          "content-type": "application/x-www-form-urlencoded",
+          "accept": "application/json",
+          "user-agent": "PayGuard URL Sentinel/1.0"
+        },
+        body: new URLSearchParams({
+          url: reputationLookupUrl(parsed),
+          format: "json",
+          app_key: apiKey
+        }).toString(),
+        signal: controller.signal,
+        redirect: "manual"
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+    if (!response || !response.ok || (response.status >= 300 && response.status < 400)) {
+      return { provider: "PhishTank", status: "UNAVAILABLE", lookupScope };
+    }
+    const text = await response.text();
+    if (new TextEncoder().encode(text).byteLength > 128_000) return { provider: "PhishTank", status: "UNAVAILABLE", lookupScope };
+    const data = JSON.parse(text);
+    const result = data && data.results && typeof data.results === "object" ? data.results : {};
+    if (result.in_database === true && result.verified === true && result.valid === true) {
+      return {
+        provider: "PhishTank",
+        status: "MATCH",
+        lookupScope,
+        verified: true,
+        valid: true,
+        phishId: Number.isInteger(Number(result.phish_id)) ? Number(result.phish_id) : null
+      };
+    }
+    if (result.in_database === false) return { provider: "PhishTank", status: "NO_MATCH", lookupScope };
+    return { provider: "PhishTank", status: "REVIEW", lookupScope, verified: result.verified === true, valid: result.valid === true };
+  } catch {
+    return { provider: "PhishTank", status: "UNAVAILABLE", lookupScope };
+  }
+}
+
+function aggregateReputationProviders(providers) {
+  const configured = providers.filter(provider => provider.status !== "NOT_CONFIGURED");
+  const matches = configured.filter(provider => provider.status === "MATCH");
+  const status = matches.length ? "MATCH" :
+    configured.length === 0 ? "NOT_CONFIGURED" :
+    configured.every(provider => provider.status === "NO_MATCH") ? "NO_MATCH" :
+    configured.some(provider => provider.status === "NO_MATCH") ? "PARTIAL" :
+    "UNAVAILABLE";
+  return {
+    status,
+    provider: providers.filter(provider => provider.status !== "NOT_CONFIGURED").map(provider => provider.provider).join(" + ") || null,
+    providers,
+    sources: matches.map(provider => provider.provider),
+    matched: matches.length > 0,
+    threatTypes: providers.flatMap(provider => Array.isArray(provider.threatTypes) ? provider.threatTypes : []),
+    lookupScope: "origin_and_redacted_path_without_query",
+    note: status === "NO_MATCH"
+      ? "All configured reputation providers returned no match. This does not establish that the domain is legitimate."
+      : status === "MATCH"
+        ? "At least one provider returned a confirmed threat match."
+        : "Provider unavailability or incomplete coverage is not a clean result."
+  };
 }
 
 /**
@@ -901,6 +1033,16 @@ export async function analyzeUrlSecurity(input, options = {}) {
   }
 
   const rawHost = extractUrlHostRaw(input.url);
+  const knownBrandLookalikes = detectKnownBrandLookalikes(host, rawHost);
+  if (knownBrandLookalikes.length) {
+    const brands = knownBrandLookalikes.map(item => item.brand).join(", ");
+    addUrlCheck(
+      "known_brand_impersonation",
+      "high",
+      "The hostname resembles or embeds a known brand domain (" + brands + ") without matching its recorded official domain. This is an impersonation warning, not proof that the site is malicious.",
+      "fail"
+    );
+  }
   if (/[^\x00-\x7F]/.test(rawHost) && !checks.some(c => c.id === "idn_punycode")) {
     addUrlCheck("unicode_hostname", "medium", "The URL contains Unicode characters in its hostname, which can be used for visual impersonation.");
   }
@@ -939,17 +1081,57 @@ export async function analyzeUrlSecurity(input, options = {}) {
   }
 
   const shouldCheckReputation = input.checkReputation === true;
-  let reputation = { status: shouldCheckReputation ? "NOT_CONFIGURED" : "NOT_REQUESTED", threatTypes: [] };
+  let reputation = {
+    status: shouldCheckReputation ? "NOT_CONFIGURED" : "NOT_REQUESTED",
+    threatTypes: [],
+    providers: [],
+    provider: null,
+    matched: false,
+    lookupScope: "origin_and_redacted_path_without_query"
+  };
   if (shouldCheckReputation) {
-    reputation = await queryWebRisk(parsed, options.webRiskApiKey || readWebRiskKey(), options.fetchImpl || (typeof fetch === "function" ? fetch : null));
+    const webRiskKey = options.webRiskApiKey || readWebRiskKey();
+    const phishTankKey = options.phishTankApiKey ||
+      (typeof process !== "undefined" && process?.env && typeof process.env.PHISHTANK_API_KEY === "string"
+        ? process.env.PHISHTANK_API_KEY.trim() : "");
+    const fetchImpl = options.fetchImpl || (typeof fetch === "function" ? fetch : null);
+    const [webRisk, phishTank] = await Promise.all([
+      queryWebRisk(parsed, webRiskKey, fetchImpl),
+      queryPhishTank(parsed, phishTankKey, fetchImpl)
+    ]);
+    reputation = aggregateReputationProviders([
+      { provider: "Google Web Risk", ...webRisk },
+      phishTank
+    ]);
     if (reputation.status === "MATCH") {
-      addUrlCheck("threat_intelligence_match", "critical", "Google Web Risk reports this URL as associated with: " + reputation.threatTypes.join(", ") + ".");
+      addUrlCheck(
+        "threat_intelligence_match",
+        "critical",
+        "Threat intelligence returned a confirmed match from: " + reputation.sources.join(", ") + "."
+      );
     } else if (reputation.status === "NO_MATCH") {
-      addUrlCheck("threat_intelligence_no_match", "info", "Google Web Risk returned no matching threat record for the origin/path checked. Absence of a match is not proof that the site is legitimate.", "pass");
+      addUrlCheck(
+        "threat_intelligence_no_match",
+        "info",
+        "All configured reputation providers returned no matching threat record for the redacted URL scope. Absence of a match is not proof of legitimacy.",
+        "pass"
+      );
     } else if (reputation.status === "NOT_CONFIGURED") {
-      addUrlCheck("threat_intelligence_not_configured", "info", "Reputation lookup was requested, but GOOGLE_WEB_RISK_API_KEY is not configured on the server.", "unknown");
+      addUrlCheck(
+        "threat_intelligence_not_configured",
+        "info",
+        "Reputation lookup was requested, but no Google Web Risk or PhishTank API key is configured on the server.",
+        "unknown"
+      );
     } else {
-      addUrlCheck("threat_intelligence_unavailable", "info", "Reputation lookup could not be completed. The URL is not verified.", "unknown");
+      addUrlCheck(
+        reputation.status === "UNAVAILABLE"
+          ? "threat_intelligence_unavailable"
+          : "threat_intelligence_incomplete",
+        "info",
+        "Threat-intelligence coverage is incomplete or unavailable. This URL is not verified.",
+        "unknown"
+      );
     }
   }
 
@@ -1005,8 +1187,9 @@ export async function analyzeUrlSecurity(input, options = {}) {
     recommendation,
     privacy: {
       urlOpened: false,
-      externalLookupPerformed: reputation.status === "MATCH" || reputation.status === "NO_MATCH" || reputation.status === "UNAVAILABLE",
+      externalLookupPerformed: Array.isArray(reputation.providers) && reputation.providers.some(provider => provider.status !== "NOT_CONFIGURED"),
       queryParametersSentToReputationProvider: false,
+      reputationProviders: Array.isArray(reputation.providers) ? reputation.providers.map(provider => ({ provider: provider.provider, status: provider.status })) : [],
       pathSegmentsRedactedForReputationProvider: true
     },
     paymentExecuted: false,
