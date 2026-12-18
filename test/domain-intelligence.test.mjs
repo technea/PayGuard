@@ -149,6 +149,7 @@ test("Certificate Transparency falls back to SSLMate when crt.sh is unavailable"
   assert.equal(result.certificate_transparency.provider, "SSLMate Cert Spotter");
   assert.equal(result.certificate_transparency.fallback_used, true);
   assert.equal(result.certificate_transparency.certificate_count, 1);
+  assert.equal(result.certificate_transparency.unique_name_count, 2);
   assert.ok(calls.some(url => url.startsWith("https://api.certspotter.com/v1/issuances")));
 });
 
