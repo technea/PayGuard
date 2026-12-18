@@ -25,7 +25,7 @@ import { proxyStockShieldRequest } from "./src/stockshield-proxy.mjs";
 import { analyzeStockUrl } from "./src/stock-url-analysis.mjs";
 import { inspectDomainIntelligence } from "./src/domain-intelligence.mjs";
 import { buildUrlV2Diagnostics } from "./src/url-analysis-checks.mjs";
-import { lookupLocalBaseEcosystem } from "./src/base-ecosystem-catalog.mjs";
+import { lookupLocalBaseEcosystem, selectBaseEcosystemRecord } from "./src/base-ecosystem-catalog.mjs";
 import { analyzeWebsiteSnapshot } from "./src/website-scanner/index.mjs";
 import { listBaseTokenizedStocks } from "./src/tokenized-stock-directory.mjs";
 import { getStockShieldHistory, StockShieldHistoryError } from "./src/stockshield-history.mjs";
@@ -689,16 +689,8 @@ const routes = new Map([
     // the internal FastAPI service is unavailable or its catalog snapshot is older.
     // This is directory evidence only and never changes the independent verdict.
     const localBaseEcosystem = lookupLocalBaseEcosystem(input?.url);
-    const backendBaseEcosystem = ml?.baseEcosystem && typeof ml.baseEcosystem === "object"
-      ? ml.baseEcosystem : null;
-    const backendCatalogTime = Date.parse(backendBaseEcosystem?.catalog_generated_at || "");
-    const localCatalogTime = Date.parse(localBaseEcosystem?.catalog_generated_at || "");
-    const useLocalCatalog = Boolean(localBaseEcosystem) && (
-      !backendBaseEcosystem ||
-      (Number.isFinite(localCatalogTime) &&
-        (!Number.isFinite(backendCatalogTime) || localCatalogTime > backendCatalogTime))
-    );
-    const baseEcosystem = useLocalCatalog ? localBaseEcosystem : backendBaseEcosystem;
+    const baseSelection = selectBaseEcosystemRecord(ml?.baseEcosystem, localBaseEcosystem);
+    const baseEcosystem = baseSelection.record;
 
     // URL v2 diagnostics remain separate from primary checks and local catalog evidence.
     recordVerdict("analyze_url", baseResult.verdict);
@@ -716,7 +708,7 @@ const routes = new Map([
       ml,
       domainIntelligence,
       baseEcosystem,
-      baseEcosystemSource: baseEcosystem?.source || "BACKEND_URL_V2"
+      baseEcosystemSource: baseSelection.source
     };
   }],
   ["/api/check-payment", async input => {
