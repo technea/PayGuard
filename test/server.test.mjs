@@ -102,7 +102,9 @@ test("URL Analysis UI hides optional reputation providers and keeps passive host
   const html = await response.text();
   assert.doesNotMatch(html, /checkReputation:true|PhishTank|URLhaus|Phishing and malware reputation|reputationBlock/i);
   assert.match(html, /checkDomainIntelligence:true/);
-  assert.match(html, /public RDAP, DNS and certificate databases/i);
+  assert.match(html, /public RDAP and Certificate Transparency sources/i);
+  assert.match(html, /hostname DNS and TLS may be inspected/i);
+  assert.match(html, /does not fetch or render the target page/i);
   assert.ok(html.includes("body:JSON.stringify({url:rawUrl,checkDomainIntelligence:true})"));
   assert.match(html, /URL structure and domain signals/);
   assert.match(html, /Evidence and status mapping/);
