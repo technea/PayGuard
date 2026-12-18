@@ -1115,9 +1115,10 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
     const mlDiagnostics = Array.isArray(data.mlDiagnostics) ? data.mlDiagnostics.slice(0,40) : [];
     const baseStatus = baseIsVerified ? ["expected","Base directory verified"] :
       (baseIsListed ? ["notchecked","Base directory listed (unverified)"] :
+      (baseEcosystem && baseEcosystem.status === "RELATED_SUBDOMAIN_UNVERIFIED" ? ["notchecked","Related Base domain · hostname not listed"] :
       (data.isOfficialBaseProject ? ["expected","Official Base infrastructure"] :
       (data.isBaseImpersonation ? ["critical","Possible Base impersonation"] :
-      (baseEcosystem ? ["notchecked","No current Base directory match"] : ["unavailable","Base catalog lookup unavailable"])));
+      (baseEcosystem ? ["notchecked","No current Base directory match"] : ["unavailable","Base catalog lookup unavailable"])))));
     const urlParts = safeUrlParts(rawUrl,data);
     const risk = String(data.riskLevel || "UNKNOWN").toUpperCase();
     const riskSlots = risk === "CRITICAL" ? 5 : risk === "HIGH" ? 4 : risk === "MEDIUM" ? 3 : risk === "LOW" ? 1 : 0;
