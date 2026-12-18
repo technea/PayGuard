@@ -334,7 +334,7 @@ function certificateName(value) {
   return value.CN || value.O || value.organizationName || value.commonName || null;
 }
 
-function inspectTlsCertificate(host, options = {}) {
+export function inspectTlsCertificate(host, options = {}) {
   const lookupImpl = options.lookupImpl || dns.lookup;
   const connectImpl = options.connectImpl || tls.connect;
   return new Promise(async resolve => {
