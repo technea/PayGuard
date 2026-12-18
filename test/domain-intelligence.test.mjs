@@ -63,6 +63,10 @@ test("returns RDAP registration events and Certificate Transparency evidence", a
     resolveNs: async () => ["ns1.example.com"],
     resolveCaa: async () => [{ critical: 0, issue: "letsencrypt.org" }],
     resolveTxt: async name => {
+      if (name === "example.com") return [["v=spf1 -all"]];
+      if (name === "_dmarc.example.com") return [["v=DMARC1; p=reject; rua=mailto:dmarc@example.com"]];
+      if (name === "_mta-sts.example.com") return [["v=STSv1; id=2026121801"]];
+      if (name === "_smtp._tls.example.com") return [["v=TLSRPTv1; rua=mailto:tlsrpt@example.com"]];
       if (name === "34.216.184.93.origin.asn.cymru.com") return [["15169 | 93.184.216.0/24 | US | arin | 2000-03-30"]];
       if (name === "AS15169.asn.cymru.com") return [["15169 | US | arin | 2000-03-30 | GOOGLE, US"]];
       const error = new Error("no TXT mapping"); error.code = "ENODATA"; throw error;
@@ -92,11 +96,16 @@ test("returns RDAP registration events and Certificate Transparency evidence", a
   assert.equal(result.certificate_transparency.wildcard_names_present, true);
   assert.equal(result.certificate_transparency.recent_certificates[0].issuer, "Example Issuing CA");
   assert.equal(result.dns.status, "AVAILABLE");
-  assert.deepEqual(result.dns.record_counts, { A: 1, AAAA: 0, MX: 1, NS: 1, CAA: 1 });
+  assert.deepEqual(result.dns.record_counts, { A: 1, AAAA: 0, MX: 1, NS: 1, CAA: 1, TXT: 1, DMARC: 1, MTA_STS: 1, TLS_RPT: 1 });
   assert.deepEqual(result.dns.record_values.A, ["93.184.216.34"]);
   assert.equal(result.dns.provider, "System-configured DNS resolver (Node DNS)");
   assert.equal(result.dns.dnssec_status, "NOT_CHECKED");
   assert.equal(result.dns.dnssec_authenticated_data, null);
+  assert.equal(result.dns.email_security.spf.status, "AVAILABLE");
+  assert.equal(result.dns.email_security.spf.record, "v=spf1 -all");
+  assert.equal(result.dns.email_security.dmarc.policy, "reject");
+  assert.equal(result.dns.email_security.mta_sts.status, "AVAILABLE");
+  assert.equal(result.dns.email_security.tls_reporting.status, "AVAILABLE");
   assert.equal(result.hosting.asn_lookup.provider, "Team Cymru IP-to-ASN DNS");
   assert.equal(result.hosting.asn_lookup.status, "AVAILABLE");
   assert.equal(result.hosting.asn_lookup.records[0].asn, 15169);
