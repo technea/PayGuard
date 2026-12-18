@@ -1,3 +1,4 @@
+import { getRegistrableDomain } from "./domain-intelligence.mjs";
 const DATASET_VERIFIED_AT = "2026-12-12T00:00:00.000Z";
 const COMPANY_DOMAINS = Object.freeze([
   ["Apple","AAPL","apple.com"],["Microsoft","MSFT","microsoft.com"],["NVIDIA","NVDA","nvidia.com"],
@@ -59,7 +60,7 @@ function parseStockUrl(raw) {
   if(!["http:","https:"].includes(url.protocol) || !url.hostname || url.username || url.password) throw new TypeError("Only public HTTP/HTTPS URLs without embedded credentials are accepted.");
   const host=hostToAscii(url.hostname);
   if(!host || host==="localhost" || host.endsWith(".localhost") || host.endsWith(".local") || /^\d+(?:\.\d+){3}$/.test(host) || host.includes(":")) throw new TypeError("A public company website hostname is required.");
-  return {url,host,registeredDomain:host.split(".").slice(-2).join(".")};
+  return {url,host,registeredDomain:getRegistrableDomain(host)||host.split(".").slice(-2).join(".")};
 }
 
 export function matchStockCompanyDomain(host, registry=COMPANY_DOMAINS) {
