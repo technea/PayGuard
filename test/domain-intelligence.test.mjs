@@ -12,9 +12,13 @@ const response = (body, status = 200) => new Response(JSON.stringify(body), {
   headers: { "content-type": "application/json" }
 });
 
-test("extracts a registrable domain from common multi-label public suffixes", () => {
+test("extracts registrable domains using PSL exact, wildcard, exception and private rules", () => {
   assert.equal(getRegistrableDomain("investor.example.co.uk"), "example.co.uk");
   assert.equal(getRegistrableDomain("login.example.com"), "example.com");
+  assert.equal(getRegistrableDomain("a.b.kawasaki.jp"), "a.b.kawasaki.jp");
+  assert.equal(getRegistrableDomain("www.city.kawasaki.jp"), "city.kawasaki.jp");
+  assert.equal(getRegistrableDomain("furqan.github.io"), "furqan.github.io");
+  assert.equal(getRegistrableDomain("github.io"), null);
   assert.equal(getRegistrableDomain("localhost"), null);
   assert.equal(getRegistrableDomain("127.0.0.1"), null);
   assert.equal(getRegistrableDomain("wallet.internal"), null);
