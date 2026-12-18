@@ -26,6 +26,10 @@ test("Stock URL Analysis combines live domain intelligence and reputation withou
     if (target.startsWith("https://crt.sh/")) {
       return json([{ id: 1, not_before: "2020-01-01T00:00:00Z", name_value: "microsoft.com" }]);
     }
+    if (target.startsWith("https://cloudflare-dns.com/dns-query")) {
+      const type = new URL(target).searchParams.get("type");
+      return json({ Status: 0, AD: true, Answer: [{ type: { A: 1, AAAA: 28, MX: 15, NS: 2, CAA: 257 }[type], data: "record.example" }] });
+    }
     if (target.startsWith("https://webrisk.googleapis.com/")) {
       return json({ threat: { threatTypes: ["SOCIAL_ENGINEERING"] } });
     }
@@ -48,6 +52,13 @@ test("Stock URL Analysis combines live domain intelligence and reputation withou
     assert.equal(result.domain_intelligence.rdap.status, "AVAILABLE");
     assert.equal(result.domain_intelligence.certificate_transparency.certificate_count, 1);\n    assert.equal(result.domain_intelligence.dns.status, "AVAILABLE");
     assert.equal(result.reputation.status, "MATCH");
+    const general = await routes.get("/api/analyze-url")({
+      url: "https://microsoft.com",
+      checkDomainIntelligence: true
+    });
+    assert.equal(general.domainIntelligence.status, "AVAILABLE");
+    assert.equal(general.domainIntelligence.dns.status, "AVAILABLE");
+    assert.equal(general.verdict, "UNVERIFIED");
   } finally {
     globalThis.fetch = oldFetch;
     if (oldWebRisk === undefined) delete process.env.GOOGLE_WEB_RISK_API_KEY;
