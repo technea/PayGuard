@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Activity, AlertTriangle, ArrowUpRight, Bot, Check, ChevronRight, CircleHelp, FileCheck2, Gauge, LockKeyhole, Plus, ShieldCheck, SlidersHorizontal, Sparkles, WalletCards, X } from "lucide-react";
+import { Activity, AlertTriangle, ArrowUpRight, Bot, Check, ChevronRight, CircleHelp, FileCheck2, Gauge, LockKeyhole, Plus, SlidersHorizontal, Sparkles, WalletCards, X } from "lucide-react";
 import { buildGuardedPortfolio, defaultMandate, demoDiscovery, type Mandate } from "@/lib/guardedPortfolio";
 import AgentSection from "./AgentSection";
 
@@ -29,7 +29,7 @@ export default function Home() {
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <div className="brand-lockup"><div className="brand-mark"><ShieldCheck size={19} strokeWidth={2.5} /></div><div><div className="brand-name">PAYGUARD</div><div className="brand-sub">STOCKSHIELD</div></div></div>
+        <div className="brand-lockup"><img className="brand-mark" src="/assets/payguard-mark.svg" alt="PayGuard" width={32} height={32} /><div><div className="brand-name">PAYGUARD</div><div className="brand-sub">STOCKSHIELD</div></div></div>
         <div className="side-status"><span className="pulse" /> POLICY ENGINE ONLINE</div>
         <nav className="side-nav" aria-label="Primary navigation">
           {[{ label: "Overview", icon: Activity }, { label: "Agents", icon: Bot }, { label: "Policy controls", icon: SlidersHorizontal }, { label: "Evidence vault", icon: FileCheck2 }, { label: "Review queue", icon: WalletCards }].map(({ label, icon: Icon }) => <button key={label} className={activeView === label ? "nav-item active" : "nav-item"} onClick={() => setActiveView(label)}><Icon size={16} />{label}{label === "Review queue" && <span className="nav-count">2</span>}</button>)}
