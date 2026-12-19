@@ -570,3 +570,11 @@ body[data-theme="light"]:has(.workstation-sidebar) a {
 :root[data-theme="dark"] img[src*="payguard-mark.svg"] {
   filter:grayscale(1) brightness(0) invert(1) !important;
 }
+
+
+/* Keep the compact Calculator heading size above the shared light-theme type scale. */
+:root:not([data-theme="dark"]):has(.calc-app) .calc-app .calculator-topbar .topbar-title h1 {
+  font-size:clamp(1.08rem,1.45vw,1.28rem) !important;
+  line-height:1.25 !important;
+  font-weight:700 !important;
+}

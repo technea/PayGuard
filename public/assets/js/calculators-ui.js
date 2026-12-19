@@ -987,7 +987,8 @@ function applyTheme(theme) {
   const selected = theme === "dark" ? "dark" : "light";
   document.documentElement.dataset.theme = selected;
   const button = $("theme-toggle");
-  button.textContent = selected === "dark" ? "Light mode" : "Dark mode";
+  const label = $("theme-toggle-label");
+  if (label) label.textContent = selected === "dark" ? "Light mode" : "Dark mode";
   button.setAttribute("aria-label", selected === "dark" ? "Switch to light mode" : "Switch to dark mode");
   button.setAttribute("aria-pressed", String(selected === "dark"));
   const themeColor = document.querySelector('meta[name="theme-color"]');

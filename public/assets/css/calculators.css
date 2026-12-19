@@ -1346,3 +1346,157 @@ body { margin: 0; }
     white-space: nowrap;
   }
 }
+
+
+/* PayGuard brand-led Calculator header: compact, distinctive and shared with dashboard identity. */
+.calc-app .calculator-topbar {
+  min-height: 82px;
+  padding: 12px 0 14px;
+  gap: 22px;
+  align-items: center;
+}
+.calc-app .topbar-identity {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+}
+.calc-app .topbar-brand-mark {
+  display: block;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  object-fit: contain;
+  padding: 5px;
+  border: 1px solid rgba(0,0,255,.22);
+  border-radius: 10px;
+  background: rgba(0,0,255,.06);
+}
+.calc-app .topbar-brand-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 2px;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: .11em;
+}
+.calc-app .topbar-base-tag {
+  padding: 2px 6px;
+  border: 1px solid rgba(0,0,255,.24);
+  border-radius: 4px;
+  color: var(--accent);
+  background: rgba(0,0,255,.06);
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: .08em;
+}
+.calc-app .topbar-title h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(1.08rem,1.45vw,1.28rem);
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -.035em;
+}
+.calc-app .topbar-subtitle {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.calc-app .topbar-utility {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.calc-app .topbar-utility .tele-stat-pill {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--muted);
+  background: var(--surface);
+  font-size: 9px;
+  letter-spacing: .035em;
+  white-space: nowrap;
+}
+.calc-app .topbar-utility .tele-stat-pill strong {
+  color: var(--ink);
+  font-size: 9px;
+  font-weight: 700;
+}
+.calc-app .topbar-utility .tele-stat-pill a,
+.calc-app .topbar-utility a.tele-stat-pill { text-decoration: none; }
+.calc-app .topbar-utility .tele-stat-pill:hover { border-color: var(--accent); }
+.calc-app .theme-toggle.pg-theme-toggle {
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  color: var(--body);
+  background: var(--surface);
+  font-size: 10px;
+  font-weight: 650;
+}
+.calc-app .theme-toggle.pg-theme-toggle svg {
+  display: block;
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.calc-app .theme-toggle.pg-theme-toggle:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+:root[data-theme="dark"] .calc-app .topbar-brand-mark {
+  border-color: rgba(255,255,255,.2);
+  background: rgba(255,255,255,.06);
+}
+:root[data-theme="dark"] .calc-app .topbar-brand-line,
+:root[data-theme="dark"] .calc-app .topbar-title h1 { color: #F8FAFC; }
+:root[data-theme="dark"] .calc-app .topbar-base-tag {
+  color: #A9C4FF;
+  border-color: rgba(115,164,224,.35);
+  background: rgba(59,130,246,.12);
+}
+:root[data-theme="dark"] .calc-app .topbar-utility .tele-stat-pill {
+  color: #AAB7C8;
+  background: #111923;
+  border-color: rgba(255,255,255,.12);
+}
+:root[data-theme="dark"] .calc-app .topbar-utility .tele-stat-pill strong { color: #E8EEF5; }
+:root[data-theme="dark"] .calc-app .theme-toggle.pg-theme-toggle {
+  color: #E8EEF5;
+  background: #111923;
+  border-color: rgba(255,255,255,.18);
+}
+@media (max-width: 900px) {
+  .calc-app .calculator-topbar { align-items: flex-start; flex-wrap: wrap; }
+  .calc-app .topbar-utility { justify-content: flex-start; }
+}
+@media (max-width: 560px) {
+  .calc-app .calculator-topbar { gap: 10px; }
+  .calc-app .topbar-identity { align-items: flex-start; gap: 10px; }
+  .calc-app .topbar-brand-mark { width: 34px; height: 34px; flex-basis: 34px; }
+  .calc-app .topbar-title h1 { font-size: 1rem; }
+  .calc-app .topbar-subtitle { font-size: 10px; }
+  .calc-app .topbar-utility { width: 100%; gap: 6px; }
+  .calc-app .topbar-utility .tele-stat-pill { min-height: 30px; padding-inline: 7px; }
+}
