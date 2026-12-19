@@ -5,8 +5,8 @@ PayGuard uses public, no-key sources for URL and address evidence. Feeds are fet
 ## Sources and matching
 
 - MetaMask `eth-phishing-detect`: exact blacklist matches, allowlist context, and fuzzylist lookalike checks. The upstream `tolerance` value is respected (bounded to 0–2). The allowlist never overrides an exact malicious match.
-- ScamSniffer: exact domain matches and exact EVM address matches from its public `blacklist/domains.json` and `blacklist/address.json` files.
-- Phantom: explicit domain blocklist only. Phantom's README says its own production integration currently uses the blocklist, not its fuzzylist or whitelist. The YAML `url:` entries are parsed server-side.
+- ScamSniffer domain database: exact domain matches from its public `blacklist/domains.json` file.
+- ScamSniffer address database: exact EVM address matches from its public `blacklist/address.json` file. Address matches are not treated as domain matches.
 - DefiLlama: protocol directory matching plus per-protocol detail lookup for `audits` and `audit_links`. Audit URLs are references only; PayGuard does not claim that a project, current deployment, or code is audited or safe.
 
 ## API endpoints
@@ -15,7 +15,7 @@ PayGuard uses public, no-key sources for URL and address evidence. Feeds are fet
 - `POST /api/stock-url-analysis` and `POST /stock-url-analysis` — includes `threat_intelligence.multi_source` while preserving the existing supplementary reputation schema.
 - `POST /api/threat-intelligence` — body: `{"url":"https://example.com"}`.
 - `POST /api/threat-intelligence/address` — body: `{"address":"0x..."}`.
-- `GET /api/threat-intelligence` or `GET /api/threat-intelligence/status` — per-source status, freshness, fetch timestamp, record count and endpoint mapping.
+- `GET /api/threat-intelligence` or `GET /api/threat-intelligence/status` — per-source status, freshness, fetch timestamp, record count and endpoint mapping for the two domain blocklists and two contextual feeds.
 
 ## Status semantics
 
