@@ -42,12 +42,14 @@ test("marks Aave root domain as Base ecosystem membership when app.aave.com is t
   assert.equal(result.verified_official, false);
 });
 
-test("returns NOT_PART_OF_BASE_ECOSYSTEM for a domain absent from the bundled catalog", () => {
+test("returns NOT_LISTED_IN_BASE_ECOSYSTEM_DIRECTORY for a domain absent from the bundled catalog", () => {
   const result = lookupLocalBaseEcosystem("https://example.com/");
-  assert.equal(result.status, "NOT_PART_OF_BASE_ECOSYSTEM");
+  assert.equal(result.status, "NOT_LISTED_IN_BASE_ECOSYSTEM_DIRECTORY");
+  assert.equal(result.is_listed_in_base_ecosystem_directory, false);
+  assert.equal(result.directory_membership_status, "NOT_LISTED");
   assert.equal(result.verified_official, false);
   assert.deepEqual(result.matched_projects, []);
-  assert.match(result.note, /does not mean malicious/i);
+  assert.match(result.note, /directory absence does not establish/i);
 });
 
 test("catalog snapshot metadata exposes its provenance and coverage", () => {
