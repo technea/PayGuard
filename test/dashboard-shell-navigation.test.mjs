@@ -36,7 +36,7 @@ test("dashboard menu and global theme control are present in server-rendered HTM
   assert.match(dashboard, /id="payguard-theme-toggle"[^>]*>[\s\S]*pg-theme-icon-sun[\s\S]*pg-theme-label[\s\S]*Dark mode[\s\S]*<\/button>/);
   assert.equal([...dashboard.matchAll(/class="pg-theme-toggle"/g)].length, 1);
   assert.match(dashboard, /<main class="pg-main-column">/);
-  assert.match(dashboard, /dashboard-shell\.js\?v=nav-v4/);
+  assert.match(dashboard, /dashboard-shell\.js\?v=nav-v6/);
   assert.match(dashboard, /payguard-workspace-nav\.css\?v=workspace-nav-v3/);
   for (const path of ["/dashboard", "/stockshield", "/stock-url-analysis", "/agent"]) {
     assert.ok(dashboard.includes('href="' + path + '"'), "Dashboard HTML is missing " + path);
@@ -53,4 +53,47 @@ test("dashboard shell enhances pre-rendered controls without duplicating or skip
   assert.match(shell, /let main = shell\.querySelector\(":scope > \.pg-main-column"\)/);
   assert.match(shell, /button\.dataset\.themeToggleBound = "true"/);
   assert.doesNotMatch(shell, /!matrix \|\| shell\.querySelector\("\.pg-sidebar"\)/);
+});
+
+
+function initializeShellAt(pathname) {
+  const bodyClasses = new Set();
+  const insertedSidebars = [];
+  const workspaceShell = { querySelector: () => null, prepend: (node) => insertedSidebars.push(node) };
+  const topbar = {
+    querySelector: () => ({ remove() {} }),
+    after: (node) => insertedSidebars.push(node)
+  };
+  const pageWrap = {};
+  const document = {
+    readyState: "complete",
+    documentElement: { dataset: { theme: "light" }, classList: { toggle() {} } },
+    body: { classList: { add: (name) => bodyClasses.add(name) } },
+    querySelector(selector) {
+      if (selector === ".workspace-shell" || selector === "body > .workspace-shell") {
+        return pathname === "/dashboard" ? workspaceShell : null;
+      }
+      if (selector === "body > .topbar") return pathname === "/agent" ? topbar : null;
+      if (selector === "body > .page-wrap") return pathname === "/agent" ? pageWrap : null;
+      return null;
+    },
+    querySelectorAll: () => [],
+    createElement: () => ({ classList: { add() {} }, setAttribute() {} })
+  };
+  const window = { addEventListener() {} };
+  const location = { pathname, search: "", origin: "https://pay-guard-orcin.vercel.app" };
+  const localStorage = { getItem: () => "light", setItem() {} };
+  new Script(shell, { filename: "public/assets/js/dashboard-shell.js" })
+    .runInNewContext({ document, window, location, localStorage, URLSearchParams });
+  return { bodyClasses, insertedSidebars };
+}
+
+test("Agent shell is route-scoped and cannot constrain or relabel the URL dashboard", () => {
+  const dashboard = initializeShellAt("/dashboard");
+  assert.equal(dashboard.bodyClasses.has("pg-agent-workspace"), false);
+  assert.equal(dashboard.insertedSidebars.length, 0);
+
+  const agent = initializeShellAt("/agent");
+  assert.equal(agent.bodyClasses.has("pg-agent-workspace"), true);
+  assert.equal(agent.insertedSidebars.length, 1);
 });
