@@ -1575,7 +1575,7 @@ body.whitepaper-page[data-theme="dark"] .whitepaper-theme-toggle:hover {
       <!-- Primary navigation links -->
       <nav class="nav-links docs-primary-nav docs-desktop-nav" aria-label="Primary navigation">
         <a href="/#products" class="nav-link">Products</a>
-        <a href="/#features" class="nav-link">Security Mesh</a>
+        <a href="/#features" class="nav-link">Security Platform</a>
         <a href="/dashboard" class="nav-link">Dashboard</a>
         <a href="/whitepaper" class="nav-link" id="nav-whitepaper">Whitepaper</a>
         <a href="/docs" class="nav-link" id="nav-docs">Docs</a>
@@ -1584,24 +1584,20 @@ body.whitepaper-page[data-theme="dark"] .whitepaper-theme-toggle:hover {
       <button id="docs-menu-toggle" class="docs-menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="docs-mobile-nav">Menu</button>
       <nav id="docs-mobile-nav" class="docs-mobile-nav" aria-label="Mobile navigation" hidden>
         <a href="/#products">Products</a>
-        <a href="/#features">Security Mesh</a>
+        <a href="/#features">Security Platform</a>
         <a href="/dashboard">Dashboard</a>
         <a href="/whitepaper">Whitepaper</a>
         <a href="/docs">Docs</a>
         <a href="/faq">FAQ</a>
       </nav>
 
-      <!-- Nav actions with live indicator + Connect Wallet -->
+      <!-- Documentation navigation actions -->
       <div class="nav-actions">
         <div class="nav-status">
           <span class="nav-pulse"></span>
           <span>Base Mainnet</span>
         </div>
         <button type="button" id="whitepaper-theme-toggle" class="whitepaper-theme-toggle" aria-label="Switch to dark mode" aria-pressed="false">Dark mode</button>
-        <button id="wallet-connect-btn" class="nav-cta btn-connect-wallet" onclick="handleWalletClick()">
-          
-          <span id="wallet-btn-label">Connect Wallet</span>
-        </button>
         <a href="/dashboard" id="whitepaper-launch-app" class="nav-cta">Launch App</a>
       </div>
     </div>
@@ -1623,7 +1619,7 @@ body.whitepaper-page[data-theme="dark"] .whitepaper-theme-toggle:hover {
       <a href="/docs/getting-started" class="doc-nav-item" data-doc="getting-started"> Getting Started</a>
 
       <div class="sidebar-heading">Evaluation & Future</div>
-      <a href="/docs/ai-security-agent" class="doc-nav-item" data-doc="ai-security-agent"> AI Security Agent (Planned)</a>
+      <a href="/docs/ai-security-agent" class="doc-nav-item" data-doc="ai-security-agent"> AI Security Agent — Design Proposal</a>
       <a href="/docs/limitations-roadmap" class="doc-nav-item" data-doc="limitations-roadmap"> Limitations & Roadmap</a>
       <a href="/docs/judge-brief" class="doc-nav-item" data-doc="judge-brief"> Judge Brief</a>
       <a href="/docs/demo-script" class="doc-nav-item" data-doc="demo-script"> Demo Script</a>
@@ -1655,22 +1651,18 @@ body.whitepaper-page[data-theme="dark"] .whitepaper-theme-toggle:hover {
         </div>
         <span style="font-weight:800; font-size:1.3rem; letter-spacing:-0.02em; color:#fff;">PayGuard</span>
       </div>
-      <h3>Subscribe to PayGuard Security Intelligence</h3>
-      <p>Get real-time onchain vulnerability disclosures, security research, and network alerts.</p>
-      <form class="newsletter-form" onsubmit="event.preventDefault(); alert('Subscribed successfully!');">
-        <input type="email" placeholder="Enter your institutional email..." required />
-        <button type="submit" class="btn-primary" style="padding: 0.9rem 1.6rem; background: linear-gradient(135deg, #00f5d4 0%, #38bdf8 100%); color:#030712; font-weight:700; border:none; border-radius:10px; cursor:pointer;">Subscribe</button>
-      </form>
+      <h3>Follow PayGuard updates</h3>
+      <p>Email subscriptions are not enabled yet. Follow the <a href="https://github.com/technea/PayGuard" target="_blank" rel="noopener noreferrer">GitHub repository</a> for product updates and release notes.</p>
     </div>
 
     <div class="footer-links-grid">
       <div class="footer-col">
         <h4>Security Platform</h4>
         <ul>
-          <li><a href="/#products">PayGuard Risk</a></li>
-          <li><a href="/#products">Risk Firewall</a></li>
+          <li><a href="/#products">URL Analysis</a></li>
+          <li><a href="/#products">StockShield</a></li>
           <li><a href="/dashboard">Security Dashboard</a></li>
-          <li><a href="/dashboard">Transaction Simulator</a></li>
+          <li><a href="/dashboard">Security checks</a></li>
         </ul>
       </div>
       <div class="footer-col">
@@ -1686,7 +1678,7 @@ body.whitepaper-page[data-theme="dark"] .whitepaper-theme-toggle:hover {
         <h4>Ecosystem</h4>
         <ul>
           <li><a href="https://base.org" target="_blank">Base Ecosystem</a></li>
-          <li><a href="/health" target="_blank">System Health</a></li>
+          <li><a href="/health" target="_blank">Service health endpoint</a></li>
           <li><a href="https://github.com/technea/PayGuard" target="_blank">GitHub Repository</a></li>
         </ul>
       </div>
@@ -1694,8 +1686,8 @@ body.whitepaper-page[data-theme="dark"] .whitepaper-theme-toggle:hover {
         <h4>Security Commitment</h4>
         <ul style="color:#94a3b8; font-size:0.86rem; line-height:1.7;">
           <li>Verify Before You Trust</li>
-          <li>Autonomous Onchain Protection</li>
-          <li>Decentralized Threat Intelligence</li>
+          <li>Read-only security intelligence</li>
+          <li>Evidence from public sources</li>
         </ul>
       </div>
     </div>

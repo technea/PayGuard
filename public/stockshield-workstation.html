@@ -499,15 +499,15 @@
 
     <section id="quoteSection" class="card">
       <div class="section-heading"><div><h2>Check a possible exit price</h2><p class="muted">Optional quote preview · estimate only · nothing is approved, signed, or submitted</p></div></div>
-      <h2 style="display:none;">Tokenized Stock Swap · Quote Preview</h2>
-      <p class="muted" style="margin:0 0 12px;">Get a Base swap quote for a Coinbase-directory stock against USDC. Quote only: no approval, signing or transaction execution.</p>
+      <h2 style="display:none;">Indicative Base route estimate</h2>
+      <p class="muted" style="margin:0 0 12px;">Preview an indicative Base route for a Coinbase-directory stock against USDC. This is not a trade: PayGuard does not approve, sign, or submit transactions.</p>
       <div class="search-row">
         <select id="swapStock" aria-label="Tokenized stock"><option value="">Select a tokenized stock</option></select>
-        <select id="swapDirection" aria-label="Swap direction"><option value="stock_to_usdc">Sell stock for USDC</option><option value="usdc_to_stock">Buy stock with USDC</option></select>
+        <select id="swapDirection" aria-label="Swap direction"><option value="stock_to_usdc">Estimate stock-to-USDC route</option><option value="usdc_to_stock">Estimate USDC-to-stock route</option></select>
         <input id="swapAmount" type="text" inputmode="decimal" placeholder="Amount" aria-label="Swap amount" />
         <button id="getSwapQuoteBtn" type="button"> Get quote</button>
       </div>
-      <div id="swapQuoteStatus" class="muted" style="margin-top:10px;">Choose a stock and amount to preview an indicative quote. Wallet connection is only used for read-only context.</div>
+      <div id="swapQuoteStatus" class="muted" style="margin-top:10px;">Choose a stock and amount to preview an indicative route. A connected address is used only as quote context; no trade is submitted.</div>
       <div id="swapQuoteResult" class="muted" style="margin-top:8px;white-space:pre-line;"></div>
     </section>
 
@@ -890,7 +890,7 @@
         getSwapQuoteBtn.disabled = true; swapQuoteStatus.textContent = "Verifying the stock contract before requesting a quote...";
         const verificationResponse = await fetch("/api/stockshield/inspect?address=" + encodeURIComponent(stock.contract_address));
         const verification = await verificationResponse.json();
-        if (!verificationResponse.ok || verification.evidence?.authenticity?.status !== "VERIFIED" || verification.evidence?.authenticity?.registered_asset?.address?.toLowerCase() !== stock.contract_address.toLowerCase()) throw new Error("PayGuard could not verify this exact stock contract. Swap quote blocked.");
+        if (!verificationResponse.ok || verification.evidence?.authenticity?.status !== "VERIFIED" || verification.evidence?.authenticity?.registered_asset?.address?.toLowerCase() !== stock.contract_address.toLowerCase()) throw new Error("PayGuard could not verify this exact stock contract. Route quote unavailable.");
         swapQuoteStatus.textContent = "Stock contract reference matched. Requesting an unsigned 0x quote...";
         const response = await fetch("/api/zeroex-quote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chainId: "8453", sellToken, buyToken, sellAmount, taker: connectedWalletAddress, slippageBps: 100 }) });
         const data = await response.json();
@@ -902,7 +902,7 @@
         swapQuoteStatus.textContent = "0x " + (data.verdict || "UNVERIFIED") + " · " + (data.dataStatus || "UNKNOWN") + " · " + (normalized.liquidityAvailable === false ? "Insufficient route liquidity" : normalized.liquidityAvailable === true ? "Route liquidity available" : "Liquidity unconfirmed");
         const lines = ["Estimated output: " + buyAmount, "Minimum output: " + minBuyAmount, "This is an unsigned quote only. No approval or transaction was sent.", ...findings];
         swapQuoteResult.textContent = lines.join("\n");
-      } catch (error) { swapQuoteStatus.textContent = error.message || "Unable to obtain a swap quote."; }
+      } catch (error) { swapQuoteStatus.textContent = error.message || "Unable to obtain a route quote."; }
       finally { getSwapQuoteBtn.disabled = false; }
     }
 
