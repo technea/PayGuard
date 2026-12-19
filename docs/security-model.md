@@ -47,7 +47,7 @@ Every external API integration (threat intelligence, on-chain indexers, Base RPC
   - PhishTank check API (`checkurl.phishtank.com` — opt-in phishing lookup, requires `PHISHTANK_API_KEY`)
   - URLhaus URL lookup API (`urlhaus-api.abuse.ch` — opt-in malware-distribution lookup, requires `URLHAUS_AUTH_KEY`)
   - IANA RDAP DNS bootstrap (`data.iana.org`), followed only by HTTPS RDAP services listed in that authoritative bootstrap
-  - Cloudflare DNS over HTTPS (`cloudflare-dns.com`)
+  - System-configured DNS resolver through Node.js DNS APIs (not a third-party DNS-over-HTTPS provider)
   - Certificate Transparency search (`crt.sh`)
 - **No Target-Page Fetching:** URL Analysis does not issue an HTTP request to download or render the target page. It can resolve the submitted hostname and establish a TLS handshake to inspect the certificate. RDAP and Certificate Transparency checks use the normalized registrable domain. URL reputation checks, when explicitly enabled, send a redacted URL only to fixed provider endpoints. `POST /api/scan-website-snapshot` analyzes only caller-supplied HTML/headers and makes zero network requests.
 - **Credential Redaction:** Sensitive path segments are redacted and query strings are withheld before external reputation lookups. Reputation checks run only when `checkReputation: true` is explicitly supplied.

@@ -743,7 +743,7 @@ export async function inspectDomainIntelligence(value, options = {}) {
       providers: ["CertiK"],
       note: "Independent smart-contract audit providers are not queried in this domain-intelligence pass."
     },
-    interpretation: "Registration age, DNS records, ASN origin, TLS and certificate history are contextual signals, not proof that a website is legitimate or malicious. DNSSEC is not checked by the system resolver. Registrable-domain extraction uses a curated common multi-label public-suffix list and may not cover every private suffix."
+    interpretation: "Registration age, DNS records, ASN origin, TLS and certificate history are contextual signals, not proof that a website is legitimate or malicious. DNSSEC is not checked by the system resolver. Registrable-domain extraction uses the bundled Public Suffix List (ICANN and PRIVATE sections)."
   };
 }
 

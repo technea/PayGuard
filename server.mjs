@@ -943,7 +943,7 @@ async function requestHandler(req, res) {
         goPlusConfigured: Boolean(process.env.GOPLUS_API_KEY && process.env.GOPLUS_API_KEY.trim()),
         phishTankConfigured: Boolean(process.env.PHISHTANK_API_KEY && process.env.PHISHTANK_API_KEY.trim()),
         urlhausConfigured: Boolean(process.env.URLHAUS_AUTH_KEY && process.env.URLHAUS_AUTH_KEY.trim()),
-        domainIntelligenceProviders: ["IANA RDAP", "Cloudflare DNS over HTTPS", "crt.sh Certificate Transparency"],
+        domainIntelligenceProviders: ["IANA RDAP", "System-configured DNS resolver (Node DNS)", "crt.sh Certificate Transparency", "Node TLS certificate inspection"],
         zeroexStatus: getZeroExConfigStatus(),
         supportedChains: ["8453"],
         stockshieldConfigured: Boolean(process.env.STOCKSHIELD_BACKEND_URL && process.env.STOCKSHIELD_API_KEY),
