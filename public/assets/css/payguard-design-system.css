@@ -38,27 +38,27 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --pg-design-canvas:#000000; --pg-design-surface:#0A0A0A; --pg-design-raised:#111111; --pg-design-inset:#050505;
-  --pg-design-border:#1A1A1A; --pg-design-border-strong:#2A2A2A; --pg-design-ink:#FFFFFF; --pg-design-body:#B8B8B8;
-  --pg-design-muted:#8A8A8A; --pg-design-subtle:#525252; --pg-design-accent:#00F2FF; --pg-design-accent-strong:#5DF7FF;
-  --pg-design-accent-soft:rgba(0,242,255,.10);
-  --pg-surface-hover:#111111; --pg-sidebar:#0A0A0A; --pg-sidebar-2:#111111; --pg-nav-item-bg:#17212d; --pg-nav-accent:#00F2FF;
-  --pg-input:#050505; --pg-base-blue:#00F2FF; --pg-base-blue-hover:#5DF7FF;
-  --pg-base-canvas:#000000; --pg-base-surface:#0A0A0A; --pg-base-surface-2:#111111; --pg-base-ink:#FFFFFF;
-  --pg-base-body:#B8B8B8; --pg-base-muted:#8A8A8A; --pg-base-subtle:#525252; --pg-base-border:#1A1A1A;
-  --bg-void:#000000; --bg-base:#000000; --bg-black:#000000; --bg:#000000; --canvas:#000000;
-  --surface:#0A0A0A; --surface-soft:#111111; --surface-2:#111111; --surface-card:#0A0A0A; --surface-console:#050505;
-  --panel:#0A0A0A; --panel-2:#111111; --raised:#111111; --inset:#050505; --surf:#0A0A0A; --surf2:#111111;
-  --line:#1A1A1A; --line2:#2A2A2A; --line-strong:#2A2A2A; --border:#1A1A1A;
-  --ink:#FFFFFF; --text:#FFFFFF; --text-primary:#FFFFFF; --text-secondary:#B8B8B8; --text-muted:#8A8A8A;
-  --mut:#8A8A8A; --muted:#8A8A8A; --secondary:#B8B8B8; --subtle:#525252; --accent:#00F2FF;
-  --accent-strong:#5DF7FF; --accent-soft:rgba(0,242,255,.10);
-  --pg-sidebar:#0A0A0A; --pg-sidebar-2:#111111; --pg-nav-item-bg:#17212d; --pg-nav-accent:#00F2FF;
-  --ss-canvas:#000000; --ss-surface:#0A0A0A; --ss-raised:#111111; --ss-line:#1A1A1A; --ss-line-soft:#1A1A1A;
-  --ss-text:#FFFFFF; --ss-secondary:#B8B8B8; --ss-muted:#8A8A8A; --ss-blue:#00F2FF; --ss-blue-deep:#111111;
-  --pg-base-blue:#00F2FF; --pg-base-blue-hover:#5DF7FF; --pg-base-canvas:#000000; --pg-base-surface:#0A0A0A;
-  --pg-base-surface-2:#111111; --pg-base-ink:#FFFFFF; --pg-base-body:#B8B8B8; --pg-base-muted:#8A8A8A;
-  --pg-base-subtle:#525252; --pg-base-border:#1A1A1A;
+  --pg-design-canvas:#080c14; --pg-design-surface:#0e1521; --pg-design-raised:#121c2a; --pg-design-inset:#070d15;
+  --pg-design-border:#202c3b; --pg-design-border-strong:#314154; --pg-design-ink:#f1f5f9; --pg-design-body:#c2ccd8;
+  --pg-design-muted:#8997a8; --pg-design-subtle:#64748b; --pg-design-accent:#60a5fa; --pg-design-accent-strong:#93c5fd;
+  --pg-design-accent-soft:rgba(96,165,250,.12);
+  --pg-surface-hover:#172334; --pg-sidebar:#0e1521; --pg-sidebar-2:#121c2a; --pg-nav-item-bg:#17212d; --pg-nav-accent:#60a5fa;
+  --pg-input:#070d15; --pg-base-blue:#60a5fa; --pg-base-blue-hover:#93c5fd;
+  --pg-base-canvas:#080c14; --pg-base-surface:#0e1521; --pg-base-surface-2:#121c2a; --pg-base-ink:#f1f5f9;
+  --pg-base-body:#c2ccd8; --pg-base-muted:#8997a8; --pg-base-subtle:#64748b; --pg-base-border:#202c3b;
+  --bg-void:#080c14; --bg-base:#080c14; --bg-black:#080c14; --bg:#080c14; --canvas:#080c14;
+  --surface:#0e1521; --surface-soft:#121c2a; --surface-2:#121c2a; --surface-card:#0e1521; --surface-console:#070d15;
+  --panel:#0e1521; --panel-2:#121c2a; --raised:#121c2a; --inset:#070d15; --surf:#0e1521; --surf2:#121c2a;
+  --line:#202c3b; --line2:#314154; --line-strong:#314154; --border:#202c3b;
+  --ink:#f1f5f9; --text:#f1f5f9; --text-primary:#f1f5f9; --text-secondary:#c2ccd8; --text-muted:#8997a8;
+  --mut:#8997a8; --muted:#8997a8; --secondary:#c2ccd8; --subtle:#64748b; --accent:#60a5fa;
+  --accent-strong:#93c5fd; --accent-soft:rgba(96,165,250,.12);
+  --pg-sidebar:#0e1521; --pg-sidebar-2:#121c2a; --pg-nav-item-bg:#17212d; --pg-nav-accent:#60a5fa;
+  --ss-canvas:#080c14; --ss-surface:#0e1521; --ss-raised:#121c2a; --ss-line:#202c3b; --ss-line-soft:#202c3b;
+  --ss-text:#f1f5f9; --ss-secondary:#c2ccd8; --ss-muted:#8997a8; --ss-blue:#60a5fa; --ss-blue-deep:#172334;
+  --pg-base-blue:#60a5fa; --pg-base-blue-hover:#93c5fd; --pg-base-canvas:#080c14; --pg-base-surface:#0e1521;
+  --pg-base-surface-2:#121c2a; --pg-base-ink:#f1f5f9; --pg-base-body:#c2ccd8; --pg-base-muted:#8997a8;
+  --pg-base-subtle:#64748b; --pg-base-border:#202c3b;
 }
 
 html,body {
@@ -96,7 +96,3 @@ body :where(button,a,input,select,textarea,[role="button"]):focus-visible { outl
   html { scroll-behavior:auto !important; }
   *,*::before,*::after { transition-duration:.01ms !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; }
 }
-
-/* PayGuard is intentionally dark-only: keep the interface black even if an old light preference exists. */
-.pg-theme-toggle,.theme-toggle { display:none !important; }
-:root[data-theme="light"] { color-scheme:dark; }
