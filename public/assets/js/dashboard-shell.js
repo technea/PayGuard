@@ -27,7 +27,7 @@
   const applyTheme = (theme) => {
     paintTheme(theme);
     try { localStorage.setItem("payguard-theme", theme); } catch {}
-    document.querySelectorAll(".pg-stockshield-frame").forEach((frame) => {
+    document.querySelectorAll(".pg-stockshield-frame, #urlAnalysisPrototypeFrame").forEach((frame) => {
       if (frame.contentWindow) frame.contentWindow.postMessage({ type: "payguard-theme", theme }, location.origin);
     });
   };
@@ -92,6 +92,10 @@
       if (matrix.parentElement !== main) main.append(matrix);
     }
     const urlAnalysisFrame = shell.querySelector("#urlAnalysisPrototypeFrame");
+    urlAnalysisFrame?.addEventListener("load", () => {
+      const theme = root.dataset.theme === "dark" ? "dark" : "light";
+      urlAnalysisFrame.contentWindow?.postMessage({ type: "payguard-theme", theme }, location.origin);
+    });
     if (urlAnalysisFrame) {
       urlAnalysisFrame.setAttribute("scrolling", "no");
       urlAnalysisFrame.style.minHeight = "0";

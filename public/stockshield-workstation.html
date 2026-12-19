@@ -447,6 +447,7 @@
     @media(max-width:760px) { .agent-control-plane { grid-template-columns:1fr; } .agent-stage { min-height:180px; } .theme-toggle span { display:none; } }
 
   </style>
+  <link rel="stylesheet" href="/assets/css/payguard-design-system.css?v=design-system-20261219">
 </head>
 <body>
 
@@ -573,6 +574,7 @@
     function applyTheme(theme) {
       const next = theme === "dark" ? "dark" : "light";
       if (document.body) document.body.dataset.theme = next;
+      if (document.documentElement) document.documentElement.dataset.theme = next;
       try { localStorage.setItem("payguard-theme", next); localStorage.setItem("payguard-dashboard-theme", next); } catch {}
       if (themeToggle && typeof themeToggle.setAttribute === "function") {
         themeToggle.setAttribute("aria-pressed", String(next === "dark"));
