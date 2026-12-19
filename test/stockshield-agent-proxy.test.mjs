@@ -714,6 +714,21 @@ test("proxyStockShieldRequest forwards bounded full-directory suggestions as a r
   assert.equal(invalidQuery.status, 400);
 });
 
+test("StockShield Agent header uses a compact, aligned Calculator-style theme icon button", () => {
+  const html = readFileSync(path.join(process.cwd(), "public", "assets", "stockshield-agent.html"), "utf8");
+  const buttonStart = html.indexOf('<button class="theme-toggle" id="agent-theme-toggle"');
+  const buttonEnd = html.indexOf("</button>", buttonStart);
+  assert.ok(buttonStart >= 0 && buttonEnd > buttonStart, "Agent header theme button must remain present.");
+  const button = html.slice(buttonStart, buttonEnd);
+  assert.match(button, /pg-theme-icon-sun/);
+  assert.doesNotMatch(button, /(?:Light|Dark) mode/);
+  assert.ok(html.includes(".top-actions .theme-toggle{display:inline-flex;align-items:center;justify-content:center;flex:0 0 40px;width:40px;min-width:40px;height:40px;min-height:40px;padding:0;"));
+  assert.ok(html.includes('themeButton.innerHTML=value==="dark"?moonThemeIcon:sunThemeIcon'));
+  assert.ok(!html.includes("themeButton.textContent=value"));
+  assert.ok(html.includes('themeButton.setAttribute("aria-label"'));
+  assert.ok(html.includes('localStorage.setItem("payguard-theme",next)'));
+});
+
 test("StockShield Agent autocomplete uses the bounded suggestions endpoint and only one dashboard theme toggle", () => {
   const html = readFileSync(path.join(process.cwd(), "public", "assets", "stockshield-agent.html"), "utf8");
   const server = readFileSync(path.join(process.cwd(), "server.mjs"), "utf8");
