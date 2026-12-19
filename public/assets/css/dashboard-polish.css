@@ -154,3 +154,61 @@ td, th { border-color: var(--pg-border) !important; }
   .ss-stock-card, .input-card, .output-card, .risk-card, .formula-card { padding: 14px !important; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+
+
+/* Final dashboard shell alignment and content-fit spacing. */
+.pg-sidebar-route-links { display: grid; gap: 4px; width: 100%; }
+.pg-stockshield-group { display: grid; gap: 3px; width: 100%; }
+.pg-stockshield-group .pg-sidebar-link,
+.pg-sidebar-route-links > .pg-sidebar-link { width: 100%; min-height: 40px; }
+.pg-stockshield-group .pg-sidebar-sub-link {
+  width: calc(100% - 16px); min-height: 38px; margin-left: 16px; padding: 8px 11px 8px 13px;
+  border-left: 2px solid var(--pg-border-strong); border-radius: 0 8px 8px 0; font-size: 11px;
+}
+.pg-stockshield-group .pg-sidebar-sub-link:hover,
+.pg-stockshield-group .pg-sidebar-sub-link.active { border-left-color: var(--pg-accent); }
+.pg-sidebar-foot, .sidebar-note {
+  display: grid; gap: 6px; align-content: start; min-height: 0; margin-top: auto;
+  padding: 13px 12px !important; line-height: 1.45 !important; border-radius: 10px !important;
+}
+.pg-sidebar-foot strong, .sidebar-note strong { display: block; line-height: 1.25; }
+.pg-sidebar-foot span, .sidebar-note span { display: block; }
+
+/* The embedded stock checker is a content panel, not a fixed-height page. */
+#stockUrlAnalysisFrame {
+  display: block; width: 100%; height: 460px !important; min-height: 0 !important;
+  border-radius: 10px !important; background: var(--pg-surface) !important;
+}
+.url-analysis-pane { min-height: 0 !important; }
+.module-card.module-span-12:has(#urlAnalysisTabs) { min-height: 0 !important; }
+.how-checks-card { margin-top: 0 !important; }
+.how-checks-card .how-checks-grid { gap: 12px; }
+
+/* Calculator utility header uses the same dashboard telemetry language. */
+.topbar { align-items: center; gap: 18px; }
+.topbar-title .utility-kicker { display: block; margin: 0; color: var(--pg-muted); font: 700 10px/1.3 var(--pg-mono); letter-spacing: .10em; }
+.topbar-utility { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.topbar-utility .tele-stat-pill { min-height: 38px; }
+.topbar-utility .tele-stat-pill strong { color: var(--pg-ink) !important; }
+.topbar-utility .tele-stat-pill:last-of-type strong { color: var(--pg-accent-strong) !important; }
+.topbar-utility .theme-toggle { flex: 0 0 auto; }
+
+/* Ensure the final StockShield CTA wins over legacy amber rules in both themes. */
+.ss-shell .ss-button-primary,
+.ss-shell .ss-button-primary:hover:not(:disabled),
+.ss-shell .ss-button-primary:focus-visible,
+.ss-shell .ss-button-primary:active:not(:disabled) {
+  border-color: transparent !important; color: #06232a !important;
+  background: var(--pg-accent) !important;
+}
+.ss-shell .ss-button-primary:hover:not(:disabled) { background: var(--pg-accent-strong) !important; }
+.ss-shell .ss-button-primary:focus-visible { box-shadow: 0 0 0 5px var(--pg-accent-soft) !important; }
+.ss-shell .ss-button-primary:active:not(:disabled) { transform: translateY(1px) !important; }
+:root:not([data-theme="dark"]) .ss-shell .ss-button-primary { color: #fff !important; background: var(--pg-accent-strong) !important; }
+:root:not([data-theme="dark"]) .ss-shell .ss-button-primary:hover:not(:disabled) { background: var(--pg-accent) !important; }
+
+@media (max-width: 760px) {
+  #stockUrlAnalysisFrame { height: 680px !important; }
+  .topbar-utility { justify-content: flex-start; width: 100%; }
+  .topbar-utility .tele-stat-pill { min-height: 34px; }
+}
