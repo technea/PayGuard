@@ -250,7 +250,7 @@ test("Phantom blocklist loads from the canonical repository-root endpoint", asyn
 test("Phantom CDN fallback uses the repository-root blocklist path", async () => {
   clearThreatIntelligenceCacheForTests();
   const requested = [];
-  const primary = "https://raw.githubusercontent.com/phantom/blocklist/master/blocklist.yaml";
+  const primary = "https://raw.githubusercontent.com/phantom/blocklist/refs/heads/master/blocklist.yaml";
   const fallback = "https://cdn.jsdelivr.net/gh/phantom/blocklist@master/blocklist.yaml";
   const fetchImpl = async url => {
     const value = String(url);
