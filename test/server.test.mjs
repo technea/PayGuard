@@ -312,6 +312,26 @@ test("GET /assets/url-analysis.html serves the live URL-analysis prototype witho
   assert.doesNotMatch(html, /stock-url-analysis\?embedded=1|stockUrlAnalysisFrame|tab-stock|p-stock/);
   assert.doesNotMatch(html, /SAMPLE PREVIEW|simulated delay|Running checks \(simulated\)/i);
 });
+test("URL security workspace never maps legacy no-match or expected-domain values to NO_RISK_SIGNAL", async () => {
+  const source = await readFile(new URL("../public/security-workspace.html", import.meta.url), "utf8");
+  assert.match(source, /const urlLegacyNoSafetySignal = isUrlTarget &&/);
+  assert.match(source, /const noSignal = !isUrlTarget &&/);
+  assert.match(source, /urlLegacyNoSafetySignal \? 'UNVERIFIED'/);
+  assert.match(source, /does not establish website legitimacy or safety/);
+});
+
+test("review workspace maps legacy URL no-match and expected-domain values to REVIEW, not PASS", async () => {
+  const source = await readFile(new URL("../public/assets/js/review-workspace.js", import.meta.url), "utf8");
+  assert.match(source, /EXPECTED_DOMAIN_MATCH: "REVIEW"/);
+  assert.match(source, /NO_KNOWN_THREAT: "REVIEW"/);
+});
+
+test("URL Analysis labels legacy no-match and expected-domain verdicts as UNVERIFIED", async () => {
+  const source = await readFile(new URL("../public/assets/url-analysis.html", import.meta.url), "utf8");
+  assert.match(source, /NO_KNOWN_THREAT:\["unverified","No known threat match/);
+  assert.match(source, /EXPECTED_DOMAIN_MATCH:\["unverified","Expected-domain reference match/);
+});
+
 test("GET /stock-url-analysis serves issuer-specific results without general ML fields", async () => {
   const response = await fetch(baseUrl + "/stock-url-analysis?embedded=1");
   assert.equal(response.status, 200);
