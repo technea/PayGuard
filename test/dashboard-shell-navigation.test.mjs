@@ -120,6 +120,7 @@ test("Stock URL Analysis workspace uses the Calculator icon-only theme control",
   const themeButton = securityWorkspace.match(/<button class="theme-toggle pg-theme-toggle" id="agent-theme-toggle"[^>]*>([\s\S]*?)<\/button>/);
   assert.ok(themeButton, "Stock URL Analysis workspace theme control must remain present.");
   assert.match(themeButton[1], /pg-theme-icon-sun/);
+  assert.match(themeButton[1], /M4\.93 19\.07l1\.42-1\.42m11\.3-11\.3 1\.42-1\.42/);
   assert.doesNotMatch(themeButton[1], /(?:Light|Dark) mode/);
   assert.match(securityWorkspace, /#agent-theme-toggle\{width:40px;min-width:40px;padding:8px;gap:0\}/);
   assert.match(securityWorkspace, /themeButton\.setAttribute\('aria-label'/);
