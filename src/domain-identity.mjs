@@ -48,6 +48,17 @@ export const OFFICIAL_DOMAIN_RECORDS = Object.freeze([
       controlled_by: "Base (docs.base.org)",
       reviewed_on: "2026-12-19"
     }]
+  },
+  {
+    organisation: "Base",
+    hostnames: ["base.org", "bridge.base.org"],
+    evidence: [{
+      source: "Base blog: Open Sourcing Base’s Contracts and Frontend",
+      url: "https://www.base.org/blog/open-sourcing-bases-contracts-and-frontend",
+      statement: "We have also open sourced all of Base’s web properties including base.org, docs.base.org, and bridge.base.org.",
+      controlled_by: "Base (www.base.org)",
+      reviewed_on: "2026-12-19"
+    }]
   }
 ]);
 
@@ -74,7 +85,7 @@ export const FIRST_PARTY_LINKED_SERVICE_RECORDS = Object.freeze([
  * attached yet. They are reported as unreviewed, never as verified.
  */
 export const UNREVIEWED_REFERENCE_HOSTNAMES = Object.freeze([
-  "base.org", "bridge.base.org", "api.base.org", "learn.base.org", "status.base.org",
+  "api.base.org", "learn.base.org", "status.base.org",
   "ecosystem.base.org", "builder.base.org", "developer.base.org", "coinbase.com", "wallet.coinbase.com"
 ]);
 
