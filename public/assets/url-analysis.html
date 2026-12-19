@@ -10,8 +10,8 @@
 <style>
 :root{--bg:#f4f6f9;--surf:#fff;--surf2:#eef1f6;--ink:#101828;--mut:#566175;--line:#dce1ea;--acc:#2347d9;--accfg:#fff;--accb:#e8edff;--ring:rgba(35,71,217,.22);--badc:#b42318;--okc:#0b7a53;--warnc:#8a6100;--sh:0 1px 2px rgba(16,24,40,.05),0 10px 28px -14px rgba(16,24,40,.18)}
 [data-theme=dark]{--bg:#0b1018;--surf:#121925;--surf2:#18212f;--ink:#e7ecf4;--mut:#99a4b8;--line:#263146;--acc:#8fb0ff;--accfg:#0b1018;--accb:#1a2748;--ring:rgba(143,176,255,.25);--badc:#ff8a80;--okc:#4cd29b;--warnc:#f2c94c;--sh:none}
-.s-critical{--sc:#b42318;--sb:#fdecea;--sd:#f3b5ae}.s-suspicious{--sc:#bf4a0a;--sb:#fff0e4;--sd:#f6c29f}.s-caution{--sc:#8a6100;--sb:#fff7d6;--sd:#ecd37a}.s-nomatch{--sc:#475467;--sb:#eef1f5;--sd:#cdd5e0}.s-expected{--sc:#0b7a53;--sb:#e5f6ee;--sd:#a3dbc2}.s-unverified{--sc:#6b46c1;--sb:#f3eeff;--sd:#cbbcf2}.s-unavailable{--sc:#0f6b8c;--sb:#e5f3f8;--sd:#a6d3e3}.s-notchecked{--sc:#667085;--sb:transparent;--sd:#b4bccb}
-[data-theme=dark] .s-critical{--sc:#ff8a80;--sb:#2d1416;--sd:#6b2a2c}[data-theme=dark] .s-suspicious{--sc:#ffa263;--sb:#2c1a0e;--sd:#6b4020}[data-theme=dark] .s-caution{--sc:#f2c94c;--sb:#2a2410;--sd:#66571f}[data-theme=dark] .s-nomatch{--sc:#aab4c4;--sb:#1c2330;--sd:#343e50}[data-theme=dark] .s-expected{--sc:#4cd29b;--sb:#0f2a20;--sd:#1f5a43}[data-theme=dark] .s-unverified{--sc:#b69cff;--sb:#1f1833;--sd:#4a3a7a}[data-theme=dark] .s-unavailable{--sc:#5cc3e6;--sb:#0e2530;--sd:#245367}[data-theme=dark] .s-notchecked{--sc:#8b95a7;--sb:transparent;--sd:#3b4556}
+.s-critical{--sc:#b42318;--sb:#fdecea;--sd:#f3b5ae}.s-suspicious{--sc:#bf4a0a;--sb:#fff0e4;--sd:#f6c29f}.s-caution{--sc:#8a6100;--sb:#fff7d6;--sd:#ecd37a}.s-nomatch{--sc:#475467;--sb:#eef1f5;--sd:#cdd5e0}.s-expected{--sc:#0b7a53;--sb:#e5f6ee;--sd:#a3dbc2}.s-unverified{--sc:#6b46c1;--sb:#f3eeff;--sd:#cbbcf2}.s-unavailable{--sc:#0f6b8c;--sb:#e5f3f8;--sd:#a6d3e3}.s-notchecked{--sc:#667085;--sb:transparent;--sd:#b4bccb}.s-observed{--sc:#667085;--sb:#f2f4f7;--sd:#d0d5dd}
+[data-theme=dark] .s-critical{--sc:#ff8a80;--sb:#2d1416;--sd:#6b2a2c}[data-theme=dark] .s-suspicious{--sc:#ffa263;--sb:#2c1a0e;--sd:#6b4020}[data-theme=dark] .s-caution{--sc:#f2c94c;--sb:#2a2410;--sd:#66571f}[data-theme=dark] .s-nomatch{--sc:#aab4c4;--sb:#1c2330;--sd:#343e50}[data-theme=dark] .s-expected{--sc:#4cd29b;--sb:#0f2a20;--sd:#1f5a43}[data-theme=dark] .s-unverified{--sc:#b69cff;--sb:#1f1833;--sd:#4a3a7a}[data-theme=dark] .s-unavailable{--sc:#5cc3e6;--sb:#0e2530;--sd:#245367}[data-theme=dark] .s-notchecked{--sc:#8b95a7;--sb:transparent;--sd:#3b4556}[data-theme=dark] .s-observed{--sc:#aab4c4;--sb:#1c2330;--sd:#343e50}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%}
 .mono{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
@@ -1092,6 +1092,7 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
     const severity = String(item.severity || "").toLowerCase();
     const id = String(item.id || "").toLowerCase();
     if (id === "base_ecosystem_directory" && status === "listed") return "notchecked";
+    if (status === "observed" || (status === "pass" && severity === "info")) return "observed";
     if (status === "fail" || status === "match") return severity === "critical" ? "critical" : (severity === "high" ? "suspicious" : "caution");
     if (status === "pass") return /official|trusted_domain_match/.test(id) ? "expected" : "nomatch";
     if (["unknown","not_checked","not_configured"].includes(status)) return "notchecked";
@@ -1142,9 +1143,10 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
       const id = String(item.id || "security_check").replace(/_/g," ");
       const severity = String(item.severity || "info").toUpperCase();
       const status = String(item.status || "NOT_CHECKED").replace(/_/g," ").toUpperCase();
+      const shownStatus = status === "OBSERVED" || (status === "PASS" && severity === "INFO") ? "OBSERVED" : status;
       return '<div class="f s-' + key + '" style="--i:' + index + '">' +
         '<div><b>' + esc(id) + '</b><p>' + esc(item.detail || item.message || "No further detail was returned.") + '</p></div>' +
-        '<div class="tags"><span class="sev">Severity: ' + esc(severity) + '</span>' + pill(key,status) + '</div></div>';
+        '<div class="tags"><span class="sev">Severity: ' + esc(severity) + '</span>' + pill(key,shownStatus) + '</div></div>';
     }).join("") : '<div class="f s-unverified">' +
       '<div><b>No URL-structure warning findings</b><p>No suspicious URL-structure indicators were returned. Review Base directory, domain and threat-intelligence evidence below; no findings is not proof of safety.</p></div>' +
       '<div class="tags">' + pill("unverified","UNVERIFIED") + '</div></div>';
