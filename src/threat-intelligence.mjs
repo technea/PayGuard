@@ -284,7 +284,7 @@ export async function inspectThreatAddress(input, { fetchImpl = globalThis.fetch
     note: "No address match is not proof of safety; an unavailable or stale source is reported separately." };
 }
 export async function getThreatIntelligenceSourceStatus(options = {}) {
-  const ids = ["metamask", "scamsnifferDomains", "scamsnifferAddresses", "phantom", "defillama"];
+  const ids = ["metamask", "scamsnifferDomains", "scamsnifferAddresses", "defillama"];
   const feeds = await Promise.all(ids.map(id => loadSource(id, options.fetchImpl || globalThis.fetch)));
   return feeds.map(feed => ({ source: feed.source, name: feed.name || SOURCES[feed.source]?.name || feed.source, status: feed.status,
     freshness: feed.freshness || "UNKNOWN", fetched_at: feed.fetched_at || null, count: feed.count || 0, refresh_status: feed.refresh_status || null,
