@@ -120,7 +120,7 @@ async function callTool(name, args) {
   return JSON.parse(json.result.content[0].text);
 }
 
-test("server exposes the 11 StockShield tools next to the 15 base tools, and no write-capable tool", async () => {
+test("server exposes the 11 StockShield tools next to the 19 core tools, and no write-capable tool", async () => {
   const { status, json } = await rpc("tools/list");
   assert.equal(status, 200);
   const names = json.result.tools.map(t => t.name);
@@ -132,7 +132,7 @@ test("server exposes the 11 StockShield tools next to the 15 base tools, and no 
   assert.ok(!names.some(n => /^(send|swap|sign|approve|transfer|execute)/i.test(n) || /_(send|swap|sign|approve|transfer)(_|$)/i.test(n)));
 });
 
-test("StockShield tools are off by default: /mcp keeps the base 15 tools", async () => {
+test("StockShield tools are off by default: /mcp keeps the 19 core tools", async () => {
   delete process.env.MCP_ENABLE_STOCKSHIELD_TOOLS;
   const { json } = await rpc("tools/list");
   assert.equal(json.result.tools.length, plugin.tools.length);
@@ -334,7 +334,7 @@ test("initialize delivers the routing and honesty instructions when StockShield 
   delete process.env.MCP_ENABLE_STOCKSHIELD_TOOLS;
   const base = await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } });
   assert.equal(base.status, 200);
-  assert.equal(base.json.result.instructions, undefined, "the base 15-tool contract is unchanged");
+  assert.equal(base.json.result.instructions, undefined, "the base 19-tool contract is unchanged");
 });
 
 test("over HTTP, results carry an interpretation built from the backend's real values and unknowns stay unknown", async () => {
