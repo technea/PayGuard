@@ -98,9 +98,9 @@ test("URL analysis uses the local Base catalog without calling the separate ML s
   assert.equal(response.status, 200);
   const body = await response.json();
   assert.equal(typeof body.verdict, "string");
-  assert.equal(body.baseEcosystem.status, "VERIFIED");
+  assert.equal(body.baseEcosystem.status, "BASE_ECOSYSTEM_VERIFIED");
   assert.equal(body.baseEcosystem.base_directory_verified, true);
-  assert.equal(body.baseEcosystem.verification_scope, "BASE_FIRST_PARTY_ECOSYSTEM_DIRECTORY_MEMBERSHIP");
+  assert.equal(body.baseEcosystem.verification_scope, "BASE_ECOSYSTEM_DIRECTORY_MEMBERSHIP");
   assert.equal(body.baseEcosystem.source, "BUNDLED_LOCAL_SNAPSHOT");
   assert.equal(body.baseEcosystem.matched_projects[0].name, "Morpho");
   assert.equal(body.baseEcosystem.verified_official, false);
@@ -123,7 +123,7 @@ test("URL Analysis UI hides optional reputation providers and keeps passive host
   assert.ok(html.includes("body:JSON.stringify({url:rawUrl,checkDomainIntelligence:true})"));
   assert.match(html, /URL structure and domain signals/);
   assert.match(html, /Evidence and status mapping/);
-  assert.match(html, /BASE DIRECTORY MATCH/);
+  assert.match(html, /BASE ECOSYSTEM VERIFIED/);\n  assert.match(html, /NOT PART OF BASE ECOSYSTEM/);
   assert.match(html, /Base ecosystem directory/);
   assert.match(html, /Lookup source/);
   assert.match(html, /TLS certificate/);
