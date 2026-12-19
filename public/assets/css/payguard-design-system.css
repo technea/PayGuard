@@ -67,15 +67,15 @@ html,body {
   -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-optical-sizing:auto;
 }
 body { min-height:100vh; font-size:15px !important; line-height:1.55 !important; letter-spacing:-.008em; }
-body :where(h1,h2,h3,h4,h5,h6,p,li,label,small,strong,b,a,button,input,select,textarea) { font-family:var(--pg-design-font) !important; }
-body :where(h1,h2,h3,h4,h5,h6) { color:var(--pg-design-ink); text-wrap:balance; }
-body :where(code,pre,kbd,samp,.mono,.font-mono,.code-pill,.tech-value,.metric-mono) {
+html body *:not(code):not(pre):not(kbd):not(samp) { font-family:var(--pg-design-font) !important; }
+html body :is(h1,h2,h3,h4,h5,h6) { color:var(--pg-design-ink); text-wrap:balance; }
+html body :is(code,pre,kbd,samp,.mono,.font-mono,.code-pill,.tech-value,.metric-mono) {
   font-family:var(--pg-design-mono) !important; font-variant-numeric:tabular-nums;
 }
 body :where(.workspace-shell,.ss-shell,.calc-app,.app,.layout,.security-shell) {
   background-color:var(--pg-design-canvas) !important; background-image:none !important; color:var(--pg-design-ink);
 }
-body :where(.brand-header,.ss-topbar,.topbar,.top,.site-nav,.sec-header,header) {
+body :where(.brand-header,.ss-topbar,.topbar,.top,.site-nav,.sec-header) {
   background-color:var(--pg-design-surface) !important; background-image:none !important;
   border-color:var(--pg-design-border) !important; box-shadow:none !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
 }
