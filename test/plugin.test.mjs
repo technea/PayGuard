@@ -98,10 +98,15 @@ test('URL Sentinel flags a one-character lookalike against an independent truste
   assert.ok(result.checks.some(c => c.id === 'trusted_domain_mismatch'));
   assert.ok(result.checks.some(c => c.id === 'possible_lookalike_domain'));
 });
-test('URL Sentinel recognizes an independently supplied trusted-domain match without calling it guaranteed safe', async () => {
+test('URL Sentinel treats an independently supplied expected-domain match as contextual, not verified', async () => {
   const result = await analyzeUrlSecurity({ url: 'https://app.paybox.sh/', expectedDomain: 'paybox.sh' });
-  assert.equal(result.verdict, 'EXPECTED_DOMAIN_MATCH');
-  assert.ok(result.summary.includes('not a guarantee'));
+  assert.equal(result.verdict, 'UNVERIFIED');
+  assert.equal(result.riskLevel, 'UNKNOWN');
+  assert.match(result.summary, /contextual only/i);
+  const match = result.checks.find(check => check.id === 'trusted_domain_match');
+  assert.ok(match);
+  assert.equal(match.severity, 'info');
+  assert.equal(match.status, 'observed');
 });
 test('URL Sentinel highlights embedded credentials, HTTP and URL shorteners', async () => {
   const credentialUrl = await analyzeUrlSecurity({ url: 'http://user:secret@bit.ly/path' });

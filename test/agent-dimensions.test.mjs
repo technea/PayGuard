@@ -132,8 +132,8 @@ test("7. All ERROR and NOT_CHECKED records produce securityVerdict UNKNOWN", () 
   assert.equal(dims.securityVerdict, "UNKNOWN");
 });
 
-// ── All VERIFIED → securityVerdict PASS ──────────────────────────────────
-test("8. All VERIFIED records with fresh data produce securityVerdict PASS", () => {
+// ── URL expected-domain match remains inconclusive ─────────────────────────
+test("8. A supplied expected-domain match cannot make the assessment PASS", () => {
   const records = [
     {
       id: "1",
@@ -145,14 +145,15 @@ test("8. All VERIFIED records with fresh data produce securityVerdict PASS", () 
     {
       id: "2",
       source: "payguard_analyze_url",
-      status: "VERIFIED",
+      status: "UNVERIFIED",
       rawOutput: { verdict: "EXPECTED_DOMAIN_MATCH", dataStatus: "AVAILABLE" },
       evidence: []
     }
   ];
   const dims = deriveSecurityDimensions(records);
-  assert.equal(dims.securityVerdict, "PASS");
-  assert.equal(dims.dataStatus, "FRESH");
+  assert.equal(dims.securityVerdict, "UNKNOWN");
+  assert.equal(dims.verificationStatus, "VERIFIED");
+  assert.equal(dims.dataStatus, "STALE");
 });
 
 // ── buildNormalizedFindings ───────────────────────────────────────────────

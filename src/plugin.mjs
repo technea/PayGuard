@@ -1006,7 +1006,7 @@ export async function analyzeUrlSecurity(input, options = {}) {
   if (trustedDomains.length) {
     const matched = trustedDomains.some(domain => hostnameMatches(host, domain));
     if (matched) {
-      addUrlCheck("trusted_domain_match", "info", "The hostname matches a domain provided separately as trusted. This does not guarantee the page itself is safe.", "pass");
+      addUrlCheck("trusted_domain_match", "info", "The hostname matches a separately supplied expected-domain reference. This is contextual evidence only; it does not verify the website, its content, or its safety.", "observed");
     } else {
       addUrlCheck("trusted_domain_mismatch", "high", "The hostname does not match any independently supplied trusted domain. Do not assume this is the expected service.");
       const hostRoot = registrableGuess(host);
@@ -1174,9 +1174,9 @@ export async function analyzeUrlSecurity(input, options = {}) {
     summary = "No exact match was returned by the configured reputation providers for this redacted URL scope. This does not establish domain legitimacy or page safety; the URL remains unverified.";
     recommendation = "Verify the exact domain independently before connecting a wallet, approving a transaction, or entering sensitive information. Never enter a seed phrase or private key.";
   } else if (trustedMatched) {
-    verdict = "EXPECTED_DOMAIN_MATCH"; riskLevel = "LOW";
-    summary = "The URL matches a separately supplied trusted domain and no heuristic warning was found. This is not a guarantee that the page or payment request is safe.";
-    recommendation = "Continue to inspect any payment request and never share a seed phrase or private key.";
+    verdict = "UNVERIFIED"; riskLevel = "UNKNOWN";
+    summary = "The hostname matches a separately supplied expected-domain reference. That comparison is contextual only and does not establish domain ownership, website legitimacy, or page safety; the URL remains UNVERIFIED / UNKNOWN.";
+    recommendation = "Verify the exact domain and the page independently before connecting a wallet, signing, paying, or entering sensitive information. Never enter a seed phrase or private key.";
   } else {
     verdict = "UNVERIFIED"; riskLevel = "UNKNOWN";
     summary = "No strong local warning signal was found, but this URL has not been verified against a threat-intelligence service or independently trusted domain.";
@@ -1188,8 +1188,6 @@ export async function analyzeUrlSecurity(input, options = {}) {
     statusCategory = "HIGH RISK";
   } else if (verdict === "SUSPICIOUS" || verdict === "CAUTION") {
     statusCategory = "SUSPICIOUS";
-  } else if (verdict === "EXPECTED_DOMAIN_MATCH") {
-    statusCategory = "NO KNOWN ISSUES FOUND";
   } else {
     statusCategory = "UNVERIFIED";
   }

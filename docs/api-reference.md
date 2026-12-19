@@ -95,7 +95,7 @@ Response (trimmed):
 }
 ```
 
-Current URL verdicts: `KNOWN_MALICIOUS`, `SUSPICIOUS`, `CAUTION`, and `UNVERIFIED`. A no-match from configured reputation feeds does not lower risk or establish legitimacy; it remains `UNVERIFIED` with `UNKNOWN` risk. `NO_KNOWN_THREAT` is a legacy value and must be treated as `UNVERIFIED`. An independently supplied expected-domain match is a separate observation, not a safety verdict.
+Current URL verdicts: `KNOWN_MALICIOUS`, `SUSPICIOUS`, `CAUTION`, and `UNVERIFIED`. A no-match from configured reputation feeds does not lower risk or establish legitimacy; it remains `UNVERIFIED` with `UNKNOWN` risk. Legacy `NO_KNOWN_THREAT` and `EXPECTED_DOMAIN_MATCH` values must be treated as `UNVERIFIED`. An independently supplied expected-domain match is contextual evidence only, not website ownership or safety verification.
 
 ---
 

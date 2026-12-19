@@ -43,7 +43,7 @@ test('explicit execution failure is represented as ERROR', () => {
 });
 
 test('maps actual PayGuard URL verdicts without treating unknown as safe', () => {
-  const official = normalizeToolResult('payguard_analyze_url', {
+  const expectedDomain = normalizeToolResult('payguard_analyze_url', {
     verdict: 'EXPECTED_DOMAIN_MATCH', riskLevel: 'LOW', statusCategory: 'VERIFIED OFFICIAL'
   });
   const suspicious = normalizeToolResult('payguard_analyze_url', {
@@ -52,7 +52,7 @@ test('maps actual PayGuard URL verdicts without treating unknown as safe', () =>
   const noKnownThreat = normalizeToolResult('payguard_analyze_url', {
     verdict: 'NO_KNOWN_THREAT', riskLevel: 'LOW'
   });
-  assert.equal(official.status, 'VERIFIED');
+  assert.equal(expectedDomain.status, 'UNVERIFIED');
   assert.equal(suspicious.status, 'RISK_DETECTED');
   assert.equal(noKnownThreat.status, 'UNVERIFIED');
 });

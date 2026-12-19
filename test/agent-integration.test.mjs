@@ -92,11 +92,11 @@ test("integrated investigation returns normalized evidence from existing handler
     targetPlugin: fakePlugin
   });
   assert.deepEqual(calls, ["payguard_analyze_url"]);
-  assert.equal(report.overallStatus, "VERIFIED");
+  assert.equal(report.overallStatus, "UNVERIFIED");
   assert.equal(report.evidence[0].source, "payguard_analyze_url");
-  assert.equal(report.evidence[0].status, "VERIFIED");
+  assert.equal(report.evidence[0].status, "UNVERIFIED");
   assert.equal(report.execution.mode, "EXPLICIT_PLAN");
-  assert.equal(report.assessment.decision, "ALLOW");
+  assert.notEqual(report.assessment.decision, "ALLOW");
 });
 
 test("runner evidence, payment correlation, and Evidence Core form one verified pipeline", async () => {
