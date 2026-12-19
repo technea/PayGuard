@@ -64,7 +64,7 @@ An optional check ending in ERROR, UNVERIFIED, or NOT_CHECKED sets degraded: tru
 | Existing tool | Conservative mapping |
 |---|---|
 | Payment intent | PASS → VERIFIED; BLOCK → RISK_DETECTED; REVIEW → UNVERIFIED |
-| URL analysis | EXPECTED_DOMAIN_MATCH → VERIFIED; known malicious/suspicious/caution → RISK_DETECTED; no-known-threat → UNVERIFIED |
+| URL analysis | Known malicious/suspicious/caution → RISK_DETECTED; expected-domain match and no-known-threat → UNVERIFIED. A hostname comparison is contextual evidence, not website verification. |
 | Threat report | Uses its underlying URL verdict; report creation is not a separate safety proof |
 | Calldata | PASS → VERIFIED; BLOCK or known risk reason → RISK_DETECTED; unsupported/ambiguous review → UNVERIFIED |
 | Token/address | Provider-backed PASS with dataStatus AVAILABLE → VERIFIED; BLOCK/REVIEW with provider findings → RISK_DETECTED; unavailable → UNVERIFIED |
