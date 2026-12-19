@@ -302,7 +302,7 @@ function recordRequest(route, statusCode, durationSeconds) {
   DURATION_BUCKETS.forEach((bound, i) => { if (durationSeconds <= bound) hist.buckets[i]++; });
 }
 function recordVerdict(tool, verdict) {
-  const allowed = new Set(["PASS", "REVIEW", "BLOCK", "KNOWN_MALICIOUS", "SUSPICIOUS", "CAUTION", "NO_KNOWN_THREAT", "EXPECTED_DOMAIN_MATCH", "UNVERIFIED", "VERIFIED", "UNVERIFIED_CANDIDATE", "NO_VERIFIED_MATCH", "SUSPICIOUS_LOOKALIKE", "THREAT_MATCH"]);
+  const allowed = new Set(["PASS", "REVIEW", "BLOCK", "KNOWN_MALICIOUS", "SUSPICIOUS", "CAUTION", "NO_KNOWN_THREAT", "EXPECTED_DOMAIN_MATCH", "UNVERIFIED", "VERIFIED", "UNVERIFIED_CANDIDATE", "NO_VERIFIED_MATCH", "SUSPICIOUS_LOOKALIKE", "THREAT_MATCH", "SAFE"]);
   if (allowed.has(verdict)) inc(toolVerdicts, tool + "|" + verdict);
 }
 function renderMetrics() {
@@ -1191,7 +1191,7 @@ async function requestHandler(req, res) {
         service: "payguard-base-ecosystem-directory",
         mode: "bundled-snapshot-no-network",
         ...searchLocalBaseEcosystem(parsed.searchParams.get("q"), { limit }),
-        note: "Directory membership only. It is not a security verdict and not proof of domain ownership."
+        note: "Registered Base ecosystem directory entries receive the SAFE policy verdict in URL Analysis. Exact malicious or suspicious-lookalike threat evidence takes precedence."
       }, { "cache-control": "no-store" });
     }
     if (req.method === "GET" && (parsed.pathname === "/api/threat-intelligence" || parsed.pathname === "/api/threat-intelligence/status")) {
