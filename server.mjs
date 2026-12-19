@@ -452,7 +452,14 @@ const routes = new Map([
         : Promise.resolve({ status: "NOT_REQUESTED", domain: null }),
       input?.checkThreatIntelligence === false || !domainHostname
         ? Promise.resolve({ status: "NOT_REQUESTED", findings: [], sources: [] })
-        : inspectThreatIntelligence(input.url)
+        : inspectThreatIntelligence(input.url).catch(error => {
+            // A URL the threat feeds cannot parse (for example embedded credentials) must still get the
+            // analyzer's own verdict. Report the lookup as unavailable instead of failing the whole request.
+            if (error?.statusCode !== 422) throw error;
+            return { status: "UNAVAILABLE", verdict: "UNKNOWN", matched: false, findings: [], sources: [],
+              source_coverage: { available: 0, total: 0 },
+              coverage: { complete: false, exact_match: false, summary: "The threat-intelligence lookup could not parse this URL, so nothing was checked against threat data. This is unknown, not safe.", available_sources: [], unavailable_sources: [] } };
+          })
     ]);
     // Exact Base catalog membership is directory evidence only, never a security verdict.
     const baseEcosystem = lookupLocalBaseEcosystem(input?.url);
@@ -496,6 +503,9 @@ const routes = new Map([
     const domainIdentity = resolveDomainIdentity({
       hostname: domainHostname, baseEcosystem, threatIntelligence, baseVerdict: combinedResult.verdict
     });
+    // "Official" now means first-party verified. The reference-list flag stays available separately.
+    combinedResult.referenceListed = combinedResult.isOfficialBaseProject === true;
+    combinedResult.isOfficialBaseProject = domainIdentity.status === "OFFICIAL_DOMAIN_VERIFIED";
     // Report ecosystem membership as its own informational finding.
     // It must never change the security verdict or risk level.
     const membershipCheck = baseEcosystem

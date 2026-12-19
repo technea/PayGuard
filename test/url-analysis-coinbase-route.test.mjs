@@ -78,3 +78,28 @@ test("Base directory membership alone is a listing: UNVERIFIED verdict, no verif
   assert.equal(body.verdict, "UNVERIFIED");
   assert.equal(body.riskLevel, "UNKNOWN");
 });
+
+test("a URL with embedded credentials still gets the analyzer verdict instead of a 422", async () => {
+  const { status, body } = await analyze("https://www.coinbase.com@evil.example/");
+  assert.equal(status, 200);
+  assert.equal(body.verdict, "SUSPICIOUS");
+  assert.equal(body.threatIntelligence.status, "UNAVAILABLE");
+  assert.match(body.threatIntelligence.coverage.summary, /unknown, not safe/);
+  assert.notEqual(body.domainIdentity.status, "OFFICIAL_DOMAIN_VERIFIED");
+});
+
+test("isOfficialBaseProject follows first-party verification, not the reference list", async () => {
+  const unreviewed = (await analyze("https://base.org/", { fail: ["phantom"] })).body;
+  assert.equal(unreviewed.domainIdentity.status, "KNOWN_REFERENCE_UNREVIEWED");
+  assert.equal(unreviewed.isOfficialBaseProject, false);
+  assert.equal(unreviewed.referenceListed, true);
+  const verified = (await analyze("https://www.coinbase.com/", { fail: ["phantom"] })).body;
+  assert.equal(verified.isOfficialBaseProject, true);
+});
+
+test("two unavailable sources are incomplete coverage, so the verdict is not softened", async () => {
+  const { body } = await analyze("https://www.coinbase.com/", { fail: ["phantom", "metamask"] });
+  assert.equal(body.threatIntelligence.status, "PARTIAL");
+  assert.equal(body.verdict, "UNVERIFIED");
+  assert.equal(body.riskLevel, "UNKNOWN");
+});
