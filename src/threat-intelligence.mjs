@@ -56,12 +56,24 @@ async function fetchText(url, fetchImpl) {
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
     const response = await fetchImpl(url, { method: "GET", headers: { accept: "application/json, text/plain, application/yaml" }, signal: controller.signal, redirect: "error" });
-    if (!response?.ok) return { status: response?.status === 404 ? "NOT_FOUND" : "UNAVAILABLE" };
+    const http_status = Number.isInteger(response?.status) ? response.status : null;
+    if (!response?.ok) return { status: http_status === 404 ? "NOT_FOUND" : "UNAVAILABLE", http_status };
     const body = await response.text();
-    if (Buffer.byteLength(body, "utf8") > MAX_FEED_BYTES) return { status: "RESPONSE_TOO_LARGE" };
-    return { status: "AVAILABLE", body, fetchedAt: new Date().toISOString() };
-  } catch { return { status: controller.signal.aborted ? "TIMEOUT" : "UNAVAILABLE" }; }
+    if (Buffer.byteLength(body, "utf8") > MAX_FEED_BYTES) return { status: "RESPONSE_TOO_LARGE", http_status };
+    return { status: "AVAILABLE", body, fetchedAt: new Date().toISOString(), http_status };
+  } catch {
+    return { status: controller.signal.aborted ? "TIMEOUT" : "UNAVAILABLE", http_status: null,
+      failure_reason: controller.signal.aborted ? "REQUEST_TIMEOUT" : "FETCH_REJECTED" };
+  }
   finally { clearTimeout(timer); }
+}
+function summarizeFetchAttempt(endpoint, fetched) {
+  return {
+    endpoint,
+    status: fetched.status,
+    http_status: fetched.http_status ?? null,
+    failure_reason: fetched.failure_reason || null
+  };
 }
 async function loadSource(id, fetchImpl = globalThis.fetch) {
   const definition = SOURCES[id];
@@ -69,21 +81,28 @@ async function loadSource(id, fetchImpl = globalThis.fetch) {
   const cached = cache.get(id);
   if (cached && cached.expiresAt > Date.now()) return structuredClone(cached.value);
   if (typeof fetchImpl !== "function") return { source: id, status: "UNAVAILABLE" };
+  const fetch_attempts = [];
   let fetched = await fetchText(definition.url, fetchImpl);
+  fetch_attempts.push(summarizeFetchAttempt("PRIMARY", fetched));
   if (fetched.status !== "AVAILABLE") {
+    let fallbackIndex = 0;
     for (const fallbackUrl of definition.fallbackUrls || []) {
       const fallback = await fetchText(fallbackUrl, fetchImpl);
+      fallbackIndex += 1;
+      fetch_attempts.push(summarizeFetchAttempt("FALLBACK_" + fallbackIndex, fallback));
       if (fallback.status === "AVAILABLE") { fetched = fallback; break; }
       if (fallback.status !== "NOT_FOUND") fetched = fallback;
     }
   }
   if (fetched.status !== "AVAILABLE") {
-    if (cached?.value?.status === "AVAILABLE") return { ...structuredClone(cached.value), freshness: "STALE", refresh_status: fetched.status };
-    return { source: id, name: definition.name, status: fetched.status, fetched_at: null, count: 0 };
+    if (cached?.value?.status === "AVAILABLE") return {
+      ...structuredClone(cached.value), freshness: "STALE", refresh_status: fetched.status, fetch_attempts
+    };
+    return { source: id, name: definition.name, status: fetched.status, fetched_at: null, count: 0, fetch_attempts };
   }
   let parsed;
   try { parsed = id === "phantom" ? fetched.body : JSON.parse(fetched.body); }
-  catch { return { source: id, name: definition.name, status: "INVALID_RESPONSE", fetched_at: null, count: 0 }; }
+  catch { return { source: id, name: definition.name, status: "INVALID_RESPONSE", fetched_at: null, count: 0, fetch_attempts }; }
   let domains = [], allowlist = [], fuzzylist = [], addresses = [], protocols = [], tolerance = 1;
   if (id === "metamask") {
     domains = asStrings(parsed?.blacklist || parsed?.blocklist || []);
@@ -103,10 +122,11 @@ async function loadSource(id, fetchImpl = globalThis.fetch) {
     : false;
   if (!validSchema) {
     if (cached?.value?.status === "AVAILABLE") return { ...structuredClone(cached.value), freshness: "STALE", refresh_status: "INVALID_RESPONSE" };
-    return { source: id, name: definition.name, status: "INVALID_RESPONSE", fetched_at: null, count: 0 };
+    return { source: id, name: definition.name, status: "INVALID_RESPONSE", fetched_at: null, count: 0, fetch_attempts };
   }
   const snapshot = {
     source: id, name: definition.name, status: "AVAILABLE", fetched_at: fetched.fetchedAt, freshness: "FRESH",
+    fetch_attempts,
     domains: normalizeDomainSet(domains), allowlist: normalizeDomainSet(allowlist), fuzzylist: normalizeDomainSet(fuzzylist),
     addresses: [...new Set(addresses)], protocols: protocols.slice(0, 15000), tolerance
   };
@@ -280,6 +300,6 @@ export async function getThreatIntelligenceSourceStatus(options = {}) {
   const feeds = await Promise.all(ids.map(id => loadSource(id, options.fetchImpl || globalThis.fetch)));
   return feeds.map(feed => ({ source: feed.source, name: feed.name || SOURCES[feed.source]?.name || feed.source, status: feed.status,
     freshness: feed.freshness || "UNKNOWN", fetched_at: feed.fetched_at || null, count: feed.count || 0, refresh_status: feed.refresh_status || null,
-    role: SOURCE_ROLES[feed.source] || "OTHER" }));
+    role: SOURCE_ROLES[feed.source] || "OTHER", fetch_attempts: feed.fetch_attempts || [] }));
 }
 export function clearThreatIntelligenceCacheForTests() { cache.clear(); }

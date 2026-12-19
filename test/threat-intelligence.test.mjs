@@ -95,6 +95,10 @@ test("Phantom feed falls back to jsDelivr and parses the upstream YAML list sche
   assert.deepEqual(calls, ["primary", "fallback"]);
   assert.equal(phantom.status, "AVAILABLE");
   assert.equal(phantom.count, 2);
+  assert.deepEqual(phantom.fetch_attempts, [
+    { endpoint: "PRIMARY", status: "NOT_FOUND", http_status: 404, failure_reason: null },
+    { endpoint: "FALLBACK_1", status: "AVAILABLE", http_status: 200, failure_reason: null }
+  ]);
 });
 
 test("an available Phantom feed with no matching URL reports NO_MATCH, not a zero-entry feed", async () => {
@@ -222,4 +226,23 @@ test("malformed upstream schemas are reported as INVALID_RESPONSE, not empty cle
   const metamask = result.sources.find(source => source.source === "metamask");
   assert.equal(metamask.status, "INVALID_RESPONSE");
   assert.equal(result.verdict, "UNKNOWN");
+});
+
+
+test("source status exposes primary and fallback HTTP outcomes when a feed is unavailable", async () => {
+  clearThreatIntelligenceCacheForTests();
+  const fixture = fixtureFetch();
+  const fetchImpl = async url => {
+    const value = String(url);
+    if (value.includes("raw.githubusercontent.com/phantom/blocklist")) return new Response("missing", { status: 404 });
+    if (value.includes("cdn.jsdelivr.net/gh/phantom/blocklist")) return new Response("missing", { status: 404 });
+    return fixture(url);
+  };
+  const status = await getThreatIntelligenceSourceStatus({ fetchImpl });
+  const phantom = status.find(source => source.source === "phantom");
+  assert.equal(phantom.status, "NOT_FOUND");
+  assert.deepEqual(phantom.fetch_attempts, [
+    { endpoint: "PRIMARY", status: "NOT_FOUND", http_status: 404, failure_reason: null },
+    { endpoint: "FALLBACK_1", status: "NOT_FOUND", http_status: 404, failure_reason: null }
+  ]);
 });
