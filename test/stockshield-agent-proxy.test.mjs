@@ -716,7 +716,7 @@ test("proxyStockShieldRequest forwards bounded full-directory suggestions as a r
 
 test("StockShield Agent header uses a compact, aligned Calculator-style theme icon button", () => {
   const html = readFileSync(path.join(process.cwd(), "public", "assets", "stockshield-agent.html"), "utf8");
-  const buttonStart = html.indexOf('<button class="theme-toggle" id="agent-theme-toggle"');
+  const buttonStart = html.indexOf('<button class="theme-toggle pg-theme-toggle" id="agent-theme-toggle"');
   const buttonEnd = html.indexOf("</button>", buttonStart);
   assert.ok(buttonStart >= 0 && buttonEnd > buttonStart, "Agent header theme button must remain present.");
   const button = html.slice(buttonStart, buttonEnd);
