@@ -967,7 +967,7 @@ async function requestHandler(req, res) {
         mode: "read-only",
         threatIntelligenceConfigured: true,
         publicThreatIntelligenceConfigured: true,
-        publicThreatIntelligenceSources: ["MetaMask eth-phishing-detect", "ScamSniffer", "Phantom blocklist", "DefiLlama protocols"],
+        publicThreatIntelligenceSources: ["MetaMask eth-phishing-detect", "ScamSniffer domain database", "ScamSniffer address database", "DefiLlama protocols"],
         externalReputationConfigured: Boolean(
           (process.env.PHISHTANK_API_KEY && process.env.PHISHTANK_API_KEY.trim()) ||
           (process.env.URLHAUS_AUTH_KEY && process.env.URLHAUS_AUTH_KEY.trim())
