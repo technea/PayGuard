@@ -724,8 +724,8 @@ test("StockShield Agent header uses a compact, aligned Calculator-style theme ic
   assert.doesNotMatch(button, /(?:Light|Dark) mode/);
   assert.ok(html.includes(".top-actions .theme-toggle{display:inline-flex;align-items:center;justify-content:center;flex:0 0 40px;width:40px;min-width:40px;height:40px;min-height:40px;padding:0;"));
   assert.ok(html.includes('themeButton.innerHTML=value==="dark"?moonThemeIcon:sunThemeIcon'));
-  assert.doesNotMatch(html, /themeButton\\.textContent=value/);
-  assert.match(html, /themeButton\\.setAttribute\\("aria-label"/);
+  assert.ok(!html.includes("themeButton.textContent=value"));
+  assert.ok(html.includes('themeButton.setAttribute("aria-label"'));
   assert.ok(html.includes('localStorage.setItem("payguard-theme",next)'));
 });
 
