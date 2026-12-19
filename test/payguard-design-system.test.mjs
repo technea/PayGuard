@@ -71,3 +71,33 @@ test("Calculator stays standalone and does not gain dashboard navigation", () =>
   assert.doesNotMatch(page, /pg-workspace-sidebar|calc-sidebar/);
   assert.doesNotMatch(shell, /href="\/calculators"/);
 });
+
+test("the four dashboard workspaces use the Base light palette without changing other routes", () => {
+  for (const routeSelector of [
+    ':has(.workspace-shell)',
+    ':has(.ss-shell)',
+    ':has(.app .layout)',
+    ':has(.workstation-sidebar)',
+    ':has(#p-url)'
+  ]) {
+    assert.ok(css.includes(routeSelector), "Missing dashboard palette scope " + routeSelector);
+  }
+  for (const swatch of [
+    '--pg-design-canvas:#FFFFFF',
+    '--pg-design-surface:#FFFFFF',
+    '--pg-design-raised:#EEF0F3',
+    '--pg-design-border:#DEE1E7',
+    '--pg-design-border-strong:#B1B7C3',
+    '--pg-design-ink:#0A0B0D',
+    '--pg-design-body:#32353D',
+    '--pg-design-muted:#5B616E',
+    '--pg-design-accent:#0000FF'
+  ]) {
+    assert.ok(css.includes(swatch), "Missing Base light palette swatch " + swatch);
+  }
+  assert.ok(css.includes('body[data-theme="light"]:has(.workstation-sidebar)'));
+  assert.ok(css.includes('.ss-button-primary'));
+  assert.ok(css.includes('#p-url #go'));
+  assert.ok(css.includes('--pg-design-canvas:#080c14'));
+  assert.ok(css.includes('--pg-design-canvas:#f5f7fb'));
+});
