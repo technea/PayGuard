@@ -299,7 +299,7 @@ export function createMcpHttpHandler({
     return Buffer.concat(chunks).toString("utf8");
   }
 
-  async function processJsonRpcMessage(message, session, effectiveVersion) {
+  async function processJsonRpcMessage(message, session, effectiveVersion, headerSupplied = false) {
     if (!message || typeof message !== "object") {
       return {
         jsonrpc: "2.0",
@@ -333,8 +333,9 @@ export function createMcpHttpHandler({
         };
       }
 
-      // Check consistency between header and initialize param
-      if (effectiveVersion && requestedVersion && effectiveVersion !== requestedVersion && params?.protocolVersion) {
+      // Check consistency between header and initialize param. The MCP-Protocol-Version header
+      // is only sent after initialization, so an initialize without it negotiates from params.
+      if (headerSupplied && effectiveVersion && requestedVersion && effectiveVersion !== requestedVersion && params?.protocolVersion) {
         return {
           jsonrpc: "2.0",
           id,
@@ -363,7 +364,10 @@ export function createMcpHttpHandler({
           serverInfo: {
             name: targetPlugin.name || "PayGuard",
             version: targetPlugin.version || "0.1.0"
-          }
+          },
+          ...(typeof targetPlugin.instructions === "string" && targetPlugin.instructions.trim()
+            ? { instructions: targetPlugin.instructions }
+            : {})
         }
       };
     }
@@ -704,10 +708,10 @@ export function createMcpHttpHandler({
             error: { code: -32600, message: "Invalid Request: empty batch array." }
           }));
         }
-        const results = await Promise.all(parsedBody.map(m => processJsonRpcMessage(m, session, effectiveVersion)));
+        const results = await Promise.all(parsedBody.map(m => processJsonRpcMessage(m, session, effectiveVersion, Boolean(reqProtocolHeader))));
         responsePayload = results.filter(Boolean);
       } else {
-        responsePayload = await processJsonRpcMessage(parsedBody, session, effectiveVersion);
+        responsePayload = await processJsonRpcMessage(parsedBody, session, effectiveVersion, Boolean(reqProtocolHeader));
       }
 
       // Notification only: 202 Accepted without body
