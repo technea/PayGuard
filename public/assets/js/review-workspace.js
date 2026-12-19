@@ -147,8 +147,8 @@
     const result = detail.result || {};
     const verdict = String(result.verdict || "UNVERIFIED").toUpperCase();
     const domainVerdicts = {
-      EXPECTED_DOMAIN_MATCH: "PASS",
-      NO_KNOWN_THREAT: "PASS",
+      EXPECTED_DOMAIN_MATCH: "REVIEW",
+      NO_KNOWN_THREAT: "REVIEW",
       CAUTION: "REVIEW",
       KNOWN_MALICIOUS: "BLOCK",
       SUSPICIOUS: "BLOCK"
