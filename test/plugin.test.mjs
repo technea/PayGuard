@@ -155,14 +155,16 @@ test("PhishTank unverified submissions remain REVIEW and cannot create a malicio
   assert.notEqual(result.verdict, "NO_KNOWN_THREAT");
 });
 
-test("PhishTank no-match is scoped to its database and does not prove legitimacy", async () => {
+test("PhishTank no-match remains UNVERIFIED/UNKNOWN and is not promoted to LOW risk", async () => {
   const result = await analyzeUrlSecurity({ url: "https://clean.example/path", checkReputation: true }, {
     phishTankApiKey: "test-api-key",
     fetchImpl: async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ results: { in_database: false } }) })
   });
   assert.equal(result.reputation.status, "NO_MATCH");
-  assert.equal(result.verdict, "NO_KNOWN_THREAT");
-  assert.match(result.summary, /does not prove the site is genuine/i);
+  assert.equal(result.verdict, "UNVERIFIED");
+  assert.equal(result.riskLevel, "UNKNOWN");
+  assert.match(result.summary, /does not establish domain legitimacy or page safety/i);
+  assert.ok(result.checks.some(check => check.id === "threat_intelligence_no_match" && check.status === "observed"));
 });
 
 test("URL Sentinel keeps unconfigured or unavailable PhishTank lookups fail-closed", async () => {
