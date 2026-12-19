@@ -634,7 +634,7 @@ test("URL Analysis dashboard restores shared navigation, theme control, and sing
   const html = await response.text();
   assert.match(html, /id="urlAnalysisPrototypeFrame"/);
   assert.match(html, /class="[^"]*pg-stockshield-frame/);
-  assert.match(html, /assets\/js\/dashboard-shell\.js\?v=design-system-20261219/);
+  assert.match(html, /assets\/js\/dashboard-shell\.js\?v=icon-only-theme-20261219/);
   assert.match(html, /class="pg-sidebar agent-sidebar pg-workspace-sidebar"/);
   assert.match(html, /id="payguard-theme-toggle"/);
   assert.equal((html.match(/class="pg-theme-toggle"/g) || []).length, 1);
