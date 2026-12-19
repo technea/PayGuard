@@ -1345,7 +1345,14 @@
     <link rel="stylesheet" href="/assets/css/base-product-ui.css?v=base-cockpit-v1">
     <link rel="stylesheet" href="/assets/css/payguard-workspace-nav.css?v=workspace-nav-v4">
 
-    <script>try{var pgTheme=localStorage.getItem("payguard-theme");if(pgTheme!=="light"&&pgTheme!=="dark")pgTheme="light";document.documentElement.dataset.theme=pgTheme;document.documentElement.classList.toggle("dark",pgTheme==="dark");}catch(e){document.documentElement.dataset.theme="light";document.documentElement.classList.remove("dark");}</script>
+    <script>document.documentElement.dataset.theme="dark";document.documentElement.classList.add("dark");</script>
+    <style id="payguard-landing-dark-only">
+      :root { color-scheme: dark; }
+      html, body, .workspace-shell, .pg-main-column { background-color:#000 !important; color:#fff !important; }
+      .module-card, .tele-stat-pill, .pg-sidebar, .pg-sidebar-brand, .pg-sidebar-foot { background-color:#0a0a0a !important; }
+      .module-nav-bar, .module-card, .tele-stat-pill { border-color:#1a1a1a !important; }
+      body { color-scheme:dark; }
+    </style>
   <link rel="stylesheet" href="/assets/css/payguard-design-system.css?v=design-system-20261219">
 </head>
 <body>
