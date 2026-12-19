@@ -15,7 +15,6 @@ function feeds({ fail = [], block = [], fuzzy = [] } = {}) {
     if (u.includes("eth-phishing-detect")) return fail.includes("metamask") ? down() : json({ blacklist: [], whitelist: ["coinbase.com"], fuzzylist: fuzzy, tolerance: 1 });
     if (u.includes("blacklist/domains.json")) return fail.includes("scamDomains") ? down() : json(["unrelated-bad.example", ...block]);
     if (u.includes("blacklist/address.json")) return fail.includes("scamAddresses") ? down() : json(["0x" + "a".repeat(40)]);
-    if (u.includes("phantom")) return fail.includes("phantom") ? down() : text("blocklist:\n  - url: other-bad.example\n");
     if (u.includes("api.llama.fi/protocols")) return fail.includes("defillama") ? down() : json([{ name: "Coinbase", slug: "coinbase", url: "https://www.coinbase.com", audits: "2", audit_links: ["https://example.com/audit.pdf"] }]);
     return down();
   };
@@ -23,17 +22,17 @@ function feeds({ fail = [], block = [], fuzzy = [] } = {}) {
 const inspect = (url, opts) => { clearThreatIntelligenceCacheForTests(); return inspectThreatIntelligence(url, { fetchImpl: feeds(opts) }); };
 
 test("partial coverage names the available and the unavailable sources and never says no lookup occurred", async () => {
-  const intel = await inspect("https://www.coinbase.com/", { fail: ["phantom"] });
+  const intel = await inspect("https://www.coinbase.com/", { fail: ["metamask"] });
   assert.equal(intel.status, "PARTIAL");
-  assert.deepEqual(intel.source_coverage, { available: 2, total: 3, contextual_available: 2, contextual_total: 2 });
+  assert.deepEqual(intel.source_coverage, { available: 1, total: 2, contextual_available: 2, contextual_total: 2 });
   assert.equal(intel.coverage.complete, false);
-  assert.match(intel.coverage.summary, /No exact match was returned by the 2 of 3 available domain blocklists/);
-  assert.match(intel.coverage.summary, /Phantom blocklist \(UNAVAILABLE\)/);
+  assert.match(intel.coverage.summary, /No exact match was returned by the 1 of 2 available domain blocklists/);
+  assert.match(intel.coverage.summary, /MetaMask eth-phishing-detect \(UNAVAILABLE\)/);
   assert.match(intel.coverage.summary, /not safe/);
   assert.doesNotMatch(intel.coverage.summary, /has not been verified against a threat-intelligence service|no lookup/i);
   assert.deepEqual(intel.coverage.unavailable_sources.map(s => s.name), ["Phantom blocklist"]);
   assert.equal(intel.verdict, "UNKNOWN");
-  assert.deepEqual(intel.coverage.domain_blocklists, { available: 2, total: 3 });
+  assert.deepEqual(intel.coverage.domain_blocklists, { available: 1, total: 2 });
   assert.equal(intel.coverage.contextual_sources.available, 2);
 });
 
@@ -41,13 +40,13 @@ test("complete coverage says all sources answered, and still claims no safety", 
   const intel = await inspect("https://www.coinbase.com/");
   assert.equal(intel.status, "NO_MATCH");
   assert.equal(intel.coverage.complete, true);
-  assert.match(intel.coverage.summary, /all 3 available domain blocklists/);
+  assert.match(intel.coverage.summary, /all 2 available domain blocklists/);
   assert.match(intel.coverage.summary, /not proof/);
   assert.equal(intel.coverage.unavailable_sources.length, 0);
 });
 
 test("with no source responding the result is unknown, not safe", async () => {
-  const intel = await inspect("https://www.coinbase.com/", { fail: ["metamask", "scamDomains", "scamAddresses", "phantom", "defillama"] });
+  const intel = await inspect("https://www.coinbase.com/", { fail: ["metamask", "scamDomains", "scamAddresses", "defillama"] });
   assert.equal(intel.status, "UNAVAILABLE");
   assert.match(intel.coverage.summary, /unknown, not safe/);
 });
@@ -153,13 +152,12 @@ test("context feed outages do not reduce domain blocklist coverage", async () =>
     if (value.includes("eth-phishing-detect")) return json({ blacklist: [], whitelist: [], fuzzylist: [] });
     if (value.includes("blacklist/domains.json")) return json(["unrelated-bad.example"]);
     if (value.includes("blacklist/address.json")) return down();
-    if (value.includes("phantom/blocklist")) return text("blocklist:\n  - url: unrelated-bad.example\n");
     if (value.includes("api.llama.fi/protocols")) return down();
     return down();
   };
   const intel = await inspectThreatIntelligence("https://clean-example.invalid", { fetchImpl });
   assert.equal(intel.status, "NO_MATCH");
-  assert.deepEqual(intel.source_coverage, { available: 3, total: 3, contextual_available: 0, contextual_total: 2 });
+  assert.deepEqual(intel.source_coverage, { available: 2, total: 2, contextual_available: 0, contextual_total: 2 });
   assert.equal(intel.coverage.complete, true);
   assert.deepEqual(intel.coverage.contextual_sources.unavailable_sources.map(item => item.name), [
     "ScamSniffer address database", "DefiLlama protocol directory"
@@ -190,7 +188,7 @@ test("a security verdict from the analyzer also withholds identity", () => {
 test("describeCoverage counts a stale source as unavailable", () => {
   const sources = [
     { source: "metamask", name: "A", status: "AVAILABLE", freshness: "STALE", role: "DOMAIN_BLOCKLIST" },
-    { source: "phantom", name: "B", status: "AVAILABLE", freshness: "FRESH", role: "DOMAIN_BLOCKLIST" }
+    { source: "scamsnifferDomains", name: "B", status: "AVAILABLE", freshness: "FRESH", role: "DOMAIN_BLOCKLIST" }
   ];
   const c = describeCoverage(sources, false, false);
   assert.deepEqual(c.unavailable_sources.map(s => [s.name, s.status]), [["A", "STALE"]]);
@@ -221,53 +219,3 @@ test("every evidence-backed official hostname is on the plugin's reference list 
 });
 
 
-test("Phantom blocklist loads from the canonical repository-root endpoint", async () => {
-  clearThreatIntelligenceCacheForTests();
-  const requested = [];
-  const primary = "https://raw.githubusercontent.com/phantom/blocklist/refs/heads/master/blocklist.yaml";
-  const obsolete = "https://raw.githubusercontent.com/phantom/blocklist/master/blocklist/blocklist.yaml";
-  const fetchImpl = async url => {
-    const value = String(url);
-    requested.push(value);
-    if (value.includes("eth-phishing-detect")) return json({ blacklist: [], whitelist: [], fuzzylist: [] });
-    if (value.includes("blacklist/domains.json")) return json(["unrelated-bad.example"]);
-    if (value.includes("blacklist/address.json")) return json(["0x" + "a".repeat(40)]);
-    if (value === primary) return text('- url: phantom-bad.example\nversionTag: "0.13.0"\n');
-    if (value.includes("api.llama.fi/protocols")) return json([{ name: "Example", url: "https://example.test" }]);
-    return down();
-  };
-  const intel = await inspectThreatIntelligence("https://phantom-bad.example/", { fetchImpl });
-  const phantom = intel.sources.find(source => source.source === "phantom");
-  assert.ok(requested.includes(primary), "canonical Phantom URL must be requested");
-  assert.ok(!requested.includes(obsolete), "obsolete nested path must never be requested");
-  assert.equal(phantom.status, "AVAILABLE");
-  assert.equal(phantom.freshness, "FRESH");
-  assert.equal(phantom.count, 1);
-  assert.equal(intel.verdict, "KNOWN_MALICIOUS");
-  assert.equal(intel.findings.some(item => item.source === "PHANTOM" && item.matched_domain === "phantom-bad.example"), true);
-});
-
-test("Phantom CDN fallback uses the repository-root blocklist path", async () => {
-  clearThreatIntelligenceCacheForTests();
-  const requested = [];
-  const primary = "https://raw.githubusercontent.com/phantom/blocklist/refs/heads/master/blocklist.yaml";
-  const fallback = "https://cdn.jsdelivr.net/gh/phantom/blocklist@master/blocklist.yaml";
-  const fetchImpl = async url => {
-    const value = String(url);
-    requested.push(value);
-    if (value.includes("eth-phishing-detect")) return json({ blacklist: [], whitelist: [], fuzzylist: [] });
-    if (value.includes("blacklist/domains.json")) return json(["unrelated-bad.example"]);
-    if (value.includes("blacklist/address.json")) return json(["0x" + "a".repeat(40)]);
-    if (value === primary) return down();
-    if (value === fallback) return text('- url: phantom-bad.example\nversionTag: "0.13.0"\n');
-    if (value.includes("api.llama.fi/protocols")) return json([{ name: "Example", url: "https://example.test" }]);
-    return down();
-  };
-  const intel = await inspectThreatIntelligence("https://phantom-bad.example/", { fetchImpl });
-  const phantom = intel.sources.find(source => source.source === "phantom");
-  assert.ok(requested.includes(primary), "primary Phantom URL must be attempted first");
-  assert.ok(requested.includes(fallback), "correct jsDelivr fallback URL must be attempted");
-  assert.equal(phantom.status, "AVAILABLE");
-  assert.equal(phantom.freshness, "FRESH");
-  assert.equal(intel.verdict, "KNOWN_MALICIOUS");
-});
