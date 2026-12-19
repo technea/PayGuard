@@ -53,8 +53,10 @@ test('seven tool families map to conservative evidence states', () => {
   assert.equal(normalizeToolStatus('payguard_scan_wallet_tokens', fixtures.walletClean).status, 'VERIFIED');
 });
 
-test('unknown and no-match results never become VERIFIED', () => {
+test('unknown, no-match, and expected-domain results never become VERIFIED', () => {
   assert.equal(normalizeToolStatus('payguard_analyze_url', { verdict: 'NO_KNOWN_THREAT' }).status, 'UNVERIFIED');
+  assert.equal(normalizeToolStatus('payguard_analyze_url', { verdict: 'EXPECTED_DOMAIN_MATCH' }).status, 'UNVERIFIED');
+  assert.equal(normalizeToolStatus('payguard_prepare_threat_report', { verdict: 'EXPECTED_DOMAIN_MATCH' }).status, 'UNVERIFIED');
   assert.equal(normalizeToolStatus('payguard_analyze_url', { verdict: 'MYSTERY' }).status, 'UNVERIFIED');
 });
 
