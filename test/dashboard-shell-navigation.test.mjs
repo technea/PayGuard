@@ -30,6 +30,9 @@ test("shared workspace navigation contains every supported module destination", 
 
 const dashboard = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
 const navigationCss = readFileSync(new URL("../public/assets/css/payguard-workspace-nav.css", import.meta.url), "utf8");
+const stockShieldPage = readFileSync(new URL("../public/stockshield.html", import.meta.url), "utf8");
+const stockUrlPage = readFileSync(new URL("../public/stock-url-analysis.html", import.meta.url), "utf8");
+const agentPage = readFileSync(new URL("../public/assets/stockshield-agent.html", import.meta.url), "utf8");
 
 test("dashboard menu and global theme control are present in server-rendered HTML", () => {
   assert.match(dashboard, /<aside class="pg-sidebar agent-sidebar pg-workspace-sidebar"/);
@@ -37,7 +40,7 @@ test("dashboard menu and global theme control are present in server-rendered HTM
   assert.equal([...dashboard.matchAll(/class="pg-theme-toggle"/g)].length, 1);
   assert.match(dashboard, /<main class="pg-main-column">/);
   assert.match(dashboard, /dashboard-shell\.js\?v=nav-v6/);
-  assert.match(dashboard, /payguard-workspace-nav\.css\?v=workspace-nav-v3/);
+  assert.match(dashboard, /payguard-workspace-nav\.css\?v=workspace-nav-v4/);
   for (const path of ["/dashboard", "/stockshield", "/stock-url-analysis", "/agent"]) {
     assert.ok(dashboard.includes('href="' + path + '"'), "Dashboard HTML is missing " + path);
   }
@@ -96,4 +99,17 @@ test("Agent shell is route-scoped and cannot constrain or relabel the URL dashbo
   const agent = initializeShellAt("/agent");
   assert.equal(agent.bodyClasses.has("pg-agent-workspace"), true);
   assert.equal(agent.insertedSidebars.length, 1);
+});
+
+
+test("all four workspaces load the same route-invariant sidebar stylesheet", () => {
+  for (const page of [dashboard, stockShieldPage, stockUrlPage, agentPage]) {
+    assert.match(page, /payguard-workspace-nav\.css\?v=workspace-nav-v4/);
+  }
+  assert.match(navigationCss, /\.pg-workspace-sidebar \.pg-sidebar-route-links\.pg-workspace-nav/);
+  assert.match(navigationCss, /grid-template-columns:\s*minmax\(0,\s*1fr\)\s*!important/);
+  assert.match(navigationCss, /min-height:\s*48px\s*!important/);
+  assert.match(navigationCss, /background:\s*var\(--pg-nav-item-bg\)\s*!important/);
+  assert.match(navigationCss, /--pg-nav-item-bg:\s*#17212d/);
+  assert.match(navigationCss, /background:\s*var\(--pg-nav-item-bg\)\s*!important;[\s\S]*border-color:\s*var\(--pg-nav-accent\)\s*!important/);
 });
