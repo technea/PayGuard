@@ -552,10 +552,14 @@ const BASE_FIRST_PARTY_RECORDS = Object.freeze([
     url: "https://docs.base.org/",
     statement: "Base documentation is published at docs.base.org."
   }] },
-  { organisation: "Base", hostnames: ["base.org", "bridge.base.org"], evidence: [{
+  { organisation: "Base", hostnames: ["base.org", "www.base.org", "bridge.base.org"], evidence: [{
     source: "Base blog: Open Sourcing Base’s Contracts and Frontend",
     url: "https://www.base.org/blog/open-sourcing-bases-contracts-and-frontend",
     statement: "We have also open sourced all of Base’s web properties including base.org, docs.base.org, and bridge.base.org."
+  }, {
+    source: "Base homepage (first-party publication host)",
+    url: "https://www.base.org/",
+    statement: "Base’s first-party publication, including the blog post above, is served from www.base.org, the homepage of Base’s web properties."
   }] }
 ]);
 export const BASE_LINKED_SERVICE_HOSTNAMES = Object.freeze(["mainnet.base.org", "sepolia.base.org", "basescan.org", "sepolia.basescan.org"]);
