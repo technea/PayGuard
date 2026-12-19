@@ -124,6 +124,13 @@ function validateHostHeader(hostHeader, allowedHostsOption) {
  * Verify authentication token if configured, or enforce production access restrictions.
  */
 function verifyAuthentication(req, configuredAuthToken) {
+  // Claude's remote connector can use the public, read-only MCP endpoint without
+  // asking each user to paste a shared Bearer token. This explicit opt-in takes
+  // precedence over legacy static tokens; the endpoint is consequently public.
+  if (process.env.MCP_ALLOW_UNAUTHENTICATED === "true") {
+    return { authorized: true };
+  }
+
   const token = configuredAuthToken || process.env.MCP_AUTH_TOKEN || process.env.MCP_API_KEY;
 
   if (token) {
@@ -140,9 +147,8 @@ function verifyAuthentication(req, configuredAuthToken) {
     return { authorized: true };
   }
 
-  // If no auth token configured:
-  // In production, require explicit opt-in via MCP_ALLOW_UNAUTHENTICATED=true
-  if (process.env.NODE_ENV === "production" && process.env.MCP_ALLOW_UNAUTHENTICATED !== "true") {
+  // Fail closed in production unless public MCP access was explicitly enabled above.
+  if (process.env.NODE_ENV === "production") {
     return {
       authorized: false,
       status: 403,
