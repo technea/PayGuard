@@ -42,7 +42,7 @@ test("dashboard menu and global theme control are present in server-rendered HTM
   assert.doesNotMatch(dashboard, /pg-theme-label|>Dark mode<\/span>/);
   assert.equal([...dashboard.matchAll(/class="pg-theme-toggle"/g)].length, 1);
   assert.match(dashboard, /<main class="pg-main-column">/);
-  assert.match(dashboard, /dashboard-shell\.js\?v=design-system-20261219/);
+  assert.match(dashboard, /dashboard-shell\.js\?v=icon-only-theme-20261219/);
   assert.match(dashboard, /payguard-workspace-nav\.css\?v=workspace-nav-v4/);
   for (const path of ["/dashboard", "/stockshield", "/stock-url-analysis", "/agent"]) {
     assert.ok(dashboard.includes('href="' + path + '"'), "Dashboard HTML is missing " + path);
