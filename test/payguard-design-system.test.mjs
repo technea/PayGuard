@@ -133,6 +133,8 @@ test("Calculator copy uses product-specific analysis language", () => {
   assert.ok(page.includes('Portfolio Risk &amp; Scenario Analysis'));
   assert.ok(page.includes('Liquidity pool returns'));
   assert.ok(page.includes('Funding &amp; basis analysis'));
+  assert.ok(page.includes('Funding &amp; Basis</button>'));
+  assert.ok(page.includes('Portfolio Risk &amp; Scenario Analysis | PayGuard</title>'));
   assert.ok(page.includes('Calculation methodology'));
   for (const genericPhrase of [
     'Risk &amp; Position Planner',
