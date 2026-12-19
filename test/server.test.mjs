@@ -561,10 +561,20 @@ test("GET /whitepaper and /faq serve browser-readable documentation", async () =
   const textFaq = await resFaq.text();
   assert.ok(textFaq.includes("Frequently Asked Questions"));
 
+  const resDocsIndex = await fetch(baseUrl + "/docs");
+  assert.equal(resDocsIndex.status, 200);
+  const textDocsIndex = await resDocsIndex.text();
+  assert.ok(textDocsIndex.includes("PayGuard"));
+  assert.match(textDocsIndex, /docs-route/);
+  assert.match(textDocsIndex, /payguard-docs-dark-readability/);
+  assert.match(textDocsIndex, /background:\s*#070b12 !important/);
+
   const resDocs = await fetch(baseUrl + "/docs/mcp-tools");
   assert.equal(resDocs.status, 200);
   const textDocs = await resDocs.text();
   assert.ok(textDocs.includes("PayGuard MCP Tools Reference"));
+  assert.match(textDocs, /docs-route/);
+  assert.match(textDocs, /payguard-docs-dark-readability/);
 });
 test("server rate limiting rejects excessive requests with HTTP 429", async () => {
   // Rapid burst of requests to trigger rate limiting
