@@ -96,3 +96,271 @@ body :where(button,a,input,select,textarea,[role="button"]):focus-visible { outl
   html { scroll-behavior:auto !important; }
   *,*::before,*::after { transition-duration:.01ms !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; }
 }
+
+ 
+/* Base-aligned light palette — restricted to the four PayGuard dashboard workspaces
+   Base official light swatches: Gray 0, 10, 15, 30, 50, 60, 80, 100, and Blue.
+   Deliberately scoped: landing, docs, calculators, and other standalone routes stay unchanged. */
+:root:not([data-theme="dark"]):has(.workspace-shell),
+:root:not([data-theme="dark"]):has(.ss-shell),
+:root:not([data-theme="dark"]):has(.app .layout),
+:root:not([data-theme="dark"]):has(.workstation-sidebar),
+:root:not([data-theme="dark"]):has(#p-url) {
+  color-scheme: light;
+  --pg-design-canvas:#FFFFFF;
+  --pg-design-surface:#FFFFFF;
+  --pg-design-raised:#EEF0F3;
+  --pg-design-inset:#FFFFFF;
+  --pg-design-border:#DEE1E7;
+  --pg-design-border-strong:#B1B7C3;
+  --pg-design-ink:#0A0B0D;
+  --pg-design-body:#32353D;
+  --pg-design-muted:#5B616E;
+  --pg-design-subtle:#717886;
+  --pg-design-accent:#0000FF;
+  --pg-design-accent-strong:#0000FF;
+  --pg-design-accent-soft:#EEF0F3;
+  --pg-surface-hover:#EEF0F3;
+  --pg-sidebar:#FFFFFF;
+  --pg-sidebar-2:#EEF0F3;
+  --pg-nav-item-bg:#EEF0F3;
+  --pg-nav-accent:#0000FF;
+  --ss-blue:#0000FF;
+  --ss-blue-deep:#EEF0F3;
+  --pg-base-blue:#0000FF;
+  --pg-base-blue-hover:#0000FF;
+
+  /* Legacy aliases used by Stock URL Analysis and the embedded URL Analysis view. */
+  --bg:#FFFFFF;
+  --surface:#FFFFFF;
+  --raised:#EEF0F3;
+  --inset:#FFFFFF;
+  --line:#DEE1E7;
+  --line2:#B1B7C3;
+  --ink:#0A0B0D;
+  --text:#0A0B0D;
+  --text-primary:#0A0B0D;
+  --text-secondary:#32353D;
+  --text-muted:#5B616E;
+  --secondary:#32353D;
+  --muted:#5B616E;
+  --subtle:#717886;
+  --accent:#0000FF;
+  --accent-strong:#0000FF;
+  --accent-soft:#EEF0F3;
+  --surf:#FFFFFF;
+  --surf2:#EEF0F3;
+  --acc:#0000FF;
+  --accfg:#FFFFFF;
+  --accb:#EEF0F3;
+  --ring:#B1B7C3;
+}
+
+/* Four-workspace shell navigation: neutral gray states and Base Blue active state. */
+:root:not([data-theme="dark"]):has(.workspace-shell) .agent-sidebar .pg-sidebar-link,
+:root:not([data-theme="dark"]):has(.ss-shell) .agent-sidebar .pg-sidebar-link {
+  color:#32353D !important;
+}
+:root:not([data-theme="dark"]):has(.workspace-shell) .agent-sidebar .pg-sidebar-link:hover,
+:root:not([data-theme="dark"]):has(.workspace-shell) .agent-sidebar .pg-sidebar-link:focus-visible,
+:root:not([data-theme="dark"]):has(.workspace-shell) .agent-sidebar .pg-sidebar-link.active,
+:root:not([data-theme="dark"]):has(.ss-shell) .agent-sidebar .pg-sidebar-link:hover,
+:root:not([data-theme="dark"]):has(.ss-shell) .agent-sidebar .pg-sidebar-link:focus-visible,
+:root:not([data-theme="dark"]):has(.ss-shell) .agent-sidebar .pg-sidebar-link.active {
+  color:#0000FF !important;
+  background:#EEF0F3 !important;
+  border-color:#DEE1E7 !important;
+  box-shadow:inset 3px 0 #0000FF !important;
+}
+
+/* Blue primary action buttons with white text. */
+:root:not([data-theme="dark"]):has(#p-url) #p-url #go,
+:root:not([data-theme="dark"]):has(.app .layout) .run-btn {
+  color:#FFFFFF !important;
+  background:#0000FF !important;
+  border-color:#0000FF !important;
+  box-shadow:none !important;
+}
+
+/* StockShield: consistent white panels, gray neutral surfaces, and readable form fields. */
+:root:not([data-theme="dark"]):has(.ss-shell) .ss-shell
+  :is(.ss-overview,.ss-lookup,.ss-results,.ss-evidence-section,.ss-panel,.ss-card,
+      .market-insight-card,.market-summary-card,.market-mobile-card) {
+  color:#0A0B0D;
+  background-color:#FFFFFF !important;
+  background-image:none !important;
+  border-color:#DEE1E7 !important;
+  box-shadow:none !important;
+}
+:root:not([data-theme="dark"]):has(.ss-shell) .ss-shell .ss-catalog-note {
+  color:#32353D !important;
+  background:#EEF0F3 !important;
+  border-color:#0000FF !important;
+  box-shadow:none !important;
+}
+:root:not([data-theme="dark"]):has(.ss-shell) .ss-shell .ss-catalog-symbol {
+  color:#0000FF !important;
+  border-color:#B1B7C3 !important;
+}
+:root:not([data-theme="dark"]):has(.ss-shell) .ss-shell :is(input,textarea,select) {
+  color:#0A0B0D !important;
+  background:#FFFFFF !important;
+  border-color:#B1B7C3 !important;
+  box-shadow:none;
+}
+:root:not([data-theme="dark"]):has(.ss-shell) .ss-shell :is(input,textarea,select)::placeholder {
+  color:#717886 !important;
+}
+:root:not([data-theme="dark"]):has(.ss-shell) .ss-shell .ss-button-primary {
+  color:#FFFFFF !important;
+  background:#0000FF !important;
+  border-color:#0000FF !important;
+  box-shadow:none !important;
+}
+:root:not([data-theme="dark"]):has(.ss-shell) .ss-shell .ss-button-secondary {
+  color:#32353D !important;
+  background:#EEF0F3 !important;
+  border-color:#B1B7C3 !important;
+  box-shadow:none !important;
+}
+:root:not([data-theme="dark"]):has(.ss-shell) .ss-shell .ss-status {
+  color:#32353D !important;
+  background:#EEF0F3 !important;
+  border-color:#B1B7C3 !important;
+}
+:root:not([data-theme="dark"]):has(.ss-shell) .ss-shell
+  :is(.ss-status[data-status="VERIFIED"],.ss-status[data-status="NO_DIVERGENCE_DETECTED"],
+      .ss-status[data-status="NO_ABNORMAL_MARKET_SIGNAL"],.ss-status[data-status="NO_CONTRACT_RISK_SIGNAL_DETECTED"],
+      .ss-status[data-status="SUPPLY_MATCH"],.ss-status[data-status="READ"]) {
+  color:#009C5C !important;
+  background:#EEF0F3 !important;
+  border-color:#009C5C !important;
+}
+:root:not([data-theme="dark"]):has(.ss-shell) .ss-shell :focus-visible {
+  outline-color:#0000FF !important;
+}
+
+/* Agent workspace has legacy light styles; normalize them without editing its page or dark theme. */
+body[data-theme="light"]:has(.workstation-sidebar) {
+  color-scheme:light;
+  --bg:#FFFFFF;
+  --panel:#FFFFFF;
+  --panel-2:#EEF0F3;
+  --border:#DEE1E7;
+  --text:#0A0B0D;
+  --muted:#5B616E;
+  --base-blue:#0000FF;
+  --base-blue-soft:#EEF0F3;
+  background:#FFFFFF !important;
+  background-image:none !important;
+  color:#0A0B0D !important;
+}
+body[data-theme="light"]:has(.workstation-sidebar) .workstation-sidebar {
+  background:#FFFFFF !important;
+  border-color:#DEE1E7 !important;
+  box-shadow:none !important;
+}
+body[data-theme="light"]:has(.workstation-sidebar) :is(header,.ws-brand,.ws-sidebar-foot) {
+  border-color:#DEE1E7 !important;
+}
+body[data-theme="light"]:has(.workstation-sidebar) .ws-mark {
+  color:#FFFFFF !important;
+  background:#0000FF !important;
+  border:1px solid #0000FF !important;
+  box-shadow:none !important;
+}
+body[data-theme="light"]:has(.workstation-sidebar) :is(.ws-brand strong,h1,h2,h3,h4,.kv strong) {
+  color:#0A0B0D !important;
+}
+body[data-theme="light"]:has(.workstation-sidebar) :is(
+  .ws-brand small,.ws-label,.ws-section-kicker,.muted,.kv,.ws-sidebar-foot,
+  .ws-nav a,.step,.code-pill,.msg
+) {
+  color:#32353D !important;
+}
+body[data-theme="light"]:has(.workstation-sidebar) :is(.ws-brand small,.ws-section-kicker,.ws-nav .nav-icon) {
+  color:#0000FF !important;
+}
+body[data-theme="light"]:has(.workstation-sidebar) .ws-nav a:is(:hover,.active) {
+  color:#0000FF !important;
+  background:#EEF0F3 !important;
+  border-color:#DEE1E7 !important;
+  box-shadow:inset 3px 0 #0000FF !important;
+}
+body[data-theme="light"]:has(.workstation-sidebar) .ws-sidebar-foot {
+  background:#EEF0F3 !important;
+}
+body[data-theme="light"]:has(.workstation-sidebar) :is(
+  .card,.stock-item,.msg.agent,.scanner-card,.agent-control-plane,.agent-node
+) {
+  color:#0A0B0D !important;
+  background:#FFFFFF !important;
+  background-image:none !important;
+  border-color:#DEE1E7 !important;
+  box-shadow:none !important;
+}
+body[data-theme="light"]:has(.workstation-sidebar) .stock-item {
+  background:#EEF0F3 !important;
+}
+body[data-theme="light"]:has(.workstation-sidebar) :is(input[type="text"],select) {
+  color:#0A0B0D !important;
+  background:#FFFFFF !important;
+  border-color:#B1B7C3 !important;
+  box-shadow:none !important;
+}
+body[data-theme="light"]:has(.workstation-sidebar) :is(input,select):focus {
+  outline:2px solid #0000FF !important;
+  border-color:#0000FF !important;
+}
+body[data-theme="light"]:has(.workstation-sidebar) button:not(.secondary):not(.theme-toggle) {
+  color:#FFFFFF !important;
+  background:#0000FF !important;
+  border-color:#0000FF !important;
+  box-shadow:none !important;
+}
+body[data-theme="light"]:has(.workstation-sidebar) :is(button.secondary,.theme-toggle) {
+  color:#32353D !important;
+  background:#EEF0F3 !important;
+  border-color:#B1B7C3 !important;
+  box-shadow:none !important;
+}
+body[data-theme="light"]:has(.workstation-sidebar) .badge.blue {
+  color:#0000FF !important;
+  background:#EEF0F3 !important;
+  border-color:#B1B7C3 !important;
+}
+body[data-theme="light"]:has(.workstation-sidebar) .step.active {
+  color:#0000FF !important;
+  background:#EEF0F3 !important;
+  border-color:#0000FF !important;
+}
+body[data-theme="light"]:has(.workstation-sidebar) .code-pill {
+  color:#32353D !important;
+  background:#EEF0F3 !important;
+  border-color:#DEE1E7 !important;
+}
+body[data-theme="light"]:has(.workstation-sidebar) .agent-orbit {
+  border-color:#B1B7C3 !important;
+}
+body[data-theme="light"]:has(.workstation-sidebar) .agent-orbit::after {
+  background:#0000FF !important;
+  box-shadow:none !important;
+}
+body[data-theme="light"]:has(.workstation-sidebar) .agent-core {
+  color:#FFFFFF !important;
+  background:#0000FF !important;
+  border-color:#0000FF !important;
+  box-shadow:none !important;
+}
+body[data-theme="light"]:has(.workstation-sidebar) .agent-node {
+  color:#32353D !important;
+  background:#FFFFFF !important;
+  border-color:#DEE1E7 !important;
+  box-shadow:none !important;
+}
+body[data-theme="light"]:has(.workstation-sidebar) #summaryCard {
+  border-left-color:#0000FF !important;
+}
+body[data-theme="light"]:has(.workstation-sidebar) a {
+  color:#0000FF;
+}
