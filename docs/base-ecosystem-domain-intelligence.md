@@ -8,7 +8,7 @@ The current directory snapshot is the 596 importable project records from the Ba
 
 ## Separate evidence layers
 
-- `baseEcosystem`: Base ecosystem membership only. `BASE_ECOSYSTEM_VERIFIED` means the submitted hostname's registrable domain appears in the Base first-party ecosystem directory snapshot; the root domain and its subdomains inherit membership for this display only. `exact_hostname_match` separately indicates whether the exact hostname itself is listed. This does not verify domain ownership, endorsement or website safety. `NOT_PART_OF_BASE_ECOSYSTEM` means the registrable domain is absent from the current snapshot, not that it is malicious. The bundled snapshot supplies this deterministic lookup without a runtime backend/API call.
+- `baseEcosystem`: Base ecosystem directory membership only. `BASE_ECOSYSTEM_VERIFIED` means the submitted hostname's registrable domain appears in the ecosystem directory snapshot; the root domain and its subdomains inherit membership for this display only. `exact_hostname_match` separately indicates whether the exact hostname itself is listed. This does not verify domain ownership, endorsement or website safety. `NOT_LISTED_IN_BASE_ECOSYSTEM_DIRECTORY` means the registrable domain is absent from the current snapshot. Directory absence does not establish that a domain is outside Base's first-party infrastructure or that it is malicious. The bundled snapshot supplies this deterministic lookup without a runtime backend/API call.
 - `baseEcosystemSource`: identifies the bundled `BUNDLED_LOCAL_SNAPSHOT` used for deterministic, offline directory membership checks. The snapshot is synchronized daily through a reviewed PR.
 - `verdict`: Existing URL phishing/threat assessment. Base directory membership never changes this verdict.
 - `registrable_domain_source`: the bundled Mozilla-licensed Public Suffix List (ICANN and PRIVATE sections), used locally to derive the registrable domain. Its scan-time parser performs no network request.
@@ -25,7 +25,8 @@ The current directory snapshot is the 596 importable project records from the Ba
 |---|---|
 | `VERIFIED` | The exact registrable domain appears in the Base ecosystem directory snapshot. This is directory membership only, not domain ownership or security verification. |
 | `RELATED_SUBDOMAIN_UNVERIFIED` | The registrable domain is listed, but the exact hostname is not an exact directory record. |
-| `UNKNOWN` | No match in the current directory snapshot; not a malicious verdict. |
+| `NOT_LISTED_IN_BASE_ECOSYSTEM_DIRECTORY` | Registrable domain absent from the bundled directory snapshot; this does not determine first-party domain identity or maliciousness. |
+| `UNKNOWN` | Directory lookup could not establish membership; not a malicious verdict. |
 | `NOT_CHECKED` | No source/provider lookup was performed. |
 | `AVAILABLE` | The named provider returned usable evidence. |
 | `PARTIAL` | Some requested evidence was returned; other evidence is unavailable or stale. |
@@ -67,6 +68,7 @@ Expose these existing structured fields as read-only MCP tools only after manual
 | `OFFICIAL_DOMAIN_VERIFIED` | The exact hostname is named by the operator's own channel. The record in `src/domain-identity.mjs` carries the source URL and quoted statement. It verifies the domain name only. |
 | `FIRST_PARTY_LINKED_SERVICE` | The exact hostname is linked by first-party documentation as a service (for example an RPC endpoint or block explorer). The link does not prove the operator owns that service domain. |
 | `KNOWN_REFERENCE_UNREVIEWED` | On the known Base/Coinbase hostname list, but no first-party evidence is attached yet. Not verified. |
+| Base first-party web properties | Base's own blog identifies `base.org` and `bridge.base.org` as its web properties. Exact-hostname records carry this first-party evidence; it verifies domain identity only, never page safety. |
 | `BASE_DIRECTORY_LISTED` | Directory membership only. Not ownership. |
 | `WITHHELD_SECURITY_EVIDENCE` | An exact malicious match, a lookalike signal or a suspicious verdict exists. No identity is asserted. |
 | `NOT_ESTABLISHED` | Nothing names this exact hostname. |
