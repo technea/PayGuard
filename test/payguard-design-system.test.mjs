@@ -157,6 +157,8 @@ test("Calculator header uses the shared PayGuard brand identity and compact dash
   assert.doesNotMatch(page, /PAYGUARD • FINANCIAL RISK ANALYSIS/);
   assert.match(styles, /\.calc-app \.topbar-title h1 \{[\s\S]*?font-size: clamp\(1\.08rem,1\.45vw,1\.28rem\)/);
   assert.match(read("public/assets/css/payguard-design-system.css"), /calculator-topbar \.topbar-title h1[\s\S]*?font-size:clamp\(1\.08rem,1\.45vw,1\.28rem\) !important/);
-  assert.match(script, /theme-toggle-label/);
-  assert.match(script, /label\.textContent = selected === "dark"/);
+  assert.doesNotMatch(page, /theme-toggle-label|(?:Light|Dark) mode/);
+  assert.match(script, /pg-theme-icon-moon/);
+  assert.match(script, /button\.innerHTML = icon;/);
+  assert.match(read("public/assets/css/payguard-design-system.css"), /width:40px !important/);
 });
