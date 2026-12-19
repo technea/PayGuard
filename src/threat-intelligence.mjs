@@ -4,11 +4,10 @@ const SOURCES = Object.freeze({
   metamask: { name: "MetaMask eth-phishing-detect", url: "https://raw.githubusercontent.com/MetaMask/eth-phishing-detect/main/src/config.json", ttlMs: 900000 },
   scamsnifferDomains: { name: "ScamSniffer domain database", url: "https://raw.githubusercontent.com/scamsniffer/scam-database/main/blacklist/domains.json", ttlMs: 900000 },
   scamsnifferAddresses: { name: "ScamSniffer address database", url: "https://raw.githubusercontent.com/scamsniffer/scam-database/main/blacklist/address.json", ttlMs: 900000 },
-  phantom: { name: "Phantom blocklist", url: "https://raw.githubusercontent.com/phantom/blocklist/refs/heads/master/blocklist.yaml", fallbackUrls: ["https://cdn.jsdelivr.net/gh/phantom/blocklist@master/blocklist.yaml", "https://api.github.com/repos/phantom/blocklist/contents/blocklist.yaml?ref=master"], ttlMs: 1800000 },
   defillama: { name: "DefiLlama protocol directory", url: "https://api.llama.fi/protocols", ttlMs: 3600000 }
 });
 const SOURCE_ROLES = Object.freeze({
-  metamask: "DOMAIN_BLOCKLIST", scamsnifferDomains: "DOMAIN_BLOCKLIST", phantom: "DOMAIN_BLOCKLIST",
+  metamask: "DOMAIN_BLOCKLIST", scamsnifferDomains: "DOMAIN_BLOCKLIST",
   scamsnifferAddresses: "ADDRESS_DATABASE", defillama: "PROTOCOL_DIRECTORY"
 });
 const cache = new Map();
@@ -40,16 +39,6 @@ function normalizeDomainSet(values) {
   const result = new Set();
   for (const value of values) { const host = hostname(value); if (host) result.add(host); }
   return [...result];
-}
-function extractYamlDomains(text) {
-  const values = [];
-  for (const line of String(text || "").split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#") || /^(blocklist|domains|items):\s*$/i.test(trimmed) || /^versionTag:/i.test(trimmed)) continue;
-    const match = trimmed.match(/^\s*-\s+(?:url|domain|hostname):\s*(?:"([^"]+)"|'([^']+)'|([^\s#]+))/i);
-    if (match) values.push(match[1] || match[2] || match[3]);
-  }
-  return values;
 }
 async function fetchText(url, fetchImpl) {
   const controller = new AbortController();
@@ -83,7 +72,6 @@ async function loadSource(id, fetchImpl = globalThis.fetch) {
   if (typeof fetchImpl !== "function") return { source: id, status: "UNAVAILABLE" };
   const fetch_attempts = [];
   let fetched = await fetchText(definition.url, fetchImpl);
-  let fetchedEndpoint = "PRIMARY";
   fetch_attempts.push(summarizeFetchAttempt("PRIMARY", fetched));
   if (fetched.status !== "AVAILABLE") {
     let fallbackIndex = 0;
@@ -92,7 +80,7 @@ async function loadSource(id, fetchImpl = globalThis.fetch) {
       fallbackIndex += 1;
       const endpoint = "FALLBACK_" + fallbackIndex;
       fetch_attempts.push(summarizeFetchAttempt(endpoint, fallback));
-      if (fallback.status === "AVAILABLE") { fetched = fallback; fetchedEndpoint = endpoint; break; }
+      if (fallback.status === "AVAILABLE") { fetched = fallback; break; }
       if (fallback.status !== "NOT_FOUND") fetched = fallback;
     }
   }
@@ -103,15 +91,8 @@ async function loadSource(id, fetchImpl = globalThis.fetch) {
     return { source: id, name: definition.name, status: fetched.status, fetched_at: null, count: 0, fetch_attempts };
   }
   let parsed;
-  try {
-    if (id === "phantom" && fetchedEndpoint === "FALLBACK_2") {
-      const payload = JSON.parse(fetched.body);
-      if (payload?.encoding !== "base64" || typeof payload.content !== "string") throw new TypeError("Invalid GitHub Contents API payload");
-      parsed = Buffer.from(payload.content.replace(/\\s/g, ""), "base64").toString("utf8");
-    } else {
-      parsed = id === "phantom" ? fetched.body : JSON.parse(fetched.body);
-    }
-  } catch { return { source: id, name: definition.name, status: "INVALID_RESPONSE", fetched_at: null, count: 0, fetch_attempts }; }
+  try { parsed = JSON.parse(fetched.body); }
+  catch { return { source: id, name: definition.name, status: "INVALID_RESPONSE", fetched_at: null, count: 0, fetch_attempts }; }
   let domains = [], allowlist = [], fuzzylist = [], addresses = [], protocols = [], tolerance = 1;
   if (id === "metamask") {
     domains = asStrings(parsed?.blacklist || parsed?.blocklist || []);
@@ -120,13 +101,11 @@ async function loadSource(id, fetchImpl = globalThis.fetch) {
     tolerance = Number.isInteger(parsed?.tolerance) ? Math.max(0, Math.min(2, parsed.tolerance)) : 1;
   } else if (id === "scamsnifferDomains") domains = asStrings(parsed);
   else if (id === "scamsnifferAddresses") addresses = asStrings(parsed).filter(value => /^0x[a-f0-9]{40}$/i.test(value)).map(value => value.toLowerCase());
-  else if (id === "phantom") domains = extractYamlDomains(parsed);
   else if (id === "defillama") protocols = Array.isArray(parsed) ? parsed : [];
   const validSchema = id === "metamask"
     ? Array.isArray(parsed?.blacklist || parsed?.blocklist) && Array.isArray(parsed?.whitelist || parsed?.allowlist) && Array.isArray(parsed?.fuzzylist)
     : id === "scamsnifferDomains" ? Array.isArray(parsed) && domains.length > 0
     : id === "scamsnifferAddresses" ? Array.isArray(parsed) && addresses.length > 0
-    : id === "phantom" ? domains.length > 0
     : id === "defillama" ? Array.isArray(parsed) && protocols.length > 0
     : false;
   if (!validSchema) {
@@ -241,12 +220,12 @@ export function describeCoverage(sources, exactMatch, _legacyComplete) {
 export async function inspectThreatIntelligence(input, { fetchImpl = globalThis.fetch } = {}) {
   const host = hostname(input);
   if (!host) { const error = new TypeError("A valid public HTTP or HTTPS URL/hostname is required."); error.statusCode = 422; throw error; }
-  const [metamask, scamDomains, scamAddressFeed, phantom, defillama] = await Promise.all([
-    loadSource("metamask", fetchImpl), loadSource("scamsnifferDomains", fetchImpl), loadSource("scamsnifferAddresses", fetchImpl),
-    loadSource("phantom", fetchImpl), loadSource("defillama", fetchImpl)
+  const [metamask, scamDomains, scamAddressFeed, defillama] = await Promise.all([
+    loadSource("metamask", fetchImpl), loadSource("scamsnifferDomains", fetchImpl),
+    loadSource("scamsnifferAddresses", fetchImpl), loadSource("defillama", fetchImpl)
   ]);
   const findings = [];
-  for (const [source, feed] of [["METAMASK", metamask], ["SCAMNIFFER", scamDomains], ["PHANTOM", phantom]]) {
+  for (const [source, feed] of [["METAMASK", metamask], ["SCAMNIFFER", scamDomains]]) {
     const match = (feed.domains || []).find(domain => host === domain || host.endsWith("." + domain));
     if (match) findings.push({ source, type: "EXACT_BLOCKLIST_MATCH", severity: "HIGH", matched_domain: match });
   }
@@ -269,7 +248,7 @@ export async function inspectThreatIntelligence(input, { fetchImpl = globalThis.
   }));
   if (protocols.length) findings.push({ source: "DEFILLAMA", type: "PROTOCOL_DIRECTORY_MATCH", severity: "INFO", protocols });
   const allowlistMatch = (metamask.allowlist || []).some(domain => host === domain || host.endsWith("." + domain));
-  const sources = [metamask, scamDomains, scamAddressFeed, phantom, defillama].map(feed => ({
+  const sources = [metamask, scamDomains, scamAddressFeed, defillama].map(feed => ({
     source: feed.source, name: feed.name || SOURCES[feed.source]?.name || feed.source, status: feed.status,
     freshness: feed.freshness || (feed.status === "AVAILABLE" ? "FRESH" : "UNKNOWN"),
     fetched_at: feed.fetched_at || null, count: feed.count || 0, refresh_status: feed.refresh_status || null,
@@ -305,7 +284,7 @@ export async function inspectThreatAddress(input, { fetchImpl = globalThis.fetch
     note: "No address match is not proof of safety; an unavailable or stale source is reported separately." };
 }
 export async function getThreatIntelligenceSourceStatus(options = {}) {
-  const ids = ["metamask", "scamsnifferDomains", "scamsnifferAddresses", "phantom", "defillama"];
+  const ids = ["metamask", "scamsnifferDomains", "scamsnifferAddresses", "defillama"];
   const feeds = await Promise.all(ids.map(id => loadSource(id, options.fetchImpl || globalThis.fetch)));
   return feeds.map(feed => ({ source: feed.source, name: feed.name || SOURCES[feed.source]?.name || feed.source, status: feed.status,
     freshness: feed.freshness || "UNKNOWN", fetched_at: feed.fetched_at || null, count: feed.count || 0, refresh_status: feed.refresh_status || null,
