@@ -1725,6 +1725,91 @@ body.whitepaper-page[data-theme="dark"] .whitepaper-theme-toggle:hover {
       outline: 2px solid #67d9f2 !important;
       outline-offset: 3px !important;
     }
+
+
+    /* Whitepaper navbar: explicitly keep the mobile menu available on this route. */
+    @media (max-width: 1080px) {
+      body.whitepaper-page header.sec-header .nav-container {
+        position: relative !important;
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+      }
+      body.whitepaper-page .docs-desktop-nav { display: none !important; }
+      body.whitepaper-page #docs-menu-toggle {
+        display: inline-flex !important;
+        flex: 0 0 44px !important;
+        width: 44px !important;
+        min-width: 44px !important;
+        min-height: 44px !important;
+        align-items: center !important;
+        justify-content: center !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        position: relative !important;
+        z-index: 2 !important;
+        border: 1px solid var(--wp-line) !important;
+        border-radius: 10px !important;
+        background: var(--wp-paper) !important;
+        color: var(--wp-ink) !important;
+        font: 600 .82rem/1 "Inter", sans-serif !important;
+        cursor: pointer !important;
+      }
+      body.whitepaper-page #docs-mobile-nav:not([hidden]) {
+        position: absolute !important;
+        top: calc(100% + 1px) !important;
+        left: 14px !important;
+        right: 14px !important;
+        z-index: 120 !important;
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 8px !important;
+        padding: 12px !important;
+        border: 1px solid var(--wp-line) !important;
+        border-radius: 0 0 14px 14px !important;
+        background: var(--wp-paper) !important;
+        box-shadow: 0 16px 36px rgba(17, 24, 39, .16) !important;
+      }
+      body.whitepaper-page #docs-mobile-nav a {
+        display: flex !important;
+        min-height: 44px !important;
+        align-items: center !important;
+        padding: 10px 12px !important;
+        border: 1px solid var(--wp-line-soft) !important;
+        border-radius: 9px !important;
+        color: var(--wp-ink) !important;
+        background: var(--wp-canvas) !important;
+        text-decoration: none !important;
+        font-size: .86rem !important;
+        font-weight: 600 !important;
+      }
+    }
+    @media (max-width: 600px) {
+      body.whitepaper-page .nav-container { gap: 10px !important; }
+      body.whitepaper-page .nav-actions { gap: 6px !important; }
+      body.whitepaper-page .nav-status { display: none !important; }
+      body.whitepaper-page #whitepaper-launch-app {
+        min-height: 40px !important;
+        padding: 8px 10px !important;
+        font-size: .74rem !important;
+        white-space: nowrap !important;
+      }
+      body.whitepaper-page #docs-menu-toggle {
+        flex-basis: 42px !important;
+        width: 42px !important;
+        min-width: 42px !important;
+        min-height: 42px !important;
+      }
+      body.whitepaper-page #docs-mobile-nav:not([hidden]) {
+        left: 0 !important;
+        right: 0 !important;
+        grid-template-columns: minmax(0, 1fr) !important;
+      }
+    }
+    @media (max-width: 380px) {
+      body.whitepaper-page #whitepaper-launch-app { display: none !important; }
+    }
   </style>
 </head>
 <body>
