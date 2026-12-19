@@ -284,7 +284,7 @@ test("URL Analysis dashboard server-renders shared navigation and keeps the resp
   assert.match(html, /id="payguard-theme-toggle"/);
   assert.equal((html.match(/class="pg-theme-toggle"/g) || []).length, 1);
   assert.match(html, /<main class="pg-main-column">/);
-  assert.match(html, /dashboard-shell\.js\?v=nav-v6/);
+  assert.match(html, /dashboard-shell\.js\?v=design-system-20261219/);
   for (const path of ["/dashboard", "/stockshield", "/stock-url-analysis", "/agent"]) {
     assert.ok(html.includes('href="' + path + '"'), "Missing shared navigation link " + path);
   }
@@ -603,7 +603,7 @@ test("URL Analysis dashboard restores shared navigation, theme control, and sing
   const html = await response.text();
   assert.match(html, /id="urlAnalysisPrototypeFrame"/);
   assert.match(html, /class="[^"]*pg-stockshield-frame/);
-  assert.match(html, /assets\/js\/dashboard-shell\.js\?v=nav-v6/);
+  assert.match(html, /assets\/js\/dashboard-shell\.js\?v=design-system-20261219/);
   assert.match(html, /class="pg-sidebar agent-sidebar pg-workspace-sidebar"/);
   assert.match(html, /id="payguard-theme-toggle"/);
   assert.equal((html.match(/class="pg-theme-toggle"/g) || []).length, 1);
