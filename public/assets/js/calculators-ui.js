@@ -117,7 +117,7 @@ function renderSensitivity(container, items) {
   container.replaceChildren();
   const values = (items || []).filter((item) => Number.isFinite(item.value));
   if (!values.length) {
-    const empty = document.createElement("p"); empty.className = "result-placeholder"; empty.textContent = "Sensitivity appears after valid inputs are provided."; container.appendChild(empty); return;
+    const empty = document.createElement("p"); empty.className = "result-placeholder"; empty.textContent = "Sensitivity analysis will appear once valid inputs are supplied."; container.appendChild(empty); return;
   }
   const maxAbs = Math.max(1, ...values.map((item) => Math.abs(item.value)));
   values.forEach((item) => {
@@ -398,7 +398,7 @@ function renderOrderImpactChart() {
   notice.className = "quote-unavailable-notice";
   notice.textContent = selectedStock
     ? "Live swap quote unavailable — showing StockShield reference liquidity below."
-    : "Select a StockShield asset to view reference liquidity. Live swap quote unavailable.";
+    : "Select a StockShield asset to review reference liquidity. Live execution quotes are not available.";
   container.appendChild(notice);
 }
 
