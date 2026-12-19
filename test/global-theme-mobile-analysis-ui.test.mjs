@@ -17,6 +17,7 @@ test("the root dashboard owns the single persisted global theme with light as de
   assert.match(shell, /localStorage\.setItem\("payguard-theme", theme\)/);
   assert.doesNotMatch(shell, /payguard-dashboard-theme/);
   assert.match(shell, /root\.classList\.toggle\("dark", theme === "dark"\)/);
+  assert.match(shell, /button\.addEventListener\("click", \(\) => applyTheme\(root\.dataset\.theme === "dark" \? "light" : "dark"\)\)/);
 });
 
 test("URL Analysis mirrors the root theme and Stock URL Analysis is a separate workspace", () => {
