@@ -48,19 +48,26 @@ test("exact matches from MetaMask, ScamSniffer and Phantom are independent high-
   }
 });
 
-test("Phantom feed uses the canonical raw.githubusercontent.com branch URL", async () => {
+test("Phantom feed uses the canonical raw.githubusercontent.com refs/heads branch URL", async () => {
   clearThreatIntelligenceCacheForTests();
   let phantomUrl = null;
+  const requested = [];
   const fixture = fixtureFetch();
   const fetchImpl = async url => {
-    if (String(url).includes("phantom/blocklist")) phantomUrl = String(url);
+    const value = String(url);
+    if (value.includes("phantom/blocklist")) {
+      phantomUrl = value;
+      requested.push(value);
+    }
     return fixture(url);
   };
   const status = await getThreatIntelligenceSourceStatus({ fetchImpl });
   const phantom = status.find(source => source.source === "phantom");
   assert.equal(phantom.status, "AVAILABLE");
   assert.equal(phantom.count, 2);
-  assert.equal(phantomUrl, "https://raw.githubusercontent.com/phantom/blocklist/master/blocklist.yaml");
+  assert.equal(phantomUrl, "https://raw.githubusercontent.com/phantom/blocklist/refs/heads/master/blocklist.yaml");
+  assert.ok(!requested.some(url => url === "https://raw.githubusercontent.com/phantom/blocklist/master/blocklist.yaml"),
+    "legacy shorthand raw URL must not be used");
 });
 
 test("Phantom feed falls back to jsDelivr and parses the upstream YAML list schema", async () => {
