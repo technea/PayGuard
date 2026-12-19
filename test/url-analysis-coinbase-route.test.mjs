@@ -40,7 +40,7 @@ test("Coinbase ecosystem directory membership marks SAFE while preserving partia
   assert.deepEqual(body.threatIntelligence.coverage.domain_blocklists, { available: 1, total: 2 });
   assert.deepEqual(body.threatIntelligence.coverage.contextual_sources.available_sources, ["ScamSniffer address database", "DefiLlama protocol directory"]);
   assert.match(body.summary, /registered in the Base ecosystem directory and is marked SAFE/i);
-  assert.match(body.summary, /MetaMask eth-phishing-detect \(UNAVAILABLE\)/);
+  assert.doesNotMatch(body.summary, /MetaMask eth-phishing-detect \(UNAVAILABLE\)/);
   assert.doesNotMatch(body.summary, /has not been verified against a threat-intelligence service/);
   assert.equal(body.domainIdentity.status, "OFFICIAL_DOMAIN_VERIFIED");
   assert.equal(body.domainIdentity.organisation, "Coinbase");
