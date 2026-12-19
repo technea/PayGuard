@@ -6,8 +6,8 @@ const CATALOG = JSON.parse(
 );
 const ENTRIES = new Map(
   (Array.isArray(CATALOG.domains) ? CATALOG.domains : [])
-    .filter(item => typeof item?.registered_domain === "string")
-    .map(item => [item.registered_domain.toLowerCase(), item])
+    .filter(item => typeof item?.registered_domain === "string" && item.registered_domain.trim())
+    .map(item => [item.registered_domain.trim().toLowerCase(), item])
 );
 
 function sourceDetails(sourceIds) {
@@ -75,6 +75,52 @@ export function lookupLocalBaseEcosystem(value) {
       ? "The registrable domain is listed in the Base ecosystem directory. This status confirms ecosystem membership only; it does not prove domain ownership, endorsement or website safety."
       : "Not listed in the bundled Base ecosystem directory snapshot. Directory absence does not establish whether a domain is outside Base’s first-party infrastructure or whether it is malicious."
   };
+}
+
+/** Every project entry in the bundled directory, flattened. Used for counting and search. */
+export function listLocalBaseEcosystemProjects() {
+  const rows = [];
+  for (const [registeredDomain, entry] of ENTRIES) {
+    for (const project of Array.isArray(entry.projects) ? entry.projects : []) {
+      rows.push({
+        name: String(project.name || "").trim(),
+        url: typeof project.url === "string" ? project.url.trim() : null,
+        category: project.category || null,
+        registered_domain: registeredDomain,
+        hosts: (Array.isArray(entry.hosts) ? entry.hosts : []).map(host => String(host).trim().toLowerCase())
+      });
+    }
+  }
+  return rows;
+}
+
+/**
+ * Search the bundled directory by project name, registered domain, hostname or URL.
+ * Each hit carries the same membership record the URL analysis uses, so a hit is
+ * listed as BASE_ECOSYSTEM_VERIFIED (directory membership only, not a security verdict).
+ */
+export function searchLocalBaseEcosystem(query, { limit = 25 } = {}) {
+  const needle = String(query ?? "").trim().toLowerCase();
+  if (!needle || needle.length > 100) return { query: needle, total: 0, results: [] };
+  const max = Math.max(1, Math.min(Number.isFinite(limit) ? Math.floor(limit) : 25, 700));
+  const scored = [];
+  for (const row of listLocalBaseEcosystemProjects()) {
+    const name = row.name.toLowerCase();
+    const fields = [name, row.registered_domain, ...row.hosts, (row.url || "").toLowerCase()];
+    let rank = 0;
+    if (name === needle || row.registered_domain === needle || row.hosts.includes(needle)) rank = 3;
+    else if (name.startsWith(needle) || row.registered_domain.startsWith(needle)) rank = 2;
+    else if (fields.some(field => field.includes(needle))) rank = 1;
+    if (rank) scored.push({ rank, row });
+  }
+  scored.sort((a, b) => b.rank - a.rank || a.row.name.localeCompare(b.row.name));
+  const results = scored.slice(0, max).map(({ row }) => ({
+    ...row,
+    status: "BASE_ECOSYSTEM_VERIFIED",
+    scope: "BASE_ECOSYSTEM_DIRECTORY_MEMBERSHIP",
+    security_verdict: "NOT_ASSESSED"
+  }));
+  return { query: needle, total: scored.length, results };
 }
 
 export function getLocalBaseEcosystemCatalogMetadata() {
