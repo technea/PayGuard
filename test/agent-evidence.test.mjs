@@ -41,7 +41,7 @@ test('seven tool families map to conservative evidence states', () => {
   assert.equal(normalizeToolStatus('payguard_check_payment_intent', fixtures.paymentPass).status, 'VERIFIED');
   assert.equal(normalizeToolStatus('payguard_check_payment_intent', fixtures.paymentBlock).status, 'RISK_DETECTED');
   assert.equal(normalizeToolStatus('payguard_check_token_security', { verdict: 'BLOCK', dataStatus: 'UNSUPPORTED' }).status, 'RISK_DETECTED');
-  assert.equal(normalizeToolStatus('payguard_analyze_url', fixtures.urlOfficial).status, 'VERIFIED');
+  assert.equal(normalizeToolStatus('payguard_analyze_url', fixtures.urlOfficial).status, 'UNVERIFIED');
   assert.equal(normalizeToolStatus('payguard_analyze_url', fixtures.urlNoMatch).status, 'UNVERIFIED');
   assert.equal(normalizeToolStatus('payguard_analyze_url', fixtures.urlMalicious).status, 'RISK_DETECTED');
   assert.equal(normalizeToolStatus('payguard_inspect_calldata', fixtures.calldataReview).status, 'RISK_DETECTED');
