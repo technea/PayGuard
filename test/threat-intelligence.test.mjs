@@ -236,6 +236,7 @@ test("source status exposes primary and fallback HTTP outcomes when a feed is un
     const value = String(url);
     if (value.includes("raw.githubusercontent.com/phantom/blocklist")) return new Response("missing", { status: 404 });
     if (value.includes("cdn.jsdelivr.net/gh/phantom/blocklist")) return new Response("missing", { status: 404 });
+    if (value.includes("api.github.com/repos/phantom/blocklist/contents/blocklist.yaml")) return new Response("missing", { status: 404 });
     return fixture(url);
   };
   const status = await getThreatIntelligenceSourceStatus({ fetchImpl });
@@ -243,7 +244,8 @@ test("source status exposes primary and fallback HTTP outcomes when a feed is un
   assert.equal(phantom.status, "NOT_FOUND");
   assert.deepEqual(phantom.fetch_attempts, [
     { endpoint: "PRIMARY", status: "NOT_FOUND", http_status: 404, failure_reason: null },
-    { endpoint: "FALLBACK_1", status: "NOT_FOUND", http_status: 404, failure_reason: null }
+    { endpoint: "FALLBACK_1", status: "NOT_FOUND", http_status: 404, failure_reason: null },
+    { endpoint: "FALLBACK_2", status: "NOT_FOUND", http_status: 404, failure_reason: null }
   ]);
 });
 
