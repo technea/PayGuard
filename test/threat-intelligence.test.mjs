@@ -246,3 +246,49 @@ test("source status exposes primary and fallback HTTP outcomes when a feed is un
     { endpoint: "FALLBACK_1", status: "NOT_FOUND", http_status: 404, failure_reason: null }
   ]);
 });
+
+
+test("Phantom GitHub Contents API fallback decodes base64 blocklist after raw and CDN 404", async () => {
+  clearThreatIntelligenceCacheForTests();
+  const yaml = `---
+  - url: phantom-bad.example
+    versionTag: '0.13.0'
+  - url: phantom-second.example
+versionTag: "0.13.0"
+`;
+  const calls = [];
+  const fixture = fixtureFetch();
+  const fetchImpl = async url => {
+    const value = String(url);
+    if (value.includes("raw.githubusercontent.com/phantom/blocklist")) {
+      calls.push("primary");
+      return new Response("missing", { status: 404 });
+    }
+    if (value.includes("cdn.jsdelivr.net/gh/phantom/blocklist")) {
+      calls.push("cdn");
+      return new Response("missing", { status: 404 });
+    }
+    if (value.includes("api.github.com/repos/phantom/blocklist/contents/blocklist.yaml")) {
+      calls.push("github-api");
+      return Response.json({
+        encoding: "base64",
+        content: Buffer.from(yaml, "utf8").toString("base64")
+      });
+    }
+    return fixture(url);
+  };
+  const status = await getThreatIntelligenceSourceStatus({ fetchImpl });
+  const phantom = status.find(source => source.source === "phantom");
+  assert.deepEqual(calls, ["primary", "cdn", "github-api"]);
+  assert.equal(phantom.status, "AVAILABLE");
+  assert.equal(phantom.freshness, "FRESH");
+  assert.equal(phantom.count, 2);
+  assert.deepEqual(phantom.fetch_attempts.map(item => [item.endpoint, item.status, item.http_status]), [
+    ["PRIMARY", "NOT_FOUND", 404],
+    ["FALLBACK_1", "NOT_FOUND", 404],
+    ["FALLBACK_2", "AVAILABLE", 200]
+  ]);
+  const result = await inspectThreatIntelligence("https://phantom-bad.example/", { fetchImpl });
+  assert.equal(result.verdict, "KNOWN_MALICIOUS");
+  assert.ok(result.findings.some(item => item.source === "PHANTOM" && item.matched_domain === "phantom-bad.example"));
+});
