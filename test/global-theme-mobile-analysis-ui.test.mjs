@@ -20,13 +20,18 @@ test("the root dashboard owns the single persisted global theme with light as de
   assert.match(shell, /button\.addEventListener\("click", \(\) => applyTheme\(root\.dataset\.theme === "dark" \? "light" : "dark"\)\)/);
 });
 
-test("URL Analysis mirrors the root theme and Stock URL Analysis is a separate workspace", () => {
+test("URL Analysis mirrors the root theme and Stock URL Analysis remains a separate workspace", () => {
   assert.match(shell, /className = "pg-theme-toggle"/);
   assert.match(url, /event\.data\.type === "payguard-theme"/);
   assert.doesNotMatch(url, /tab-stock|p-stock|stockUrlAnalysisFrame|syncStockTheme/);
   assert.match(stock, /event\.source===window\.parent/);
-  assert.doesNotMatch(stock, /theme-toggle-btn|function setTheme|localStorage\.(getItem|setItem)\("payguard-theme"/);
-  assert.match(stock, /classList\.toggle\("dark",event\.data\.theme==="dark"\)/);
+  assert.match(stock, /id="stock-url-theme-toggle"/);
+  assert.match(stock, /pg-theme-icon-sun/);
+  assert.match(stock, /function applyPageTheme\(theme,persist\)/);
+  assert.match(stock, /localStorage\.setItem\("payguard-dashboard-theme",selected\)/);
+  assert.match(stock, /localStorage\.setItem\("payguard-theme",selected\)/);
+  assert.match(stock, /classList\.toggle\("dark",selected==="dark"\)/);
+  assert.match(stock, /\.embedded \.stock-url-theme-toggle\{display:none!important\}/);
   assert.match(shell, /href="\/stock-url-analysis"/);
 });
 
@@ -53,4 +58,12 @@ test("the public landing route stays independently black and dark", () => {
   assert.match(landing, /--bg-void:\s*#000000/);
   assert.match(landing, /payguard-landing-black-theme/);
   assert.match(landing, /--pg-design-canvas:\s*#000000/);
+});
+
+
+test("Stock URL Analysis standalone header uses the exact Calculator sun icon", () => {
+  assert.match(stock, /<div class="stock-url-heading-row">[\s\S]*?id="stock-url-theme-toggle"[\s\S]*?pg-theme-icon-sun[\s\S]*?<\/button>/);
+  assert.match(stock, /M4\.93 19\.07l1\.42-1\.42m11\.3-11\.3 1\.42-1\.42/);
+  assert.match(stock, /aria-label="Switch to dark mode"/);
+  assert.match(stock, /themeToggle\.setAttribute\("aria-label"/);
 });
