@@ -1345,7 +1345,7 @@
     <link rel="stylesheet" href="/assets/css/base-product-ui.css?v=base-cockpit-v1">
     <link rel="stylesheet" href="/assets/css/payguard-workspace-nav.css?v=workspace-nav-v4">
 
-    <script>try{var pgTheme=localStorage.getItem("payguard-theme");if(pgTheme!=="light"&&pgTheme!=="dark")pgTheme="light";document.documentElement.dataset.theme=pgTheme;document.documentElement.classList.toggle("dark",pgTheme==="dark");}catch(e){document.documentElement.dataset.theme="light";document.documentElement.classList.remove("dark");}</script>
+    <script>try{localStorage.setItem("payguard-theme","dark");}catch(e){}document.documentElement.dataset.theme="dark";document.documentElement.classList.add("dark");</script>
   <link rel="stylesheet" href="/assets/css/payguard-design-system.css?v=design-system-20261219">
 </head>
 <body>
