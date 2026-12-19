@@ -70,6 +70,24 @@
     .kv strong { color: var(--text); }
     .code-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
     .code-pill { font-size: 11px; font-family: ui-monospace, monospace; padding: 3px 7px; border-radius: 6px; background: var(--bg); border: 1px solid var(--border); color: #b7c6e1; overflow-wrap: anywhere; }
+
+    .agent-card { border:1px solid rgba(148,163,184,.35); border-radius:10px; padding:10px 12px; margin-top:8px; }
+    .agent-card h4 { margin:0 0 6px; font-size:13px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    .agent-card ul { margin:4px 0 0; padding-left:18px; }
+    .agent-card li { margin:2px 0; font-size:13px; }
+    .agent-badge { font-size:11px; padding:2px 8px; border-radius:999px; border:1px solid currentColor; }
+    .agent-badge.ok { color:#15803d; } .agent-badge.warn { color:#b45309; } .agent-badge.bad { color:#b91c1c; }
+    .agent-sub { font-size:11px; opacity:.75; margin-top:6px; }
+    .agent-label { font-size:11px; text-transform:uppercase; letter-spacing:.04em; opacity:.7; margin-top:8px; }
+    .agent-chips { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+    body .agent-chips button { font-size:11px; padding:6px 10px; min-height:0; width:auto; text-transform:none; letter-spacing:0; font-weight:600; }
+    body .chat-log { max-height:none; }
+    @media (min-width:641px){ body .chat-log { max-height:520px; } }
+    .agent-loading { display:flex; gap:6px; align-items:center; font-size:13px; opacity:.8; }
+    .agent-loading span { width:6px; height:6px; border-radius:50%; background:currentColor; animation:agentPulse 1s infinite ease-in-out; }
+    .agent-loading span:nth-child(2){animation-delay:.15s} .agent-loading span:nth-child(3){animation-delay:.3s}
+    @keyframes agentPulse { 0%,80%,100%{opacity:.25} 40%{opacity:1} }
+    @media (max-width:640px){ .chat-log { max-height:60vh; } }
     .chat-log { max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
     .msg { padding: 10px 12px; border-radius: 10px; font-size: 14px; overflow-wrap: anywhere; }
     .msg.user { background: var(--base-blue-soft); border: 1px solid rgba(0, 82, 255, 0.35); align-self: flex-end; max-width: 85%; }
@@ -397,6 +415,7 @@
     body[data-theme="light"] button.secondary { background:#f8fafc; color:#1d4ed8; border-color:#b8c5d6; }
     body[data-theme="light"] .step, body[data-theme="light"] .code-pill { background:#f8fafc; border-color:#dbe3ee; color:#52637b; }
     body[data-theme="light"] .msg.agent { background:#f8fafc; border-color:#dbe3ee; }
+    body[data-theme="light"] .msg { color:var(--text); }
     body[data-theme="light"] .section-heading .icon-wrap { background:#eff6ff; border-color:#bfdbfe; color:#2563eb; }
     body[data-theme="light"] .scanner-card { background:linear-gradient(145deg,#eff6ff,#fff 48%) !important; border-color:#bfdbfe !important; }
     body[data-theme="light"] .agent-control-plane { background:linear-gradient(135deg,#f8fbff,#fff 62%); border-color:#c7d7ee; }
@@ -558,7 +577,8 @@
         <div class="agent-stage" aria-hidden="true"><span class="agent-node node-evidence">evidence</span><span class="agent-node node-policy">policy</span><span class="agent-node node-advisory">advisory</span><span class="agent-orbit"></span><span class="agent-orbit orbit-two"></span><span class="agent-orbit orbit-three"></span><span class="agent-core">AGENT</span></div>
       </div>
       <p class="muted" style="margin-top:0;">Ask what a finding means, why liquidity may make an exit difficult, or how a price gap should be interpreted. The agent is advisory only and never executes transactions.</p>
-      <div id="chatLog" class="chat-log"></div>
+      <div id="chatPrompts" class="agent-chips" aria-label="Suggested questions"></div>
+      <div id="chatLog" class="chat-log" aria-live="polite"></div>
       <form id="chatForm" class="search-row">
         <input id="chatInput" type="text" aria-label="Ask StockShield a question" placeholder="What does low liquidity mean for my ability to sell?" />
         <button id="chatBtn" type="submit"> Ask agent</button>
@@ -1019,6 +1039,71 @@
       chatLog.scrollTop = chatLog.scrollHeight;
     }
 
+
+    const SUGGESTED_PROMPTS = ["What is the current price of NVDAc?", "How much liquidity does TSLAc have on Base?", "Is the contract for AAPLc the official one?", "Show the NAV or oracle reference for COINc", "Give me a risk report for MSTRc"];
+    const chatPromptsEl = document.getElementById("chatPrompts");
+    for (const prompt of SUGGESTED_PROMPTS) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "secondary"; b.textContent = prompt;
+      b.addEventListener("click", () => { chatInput.value = prompt; chatForm.requestSubmit(); });
+      chatPromptsEl.appendChild(b);
+    }
+
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined && text !== null) node.textContent = String(text);
+      return node;
+    }
+    function badgeFor(status) {
+      const ok = status === "OK" || status === "MATCH_FOUND";
+      const bad = status === "UNAVAILABLE" || status === "INVALID_INPUT";
+      return el("span", `agent-badge ${ok ? "ok" : bad ? "bad" : "warn"}`, ok ? "Observed" : bad ? "Unavailable" : "Not confirmed");
+    }
+    function addList(parent, label, items) {
+      if (!Array.isArray(items) || !items.length) return;
+      parent.appendChild(el("div", "agent-label", label));
+      const ul = el("ul");
+      for (const item of items) ul.appendChild(el("li", "", item));
+      parent.appendChild(ul);
+    }
+    function renderAgentReply(data) {
+      const div = el("div", "msg agent");
+      div.appendChild(el("div", "", data.headline));
+      for (const c of data.candidates || []) {
+        const b = el("button", "", `${c.symbol || "?"} — ${c.name || ""} ${c.contract_address || ""}`);
+        b.type = "button"; b.style.display = "block"; b.style.marginTop = "6px";
+        b.addEventListener("click", () => { chatInput.value = `${c.symbol || ""} ${c.contract_address}`.trim(); chatForm.requestSubmit(); });
+        div.appendChild(b);
+      }
+      for (const r of data.results || []) {
+        const card = el("div", "agent-card");
+        const h = el("h4", "", r.tool.replace(/_/g, " "));
+        h.appendChild(badgeFor(r.status));
+        card.appendChild(h);
+        const i = r.interpretation || {};
+        if (i.headline) card.appendChild(el("div", "", i.headline));
+        addList(card, "Observed", i.observed);
+        addList(card, "What it means", i.meaning);
+        addList(card, "Not confirmed", i.not_confirmed);
+        const src = (r.sources || []).map(x => `${x.operation}: ${x.state}${x.requested_at ? " @ " + x.requested_at : ""}`).join(" · ");
+        card.appendChild(el("div", "agent-sub", `Sources: ${src || "none"} · observed ${r.observed_at || "time not reported"}`));
+        div.appendChild(card);
+      }
+      for (const n of data.notes || []) div.appendChild(el("div", "agent-sub", n));
+      div.appendChild(el("div", "agent-sub", `${data.disclaimer} · Checked ${data.checked_at}`));
+      chatLog.appendChild(div);
+      chatLog.scrollTop = chatLog.scrollHeight;
+    }
+    function showLoading() {
+      const div = el("div", "msg agent agent-loading");
+      div.setAttribute("role", "status");
+      div.appendChild(el("span")); div.appendChild(el("span")); div.appendChild(el("span"));
+      div.appendChild(document.createTextNode(" Running read-only StockShield tools…"));
+      chatLog.appendChild(div); chatLog.scrollTop = chatLog.scrollHeight;
+      return div;
+    }
+
     function resolveChatTokenAddress(message, selectedAddress) {
       const explicitAddress = String(message || "").match(/\b0x[a-fA-F0-9]{40}\b/);
       if (explicitAddress) return explicitAddress[0];
@@ -1062,16 +1147,19 @@
         if (tokenAddress && message.match(/\b0x[a-fA-F0-9]{40}\b/)) {
           addressInput.value = tokenAddress;
         }
-        const res = await fetch("/api/stockshield/chat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message, token_address: tokenAddress, history: chatHistory.slice(-6) })
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Agent unavailable");
-        const tools = (data.tool_calls || []).map(t => `${t.tool}→${t.status}`).join(", ");
-        appendMessage("agent", data.reply, `Risk: ${data.risk_level} · Mode: ${data.ai_mode} · Tools: ${tools || "none"} · ${data.checked_at || ""}`);
-        chatHistory.push({ role: "user", content: message }, { role: "assistant", content: data.reply });
+        const loading = showLoading();
+        let data;
+        try {
+          const res = await fetch("/api/stockshield/agent", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ message, token_address: tokenAddress })
+          });
+          data = await res.json();
+          if (!res.ok && !data.headline) throw new Error(data.error || "Agent unavailable");
+        } finally { loading.remove(); }
+        renderAgentReply(data);
+        chatHistory.push({ role: "user", content: message }, { role: "assistant", content: data.headline });
         if (chatHistory.length > MAX_HISTORY_ENTRIES) {
           chatHistory.splice(0, chatHistory.length - MAX_HISTORY_ENTRIES);
         }

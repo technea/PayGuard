@@ -22,6 +22,8 @@ import { getStockShieldMcpHandler, stockShieldToolsEnabled } from "./src/mcp/sto
 import { runSecurityAssessment } from "./src/agent/orchestrator.mjs";
 import { BAZAAR_DISCOVERY_METADATA, build402Challenge, verifyPaymentProof } from "./paybox.mjs";
 import { proxyStockShieldRequest } from "./src/stockshield-proxy.mjs";
+import { createStockShieldTools } from "./src/mcp/stockshield-tools.mjs";
+import { runAgentQuery } from "./src/stockshield-agent.mjs";
 import { analyzeStockUrl } from "./src/stock-url-analysis.mjs";
 import { inspectDomainIntelligence } from "./src/domain-intelligence.mjs";
 import { inspectThreatIntelligence, inspectThreatAddress, getThreatIntelligenceSourceStatus } from "./src/threat-intelligence.mjs";
@@ -954,6 +956,7 @@ async function requestHandler(req, res) {
           stockshieldInspect: "/api/stockshield/inspect",
           stockshieldNav: "/api/stockshield/nav",
           stockshieldChat: "/api/stockshield/chat",
+          stockshieldAgent: "/api/stockshield/agent",
           stockshieldRpcHealth: "/api/stockshield/rpc-health"
         },
         modules: [
@@ -1117,6 +1120,15 @@ async function requestHandler(req, res) {
         });
         statusCode = upstream.status;
         return sendJson(res, statusCode, upstream.body);
+      }
+      if (req.method === "POST" && parsed.pathname === "/api/stockshield/agent") {
+        // Structured evidence from the same read-only tools the MCP server uses. The backend
+        // key stays inside proxyStockShieldRequest; the browser only receives the result.
+        const input = await readJson(req);
+        const tools = createStockShieldTools({ proxy: args => proxyStockShieldRequest({ ...args, clientIp }) });
+        const result = await runAgentQuery({ message: input?.message, tokenAddress: input?.token_address }, { tools });
+        statusCode = result.status === "INVALID_INPUT" ? 400 : 200;
+        return sendJson(res, statusCode, result, { "cache-control": "no-store" });
       }
       if (req.method === "POST" && parsed.pathname === "/api/stockshield/chat") {
         const input = await readJson(req);
