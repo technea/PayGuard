@@ -16,10 +16,15 @@ test("StockShield Calculate opens the standalone calculator in a new tab", () =>
   assert.match(stockshieldScript, /calculatorUrl\(stock, ticker, price, market\)/);
 });
 
-test("Calculator route is standalone and does not load the dashboard shell", () => {
+test("Calculator keeps its standalone content and mounts the shared workspace sidebar", () => {
   assert.match(calculatorHtml, /href="\/assets\/css\/calculators\.css"/);
-  assert.doesNotMatch(calculatorHtml, /dashboard-polish\.css|dashboard-refinements\.css|dashboard-shell\.js/);
+  assert.doesNotMatch(calculatorHtml, /dashboard-polish\.css|dashboard-refinements\.css/);
+  assert.match(calculatorHtml, /payguard-workspace-nav\.css\?v=workspace-nav-v4/);
+  assert.match(calculatorHtml, /dashboard-shell\.js\?v=nav-v4/);
   assert.doesNotMatch(calculatorHtml, /<aside class="calc-sidebar"/);
+  assert.match(dashboardShellScript, /const makeCalculatorShell = \(\) =>/);
+  assert.match(dashboardShellScript, /createWorkspaceSidebar\("\/calculators"\)/);
+  assert.match(dashboardShellScript, /app\.insertBefore\(sidebar, main\)/);
   assert.match(calculatorScript, /function applyEmbeddedMode\(\)/);
   assert.match(calculatorHtml, /id="calculator-main"/);
   assert.match(calculatorHtml, /id="stockshield-order-impact-chart"/);
