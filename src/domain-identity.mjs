@@ -51,11 +51,17 @@ export const OFFICIAL_DOMAIN_RECORDS = Object.freeze([
   },
   {
     organisation: "Base",
-    hostnames: ["base.org", "bridge.base.org"],
+    hostnames: ["base.org", "www.base.org", "bridge.base.org"],
     evidence: [{
       source: "Base blog: Open Sourcing Base’s Contracts and Frontend",
       url: "https://www.base.org/blog/open-sourcing-bases-contracts-and-frontend",
       statement: "We have also open sourced all of Base’s web properties including base.org, docs.base.org, and bridge.base.org.",
+      controlled_by: "Base (www.base.org)",
+      reviewed_on: "2026-12-19"
+    }, {
+      source: "Base homepage (first-party publication host)",
+      url: "https://www.base.org/",
+      statement: "Base’s first-party publication, including the blog post above, is served from www.base.org, the homepage of Base’s web properties.",
       controlled_by: "Base (www.base.org)",
       reviewed_on: "2026-12-19"
     }]
