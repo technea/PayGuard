@@ -6,6 +6,8 @@ const cache = new Map();
 
 function redactedUrl(parsed) {
   const copy = new URL(parsed.toString());
+  copy.username = "";
+  copy.password = "";
   copy.search = "";
   copy.hash = "";
   copy.pathname = copy.pathname.split("/").map(segment => {

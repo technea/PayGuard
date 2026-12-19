@@ -7,6 +7,10 @@ const SOURCES = Object.freeze({
   phantom: { name: "Phantom blocklist", url: "https://raw.githubusercontent.com/phantom/blocklist/master/blocklist/blocklist.yaml", fallbackUrls: ["https://cdn.jsdelivr.net/gh/phantom/blocklist@master/blocklist/blocklist.yaml"], ttlMs: 1800000 },
   defillama: { name: "DefiLlama protocol directory", url: "https://api.llama.fi/protocols", ttlMs: 3600000 }
 });
+const SOURCE_ROLES = Object.freeze({
+  metamask: "DOMAIN_BLOCKLIST", scamsnifferDomains: "DOMAIN_BLOCKLIST", phantom: "DOMAIN_BLOCKLIST",
+  scamsnifferAddresses: "ADDRESS_DATABASE", defillama: "PROTOCOL_DIRECTORY"
+});
 const cache = new Map();
 const MAX_FEED_BYTES = 12 * 1024 * 1024;
 const REQUEST_TIMEOUT_MS = 8000;
@@ -15,7 +19,9 @@ function hostname(value) {
   if (typeof value !== "string" || !value.trim() || value.length > 2048) return null;
   try {
     const parsed = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : "https://" + value);
-    if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password) return null;
+    // Ignore URL userinfo: only parsed.hostname is used downstream. Credentials, path, query and fragment
+    // are never sent to reputation feeds.
+    if (!["http:", "https:"].includes(parsed.protocol) || !parsed.hostname) return null;
     const host = parsed.hostname.toLowerCase().replace(/\.$/, "");
     if (!host || !host.includes(".") || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || /^\d+(?:\.\d+){3}$/.test(host) || host.includes(":")) return null;
     return host;
@@ -151,6 +157,58 @@ async function enrichDefiLlamaProtocol(protocol, fetchImpl) {
     return merged;
   } catch { return protocol; }
 }
+const isUsable = source => source.status === "AVAILABLE" && source.freshness === "FRESH";
+const names = list => list.map(source => source.name).join(", ");
+/**
+ * Plain-language coverage statement. It names the sources that answered and the ones that did not,
+ * and never claims that no lookup occurred when some sources responded.
+ */
+export function describeCoverage(sources, exactMatch, _legacyComplete) {
+  const domainSources = sources.filter(source => source.role === "DOMAIN_BLOCKLIST");
+  const contextualSources = sources.filter(source => source.role !== "DOMAIN_BLOCKLIST");
+  const usable = list => list.filter(isUsable);
+  const missing = list => list.filter(source => !isUsable(source));
+  const domainUsable = usable(domainSources);
+  const domainMissing = missing(domainSources);
+  const contextUsable = usable(contextualSources);
+  const contextMissing = missing(contextualSources);
+  const domainComplete = domainSources.length > 0 && domainMissing.length === 0;
+  const describeMissing = list => missing(list).map(source => ({
+    source: source.source, name: source.name,
+    status: source.status === "AVAILABLE" ? (source.freshness || "STALE") : source.status,
+    role: source.role
+  }));
+  const unavailable_sources = describeMissing(domainSources);
+  const contextual_unavailable_sources = describeMissing(contextualSources);
+  const contextSummary = contextualSources.length
+    ? "Context-only feeds: " + contextUsable.length + "/" + contextualSources.length + " available" +
+      (contextUsable.length ? " (" + names(contextUsable) + ")" : "") +
+      (contextMissing.length ? "; unavailable: " + contextual_unavailable_sources.map(item => item.name + " (" + item.status + ")").join(", ") : "") +
+      ". These feeds provide address or directory context, not domain blocklist coverage."
+    : "No context-only feeds are configured.";
+  let summary;
+  if (exactMatch) summary = "An exact malicious-domain blocklist match was returned. See the findings. " + contextSummary;
+  else if (domainUsable.length === 0) summary = "No domain blocklist responded, so no domain threat check was completed. Unavailable or stale domain blocklists: " +
+    unavailable_sources.map(item => item.name + " (" + item.status + ")").join(", ") + ". This is unknown, not safe. " + contextSummary;
+  else if (domainComplete) summary = "No exact match was returned by all " + domainSources.length +
+    " available domain blocklists (" + names(domainUsable) + "). This is not proof that the site is safe or genuine. " + contextSummary;
+  else summary = "No exact match was returned by the " + domainUsable.length + " of " + domainSources.length +
+    " available domain blocklists (" + names(domainUsable) + "). " + domainMissing.length +
+    " domain blocklist" + (domainMissing.length === 1 ? " was" : "s were") + " unavailable or stale: " +
+    unavailable_sources.map(item => item.name + " (" + item.status + ")").join(", ") +
+    ". Domain threat coverage is incomplete, so the result stays unknown, not safe. " + contextSummary;
+  return {
+    complete: domainComplete, exact_match: exactMatch, summary,
+    available_sources: domainUsable.map(source => source.name), unavailable_sources,
+    domain_blocklists: { available: domainUsable.length, total: domainSources.length },
+    contextual_sources: {
+      available: contextUsable.length, total: contextualSources.length,
+      available_sources: contextUsable.map(source => source.name),
+      unavailable_sources: contextual_unavailable_sources, summary: contextSummary
+    },
+    note: "ScamSniffer address data and the DefiLlama protocol directory are contextual sources, not domain blocklists. A DefiLlama listing or audit link is a reference, not proof of safety."
+  };
+}
 export async function inspectThreatIntelligence(input, { fetchImpl = globalThis.fetch } = {}) {
   const host = hostname(input);
   if (!host) { const error = new TypeError("A valid public HTTP or HTTPS URL/hostname is required."); error.statusCode = 422; throw error; }
@@ -185,18 +243,24 @@ export async function inspectThreatIntelligence(input, { fetchImpl = globalThis.
   const sources = [metamask, scamDomains, scamAddressFeed, phantom, defillama].map(feed => ({
     source: feed.source, name: feed.name || SOURCES[feed.source]?.name || feed.source, status: feed.status,
     freshness: feed.freshness || (feed.status === "AVAILABLE" ? "FRESH" : "UNKNOWN"),
-    fetched_at: feed.fetched_at || null, count: feed.count || 0, refresh_status: feed.refresh_status || null
+    fetched_at: feed.fetched_at || null, count: feed.count || 0, refresh_status: feed.refresh_status || null,
+    role: SOURCE_ROLES[feed.source] || "OTHER"
   }));
-  const available = sources.filter(source => source.status === "AVAILABLE" && source.freshness === "FRESH").length;
+  const domainSources = sources.filter(source => source.role === "DOMAIN_BLOCKLIST");
+  const contextualSources = sources.filter(source => source.role !== "DOMAIN_BLOCKLIST");
+  const domainAvailable = domainSources.filter(isUsable).length;
+  const contextualAvailable = contextualSources.filter(isUsable).length;
   const exactMatch = findings.some(item => item.type === "EXACT_BLOCKLIST_MATCH");
-  const coverageComplete = available === sources.length;
+  const coverageComplete = domainSources.length > 0 && domainAvailable === domainSources.length;
+  const coverage = describeCoverage(sources, exactMatch, coverageComplete);
   return {
-    status: exactMatch ? "MATCH" : coverageComplete ? "NO_MATCH" : available > 0 ? "PARTIAL" : "UNAVAILABLE",
+    status: exactMatch ? "MATCH" : coverageComplete ? "NO_MATCH" : domainAvailable > 0 ? "PARTIAL" : "UNAVAILABLE",
     verdict: exactMatch ? "KNOWN_MALICIOUS" : fuzzy ? "SUSPICIOUS_LOOKALIKE" : "UNKNOWN",
     matched: exactMatch, host, registrable_domain: getRegistrableDomain(host) || host,
     allowlist_match: allowlistMatch,
     allowlist_note: "Allowlist membership is context only and never overrides an exact malicious-source match.",
-    findings, sources, source_coverage: { available, total: sources.length },
+    findings, sources,
+    source_coverage: { available: domainAvailable, total: domainSources.length, contextual_available: contextualAvailable, contextual_total: contextualSources.length }, coverage,
     address_database: { status: scamAddressFeed.status, count: scamAddressFeed.addresses?.length || 0, note: "ScamSniffer address data is not treated as a domain match." },
     notice: "No match is not proof of safety. Feed outages and stale snapshots are reported separately."
   };
@@ -215,6 +279,7 @@ export async function getThreatIntelligenceSourceStatus(options = {}) {
   const ids = ["metamask", "scamsnifferDomains", "scamsnifferAddresses", "phantom", "defillama"];
   const feeds = await Promise.all(ids.map(id => loadSource(id, options.fetchImpl || globalThis.fetch)));
   return feeds.map(feed => ({ source: feed.source, name: feed.name || SOURCES[feed.source]?.name || feed.source, status: feed.status,
-    freshness: feed.freshness || "UNKNOWN", fetched_at: feed.fetched_at || null, count: feed.count || 0, refresh_status: feed.refresh_status || null }));
+    freshness: feed.freshness || "UNKNOWN", fetched_at: feed.fetched_at || null, count: feed.count || 0, refresh_status: feed.refresh_status || null,
+    role: SOURCE_ROLES[feed.source] || "OTHER" }));
 }
 export function clearThreatIntelligenceCacheForTests() { cache.clear(); }

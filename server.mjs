@@ -26,6 +26,7 @@ import { analyzeStockUrl } from "./src/stock-url-analysis.mjs";
 import { inspectDomainIntelligence } from "./src/domain-intelligence.mjs";
 import { inspectThreatIntelligence, inspectThreatAddress, getThreatIntelligenceSourceStatus } from "./src/threat-intelligence.mjs";
 import { lookupLocalBaseEcosystem } from "./src/base-ecosystem-catalog.mjs";
+import { resolveDomainIdentity } from "./src/domain-identity.mjs";
 import { analyzeWebsiteSnapshot } from "./src/website-scanner/index.mjs";
 import { listBaseTokenizedStocks } from "./src/tokenized-stock-directory.mjs";
 import { getStockShieldHistory, StockShieldHistoryError } from "./src/stockshield-history.mjs";
@@ -451,7 +452,14 @@ const routes = new Map([
         : Promise.resolve({ status: "NOT_REQUESTED", domain: null }),
       input?.checkThreatIntelligence === false || !domainHostname
         ? Promise.resolve({ status: "NOT_REQUESTED", findings: [], sources: [] })
-        : inspectThreatIntelligence(input.url)
+        : inspectThreatIntelligence(input.url).catch(error => {
+            // A URL the threat feeds cannot parse (for example embedded credentials) must still get the
+            // analyzer's own verdict. Report the lookup as unavailable instead of failing the whole request.
+            if (error?.statusCode !== 422) throw error;
+            return { status: "UNAVAILABLE", verdict: "UNKNOWN", matched: false, findings: [], sources: [],
+              source_coverage: { available: 0, total: 0 },
+              coverage: { complete: false, exact_match: false, summary: "The threat-intelligence lookup could not parse this URL, so nothing was checked against threat data. This is unknown, not safe.", available_sources: [], unavailable_sources: [] } };
+          })
     ]);
     // Exact Base catalog membership is directory evidence only, never a security verdict.
     const baseEcosystem = lookupLocalBaseEcosystem(input?.url);
@@ -482,6 +490,22 @@ const routes = new Map([
       combinedResult.statusCategory = "NO KNOWN THREAT MATCH";
       combinedResult.summary = "All configured threat-intelligence sources returned no matching record. This is not proof that the website is safe or genuine.";
     }
+    // Partial coverage: say what was and was not checked. The verdict stays UNVERIFIED/UNKNOWN.
+    if (["PARTIAL", "UNAVAILABLE"].includes(threatIntelligence.status) && combinedResult.verdict === "UNVERIFIED") {
+      combinedResult.summary = (threatIntelligence.coverage?.summary || "Threat-intelligence coverage was incomplete.") +
+        " Domain identity and the security verdict are reported separately.";
+      combinedResult.checks = [...(combinedResult.checks || []), {
+        id: "threat_intelligence_coverage", severity: "info", status: "unknown",
+        detail: threatIntelligence.coverage?.summary || "Threat-intelligence coverage was incomplete."
+      }];
+    }
+    // Identity is separate from the verdict and can never override threat evidence.
+    const domainIdentity = resolveDomainIdentity({
+      hostname: domainHostname, baseEcosystem, threatIntelligence, baseVerdict: combinedResult.verdict
+    });
+    // "Official" now means first-party verified. The reference-list flag stays available separately.
+    combinedResult.referenceListed = combinedResult.referenceListed === true || combinedResult.isOfficialBaseProject === true;
+    combinedResult.isOfficialBaseProject = domainIdentity.status === "OFFICIAL_DOMAIN_VERIFIED";
     // Report ecosystem membership as its own informational finding.
     // It must never change the security verdict or risk level.
     const membershipCheck = baseEcosystem
@@ -502,7 +526,7 @@ const routes = new Map([
     combinedResult.checks = [...(Array.isArray(combinedResult.checks) ? combinedResult.checks : []), membershipCheck];
     recordVerdict("analyze_url", combinedResult.verdict);
     return {
-      ...combinedResult, domainIntelligence, baseEcosystem,
+      ...combinedResult, domainIntelligence, baseEcosystem, domainIdentity,
       baseEcosystemSource: baseEcosystem?.source || "BUNDLED_LOCAL_SNAPSHOT",
       threatIntelligence
     };
