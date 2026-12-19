@@ -104,9 +104,38 @@ test("Base-linked block explorers are recognized services, not Base-owned domain
 });
 
 test("hostnames kept without first-party evidence are reported as unreviewed, never verified", () => {
-  for (const host of ["coinbase.com", "base.org", "wallet.coinbase.com"]) {
+  for (const host of ["coinbase.com", "wallet.coinbase.com"]) {
     assert.equal(resolveDomainIdentity({ hostname: host }).status, "KNOWN_REFERENCE_UNREVIEWED", host);
   }
+});
+
+test("Base’s first-party publication verifies base.org and bridge.base.org as official web properties", () => {
+  for (const host of ["base.org", "bridge.base.org"]) {
+    const identity = resolveDomainIdentity({ hostname: host });
+    assert.equal(identity.status, "OFFICIAL_DOMAIN_VERIFIED", host);
+    assert.equal(identity.organisation, "Base");
+    assert.match(identity.evidence[0].url, /www\.base\.org\/blog\/open-sourcing-bases-contracts-and-frontend/);
+    assert.match(identity.evidence[0].statement, /base\.org.*docs\.base\.org.*bridge\.base\.org/);
+    assert.match(identity.basis, /not the safety of the page/);
+  }
+});
+
+test("Base first-party identity stays separate from absent ecosystem-directory membership", () => {
+  const identity = resolveDomainIdentity({
+    hostname: "base.org",
+    baseEcosystem: { is_part_of_base_ecosystem: false }
+  });
+  assert.equal(identity.status, "OFFICIAL_DOMAIN_VERIFIED");
+  assert.equal(identity.directory_listing.status, "NOT_LISTED_OR_UNKNOWN");
+});
+
+test("an exact malicious match still withholds a Base first-party identity", () => {
+  const identity = resolveDomainIdentity({
+    hostname: "base.org",
+    threatIntelligence: { status: "MATCH", matched: true, verdict: "KNOWN_MALICIOUS" }
+  });
+  assert.equal(identity.status, "WITHHELD_SECURITY_EVIDENCE");
+  assert.equal(identity.evidence.length, 0);
 });
 
 test("Base directory membership alone is a listing, not verification", () => {
