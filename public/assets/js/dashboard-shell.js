@@ -128,8 +128,6 @@
     rail.replaceWith(createWorkspaceSidebar("/stock-url-analysis"));
   };
   const makeAgentShell = () => {
-    const route = location.pathname.replace(/\/+$/, "") || "/";
-    if (route !== "/agent") return;
     const workspaceShell = document.querySelector("body > .workspace-shell");
     if (workspaceShell) {
       document.body.classList.add("pg-agent-workspace");
