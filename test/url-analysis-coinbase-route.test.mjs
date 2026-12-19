@@ -94,13 +94,28 @@ test("a URL with embedded credentials still gets the analyzer verdict instead of
   assert.notEqual(body.domainIdentity.status, "OFFICIAL_DOMAIN_VERIFIED");
 });
 
-test("isOfficialBaseProject follows first-party verification, not the reference list", async () => {
-  const unreviewed = (await analyze("https://base.org/", { fail: ["phantom"] })).body;
-  assert.equal(unreviewed.domainIdentity.status, "KNOWN_REFERENCE_UNREVIEWED");
-  assert.equal(unreviewed.isOfficialBaseProject, false);
-  assert.equal(unreviewed.referenceListed, true);
-  const verified = (await analyze("https://www.coinbase.com/", { fail: ["phantom"] })).body;
-  assert.equal(verified.isOfficialBaseProject, true);
+test("base.org is first-party verified while incomplete threat coverage keeps the verdict unknown", async () => {
+  const { body } = await analyze("https://base.org/", { fail: ["phantom"] });
+  assert.equal(body.domainIdentity.status, "OFFICIAL_DOMAIN_VERIFIED");
+  assert.equal(body.domainIdentity.organisation, "Base");
+  assert.equal(body.isOfficialBaseProject, true);
+  assert.equal(body.referenceListed, true);
+  assert.equal(body.baseEcosystem?.is_part_of_base_ecosystem, false);
+  assert.equal(body.baseEcosystem?.status, "NOT_LISTED_IN_BASE_ECOSYSTEM_DIRECTORY");
+  assert.equal(body.verdict, "UNVERIFIED");
+  assert.equal(body.riskLevel, "UNKNOWN");
+  const membership = body.checks.find(item => item.id === "base_ecosystem_membership");
+  assert.equal(membership.status, "unknown");
+  assert.match(membership.detail, /separately identified by Base’s first-party source/);
+});
+
+test("an exact malicious match still overrides base.org first-party identity", async () => {
+  const { body } = await analyze("https://base.org/", { block: ["base.org"] });
+  assert.equal(body.verdict, "KNOWN_MALICIOUS");
+  assert.equal(body.riskLevel, "CRITICAL");
+  assert.equal(body.domainIdentity.status, "WITHHELD_SECURITY_EVIDENCE");
+  assert.equal(body.domainIdentity.evidence.length, 0);
+  assert.equal(body.isOfficialBaseProject, false);
 });
 
 test("two unavailable sources are incomplete coverage, so the verdict is not softened", async () => {

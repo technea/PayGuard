@@ -1109,11 +1109,14 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
     const rawVerdict = String(data.verdict || "UNVERIFIED").toUpperCase();
     const main = mapVerdict(rawVerdict);
     const baseEcosystem = data.baseEcosystem && typeof data.baseEcosystem === "object" ? data.baseEcosystem : null;
-    const baseIsVerified = baseEcosystem && baseEcosystem.is_part_of_base_ecosystem === true;
+    const baseIsVerified = baseEcosystem && (typeof baseEcosystem.is_listed_in_base_ecosystem_directory === "boolean"
+      ? baseEcosystem.is_listed_in_base_ecosystem_directory : baseEcosystem.is_part_of_base_ecosystem === true);
     const baseIsListed = baseIsVerified;
     const checks = Array.isArray(data.checks) ? [...data.checks] : (Array.isArray(data.findings) ? [...data.findings] : []);
     const identity = data.domainIdentity && typeof data.domainIdentity === "object" ? data.domainIdentity : null;
     const identityStatus = identity ? String(identity.status || "NOT_ESTABLISHED") : "";
+    const firstPartyBaseDomain = identityStatus === "OFFICIAL_DOMAIN_VERIFIED" &&
+      String(identity.organisation || "").toLowerCase() === "base";
     const baseStatus = (() => {
       if (data.isBaseImpersonation) return ["critical","Possible Base impersonation"];
       if (identityStatus === "WITHHELD_SECURITY_EVIDENCE") return ["critical","Identity withheld: security evidence"];
@@ -1198,10 +1201,17 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
       }).join("") : "";
     const catalogSnapshotDate = baseEcosystem && baseEcosystem.catalog_generated_at
       ? String(baseEcosystem.catalog_generated_at) : "Not returned";
+    const baseDirectoryStatus = firstPartyBaseDomain
+      ? "FIRST-PARTY BASE DOMAIN · NOT A DIRECTORY ENTRY"
+      : baseIsVerified ? "LISTED IN DIRECTORY" : "NOT LISTED IN DIRECTORY";
+    const baseDirectoryNote = firstPartyBaseDomain
+      ? "Base’s own published source identifies this hostname as a first-party web property. The bundled ecosystem directory is a separate project listing; absence from that snapshot does not negate first-party domain identity."
+      : (baseEcosystem && baseEcosystem.note) ||
+        "Not listed in the current Base ecosystem directory snapshot. This is not a malicious verdict or a definitive statement about domain ownership.";
     const baseProjectBlock = baseEcosystem ? '<div class="fh">Base ecosystem directory<span>' +
-      esc(baseIsVerified ? "BASE ECOSYSTEM VERIFIED" : "NOT PART OF BASE ECOSYSTEM") + '</span></div>' +
+      esc(baseDirectoryStatus) + '</span></div>' +
       '<p style="margin:0 0 8px;color:var(--mut);font-size:12px">' +
-      esc(baseEcosystem.note || "No current Base ecosystem directory match. This is not a malicious verdict.") + '</p>' +
+      esc(baseDirectoryNote) + '</p>' +
       '<dl class="meta" style="margin:0">' + projectRows +
       '<div class="m s3"><dt>Registered domain match</dt><dd class="mono">' + esc(baseEcosystem.registered_domain || data.hostname || "Not returned") + '</dd></div>' +
       '<div class="m s3"><dt>Catalog snapshot generated</dt><dd>' + esc(catalogSnapshotDate) + '</dd></div>' +

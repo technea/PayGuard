@@ -47,7 +47,7 @@ export function lookupLocalBaseEcosystem(value) {
   // Ecosystem membership is determined at the registrable-domain level.
   // A listed project domain includes its root and subdomains for membership display;
   // exact hostname presence remains separately exposed as provenance detail.
-  const status = listed ? "BASE_ECOSYSTEM_VERIFIED" : "NOT_PART_OF_BASE_ECOSYSTEM";
+  const status = listed ? "BASE_ECOSYSTEM_VERIFIED" : "NOT_LISTED_IN_BASE_ECOSYSTEM_DIRECTORY";
 
   return {
     status,
@@ -55,6 +55,8 @@ export function lookupLocalBaseEcosystem(value) {
     hostname: normalizedHostname,
     exact_hostname_match: exactHostnameMatch,
     is_part_of_base_ecosystem: listed,
+    is_listed_in_base_ecosystem_directory: listed,
+    directory_membership_status: listed ? "LISTED" : "NOT_LISTED",
     base_directory_verified: listed,
     verification_scope: listed ? "BASE_ECOSYSTEM_DIRECTORY_MEMBERSHIP" : null,
     verified_official: false,
@@ -71,7 +73,7 @@ export function lookupLocalBaseEcosystem(value) {
     })),
     note: listed
       ? "The registrable domain is listed in the Base ecosystem directory. This status confirms ecosystem membership only; it does not prove domain ownership, endorsement or website safety."
-      : "Not listed in the bundled Base ecosystem directory snapshot. This means not part of the currently catalogued Base ecosystem; it does not mean malicious."
+      : "Not listed in the bundled Base ecosystem directory snapshot. Directory absence does not establish whether a domain is outside Base’s first-party infrastructure or whether it is malicious."
   };
 }
 

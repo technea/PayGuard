@@ -508,14 +508,17 @@ const routes = new Map([
     combinedResult.isOfficialBaseProject = domainIdentity.status === "OFFICIAL_DOMAIN_VERIFIED";
     // Report ecosystem membership as its own informational finding.
     // It must never change the security verdict or risk level.
+    const firstPartyBaseDomain = domainIdentity.status === "OFFICIAL_DOMAIN_VERIFIED" && domainIdentity.organisation === "Base";
     const membershipCheck = baseEcosystem
       ? {
           id: "base_ecosystem_membership",
           severity: "info",
           status: baseEcosystem.is_part_of_base_ecosystem ? "pass" : "unknown",
-          detail: baseEcosystem.is_part_of_base_ecosystem
-            ? "The registrable domain is listed in the Base ecosystem directory. Membership only; this is not a security or ownership verification."
-            : "The registrable domain is not listed in the current Base ecosystem directory snapshot."
+          detail: firstPartyBaseDomain
+            ? "This hostname is separately identified by Base’s first-party source as a Base web property. It is not listed as a project in the current ecosystem directory snapshot; directory membership is a separate signal and does not negate first-party domain identity."
+            : baseEcosystem.is_part_of_base_ecosystem
+              ? "The registrable domain is listed in the Base ecosystem directory. Membership only; this is not a security or ownership verification."
+              : "The registrable domain is not listed in the current Base ecosystem directory snapshot. Directory absence does not establish that a domain is outside Base’s first-party infrastructure or malicious."
         }
       : {
           id: "base_ecosystem_membership",
