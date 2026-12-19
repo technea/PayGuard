@@ -254,14 +254,16 @@ test('Adversarial: Unicode homoglyph and IDN punycode are flagged', async () => 
 
 test("Base references, first-party domains and linked services have distinct plugin/MCP identity", async () => {
   const reference = await analyzeUrlSecurity({ url: "https://base.org" });
-  assert.equal(reference.verdict, "UNVERIFIED");
-  assert.equal(reference.statusCategory, "UNVERIFIED");
+  assert.equal(reference.verdict, "SAFE");
+  assert.equal(reference.riskLevel, "LOW");
+  assert.equal(reference.statusCategory, "SAFE");
   assert.equal(reference.isOfficialBaseProject, true);
   assert.equal(reference.referenceListed, true);
   assert.equal(reference.domainIdentity.status, "OFFICIAL_DOMAIN_VERIFIED");
   assert.equal(reference.domainIdentity.organisation, "Base");
   assert.match(reference.domainIdentity.evidence[0].url, /www\.base\.org\/blog\/open-sourcing-bases-contracts-and-frontend/);
   assert.ok(reference.checks.some(c => c.id === "base_infrastructure_reference"));
+  assert.ok(reference.checks.some(c => c.id === "first_party_base_domain_safe_policy" && c.status === "pass"));
 
   const official = await analyzeUrlSecurity({ url: "https://www.coinbase.com" });
   assert.equal(official.isOfficialBaseProject, true);
@@ -281,10 +283,15 @@ test("Base references, first-party domains and linked services have distinct plu
   assert.equal(lookalike.statusCategory, "HIGH RISK");
   assert.equal(lookalike.isBaseImpersonation, true);
   assert.ok(lookalike.checks.some(c => c.id === "base_ecosystem_impersonation"));
+
+  const nonstandardPort = await analyzeUrlSecurity({ url: "https://base.org:8443/" });
+  assert.equal(nonstandardPort.verdict, "CAUTION");
+  assert.equal(nonstandardPort.riskLevel, "MEDIUM");
 });
 
 test("direct MCP URL tool returns the same first-party identity semantics", async () => {
   const result = await plugin.invokeTool("payguard_analyze_url", { url: "https://base.org" });
+  assert.equal(result.verdict, "SAFE");
   assert.equal(result.isOfficialBaseProject, true);
   assert.equal(result.referenceListed, true);
   assert.equal(result.domainIdentity.status, "OFFICIAL_DOMAIN_VERIFIED");

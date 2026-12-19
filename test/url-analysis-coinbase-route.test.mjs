@@ -99,7 +99,7 @@ test("a URL with embedded credentials still gets the analyzer verdict instead of
   assert.notEqual(body.domainIdentity.status, "OFFICIAL_DOMAIN_VERIFIED");
 });
 
-test("base.org is first-party verified but not directory-listed, so incomplete threat coverage keeps verdict unknown", async () => {
+test("base.org is first-party verified and SAFE even though it is not a directory entry", async () => {
   const { body } = await analyze("https://base.org/", { fail: ["metamask"] });
   assert.equal(body.domainIdentity.status, "OFFICIAL_DOMAIN_VERIFIED");
   assert.equal(body.domainIdentity.organisation, "Base");
@@ -107,13 +107,17 @@ test("base.org is first-party verified but not directory-listed, so incomplete t
   assert.equal(body.referenceListed, true);
   assert.equal(body.baseEcosystem?.is_part_of_base_ecosystem, false);
   assert.equal(body.baseEcosystem?.status, "NOT_LISTED_IN_BASE_ECOSYSTEM_DIRECTORY");
-  assert.equal(body.verdict, "UNVERIFIED");
-  assert.equal(body.riskLevel, "UNKNOWN");
+  assert.equal(body.verdict, "SAFE");
+  assert.equal(body.riskLevel, "LOW");
+  assert.match(body.summary, /marked SAFE under the Base first-party domain policy/i);
+  assert.match(body.summary, /malicious or lookalike signals take precedence/i);
   const membership = body.checks.find(item => item.id === "base_ecosystem_membership");
   assert.equal(membership.status, "not_listed");
   assert.match(membership.detail, /does not negate first-party domain identity/);
   const identityFinding = body.checks.find(item => item.id === "first_party_base_domain_identity");
   assert.equal(identityFinding.status, "verified");
+  const safePolicy = body.checks.find(item => item.id === "first_party_base_domain_safe_policy");
+  assert.equal(safePolicy.status, "pass");
 });
 
 test("an exact malicious match still overrides base.org first-party identity", async () => {
@@ -133,11 +137,12 @@ test("one unavailable domain blocklist keeps partial coverage while listed Coinb
 });
 
 
-test("Base first-party identity with complete no-match coverage remains UNKNOWN risk", async () => {
+test("Base first-party identity with complete no-match coverage receives SAFE policy verdict", async () => {
   const { body } = await analyze("https://base.org/");
   assert.equal(body.threatIntelligence.status, "NO_MATCH");
-  assert.equal(body.verdict, "UNVERIFIED");
-  assert.equal(body.riskLevel, "UNKNOWN");
+  assert.equal(body.verdict, "SAFE");
+  assert.equal(body.riskLevel, "LOW");
   assert.equal(body.domainIdentity.status, "OFFICIAL_DOMAIN_VERIFIED");
-  assert.match(body.summary, /no-match results do not establish domain legitimacy or page safety/i);
+  assert.match(body.threatIntelligence.coverage.summary, /not proof that the site is safe or genuine/i);
+  assert.ok(body.checks.some(item => item.id === "first_party_base_domain_safe_policy" && item.status === "pass"));
 });

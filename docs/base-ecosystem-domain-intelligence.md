@@ -61,18 +61,18 @@ Expose these existing structured fields as read-only MCP tools only after manual
 
 ## Domain identity vs security verdict
 
-`/api/analyze-url` returns a `domainIdentity` object that is separate from `verdict`.
+`/api/analyze-url` returns a `domainIdentity` object separately from `verdict`. Exact first-party Base hostnames recorded in `src/domain-identity.mjs` also qualify for the SAFE first-party-domain policy when no malicious or lookalike verdict takes precedence. Directory membership and first-party identity are separate evidence paths.
 
 | `domainIdentity.status` | Meaning |
 |---|---|
 | `OFFICIAL_DOMAIN_VERIFIED` | The exact hostname is named by the operator's own channel. The record in `src/domain-identity.mjs` carries the source URL and quoted statement. It verifies the domain name only. |
 | `FIRST_PARTY_LINKED_SERVICE` | The exact hostname is linked by first-party documentation as a service (for example an RPC endpoint or block explorer). The link does not prove the operator owns that service domain. |
 | `KNOWN_REFERENCE_UNREVIEWED` | On the known Base/Coinbase hostname list, but no first-party evidence is attached yet. Not verified. |
-| Base first-party web properties | Base's own blog identifies `base.org` and `bridge.base.org` as its web properties. Exact-hostname records carry this first-party evidence; it verifies domain identity only, never page safety. |
+| Base first-party web properties | Exact-hostname records include `base.org`, `www.base.org`, `bridge.base.org` and `docs.base.org`. These qualify for SAFE under the first-party Base domain policy unless malicious or lookalike evidence takes precedence. This confirms the official hostname, not the safety of every page or interaction. |
 | `BASE_DIRECTORY_LISTED` | Directory membership only. Not ownership. |
 | `WITHHELD_SECURITY_EVIDENCE` | An exact malicious match, a lookalike signal or a suspicious verdict exists. No identity is asserted. |
 | `NOT_ESTABLISHED` | Nothing names this exact hostname. |
 
 Matching is by exact hostname. Subdomains of a listed domain are not official. TLS, DNS, RDAP, Certificate Transparency, Base directory and DefiLlama results never establish ownership or safety. Add a record only after the operator's own site, docs or help centre names the exact hostname.
 
-`threatIntelligence.coverage` states which sources answered and which did not. Domain coverage is calculated only from the two configured domain blocklists (MetaMask and ScamSniffer domain database). ScamSniffer address data and the DefiLlama protocol directory are context feeds, not domain blocklists; their outages do not change domain-blocklist coverage. Partial or unavailable domain-blocklist coverage keeps the verdict `UNVERIFIED`/`UNKNOWN`. Credential-bearing URLs are reduced to the parsed hostname for domain-feed checks; URL username/password, path, query and fragment are not sent to domain feeds. URLhaus also strips username/password, query and fragment and redacts sensitive path segments before lookup.
+`threatIntelligence.coverage` states which sources answered and which did not. Domain coverage is calculated only from the two configured domain blocklists (MetaMask and ScamSniffer domain database). ScamSniffer address data and the DefiLlama protocol directory are context feeds, not domain blocklists; their outages do not change domain-blocklist coverage. Partial or unavailable domain-blocklist coverage normally keeps unlisted hostnames `UNVERIFIED`/`UNKNOWN`. The exception is an exact first-party Base hostname: it may receive `SAFE` under the explicit first-party-domain policy while blocklist coverage remains visible. An exact malicious match or suspicious lookalike always takes precedence. Credential-bearing URLs are reduced to the parsed hostname for domain-feed checks; URL username/password, path, query and fragment are not sent to domain feeds. URLhaus also strips username/password, query and fragment and redacts sensitive path segments before lookup.

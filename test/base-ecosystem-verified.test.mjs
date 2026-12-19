@@ -142,12 +142,17 @@ test("a phishing lookalike of a listed domain is not verified", async () => {
   assert.notEqual(body.domainIdentity.status, "OFFICIAL_DOMAIN_VERIFIED");
 });
 
-test("base.org stays OFFICIAL_DOMAIN_VERIFIED and is not a directory entry", async () => {
+test("exact first-party Base hostnames are SAFE even when absent from the ecosystem directory", async () => {
+  for (const host of ["base.org", "www.base.org", "bridge.base.org", "docs.base.org"]) {
+    const { body } = await analyze("https://" + host + "/");
+    assert.equal(body.domainIdentity.status, "OFFICIAL_DOMAIN_VERIFIED", host);
+    assert.equal(body.domainIdentity.organisation, "Base", host);
+    assert.equal(body.verdict, "SAFE", host);
+    assert.equal(body.riskLevel, "LOW", host);
+    assert.ok(body.checks.some(item => item.id === "first_party_base_domain_safe_policy" && item.status === "pass"), host);
+  }
   const { body } = await analyze("https://base.org/");
-  assert.equal(body.domainIdentity.status, "OFFICIAL_DOMAIN_VERIFIED");
-  assert.equal(body.domainIdentity.organisation, "Base");
   assert.equal(body.baseEcosystem.status, "NOT_LISTED_IN_BASE_ECOSYSTEM_DIRECTORY");
-  assert.equal(body.verdict, "UNVERIFIED");
 });
 
 test("GET /api/base-ecosystem/search returns listed entries with SAFE policy verdict", async () => {
@@ -183,7 +188,9 @@ test("base.org: first-party identity VERIFIED, directory NOT LISTED, no INFO UNK
   const membership = finding(body, "base_ecosystem_membership");
   assert.deepEqual([membership.severity, membership.status], ["info", "not_listed"]);
   assert.equal(body.checks.filter(c => c.severity === "info" && c.status === "unknown" && /base_ecosystem|first_party/.test(c.id)).length, 0);
-  assert.equal(body.verdict, "UNVERIFIED");
+  assert.equal(body.verdict, "SAFE");
+  assert.equal(body.riskLevel, "LOW");
+  assert.ok(finding(body, "first_party_base_domain_safe_policy"));
 });
 
 test("morpho.org: ecosystem membership VERIFIED, no first-party identity finding", async () => {

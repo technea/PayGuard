@@ -1198,6 +1198,19 @@ export async function analyzeUrlSecurity(input, options = {}) {
 
   const domainIdentity = resolvePluginDomainIdentity({ hostname: host, reputation, verdict });
   const isFirstPartyVerified = domainIdentity.status === "OFFICIAL_DOMAIN_VERIFIED";
+  const isFirstPartyBaseDomain = isFirstPartyVerified && domainIdentity.organisation === "Base";
+  // Exact first-party Base hostnames qualify for SAFE only when the URL has no
+  // malicious, suspicious, or caution verdict. Identity never suppresses warnings.
+  if (isFirstPartyBaseDomain && verdict === "UNVERIFIED") {
+    verdict = "SAFE";
+    riskLevel = "LOW";
+    statusCategory = "SAFE";
+    summary = "This exact hostname is named by Base’s first-party publication as an official Base web property and is marked SAFE under the Base first-party domain policy. This confirms hostname identity only; local URL findings and reputation coverage remain visible, and malicious or lookalike signals take precedence.";
+    recommendation = "This is an exact Base first-party web property. Review URL-specific findings before entering credentials or connecting a wallet; never share a seed phrase or private key.";
+    addUrlCheck("first_party_base_domain_safe_policy", "info",
+      "SAFE under Base’s first-party domain policy because this exact hostname is documented by Base’s own channel. This is not a guarantee that every page or interaction is safe.",
+      "pass");
+  }
 
   return {
     verdict, riskLevel, statusCategory,

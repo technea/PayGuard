@@ -19,14 +19,15 @@ test("neutral URL findings do not mark a website safe or verified", async () => 
 });
 
 
-test("Base reference is an informational observation, not a passed security check", async () => {
+test("exact first-party Base identity supplies SAFE while the directory reference remains informational", async () => {
   const result = await analyzeUrlSecurity({ url: "https://base.org/" });
   const reference = result.checks.find(check => check.id === "base_infrastructure_reference");
   assert.ok(reference);
   assert.equal(reference.severity, "info");
   assert.equal(reference.status, "observed");
-  assert.equal(result.verdict, "UNVERIFIED");
-  assert.equal(result.riskLevel, "UNKNOWN");
+  assert.equal(result.verdict, "SAFE");
+  assert.equal(result.riskLevel, "LOW");
+  assert.ok(result.checks.some(check => check.id === "first_party_base_domain_safe_policy" && check.status === "pass"));
 });
 
 test("URL Analysis renders informational PASS values as neutral OBSERVED labels", () => {
