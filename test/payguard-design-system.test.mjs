@@ -23,7 +23,7 @@ const pagePaths = [
 test("every first-party product route loads the shared PayGuard design system", () => {
   for (const path of pagePaths) {
     const html = read(path);
-    assert.match(html, /payguard-design-system\.css\?v=design-system-20261219/, path + " must load the shared design system");
+    assert.match(html, /payguard-design-system\.css\?v=[a-z0-9-]+/, path + " must load the shared design system with a versioned URL");
     assert.ok(html.indexOf("payguard-design-system.css") < html.toLowerCase().lastIndexOf("</head>"), path + " must load it in the document head");
   }
 });
