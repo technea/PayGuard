@@ -30,35 +30,35 @@ async function analyze(url, feedOptions) {
 test.before(() => new Promise(resolve => server.listen(0, "127.0.0.1", resolve)));
 test.after(async () => { globalThis.fetch = realFetch; await new Promise(resolve => server.close(resolve)); });
 
-test("Coinbase with one of two domain blocklists: honest coverage, separate identity, verdict stays UNVERIFIED/UNKNOWN", async () => {
+test("Coinbase ecosystem directory membership marks SAFE while preserving partial threat coverage and identity", async () => {
   const { status, body } = await analyze("https://www.coinbase.com/", { fail: ["metamask"] });
   assert.equal(status, 200);
-  assert.equal(body.verdict, "UNVERIFIED");
-  assert.equal(body.riskLevel, "UNKNOWN");
+  assert.equal(body.verdict, "SAFE");
+  assert.equal(body.riskLevel, "LOW");
   assert.equal(body.threatIntelligence.status, "PARTIAL");
   assert.deepEqual(body.threatIntelligence.source_coverage, { available: 1, total: 2, contextual_available: 2, contextual_total: 2 });
   assert.deepEqual(body.threatIntelligence.coverage.domain_blocklists, { available: 1, total: 2 });
   assert.deepEqual(body.threatIntelligence.coverage.contextual_sources.available_sources, ["ScamSniffer address database", "DefiLlama protocol directory"]);
-  assert.match(body.summary, /No exact match was returned by the 1 of 2 available domain blocklists/);
-  assert.match(body.summary, /MetaMask eth-phishing-detect \(UNAVAILABLE\)/);
+  assert.match(body.summary, /registered in the Base ecosystem directory and is marked SAFE/i);
+  assert.doesNotMatch(body.summary, /MetaMask eth-phishing-detect \(UNAVAILABLE\)/);
   assert.doesNotMatch(body.summary, /has not been verified against a threat-intelligence service/);
   assert.equal(body.domainIdentity.status, "OFFICIAL_DOMAIN_VERIFIED");
   assert.equal(body.domainIdentity.organisation, "Coinbase");
   assert.ok(body.checks.some(c => c.id === "threat_intelligence_coverage" && c.status === "unknown"));
   const membership = body.checks.find(c => c.id === "base_ecosystem_membership");
-  assert.match(membership.detail, /not a security or ownership verification/);
+  assert.match(membership.detail, /SAFE/);
 });
 
-test("complete domain-blocklist coverage with no match stays UNVERIFIED/UNKNOWN", async () => {
+test("complete domain-blocklist coverage with no match keeps listed Coinbase SAFE", async () => {
   const { body } = await analyze("https://www.coinbase.com/");
   assert.equal(body.threatIntelligence.status, "NO_MATCH");
   assert.equal(body.threatIntelligence.source_coverage.available, 2);
   assert.equal(body.threatIntelligence.source_coverage.total, 2);
-  assert.equal(body.verdict, "UNVERIFIED");
-  assert.equal(body.riskLevel, "UNKNOWN");
-  assert.match(body.summary, /No exact match was returned by all 2 available domain blocklists/);
-  assert.match(body.summary, /not proof that the site is safe or genuine/i);
-  assert.match(body.summary, /remains UNVERIFIED \/ UNKNOWN/i);
+  assert.equal(body.verdict, "SAFE");
+  assert.equal(body.riskLevel, "LOW");
+  assert.match(body.summary, /registered in the Base ecosystem directory and is marked SAFE/i);
+  assert.match(body.summary, /Detailed project and threat evidence is shown below/i);
+  assert.doesNotMatch(body.summary, /remains UNVERIFIED \/ UNKNOWN/i);
   assert.ok(body.checks.some(check => check.id === "threat_intelligence_coverage" && check.status === "observed"));
   assert.equal(body.domainIdentity.status, "OFFICIAL_DOMAIN_VERIFIED");
 });
@@ -79,12 +79,12 @@ test("a subdomain or lookalike of Coinbase is not verified", async () => {
   }
 });
 
-test("Base directory membership alone is a listing: UNVERIFIED verdict, no verified identity", async () => {
+test("Base directory membership marks SAFE without claiming verified first-party identity", async () => {
   const { body } = await analyze("https://aerodrome.finance/", { fail: ["metamask"] });
   assert.equal(body.baseEcosystem?.is_part_of_base_ecosystem, true);
   assert.equal(body.domainIdentity.status, "BASE_DIRECTORY_LISTED");
-  assert.equal(body.verdict, "UNVERIFIED");
-  assert.equal(body.riskLevel, "UNKNOWN");
+  assert.equal(body.verdict, "SAFE");
+  assert.equal(body.riskLevel, "LOW");
 });
 
 test("a URL with embedded credentials still gets the analyzer verdict instead of a 422", async () => {
@@ -99,7 +99,7 @@ test("a URL with embedded credentials still gets the analyzer verdict instead of
   assert.notEqual(body.domainIdentity.status, "OFFICIAL_DOMAIN_VERIFIED");
 });
 
-test("base.org is first-party verified while incomplete threat coverage keeps the verdict unknown", async () => {
+test("base.org is first-party verified but not directory-listed, so incomplete threat coverage keeps verdict unknown", async () => {
   const { body } = await analyze("https://base.org/", { fail: ["metamask"] });
   assert.equal(body.domainIdentity.status, "OFFICIAL_DOMAIN_VERIFIED");
   assert.equal(body.domainIdentity.organisation, "Base");
@@ -125,11 +125,11 @@ test("an exact malicious match still overrides base.org first-party identity", a
   assert.equal(body.isOfficialBaseProject, false);
 });
 
-test("one unavailable domain blocklist keeps partial coverage and the verdict unknown", async () => {
+test("one unavailable domain blocklist keeps partial coverage while listed Coinbase remains SAFE", async () => {
   const { body } = await analyze("https://www.coinbase.com/", { fail: ["metamask"] });
   assert.equal(body.threatIntelligence.status, "PARTIAL");
-  assert.equal(body.verdict, "UNVERIFIED");
-  assert.equal(body.riskLevel, "UNKNOWN");
+  assert.equal(body.verdict, "SAFE");
+  assert.equal(body.riskLevel, "LOW");
 });
 
 

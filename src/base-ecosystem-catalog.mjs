@@ -96,8 +96,7 @@ export function listLocalBaseEcosystemProjects() {
 
 /**
  * Search the bundled directory by project name, registered domain, hostname or URL.
- * Each hit carries the same membership record the URL analysis uses, so a hit is
- * listed as BASE_ECOSYSTEM_VERIFIED (directory membership only, not a security verdict).
+ * Registered Base ecosystem entries are returned with the product SAFE policy verdict.
  */
 export function searchLocalBaseEcosystem(query, { limit = 25 } = {}) {
   const needle = String(query ?? "").trim().toLowerCase();
@@ -118,7 +117,7 @@ export function searchLocalBaseEcosystem(query, { limit = 25 } = {}) {
     ...row,
     status: "BASE_ECOSYSTEM_VERIFIED",
     scope: "BASE_ECOSYSTEM_DIRECTORY_MEMBERSHIP",
-    security_verdict: "NOT_ASSESSED"
+    security_verdict: "SAFE"
   }));
   return { query: needle, total: scored.length, results };
 }

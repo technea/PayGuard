@@ -66,7 +66,7 @@ test("every entry is searchable by name and by domain", () => {
   assert.deepEqual(missing, []);
   const hit = searchLocalBaseEcosystem("aerodrome").results[0];
   assert.equal(hit.status, "BASE_ECOSYSTEM_VERIFIED");
-  assert.equal(hit.security_verdict, "NOT_ASSESSED");
+  assert.equal(hit.security_verdict, "SAFE");
   assert.deepEqual(searchLocalBaseEcosystem("").results, []);
   assert.deepEqual(searchLocalBaseEcosystem("zzzz-not-a-listed-project-zzzz").results, []);
 });
@@ -85,7 +85,7 @@ test("unlisted domains are never marked verified, including shared hosting and l
   assert.equal(lookupLocalBaseEcosystem("https://f1337.vercel.app/").status, "BASE_ECOSYSTEM_VERIFIED");
 });
 
-test("the listed status is membership only: it never claims ownership or a clean security verdict", () => {
+test("the listed status confirms directory membership without claiming first-party ownership", () => {
   const r = lookupLocalBaseEcosystem("https://morpho.org/");
   assert.equal(r.status, "BASE_ECOSYSTEM_VERIFIED");
   assert.equal(r.verified_official, false);
@@ -117,18 +117,18 @@ async function analyze(url, feeds) {
 test.before(() => new Promise(resolve => server.listen(0, "127.0.0.1", resolve)));
 test.after(async () => { globalThis.fetch = realFetch; await new Promise(resolve => server.close(resolve)); });
 
-test("a listed domain keeps an UNVERIFIED / UNKNOWN security verdict when coverage is partial", async () => {
+test("a listed domain is SAFE when threat coverage is partial and no threat hit exists", async () => {
   const { body } = await analyze("https://aerodrome.finance/");
   assert.equal(body.baseEcosystem.status, "BASE_ECOSYSTEM_VERIFIED");
-  assert.equal(body.verdict, "UNVERIFIED");
-  assert.equal(body.riskLevel, "UNKNOWN");
+  assert.equal(body.verdict, "SAFE");
+  assert.equal(body.riskLevel, "LOW");
   assert.notEqual(body.domainIdentity.status, "OFFICIAL_DOMAIN_VERIFIED");
   const membership = body.checks.find(c => c.id === "base_ecosystem_membership");
   assert.equal(membership.severity, "info");
-  assert.match(membership.detail, /never overrides threat evidence/);
+  assert.match(membership.detail, /SAFE/);
 });
 
-test("a listed domain with an exact malicious match is still KNOWN_MALICIOUS / CRITICAL", async () => {
+test("a listed domain with an exact malicious match remains KNOWN_MALICIOUS / CRITICAL", async () => {
   const { body } = await analyze("https://aerodrome.finance/", { block: ["aerodrome.finance"] });
   assert.equal(body.baseEcosystem.status, "BASE_ECOSYSTEM_VERIFIED");
   assert.equal(body.verdict, "KNOWN_MALICIOUS");
@@ -150,15 +150,15 @@ test("base.org stays OFFICIAL_DOMAIN_VERIFIED and is not a directory entry", asy
   assert.equal(body.verdict, "UNVERIFIED");
 });
 
-test("GET /api/base-ecosystem/search returns listed entries and never a security verdict", async () => {
+test("GET /api/base-ecosystem/search returns listed entries with SAFE policy verdict", async () => {
   const port = server.address().port;
   const res = await realFetch(`http://127.0.0.1:${port}/api/base-ecosystem/search?q=aerodrome`);
   const body = await res.json();
   assert.equal(res.status, 200);
   assert.ok(body.total >= 1);
   assert.equal(body.results[0].status, "BASE_ECOSYSTEM_VERIFIED");
-  assert.equal(body.results[0].security_verdict, "NOT_ASSESSED");
-  assert.match(body.note, /not a security verdict/);
+  assert.equal(body.results[0].security_verdict, "SAFE");
+  assert.match(body.note, /SAFE policy verdict/);
   const empty = await (await realFetch(`http://127.0.0.1:${port}/api/base-ecosystem/search?q=zzzznotlisted`)).json();
   assert.equal(empty.total, 0);
 });
@@ -166,6 +166,7 @@ test("GET /api/base-ecosystem/search returns listed entries and never a security
 test("URL Analysis page labels: BASE ECOSYSTEM VERIFIED with INFO · VERIFIED; first-party non-entry labelled", () => {
   const html = readFileSync(new URL("../public/assets/url-analysis.html", import.meta.url), "utf8");
   assert.match(html, /BASE ECOSYSTEM VERIFIED/);
+  assert.match(html, /SAFE · Base ecosystem registered/);
   assert.match(html, /INFO · VERIFIED/);
   assert.match(html, /NOT A DIRECTORY ENTRY/);
   assert.match(html, /OFFICIAL DOMAIN VERIFIED · NOT A DIRECTORY ENTRY/);

@@ -302,7 +302,7 @@ function recordRequest(route, statusCode, durationSeconds) {
   DURATION_BUCKETS.forEach((bound, i) => { if (durationSeconds <= bound) hist.buckets[i]++; });
 }
 function recordVerdict(tool, verdict) {
-  const allowed = new Set(["PASS", "REVIEW", "BLOCK", "KNOWN_MALICIOUS", "SUSPICIOUS", "CAUTION", "NO_KNOWN_THREAT", "EXPECTED_DOMAIN_MATCH", "UNVERIFIED", "VERIFIED", "UNVERIFIED_CANDIDATE", "NO_VERIFIED_MATCH", "SUSPICIOUS_LOOKALIKE", "THREAT_MATCH"]);
+  const allowed = new Set(["PASS", "REVIEW", "BLOCK", "KNOWN_MALICIOUS", "SUSPICIOUS", "CAUTION", "NO_KNOWN_THREAT", "EXPECTED_DOMAIN_MATCH", "UNVERIFIED", "VERIFIED", "UNVERIFIED_CANDIDATE", "NO_VERIFIED_MATCH", "SUSPICIOUS_LOOKALIKE", "THREAT_MATCH", "SAFE"]);
   if (allowed.has(verdict)) inc(toolVerdicts, tool + "|" + verdict);
 }
 function renderMetrics() {
@@ -462,7 +462,8 @@ const routes = new Map([
               coverage: { complete: false, exact_match: false, summary: "The threat-intelligence lookup could not parse this URL, so nothing was checked against threat data. This is unknown, not safe.", available_sources: [], unavailable_sources: [] } };
           })
     ]);
-    // Exact Base catalog membership is directory evidence only, never a security verdict.
+    // Base ecosystem directory membership is the product's SAFE eligibility signal.
+    // Exact malicious and fuzzy-lookalike threat evidence retains precedence.
     const baseEcosystem = lookupLocalBaseEcosystem(input?.url);
     const combinedResult = { ...baseResult };
     if (threatIntelligence.status === "MATCH") {
@@ -505,6 +506,18 @@ const routes = new Map([
         detail: coverageSummary
       }];
     }
+    if (baseEcosystem?.is_part_of_base_ecosystem === true &&
+      !["KNOWN_MALICIOUS", "SUSPICIOUS"].includes(combinedResult.verdict)) {
+      combinedResult.verdict = "SAFE";
+      combinedResult.riskLevel = "LOW";
+      combinedResult.statusCategory = "SAFE";
+      combinedResult.summary = "This domain is registered in the Base ecosystem directory and is marked SAFE under the Base ecosystem membership policy. Detailed project and threat evidence is shown below.";
+      combinedResult.recommendation = "The domain is listed in the Base ecosystem directory. Review the project details and findings before connecting a wallet or signing.";
+      combinedResult.checks = [...(combinedResult.checks || []), {
+        id: "base_ecosystem_safe_policy", severity: "info", status: "pass",
+        detail: "SAFE by Base ecosystem directory registration. Exact malicious or suspicious-lookalike threat evidence takes precedence."
+      }];
+    }
     // Identity is separate from the verdict and can never override threat evidence.
     const domainIdentity = resolveDomainIdentity({
       hostname: domainHostname, baseEcosystem, threatIntelligence, baseVerdict: combinedResult.verdict
@@ -512,8 +525,7 @@ const routes = new Map([
     // "Official" now means first-party verified. The reference-list flag stays available separately.
     combinedResult.referenceListed = combinedResult.referenceListed === true || combinedResult.isOfficialBaseProject === true;
     combinedResult.isOfficialBaseProject = domainIdentity.status === "OFFICIAL_DOMAIN_VERIFIED";
-    // Report ecosystem membership as its own informational finding.
-    // It must never change the security verdict or risk level.
+    // Report ecosystem membership separately as supporting evidence for the SAFE policy.
     const firstPartyBaseDomain = domainIdentity.status === "OFFICIAL_DOMAIN_VERIFIED" && domainIdentity.organisation === "Base";
     const membershipCheck = baseEcosystem
       ? {
@@ -523,7 +535,7 @@ const routes = new Map([
           detail: firstPartyBaseDomain && !baseEcosystem.is_part_of_base_ecosystem
             ? "This hostname is not listed as a project in the current ecosystem directory snapshot. Directory membership is a separate signal and does not negate first-party domain identity."
             : baseEcosystem.is_part_of_base_ecosystem
-              ? "BASE_ECOSYSTEM_VERIFIED: the registrable domain is listed in the Base ecosystem directory. This is directory membership only; it is not a security or ownership verification and not a security verdict, and it never overrides threat evidence."
+              ? "SAFE: the registrable domain is registered in the Base ecosystem directory. Project details and threat findings remain available below; exact malicious or suspicious-lookalike threat evidence takes precedence."
               : "The registrable domain is not listed in the current Base ecosystem directory snapshot. Directory absence does not establish that a domain is outside Base’s first-party infrastructure or malicious."
         }
       : {
@@ -1179,7 +1191,7 @@ async function requestHandler(req, res) {
         service: "payguard-base-ecosystem-directory",
         mode: "bundled-snapshot-no-network",
         ...searchLocalBaseEcosystem(parsed.searchParams.get("q"), { limit }),
-        note: "Directory membership only. It is not a security verdict and not proof of domain ownership."
+        note: "Registered Base ecosystem directory entries receive the SAFE policy verdict in URL Analysis. Exact malicious or suspicious-lookalike threat evidence takes precedence."
       }, { "cache-control": "no-store" });
     }
     if (req.method === "GET" && (parsed.pathname === "/api/threat-intelligence" || parsed.pathname === "/api/threat-intelligence/status")) {
