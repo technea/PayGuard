@@ -487,18 +487,20 @@ const routes = new Map([
         detail: "A configured threat-intelligence source returned a fuzzy lookalike match."
       }];
     }
-    // A no-match means only that the checked domain blocklists returned no exact entry.
-    // It is not a safety signal and must never lower an UNVERIFIED result to LOW risk.
-    if (["NO_MATCH", "PARTIAL", "UNAVAILABLE"].includes(threatIntelligence.status) && combinedResult.verdict === "UNVERIFIED") {
+    // No-match is not a safety signal. Always retain the coverage finding, even when
+    // a separate exact first-party or ecosystem policy supplies the main SAFE verdict.
+    if (["NO_MATCH", "PARTIAL", "UNAVAILABLE"].includes(threatIntelligence.status)) {
       const coverageSummary = threatIntelligence.coverage?.summary ||
         (threatIntelligence.status === "NO_MATCH"
           ? "No exact match was returned by the configured domain blocklists. This is not proof that the website is safe or genuine."
           : "Threat-intelligence coverage was incomplete.");
-      combinedResult.verdict = "UNVERIFIED";
-      combinedResult.riskLevel = "UNKNOWN";
-      combinedResult.statusCategory = "UNVERIFIED";
-      combinedResult.summary = coverageSummary +
-        " The URL remains UNVERIFIED / UNKNOWN; no-match results do not establish domain legitimacy or page safety.";
+      if (combinedResult.verdict === "UNVERIFIED") {
+        combinedResult.verdict = "UNVERIFIED";
+        combinedResult.riskLevel = "UNKNOWN";
+        combinedResult.statusCategory = "UNVERIFIED";
+        combinedResult.summary = coverageSummary +
+          " The URL remains UNVERIFIED / UNKNOWN; no-match results do not establish domain legitimacy or page safety.";
+      }
       combinedResult.checks = [...(combinedResult.checks || []), {
         id: "threat_intelligence_coverage",
         severity: "info",
@@ -528,7 +530,7 @@ const routes = new Map([
     combinedResult.isOfficialBaseProject = domainIdentity.status === "OFFICIAL_DOMAIN_VERIFIED";
     // Exact first-party Base hostnames have their own SAFE policy; directory membership is separate.
     const firstPartyBaseDomain = domainIdentity.status === "OFFICIAL_DOMAIN_VERIFIED" && domainIdentity.organisation === "Base";
-    if (firstPartyBaseDomain && !["KNOWN_MALICIOUS", "SUSPICIOUS"].includes(combinedResult.verdict)) {
+    if (firstPartyBaseDomain && combinedResult.verdict === "UNVERIFIED") {
       combinedResult.verdict = "SAFE";
       combinedResult.riskLevel = "LOW";
       combinedResult.statusCategory = "SAFE";
