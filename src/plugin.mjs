@@ -1,4 +1,3 @@
-import { OFFICIAL_DOMAIN_RECORDS } from "./domain-identity.mjs";
 import { inspectCalldata } from "./calldata-inspector.mjs";
 import { checkTokenSecurity } from "./token-security.mjs";
 import { checkAddressSecurity } from "./address-security.mjs";
@@ -548,7 +547,11 @@ export const BASE_OFFICIAL_DOMAINS = Object.freeze([
   "ecosystem.base.org",
   "builder.base.org",
   "coinbase.com",
+  "www.coinbase.com",
+  "help.coinbase.com",
   "wallet.coinbase.com",
+  "mainnet.base.org",
+  "sepolia.base.org",
   "basescan.org",
   "sepolia.basescan.org"
 ]);
@@ -981,7 +984,7 @@ export async function analyzeUrlSecurity(input, options = {}) {
 
   // Exact hostname only: a suffix match would make every subdomain of a listed domain "official".
   const exactHost = host.toLowerCase().replace(/\.$/, "");
-  const isOfficialBase = BASE_OFFICIAL_DOMAINS.includes(exactHost) || OFFICIAL_DOMAIN_RECORDS.some(record => record.hostnames.includes(exactHost));
+  const isOfficialBase = BASE_OFFICIAL_DOMAINS.includes(exactHost);
   if (isOfficialBase) {
     addUrlCheck("base_infrastructure_reference", "info", "The exact hostname is on the known Base/Coinbase reference list. This is a reference only. It does not verify ownership, page content or website safety.", "pass");
   }

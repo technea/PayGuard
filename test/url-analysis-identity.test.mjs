@@ -132,3 +132,10 @@ test("URL Analysis page: identity is separate, listing is not green, missing rec
   assert.match(html, /a missing record is not malicious evidence/);
   assert.match(html, /threatIntel\.coverage\.summary/);
 });
+
+test("every evidence-backed official hostname is on the plugin's reference list (kept in sync, no cross-import)", async () => {
+  const { BASE_OFFICIAL_DOMAINS } = await import("../src/plugin.mjs");
+  for (const record of OFFICIAL_DOMAIN_RECORDS) {
+    for (const host of record.hostnames) assert.ok(BASE_OFFICIAL_DOMAINS.includes(host), host);
+  }
+});
