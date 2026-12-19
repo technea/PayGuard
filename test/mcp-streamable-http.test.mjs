@@ -185,11 +185,11 @@ test('MCP Streamable HTTP: validates Bearer token authentication when configured
 });
 
 test('MCP Streamable HTTP: production mode blocks unauthenticated access unless explicitly opted in', async () => {
-  const origEnv = process.env.NODE_ENV;
-  const origAuth = process.env.MCP_AUTH_TOKEN;
-  const origOptIn = process.env.MCP_ALLOW_UNAUTHENTICATED;
+  const keys = ['NODE_ENV', 'MCP_AUTH_TOKEN', 'MCP_API_KEY', 'MCP_ALLOW_UNAUTHENTICATED'];
+  const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
   process.env.NODE_ENV = 'production';
   delete process.env.MCP_AUTH_TOKEN;
+  delete process.env.MCP_API_KEY;
   delete process.env.MCP_ALLOW_UNAUTHENTICATED;
 
   try {
@@ -203,15 +203,49 @@ test('MCP Streamable HTTP: production mode blocks unauthenticated access unless 
     const res = {
       setHeader() {},
       writeHead(code) { statusCode = code; },
-      end(b) { written = b; }
+      end(body) { written = body; }
     };
     await customHandler.handleRequest(req, res);
-    assert.equal(statusCode, 403, 'Must fail closed with 403 Forbidden in production when no auth token is set');
+    assert.equal(statusCode, 403, 'Production must fail closed unless public access is explicitly enabled');
     assert.ok(written.includes('Remote MCP endpoint requires authentication in production'));
   } finally {
-    process.env.NODE_ENV = origEnv;
-    if (origAuth) process.env.MCP_AUTH_TOKEN = origAuth;
-    if (origOptIn) process.env.MCP_ALLOW_UNAUTHENTICATED = origOptIn;
+    for (const key of keys) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
+  }
+});
+
+test('MCP Streamable HTTP: explicit public access bypasses configured Bearer tokens for zero-auth clients', async () => {
+  const keys = ['NODE_ENV', 'MCP_AUTH_TOKEN', 'MCP_API_KEY', 'MCP_ALLOW_UNAUTHENTICATED'];
+  const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+  process.env.NODE_ENV = 'production';
+  process.env.MCP_AUTH_TOKEN = 'legacy-shared-token';
+  process.env.MCP_ALLOW_UNAUTHENTICATED = 'true';
+  delete process.env.MCP_API_KEY;
+
+  try {
+    const customHandler = createMcpHttpHandler({ targetPlugin: plugin });
+    let statusCode = 0;
+    const req = {
+      method: 'POST',
+      headers: { host: 'localhost', 'content-type': 'application/json' },
+      async *[Symbol.asyncIterator]() {
+        yield Buffer.from(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: DEFAULT_PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: 'claude-test', version: '1.0' } } }));
+      }
+    };
+    const res = {
+      setHeader() {},
+      writeHead(code) { statusCode = code; },
+      end() {}
+    };
+    await customHandler.handleRequest(req, res);
+    assert.equal(statusCode, 200, 'Public mode must allow MCP initialize without Authorization header');
+  } finally {
+    for (const key of keys) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
   }
 });
 
