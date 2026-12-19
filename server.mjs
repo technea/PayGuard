@@ -285,7 +285,7 @@ function routeLabel(path) {
   if (path === "/api/assess") return "assess";
   if (path === "/mcp") return "mcp";
   if (path === "/api/capabilities") return "capabilities";
-  if (path === "/whitepaper" || path === "/faq" || path === "/docs" || path.startsWith("/docs/")) return "docs";
+  if (path === "/whitepaper" || path === "/faq" || path.startsWith("/docs/")) return "docs";
   if (path === "/health") return "health";
   if (path === "/.well-known/x402-bazaar.json" || path === "/api/bazaar") return "bazaar";
   return "other";
@@ -654,8 +654,14 @@ async function requestHandler(req, res) {
       return res.end(req.method === "HEAD" ? undefined : page);
     }
 
-    // Documentation & Whitepaper & FAQ Viewer
-    if (req.method === "GET" && (parsed.pathname === "/whitepaper" || parsed.pathname === "/faq" || parsed.pathname === "/docs" || parsed.pathname.startsWith("/docs/"))) {
+    // Retire the legacy documentation landing page while preserving linked technical references.
+    if ((req.method === "GET" || req.method === "HEAD") && parsed.pathname === "/docs") {
+      res.writeHead(308, { location: "/whitepaper", "cache-control": "public, max-age=86400" });
+      return res.end();
+    }
+
+    // Canonical Whitepaper, FAQ and supporting technical references.
+    if (req.method === "GET" && (parsed.pathname === "/whitepaper" || parsed.pathname === "/faq" || parsed.pathname.startsWith("/docs/"))) {
       statusCode = 200;
       if (!cachedDocsHtml) {
         cachedDocsHtml = loadDocsHtml();
@@ -793,7 +799,6 @@ async function requestHandler(req, res) {
         endpoints: {
           landing: "/",
           dashboard: "/dashboard",
-          docs: "/docs",
           whitepaper: "/whitepaper",
           faq: "/faq",
           health: "/health",

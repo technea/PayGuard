@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PayGuard — Documentation & Guides</title>
   <script>
-    // Keep the public Docs section dark independently of Whitepaper and FAQ preferences.
-    if (window.location.pathname === "/docs" || window.location.pathname.startsWith("/docs/")) {
+    // Supporting technical-reference pages use the documentation theme.
+    if (window.location.pathname.startsWith("/docs/")) {
       document.documentElement.dataset.theme = "dark";
       document.documentElement.classList.add("docs-route");
     }
@@ -1749,7 +1749,6 @@ body.whitepaper-page[data-theme="dark"] .whitepaper-theme-toggle:hover {
         <a href="/#features" class="nav-link">Security Platform</a>
         <a href="/dashboard" class="nav-link">Dashboard</a>
         <a href="/whitepaper" class="nav-link" id="nav-whitepaper">Whitepaper</a>
-        <a href="/docs" class="nav-link" id="nav-docs">Docs</a>
         <a href="/faq" class="nav-link" id="nav-faq">FAQ</a>
       </nav>
       <button id="docs-menu-toggle" class="docs-menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="docs-mobile-nav">Menu</button>
@@ -1758,7 +1757,6 @@ body.whitepaper-page[data-theme="dark"] .whitepaper-theme-toggle:hover {
         <a href="/#features">Security Platform</a>
         <a href="/dashboard">Dashboard</a>
         <a href="/whitepaper">Whitepaper</a>
-        <a href="/docs">Docs</a>
         <a href="/faq">FAQ</a>
       </nav>
 
@@ -1778,7 +1776,6 @@ body.whitepaper-page[data-theme="dark"] .whitepaper-theme-toggle:hover {
     <!-- Sidebar Navigation -->
     <aside>
       <div class="sidebar-heading">Core Documentation</div>
-      <a href="/docs" class="doc-nav-item" data-doc="index"> Overview</a>
       <a href="/whitepaper" class="doc-nav-item" data-doc="whitepaper"> Whitepaper</a>
       <a href="/faq" class="doc-nav-item" data-doc="faq"> FAQ</a>
 
@@ -1840,8 +1837,7 @@ body.whitepaper-page[data-theme="dark"] .whitepaper-theme-toggle:hover {
         <h4>Intelligence & Docs</h4>
         <ul>
           <li><a href="/whitepaper">Whitepaper</a></li>
-          <li><a href="/docs">Technical Docs</a></li>
-          <li><a href="/docs#api-reference">API Reference</a></li>
+          <li><a href="/docs/api-reference">API Reference</a></li>
           <li><a href="/faq">Frequently Asked Questions</a></li>
         </ul>
       </div>
