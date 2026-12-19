@@ -578,3 +578,41 @@ body[data-theme="light"]:has(.workstation-sidebar) a {
   line-height:1.25 !important;
   font-weight:700 !important;
 }
+
+
+/* One consistent icon-only theme control across dashboard workspaces, StockShield and Calculator. */
+.pg-theme-toggle {
+  appearance:none !important;
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  flex:0 0 40px !important;
+  width:40px !important;
+  min-width:40px !important;
+  max-width:40px !important;
+  height:40px !important;
+  min-height:40px !important;
+  max-height:40px !important;
+  padding:0 !important;
+  gap:0 !important;
+  box-sizing:border-box !important;
+  border-radius:9px !important;
+  font-size:0 !important;
+  line-height:0 !important;
+  white-space:normal !important;
+}
+.pg-theme-toggle svg {
+  display:block !important;
+  flex:0 0 18px !important;
+  width:18px !important;
+  height:18px !important;
+  fill:none !important;
+  stroke:currentColor !important;
+  stroke-width:1.8 !important;
+  stroke-linecap:round !important;
+  stroke-linejoin:round !important;
+}
+.workspace-shell .telemetry-bar .pg-theme-toggle {
+  grid-column:auto !important;
+  justify-self:end;
+}

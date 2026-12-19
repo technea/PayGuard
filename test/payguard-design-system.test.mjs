@@ -23,7 +23,7 @@ const pagePaths = [
 test("every first-party product route loads the shared PayGuard design system", () => {
   for (const path of pagePaths) {
     const html = read(path);
-    assert.match(html, /payguard-design-system\.css\?v=design-system-20261219/, path + " must load the shared design system");
+    assert.match(html, /payguard-design-system\.css\?v=[a-z0-9-]+/, path + " must load the shared design system with a versioned URL");
     assert.ok(html.indexOf("payguard-design-system.css") < html.toLowerCase().lastIndexOf("</head>"), path + " must load it in the document head");
   }
 });
@@ -157,6 +157,8 @@ test("Calculator header uses the shared PayGuard brand identity and compact dash
   assert.doesNotMatch(page, /PAYGUARD • FINANCIAL RISK ANALYSIS/);
   assert.match(styles, /\.calc-app \.topbar-title h1 \{[\s\S]*?font-size: clamp\(1\.08rem,1\.45vw,1\.28rem\)/);
   assert.match(read("public/assets/css/payguard-design-system.css"), /calculator-topbar \.topbar-title h1[\s\S]*?font-size:clamp\(1\.08rem,1\.45vw,1\.28rem\) !important/);
-  assert.match(script, /theme-toggle-label/);
-  assert.match(script, /label\.textContent = selected === "dark"/);
+  assert.doesNotMatch(page, /theme-toggle-label|(?:Light|Dark) mode/);
+  assert.match(script, /pg-theme-icon-moon/);
+  assert.match(script, /button\.innerHTML = icon;/);
+  assert.match(read("public/assets/css/payguard-design-system.css"), /width:40px !important/);
 });

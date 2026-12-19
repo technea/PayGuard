@@ -34,13 +34,15 @@ const stockShieldPage = readFileSync(new URL("../public/stockshield.html", impor
 const stockUrlPage = readFileSync(new URL("../public/stock-url-analysis.html", import.meta.url), "utf8");
 const agentPage = readFileSync(new URL("../public/assets/stockshield-agent.html", import.meta.url), "utf8");
 const securityWorkspace = readFileSync(new URL("../public/security-workspace.html", import.meta.url), "utf8");
+const designSystemCss = readFileSync(new URL("../public/assets/css/payguard-design-system.css", import.meta.url), "utf8");
 
 test("dashboard menu and global theme control are present in server-rendered HTML", () => {
   assert.match(dashboard, /<aside class="pg-sidebar agent-sidebar pg-workspace-sidebar"/);
-  assert.match(dashboard, /id="payguard-theme-toggle"[^>]*>[\s\S]*pg-theme-icon-sun[\s\S]*pg-theme-label[\s\S]*Dark mode[\s\S]*<\/button>/);
+  assert.match(dashboard, /id="payguard-theme-toggle"[^>]*>[\s\S]*pg-theme-icon-sun[\s\S]*<\/button>/);
+  assert.doesNotMatch(dashboard, /pg-theme-label|>Dark mode<\/span>/);
   assert.equal([...dashboard.matchAll(/class="pg-theme-toggle"/g)].length, 1);
   assert.match(dashboard, /<main class="pg-main-column">/);
-  assert.match(dashboard, /dashboard-shell\.js\?v=design-system-20261219/);
+  assert.match(dashboard, /dashboard-shell\.js\?v=icon-only-theme-20261219/);
   assert.match(dashboard, /payguard-workspace-nav\.css\?v=workspace-nav-v4/);
   for (const path of ["/dashboard", "/stockshield", "/stock-url-analysis", "/agent"]) {
     assert.ok(dashboard.includes('href="' + path + '"'), "Dashboard HTML is missing " + path);
@@ -48,8 +50,13 @@ test("dashboard menu and global theme control are present in server-rendered HTM
   assert.match(navigationCss, /\.workspace-shell \.pg-theme-toggle\s*\{/);
   assert.match(navigationCss, /@media\(max-width:620px\)/);
   assert.match(navigationCss, /\.pg-theme-toggle \.pg-theme-icon/);
+  assert.match(designSystemCss, /width:40px !important/);
+  assert.match(designSystemCss, /height:40px !important/);
+  assert.match(designSystemCss, /width:18px !important/);
   assert.match(shell, /pg-theme-icon-moon/);
   assert.match(shell, /pg-theme-icon-sun/);
+  assert.match(shell, /button\.innerHTML = icon;/);
+  assert.doesNotMatch(shell, /pg-theme-label|const label = theme/);
 });
 
 test("dashboard shell enhances pre-rendered controls without duplicating or skipping them", () => {
