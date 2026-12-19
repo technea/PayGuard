@@ -54,7 +54,8 @@ test('bounded worker pool never exceeds configured concurrency', async () => {
   }, { invokeTool, maxConcurrency: 2, perToolTimeoutMs: 500, totalTimeoutMs: 2_000 });
 
   assert.equal(maximum, 2);
-  assert.equal(result.report.overallStatus, 'VERIFIED');
+  assert.equal(result.report.overallStatus, 'UNVERIFIED');
+  assert.equal(result.report.evidence.find(item => item.source === 'payguard_analyze_url')?.status, 'UNVERIFIED');
   assert.equal(result.report.evidence.length, 5, 'Base contract preflight adds one explicit evidence record');
   assert.ok(result.report.evidence.some(item => item.source === 'payguard_verify_contract'));
 });
