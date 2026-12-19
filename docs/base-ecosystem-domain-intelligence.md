@@ -23,11 +23,12 @@ The current directory snapshot is the 596 importable project records from the Ba
 
 | Status | Meaning |
 |---|---|
-| `VERIFIED` | Exact hostname appears in the Base first-party ecosystem directory snapshot; directory membership only. |\n| `RELATED_SUBDOMAIN_UNVERIFIED` | Registrable domain is listed, but the submitted hostname is not an exact listed host. |
-| `UNKNOWN` | No match in the currently imported directory snapshot; not a malicious verdict. |
+| `VERIFIED` | The exact registrable domain appears in the Base ecosystem directory snapshot. This is directory membership only, not domain ownership or security verification. |
+| `RELATED_SUBDOMAIN_UNVERIFIED` | The registrable domain is listed, but the exact hostname is not an exact directory record. |
+| `UNKNOWN` | No match in the current directory snapshot; not a malicious verdict. |
 | `NOT_CHECKED` | No source/provider lookup was performed. |
 | `AVAILABLE` | The named provider returned usable evidence. |
-| `PARTIAL` | Some requested evidence was returned; other evidence may be unavailable. |
+| `PARTIAL` | Some requested evidence was returned; other evidence is unavailable or stale. |
 | `VALID` (TLS) | Certificate hostname identity, validity period and trust-chain checks passed at inspection time. |
 | `EXPIRED`, `HOSTNAME_MISMATCH`, `INVALID_CHAIN` | TLS certificate validation failed for the corresponding reason. |
 
@@ -56,3 +57,20 @@ The current directory snapshot is the 596 importable project records from the Ba
 ## MCP handoff later
 
 Expose these existing structured fields as read-only MCP tools only after manual API behavior and tests are stable. Keep the MCP layer as an orchestration wrapper; do not duplicate RDAP, DNS, TLS, CT or Base catalogue logic in a second backend.
+
+## Domain identity vs security verdict
+
+`/api/analyze-url` returns a `domainIdentity` object that is separate from `verdict`.
+
+| `domainIdentity.status` | Meaning |
+|---|---|
+| `OFFICIAL_DOMAIN_VERIFIED` | The exact hostname is named by the operator's own channel. The record in `src/domain-identity.mjs` carries the source URL and quoted statement. It verifies the domain name only. |
+| `FIRST_PARTY_LINKED_SERVICE` | The exact hostname is linked by first-party documentation as a service (for example an RPC endpoint or block explorer). The link does not prove the operator owns that service domain. |
+| `KNOWN_REFERENCE_UNREVIEWED` | On the known Base/Coinbase hostname list, but no first-party evidence is attached yet. Not verified. |
+| `BASE_DIRECTORY_LISTED` | Directory membership only. Not ownership. |
+| `WITHHELD_SECURITY_EVIDENCE` | An exact malicious match, a lookalike signal or a suspicious verdict exists. No identity is asserted. |
+| `NOT_ESTABLISHED` | Nothing names this exact hostname. |
+
+Matching is by exact hostname. Subdomains of a listed domain are not official. TLS, DNS, RDAP, Certificate Transparency, Base directory and DefiLlama results never establish ownership or safety. Add a record only after the operator's own site, docs or help centre names the exact hostname.
+
+`threatIntelligence.coverage` states which sources answered and which did not. Domain coverage is calculated only from domain blocklists (MetaMask, ScamSniffer domain database and Phantom). ScamSniffer address data and the DefiLlama protocol directory are context feeds, not domain blocklists; their outages do not change domain-blocklist coverage. Partial or unavailable domain-blocklist coverage keeps the verdict `UNVERIFIED`/`UNKNOWN`. Credential-bearing URLs are reduced to the parsed hostname for domain-feed checks; URL username/password, path, query and fragment are not sent to domain feeds. URLhaus also strips username/password, query and fragment and redacts sensitive path segments before lookup.
