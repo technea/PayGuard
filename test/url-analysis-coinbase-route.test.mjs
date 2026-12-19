@@ -109,7 +109,7 @@ test("base.org is first-party verified and SAFE even though it is not a director
   assert.equal(body.baseEcosystem?.status, "NOT_LISTED_IN_BASE_ECOSYSTEM_DIRECTORY");
   assert.equal(body.verdict, "SAFE");
   assert.equal(body.riskLevel, "LOW");
-  assert.match(body.summary, /first-party domain policy and is marked SAFE/i);
+  assert.match(body.summary, /marked SAFE under the Base first-party domain policy/i);
   assert.match(body.summary, /malicious or lookalike signals take precedence/i);
   const membership = body.checks.find(item => item.id === "base_ecosystem_membership");
   assert.equal(membership.status, "not_listed");
@@ -143,6 +143,6 @@ test("Base first-party identity with complete no-match coverage receives SAFE po
   assert.equal(body.verdict, "SAFE");
   assert.equal(body.riskLevel, "LOW");
   assert.equal(body.domainIdentity.status, "OFFICIAL_DOMAIN_VERIFIED");
-  assert.match(body.threatIntelligence.coverage.summary, /no-match results do not establish domain legitimacy or page safety/i);
+  assert.match(body.threatIntelligence.coverage.summary, /not proof that the site is safe or genuine/i);
   assert.ok(body.checks.some(item => item.id === "first_party_base_domain_safe_policy" && item.status === "pass"));
 });
