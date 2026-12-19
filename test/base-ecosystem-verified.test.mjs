@@ -150,15 +150,15 @@ test("base.org stays OFFICIAL_DOMAIN_VERIFIED and is not a directory entry", asy
   assert.equal(body.verdict, "UNVERIFIED");
 });
 
-test("GET /api/base-ecosystem/search returns listed entries and never a security verdict", async () => {
+test("GET /api/base-ecosystem/search returns listed entries with SAFE policy verdict", async () => {
   const port = server.address().port;
   const res = await realFetch(`http://127.0.0.1:${port}/api/base-ecosystem/search?q=aerodrome`);
   const body = await res.json();
   assert.equal(res.status, 200);
   assert.ok(body.total >= 1);
   assert.equal(body.results[0].status, "BASE_ECOSYSTEM_VERIFIED");
-  assert.equal(body.results[0].security_verdict, "NOT_ASSESSED");
-  assert.match(body.note, /not a security verdict/);
+  assert.equal(body.results[0].security_verdict, "SAFE");
+  assert.match(body.note, /SAFE policy verdict/);
   const empty = await (await realFetch(`http://127.0.0.1:${port}/api/base-ecosystem/search?q=zzzznotlisted`)).json();
   assert.equal(empty.total, 0);
 });
