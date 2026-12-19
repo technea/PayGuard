@@ -149,3 +149,21 @@ body.pg-agent-workspace .badge{font-size:10px;line-height:1.4}
 :root[data-theme="dark"] .pg-theme-toggle{color:#e8eef5;background:#111923;border-color:rgba(255,255,255,.18)}
 :root[data-theme="dark"] .pg-theme-toggle:hover{background:rgba(59,130,246,.16);border-color:rgba(115,164,224,.42)}
 @media(max-width:620px){.workspace-shell .telemetry-bar .pg-theme-toggle{grid-column:1/-1;width:100%}}
+
+/* Locked menu dimensions: every workspace route uses the same item geometry. */
+.pg-workspace-sidebar .pg-workspace-nav .pg-workspace-link {
+  min-height: 44px !important;
+  height: 44px !important;
+  padding: 10px 12px !important;
+  font-size: 13px !important;
+  line-height: 1.35 !important;
+  box-sizing: border-box !important;
+}
+@media (max-width: 760px) {
+  .pg-workspace-sidebar .pg-workspace-nav .pg-workspace-link {
+    min-height: 40px !important;
+    height: 40px !important;
+    padding: 8px 12px !important;
+    font-size: 12px !important;
+  }
+}
