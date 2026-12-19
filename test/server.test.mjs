@@ -123,7 +123,8 @@ test("URL Analysis UI hides optional reputation providers and keeps passive host
   assert.ok(html.includes("body:JSON.stringify({url:rawUrl,checkDomainIntelligence:true})"));
   assert.match(html, /URL structure and domain signals/);
   assert.match(html, /Evidence and status mapping/);
-  assert.match(html, /BASE ECOSYSTEM VERIFIED/);\n  assert.match(html, /NOT PART OF BASE ECOSYSTEM/);
+  assert.match(html, /BASE ECOSYSTEM VERIFIED/);
+  assert.match(html, /NOT PART OF BASE ECOSYSTEM/);
   assert.match(html, /Base ecosystem directory/);
   assert.match(html, /Lookup source/);
   assert.match(html, /TLS certificate/);
