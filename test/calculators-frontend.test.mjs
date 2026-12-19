@@ -67,6 +67,7 @@ test("Calculator uses the shared icon-only sun/moon theme control", () => {
   assert.match(button[1], /pg-theme-icon-sun/);
   assert.doesNotMatch(button[1], /(?:Light|Dark) mode|theme-toggle-label/);
   assert.match(ui, /pg-theme-icon-moon/);
+  assert.match(ui, /M4\.93 19\.07l1\.42-1\.42/);
   assert.match(ui, /button\.innerHTML = icon;/);
   assert.match(ui, /setAttribute\("aria-label"/);
 });
