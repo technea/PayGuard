@@ -50,11 +50,17 @@ test("Coinbase with 4 of 5 sources: honest coverage, separate identity, verdict 
   assert.match(membership.detail, /not a security or ownership verification/);
 });
 
-test("Coinbase with all 5 sources and no match: no-known-threat wording, never proof of safety", async () => {
+test("complete domain-blocklist coverage with no match stays UNVERIFIED/UNKNOWN", async () => {
   const { body } = await analyze("https://www.coinbase.com/");
   assert.equal(body.threatIntelligence.status, "NO_MATCH");
-  assert.equal(body.verdict, "NO_KNOWN_THREAT");
-  assert.match(body.summary, /not proof/);
+  assert.equal(body.threatIntelligence.source_coverage.available, 3);
+  assert.equal(body.threatIntelligence.source_coverage.total, 3);
+  assert.equal(body.verdict, "UNVERIFIED");
+  assert.equal(body.riskLevel, "UNKNOWN");
+  assert.match(body.summary, /No exact match was returned by all 3 available domain blocklists/);
+  assert.match(body.summary, /not proof that the site is safe or genuine/i);
+  assert.match(body.summary, /remains UNVERIFIED \/ UNKNOWN/i);
+  assert.ok(body.checks.some(check => check.id === "threat_intelligence_coverage" && check.status === "observed"));
   assert.equal(body.domainIdentity.status, "OFFICIAL_DOMAIN_VERIFIED");
 });
 
@@ -123,4 +129,14 @@ test("two unavailable sources are incomplete coverage, so the verdict is not sof
   assert.equal(body.threatIntelligence.status, "PARTIAL");
   assert.equal(body.verdict, "UNVERIFIED");
   assert.equal(body.riskLevel, "UNKNOWN");
+});
+
+
+test("Base first-party identity with complete no-match coverage remains UNKNOWN risk", async () => {
+  const { body } = await analyze("https://base.org/");
+  assert.equal(body.threatIntelligence.status, "NO_MATCH");
+  assert.equal(body.verdict, "UNVERIFIED");
+  assert.equal(body.riskLevel, "UNKNOWN");
+  assert.equal(body.domainIdentity.status, "OFFICIAL_DOMAIN_VERIFIED");
+  assert.match(body.summary, /no-match results do not establish domain legitimacy or page safety/i);
 });

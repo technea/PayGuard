@@ -95,7 +95,7 @@ Response (trimmed):
 }
 ```
 
-Verdict values in the code: `KNOWN_MALICIOUS`, `SUSPICIOUS`, `CAUTION`, `NO_KNOWN_THREAT`, `EXPECTED_DOMAIN_MATCH`, `UNVERIFIED`. `KNOWN_MALICIOUS` requires a reputation-provider match. Heuristic signals alone yield `SUSPICIOUS` or `CAUTION`.
+Current URL verdicts: `KNOWN_MALICIOUS`, `SUSPICIOUS`, `CAUTION`, and `UNVERIFIED`. A no-match from configured reputation feeds does not lower risk or establish legitimacy; it remains `UNVERIFIED` with `UNKNOWN` risk. `NO_KNOWN_THREAT` is a legacy value and must be treated as `UNVERIFIED`. An independently supplied expected-domain match is a separate observation, not a safety verdict.
 
 ---
 

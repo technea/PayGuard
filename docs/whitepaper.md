@@ -133,7 +133,7 @@ Verdict vocabularies differ slightly by tool because the evidence differs. See t
 | :--- | :--- |
 | x402 payment policy | `status`: PASS, REVIEW, BLOCK |
 | Calldata, token, address, wallet | `verdict`: PASS, REVIEW, BLOCK, UNVERIFIED |
-| URL Sentinel | `verdict`: KNOWN_MALICIOUS, SUSPICIOUS, CAUTION, NO_KNOWN_THREAT, EXPECTED_DOMAIN_MATCH, UNVERIFIED |
+| URL Sentinel | `verdict`: KNOWN_MALICIOUS, SUSPICIOUS, CAUTION, UNVERIFIED |
 
 ---
 

@@ -17,8 +17,8 @@ PayGuard exposes Model Context Protocol (MCP) tools via `plugin.tools` (includin
 | `SUSPICIOUS` | URL Sentinel: significant heuristic warning signals. |
 | `CAUTION` | URL Sentinel: moderate signals; exercise caution. |
 | `KNOWN_MALICIOUS` | URL Sentinel: a configured reputation provider returned a confirmed threat match. |
-| `EXPECTED_DOMAIN_MATCH` | URL Sentinel: hostname matched a user-supplied trusted domain. |
-| `NO_KNOWN_THREAT` | URL Sentinel: configured reputation providers found no match (absence ≠ safety). |
+| `EXPECTED_DOMAIN_MATCH` | Legacy URL Sentinel value. A supplied expected-domain match is contextual evidence only; treat it as `UNVERIFIED`. |
+| `NO_KNOWN_THREAT` | Legacy URL Sentinel value. No-match results remain `UNVERIFIED` / `UNKNOWN`, never `LOW` or safe. |
 
 ### Risk Levels
 
