@@ -306,7 +306,7 @@ The example shows the `token` query value redacted in the report.
   "version": "0.1.0",
   "mode": "read-only",
   "goPlusConfigured": false,
-  "webRiskConfigured": false,
+  "externalReputationConfigured": false,
   "supportedChains": ["8453"],
   "modules": ["url-sentinel", "payment-guard", "calldata-inspector", "token-security", "address-security", "wallet-token-scanner", "threat-report"]
 }
