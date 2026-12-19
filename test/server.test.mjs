@@ -79,7 +79,7 @@ test("URL analysis folds confirmed threat matches into the primary verdict but l
   assert.match(route, /combinedResult\.verdict = "KNOWN_MALICIOUS"/);
   assert.match(route, /threatIntelligence\.verdict === "SUSPICIOUS_LOOKALIKE"/);
   assert.match(route, /threatIntelligence\.status === "NO_MATCH"/);
-  assert.match(route, /Exact Base catalog membership is directory evidence only/);
+  assert.match(route, /Base ecosystem directory membership is the product\x27s SAFE eligibility signal/);
 });
 
 test("URL analysis resolves Base membership from the bundled local snapshot only", async () => {
