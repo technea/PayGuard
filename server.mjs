@@ -518,15 +518,27 @@ const routes = new Map([
         detail: "SAFE by Base ecosystem directory registration. Exact malicious or suspicious-lookalike threat evidence takes precedence."
       }];
     }
-    // Identity is separate from the verdict and can never override threat evidence.
+    // Resolve exact first-party identity only after malicious/lookalike verdicts have been applied.
+    // A threat verdict causes resolveDomainIdentity to withhold the identity, so it cannot grant SAFE.
     const domainIdentity = resolveDomainIdentity({
       hostname: domainHostname, baseEcosystem, threatIntelligence, baseVerdict: combinedResult.verdict
     });
     // "Official" now means first-party verified. The reference-list flag stays available separately.
     combinedResult.referenceListed = combinedResult.referenceListed === true || combinedResult.isOfficialBaseProject === true;
     combinedResult.isOfficialBaseProject = domainIdentity.status === "OFFICIAL_DOMAIN_VERIFIED";
-    // Report ecosystem membership separately as supporting evidence for the SAFE policy.
+    // Exact first-party Base hostnames have their own SAFE policy; directory membership is separate.
     const firstPartyBaseDomain = domainIdentity.status === "OFFICIAL_DOMAIN_VERIFIED" && domainIdentity.organisation === "Base";
+    if (firstPartyBaseDomain && !["KNOWN_MALICIOUS", "SUSPICIOUS"].includes(combinedResult.verdict)) {
+      combinedResult.verdict = "SAFE";
+      combinedResult.riskLevel = "LOW";
+      combinedResult.statusCategory = "SAFE";
+      combinedResult.summary = "This exact hostname is named by Base’s first-party publication as an official Base web property and is marked SAFE under the Base first-party domain policy. This confirms hostname identity only; threat coverage and URL findings remain visible, and malicious or lookalike signals take precedence.";
+      combinedResult.recommendation = "This is an exact Base first-party web property. Review URL-specific findings before entering credentials or connecting a wallet; never share a seed phrase or private key.";
+      combinedResult.checks = [...(combinedResult.checks || []), {
+        id: "first_party_base_domain_safe_policy", severity: "info", status: "pass",
+        detail: "SAFE under Base’s first-party domain policy because this exact hostname is documented by Base’s own channel. Exact malicious or suspicious-lookalike findings take precedence; this is not a guarantee that every page or interaction is safe."
+      }];
+    }
     const membershipCheck = baseEcosystem
       ? {
           id: "base_ecosystem_membership",
@@ -549,7 +561,7 @@ const routes = new Map([
           id: "first_party_base_domain_identity",
           severity: "info",
           status: "verified",
-          detail: "This hostname is identified by Base’s first-party source as a Base web property. This is domain identity only; it is not a security verdict and never overrides threat evidence."
+          detail: "This hostname is identified by Base’s first-party source as a Base web property. This confirms exact hostname identity; the separate SAFE policy applies only when no malicious or lookalike signal takes precedence and does not guarantee every page or interaction is safe."
         }]
       : [];
     combinedResult.checks = [...(Array.isArray(combinedResult.checks) ? combinedResult.checks : []), ...identityCheck, membershipCheck];
