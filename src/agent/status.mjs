@@ -77,7 +77,7 @@ export function normalizeToolStatus(toolName, result) {
 
   if (toolName === "payguard_analyze_url" || toolName === "payguard_prepare_threat_report") {
     if (verdict === "CAUTION" || RISK_VERDICTS.has(verdict)) return { status: "RISK_DETECTED", reason: "URL analysis returned an explicit risk signal." };
-    if (verdict === "EXPECTED_DOMAIN_MATCH") return { status: "VERIFIED", reason: "The URL matched an expected domain; this does not verify page content or payment safety." };
+    if (verdict === "EXPECTED_DOMAIN_MATCH") return { status: "UNVERIFIED", reason: "The hostname matched a separately supplied expected-domain reference. This is contextual evidence only; it does not verify domain ownership, website legitimacy, page content, or safety." };
     if (UNKNOWN_VERDICTS.has(verdict)) return { status: "UNVERIFIED", reason: "The URL result is inconclusive; no known threat is not proof of legitimacy." };
   }
 
