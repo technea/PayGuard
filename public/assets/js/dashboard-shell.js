@@ -1,14 +1,9 @@
 (() => {
   "use strict";
   const root = document.documentElement;
-  const readTheme = () => {
-    try {
-      const saved = localStorage.getItem("payguard-theme");
-      if (saved === "dark" || saved === "light") return saved;
-    } catch {}
-    return "light";
-  };
+  const readTheme = () => "dark";
   const paintTheme = (theme) => {
+    theme = "dark";
     root.dataset.theme = theme;
     root.classList.toggle("dark", theme === "dark");
     const themeColor = document.querySelector('meta[name="theme-color"]');
@@ -25,6 +20,7 @@
     });
   };
   const applyTheme = (theme) => {
+    theme = "dark";
     paintTheme(theme);
     try { localStorage.setItem("payguard-theme", theme); } catch {}
     document.querySelectorAll(".pg-stockshield-frame, #urlAnalysisPrototypeFrame").forEach((frame) => {
