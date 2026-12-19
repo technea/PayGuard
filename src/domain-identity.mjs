@@ -40,11 +40,11 @@ export const OFFICIAL_DOMAIN_RECORDS = Object.freeze([
   },
   {
     organisation: "Base",
-    hostnames: ["docs.base.org", "mainnet.base.org", "sepolia.base.org"],
+    hostnames: ["docs.base.org"],
     evidence: [{
       source: "Base documentation home",
       url: "https://docs.base.org/",
-      statement: "Base documentation identifies docs.base.org and names mainnet.base.org and sepolia.base.org as its RPC endpoints.",
+      statement: "Base documentation is published at docs.base.org.",
       controlled_by: "Base (docs.base.org)",
       reviewed_on: "2026-12-19"
     }]
@@ -58,11 +58,11 @@ export const OFFICIAL_DOMAIN_RECORDS = Object.freeze([
 export const FIRST_PARTY_LINKED_SERVICE_RECORDS = Object.freeze([
   {
     organisation: "Base",
-    hostnames: ["basescan.org", "sepolia.basescan.org"],
+    hostnames: ["mainnet.base.org", "sepolia.base.org", "basescan.org", "sepolia.basescan.org"],
     evidence: [{
       source: "Base documentation home",
       url: "https://docs.base.org/",
-      statement: "Base documentation lists basescan.org and sepolia.basescan.org as block explorers. This is an ecosystem reference, not a claim that Base owns these domains.",
+      statement: "Base documentation lists mainnet.base.org and sepolia.base.org as RPC endpoints, and basescan.org and sepolia.basescan.org as block explorers. This is an ecosystem reference, not a claim that Base owns these domains.",
       controlled_by: "Base (docs.base.org)",
       reviewed_on: "2026-12-19"
     }]

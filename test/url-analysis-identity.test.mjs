@@ -96,7 +96,7 @@ test("only an exact first-party-backed hostname is OFFICIAL_DOMAIN_VERIFIED", ()
 });
 
 test("Base-linked block explorers are recognized services, not Base-owned domains", () => {
-  for (const host of ["basescan.org", "sepolia.basescan.org"]) {
+  for (const host of ["mainnet.base.org", "sepolia.base.org", "basescan.org", "sepolia.basescan.org"]) {
     const identity = resolveDomainIdentity({ hostname: host });
     assert.equal(identity.status, "FIRST_PARTY_LINKED_SERVICE", host);
     assert.match(identity.basis, /does not establish domain ownership/);

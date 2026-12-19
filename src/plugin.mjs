@@ -547,13 +547,13 @@ const BASE_FIRST_PARTY_RECORDS = Object.freeze([
     url: "https://www.coinbase.com/blog/security-psa-search-engine-phishing",
     statement: "...you can find other ways to contact us at help.coinbase.com."
   }] },
-  { organisation: "Base", hostnames: ["docs.base.org", "mainnet.base.org", "sepolia.base.org"], evidence: [{
+  { organisation: "Base", hostnames: ["docs.base.org"], evidence: [{
     source: "Base documentation home",
     url: "https://docs.base.org/",
-    statement: "Base documentation identifies docs.base.org and names mainnet.base.org and sepolia.base.org as its RPC endpoints."
+    statement: "Base documentation is published at docs.base.org."
   }] }
 ]);
-export const BASE_LINKED_SERVICE_HOSTNAMES = Object.freeze(["basescan.org", "sepolia.basescan.org"]);
+export const BASE_LINKED_SERVICE_HOSTNAMES = Object.freeze(["mainnet.base.org", "sepolia.base.org", "basescan.org", "sepolia.basescan.org"]);
 const BASE_UNREVIEWED_REFERENCE_HOSTNAMES = Object.freeze([
   "base.org", "bridge.base.org", "api.base.org", "learn.base.org", "status.base.org",
   "ecosystem.base.org", "builder.base.org", "developer.base.org", "coinbase.com", "wallet.coinbase.com"
@@ -578,7 +578,7 @@ function resolvePluginDomainIdentity({ hostname, reputation, verdict }) {
     status: "FIRST_PARTY_LINKED_SERVICE", hostname: host, organisation: "Base",
     basis: "This exact hostname is linked by Base documentation as an ecosystem service. This does not establish domain ownership or website safety.",
     evidence: [{ source: "Base documentation home", url: "https://docs.base.org/",
-      statement: "Base documentation lists " + host + " as a block explorer. This is an ecosystem reference, not a claim that Base owns this domain." }]
+      statement: "Base documentation lists " + host + " as an RPC endpoint or block explorer. This is an ecosystem reference, not a claim that Base owns this domain." }]
   };
   if (BASE_UNREVIEWED_REFERENCE_HOSTNAMES.includes(host)) return {
     status: "KNOWN_REFERENCE_UNREVIEWED", hostname: host, organisation: host.endsWith("coinbase.com") ? "Coinbase" : "Base",
