@@ -628,7 +628,9 @@ const URL_SENTINEL_SCHEMA = {
     url: { type: "string", minLength: 1, maxLength: MAX_URL_INPUT, description: "The full website URL or hostname to inspect. This tool parses but never opens or fetches the submitted URL." },
     expectedDomain: { type: "string", maxLength: 253, description: "Optional trusted domain from an independent source, such as an official bookmark. Do not derive this from the URL being checked." },
     trustedDomains: { type: "array", maxItems: 30, items: { type: "string", maxLength: 253 }, description: "Optional trusted-domain allowlist supplied by the user or trusted configuration, independently of the submitted URL." },
-    checkReputation: { type: "boolean", description: "Explicitly opt in to PhishTank phishing and URLhaus malware reputation lookups. Each provider requires its own server-side key; query parameters are withheld and sensitive path segments are redacted." }
+    checkReputation: { type: "boolean", description: "Explicitly opt in to PhishTank phishing and URLhaus malware reputation lookups. Each provider requires its own server-side key; query parameters are withheld and sensitive path segments are redacted." },
+    checkDomainIntelligence: { type: "boolean", description: "Optional. Also run read-only RDAP, DNS, TLS and Certificate Transparency lookups for the hostname. Only the hostname is contacted for DNS/TLS; the submitted URL is never fetched." },
+    checkThreatIntelligence: { type: "boolean", description: "Multi-source threat-intelligence lookup runs by default. Set false only to skip it; a skipped lookup is reported as NOT_REQUESTED, never as clean." }
   }
 };
 
@@ -1410,9 +1412,9 @@ export const payGuardUrlSentinelTool = Object.freeze({
   input_schema: URL_SENTINEL_SCHEMA,
   outputSchema: { type: "object" },
   output_schema: { type: "object" },
-  handler: analyzeUrlSecurity,
-  execute: analyzeUrlSecurity,
-  run: analyzeUrlSecurity
+  handler: payGuardAnalyzeUrl,
+  execute: payGuardAnalyzeUrl,
+  run: payGuardAnalyzeUrl
 });
 
 export const payGuardThreatReportTool = Object.freeze({
@@ -1797,6 +1799,131 @@ export {
   ZEROEX_SELECTORS
 };
 
+/**
+ * Late-bound server-side services. The standalone plugin has no access to the threat-intelligence,
+ * Base-directory or website-scanner modules, so the server registers them (see url-analysis-service.mjs).
+ * When a service is not registered the dependent tool says so; it never fabricates a result.
+ */
+const registeredServices = {};
+export function registerPayGuardServices(services) {
+  if (!isRecord(services)) throw new TypeError("services must be an object.");
+  for (const key of ["analyzeUrl", "analyzeStockUrl", "analyzeWebsiteSnapshot", "inspectThreatAddress", "getThreatIntelligenceSourceStatus"]) {
+    if (typeof services[key] === "function") registeredServices[key] = services[key];
+  }
+}
+function requireService(key, toolName) {
+  const service = registeredServices[key];
+  if (typeof service !== "function") {
+    throw new Error(toolName + " is unavailable: the PayGuard server service it depends on is not registered in this runtime. No result was produced; this is unknown, not safe.");
+  }
+  return service;
+}
+function requireRecord(input, toolName) {
+  if (!isRecord(input)) throw new TypeError(toolName + " input must be a JSON object.");
+  return input;
+}
+function pickBooleans(input, keys, toolName) {
+  const out = {};
+  for (const key of keys) {
+    if (input[key] === undefined) continue;
+    if (typeof input[key] !== "boolean") throw new TypeError(toolName + ": " + key + " must be a boolean.");
+    out[key] = input[key];
+  }
+  return out;
+}
+
+/** payguard_analyze_url: the same enriched evidence as POST /api/analyze-url when the server service is registered. */
+export async function payGuardAnalyzeUrl(input) {
+  const service = registeredServices.analyzeUrl;
+  if (typeof service !== "function" || !isRecord(input)) return analyzeUrlSecurity(input);
+  const request = { url: input.url };
+  if (input.expectedDomain !== undefined) request.expectedDomain = input.expectedDomain;
+  if (input.trustedDomains !== undefined) request.trustedDomains = input.trustedDomains;
+  Object.assign(request, pickBooleans(input, ["checkReputation", "checkDomainIntelligence", "checkThreatIntelligence"], URL_SENTINEL_NAME));
+  return service(request);
+}
+
+const STOCK_URL_NAME = "payguard_analyze_stock_url";
+const STOCK_URL_SCHEMA = {
+  type: "object", additionalProperties: false, required: ["url"],
+  properties: {
+    url: { type: "string", minLength: 1, maxLength: 2048, description: "A company website URL to check against tokenized-stock identity records. Never fetched or opened." },
+    checkDomainIntelligence: { type: "boolean", description: "Optional read-only RDAP/DNS/TLS/CT lookups for the hostname." },
+    checkReputation: { type: "boolean", description: "Opt in to configured URL-reputation providers." },
+    checkThreatIntelligence: { type: "boolean", description: "Multi-source threat intelligence runs by default; false reports NOT_REQUESTED, never clean." }
+  }
+};
+export async function payGuardAnalyzeStockUrl(input) {
+  requireRecord(input, STOCK_URL_NAME);
+  if (typeof input.url !== "string" || !input.url.trim() || input.url.length > 2048) throw new TypeError(STOCK_URL_NAME + ": url must be a non-empty string of at most 2048 characters.");
+  const service = requireService("analyzeStockUrl", STOCK_URL_NAME);
+  return service({ url: input.url, ...pickBooleans(input, ["checkDomainIntelligence", "checkReputation", "checkThreatIntelligence"], STOCK_URL_NAME) });
+}
+
+const SNAPSHOT_NAME = "payguard_scan_website_snapshot";
+const SNAPSHOT_SCHEMA = {
+  type: "object", additionalProperties: false, required: ["targetUrl"],
+  properties: {
+    targetUrl: { type: "string", minLength: 1, maxLength: 4096, description: "The HTTP(S) URL the evidence was collected from. Never fetched." },
+    finalUrl: { type: "string", minLength: 1, maxLength: 4096, description: "Optional final HTTP(S) URL after redirects, as observed by the caller." },
+    html: { type: "string", maxLength: 49152, description: "Caller-supplied HTML (at most 48 KiB)." },
+    responseHeaders: { type: "object", maxProperties: 100, additionalProperties: { anyOf: [{ type: "string", maxLength: 8192 }, { type: "array", maxItems: 20, items: { type: "string", maxLength: 8192 } }] }, description: "Caller-supplied response headers." },
+    redirects: { type: "array", maxItems: 5, items: { type: "string", maxLength: 4096 }, description: "Caller-supplied redirect URLs (at most 5)." }
+  }
+};
+export async function payGuardScanWebsiteSnapshot(input) {
+  requireRecord(input, SNAPSHOT_NAME);
+  const service = requireService("analyzeWebsiteSnapshot", SNAPSHOT_NAME);
+  const { targetUrl, finalUrl, html, responseHeaders, redirects } = input;
+  return service({ targetUrl, finalUrl, html, responseHeaders, redirects });
+}
+
+const THREAT_ADDRESS_NAME = "payguard_check_threat_intelligence_address";
+const THREAT_ADDRESS_SCHEMA = {
+  type: "object", additionalProperties: false, required: ["address"],
+  properties: { address: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "A 20-byte EVM address to look up in the ScamSniffer malicious-address feed. Separate from the GoPlus address-security tool." } }
+};
+export async function payGuardCheckThreatIntelligenceAddress(input) {
+  requireRecord(input, THREAT_ADDRESS_NAME);
+  const service = requireService("inspectThreatAddress", THREAT_ADDRESS_NAME);
+  return service(input.address);
+}
+
+const THREAT_STATUS_NAME = "payguard_get_threat_intelligence_status";
+const THREAT_STATUS_SCHEMA = { type: "object", additionalProperties: false, properties: {} };
+export async function payGuardGetThreatIntelligenceStatus(input) {
+  if (input !== undefined && input !== null && (!isRecord(input) || Object.keys(input).length > 0)) throw new TypeError(THREAT_STATUS_NAME + " takes no input.");
+  const service = requireService("getThreatIntelligenceSourceStatus", THREAT_STATUS_NAME);
+  const sources = await service();
+  return {
+    service: "payguard-threat-intelligence",
+    mode: "public-sources-no-api-key",
+    sources,
+    notice: "Stale or unavailable feeds are never interpreted as clean."
+  };
+}
+
+function defineCoreTool(name, description, schema, handler) {
+  return Object.freeze({
+    id: name, name, title: name, description,
+    inputSchema: schema, input_schema: schema,
+    outputSchema: { type: "object" }, output_schema: { type: "object" },
+    handler, execute: handler, run: handler
+  });
+}
+export const payGuardAnalyzeStockUrlTool = defineCoreTool(STOCK_URL_NAME,
+  "Read-only Stock URL Analysis: compare a company website URL with tokenized-stock identity records. Separate from general URL analysis and never inherits its verdict. Never opens the URL.",
+  STOCK_URL_SCHEMA, payGuardAnalyzeStockUrl);
+export const payGuardScanWebsiteSnapshotTool = defineCoreTool(SNAPSHOT_NAME,
+  "Passive analysis of caller-supplied HTML, response headers and redirect evidence. PayGuard never fetches the website; no findings is not proof of safety.",
+  SNAPSHOT_SCHEMA, payGuardScanWebsiteSnapshot);
+export const payGuardCheckThreatIntelligenceAddressTool = defineCoreTool(THREAT_ADDRESS_NAME,
+  "Look up an EVM address in the ScamSniffer malicious-address feed. A no-match is not proof of safety; stale or unavailable sources are reported separately.",
+  THREAT_ADDRESS_SCHEMA, payGuardCheckThreatIntelligenceAddress);
+export const payGuardGetThreatIntelligenceStatusTool = defineCoreTool(THREAT_STATUS_NAME,
+  "Report availability, freshness and coverage of the threat-intelligence sources (MetaMask, ScamSniffer domains and addresses, DefiLlama). Read-only.",
+  THREAT_STATUS_SCHEMA, payGuardGetThreatIntelligenceStatus);
+
 export const tools = Object.freeze([
   payGuardTool,
   payGuardUrlSentinelTool,
@@ -1812,7 +1939,11 @@ export const tools = Object.freeze([
   payGuardVerifyWalletScanTool,
   payGuardInspectZeroExPriceTool,
   payGuardInspectZeroExQuoteTool,
-  payGuardDecodeZeroExTxTool
+  payGuardDecodeZeroExTxTool,
+  payGuardAnalyzeStockUrlTool,
+  payGuardScanWebsiteSnapshotTool,
+  payGuardCheckThreatIntelligenceAddressTool,
+  payGuardGetThreatIntelligenceStatusTool
 ]);
 
 export const plugin = Object.freeze({
@@ -1825,7 +1956,7 @@ export const plugin = Object.freeze({
   tools,
   invokeTool(name, input) {
     if (name === TOOL_NAME) return evaluatePaymentIntent(input);
-    if (name === URL_SENTINEL_NAME) return analyzeUrlSecurity(input);
+    if (name === URL_SENTINEL_NAME) return payGuardAnalyzeUrl(input);
     if (name === THREAT_REPORT_NAME) return prepareThreatReport(input);
     if (name === CALLDATA_INSPECTOR_NAME) return payGuardInspectCalldata(input);
     if (name === TOKEN_SECURITY_NAME) return payGuardCheckTokenSecurity(input);
@@ -1838,6 +1969,10 @@ export const plugin = Object.freeze({
     if (name === "payguard_inspect_zeroex_price") return payGuardInspectZeroExPrice(input);
     if (name === "payguard_inspect_zeroex_quote") return payGuardInspectZeroExQuote(input);
     if (name === "payguard_decode_zeroex_tx") return payGuardDecodeZeroExTx(input);
+    if (name === STOCK_URL_NAME) return payGuardAnalyzeStockUrl(input);
+    if (name === SNAPSHOT_NAME) return payGuardScanWebsiteSnapshot(input);
+    if (name === THREAT_ADDRESS_NAME) return payGuardCheckThreatIntelligenceAddress(input);
+    if (name === THREAT_STATUS_NAME) return payGuardGetThreatIntelligenceStatus(input);
     throw new Error(`Unknown tool: ${String(name)}`);
   },
   execute(name, input) {

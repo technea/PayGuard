@@ -99,15 +99,22 @@ Validates an x402 payment requirement against an explicit user-supplied intent p
 
 Analyzes a URL for phishing signals, Unicode/Bidi deception, homoglyph attacks, credential embedding, dangerous ports, and more. Never fetches or opens the URL.
 
+On the PayGuard server this tool runs the **same shared pipeline as `POST /api/analyze-url`** (`src/url-analysis-service.mjs`): URL structure checks, multi-source threat intelligence with exact-match and lookalike precedence, Base ecosystem membership, first-party domain identity, source coverage, and optional RDAP/DNS/TLS/CT lookups. Where that service is not registered (for example the standalone `dist` bundle), the tool falls back to the base URL analyzer only.
+
 ### Input Schema
 
 ```json
 {
   "url": "https://paybox.com/checkout",
   "expectedDomain": "paybox.com",
-  "checkReputation": false
+  "trustedDomains": ["paybox.com"],
+  "checkReputation": false,
+  "checkDomainIntelligence": false,
+  "checkThreatIntelligence": true
 }
 ```
+
+`checkDomainIntelligence` opts in to read-only RDAP/DNS/TLS/CT lookups; `checkThreatIntelligence` defaults to on and `false` reports `NOT_REQUESTED`, never clean. Optional flags must be booleans.
 
 ### Analysis Checks Performed
 
@@ -360,3 +367,17 @@ Offline read-only decoder for 0x AllowanceHolder transactions (`exec(address,add
 
 > [!NOTE]
 > **Unresolved Inner Swap Calldata Limitation:** `payguard_decode_zeroex_tx` and `payguard_inspect_zeroex_quote` strictly decode only the outer `AllowanceHolder.exec(operator, token, amount, target, data)` envelope. The nested Settler execution `data` payload (for example, `0x1fff991f` observed on live Base Mainnet quotes) is **not** decoded (`innerDataDecoded: false`, `innerSelector` surfaced only for visibility). Because inner swap routing actions and slippage/recipient enforcement inside Settler bytes are not verified by ABI decoding, decoded 0x transactions always set `safetyProof: false` and never return `PASS`.
+
+
+## Threat-intelligence, Stock URL and snapshot tools
+
+Added to the base plugin, so they are served on `/mcp` with or without the StockShield tools. They reuse the functions behind the matching HTTP routes; there is no second analysis engine. If the server service a tool depends on is not registered, the tool returns an error and no result (unknown, not safe).
+
+| Tool | Reuses | HTTP equivalent |
+|---|---|---|
+| `payguard_analyze_stock_url` | `analyzeStockUrl` via the shared Stock URL handler. Separate from general URL analysis and never inherits its verdict. | `POST /api/stock-url-analysis` |
+| `payguard_scan_website_snapshot` | `analyzeWebsiteSnapshot`. Analyses caller-supplied HTML, headers and redirects only; never fetches the site. | `POST /api/scan-website-snapshot` |
+| `payguard_check_threat_intelligence_address` | `inspectThreatAddress` (ScamSniffer address feed). Distinct from the GoPlus `payguard_check_address_security`. | `POST /api/threat-intelligence/address` |
+| `payguard_get_threat_intelligence_status` | `getThreatIntelligenceSourceStatus`: source availability, freshness and coverage. | `GET /api/threat-intelligence/status` |
+
+Input limits: `payguard_analyze_stock_url` url ≤ 2048 chars; snapshot `html` ≤ 48 KiB, ≤ 100 headers, ≤ 5 redirects, HTTP(S) URLs without credentials; address must be a 20-byte EVM address; the status tool takes no input.

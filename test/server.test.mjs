@@ -73,8 +73,11 @@ test("GET /agent serves the redesigned evidence-first StockShield Agent and reta
 });
 
 test("URL analysis folds confirmed threat matches into the primary verdict but leaves partial coverage unverified", async () => {
-  const source = await readFile(new URL("../server.mjs", import.meta.url), "utf8");
-  const route = source.slice(source.indexOf('["/api/analyze-url", async input =>'), source.indexOf('["/api/check-payment", async input =>'));
+  // The pipeline now lives in the shared service used by both /api/analyze-url and the MCP tool.
+  const server = await readFile(new URL("../server.mjs", import.meta.url), "utf8");
+  assert.match(server, /\["\/api\/analyze-url", async input => analyzeUrlWithEvidence\(/);
+  const source = await readFile(new URL("../src/url-analysis-service.mjs", import.meta.url), "utf8");
+  const route = source.slice(source.indexOf("export async function analyzeUrlWithEvidence"), source.indexOf("export async function analyzeStockUrlWithEvidence"));
   assert.match(route, /threatIntelligence\.status === "MATCH"/);
   assert.match(route, /combinedResult\.verdict = "KNOWN_MALICIOUS"/);
   assert.match(route, /threatIntelligence\.verdict === "SUSPICIOUS_LOOKALIKE"/);
@@ -83,7 +86,7 @@ test("URL analysis folds confirmed threat matches into the primary verdict but l
 });
 
 test("URL analysis resolves Base membership from the bundled local snapshot only", async () => {
-  const source = await readFile(new URL("../server.mjs", import.meta.url), "utf8");
+  const source = await readFile(new URL("../src/url-analysis-service.mjs", import.meta.url), "utf8");
   assert.match(source, /lookupLocalBaseEcosystem\(input\?\.url\)/);
   assert.doesNotMatch(source, /selectBaseEcosystemRecord|requestUrlMlPrediction|buildUrlV2Diagnostics/);
   assert.match(source, /baseEcosystemSource:\s*baseEcosystem\?\.source/);
