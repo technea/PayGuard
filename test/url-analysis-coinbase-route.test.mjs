@@ -14,7 +14,6 @@ function stubFeeds({ fail = [], block = [] } = {}) {
     if (u.includes("eth-phishing-detect")) return fail.includes("metamask") ? bad() : json({ blacklist: [], whitelist: [], fuzzylist: [], tolerance: 1 });
     if (u.includes("blacklist/domains.json")) return json(["unrelated-bad.example", ...block]);
     if (u.includes("blacklist/address.json")) return json(["0x" + "a".repeat(40)]);
-    if (u.includes("phantom")) return fail.includes("phantom") ? bad() : new Response("blocklist:\n  - url: other-bad.example\n", { status: 200 });
     if (u.includes("api.llama.fi/protocols")) return json([{ name: "Coinbase", slug: "coinbase", url: "https://www.coinbase.com", audits: "2" }]);
     return bad();
   };
@@ -31,17 +30,17 @@ async function analyze(url, feedOptions) {
 test.before(() => new Promise(resolve => server.listen(0, "127.0.0.1", resolve)));
 test.after(async () => { globalThis.fetch = realFetch; await new Promise(resolve => server.close(resolve)); });
 
-test("Coinbase with 4 of 5 sources: honest coverage, separate identity, verdict stays UNVERIFIED/UNKNOWN", async () => {
-  const { status, body } = await analyze("https://www.coinbase.com/", { fail: ["phantom"] });
+test("Coinbase with one of two domain blocklists: honest coverage, separate identity, verdict stays UNVERIFIED/UNKNOWN", async () => {
+  const { status, body } = await analyze("https://www.coinbase.com/", { fail: ["metamask"] });
   assert.equal(status, 200);
   assert.equal(body.verdict, "UNVERIFIED");
   assert.equal(body.riskLevel, "UNKNOWN");
   assert.equal(body.threatIntelligence.status, "PARTIAL");
-  assert.deepEqual(body.threatIntelligence.source_coverage, { available: 2, total: 3, contextual_available: 2, contextual_total: 2 });
-  assert.deepEqual(body.threatIntelligence.coverage.domain_blocklists, { available: 2, total: 3 });
+  assert.deepEqual(body.threatIntelligence.source_coverage, { available: 1, total: 2, contextual_available: 2, contextual_total: 2 });
+  assert.deepEqual(body.threatIntelligence.coverage.domain_blocklists, { available: 1, total: 2 });
   assert.deepEqual(body.threatIntelligence.coverage.contextual_sources.available_sources, ["ScamSniffer address database", "DefiLlama protocol directory"]);
-  assert.match(body.summary, /No exact match was returned by the 2 of 3 available domain blocklists/);
-  assert.match(body.summary, /Phantom blocklist \(UNAVAILABLE\)/);
+  assert.match(body.summary, /No exact match was returned by the 1 of 2 available domain blocklists/);
+  assert.match(body.summary, /MetaMask eth-phishing-detect \(UNAVAILABLE\)/);
   assert.doesNotMatch(body.summary, /has not been verified against a threat-intelligence service/);
   assert.equal(body.domainIdentity.status, "OFFICIAL_DOMAIN_VERIFIED");
   assert.equal(body.domainIdentity.organisation, "Coinbase");
@@ -53,11 +52,11 @@ test("Coinbase with 4 of 5 sources: honest coverage, separate identity, verdict 
 test("complete domain-blocklist coverage with no match stays UNVERIFIED/UNKNOWN", async () => {
   const { body } = await analyze("https://www.coinbase.com/");
   assert.equal(body.threatIntelligence.status, "NO_MATCH");
-  assert.equal(body.threatIntelligence.source_coverage.available, 3);
-  assert.equal(body.threatIntelligence.source_coverage.total, 3);
+  assert.equal(body.threatIntelligence.source_coverage.available, 2);
+  assert.equal(body.threatIntelligence.source_coverage.total, 2);
   assert.equal(body.verdict, "UNVERIFIED");
   assert.equal(body.riskLevel, "UNKNOWN");
-  assert.match(body.summary, /No exact match was returned by all 3 available domain blocklists/);
+  assert.match(body.summary, /No exact match was returned by all 2 available domain blocklists/);
   assert.match(body.summary, /not proof that the site is safe or genuine/i);
   assert.match(body.summary, /remains UNVERIFIED \/ UNKNOWN/i);
   assert.ok(body.checks.some(check => check.id === "threat_intelligence_coverage" && check.status === "observed"));
@@ -74,14 +73,14 @@ test("an exact malicious match overrides an official-domain record", async () =>
 
 test("a subdomain or lookalike of Coinbase is not verified", async () => {
   for (const url of ["https://evil.coinbase.com/", "https://coinbase.com.evil.example/", "https://c0inbase.com/"]) {
-    const { body } = await analyze(url, { fail: ["phantom"] });
+    const { body } = await analyze(url, { fail: ["metamask"] });
     assert.notEqual(body.domainIdentity.status, "OFFICIAL_DOMAIN_VERIFIED", url);
     assert.equal(body.isOfficialBaseProject, false, url);
   }
 });
 
 test("Base directory membership alone is a listing: UNVERIFIED verdict, no verified identity", async () => {
-  const { body } = await analyze("https://aerodrome.finance/", { fail: ["phantom"] });
+  const { body } = await analyze("https://aerodrome.finance/", { fail: ["metamask"] });
   assert.equal(body.baseEcosystem?.is_part_of_base_ecosystem, true);
   assert.equal(body.domainIdentity.status, "BASE_DIRECTORY_LISTED");
   assert.equal(body.verdict, "UNVERIFIED");
@@ -101,7 +100,7 @@ test("a URL with embedded credentials still gets the analyzer verdict instead of
 });
 
 test("base.org is first-party verified while incomplete threat coverage keeps the verdict unknown", async () => {
-  const { body } = await analyze("https://base.org/", { fail: ["phantom"] });
+  const { body } = await analyze("https://base.org/", { fail: ["metamask"] });
   assert.equal(body.domainIdentity.status, "OFFICIAL_DOMAIN_VERIFIED");
   assert.equal(body.domainIdentity.organisation, "Base");
   assert.equal(body.isOfficialBaseProject, true);
@@ -124,8 +123,8 @@ test("an exact malicious match still overrides base.org first-party identity", a
   assert.equal(body.isOfficialBaseProject, false);
 });
 
-test("two unavailable sources are incomplete coverage, so the verdict is not softened", async () => {
-  const { body } = await analyze("https://www.coinbase.com/", { fail: ["phantom", "metamask"] });
+test("one unavailable domain blocklist keeps partial coverage and the verdict unknown", async () => {
+  const { body } = await analyze("https://www.coinbase.com/", { fail: ["metamask"] });
   assert.equal(body.threatIntelligence.status, "PARTIAL");
   assert.equal(body.verdict, "UNVERIFIED");
   assert.equal(body.riskLevel, "UNKNOWN");
