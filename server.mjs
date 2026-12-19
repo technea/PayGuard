@@ -25,7 +25,7 @@ import { proxyStockShieldRequest } from "./src/stockshield-proxy.mjs";
 import { analyzeStockUrl } from "./src/stock-url-analysis.mjs";
 import { inspectDomainIntelligence } from "./src/domain-intelligence.mjs";
 import { inspectThreatIntelligence, inspectThreatAddress, getThreatIntelligenceSourceStatus } from "./src/threat-intelligence.mjs";
-import { lookupLocalBaseEcosystem } from "./src/base-ecosystem-catalog.mjs";
+import { lookupLocalBaseEcosystem, searchLocalBaseEcosystem } from "./src/base-ecosystem-catalog.mjs";
 import { resolveDomainIdentity } from "./src/domain-identity.mjs";
 import { analyzeWebsiteSnapshot } from "./src/website-scanner/index.mjs";
 import { listBaseTokenizedStocks } from "./src/tokenized-stock-directory.mjs";
@@ -268,6 +268,7 @@ function routeLabel(path) {
   if (path === "/api/stockshield/search") return "stockshield_search";
   if (path === "/api/stockshield/suggest") return "stockshield_suggest";
   if (path === "/api/analyze-url") return "analyze_url";
+  if (path === "/api/base-ecosystem/search") return "base_ecosystem_search";
   if (path === "/api/threat-intelligence" || path === "/api/threat-intelligence/address" || path === "/api/threat-intelligence/status") return "threat_intelligence";
   if (path === "/api/scan-website-snapshot") return "scan_website_snapshot";
   if (path === "/api/stock-url-analysis" || path === "/stock-url-analysis") return "stock_url_analysis";
@@ -522,7 +523,7 @@ const routes = new Map([
           detail: firstPartyBaseDomain
             ? "This hostname is separately identified by Base’s first-party source as a Base web property. It is not listed as a project in the current ecosystem directory snapshot; directory membership is a separate signal and does not negate first-party domain identity."
             : baseEcosystem.is_part_of_base_ecosystem
-              ? "The registrable domain is listed in the Base ecosystem directory. Membership only; this is not a security or ownership verification."
+              ? "BASE_ECOSYSTEM_VERIFIED: the registrable domain is listed in the Base ecosystem directory. This is directory membership only; it is not a security or ownership verification and not a security verdict, and it never overrides threat evidence."
               : "The registrable domain is not listed in the current Base ecosystem directory snapshot. Directory absence does not establish that a domain is outside Base’s first-party infrastructure or malicious."
         }
       : {
@@ -1158,6 +1159,21 @@ async function requestHandler(req, res) {
       }
     }
 
+    if (req.method === "GET" && parsed.pathname === "/api/base-ecosystem/search") {
+      // Local, read-only directory search. No network call; membership only, never a security verdict.
+      if (!checkRateLimit(resolveClientIp(req))) {
+        statusCode = 429;
+        return sendJson(res, statusCode, { error: "Rate limit exceeded. Try again later." });
+      }
+      const limit = Number.parseInt(parsed.searchParams.get("limit") || "25", 10);
+      statusCode = 200;
+      return sendJson(res, statusCode, {
+        service: "payguard-base-ecosystem-directory",
+        mode: "bundled-snapshot-no-network",
+        ...searchLocalBaseEcosystem(parsed.searchParams.get("q"), { limit }),
+        note: "Directory membership only. It is not a security verdict and not proof of domain ownership."
+      }, { "cache-control": "no-store" });
+    }
     if (req.method === "GET" && (parsed.pathname === "/api/threat-intelligence" || parsed.pathname === "/api/threat-intelligence/status")) {
       if (inFlight > MAX_CONCURRENT_REQUESTS) {
         statusCode = 429;

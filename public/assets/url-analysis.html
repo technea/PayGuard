@@ -1203,9 +1203,9 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
       }).join("") : "";
     const catalogSnapshotDate = baseEcosystem && baseEcosystem.catalog_generated_at
       ? String(baseEcosystem.catalog_generated_at) : "Not returned";
-    const baseDirectoryStatus = firstPartyBaseDomain
-      ? "FIRST-PARTY BASE DOMAIN · NOT A DIRECTORY ENTRY"
-      : baseIsVerified ? "LISTED IN DIRECTORY" : "NOT LISTED IN DIRECTORY";
+    const baseDirectoryStatus = firstPartyBaseDomain && !baseIsVerified
+      ? "OFFICIAL DOMAIN VERIFIED · NOT A DIRECTORY ENTRY"
+      : baseIsVerified ? "BASE ECOSYSTEM VERIFIED · INFO · VERIFIED" : "NOT LISTED IN DIRECTORY";
     const baseDirectoryNote = firstPartyBaseDomain
       ? "Base’s own published source identifies this hostname as a first-party web property. The bundled ecosystem directory is a separate project listing; absence from that snapshot does not negate first-party domain identity."
       : (baseEcosystem && baseEcosystem.note) ||
@@ -1299,7 +1299,12 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
       '<dl class="meta" style="margin:0">' +
       '<div class="m s3"><dt>Hostname</dt><dd class="mono">' + esc(data.hostname || urlParts.host) + '</dd></div>' +
       '<div class="m s3"><dt>Primary URL findings</dt><dd><b>' + checks.length + '</b> <span style="color:var(--mut)">structural and reputation findings</span></dd></div>' +
-      '<div class="m s3"><dt>Domain identity</dt><dd>' + pill(baseStatus[0],baseStatus[1]) + '</dd></div></dl>' +
+      '<div class="m s3"><dt>Domain identity</dt><dd>' + pill(baseStatus[0],baseStatus[1]) + '</dd></div>' +
+      '<div class="m s3"><dt>Base ecosystem directory</dt><dd>' + (baseEcosystem
+        ? (baseIsVerified ? pill("expected","BASE ECOSYSTEM VERIFIED") + ' <span class="mono">INFO · VERIFIED</span>'
+          : (firstPartyBaseDomain ? pill("notchecked","NOT A DIRECTORY ENTRY") : pill("notchecked","NOT LISTED IN DIRECTORY")))
+        : pill("unavailable","NOT AVAILABLE")) +
+      ' <span style="color:var(--mut);font-size:12px">Membership only. Separate from the security verdict.</span></dd></div></dl>' +
       identityBlock +
       baseProjectBlock +
       domainIntelBlock +

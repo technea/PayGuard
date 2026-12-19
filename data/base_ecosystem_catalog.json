@@ -6593,14 +6593,14 @@
       ]
     },
     {
-      "registered_domain": "noves.fi ",
+      "registered_domain": "noves.fi",
       "hosts": [
-        "noves.fi "
+        "noves.fi"
       ],
       "projects": [
         {
           "name": "Noves",
-          "url": "https://noves.fi ",
+          "url": "https://noves.fi",
           "category": "infra",
           "subcategory": "data",
           "description": "Noves (no-vez) is the leading provider of translated blockchain data. Instead of raw and unreadable data, Noves delivers translated data with meaningful information about any onchain transaction.",
@@ -10570,7 +10570,7 @@
       ]
     },
     {
-      "registered_domain": "vercel.app",
+      "registered_domain": "f1337.vercel.app",
       "hosts": [
         "f1337.vercel.app"
       ],
