@@ -1,96 +1,165 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Read-only trade, liquidity-pool, and carry scenario analysis with transparent assumptions.">
-  <meta name="theme-color" content="#f5f7fb">
+  <meta name="theme-color" content="#060B0F">
   <title>Calculators | PayGuard</title>
   <link rel="icon" type="image/svg+xml" href="/assets/payguard-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/css/calculators.css">
-  <link rel="stylesheet" href="/assets/css/dashboard-polish.css">
   <script type="module" src="/assets/js/calculators-ui.js"></script>
 </head>
 
 <body>
   <a class="skip-link" href="#calculator-main">Skip to calculators</a>
   <div class="calc-app">
-    <aside class="calc-sidebar" aria-label="PayGuard navigation">
-      <a class="sidebar-brand" href="/dashboard" aria-label="PayGuard dashboard">
-        <img class="brand-mark" src="/assets/payguard-mark.svg" alt="PayGuard" width="34" height="34">
-        <span><strong>PAYGUARD</strong><small>WEB3 SECURITY CHECKS</small></span>
-      </a>
-      <div class="sidebar-label">URL AND STOCK SECURITY</div>
-      <nav class="route-nav" aria-label="Workspaces">
-        <a class="route-link" href="/dashboard">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a14 14 0 0 0 0 18M12 3a14 14 0 0 1 0 18"/></svg><span>URL Analysis</span>
-        </a>
-        <a class="route-link" href="/stockshield">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V6m0 12h16M7 15l4-5 3 2 5-7"/></svg><span>Tokenized Stocks</span><span class="dashboard-visually-hidden">Stock Market</span>
-        </a>
-        <a class="route-link active" href="/calculators" aria-current="page">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2m4 0h2M8 15h2m4 0h2M8 18h2m4 0h2"/></svg><span>Calculators</span>
-        </a>
-      </nav>
-      <div class="sidebar-note"><strong>BASE MAINNET · 8453</strong><span>Read-only evidence and scenario analysis. No signing or transaction execution.</span></div>
-    </aside>
 
     <main id="calculator-main" class="calc-main">
       <header class="topbar">
-        <div class="topbar-title"><span class="utility-kicker">PAYGUARD • SECURITY CHECKS</span><h1>Calculators</h1></div>
+        <div class="topbar-title"><span class="utility-kicker">PAYGUARD • SECURITY CHECKS</span><h1>Risk &amp; Position Planner</h1><p class="topbar-subtitle">Position sizing, downside exposure and scenario analysis.</p></div>
         <div class="topbar-utility" aria-label="Dashboard status">
           <span class="tele-stat-pill"><span>NETWORK:</span><strong>BASE [8453]</strong></span>
           <span class="tele-stat-pill"><span>ACCESS:</span><strong>READ-ONLY</strong></span>
           <a class="tele-stat-pill" href="/stockshield"><span>TOKENIZED STOCKS:</span><strong>STOCKSHIELD</strong></a>
-          <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">Dark mode</button>
+          <button class="theme-toggle pg-theme-toggle" id="theme-toggle" type="button" aria-label="Switch to light mode" aria-pressed="true"><span>Light mode</span></button>
         </div>
       </header>
 
-      <section class="page-intro" aria-labelledby="intro-title">
-        <div><p class="eyebrow">RISK · POSITION · CARRY</p><h2 id="intro-title">Model the inputs. Inspect the trade-offs.</h2><p>Use editable assumptions to compare position risk, pool fee scenarios, and funding carry. Outputs are estimates, not advice or guaranteed returns.</p></div>
-        <div class="scope-chip">No execution path</div>
-      </section>
-
       <section class="data-notice" id="data-notice" aria-live="polite">
         <span class="notice-mark" aria-hidden="true">i</span>
-        <div><strong id="data-origin-title">Manual scenario inputs</strong><p id="data-origin-detail">No live market values are loaded here. A zero fee or cost is treated as an explicit zero assumption; all assumptions remain editable.</p></div>
+        <div class="market-status-copy"><strong id="data-origin-title">Manual scenario inputs</strong><p id="data-origin-detail">Select a StockShield asset or enter a manual reference price.</p></div>
+        <span class="reference-only-pill">Reference only</span>
       </section>
 
       <nav class="calculator-tabs" role="tablist" aria-label="Choose calculator">
-        <button class="calculator-tab active" type="button" role="tab" id="tab-trade" aria-controls="panel-trade" aria-selected="true" data-tab="trade"><span class="tab-index">01</span>Trade</button>
+        <button class="calculator-tab active" type="button" role="tab" id="tab-trade" aria-controls="panel-trade" aria-selected="true" data-tab="trade"><span class="tab-index">01</span>Trade Planner</button>
         <button class="calculator-tab" type="button" role="tab" id="tab-liquidity" aria-controls="panel-liquidity" aria-selected="false" data-tab="liquidity"><span class="tab-index">02</span>Liquidity Pool</button>
         <button class="calculator-tab" type="button" role="tab" id="tab-carry" aria-controls="panel-carry" aria-selected="false" data-tab="carry"><span class="tab-index">03</span>Carry</button>
       </nav>
 
       <section class="calculator-panel" id="panel-trade" role="tabpanel" aria-labelledby="tab-trade" data-panel="trade">
-        <div class="panel-heading"><div><p class="eyebrow">POSITION & RISK</p><h2>Trade calculator</h2><p>Long-position cash-flow model. Fees and slippage are applied at entry and estimated exit.</p></div><span class="model-tag">LONG POSITION</span></div>
         <div class="calculator-layout">
           <form class="input-card" data-form="trade" novalidate>
-            <div class="card-heading"><h3>Position inputs</h3><span>All fields editable</span></div>
-            <div class="field-grid two-col">
-              <label class="field full"><span>Stock or token <small>optional</small></span><input id="trade-asset" name="asset" type="text" autocomplete="off" placeholder="e.g. ABC" maxlength="80"></label>
-              <div class="field full"><span class="label-line"><span>Entry lots</span><small>Quantity and price per lot</small></span><div id="trade-lots" class="lot-list"></div><button class="text-button" id="add-entry-lot" type="button">+ Add entry lot</button></div>
-              <label class="field"><span>Current / exit price <small>USD</small></span><input id="trade-current-price" name="currentPrice" type="number" min="0" step="any" inputmode="decimal" placeholder="Required"></label>
-              <label class="field"><span>Account / portfolio equity <small>USD</small></span><input id="trade-equity" name="equity" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional"></label>
-              <label class="field"><span>Buy fee <small>%</small></span><input id="trade-buy-fee" name="buyFeePct" type="number" min="0" max="99.999" step="any" value="0"></label>
-              <label class="field"><span>Sell fee <small>%</small></span><input id="trade-sell-fee" name="sellFeePct" type="number" min="0" max="99.999" step="any" value="0"></label>
-              <label class="field"><span>Buy slippage <small>%</small></span><input id="trade-buy-slip" name="buySlippagePct" type="number" min="0" max="99.999" step="any" value="0"></label>
-              <label class="field"><span>Sell slippage <small>%</small></span><input id="trade-sell-slip" name="sellSlippagePct" type="number" min="0" max="99.999" step="any" value="0"></label>
-              <label class="field"><span>Stop-loss price <small>USD</small></span><input id="trade-stop" name="stopLoss" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional"></label>
-              <label class="field"><span>Take-profit price <small>USD</small></span><input id="trade-take-profit" name="takeProfit" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional"></label>
-              <label class="field"><span>Risk budget mode</span><select id="trade-risk-mode" name="riskMode"><option value="percent">Percent of equity</option><option value="fixed">Fixed amount</option></select></label>
-              <label class="field" data-risk-field="percent"><span>Risk percentage <small>% of equity</small></span><input id="trade-risk-pct" name="riskPct" type="number" min="0" max="100" step="any" placeholder="Optional"></label>
-              <label class="field hidden" data-risk-field="fixed"><span>Fixed risk amount <small>USD</small></span><input id="trade-fixed-risk" name="fixedRisk" type="number" min="0" step="any" placeholder="Optional"></label>
-              <label class="field"><span>Max portfolio concentration <small>%</small></span><input id="trade-concentration-limit" name="concentrationLimitPct" type="number" min="0" max="100" step="any" value="20"></label>
-              <label class="field"><span>Minimum risk / reward <small>ratio</small></span><input id="trade-minimum-rr" name="minimumRiskReward" type="number" min="0" step="any" value="1.5"></label>
-              <label class="field"><span>Leverage scenario <small>optional · notional multiplier</small></span><input id="trade-leverage" name="leverage" type="number" min="1" max="1000" step="any" placeholder="Not applied to P&amp;L"></label>
-            </div>
-            <p class="inline-note">Leverage is displayed as a scenario only and does not alter the P&amp;L calculation. Leverage can magnify losses and trigger liquidation. This calculator does not estimate a venue-specific liquidation price.</p>
+            <div class="card-heading"><h3>Position inputs</h3><span>Editable assumptions</span></div>
+            <section class="stockshield-picker" aria-labelledby="stockshield-picker-title">
+              <div class="stockshield-asset-summary" id="stockshield-asset-summary" hidden>
+                <div class="asset-summary-identity">
+                  <div class="asset-summary-heading"><strong id="stockshield-summary-symbol">—</strong><span id="stockshield-summary-company">Select a Base tokenized stock</span></div>
+                  <span class="asset-summary-contract" id="stockshield-contract-label">No Base contract selected</span>
+                </div>
+                <div class="asset-summary-stats">
+                  <div><span>Observed price</span><strong id="stockshield-summary-price">Unavailable</strong></div>
+                  <div><span>24h change</span><strong id="stockshield-summary-change">—</strong></div>
+                  <div><span>Liquidity</span><strong id="stockshield-summary-liquidity">—</strong></div>
+                </div>
+                <button class="secondary-button" id="stockshield-change-asset" type="button">Change asset</button>
+              </div>
+              <div id="stockshield-picker-controls">
+                <div class="stockshield-picker-heading">
+                  <div>
+                    <p class="eyebrow">STOCKSHIELD MARKET LINK</p>
+                    <h4 id="stockshield-picker-title">Choose a Base tokenized stock</h4>
+                    <p>Search by ticker, company, or Base contract.</p>
+                  </div>
+                  <span class="stockshield-connection" id="stockshield-connection-status" data-state="loading">Loading directory</span>
+                </div>
+                <label class="field stockshield-search-field" for="stockshield-asset-search">
+                  <span>Find an asset</span>
+                  <input id="stockshield-asset-search" type="text" list="stockshield-asset-options" autocomplete="off" spellcheck="false" placeholder="e.g. AAPLc or Apple">
+                  <datalist id="stockshield-asset-options"></datalist>
+                </label>
+                <div class="stockshield-directory-browser" id="stockshield-directory-browser" hidden>
+                  <div class="stockshield-directory-toolbar">
+                    <span id="stockshield-directory-count" aria-live="polite">Loading StockShield directory…</span>
+                    <label class="stockshield-sort-label">Sort
+                      <select id="stockshield-directory-sort" aria-label="Sort calculator stock search">
+                        <option value="liquidity">Most liquidity</option>
+                        <option value="price">Price available first</option>
+                        <option value="ticker">Ticker A–Z</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div class="stockshield-directory-scroll" tabindex="0" role="region" aria-label="Searchable StockShield stocks">
+                    <table class="stockshield-directory-table">
+                      <thead><tr><th scope="col">Stock</th><th scope="col">Base price</th><th scope="col">24h</th><th scope="col">Liquidity</th><th scope="col">Select</th></tr></thead>
+                      <tbody id="stockshield-directory-rows"></tbody>
+                    </table>
+                  </div>
+                  <div class="stockshield-directory-pager">
+                    <button class="text-button" id="stockshield-directory-prev" type="button" disabled>Previous</button>
+                    <span id="stockshield-directory-page">—</span>
+                    <button class="text-button" id="stockshield-directory-next" type="button" disabled>Next</button>
+                  </div>
+                  <p class="stockshield-directory-empty" id="stockshield-directory-empty" hidden>No matching issuer-directory assets.</p>
+                </div>
+                <div class="stockshield-selection-meta"><span id="stockshield-market-price-label">Market observation not loaded</span></div>
+                <div class="stockshield-picker-actions">
+                  <span id="stockshield-price-status" role="status" aria-live="polite">Select an asset to load its market observation.</span>
+                  <button class="text-button stockshield-refresh-button" id="stockshield-refresh-price" type="button" disabled>Refresh market price</button>
+                </div>
+              </div>
+            </section>
+            <section class="field-group core-position-group" aria-labelledby="core-position-title">
+              <div class="field-group-heading"><div><h4 id="core-position-title">Core position setup</h4><p>Set the entry, exit levels, and available capital.</p></div><span>Primary inputs</span></div>
+              <div class="field-grid two-col">
+                <label class="field full"><span>Asset label / ticker <small>manual entry allowed</small></span><input id="trade-asset" name="asset" type="text" autocomplete="off" placeholder="e.g. AAPLc" maxlength="80"></label>
+                <div class="field full quantity-field"><span class="label-line"><span>Quantity</span><small>Shares / units across entry lots</small></span><div id="trade-lots" class="lot-list"></div><button class="text-button" id="add-entry-lot" type="button">+ Add entry lot</button></div>
+                <label class="field"><span>Current / exit price <small>USD</small></span><input id="trade-current-price" name="currentPrice" type="number" min="0" step="any" inputmode="decimal" placeholder="Required"></label>
+                <label class="field"><span>Stop-loss price <small>USD</small></span><input id="trade-stop" name="stopLoss" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional"></label>
+                <label class="field"><span>Take-profit price <small>USD</small></span><input id="trade-take-profit" name="takeProfit" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional"></label>
+                <label class="field"><span>Account / portfolio equity <small>USD</small></span><input id="trade-equity" name="equity" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional"></label>
+              </div>
+            </section>
+            <details class="input-disclosure">
+              <summary><span>Execution friction &amp; risk rules</span><small>Fees, slippage, risk limits, and leverage assumptions</small></summary>
+              <div class="field-grid two-col">
+                <label class="field"><span>Buy fee <small>%</small></span><input id="trade-buy-fee" name="buyFeePct" type="number" min="0" max="99.999" step="any" value="0"></label>
+                <label class="field"><span>Sell fee <small>%</small></span><input id="trade-sell-fee" name="sellFeePct" type="number" min="0" max="99.999" step="any" value="0"></label>
+                <label class="field"><span>Buy execution slippage <small>%</small></span><input id="trade-buy-slip" name="buySlippagePct" type="number" min="0" max="99.999" step="any" value="0"></label>
+                <label class="field"><span>Sell execution slippage <small>%</small></span><input id="trade-sell-slip" name="sellSlippagePct" type="number" min="0" max="99.999" step="any" value="0"></label>
+                <label class="field"><span>Risk budget mode</span><select id="trade-risk-mode" name="riskMode"><option value="percent">Percent of equity</option><option value="fixed">Fixed amount</option></select></label>
+                <label class="field" data-risk-field="percent"><span>Risk percentage <small>% of equity</small></span><input id="trade-risk-pct" name="riskPct" type="number" min="0" max="100" step="any" placeholder="Optional"></label>
+                <label class="field hidden" data-risk-field="fixed"><span>Fixed risk amount <small>USD</small></span><input id="trade-fixed-risk" name="fixedRisk" type="number" min="0" step="any" placeholder="Optional"></label>
+                <label class="field"><span>Max portfolio concentration <small>%</small></span><input id="trade-concentration-limit" name="concentrationLimitPct" type="number" min="0" max="100" step="any" value="20"></label>
+                <label class="field"><span>Minimum risk / reward <small>ratio</small></span><input id="trade-minimum-rr" name="minimumRiskReward" type="number" min="0" step="any" value="1.5"></label>
+                <label class="field"><span>Leverage scenario <small>optional · notional multiplier</small></span><input id="trade-leverage" name="leverage" type="number" min="1" max="1000" step="any" placeholder="Not applied to P&amp;L"></label>
+              </div>
+              <p class="inline-note leverage-note">Leverage is a notional scenario only. It does not change this P&amp;L model; liquidation, margin rules, and funding are not estimated.</p>
+            </details>
           </form>
           <div class="analysis-column">
-            <section class="output-card" aria-live="polite"><div class="card-heading"><h3>Position metrics</h3><span id="trade-result-status">Enter inputs to calculate</span></div><div id="trade-errors" class="message-list" hidden></div><div class="metric-grid" id="trade-metrics"></div><div class="detail-table-wrap"><table class="detail-table"><caption>Partial-exit scenarios</caption><thead><tr><th>Sell now</th><th>Remainder exits at</th><th>Estimated P&amp;L</th></tr></thead><tbody id="trade-partials"><tr><td colspan="3">Enter a valid position to see scenarios.</td></tr></tbody></table></div></section>
-            <section class="risk-card" data-risk-summary="trade" aria-labelledby="trade-risk-title"><div class="card-heading"><h3 id="trade-risk-title">Risk summary</h3><span>Scenario-based</span></div><div class="risk-metrics"></div><div class="scenario-strip"></div><div class="warning-list"></div></section>
-            <section class="output-card sensitivity-card"><div class="card-heading"><h3>Exit-price sensitivity</h3><span>Relative to current price</span></div><div class="sensitivity-bars" id="trade-sensitivity"></div></section>
+            <section class="output-card position-results-card" aria-live="polite">
+              <div class="card-heading"><h3>Position results</h3><span id="trade-result-status">Quantity required</span></div>
+              <div class="trade-readiness" id="trade-readiness" role="status"><strong>Position not ready</strong><p>Enter an entry lot quantity above 0 to calculate P&amp;L, risk exposure, payoff curve, and sensitivity.</p></div>
+              <div id="trade-results-content" hidden>
+                <div id="trade-errors" class="message-list" hidden></div>
+                <div class="metric-grid" id="trade-metrics"></div>
+                <div class="detail-table-wrap"><table class="detail-table"><caption>Partial-exit scenarios</caption><thead><tr><th>Sell now</th><th>Remainder exits at</th><th>Estimated P&amp;L</th></tr></thead><tbody id="trade-partials"><tr><td colspan="3">Enter a valid position to see scenarios.</td></tr></tbody></table></div>
+              </div>
+            </section>
+            <section class="risk-card" data-risk-summary="trade" hidden aria-labelledby="trade-risk-title"><div class="card-heading"><h3 id="trade-risk-title">Risk summary</h3><span>Scenario-based</span></div><div class="risk-metrics"></div><div class="scenario-strip"></div><div class="warning-list"></div></section>
+            <section class="output-card payoff-card" aria-labelledby="trade-payoff-title" hidden>
+              <div class="card-heading"><h3 id="trade-payoff-title">Position payoff curve</h3><span>Fee-adjusted exit P&amp;L</span></div>
+              <div id="trade-payoff-chart" class="trade-payoff-chart" aria-live="polite"><p class="result-placeholder">Enter a valid position to see the payoff curve.</p></div>
+            </section>
+            <section class="output-card market-visuals-card" aria-label="Stock market charts">
+              <div class="card-heading"><h3>Market comparison</h3><span>StockShield directory observations</span></div>
+              <div class="market-chart-tabs" id="stockshield-market-chart-tabs" role="group" aria-label="Market comparison metric">
+                <button type="button" class="market-chart-tab active" data-market-metric="liquidity" aria-pressed="true">Liquidity</button>
+                <button type="button" class="market-chart-tab" data-market-metric="volume" aria-pressed="false">24h volume</button>
+                <button type="button" class="market-chart-tab" data-market-metric="change" aria-pressed="false">24h change</button>
+              </div>
+              <div id="stockshield-market-comparison" class="stockshield-chart" aria-live="polite"><p class="result-placeholder">Loading StockShield market observations…</p></div>
+            </section>
+            <section class="output-card impact-chart-card" aria-labelledby="stockshield-impact-title">
+              <div class="card-heading"><h3 id="stockshield-impact-title">Order execution impact</h3><span>Quote status</span></div>
+              <div id="stockshield-order-impact-chart" class="stockshield-chart" aria-live="polite"><p class="result-placeholder">Select a stock to view its liquidity context.</p></div>
+            </section>
+            <section class="output-card sensitivity-card" hidden><div class="card-heading"><h3>Exit-price sensitivity</h3><span>Relative to current price</span></div><div class="sensitivity-bars" id="trade-sensitivity"></div></section>
             <details class="formula-card"><summary>Assumptions and formulas</summary><div class="formula-copy"><p>Weighted average entry equals total entry notional divided by total quantity. Invested capital includes buy fees and buy slippage. Unrealized P&amp;L marks the position at the entered current price; estimated realized P&amp;L deducts sell fees and sell slippage from a full-position exit at that price.</p><p>Break-even price is invested capital divided by quantity after exit costs. Stop risk is entry capital less net stop proceeds. Risk sizing divides the selected risk budget by estimated loss per unit at the stop.</p><p>Long-only model. Taxes, funding, market impact beyond entered slippage, and venue-specific rules are not included.</p></div></details>
           </div>
         </div>
@@ -162,7 +231,7 @@
         </div>
       </section>
 
-      <footer class="page-footer"><span>Calculations are analytical estimates, not investment advice.</span><span>No trade placement, wallet connection, signing, or transaction submission.</span></footer>
+      <footer class="page-footer"><span>StockShield prices and aggregate liquidity are reference observations, not executable quotes.</span><span>Calculations are analytical estimates, not investment advice. No trade placement, wallet connection, signing, or transaction submission.</span></footer>
     </main>
   </div>
 </body>

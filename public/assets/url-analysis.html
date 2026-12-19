@@ -1,0 +1,1390 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PayGuard — URL Security Analysis</title>
+<meta name="claude:search" content="A Base-first URL security workspace for phishing, lookalike-domain and threat-intelligence analysis. Paste a URL to inspect its structure and available evidence. Stock URL Analysis is available as a separate workspace destination. The page is not fetched or rendered; hostname DNS and TLS may be inspected.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Inter:wght@400;500;600&family=Roboto+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f6f9;--surf:#fff;--surf2:#eef1f6;--ink:#101828;--mut:#566175;--line:#dce1ea;--acc:#2347d9;--accfg:#fff;--accb:#e8edff;--ring:rgba(35,71,217,.22);--badc:#b42318;--okc:#0b7a53;--warnc:#8a6100;--sh:0 1px 2px rgba(16,24,40,.05),0 10px 28px -14px rgba(16,24,40,.18)}
+[data-theme=dark]{--bg:#0b1018;--surf:#121925;--surf2:#18212f;--ink:#e7ecf4;--mut:#99a4b8;--line:#263146;--acc:#8fb0ff;--accfg:#0b1018;--accb:#1a2748;--ring:rgba(143,176,255,.25);--badc:#ff8a80;--okc:#4cd29b;--warnc:#f2c94c;--sh:none}
+.s-critical{--sc:#b42318;--sb:#fdecea;--sd:#f3b5ae}.s-suspicious{--sc:#bf4a0a;--sb:#fff0e4;--sd:#f6c29f}.s-caution{--sc:#8a6100;--sb:#fff7d6;--sd:#ecd37a}.s-nomatch{--sc:#475467;--sb:#eef1f5;--sd:#cdd5e0}.s-expected{--sc:#0b7a53;--sb:#e5f6ee;--sd:#a3dbc2}.s-unverified{--sc:#6b46c1;--sb:#f3eeff;--sd:#cbbcf2}.s-unavailable{--sc:#0f6b8c;--sb:#e5f3f8;--sd:#a6d3e3}.s-notchecked{--sc:#667085;--sb:transparent;--sd:#b4bccb}
+[data-theme=dark] .s-critical{--sc:#ff8a80;--sb:#2d1416;--sd:#6b2a2c}[data-theme=dark] .s-suspicious{--sc:#ffa263;--sb:#2c1a0e;--sd:#6b4020}[data-theme=dark] .s-caution{--sc:#f2c94c;--sb:#2a2410;--sd:#66571f}[data-theme=dark] .s-nomatch{--sc:#aab4c4;--sb:#1c2330;--sd:#343e50}[data-theme=dark] .s-expected{--sc:#4cd29b;--sb:#0f2a20;--sd:#1f5a43}[data-theme=dark] .s-unverified{--sc:#b69cff;--sb:#1f1833;--sd:#4a3a7a}[data-theme=dark] .s-unavailable{--sc:#5cc3e6;--sb:#0e2530;--sd:#245367}[data-theme=dark] .s-notchecked{--sc:#8b95a7;--sb:transparent;--sd:#3b4556}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%}
+.mono{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:12px}
+.top{background:var(--surf);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:10px;min-height:64px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;margin-right:auto}
+.mark{width:34px;height:34px;border-radius:9px;background:var(--acc);color:var(--accfg);display:grid;place-items:center}
+.chip{font:500 12px "JetBrains Mono",monospace;padding:5px 10px;border:1px solid var(--line);border-radius:999px;color:var(--mut);white-space:nowrap}
+.tbtn{min-height:44px;min-width:44px;padding:0 14px;border:1px solid var(--line);background:var(--surf);border-radius:10px;display:inline-flex;gap:8px;align-items:center;justify-content:center;font-weight:500;font-size:14px}
+.tbtn:hover{border-color:var(--acc)}
+.t-d,[data-theme=dark] .t-l{display:none}[data-theme=dark] .t-d{display:inline-flex;gap:8px;align-items:center}.t-l{display:inline-flex;gap:8px;align-items:center}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-top:24px}
+.tab{padding:0 16px;min-height:48px;background:none;border:0;border-bottom:2px solid transparent;color:var(--mut);font-weight:600;margin-bottom:-1px;display:inline-flex;align-items:center;gap:8px}
+.tab[aria-selected=true]{color:var(--ink);border-color:var(--acc)}
+h1{font-size:34px;line-height:1.15;letter-spacing:-.025em;margin:28px 0 8px;font-weight:700}
+.lead{color:var(--mut);max-width:62ch;margin:0}
+.scan{padding:24px;margin-top:24px;box-shadow:var(--sh)}
+.scan label{font-weight:600;display:block;margin-bottom:10px}
+.row{display:flex;gap:10px}
+.field{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:58px;padding:0 8px 0 16px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--mut)}
+.field:focus-within{border-color:var(--acc);box-shadow:0 0 0 4px var(--ring)}
+.field[data-s=bad]{border-color:var(--badc)}.field[data-s=ok]{border-color:var(--okc)}.field[data-s=warn]{border-color:var(--warnc)}
+.field input{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--ink);font:500 15px "JetBrains Mono",monospace;height:54px}
+.field input::placeholder{color:var(--mut);opacity:.7}
+.clr{width:40px;height:40px;border:0;background:var(--surf2);border-radius:8px;display:grid;place-items:center;color:var(--mut)}
+.go{min-height:58px;padding:0 28px;background:var(--acc);color:var(--accfg);border:0;border-radius:10px;font-weight:600;display:inline-flex;gap:9px;align-items:center;justify-content:center;white-space:nowrap}
+.go:hover{filter:brightness(1.08)}.go:disabled{opacity:.7;cursor:progress}
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:r .8s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}
+.msg{display:flex;gap:8px;align-items:flex-start;margin:10px 2px 0;font-size:13px;color:var(--mut)}
+.msg[data-s=bad]{color:var(--badc)}.msg[data-s=ok]{color:var(--okc)}.msg[data-s=warn]{color:var(--warnc)}
+.bar{height:3px;background:var(--surf2);margin-top:16px;border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;width:35%;background:var(--acc);animation:sl 1.1s ease-in-out infinite}
+@keyframes sl{from{margin-left:-35%}to{margin-left:100%}}
+.ex{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:18px;padding-top:18px;border-top:1px solid var(--line);font-size:13px;color:var(--mut)}
+.b2{min-height:40px;padding:0 13px;border:1px solid var(--line);background:var(--surf2);border-radius:8px;font-size:13px;font-weight:500;display:inline-flex;gap:7px;align-items:center}
+.b2:hover{border-color:var(--acc)}
+.cov{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}
+.cov .card{padding:16px;display:flex;gap:12px}
+.cov h3{font-size:14px;margin:0 0 2px}.cov p{margin:0;font-size:13px;color:var(--mut)}
+.sech{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin:36px 0 12px}
+h2{font-size:19px;margin:0;letter-spacing:-.01em}
+.empty{border:1.5px dashed var(--line);border-radius:12px;padding:44px 20px;text-align:center;color:var(--mut)}
+.empty p{margin:0 auto 16px;max-width:50ch}
+.rep{overflow:hidden;box-shadow:var(--sh)}
+.samp{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--ink);color:var(--bg);padding:11px 20px;font:500 12px "JetBrains Mono",monospace;letter-spacing:.02em}
+.samp span{opacity:.75;font-family:Inter,sans-serif}
+.verdict{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;padding:22px 20px;background:var(--sb);border-left:5px solid var(--sc)}
+.verdict h3{font-size:23px;margin:0 0 4px;letter-spacing:-.02em;line-height:1.25}.verdict p{margin:0;color:var(--mut);max-width:64ch}
+.risk{text-align:right}.risk small{display:block;color:var(--mut);font-size:12px}.risk b{font-size:17px;color:var(--sc)}
+.meter{display:flex;gap:3px;margin-top:6px;justify-content:flex-end}.meter i{width:22px;height:6px;border-radius:2px;background:var(--sd);opacity:.55}.meter i.on{background:var(--sc);opacity:1}
+.anat{padding:16px 20px;border-top:1px solid var(--line)}
+.anat .u{font:500 15px/1.9 "JetBrains Mono",monospace;overflow-wrap:anywhere;word-break:break-all}
+.anat .u span{padding:2px 1px;border-radius:4px}
+.anat .u .sch,.anat .u .sub{color:var(--mut)}.anat .u .dom{font-weight:500}
+.anat .u .hl-c{background:var(--sb);color:var(--sc);box-shadow:inset 0 -2px var(--sc)}
+.anat .key{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:6px;font-size:12px;color:var(--mut)}
+.meta{display:grid;grid-template-columns:repeat(6,1fr)}
+.m{padding:14px 20px;border-top:1px solid var(--line);min-width:0}.m:not(:first-child){}
+.s4{grid-column:span 4}.s3{grid-column:span 3}.s2{grid-column:span 2}
+.m dt{font-size:12px;font-weight:600;color:var(--mut)}.m dd{margin:6px 0 0;overflow-wrap:anywhere}.m dd.mono{font-size:13px}
+.fh{display:flex;justify-content:space-between;padding:14px 20px;border-top:1px solid var(--line);font-weight:600;background:var(--surf2)}.fh span{color:var(--mut);font-weight:400}
+.f{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:start;padding:15px 20px;border-top:1px solid var(--line)}
+.f b{display:block;font-weight:600}.f p{margin:2px 0 0;font-size:13.5px;color:var(--mut)}
+.tags{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.sev{font:500 11.5px "JetBrains Mono",monospace;color:var(--mut)}
+.pill{display:inline-flex;align-items:center;padding:4px 11px;border-radius:999px;font-size:12.5px;font-weight:600;line-height:1.3;color:var(--sc);background:var(--sb);border:1px solid var(--sd)}
+.pill.s-unverified{border-style:dashed;border-width:1.5px}
+.pill.s-notchecked{border-style:dotted;border-width:1.5px}
+.pill.s-unavailable{background-image:repeating-linear-gradient(135deg,transparent 0 5px,rgba(127,127,127,.2) 5px 6px)}
+.next{display:block;padding:18px 20px;border-top:1px solid var(--line);background:var(--surf2)}.next b{display:block}.next p{margin:2px 0 0;color:var(--mut)}
+details.card{margin-top:12px}
+summary{list-style:none;display:flex;align-items:center;gap:10px;padding:0 18px;min-height:52px;cursor:pointer;font-weight:600}
+summary::-webkit-details-marker{display:none}summary .chev{margin-left:auto;color:var(--mut);transition:transform .15s}details[open]>summary .chev{transform:rotate(180deg)}
+.dbody{padding:2px 18px 18px;border-top:1px solid var(--line)}
+.note{display:flex;gap:10px;margin:14px 0;padding:12px 14px;border-radius:8px;background:var(--accb);font-size:13.5px}.note svg{color:var(--acc);margin-top:2px}
+.kv{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.kv div{font-size:13px;color:var(--mut)}.kv b{display:block;color:var(--ink);font:500 14px "JetBrains Mono",monospace;margin-top:2px}
+.leg{display:grid;grid-template-columns:repeat(2,1fr);gap:14px 24px;padding-top:16px}.leg div{display:flex;flex-direction:column;gap:6px;align-items:flex-start;font-size:13.5px;color:var(--mut)}
+.priv{display:grid;grid-template-columns:1fr 1fr;gap:28px;padding:22px}.priv h3{font-size:14px;margin:0 0 10px}.priv ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}.priv li{display:flex;gap:10px;align-items:flex-start}.priv li svg{color:var(--okc);margin-top:2px}.priv p{margin:0 0 10px;color:var(--mut);font-size:14px}
+.foot{padding:28px 0 48px;color:var(--mut);font-size:13px}
+.cov{perspective:900px}
+.tilt{transform-style:preserve-3d;transition:transform .18s ease-out,box-shadow .18s;will-change:transform}
+.tilt:hover{box-shadow:0 20px 30px -18px rgba(16,24,40,.4)}
+
+.stage{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:center;padding:20px 28px;overflow:hidden;box-shadow:var(--sh)}
+
+
+.stage h3{margin:0 0 12px;font-size:16px}
+.ck{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.ck li{display:flex;align-items:center;gap:10px;color:var(--mut)}
+.ck i{width:16px;height:16px;border-radius:50%;border:2px solid var(--acc);border-top-color:transparent;animation:r .8s linear infinite,ckd .01s var(--d) forwards}
+@keyframes ckd{to{background:var(--acc);border-color:var(--acc)}}
+.ck li{animation:ckt .01s var(--d) forwards}@keyframes ckt{to{color:var(--ink)}}
+.rep{transform-origin:50% 0;animation:rin .75s cubic-bezier(.2,.8,.2,1) both}
+@keyframes rin{from{opacity:0;transform:perspective(1100px) rotateX(-12deg) translateY(20px)}to{opacity:1;transform:none}}
+
+@keyframes pop{from{transform:scale(.4) rotateY(90deg);opacity:0}to{transform:none;opacity:1}}
+
+@keyframes pulse{0%{box-shadow:0 0 0 0 var(--sd)}100%{box-shadow:0 0 0 16px transparent}}
+.meter i.on{transform-origin:left;animation:mf .4s ease both;animation-delay:calc(.4s + var(--i)*.12s)}
+@keyframes mf{from{transform:scaleX(0);opacity:0}}
+.hl-c{animation:hl .7s .7s both}
+@keyframes hl{from{background-color:transparent;box-shadow:inset 0 -2px transparent}}
+.f{animation:fin .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(.5s + var(--i)*.09s)}
+@keyframes fin{from{opacity:0;transform:translateX(-16px)}}
+.next{animation:fin .5s 1.4s both}
+@media(max-width:720px){
+.wrap{padding:0 16px}h1{font-size:27px}.chip{display:none}.tbtn .lbl{display:none}
+.row{flex-direction:column}.go{width:100%}.scan{padding:18px}
+.cov,.priv,.leg,.kv{grid-template-columns:1fr}.priv{gap:20px}
+.verdict{grid-template-columns:auto 1fr}.risk{grid-column:1/-1;text-align:left}.meter{justify-content:flex-start}
+.meta{grid-template-columns:1fr}.meta>*{grid-column:1/-1}
+.f{grid-template-columns:minmax(0,1fr) auto}.tags{grid-column:1/-1;justify-content:flex-start}.stage{grid-template-columns:1fr;padding:16px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important}}
+
+/* ===== Cyber-security 3D layer ===== */
+:root{--glow:35,71,217;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+[data-theme=dark]{--glow:53,224,255;--bg:#050a12;--surf:#0b1422;--surf2:#0f1b2d;--ink:#e6f1ff;--mut:#8fa3bf;--line:#1b2d46;--acc:#35e0ff;--accfg:#031219;--accb:#0a2a3a;--ring:rgba(53,224,255,.28);--sh:0 0 0 1px rgba(53,224,255,.06),0 26px 50px -26px rgba(0,0,0,.9)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{overflow-x:hidden;overflow-y:hidden}
+.bgfx{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.bgfx::before{content:"";position:absolute;left:-60%;right:-60%;bottom:-8%;height:70%;background:linear-gradient(rgba(var(--glow),.2) 1px,transparent 1px),linear-gradient(90deg,rgba(var(--glow),.2) 1px,transparent 1px);background-size:56px 56px;transform:perspective(520px) rotateX(63deg);transform-origin:50% 100%;animation:grid 2.6s linear infinite;-webkit-mask-image:linear-gradient(to top,#000 8%,transparent 80%);mask-image:linear-gradient(to top,#000 8%,transparent 80%)}
+.bgfx::after{content:"";position:absolute;inset:0;background:radial-gradient(60% 45% at 50% 0,rgba(var(--glow),.16),transparent 70%)}
+@keyframes grid{to{background-position:0 56px}}
+.bgfx i{position:absolute;bottom:-10px;width:3px;height:3px;border-radius:50%;background:rgb(var(--glow));box-shadow:0 0 10px rgb(var(--glow));opacity:0;animation:rise var(--t) var(--d) linear infinite}
+@keyframes rise{10%{opacity:.8}to{transform:translateY(-105vh);opacity:0}}
+.top{position:relative;overflow:hidden;border-bottom-color:rgba(var(--glow),.25)}
+.top::after{content:"";position:absolute;bottom:0;height:1px;width:30%;background:linear-gradient(90deg,transparent,rgb(var(--glow)),transparent);animation:topl 4s linear infinite}
+@keyframes topl{from{left:-30%}to{left:100%}}
+.mark{box-shadow:0 0 0 1px rgba(var(--glow),.5),0 0 20px rgba(var(--glow),.5);animation:mk 3s ease-in-out infinite}
+@keyframes mk{50%{box-shadow:0 0 0 1px rgba(var(--glow),.8),0 0 34px rgba(var(--glow),.85)}}
+.hero{display:grid;grid-template-columns:1.15fr .85fr;gap:16px;align-items:center}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;margin-top:28px;font-size:12px;letter-spacing:.14em;color:var(--acc)}
+.eyebrow i{width:8px;height:8px;border-radius:50%;background:var(--okc);box-shadow:0 0 0 0 var(--okc);animation:ping 1.8s infinite}
+@keyframes ping{70%{box-shadow:0 0 0 9px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.hero h1{margin-top:10px}
+h1 .g{background:linear-gradient(90deg,var(--ink),rgb(var(--glow)));-webkit-background-clip:text;background-clip:text;color:transparent}
+.scene{position:relative;height:270px;perspective:800px;display:grid;place-items:center}
+.fl{animation:flt 4s ease-in-out infinite;transform-style:preserve-3d}
+@keyframes flt{50%{transform:translateY(-12px)}}
+.orb{position:relative;width:200px;height:200px;transform-style:preserve-3d;transform:rotateX(var(--rx,-18deg)) rotateY(var(--ry,0deg));transition:transform .25s ease-out}
+.cube{position:absolute;left:50%;top:50%;width:90px;height:90px;margin:-45px 0 0 -45px;transform-style:preserve-3d;animation:spin 12s linear infinite}
+@keyframes spin{to{transform:rotateY(360deg)}}
+.face{position:absolute;inset:0;display:grid;place-items:center;border:1.5px solid rgba(var(--glow),.85);background:rgba(var(--glow),.09);color:rgb(var(--glow));box-shadow:inset 0 0 24px rgba(var(--glow),.35),0 0 18px rgba(var(--glow),.25)}
+.face svg{width:42px;height:42px;stroke-width:1.5}
+.q1{transform:translateZ(45px)}.q2{transform:rotateY(180deg) translateZ(45px)}.q3{transform:rotateY(90deg) translateZ(45px)}.q4{transform:rotateY(-90deg) translateZ(45px)}.q5{transform:rotateX(90deg) translateZ(45px)}.q6{transform:rotateX(-90deg) translateZ(45px)}
+.core{position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:rgb(var(--glow));filter:blur(10px);animation:cp 2s ease-in-out infinite}
+@keyframes cp{50%{transform:scale(1.7);opacity:.6}}
+.ring{position:absolute;inset:var(--n);border-radius:50%;border:1.5px solid rgba(var(--glow),.55);transform:var(--t);animation:rg var(--s) linear infinite}
+.ring::after{content:"";position:absolute;top:-5px;left:50%;width:9px;height:9px;margin-left:-4px;border-radius:50%;background:rgb(var(--glow));box-shadow:0 0 14px rgb(var(--glow))}
+.r1{--n:6px;--t:rotateX(72deg);--s:7s}.r2{--n:-14px;--t:rotateY(72deg);--s:10s;border-style:dashed}.r3{--n:28px;--t:rotateX(72deg) rotateY(42deg);--s:5s}
+@keyframes rg{to{transform:var(--t) rotateZ(360deg)}}
+.halo{position:absolute;bottom:14px;width:210px;height:36px;border-radius:50%;background:radial-gradient(rgba(var(--glow),.55),transparent 70%);animation:hl2 4s ease-in-out infinite}
+@keyframes hl2{50%{transform:scale(.75);opacity:.6}}
+.scan{position:relative;overflow:hidden;transition:transform .18s ease-out;will-change:transform}
+@property --a{syntax:"<angle>";initial-value:0deg;inherits:false}
+.scan::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;background:conic-gradient(from var(--a),transparent 0 62%,rgb(var(--glow)) 88%,transparent 100%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;animation:ang 5s linear infinite;pointer-events:none}
+@keyframes ang{to{--a:360deg}}
+.scan.busy::after{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,transparent,rgb(var(--glow)),transparent);box-shadow:0 0 20px 2px rgb(var(--glow));animation:swp 1.3s ease-in-out infinite;pointer-events:none}
+@keyframes swp{from{top:0}to{top:100%}}
+.go{box-shadow:0 0 0 1px rgba(var(--glow),.5),0 8px 26px -8px rgba(var(--glow),.7);transition:transform .15s,box-shadow .15s}
+.go:hover:not(:disabled){transform:translateY(-2px) scale(1.02);box-shadow:0 0 0 1px rgba(var(--glow),.9),0 14px 32px -8px rgba(var(--glow),.9)}
+.field:focus-within{box-shadow:0 0 0 4px var(--ring),0 0 24px -4px rgba(var(--glow),.5)}
+.cov .card:hover{border-color:rgba(var(--glow),.6);box-shadow:0 0 0 1px rgba(var(--glow),.25),0 22px 40px -20px rgba(var(--glow),.55)}
+
+@keyframes bob{50%{translate:0 -4px}}
+
+
+
+
+.rep{position:relative;border-color:rgba(var(--glow),.3)}
+.rep::after{content:"";position:absolute;left:0;right:0;top:0;height:70px;background:linear-gradient(to bottom,transparent,rgba(var(--glow),.2),transparent);animation:rsw 1.5s .2s ease-out both;pointer-events:none}
+@keyframes rsw{from{top:-70px}to{top:100%;opacity:0}}
+.f{animation-name:fin3;transform-origin:0 50%;transition:background .2s,transform .2s}
+@keyframes fin3{from{opacity:0;transform:perspective(700px) rotateY(-28deg) translateX(-24px)}}
+.f:hover{background:rgba(var(--glow),.06);transform:translateX(4px)}
+.verdict.s-critical{animation:crit 2.4s 1.2s ease-in-out infinite}
+@keyframes crit{50%{box-shadow:inset 0 0 70px -12px var(--sd)}}
+.meter i.on{box-shadow:0 0 8px var(--sc)}
+@media(max-width:720px){.hero{grid-template-columns:1fr}.scene{height:210px;order:-1}.orb{transform:scale(.8) rotateX(var(--rx,-18deg)) rotateY(var(--ry,0deg))}.eyebrow{margin-top:8px}}
+/* ===== PayGuard shared typography system (typography-only update) ===== */
+:root{
+  --pg-font-ui:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --pg-font-data:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+body,button,input,select,textarea{font-family:var(--pg-font-ui)}
+body{font-size:15px;line-height:1.6;letter-spacing:-.01em}
+h1{font-family:var(--pg-font-ui);font-size:clamp(28px,3.2vw,34px);font-weight:700;line-height:1.14;letter-spacing:-.035em}
+h2{font-family:var(--pg-font-ui);font-size:20px;font-weight:700;line-height:1.3;letter-spacing:-.02em}
+h3{font-family:var(--pg-font-ui);font-size:16px;font-weight:650;line-height:1.35;letter-spacing:-.015em}
+.lead{font-size:15px;line-height:1.65;letter-spacing:0}
+button,.tbtn,.tab,.go,.b2,.url-button{font-family:var(--pg-font-ui);font-weight:600;letter-spacing:-.005em}
+label,.scan label,summary,.m dt,.fh,.f b{font-family:var(--pg-font-ui);letter-spacing:-.01em}
+.mono,code,pre,kbd,samp,.chip,.field input,.samp,.anat .u,.sev,.kv b{font-family:var(--pg-font-data);letter-spacing:0}
+.field input{font-size:13px;font-weight:500;line-height:1.5}
+.samp{font-size:11px;line-height:1.55}
+.anat .u{font-size:13px;line-height:1.85}
+.sev{font-size:11px;line-height:1.4}
+.m dt,.risk small,.anat .key{font-size:12px;line-height:1.45}
+.msg,.ex,.foot{line-height:1.55}
+/* ===== Responsive typography and refined security icon system ===== */
+:root{--pg-font-ui:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;--pg-font-data:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+body{font-family:var(--pg-font-ui);font-size:clamp(14px,1.05vw,15.5px);line-height:1.62;letter-spacing:-.012em}
+h1{font-size:clamp(27px,3.1vw,36px);line-height:1.12;letter-spacing:-.04em}
+h2{font-size:clamp(18px,1.8vw,21px);line-height:1.3;letter-spacing:-.025em}
+h3{font-size:clamp(14px,1.2vw,16px);line-height:1.38;letter-spacing:-.018em}
+.lead{font-size:clamp(14px,1.2vw,15.5px);line-height:1.68}
+button,.tab,.go,.b2,.tbtn{font-family:var(--pg-font-ui);font-weight:600;letter-spacing:-.01em}
+.mono,.chip,.field input,.samp,.anat .u,.sev,.kv b{font-family:var(--pg-font-data)}
+svg.i{width:19px;height:19px;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+
+
+.tab svg.i,.go svg.i,.b2 svg.i{width:18px;height:18px}
+.wrap{width:100%;max-width:1080px;margin-inline:auto;padding-inline:clamp(14px,3vw,24px)}
+.scan{padding:clamp(16px,2.6vw,26px)}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr) minmax(220px,.8fr);gap:10px}.scene{height:230px}.stage{gap:12px;padding:16px}.meta{grid-template-columns:repeat(2,minmax(0,1fr))}.meta>*{grid-column:span 1}.s4,.s3,.s2{grid-column:span 1}}
+@media(max-width:720px){.wrap{padding-inline:14px}.hero{grid-template-columns:minmax(0,1fr)}.scene{height:190px;order:-1}.hero h1{margin-top:8px}.tabs{margin-top:16px}.tab{flex:1;justify-content:center;padding-inline:8px;font-size:13px}.row{flex-direction:column}.field{width:100%}.go{width:100%}.cov{grid-template-columns:1fr}.verdict{grid-template-columns:minmax(0,1fr);gap:12px;padding:16px}.verdict h3{font-size:20px}.risk{grid-column:1/-1;text-align:left}.meter{justify-content:flex-start}.meta{grid-template-columns:1fr 1fr}.m{padding:12px 14px}.f{grid-template-columns:minmax(0,1fr) auto;padding:13px 14px;gap:7px 10px}.tags{grid-column:1/-1;justify-content:flex-start}.stage{grid-template-columns:1fr}.sigs{grid-template-columns:1fr}.sg{border-right:0;border-top:1px solid var(--line)}.sg:first-child{border-top:0}.priv{grid-template-columns:1fr;gap:18px}.leg,.kv{grid-template-columns:1fr}}
+@media(max-width:460px){.wrap{padding-inline:12px}.brand{font-size:15px}.chip{display:none}.tab{font-size:12px;gap:5px;min-height:44px}.scan{margin-top:16px;padding:14px}.field{padding-left:12px}.field input{font-size:13px;min-height:50px}.go{min-height:52px}.ex{gap:7px}.b2{padding-inline:10px;font-size:12px}.verdict{grid-template-columns:1fr}.risk{grid-column:auto}.meta{grid-template-columns:1fr}.meta>*{grid-column:1/-1}.f{grid-template-columns:minmax(0,1fr) auto}.tags{grid-column:1/-1;margin-left:0}.samp{font-size:10px;flex-wrap:wrap;gap:5px}.samp span{display:block;width:100%}.anat{padding:14px}.anat .u{font-size:12px;line-height:1.75}.stage{padding:12px}.foot{padding-bottom:28px}}
+@media(prefers-reduced-motion:reduce){.tilt,.scan{transform:none!important}}
+
+/* ===== Calm security visual refinement =====
+   Keep the existing URL-analysis layout and content; refine only its visual language. */
+:root{
+  color-scheme:light;
+  --bg:#f5f7fa;
+  --surf:#ffffff;
+  --surf2:#f0f3f7;
+  --ink:#182536;
+  --mut:#627184;
+  --line:#dce3eb;
+  --acc:#315f89;
+  --accfg:#ffffff;
+  --accb:#edf3f8;
+  --ring:rgba(49,95,137,.16);
+  --glow:49,95,137;
+  --sh:0 1px 2px rgba(15,35,55,.035),0 10px 26px -20px rgba(15,35,55,.18);
+  --security-hover:#e8eff6;
+  --security-border:#c8d5e2;
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0d151e;
+  --surf:#131f2b;
+  --surf2:#1a2937;
+  --ink:#e7edf4;
+  --mut:#a4b1c0;
+  --line:#2a3a4b;
+  --acc:#83a7c6;
+  --accfg:#0d1721;
+  --accb:#1c2d3d;
+  --ring:rgba(131,167,198,.18);
+  --glow:131,167,198;
+  --sh:0 1px 2px rgba(0,0,0,.16),0 12px 30px -22px rgba(0,0,0,.58);
+  --security-hover:#1b2a38;
+  --security-border:#3a5065;
+  --badc:#ef9b94;
+  --okc:#63c69e;
+  --warnc:#d9b56c;
+}
+body{
+  background:var(--bg);
+  color:var(--ink);
+  font-size:15px;
+  line-height:1.62;
+  letter-spacing:-.008em;
+}
+.wrap{max-width:1080px}
+h1{
+  color:var(--ink);
+  font-size:clamp(28px,3vw,35px);
+  font-weight:720;
+  line-height:1.14;
+  letter-spacing:-.038em;
+}
+h1 .g{
+  background:none;
+  color:var(--acc);
+  -webkit-text-fill-color:currentColor;
+}
+h2{font-size:20px;font-weight:700;letter-spacing:-.022em}
+h3{font-size:15px;font-weight:680;letter-spacing:-.012em}
+.lead{color:var(--mut);font-size:14.5px;line-height:1.68}
+.brand{font-size:15px;font-weight:720;letter-spacing:-.025em}
+.chip,.samp,.sev,.kv b{letter-spacing:0}
+.eyebrow{
+  color:var(--acc);
+  font:700 10px/1.4 var(--pg-font-data);
+  letter-spacing:.095em;
+}
+.eyebrow i{
+  width:7px;height:7px;
+  background:var(--okc);
+  box-shadow:none;
+  animation:none;
+}
+.top{
+  background:var(--surf);
+  border-bottom:1px solid var(--line);
+}
+.top::after{display:none}
+.mark{
+  background:var(--acc);
+  color:var(--accfg);
+  box-shadow:none;
+  animation:none;
+}
+.tabs{gap:6px;border-color:var(--line)}
+.tab{
+  min-height:46px;
+  padding:0 15px;
+  border-radius:9px 9px 0 0;
+  color:var(--mut);
+  font-size:13px;
+  font-weight:650;
+  transition:color .16s ease,background-color .16s ease,border-color .16s ease;
+}
+.tab:hover:not([aria-selected="true"]){
+  color:var(--ink);
+  background:var(--surf2);
+}
+.tab[aria-selected="true"]{
+  color:var(--acc);
+  background:var(--accb);
+  border-color:var(--acc);
+}
+svg.i{
+  width:18px;height:18px;
+  stroke-width:1.85;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+.tab svg.i,.go svg.i,.b2 svg.i{width:18px;height:18px}
+
+
+
+
+.scan{
+  border:1px solid var(--line);
+  border-radius:13px;
+  background:var(--surf);
+  box-shadow:var(--sh);
+  transition:border-color .16s ease,box-shadow .16s ease;
+}
+.scan::before{display:none}
+.scan.busy::after{
+  height:2px;
+  background:var(--acc);
+  box-shadow:none;
+  animation:swp 1.8s ease-in-out infinite;
+}
+.scan label{font-size:13px;font-weight:680;color:var(--ink)}
+.field{
+  min-height:54px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:var(--bg);
+  color:var(--mut);
+}
+.field:focus-within{
+  border-color:var(--acc);
+  box-shadow:0 0 0 3px var(--ring);
+}
+.field input{
+  color:var(--ink);
+  font-size:13px;
+}
+.clr,.b2,.tbtn{
+  border-radius:9px;
+  transition:color .16s ease,background-color .16s ease,border-color .16s ease,box-shadow .16s ease;
+}
+.clr:hover,.b2:hover:not(:disabled),.tbtn:hover{
+  color:var(--acc);
+  background:var(--security-hover);
+  border-color:var(--security-border);
+}
+.go{
+  min-height:54px;
+  border:1px solid var(--acc);
+  border-radius:10px;
+  background:var(--acc);
+  color:var(--accfg);
+  box-shadow:none;
+  font-size:13px;
+  font-weight:700;
+  transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease;
+}
+.go:hover:not(:disabled){
+  transform:none;
+  filter:none;
+  background:color-mix(in srgb,var(--acc) 88%,var(--ink));
+  border-color:color-mix(in srgb,var(--acc) 88%,var(--ink));
+  box-shadow:0 3px 10px rgba(var(--glow),.12);
+}
+.go:disabled{opacity:.62}
+.card{border-color:var(--line);border-radius:11px;box-shadow:var(--sh)}
+.cov{perspective:none}
+.cov .card{
+  padding:15px;
+  transition:border-color .16s ease,background-color .16s ease,box-shadow .16s ease;
+}
+.cov .card:hover{
+  border-color:var(--security-border);
+  background:var(--surf);
+  box-shadow:0 3px 12px rgba(var(--glow),.07);
+}
+
+.sech{margin:30px 0 11px}
+.verdict{
+  border-left-width:4px;
+  gap:15px;
+  padding:20px;
+}
+.verdict h3{font-size:21px;font-weight:720}
+.verdict p{font-size:13.5px;line-height:1.6}
+.risk b{font-size:16px}
+.meter i{box-shadow:none}
+.meter i.on{box-shadow:none}
+.anat .u{font-size:12.5px}
+.meta .m dt{font-weight:650}
+.f{
+  grid-template-columns:26px minmax(0,1fr) auto;
+  gap:7px 12px;
+  padding:14px 18px;
+  animation:none;
+  transform:none;
+  transition:background-color .15s ease;
+}
+.f:hover{
+  background:color-mix(in srgb,var(--acc) 4%,var(--surf));
+  transform:none;
+}
+.f>svg{width:20px;height:20px;stroke-width:1.9}
+.f b{font-size:13px;font-weight:680}
+.f p{font-size:13px;line-height:1.55}
+.pill{font-size:11.5px;font-weight:650}
+.fh{font-size:13px}
+.rep{border-color:var(--line)}
+.rep::after{display:none}
+.verdict.s-critical{animation:none}
+.stage{
+  border:1px solid var(--line);
+  border-radius:12px;
+}
+
+
+.coin{animation:none}
+.coin>div{
+  border-color:rgba(var(--glow),.5);
+  box-shadow:inset 0 0 14px rgba(var(--glow),.08);
+}
+.gauge{animation:none}
+.gauge .pg{filter:none}
+.sg{transition:background-color .15s ease}
+.sg:hover{background:color-mix(in srgb,var(--acc) 4%,var(--surf))}
+.sg:hover .gauge{animation:none}
+.tape>div{animation:none}
+.bgfx::before{display:none}
+.bgfx::after{
+  background:radial-gradient(60% 42% at 50% 0,rgba(var(--glow),.055),transparent 74%);
+}
+.bgfx i{display:none}
+.fl,.cube,.ring,.core,.halo{animation:none}
+.cube{transform:rotateY(-24deg) rotateX(-12deg)}
+.face{
+  border-color:rgba(var(--glow),.42);
+  background:rgba(var(--glow),.035);
+  box-shadow:none;
+}
+.face svg{stroke-width:1.8}
+.ring{border-color:rgba(var(--glow),.25)}
+.ring::after{width:6px;height:6px;margin-left:-3px;box-shadow:none}
+.core{filter:none;opacity:.32}
+.halo{display:none}
+.tbtn:focus-visible,.tab:focus-visible,.go:focus-visible,.b2:focus-visible,.clr:focus-visible{
+  outline:2px solid var(--acc);
+  outline-offset:2px;
+  box-shadow:0 0 0 4px var(--ring);
+}
+@media(max-width:720px){
+  .cov .card{padding:14px}
+  .verdict{padding:16px}
+  .f{grid-template-columns:23px minmax(0,1fr);padding:13px 14px}
+  .f>svg{width:19px;height:19px}
+  .tab{min-height:44px}
+}
+@media(max-width:460px){
+  h1{font-size:27px}
+  .lead{font-size:14px}
+  .eyebrow{font-size:9px;letter-spacing:.075em}
+  .scan{border-radius:11px}
+}
+@media(prefers-reduced-motion:reduce){
+  .bgfx,.fl,.cube,.ring,.core,.halo,.coin,.gauge,.tape>div,
+}
+
+
+/* ===== Restore the original decorative security motion =====
+   Keep the refined typography and palettes; restore only the ambient and artwork motion. */
+.bgfx{z-index:0}
+.top,main,.foot{position:relative;z-index:1}
+.bgfx::before{display:block;opacity:.54;animation:grid 2.6s linear infinite}
+.bgfx::after{background:radial-gradient(60% 44% at 50% 0,rgba(var(--glow),.09),transparent 72%)}
+.bgfx i{display:block;animation:rise var(--t) var(--d) linear infinite}
+.top::after{display:block;opacity:.62;animation:topl 4.2s linear infinite}
+.mark{box-shadow:0 0 0 1px rgba(var(--glow),.38),0 0 17px rgba(var(--glow),.34);animation:mk 3.4s ease-in-out infinite}
+.eyebrow i{box-shadow:0 0 0 0 var(--okc);animation:ping 1.8s infinite}
+.fl{animation:flt 4s ease-in-out infinite}
+.cube{transform-style:preserve-3d;animation:spin 12s linear infinite}
+.face{border-color:rgba(var(--glow),.66);background:rgba(var(--glow),.055);box-shadow:inset 0 0 18px rgba(var(--glow),.17),0 0 12px rgba(var(--glow),.13)}
+.ring{animation:rg var(--s) linear infinite}
+.ring::after{box-shadow:0 0 11px rgba(var(--glow),.48)}
+.core{filter:blur(10px);animation:cp 2s ease-in-out infinite}
+.halo{display:block;animation:hl2 4s ease-in-out infinite}
+.cov{perspective:900px}
+
+
+
+
+
+.coin{animation:spin 7s linear infinite}
+.gauge{animation:gt 4s ease-in-out infinite}
+.gauge .pg{animation:gf 1.2s .5s cubic-bezier(.2,.8,.2,1) both;filter:drop-shadow(0 0 4px var(--sc))}
+.sg:hover .gauge{animation-play-state:paused}
+.tape>div{animation:tp 30s linear infinite}
+.rep::after{display:block;animation:rsw 1.5s .2s ease-out both}
+.f{animation:fin3 .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(.35s + var(--i)*.09s);transform-origin:0 50%}
+.f:hover{background:rgba(var(--glow),.045);transform:translateX(2px)}
+.verdict.s-critical{animation:crit 2.4s 1.2s ease-in-out infinite}
+.scan{transition:border-color .16s ease,box-shadow .16s ease,transform .18s ease-out}
+
+/* Stock URL artwork uses Base blue, independent of the main URL-security globe. */
+.hero:has(#orb2) .scene{--glow:0,82,255}
+.hero:has(#orb2) .ring{
+  border-color:rgba(var(--glow),.58);
+  animation:rg var(--s) linear infinite,stock-ring-pulse 3.6s ease-in-out infinite;
+}
+.hero:has(#orb2) .r2{animation-delay:0s,-1.2s}
+.hero:has(#orb2) .r3{animation-delay:0s,-2.1s}
+.hero:has(#orb2) .coin{
+  animation:spin 6.5s linear infinite,stock-coin-pulse 3.4s ease-in-out infinite;
+}
+.hero:has(#orb2) .coin>div{
+  border-color:rgba(var(--glow),.78);
+  background:radial-gradient(circle at 35% 30%,rgba(var(--glow),.31),rgba(var(--glow),.045));
+  box-shadow:inset 0 0 19px rgba(var(--glow),.24),0 0 13px rgba(var(--glow),.2);
+}
+.hero:has(#orb2) .coin .cf{text-shadow:0 0 12px rgba(var(--glow),.42)}
+@keyframes stock-ring-pulse{
+  0%,100%{opacity:.62;filter:drop-shadow(0 0 2px rgba(var(--glow),.08))}
+  50%{opacity:1;filter:drop-shadow(0 0 8px rgba(var(--glow),.34))}
+}
+@keyframes stock-coin-pulse{
+  0%,100%{filter:drop-shadow(0 0 4px rgba(var(--glow),.12))}
+  50%{filter:drop-shadow(0 0 15px rgba(var(--glow),.38))}
+}
+@media(prefers-reduced-motion:reduce){
+  .bgfx,.bgfx::before,.bgfx i,.top::after,.mark,.eyebrow i,.fl,.cube,.ring,.core,.halo,
+  .coin,.gauge,.gauge .pg,.tape>div,.rep::after,.f,
+  .verdict.s-critical{animation:none!important}
+}
+
+
+/* ===== Animated conic-gradient border sweep =====
+   A slim light travels around each card perimeter, returning continuously. */
+@property --card-edge-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes card-edge-sweep {
+  to { --card-edge-angle: 360deg; }
+}
+#p-url .scan::before {
+  display:block;
+  opacity:.72;
+  animation:ang 5.8s linear infinite;
+}
+#p-url .cov .card,
+#p-url .priv.card,
+#p-url details.card,
+#p-url .stage.card,
+#p-url .empty,
+#p-url .rep {
+  position:relative;
+  isolation:isolate;
+}
+#p-url .cov .card::before,
+#p-url .priv.card::before,
+#p-url details.card::before,
+#p-url .stage.card::before,
+#p-url .empty::before,
+#p-url .rep::before {
+  content:"";
+  position:absolute;
+  z-index:2;
+  inset:0;
+  padding:1.25px;
+  border-radius:inherit;
+  background:conic-gradient(
+    from var(--card-edge-angle),
+    transparent 0deg 258deg,
+    rgba(var(--glow),.05) 282deg,
+    rgba(var(--glow),.22) 310deg,
+    rgba(var(--glow),.82) 338deg,
+    transparent 360deg
+  );
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  mask-composite:exclude;
+  opacity:.7;
+  pointer-events:none;
+  animation:card-edge-sweep 6.4s linear infinite;
+  transition:opacity .2s ease;
+}
+#p-url .cov .card:nth-child(2)::before{animation-duration:7.1s;animation-delay:-2.1s}
+#p-url .cov .card:nth-child(3)::before{animation-duration:7.8s;animation-delay:-4.2s}
+#p-url .cov .card:hover::before,
+#p-url .priv.card:hover::before,
+#p-url details.card:hover::before,
+#p-url .stage.card:hover::before,
+#p-url .empty:hover::before,
+#p-url .rep:hover::before{opacity:1}
+#p-url .rep::after{z-index:1}
+#p-url .rep>*{position:relative;z-index:1}
+
+/* Subtle icon-system polish: consistent stroke, optical alignment and restrained motion. */
+#p-url svg.i {
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.9;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  shape-rendering:geometricPrecision;
+  vertical-align:middle;
+  transition:color .18s ease,transform .18s ease,filter .18s ease,opacity .18s ease;
+}
+#p-url 
+#p-url 
+#p-url .cov .card:hover 
+#p-url .tab svg.i{width:18px;height:18px;stroke-width:1.9}
+#p-url .tab:hover svg.i{transform:translateY(-1px)}
+#p-url .go svg.i,#p-url .b2 svg.i{width:18px;height:18px;stroke-width:2}
+#p-url .go:hover svg.i,#p-url .b2:hover svg.i{transform:translateY(-1px)}
+#p-url 
+#p-url summary>svg.i{width:18px;height:18px;stroke-width:1.9;color:var(--mut)}
+#p-url .f>svg.i{width:20px;height:20px;stroke-width:1.95}
+@media(prefers-reduced-motion:reduce){
+  #p-url .scan::before,
+  #p-url .cov .card::before,
+  #p-url .priv.card::before,
+  #p-url details.card::before,
+  #p-url .stage.card::before,
+  #p-url .empty::before,
+  #p-url .rep::before{animation:none!important}
+  #p-url svg.i{transition:none!important}
+}
+
+
+/* StockShield-matched colors and a modest readability refinement.
+   Intentionally color/typography only: existing layout and animation rules remain untouched. */
+:root {
+  --bg:#fafaf9;
+  --surf:#ffffff;
+  --surf2:#f1f1ee;
+  --ink:#111318;
+  --mut:#3e4451;
+  --line:#e4e4e1;
+  --acc:#1f4fe0;
+  --accfg:#ffffff;
+  --accb:#eaf0ff;
+  --ring:rgba(31,79,224,.22);
+  --badc:#dc2626;
+  --okc:#15803d;
+  --warnc:#b45309;
+  --sh:0 1px 2px rgba(17,19,24,.05),0 10px 28px -14px rgba(17,19,24,.16);
+  --glow:31,79,224;
+}
+:root[data-theme="dark"] {
+  color-scheme:dark;
+  --bg:#121214;
+  --surf:#171719;
+  --surf2:#101012;
+  --ink:#ffffff;
+  --mut:#b8b8c0;
+  --line:#2a2a2e;
+  --acc:#9cd6ff;
+  --accfg:#121214;
+  --accb:#1c2933;
+  --ring:rgba(156,214,255,.25);
+  --badc:#ff5d6c;
+  --okc:#3dd68c;
+  --warnc:#e2b15a;
+  --sh:0 10px 28px rgba(0,0,0,.24);
+  --glow:156,214,255;
+}
+.s-critical{--sc:#dc2626;--sb:#fff0f0;--sd:#fecaca}
+.s-suspicious{--sc:#b45309;--sb:#fff7ed;--sd:#fed7aa}
+.s-caution{--sc:#b45309;--sb:#fff7ed;--sd:#fcd34d}
+.s-nomatch{--sc:#3e4451;--sb:#f1f1ee;--sd:#e4e4e1}
+.s-expected{--sc:#15803d;--sb:#ecfdf3;--sd:#bbf7d0}
+.s-unverified{--sc:#6d5bd0;--sb:#f5f3ff;--sd:#ddd6fe}
+.s-unavailable{--sc:#1d5b89;--sb:#eff6ff;--sd:#bfdbfe}
+.s-notchecked{--sc:#4b5261;--sb:transparent;--sd:#cbd5e1}
+:root[data-theme="dark"] .s-critical{--sc:#ff5d6c;--sb:rgba(255,93,108,.12);--sd:rgba(255,93,108,.34)}
+:root[data-theme="dark"] .s-suspicious,
+:root[data-theme="dark"] .s-caution{--sc:#e2b15a;--sb:rgba(226,177,90,.12);--sd:rgba(226,177,90,.32)}
+:root[data-theme="dark"] .s-nomatch{--sc:#b8b8c0;--sb:#202024;--sd:#38383e}
+:root[data-theme="dark"] .s-expected{--sc:#3dd68c;--sb:rgba(61,214,140,.11);--sd:rgba(61,214,140,.3)}
+:root[data-theme="dark"] .s-unverified{--sc:#c4b5fd;--sb:rgba(196,181,253,.1);--sd:rgba(196,181,253,.3)}
+:root[data-theme="dark"] .s-unavailable{--sc:#9cd6ff;--sb:rgba(156,214,255,.1);--sd:rgba(156,214,255,.28)}
+:root[data-theme="dark"] .s-notchecked{--sc:#ababb4;--sb:transparent;--sd:#45454b}
+:root[data-theme="dark"] .samp {
+  background:var(--surf2);
+  color:var(--ink);
+}
+body,button,input,select,textarea {
+  font-family:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+body { color:var(--ink); font-size:15px; line-height:1.6; letter-spacing:-.01em; }
+h1 { color:var(--ink); font-size:clamp(29px,3.1vw,36px); line-height:1.14; letter-spacing:-.035em; }
+h2 { color:var(--ink); font-size:clamp(19px,1.8vw,21px); line-height:1.3; letter-spacing:-.02em; }
+h3 { color:var(--ink); font-size:clamp(15px,1.2vw,16px); line-height:1.38; letter-spacing:-.015em; }
+.lead,.verdict p,.msg,.ex,.cov p,.empty,.foot,.next p,.f p,.note,.priv p,.ck li {
+  color:var(--mut);
+  font-size:14px;
+  line-height:1.6;
+}
+.tabs .tab { color:var(--mut); font-size:14px; }
+.tab[aria-selected="true"] { color:var(--ink); }
+.scan label { color:var(--ink); font-size:14px; }
+.field input { color:var(--ink); font-size:14px; }
+.field input::placeholder { color:var(--mut); opacity:1; }
+.cov h3,.priv h3 { color:var(--ink); font-size:15px; }
+.m dt,.risk small,.anat .key,.sev,.chip,.samp { color:var(--mut); font-size:12px; line-height:1.5; }
+.m dd,.m dd.mono,.field strong,.sg strong { color:var(--ink); font-size:15px; line-height:1.5; }
+.status,.pill { font-size:12.5px; }
+.anat .u { color:var(--ink); font-size:14px; line-height:1.8; }
+.f b,.next b,.url-model-title { color:var(--ink); }
+:root[data-theme="dark"] .top,
+:root[data-theme="dark"] .card,
+:root[data-theme="dark"] .scan,
+:root[data-theme="dark"] .rep,
+:root[data-theme="dark"] .stage,
+:root[data-theme="dark"] .tbtn { border-color:var(--line); }
+@media(max-width:720px) {
+  .tab { font-size:13px; }
+  .field input { font-size:14px; }
+  .anat .u { font-size:13px; }
+}
+@media(max-width:460px) {
+  .b2 { font-size:13px; }
+  .samp { font-size:12px; }
+}
+
+
+/* Distinct URL Analysis action color; keep the page's shared accent unchanged. */
+#p-url #go{
+  background:#087f78;
+  border-color:#087f78;
+  color:#ffffff;
+}
+#p-url #go:hover:not(:disabled){
+  background:#076a64;
+  border-color:#076a64;
+  box-shadow:0 3px 10px rgba(8,127,120,.22);
+}
+:root[data-theme="dark"] #p-url #go{
+  background:#43c8b8;
+  border-color:#43c8b8;
+  color:#082722;
+}
+:root[data-theme="dark"] #p-url #go:hover:not(:disabled){
+  background:#59d7c7;
+  border-color:#59d7c7;
+  box-shadow:0 3px 10px rgba(67,200,184,.2);
+}
+
+</style>
+  <link rel="stylesheet" href="/assets/css/url-analysis-responsive.css?v=url-mobile-icons-20261217">
+<style>.tabs .module-art{width:25px;height:25px;flex:none}.face .scene-icon{width:54px;height:54px;stroke-width:1.6}.coin .cf{font-size:0}.coin .cf svg{width:64px;height:64px;display:block;stroke-width:1.55}.coin .cb svg{width:46px;height:46px;display:block}</style>
+
+<style id="payguard-desktop-url-layout">
+/* Give the embedded URL Analysis page the width supplied by the dashboard. */
+main.wrap {
+  width: 100% !important;
+  max-width: 1440px !important;
+  margin-inline: auto !important;
+  padding-inline: clamp(16px, 2vw, 32px) !important;
+  box-sizing: border-box !important;
+}
+#p-url, #p-url > * { min-width: 0; }
+.tabs {
+  width: 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tabs .tab {
+  min-width: 180px;
+  justify-content: center;
+  white-space: nowrap;
+}
+#p-url .scan, #p-url .cov, #p-url .rep, #p-url details, #p-url .priv {
+  min-width: 0;
+  max-width: 100%;
+}
+#p-url .cov .card { align-items: flex-start; }
+#p-url .cov .card > div { min-width: 0; }
+#p-url .priv { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+#p-url > #ml > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+#p-url > #ml > summary > .pill {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+@media (min-width: 900px) {
+  #p-url {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(300px, .8fr);
+    align-items: start;
+    gap: 16px 20px;
+  }
+  #p-url > .hero,
+  #p-url > .sech:nth-child(4),
+  #p-url > #out,
+  #p-url > .sech:nth-child(8),
+  #p-url > .priv {
+    grid-column: 1 / -1;
+  }
+  #p-url > .scan {
+    grid-column: 1;
+    align-self: stretch;
+    margin-top: 0;
+  }
+  #p-url > .cov {
+    grid-column: 2;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    align-content: start;
+    margin-top: 0;
+  }
+  #p-url > #ml { grid-column: 1; }
+  #p-url > details:not(#ml) { grid-column: 2; }
+  #p-url > .sech:nth-child(4),
+  #p-url > .sech:nth-child(8) { margin-top: 8px; }
+}
+@media (min-width: 1100px) {
+  #p-url .url-report-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 899px) {
+  main.wrap { padding-inline: 14px !important; }
+  #p-url .cov { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #p-url .priv { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+}
+@media (max-width: 620px) {
+  .tabs .tab { min-width: max-content; }
+  #p-url .cov { grid-template-columns: minmax(0, 1fr); }
+  #p-url > #ml > summary { align-items: flex-start; }
+}
+
+/* Embedded URL Analysis fills the parent column without nested mobile gutters. */
+@media (max-width:639px) {
+  html, body { width:100%; max-width:100%; min-width:0; overflow-x:clip; }
+  .wrap { width:100%; max-width:none; min-width:0; margin:0; padding-inline:0; }
+  .top .wrap { padding-inline:8px; }
+  .tabs { width:100%; min-width:0; gap:4px; }
+  .tab { flex:1 1 0; min-width:0; padding-inline:8px; }
+  #p-url { width:100%; max-width:100%; min-width:0; overflow-x:clip; }
+  .scan, .card { width:100%; max-width:100%; min-width:0; }
+  .scan { padding:14px; }
+}
+</style>
+
+
+<style id="base-typography-polish">
+:root {
+  --pg-font-display:"Inter Tight","Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --pg-font-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --pg-font-data:"Roboto Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+body,button,input,select,textarea {
+  font-family:var(--pg-font-body);
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+}
+body {
+  font-size:15px;
+  line-height:1.62;
+  letter-spacing:-.005em;
+}
+h1,h2,h3,.verdict h3,.cov h3,.priv h3,.next b,.url-model-title {
+  font-family:var(--pg-font-display);
+  font-weight:500;
+  letter-spacing:-.02em;
+}
+h1 {
+  font-size:clamp(29px,3.1vw,37px);
+  line-height:1.12;
+  letter-spacing:-.035em;
+  text-wrap:balance;
+}
+h2 {font-size:clamp(19px,1.8vw,22px);line-height:1.3}
+h3 {font-size:clamp(15px,1.2vw,17px);line-height:1.38}
+.lead,.verdict p,.msg,.ex,.cov p,.empty,.foot,.next p,.f p,.note,.priv p,.ck li {
+  font-family:var(--pg-font-body);
+  line-height:1.62;
+}
+button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
+.mono,.chip,.field input,.samp,.anat .u,.sev,.kv b {
+  font-family:var(--pg-font-data);
+  font-variant-numeric:tabular-nums;
+}
+.m dt,.risk small,.anat .key,.sev,.chip,.samp {
+  font-family:var(--pg-font-data);
+}
+.m dd,.m dd.mono,.field strong,.sg strong {
+  font-variant-numeric:tabular-nums;
+}
+@media(max-width:460px) {
+  h1 {font-size:clamp(27px,7vw,32px)}
+}
+</style>
+
+  <link rel="stylesheet" href="/assets/css/base-product-ui.css?v=base-cockpit-v1">
+</head>
+<body>
+<div class="bgfx" aria-hidden="true"></div>
+
+
+
+
+<main class="wrap">
+  <div class="tabs" role="tablist" aria-label="Analysis type">
+    <button class="tab" role="tab" id="tab-url" aria-selected="true" aria-controls="p-url">URL analysis</button>
+  </div>
+
+  <section id="p-url" role="tabpanel" aria-labelledby="tab-url">
+    <div class="hero">
+      <div><div class="eyebrow mono"><i></i>URL SENTINEL · EVIDENCE-FIRST SECURITY</div>
+      <h1>URL <span class="g">Phishing Analysis.</span></h1>
+      <p class="lead">Review a website address for suspicious URL structure, lookalikes of official Base domains and returned threat evidence before you open it. Missing or unavailable evidence is never treated as safe. Passive domain lookups send the registrable domain only to public RDAP and Certificate Transparency sources. The hostname is resolved through DNS and may receive a TLS handshake; page HTML is not fetched or rendered.</p></div>
+      <div class="scene" aria-hidden="true"><div class="halo"></div><div class="fl"><div class="orb">
+        <div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div>
+        <div class="cube"><div class="face q1"></div><div class="face q2"></div><div class="face q3"></div><div class="face q4"></div><div class="face q5"></div><div class="face q6"></div><div class="core"></div></div>
+      </div></div></div>
+    </div>
+
+    <div class="card scan" id="scan">
+      <label for="url">Website URL</label>
+      <div class="row">
+        <div class="field" id="field" data-s="idle">
+          
+          <input id="url" class="mono" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://example.com/path" aria-describedby="msg">
+          <button class="clr" id="clr" type="button" aria-label="Clear URL" hidden>Clear</button>
+        </div>
+        <button class="go" id="go" type="button"><span>Analyze URL</span></button>
+      </div>
+      <div class="msg" id="msg" data-s="idle" aria-live="polite"><span>Scanning uses the registrable domain with public RDAP, DNS and certificate sources. The target website is never opened.</span></div>
+      <div class="bar" id="bar" hidden><i></i></div>
+      <div class="ex">
+        <span>Try an example</span>
+        <button class="b2" id="exSus" type="button">Suspicious URL</button>
+        <button class="b2" id="exBase" type="button">Official Base domain</button>
+        
+      </div>
+    </div>
+
+    <div class="cov" aria-label="Security coverage">
+      <div class="card"><div><h3>URL structure</h3><p>Suspicious patterns in the host, path and parameters.</p></div></div>
+      <div class="card"><div><h3>Domain impersonation</h3><p>Lookalikes of official Base domains.</p></div></div>
+    </div>
+
+    <div class="sech"><h2>Analysis report</h2></div>
+    <div id="out"></div>
+
+    <details class="card">
+      <summary>How to read statuses</summary>
+      <div class="dbody"><div class="leg" id="leg"></div></div>
+    </details>
+
+    <div class="sech"><h2>Privacy and limitations</h2></div>
+    <div class="card priv">
+      <div><h3>Never required for URL analysis</h3>
+        <ul><li>Wallet connection</li><li>Signatures or transaction approvals</li><li>Seed phrases or private keys</li></ul></div>
+      <div><h3>What a result can and cannot tell you</h3>
+        <p>A result reflects only the checks returned for that submission. No known threat match does not mean a website is guaranteed safe.</p>
+        <p>Always verify important details independently before you connect, sign or send anything.</p></div>
+    </div>
+  </section>
+
+  
+
+</main>
+
+<script>
+(() => {
+  const $ = (selector) => document.querySelector(selector);
+  const esc = (value) => String(value == null ? "" : value).replace(/[&<>"']/g, (char) => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+  })[char]);
+  const states = {
+    critical:["Critical","Strong evidence of a known threat. Do not proceed."],
+    suspicious:["Suspicious","Warning signs were detected. Verify independently before proceeding."],
+    caution:["Caution","Review this signal before continuing."],
+    nomatch:["No known threat match","No matching threat record was returned. This does not prove that a site is safe."],
+    expected:["Expected domain match","The host matched an expected domain. This does not verify every page or interaction."],
+    unverified:["Unverified","The URL could not be independently verified."],
+    notchecked:["Not checked","This check was not run for this submission."],
+    unavailable:["Provider unavailable","The provider did not respond. No result either way."]
+  };
+  const pill = (key,label) => '<span class="pill s-' + key + '">' + esc(label || states[key][0]) + '</span>';
+  $("#leg").innerHTML = Object.keys(states).map((key) => '<div>' + pill(key) + esc(states[key][1]) + '</div>').join("");
+
+  const input = $("#url"), field = $("#field"), message = $("#msg"), scan = $("#scan");
+  const button = $("#go"), buttonMarkup = button.innerHTML;
+  const clearButton = $("#clr"), output = $("#out");
+  const baseHelp = "Paste the full address, starting with https://. No wallet connection or signature is needed.";
+
+  function setMessage(state,text) {
+    field.dataset.s = state;
+    message.dataset.s = state;
+    message.textContent = text;
+  }
+  function validate() {
+    const value = input.value.trim();
+    clearButton.hidden = !value;
+    if (!value) { setMessage("idle",baseHelp); return null; }
+    let parsed;
+    try { parsed = new URL(value); } catch (_) {
+      setMessage("bad","Enter a complete address, for example https://example.com/path.");
+      return null;
+    }
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      setMessage("bad","Only http:// and https:// addresses can be analyzed.");
+      return null;
+    }
+    if (!parsed.hostname || !parsed.hostname.includes(".")) {
+      setMessage("bad","The address needs a valid hostname, such as example.com.");
+      return null;
+    }
+    if (value.length > 2048) {
+      setMessage("bad","The URL is too long. Use an address under 2,048 characters.");
+      return null;
+    }
+    setMessage(parsed.protocol === "https:" ? "ok" : "warn",
+      parsed.protocol === "https:" ? "Valid URL format. Ready for live analysis." : "Valid format, but this address is not encrypted (http://).");
+    return parsed;
+  }
+  function mapVerdict(verdict) {
+    const mapping = {
+      KNOWN_MALICIOUS:["critical","Known malicious URL"],
+      SUSPICIOUS:["suspicious","Suspicious URL"],
+      CAUTION:["caution","Caution"],
+      NO_KNOWN_THREAT:["nomatch","No known threat match"],
+      EXPECTED_DOMAIN_MATCH:["expected","Expected domain match"],
+      UNVERIFIED:["unverified","Unverified"],
+      NOT_CHECKED:["notchecked","Not checked"]
+    };
+    return mapping[String(verdict || "UNVERIFIED").toUpperCase()] || mapping.UNVERIFIED;
+  }
+  function checkClass(item) {
+    const status = String(item.status || "").toLowerCase();
+    const severity = String(item.severity || "").toLowerCase();
+    const id = String(item.id || "").toLowerCase();
+    if (id === "base_ecosystem_directory" && status === "listed") return "notchecked";
+    if (status === "fail" || status === "match") return severity === "critical" ? "critical" : (severity === "high" ? "suspicious" : "caution");
+    if (status === "pass") return /official|trusted_domain_match/.test(id) ? "expected" : "nomatch";
+    if (["unknown","not_checked","not_configured"].includes(status)) return "notchecked";
+    if (["unavailable","error","timeout"].includes(status)) return "unavailable";
+    if (status === "warning") return severity === "high" ? "suspicious" : "caution";
+    return severity === "high" || severity === "critical" ? "suspicious" : (severity === "medium" || severity === "low" ? "caution" : "notchecked");
+  }
+  function safeUrlParts(rawUrl,data) {
+    let u;
+    try { u = new URL(rawUrl); } catch (_) { return {scheme:"",host:String(data.hostname || ""),path:""}; }
+    const path = (u.pathname || "/") + (u.search ? "?[query redacted]" : "") + (u.hash ? "#[fragment]" : "");
+    return {scheme:u.protocol + "//",host:String(data.hostname || u.hostname) + (u.port ? ":" + u.port : ""),path:path};
+  }
+  function renderResult(rawUrl,data) {
+    const rawVerdict = String(data.verdict || "UNVERIFIED").toUpperCase();
+    const main = mapVerdict(rawVerdict);
+    const baseEcosystem = data.baseEcosystem && typeof data.baseEcosystem === "object" ? data.baseEcosystem : null;
+    const baseIsVerified = baseEcosystem && baseEcosystem.is_part_of_base_ecosystem === true;
+    const baseIsListed = baseIsVerified;
+    const checks = Array.isArray(data.checks) ? [...data.checks] : (Array.isArray(data.findings) ? [...data.findings] : []);
+    const baseStatus = baseIsVerified ? ["expected","Part of Base ecosystem"] :
+      (data.isBaseImpersonation ? ["critical","Possible Base impersonation"] :
+      (baseEcosystem ? ["notchecked","Not part of Base ecosystem"] : ["unavailable","Base catalog lookup unavailable"]));
+    const urlParts = safeUrlParts(rawUrl,data);
+    const risk = String(data.riskLevel || "UNKNOWN").toUpperCase();
+    const riskSlots = risk === "CRITICAL" ? 5 : risk === "HIGH" ? 4 : risk === "MEDIUM" ? 3 : risk === "LOW" ? 1 : 0;
+    const weight = {critical:50,high:35,medium:20,low:8,info:0,informational:0};
+    const score = checks.length ? Math.min(100,Math.round(checks.reduce((sum,item) => {
+      const severity=String(item.severity || "info").toLowerCase();
+      const status=String(item.status || "").toLowerCase();
+      const failed=status === "fail" || status === "match";
+      return sum + (weight[severity] || 0) * (failed ? 1 : 0.5);
+    },0))) : null;
+    const findings = checks.length ? checks.map((item,index) => {
+      const key = checkClass(item);
+      const id = String(item.id || "security_check").replace(/_/g," ");
+      const severity = String(item.severity || "info").toUpperCase();
+      const status = String(item.status || "NOT_CHECKED").replace(/_/g," ").toUpperCase();
+      return '<div class="f s-' + key + '" style="--i:' + index + '">' +
+        '<div><b>' + esc(id) + '</b><p>' + esc(item.detail || item.message || "No further detail was returned.") + '</p></div>' +
+        '<div class="tags"><span class="sev">Severity: ' + esc(severity) + '</span>' + pill(key,status) + '</div></div>';
+    }).join("") : '<div class="f s-unverified">' +
+      '<div><b>No URL-structure warning findings</b><p>No suspicious URL-structure indicators were returned. Review Base directory, domain and threat-intelligence evidence below; no findings is not proof of safety.</p></div>' +
+      '<div class="tags">' + pill("unverified","UNVERIFIED") + '</div></div>';
+    const domainIntel = data.domainIntelligence && typeof data.domainIntelligence === "object" ? data.domainIntelligence : null;
+    const rdap = domainIntel && domainIntel.rdap && typeof domainIntel.rdap === "object" ? domainIntel.rdap : {};
+    const ct = domainIntel && domainIntel.certificate_transparency && typeof domainIntel.certificate_transparency === "object" ? domainIntel.certificate_transparency : {};
+    const tlsCert = domainIntel && domainIntel.tls_certificate && typeof domainIntel.tls_certificate === "object" ? domainIntel.tls_certificate : {};
+    const hosting = domainIntel && domainIntel.hosting && typeof domainIntel.hosting === "object" ? domainIntel.hosting : {};
+    const asnLookup = hosting.asn_lookup && typeof hosting.asn_lookup === "object" ? hosting.asn_lookup : {};
+    const emailSecurity = domainIntel && domainIntel.dns && domainIntel.dns.email_security &&
+      typeof domainIntel.dns.email_security === "object" ? domainIntel.dns.email_security : {};
+    const emailRecordLabel = item => item && item.record
+      ? item.status + " · " + item.record
+      : (item && item.policy ? item.status + " · policy=" + item.policy : item && item.status || "NOT_CHECKED");
+    const asnRows = Array.isArray(asnLookup.records) ? asnLookup.records.slice(0,5).map(record =>
+      '<div class="m s3"><dt>' + esc(record.ip_address || "Resolved IP") + '</dt><dd>' +
+      esc(record.asn ? "AS" + record.asn : "ASN not returned") +
+      (record.network_name ? " · " + esc(record.network_name) : "") +
+      (record.prefix ? " · " + esc(record.prefix) : "") +
+      (record.country_code ? " · " + esc(record.country_code) : "") +
+      (record.registry ? " · " + esc(record.registry) : "") + '</dd></div>'
+    ).join("") : "";
+    const threatIntel = data.threatIntelligence && typeof data.threatIntelligence === "object" ? data.threatIntelligence : {};
+    const ageLabel = rdap.age_days === null || rdap.age_days === undefined ? "Not returned" : Number(rdap.age_days).toLocaleString() + " days";
+    const certHistory = Array.isArray(ct.recent_certificates) ? ct.recent_certificates.slice(0,5).map(item =>
+      '<div class="m s3"><dt>CT certificate ' + esc(item.certificate_id || "record") + '</dt><dd>' +
+      esc(item.issuer || item.common_name || "Issuer not returned") + ' · ' + esc(item.not_before || "Date not returned") + '</dd></div>'
+    ).join("") : "";
+    const projectRows = baseIsListed && Array.isArray(baseEcosystem.matched_projects)
+      ? baseEcosystem.matched_projects.slice(0,10).map(project => {
+        let projectUrl = "";
+        try {
+          const parsedProjectUrl = new URL(project.url);
+          if (["https:", "http:"].includes(parsedProjectUrl.protocol)) projectUrl = parsedProjectUrl.href;
+        } catch {}
+        return '<div class="m s3"><dt>' + esc(project.name || "Base project") + '</dt><dd>' +
+          esc(project.category || "Category not returned") + (projectUrl
+            ? ' · <a href="' + esc(projectUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(projectUrl) + '</a>'
+            : ' · Project URL not returned') + '</dd></div>';
+      }).join("") : "";
+    const listingSources = baseIsListed && Array.isArray(baseEcosystem.listing_sources)
+      ? baseEcosystem.listing_sources.slice(0,5).map(source => {
+        let sourceUrl = "";
+        try {
+          const parsedSourceUrl = new URL(source.url);
+          if (["https:", "http:"].includes(parsedSourceUrl.protocol)) sourceUrl = parsedSourceUrl.href;
+        } catch {}
+        return '<div class="m s3"><dt>' + esc(source.name || source.id || "Listing source") + '</dt><dd>' +
+          esc(source.trust_level || "Source trust level not returned") + (sourceUrl
+            ? ' · <a href="' + esc(sourceUrl) + '" target="_blank" rel="noopener noreferrer">Source</a>'
+            : '') + '</dd></div>';
+      }).join("") : "";
+    const catalogSnapshotDate = baseEcosystem && baseEcosystem.catalog_generated_at
+      ? String(baseEcosystem.catalog_generated_at) : "Not returned";
+    const baseProjectBlock = baseEcosystem ? '<div class="fh">Base ecosystem directory<span>' +
+      esc(baseIsVerified ? "BASE ECOSYSTEM VERIFIED" : "NOT PART OF BASE ECOSYSTEM") + '</span></div>' +
+      '<p style="margin:0 0 8px;color:var(--mut);font-size:12px">' +
+      esc(baseEcosystem.note || "No current Base ecosystem directory match. This is not a malicious verdict.") + '</p>' +
+      '<dl class="meta" style="margin:0">' + projectRows +
+      '<div class="m s3"><dt>Registered domain match</dt><dd class="mono">' + esc(baseEcosystem.registered_domain || data.hostname || "Not returned") + '</dd></div>' +
+      '<div class="m s3"><dt>Catalog snapshot generated</dt><dd>' + esc(catalogSnapshotDate) + '</dd></div>' +
+      '<div class="m s3"><dt>Lookup source</dt><dd>' + esc(data.baseEcosystemSource || baseEcosystem.source || "BUNDLED_LOCAL_SNAPSHOT") + '</dd></div>' +
+      '<div class="m s3"><dt>Listing source IDs</dt><dd>' + esc(Array.isArray(baseEcosystem.source_ids) ? baseEcosystem.source_ids.join(", ") : "Not returned") + '</dd></div>' +
+      listingSources + '</dl>' :
+      '<div class="fh">Base ecosystem directory<span>NOT AVAILABLE</span></div><p style="margin:0;color:var(--mut);font-size:12px">The bundled Base ecosystem directory did not return a membership record for this hostname.</p>';
+    const threatSourceRows = Array.isArray(threatIntel.sources) ? threatIntel.sources.map(source =>
+      '<div class="m s3"><dt>' + esc(source.name || source.source || "Threat source") + '</dt><dd>' +
+      esc((source.status || "UNKNOWN") + " · " + (source.freshness || "UNKNOWN") + " · " + (source.count || 0) + " feed entries") + '</dd></div>'
+    ).join("") : "";
+    const threatFindingRows = Array.isArray(threatIntel.findings) ? threatIntel.findings.map(finding => {
+      const protocols = Array.isArray(finding.protocols) ? finding.protocols.map(protocol => {
+        const links = (protocol.audit_links || []).map(link => {
+          try { const parsed = new URL(link); return parsed.protocol === "https:" ? '<a href="' + esc(parsed.href) + '" target="_blank" rel="noopener noreferrer">Audit reference</a>' : ""; } catch { return ""; }
+        }).filter(Boolean).join(" · ");
+        return '<div class="m s3"><dt>' + esc(protocol.name || "DefiLlama protocol") + '</dt><dd>' +
+          esc(protocol.website || "Website not returned") + ' · Audits: ' + esc(protocol.audits || "Not listed") +
+          ' · ' + esc(protocol.audit_status || "NOT_LISTED") + (links ? ' · ' + links : "") + '</dd></div>';
+      }).join("") : "";
+      return '<div class="f s-' + (finding.severity === "HIGH" ? "fail" : finding.severity === "MEDIUM" ? "warn" : "unverified") + '">' +
+        '<div><b>' + esc(finding.source || "SOURCE") + ' · ' + esc(finding.type || "EVIDENCE") + '</b><p>' +
+        esc(finding.matched_domain || (finding.matched_domain === "" ? "" : finding.type === "FUZZY_LOOKALIKE_MATCH" ? "Possible lookalike: " + (finding.matched_domain || "candidate") : "Source-backed directory evidence.")) +
+        '</p>' + protocols + '</div><div class="tags">' + pill(finding.severity === "HIGH" ? "fail" : finding.severity === "MEDIUM" ? "warn" : "unverified", finding.severity || "INFO") + '</div></div>';
+    }).join("") : "";
+    const threatIntelBlock = '<div class="fh">Multi-source threat intelligence<span>' + esc(threatIntel.status || "UNAVAILABLE") + ' · ' +
+      esc(threatIntel.source_coverage ? threatIntel.source_coverage.available + "/" + threatIntel.source_coverage.total + " sources" : "coverage unknown") + '</span></div>' +
+      '<p style="margin:0 0 8px;color:var(--mut);font-size:12px">Exact blocklist matches are strong warnings; fuzzy matches are lookalike evidence. Allowlist entries never override malicious matches. No match is not proof of safety. DefiLlama audit references are links only and do not establish security, current audit coverage or endorsement.</p>' +
+      '<dl class="meta" style="margin:0">' + threatSourceRows + '</dl>' + (threatFindingRows || (threatIntel.status === "NO_MATCH" ? '<p style="margin:8px 0;color:var(--mut);font-size:12px">No threat-intelligence match was found for this hostname in the available feeds. Any unavailable source remains unknown.</p>' : '<p style="margin:8px 0;color:var(--mut);font-size:12px">No itemized threat findings were returned; unavailable sources are not treated as clean.</p>'));
+    const domainIntelBlock = domainIntel ? '<div class="fh">Passive domain intelligence<span>' + esc(domainIntel.status || "UNKNOWN") + '</span></div>' +
+      '<dl class="meta" style="margin:0">' +
+      '<div class="m s3"><dt>Registration data (RDAP)</dt><dd>' + esc(rdap.status || "NOT_CHECKED") + '</dd></div>' +
+      '<div class="m s3"><dt>Domain parsing source</dt><dd>' + esc(domainIntel.registrable_domain_source || "NOT_CHECKED") + '</dd></div>' +
+      '<div class="m s3"><dt>Domain age</dt><dd>' + esc(ageLabel + (rdap.age_classification ? " · " + rdap.age_classification.replace(/_/g," ") : "")) + '</dd></div>' +
+      '<div class="m s3"><dt>Registered</dt><dd>' + esc(rdap.registration_date || "Not returned") + '</dd></div>' +
+      '<div class="m s3"><dt>Registrar</dt><dd>' + esc(rdap.registrar || "Not returned") + '</dd></div>' +
+      '<div class="m s3"><dt>Domain expiry</dt><dd>' + esc(rdap.expiration_date || "Not returned") + '</dd></div>' +
+      '<div class="m s3"><dt>Certificate Transparency</dt><dd>' + esc(ct.status || "NOT_CHECKED") + '</dd></div>' +
+      '<div class="m s3"><dt>Certificates observed</dt><dd>' + esc(ct.certificate_count === undefined ? "Not returned" : ct.certificate_count) + '</dd></div>' +
+      '<div class="m s3"><dt>Oldest CT certificate</dt><dd>' + esc(ct.oldest_certificate_date || "Not returned") + '</dd></div>' +
+      '<div class="m s3"><dt>Newest CT certificate</dt><dd>' + esc(ct.newest_certificate_date || "Not returned") + '</dd></div>' +
+      '<div class="m s3"><dt>TLS certificate</dt><dd>' + esc(tlsCert.status || "NOT_CHECKED") + '</dd></div>' +
+      '<div class="m s3"><dt>TLS issuer</dt><dd>' + esc(tlsCert.issuer || "Not returned") + '</dd></div>' +
+      '<div class="m s3"><dt>TLS valid until</dt><dd>' + esc(tlsCert.valid_to || "Not returned") + '</dd></div>' +
+      '<div class="m s3"><dt>TLS hostname match</dt><dd>' + esc(tlsCert.hostname_match === true ? "YES" : tlsCert.hostname_match === false ? "NO" : "NOT CHECKED") + '</dd></div>' +
+      '<div class="m s3"><dt>TLS chain trusted</dt><dd>' + esc(tlsCert.chain_trusted === true ? "YES" : tlsCert.chain_trusted === false ? "NO" : "NOT CHECKED") + '</dd></div>' +
+      '<div class="m s3"><dt>TLS protocol</dt><dd>' + esc(tlsCert.tls_protocol || "Not returned") + '</dd></div>' +
+      '<div class="m s3"><dt>SHA-256 fingerprint</dt><dd class="mono" style="overflow-wrap:anywhere">' + esc(tlsCert.fingerprint_sha256 || "Not returned") + '</dd></div>' +
+      '<div class="m s3"><dt>DNS record check</dt><dd>' + esc(domainIntel.dns && domainIntel.dns.status || "NOT_CHECKED") + '</dd></div>' +
+      '<div class="m s3"><dt>DNSSEC validation</dt><dd>' + esc(domainIntel.dns && domainIntel.dns.dnssec_status === "NOT_CHECKED" ? "NOT_CHECKED (system resolver does not expose the validation bit)" : domainIntel.dns && domainIntel.dns.dnssec_authenticated_data === true ? "Authenticated response reported" : "NOT CONFIRMED") + '</dd></div>' +
+      '<div class="m s3"><dt>DNS A / MX / NS</dt><dd>' + esc(domainIntel.dns && domainIntel.dns.record_counts ? [domainIntel.dns.record_counts.A,domainIntel.dns.record_counts.MX,domainIntel.dns.record_counts.NS].map(function(value){return value==null?"?":value;}).join(" / ") : "Not returned") + '</dd></div>' +
+      '<div class="m s3"><dt>SPF policy</dt><dd>' + esc(emailRecordLabel(emailSecurity.spf)) + '</dd></div>' +
+      '<div class="m s3"><dt>DMARC policy</dt><dd>' + esc(emailRecordLabel(emailSecurity.dmarc)) + '</dd></div>' +
+      '<div class="m s3"><dt>MTA-STS</dt><dd>' + esc(emailRecordLabel(emailSecurity.mta_sts)) + '</dd></div>' +
+      '<div class="m s3"><dt>SMTP TLS reporting</dt><dd>' + esc(emailRecordLabel(emailSecurity.tls_reporting)) + '</dd></div>' +
+      '<div class="m s3"><dt>Resolved IP addresses</dt><dd class="mono" style="overflow-wrap:anywhere">' + esc(Array.isArray(hosting.resolved_ip_addresses) ? hosting.resolved_ip_addresses.join(", ") || "None returned" : "Not returned") + '</dd></div>' +
+      '<div class="m s3"><dt>Network / ASN attribution</dt><dd>' + esc(asnLookup.status || hosting.organisation_status || "NOT_CHECKED") + '</dd></div>' +
+      asnRows +
+      '</dl>' +
+      (certHistory ? '<div class="fh">Recent certificate transparency observations<span>Up to 5 records</span></div><dl class="meta" style="margin:0">' + certHistory + '</dl>' : "") +
+      '<p style="margin:8px 0 0;color:var(--mut);font-size:12px">RDAP, DNS, ASN, TLS and certificate history are contextual evidence. ASN identifies the network announcing an IP and may reflect a CDN or shared edge, not the origin host. Native DNS does not expose DNSSEC validation status here. None of these checks proves project ownership or website safety. DefiLlama audit links are references only, not proof of current security or an audit endorsement.</p>' : "";
+    const report = '<div class="card rep">' +
+      '<div class="samp">LIVE SECURITY ASSESSMENT<span>Evidence returned by PayGuard for this submitted URL.</span></div>' +
+      '<div class="verdict s-' + main[0] + '"><div>' +
+      '<small style="color:var(--mut);font-size:12px">Security verdict</small><h3>' + esc(main[1]) + '</h3><p>' + esc(data.summary || "No summary was returned by the security service.") + '</p></div>' +
+      '<div class="risk"><small>Risk level</small><b>' + esc(risk) + '</b><div class="meter">' +
+      [1,2,3,4,5].map((n) => '<i class="' + (n <= riskSlots ? "on" : "") + '"></i>').join("") + '</div></div></div>' +
+      '<div class="anat"><div style="font-size:12px;font-weight:600;color:var(--mut);margin-bottom:4px">Submitted URL (query values hidden)</div>' +
+      '<div class="u"><span class="sch">' + esc(urlParts.scheme) + '</span><span class="dom">' + esc(urlParts.host) + '</span><span class="sub">' + esc(urlParts.path) + '</span></div>' +
+      '<div class="key"><span>' + esc(data.statusCategory || main[1]) + '</span><span>' + esc(risk) + ' risk level</span></div></div>' +
+      '<dl class="meta" style="margin:0">' +
+      '<div class="m s3"><dt>Hostname</dt><dd class="mono">' + esc(data.hostname || urlParts.host) + '</dd></div>' +
+      '<div class="m s3"><dt>Primary URL findings</dt><dd><b>' + checks.length + '</b> <span style="color:var(--mut)">structural and reputation findings</span></dd></div>' +
+      '<div class="m s3"><dt>Base directory</dt><dd>' + pill(baseStatus[0],baseStatus[1]) + '</dd></div></dl>' +
+      baseProjectBlock +
+      domainIntelBlock +
+      threatIntelBlock +
+      '<div class="fh">URL-structure findings<span>' + checks.length + ' returned</span></div>' + findings +
+      '<div class="next"><div><b>Recommended next action</b><p>' +
+      esc(data.recommendation || "Verify the exact domain independently before connecting, signing, paying or entering sensitive information.") +
+      '</p></div></div></div>';
+    $("#out").innerHTML = report;
+    notifyHeight();
+  }
+  function showUnavailable(rawUrl,error) {
+    renderResult(rawUrl,{
+      verdict:"UNVERIFIED",riskLevel:"UNKNOWN",statusCategory:"UNVERIFIED",
+      summary:"Live URL analysis is unavailable. No local fallback verdict was substituted.",
+      checks:[{id:"live_analysis",severity:"info",status:"unavailable",detail:String(error || "The PayGuard security service did not return a result.")}],
+      reputation:{status:"UNAVAILABLE"},recommendation:"Retry when the PayGuard API is available. Do not treat this result as safe."
+    });
+  }
+  function empty() {
+    $("#out").innerHTML = '<div class="empty"><p>No analysis yet. Enter a URL above to request a live security assessment.</p></div>';
+    notifyHeight();
+  }
+  async function runScan() {
+    const parsed=validate();
+    const rawUrl=input.value.trim();
+    if (!parsed) { input.focus(); return; }
+    button.disabled=true;
+    input.disabled=true;
+    button.innerHTML='<span class="spin"></span><span>Analyzing…</span>';
+    scan.classList.add("busy");
+    $("#bar").hidden=false;
+    output.innerHTML='<div class="card stage"><div><h3>Running live checks</h3><ul class="ck"><li style="--d:.9s"><i></i>URL structure and domain signals</li><li style="--d:1.7s"><i></i>Domain and redirect signals</li><li style="--d:2.5s"><i></i>Evidence and status mapping</li></ul></div></div>';
+    setMessage("idle","PayGuard is checking URL evidence. It may resolve DNS and perform a TLS handshake, but it does not fetch or render the target page.");
+    try {
+      const response=await fetch("/api/analyze-url",{
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({url:rawUrl,checkDomainIntelligence:true})
+      });
+      const payload=await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || ("URL analysis failed (HTTP " + response.status + ")."));
+      if (!payload || typeof payload !== "object" || typeof payload.verdict !== "string") throw new Error("URL analysis returned no verified verdict.");
+      renderResult(rawUrl,payload);
+      setMessage("ok","Live assessment returned. Review each check and its status before proceeding.");
+    } catch (error) {
+      console.error("[PayGuard] URL analysis unavailable.",error);
+      showUnavailable(rawUrl,error && error.message);
+      setMessage("warn","The live service did not return a complete result. The status remains UNVERIFIED.");
+    } finally {
+      input.disabled=false;
+      button.disabled=false;
+      button.innerHTML=buttonMarkup;
+      $("#bar").hidden=true;
+      scan.classList.remove("busy");
+      validate();
+      notifyHeight();
+    }
+  }
+  input.addEventListener("input",validate);
+  input.addEventListener("keydown",(event) => { if (event.key === "Enter") runScan(); });
+  clearButton.addEventListener("click",() => { input.value=""; validate(); empty(); input.focus(); });
+  $("#exSus").addEventListener("click",() => { input.value="https://app.base-claim.example/verify-wallet"; validate(); input.focus(); });
+  $("#exBase").addEventListener("click",() => { input.value="https://base.org/"; validate(); input.focus(); });
+  button.addEventListener("click",runScan);
+  function notifyHeight() {
+    if (window.parent === window) return;
+    const height=Math.max(document.documentElement.scrollHeight,document.body.scrollHeight);
+    window.parent.postMessage({type:"payguard-url-analysis-height",height:height},location.origin);
+  }
+  window.addEventListener("message",(event) => {
+    if (event.source === window.parent && event.origin === location.origin && event.data && event.data.type === "payguard-theme") {
+      if (event.data.theme === "dark" || event.data.theme === "light") {
+        document.documentElement.dataset.theme=event.data.theme;
+        document.documentElement.classList.toggle("dark",event.data.theme==="dark");
+      }
+    }
+  });
+  if (typeof ResizeObserver === "function") {
+    new ResizeObserver(notifyHeight).observe(document.body);
+  }
+  window.addEventListener("load",notifyHeight);
+
+  // Keep the prototype's decorative motion; scanning itself remains API-backed.
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const background = document.querySelector(".bgfx");
+  if (!reduceMotion && background) {
+    for (let i=0;i<22;i++) {
+      const particle=document.createElement("i");
+      particle.style.cssText="left:"+(Math.random()*100)+"%;--t:"+(8+Math.random()*10)+"s;--d:-"+(Math.random()*14)+"s";
+      background.appendChild(particle);
+    }
+    const orbs=Array.from(document.querySelectorAll(".orb"));
+    window.addEventListener("pointermove",(event) => {
+      const ry=(event.clientX/window.innerWidth-.5)*50;
+      const rx=-18-(event.clientY/window.innerHeight-.5)*30;
+      orbs.forEach((orb) => {
+        orb.style.setProperty("--ry",ry+"deg");
+        orb.style.setProperty("--rx",rx+"deg");
+      });
+    });
+    const scanCard=$("#scan");
+    scanCard.addEventListener("pointermove",(event) => {
+      const rect=scanCard.getBoundingClientRect();
+      const x=(event.clientX-rect.left)/rect.width-.5;
+      const y=(event.clientY-rect.top)/rect.height-.5;
+      scanCard.style.transform="perspective(1200px) rotateY("+(x*3)+"deg) rotateX("+(-y*3)+"deg)";
+    });
+    scanCard.addEventListener("pointerleave",() => { scanCard.style.transform=""; });
+    document.querySelectorAll(".cov .card").forEach((card) => {
+      card.classList.add("tilt");
+      card.addEventListener("pointermove",(event) => {
+        const rect=card.getBoundingClientRect();
+        const x=(event.clientX-rect.left)/rect.width-.5;
+        const y=(event.clientY-rect.top)/rect.height-.5;
+        card.style.transform="perspective(700px) rotateY("+(x*12)+"deg) rotateX("+(-y*12)+"deg) translateZ(6px)";
+      });
+      card.addEventListener("pointerleave",() => { card.style.transform=""; });
+    });
+  }
+  empty();
+  validate();
+})();
+</script>
+</body>
+</html>

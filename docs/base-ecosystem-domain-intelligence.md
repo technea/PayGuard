@@ -1,0 +1,58 @@
+# Base Ecosystem Domain Intelligence
+
+This feature extends the existing PayGuard URL analysis flow. It is deliberately implemented in the existing Node API and domain-intelligence module before any MCP/Claude tool wrappers are added.
+
+## Scope
+
+The current directory snapshot is the 596 importable project records from the Base first-party ecosystem directory. It is a directory snapshot, not a security allowlist and not ML training data.
+
+## Separate evidence layers
+
+- `baseEcosystem`: Base ecosystem membership only. `BASE_ECOSYSTEM_VERIFIED` means the submitted hostname's registrable domain appears in the Base first-party ecosystem directory snapshot; the root domain and its subdomains inherit membership for this display only. `exact_hostname_match` separately indicates whether the exact hostname itself is listed. This does not verify domain ownership, endorsement or website safety. `NOT_PART_OF_BASE_ECOSYSTEM` means the registrable domain is absent from the current snapshot, not that it is malicious. The bundled snapshot supplies this deterministic lookup without a runtime backend/API call.
+- `baseEcosystemSource`: identifies the bundled `BUNDLED_LOCAL_SNAPSHOT` used for deterministic, offline directory membership checks. The snapshot is synchronized daily through a reviewed PR.
+- `verdict`: Existing URL phishing/threat assessment. Base directory membership never changes this verdict.
+- `registrable_domain_source`: the bundled Mozilla-licensed Public Suffix List (ICANN and PRIVATE sections), used locally to derive the registrable domain. Its scan-time parser performs no network request.
+- `domainIntelligence.rdap`: IANA RDAP registration date, domain age, age classification, registrar and expiry where returned.
+- `domainIntelligence.dns`: DNS A/AAAA/MX/NS/CAA/TXT, DMARC, MTA-STS and SMTP TLS-reporting records queried through Node's standard DNS resolver and the host's configured recursive DNS servers. SPF, DMARC, MTA-STS and TLS-reporting are informational email-domain posture signals only. The native resolver does not expose the DNSSEC AD validation bit, so DNSSEC is explicitly `NOT_CHECKED`; successful DNS resolution is not presented as DNSSEC validation.
+- `domainIntelligence.hosting`: Public A/AAAA address and NS samples, plus optional IP-to-BGP-origin enrichment through Team Cymru's DNS TXT zones. This requires no HTTP API or API key, but it does query a third-party DNS data service. Results identify the network announcing an IP and may show a CDN/shared/anycast edge rather than the origin host.
+- `domainIntelligence.tls_certificate`: A direct TLS handshake against a resolved public address with the submitted hostname as SNI; certificate issuer/subject, hostname match, trust-chain status, protocol, validity window and SHA-256 fingerprint where available.
+- `domainIntelligence.certificate_transparency`: Public CT observations from crt.sh, including dates and recent certificate metadata.
+- `domainIntelligence.independent_audits`: CertiK is explicitly `NOT_CHECKED` until an independent audit-data source is integrated.
+
+## Status semantics
+
+| Status | Meaning |
+|---|---|
+| `VERIFIED` | Exact hostname appears in the Base first-party ecosystem directory snapshot; directory membership only. |\n| `RELATED_SUBDOMAIN_UNVERIFIED` | Registrable domain is listed, but the submitted hostname is not an exact listed host. |
+| `UNKNOWN` | No match in the currently imported directory snapshot; not a malicious verdict. |
+| `NOT_CHECKED` | No source/provider lookup was performed. |
+| `AVAILABLE` | The named provider returned usable evidence. |
+| `PARTIAL` | Some requested evidence was returned; other evidence may be unavailable. |
+| `VALID` (TLS) | Certificate hostname identity, validity period and trust-chain checks passed at inspection time. |
+| `EXPIRED`, `HOSTNAME_MISMATCH`, `INVALID_CHAIN` | TLS certificate validation failed for the corresponding reason. |
+
+## Privacy and safety
+
+- URL query values are not included in the domain-intelligence lookup; lookups use the parsed public hostname / registered domain.
+- TLS connects only to a resolved public IP address. Private, loopback, link-local and other non-public address ranges are rejected before the connection.
+- TLS uses the submitted hostname for SNI and performs an explicit hostname check, validity-date check and CA-chain status check.
+- ASN attribution sends the resolved public IP address in a Team Cymru DNS query. It does not send the submitted path, query string or fragment. The response is contextual BGP-origin information, not domain ownership or security verification.
+- Native DNS checks use the runtime's configured resolver; DNSSEC validation is not asserted when the resolver API does not expose an authenticated-data flag.
+- RDAP age, DNS, TLS, CT and audit records are contextual evidence. They do not prove project legitimacy.
+- The submitted page is not fetched, rendered or crawled by this feature. A TLS handshake may be established to inspect the certificate.
+- Do not convert missing provider evidence to a clean or safe verdict.
+- The URL Analysis API does not call the experimental URL ML endpoint. ML inference belongs in a separate ML workflow and must not affect the URL Analysis verdict or Base directory membership result.
+
+## Current limitations
+
+- The 596-project Base snapshot is not an exhaustive on-chain census. Exact hostname matching is intentional: an unlisted subdomain is not automatically promoted because its parent registrable domain is listed. The frontend's bundled copy is rebuilt daily from Base's public first-party `ecosystem.json` source using the locally bundled PSL, then proposed in a reviewed pull request. The workflow does not access the private backend repository. This is an offline lookup at scan time, not a second catalog service.
+- Team Cymru DNS ASN attribution is best-effort and can be unavailable, especially where outbound DNS TXT queries are restricted. It can identify CDN/shared-network operators instead of origin hosting.
+- The system DNS resolver does not expose the DNSSEC authenticated-data bit through the current Node interface; DNSSEC remains `NOT_CHECKED`.
+- CertiK or other audit provider integrations are not implemented yet.
+- Project ownership proof, Base contract deployment history and project launch-date evidence require separate trusted sources.
+- The domain-age classification is a display heuristic based on RDAP creation date, not a security score.
+- Public Suffix List rules are bundled in `data/public_suffix_list.dat` (MPL-2.0) and refreshed daily through a reviewed GitHub pull request from the canonical publicsuffix.org endpoint. The scanner never calls the list service at runtime.
+
+## MCP handoff later
+
+Expose these existing structured fields as read-only MCP tools only after manual API behavior and tests are stable. Keep the MCP layer as an orchestration wrapper; do not duplicate RDAP, DNS, TLS, CT or Base catalogue logic in a second backend.

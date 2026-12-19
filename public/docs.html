@@ -7,8 +7,7 @@
   <meta name="description" content="Technical documentation, whitepaper, architecture guides, and FAQ for PayGuard: the Base ecosystem security platform.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Roboto+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg-dark: #070a12;
@@ -1218,6 +1217,343 @@
       font-size: 0.85rem;
     }
 
+
+/* Whitepaper-only editorial skin using Base's published type fallbacks and core palette. */
+body.whitepaper-page {
+  --wp-blue:#0000ff; --wp-ink:#17191f; --wp-muted:#515966; --wp-dim:#717886;
+  --wp-line:#dee1e7; --wp-line-soft:#eef0f3; --wp-paper:#fff; --wp-canvas:#f6f7f9;
+  --doc-accent:var(--wp-blue);
+  background:var(--wp-canvas)!important; color:var(--wp-ink)!important;
+  font-family:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif!important;
+  line-height:1.65!important;
+}
+body.whitepaper-page header.sec-header {
+  background:rgba(255,255,255,.96)!important; border-bottom:1px solid var(--wp-line)!important;
+  box-shadow:0 1px 0 rgba(17,24,39,.02)!important; backdrop-filter:blur(14px);
+}
+.whitepaper-page .nav-container { width:100%; max-width:1500px!important; margin:0 auto!important; padding:12px clamp(18px,3vw,42px)!important; gap:24px!important; }
+.whitepaper-page .brand-link { color:var(--wp-ink)!important; }
+.whitepaper-page .logo-badge { background:#fff!important; border:1px solid var(--wp-line)!important; box-shadow:none!important; border-radius:9px!important; }
+.whitepaper-page .brand-title-text { color:var(--wp-ink)!important; background:none!important; -webkit-text-fill-color:var(--wp-ink)!important; font-family:"Inter Tight","Inter",sans-serif!important; font-size:1.2rem!important; font-weight:700!important; letter-spacing:-.035em!important; }
+.whitepaper-page .brand-tag { color:var(--wp-blue)!important; background:#f2f3ff!important; border:1px solid #d9dcff!important; font-family:"Roboto Mono",monospace!important; }
+.whitepaper-page .nav-link { color:#4e5664!important; }
+.whitepaper-page .nav-link:hover,.whitepaper-page .nav-link.active { color:var(--wp-blue)!important; }
+.whitepaper-page .nav-status { color:#4e5664!important; background:#fff!important; border:1px solid var(--wp-line)!important; font-family:"Roboto Mono",monospace!important; }
+.whitepaper-page .nav-pulse { background:#16865b!important; box-shadow:none!important; }
+.whitepaper-page .nav-cta { color:#fff!important; background:var(--wp-blue)!important; border:1px solid var(--wp-blue)!important; box-shadow:none!important; border-radius:8px!important; font-family:"Inter",sans-serif!important; }
+.whitepaper-page .nav-cta:hover { color:#fff!important; background:#0000d9!important; border-color:#0000d9!important; box-shadow:0 4px 12px rgba(0,0,255,.16)!important; transform:translateY(-1px); }
+.whitepaper-page .doc-layout { width:min(100%,1580px)!important; max-width:1580px!important; margin:0 auto!important; padding:28px clamp(18px,2.8vw,40px) 56px!important; grid-template-columns:205px minmax(0,1fr) 205px!important; gap:24px!important; align-items:start!important; }
+.whitepaper-page .doc-layout > aside:first-child { position:sticky!important; top:88px!important; height:calc(100vh - 112px)!important; padding:8px 14px 12px 0!important; border-right:1px solid var(--wp-line)!important; border-left:0!important; background:transparent!important; }
+.whitepaper-page .sidebar-heading { color:#717886!important; font-family:"Roboto Mono",monospace!important; font-size:10px!important; font-weight:600!important; letter-spacing:.09em!important; margin:18px 0 7px!important; }
+.whitepaper-page .doc-nav-item { color:#4b5360!important; font-family:"Inter",sans-serif!important; font-size:12px!important; font-weight:500!important; line-height:1.4!important; border-radius:7px!important; padding:8px 10px!important; border-left:2px solid transparent!important; }
+.whitepaper-page .doc-nav-item:hover { color:var(--wp-blue)!important; background:#f0f2ff!important; }
+.whitepaper-page .doc-nav-item.active { color:var(--wp-blue)!important; background:#f0f2ff!important; border-left:2px solid var(--wp-blue)!important; font-weight:650!important; }
+.whitepaper-page .doc-layout > main { min-width:0!important; max-width:none!important; padding:0!important; }
+.whitepaper-page #docViewer,.whitepaper-page .doc-content { max-width:none!important; width:100%!important; padding:clamp(28px,4.2vw,64px)!important; border:1px solid var(--wp-line)!important; border-radius:16px!important; background:var(--wp-paper)!important; box-shadow:0 8px 28px rgba(17,24,39,.045)!important; color:var(--wp-ink)!important; overflow-wrap:anywhere!important; line-height:1.72!important; }
+.whitepaper-page #docViewer > h1 { color:var(--wp-ink)!important; font-family:"Inter Tight","Inter",sans-serif!important; font-size:clamp(36px,4.2vw,54px)!important; font-weight:600!important; letter-spacing:-.055em!important; line-height:1.04!important; margin:0 0 16px!important; padding:0 0 22px!important; border-bottom:1px solid var(--wp-line)!important; background:none!important; -webkit-text-fill-color:var(--wp-ink)!important; }
+.whitepaper-page #docViewer > h1 + p { color:var(--wp-blue)!important; font-family:"Roboto Mono",monospace!important; font-size:10px!important; font-weight:600!important; letter-spacing:.09em!important; line-height:1.5!important; text-transform:uppercase!important; margin:0 0 10px!important; padding:0!important; border:0!important; max-width:none!important; }
+.whitepaper-page #docViewer > h1 + p + p { color:#353c48!important; font-family:"Inter Tight","Inter",sans-serif!important; font-size:clamp(18px,1.8vw,22px)!important; font-weight:450!important; line-height:1.45!important; letter-spacing:-.025em!important; margin:0 0 18px!important; padding:0!important; border:0!important; max-width:68ch!important; }
+.whitepaper-page #docViewer > h1 + p + p + p { color:var(--wp-dim)!important; font-family:"Roboto Mono",monospace!important; font-size:11px!important; line-height:1.6!important; margin:0 0 18px!important; padding:0!important; border:0!important; max-width:none!important; }
+.whitepaper-page .doc-content h2 { color:var(--wp-ink)!important; font-family:"Inter Tight","Inter",sans-serif!important; font-size:clamp(24px,2.4vw,31px)!important; font-weight:600!important; letter-spacing:-.04em!important; line-height:1.15!important; margin:3.5rem 0 1rem!important; padding:0 0 12px!important; border-bottom:1px solid var(--wp-line-soft)!important; }
+.whitepaper-page .doc-content h3 { color:#252a33!important; font-family:"Inter Tight","Inter",sans-serif!important; font-size:19px!important; font-weight:600!important; letter-spacing:-.025em!important; line-height:1.3!important; margin:2rem 0 .75rem!important; }
+.whitepaper-page .doc-content h4 { color:#343b47!important; font-family:"Inter",sans-serif!important; font-size:15px!important; font-weight:650!important; margin:1.5rem 0 .5rem!important; }
+.whitepaper-page .doc-content p,.whitepaper-page .doc-content li { color:#343b47!important; font-family:"Inter",sans-serif!important; font-size:15px!important; font-weight:400!important; line-height:1.78!important; max-width:78ch!important; }
+.whitepaper-page .doc-content p { margin:0 0 1.1rem!important; }
+.whitepaper-page .doc-content strong { color:#17191f!important; font-weight:650!important; }
+.whitepaper-page .doc-content ul,.whitepaper-page .doc-content ol { color:#343b47!important; margin:0 0 1.35rem!important; padding-left:1.45rem!important; }
+.whitepaper-page .doc-content li { margin:.35rem 0!important; padding-left:.15rem!important; }
+.whitepaper-page .doc-content a { color:var(--wp-blue)!important; text-decoration:underline!important; text-decoration-color:rgba(0,0,255,.3)!important; text-underline-offset:3px!important; border:0!important; }
+.whitepaper-page .doc-content a:hover { text-decoration-color:var(--wp-blue)!important; }
+.whitepaper-page .doc-content .table-scroll { border:1px solid var(--wp-line)!important; border-radius:10px!important; background:#fff!important; scrollbar-color:#b1b7c3 #eef0f3!important; }
+.whitepaper-page .doc-content table { width:100%!important; border-collapse:separate!important; border-spacing:0!important; background:#fff!important; border:0!important; border-radius:0!important; box-shadow:none!important; color:var(--wp-ink)!important; font-size:13px!important; margin:0!important; }
+.whitepaper-page .doc-content th { background:#eef0f3!important; color:#17191f!important; font-family:"Inter",sans-serif!important; font-size:11px!important; font-weight:700!important; line-height:1.45!important; text-transform:uppercase!important; letter-spacing:.035em!important; padding:12px 14px!important; border:0!important; border-bottom:1px solid #dee1e7!important; }
+.whitepaper-page .doc-content td { color:#343b47!important; background:#fff!important; font-size:13px!important; line-height:1.6!important; padding:12px 14px!important; border:0!important; border-bottom:1px solid #eef0f3!important; }
+.whitepaper-page .doc-content tr:last-child td { border-bottom:0!important; }
+.whitepaper-page .doc-content tr:nth-child(even) td { background:#fafbfc!important; }
+.whitepaper-page .doc-content code { color:#1e2a5a!important; background:#f0f2ff!important; border:1px solid #dfe3ff!important; border-radius:4px!important; padding:.12em .38em!important; font-family:"Roboto Mono",monospace!important; font-size:.84em!important; white-space:normal; }
+.whitepaper-page .doc-content pre { background:#f5f6f8!important; border:1px solid var(--wp-line)!important; border-radius:10px!important; padding:18px!important; overflow:auto!important; }
+.whitepaper-page .doc-content pre code { display:block!important; color:#242b36!important; background:transparent!important; border:0!important; padding:0!important; font-size:12px!important; line-height:1.7!important; white-space:pre!important; }
+.whitepaper-page .doc-content blockquote { color:#30394a!important; background:#f2f4ff!important; border-left:3px solid var(--wp-blue)!important; border-radius:0 8px 8px 0!important; padding:14px 18px!important; margin:1.5rem 0!important; }
+.whitepaper-page .doc-content blockquote strong { color:var(--wp-blue)!important; }
+.whitepaper-page .doc-content .doc-divider { border:0!important; border-top:1px solid var(--wp-line)!important; margin:2.4rem 0!important; }
+.whitepaper-page .doc-content .doc-toc { display:none!important; background:#f7f8fa!important; border:1px solid var(--wp-line)!important; border-radius:10px!important; padding:18px!important; margin:1.5rem 0 2rem!important; }
+.whitepaper-page .forta-toc-sidebar { position:sticky!important; top:90px!important; height:calc(100vh - 112px)!important; padding:10px 0 10px 14px!important; border-left:1px solid var(--wp-line)!important; border-right:0!important; background:transparent!important; }
+.whitepaper-page .forta-toc-title { color:#717886!important; font-family:"Roboto Mono",monospace!important; font-size:10px!important; font-weight:600!important; letter-spacing:.09em!important; }
+.whitepaper-page .forta-toc-link { color:#626b79!important; font-family:"Inter",sans-serif!important; font-size:11px!important; line-height:1.45!important; }
+.whitepaper-page .forta-toc-link:hover,.whitepaper-page .forta-toc-link.active { color:var(--wp-blue)!important; }
+.whitepaper-page footer { background:#15171c!important; color:#eef0f3!important; border-top:1px solid #292d35!important; }
+.whitepaper-page footer a { color:#bfc7d4!important; }
+.whitepaper-page .docs-menu-toggle,.whitepaper-page .docs-mobile-nav { background:#fff!important; border:1px solid var(--wp-line)!important; color:var(--wp-ink)!important; box-shadow:0 8px 24px rgba(17,24,39,.08)!important; }
+@media(max-width:1180px) {
+  .whitepaper-page .doc-layout { grid-template-columns:190px minmax(0,1fr)!important; gap:22px!important; }
+  .whitepaper-page .forta-toc-sidebar { display:none!important; }
+  .whitepaper-page .doc-content .doc-toc { display:block!important; }
+}
+@media(max-width:900px) {
+  .whitepaper-page .doc-layout { grid-template-columns:minmax(0,1fr)!important; padding:18px clamp(14px,3vw,24px) 40px!important; }
+  .whitepaper-page .doc-layout > aside:first-child { display:none!important; }
+  .whitepaper-page .doc-content,.whitepaper-page #docViewer { padding:clamp(22px,5vw,38px)!important; }
+  .whitepaper-page .doc-content .doc-toc { display:block!important; }
+}
+@media(max-width:600px) {
+  .whitepaper-page .nav-container { padding:10px 14px!important; }
+  .whitepaper-page .doc-layout { padding:12px 10px 30px!important; }
+  .whitepaper-page .doc-content,.whitepaper-page #docViewer { padding:22px 18px!important; border-radius:12px!important; }
+  .whitepaper-page #docViewer > h1 { font-size:35px!important; }
+  .whitepaper-page .doc-content h2 { font-size:25px!important; margin-top:2.6rem!important; }
+  .whitepaper-page .doc-content table { font-size:12px!important; }
+  .whitepaper-page .doc-content th,.whitepaper-page .doc-content td { padding:10px!important; }
+  .whitepaper-page .doc-content .doc-toc ol { grid-template-columns:1fr!important; }
+}
+
+.whitepaper-page #wallet-connect-btn { display:none!important; }
+.whitepaper-page #whitepaper-launch-app { display:inline-flex!important; }
+.whitepaper-page .newsletter-box { display:none!important; }
+.whitepaper-page .footer-links-grid { grid-template-columns:repeat(3,minmax(0,1fr))!important; }
+.whitepaper-page .footer-col:last-child { display:none!important; }
+.whitepaper-page .footer-col:first-child li:last-child { display:none!important; }
+
+/* Whitepaper-only appearance control. This selector never applies to Docs, FAQ or app pages. */
+.whitepaper-theme-toggle {
+  display:none;
+  min-height:42px;
+  align-items:center;
+  justify-content:center;
+  gap:.45rem;
+  padding:.55rem .85rem;
+  border:1px solid var(--wp-line);
+  border-radius:8px;
+  background:var(--wp-paper);
+  color:var(--wp-ink);
+  font-family:"Inter",sans-serif;
+  font-size:.82rem;
+  font-weight:650;
+  white-space:nowrap;
+  cursor:pointer;
+  transition:background .18s ease,border-color .18s ease,color .18s ease;
+}
+.whitepaper-page .whitepaper-theme-toggle { display:inline-flex!important; }
+.whitepaper-page .whitepaper-theme-toggle:hover { border-color:var(--wp-blue); color:var(--wp-blue); }
+.whitepaper-page .whitepaper-theme-toggle:focus-visible { outline:2px solid var(--wp-blue); outline-offset:3px; }
+
+/* Dark palette is activated only after /whitepaper sets data-theme="dark" on its body. */
+body.whitepaper-page[data-theme="dark"] {
+  --wp-ink:#edf1f7;
+  --wp-muted:#c0c8d4;
+  --wp-dim:#929eae;
+  --wp-line:#303a49;
+  --wp-line-soft:#252f3c;
+  --wp-paper:#121a25;
+  --wp-canvas:#0b1119;
+  --doc-accent:#8298ff;
+  background:var(--wp-canvas)!important;
+  color:var(--wp-ink)!important;
+}
+body.whitepaper-page[data-theme="dark"] header.sec-header {
+  background:rgba(12,18,27,.96)!important;
+  border-bottom-color:var(--wp-line)!important;
+  box-shadow:0 1px 0 rgba(0,0,0,.25)!important;
+}
+body.whitepaper-page[data-theme="dark"] .brand-link,
+body.whitepaper-page[data-theme="dark"] .brand-title-text {
+  color:var(--wp-ink)!important;
+  -webkit-text-fill-color:var(--wp-ink)!important;
+}
+body.whitepaper-page[data-theme="dark"] .logo-badge {
+  background:#121a25!important;
+  border-color:var(--wp-line)!important;
+}
+body.whitepaper-page[data-theme="dark"] .brand-tag {
+  color:#aab7ff!important;
+  background:#1b2540!important;
+  border-color:#35436d!important;
+}
+body.whitepaper-page[data-theme="dark"] .nav-link,
+body.whitepaper-page[data-theme="dark"] .nav-status {
+  color:#c0c8d4!important;
+}
+body.whitepaper-page[data-theme="dark"] .nav-status {
+  background:#151f2c!important;
+  border-color:var(--wp-line)!important;
+}
+body.whitepaper-page[data-theme="dark"] .nav-link:hover,
+body.whitepaper-page[data-theme="dark"] .nav-link.active {
+  color:#9aa9ff!important;
+}
+body.whitepaper-page[data-theme="dark"] .nav-cta {
+  color:#fff!important;
+  background:#3349d8!important;
+  border-color:#5265ed!important;
+}
+body.whitepaper-page[data-theme="dark"] .nav-cta:hover {
+  background:#4359e8!important;
+  border-color:#7180ff!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-layout > aside:first-child {
+  border-right-color:var(--wp-line)!important;
+}
+body.whitepaper-page[data-theme="dark"] .sidebar-heading,
+body.whitepaper-page[data-theme="dark"] .forta-toc-title {
+  color:#929eae!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-nav-item {
+  color:#b3bdcb!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-nav-item:hover,
+body.whitepaper-page[data-theme="dark"] .doc-nav-item.active {
+  color:#aab7ff!important;
+  background:#1a2340!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-nav-item.active {
+  border-left-color:#8797ff!important;
+}
+body.whitepaper-page[data-theme="dark"] #docViewer,
+body.whitepaper-page[data-theme="dark"] .doc-content {
+  color:var(--wp-ink)!important;
+  background:var(--wp-paper)!important;
+  border-color:var(--wp-line)!important;
+  box-shadow:0 12px 38px rgba(0,0,0,.22)!important;
+}
+body.whitepaper-page[data-theme="dark"] #docViewer > h1 {
+  color:#f2f5fa!important;
+  -webkit-text-fill-color:#f2f5fa!important;
+  border-bottom-color:var(--wp-line)!important;
+}
+body.whitepaper-page[data-theme="dark"] #docViewer > h1 + p {
+  color:#9eacff!important;
+}
+body.whitepaper-page[data-theme="dark"] #docViewer > h1 + p + p {
+  color:#c5ceda!important;
+}
+body.whitepaper-page[data-theme="dark"] #docViewer > h1 + p + p + p {
+  color:#929eae!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content h2 {
+  color:#eef2f8!important;
+  border-bottom-color:var(--wp-line-soft)!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content h3 {
+  color:#dce4f0!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content h4 {
+  color:#b9c6ff!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content p,
+body.whitepaper-page[data-theme="dark"] .doc-content li,
+body.whitepaper-page[data-theme="dark"] .doc-content td {
+  color:#c4cedb!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content strong {
+  color:#f0f3f8!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content li::marker {
+  color:#9aa8ff!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content a {
+  color:#aab7ff!important;
+  text-decoration-color:rgba(170,183,255,.45)!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content a:hover {
+  text-decoration-color:#aab7ff!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content .table-scroll {
+  background:#101823!important;
+  border-color:var(--wp-line)!important;
+  scrollbar-color:#586477 #182230!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content table {
+  background:#121a25!important;
+  color:var(--wp-ink)!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content th {
+  color:#edf1f7!important;
+  background:#202b39!important;
+  border-bottom-color:#354152!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content td {
+  color:#c4cedb!important;
+  background:#121a25!important;
+  border-bottom-color:#263241!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content tr:nth-child(even) td {
+  background:#17212e!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content code {
+  color:#c2cbff!important;
+  background:#202946!important;
+  border-color:#35436d!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content pre {
+  background:#0b1119!important;
+  border-color:#303a49!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content pre code {
+  color:#d2d9e5!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content blockquote {
+  color:#d3dbea!important;
+  background:#1a2340!important;
+  border-left-color:#8797ff!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content blockquote strong {
+  color:#b4c0ff!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content .doc-divider {
+  border-top-color:var(--wp-line)!important;
+}
+body.whitepaper-page[data-theme="dark"] .doc-content .doc-toc {
+  color:var(--wp-ink)!important;
+  background:#17212e!important;
+  border-color:var(--wp-line)!important;
+}
+body.whitepaper-page[data-theme="dark"] .forta-toc-sidebar {
+  border-left-color:var(--wp-line)!important;
+}
+body.whitepaper-page[data-theme="dark"] .forta-toc-link {
+  color:#aeb9c8!important;
+}
+body.whitepaper-page[data-theme="dark"] .forta-toc-link:hover,
+body.whitepaper-page[data-theme="dark"] .forta-toc-link.active {
+  color:#aab7ff!important;
+}
+body.whitepaper-page[data-theme="dark"] footer {
+  background:#080d14!important;
+  color:#aeb8c7!important;
+  border-top-color:#27313e!important;
+}
+body.whitepaper-page[data-theme="dark"] footer a {
+  color:#c4cde0!important;
+}
+body.whitepaper-page[data-theme="dark"] .docs-menu-toggle,
+body.whitepaper-page[data-theme="dark"] .docs-mobile-nav {
+  background:#121a25!important;
+  border-color:var(--wp-line)!important;
+  color:var(--wp-ink)!important;
+}
+body.whitepaper-page[data-theme="dark"] .docs-mobile-nav a {
+  background:#17212e!important;
+  border-color:var(--wp-line)!important;
+  color:#c4cedb!important;
+}
+body.whitepaper-page[data-theme="dark"] .docs-mobile-nav a:hover {
+  color:#b4c0ff!important;
+  border-color:#5869d8!important;
+  background:#202946!important;
+}
+body.whitepaper-page[data-theme="dark"] .whitepaper-theme-toggle {
+  color:#edf1f7!important;
+  background:#17212e!important;
+  border-color:#3a4658!important;
+}
+body.whitepaper-page[data-theme="dark"] .whitepaper-theme-toggle:hover {
+  color:#b4c0ff!important;
+  border-color:#8797ff!important;
+}
+@media(max-width:600px) {
+  body.whitepaper-page .nav-actions { gap:.45rem; }
+  body.whitepaper-page .whitepaper-theme-toggle { min-height:40px; padding:.48rem .62rem; font-size:.76rem; }
+}
+
 </style>
 </head>
 <body>
@@ -1239,34 +1575,30 @@
       <!-- Primary navigation links -->
       <nav class="nav-links docs-primary-nav docs-desktop-nav" aria-label="Primary navigation">
         <a href="/#products" class="nav-link">Products</a>
-        <a href="/#features" class="nav-link">Security Mesh</a>
+        <a href="/#features" class="nav-link">Security Platform</a>
         <a href="/dashboard" class="nav-link">Dashboard</a>
         <a href="/whitepaper" class="nav-link" id="nav-whitepaper">Whitepaper</a>
         <a href="/docs" class="nav-link" id="nav-docs">Docs</a>
         <a href="/faq" class="nav-link" id="nav-faq">FAQ</a>
       </nav>
-      <button id="docs-menu-toggle" class="docs-menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="docs-mobile-nav">
-        <i class="fa-solid fa-bars" aria-hidden="true"></i>
-      </button>
+      <button id="docs-menu-toggle" class="docs-menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="docs-mobile-nav">Menu</button>
       <nav id="docs-mobile-nav" class="docs-mobile-nav" aria-label="Mobile navigation" hidden>
         <a href="/#products">Products</a>
-        <a href="/#features">Security Mesh</a>
+        <a href="/#features">Security Platform</a>
         <a href="/dashboard">Dashboard</a>
         <a href="/whitepaper">Whitepaper</a>
         <a href="/docs">Docs</a>
         <a href="/faq">FAQ</a>
       </nav>
 
-      <!-- Nav actions with live indicator + Connect Wallet -->
+      <!-- Documentation navigation actions -->
       <div class="nav-actions">
         <div class="nav-status">
           <span class="nav-pulse"></span>
           <span>Base Mainnet</span>
         </div>
-        <button id="wallet-connect-btn" class="nav-cta btn-connect-wallet" onclick="handleWalletClick()">
-          <i class="fa-solid fa-wallet" style="margin-right: 0.35rem;"></i>
-          <span id="wallet-btn-label">Connect Wallet</span>
-        </button>
+        <button type="button" id="whitepaper-theme-toggle" class="whitepaper-theme-toggle" aria-label="Switch to dark mode" aria-pressed="false">Dark mode</button>
+        <a href="/dashboard" id="whitepaper-launch-app" class="nav-cta">Launch App</a>
       </div>
     </div>
   </header>
@@ -1275,22 +1607,22 @@
     <!-- Sidebar Navigation -->
     <aside>
       <div class="sidebar-heading">Core Documentation</div>
-      <a href="/docs" class="doc-nav-item" data-doc="index"><i class="fa-solid fa-book-open"></i> Overview</a>
-      <a href="/whitepaper" class="doc-nav-item" data-doc="whitepaper"><i class="fa-solid fa-file-contract"></i> Whitepaper</a>
-      <a href="/faq" class="doc-nav-item" data-doc="faq"><i class="fa-solid fa-circle-question"></i> FAQ</a>
+      <a href="/docs" class="doc-nav-item" data-doc="index"> Overview</a>
+      <a href="/whitepaper" class="doc-nav-item" data-doc="whitepaper"> Whitepaper</a>
+      <a href="/faq" class="doc-nav-item" data-doc="faq"> FAQ</a>
 
       <div class="sidebar-heading">Architecture & Tools</div>
-      <a href="/docs/architecture" class="doc-nav-item" data-doc="architecture"><i class="fa-solid fa-sitemap"></i> Architecture</a>
-      <a href="/docs/security-model" class="doc-nav-item" data-doc="security-model"><i class="fa-solid fa-shield-virus"></i> Security Model</a>
-      <a href="/docs/mcp-tools" class="doc-nav-item" data-doc="mcp-tools"><i class="fa-solid fa-robot"></i> 7 MCP Tools</a>
-      <a href="/docs/api-reference" class="doc-nav-item" data-doc="api-reference"><i class="fa-solid fa-code"></i> API Reference</a>
-      <a href="/docs/getting-started" class="doc-nav-item" data-doc="getting-started"><i class="fa-solid fa-rocket"></i> Getting Started</a>
+      <a href="/docs/architecture" class="doc-nav-item" data-doc="architecture"> Architecture</a>
+      <a href="/docs/security-model" class="doc-nav-item" data-doc="security-model"> Security Model</a>
+      <a href="/docs/mcp-tools" class="doc-nav-item" data-doc="mcp-tools"> MCP Tools</a>
+      <a href="/docs/api-reference" class="doc-nav-item" data-doc="api-reference"> API Reference</a>
+      <a href="/docs/getting-started" class="doc-nav-item" data-doc="getting-started"> Getting Started</a>
 
       <div class="sidebar-heading">Evaluation & Future</div>
-      <a href="/docs/ai-security-agent" class="doc-nav-item" data-doc="ai-security-agent"><i class="fa-solid fa-user-shield"></i> AI Security Agent (Planned)</a>
-      <a href="/docs/limitations-roadmap" class="doc-nav-item" data-doc="limitations-roadmap"><i class="fa-solid fa-road"></i> Limitations & Roadmap</a>
-      <a href="/docs/judge-brief" class="doc-nav-item" data-doc="judge-brief"><i class="fa-solid fa-award"></i> Judge Brief</a>
-      <a href="/docs/demo-script" class="doc-nav-item" data-doc="demo-script"><i class="fa-solid fa-terminal"></i> Demo Script</a>
+      <a href="/docs/ai-security-agent" class="doc-nav-item" data-doc="ai-security-agent"> AI Security Agent — Design Proposal</a>
+      <a href="/docs/limitations-roadmap" class="doc-nav-item" data-doc="limitations-roadmap"> Limitations & Roadmap</a>
+      <a href="/docs/judge-brief" class="doc-nav-item" data-doc="judge-brief"> Judge Brief</a>
+      <a href="/docs/demo-script" class="doc-nav-item" data-doc="demo-script"> Demo Script</a>
     </aside>
 
     <!-- Main Content Reader -->
@@ -1319,22 +1651,18 @@
         </div>
         <span style="font-weight:800; font-size:1.3rem; letter-spacing:-0.02em; color:#fff;">PayGuard</span>
       </div>
-      <h3>Subscribe to PayGuard Security Intelligence</h3>
-      <p>Get real-time onchain vulnerability disclosures, security research, and network alerts.</p>
-      <form class="newsletter-form" onsubmit="event.preventDefault(); alert('Subscribed successfully!');">
-        <input type="email" placeholder="Enter your institutional email..." required />
-        <button type="submit" class="btn-primary" style="padding: 0.9rem 1.6rem; background: linear-gradient(135deg, #00f5d4 0%, #38bdf8 100%); color:#030712; font-weight:700; border:none; border-radius:10px; cursor:pointer;">Subscribe</button>
-      </form>
+      <h3>Follow PayGuard updates</h3>
+      <p>Email subscriptions are not enabled yet. Follow the <a href="https://github.com/technea/PayGuard" target="_blank" rel="noopener noreferrer">GitHub repository</a> for product updates and release notes.</p>
     </div>
 
     <div class="footer-links-grid">
       <div class="footer-col">
         <h4>Security Platform</h4>
         <ul>
-          <li><a href="/#products">PayGuard Risk</a></li>
-          <li><a href="/#products">Risk Firewall</a></li>
+          <li><a href="/#products">URL Analysis</a></li>
+          <li><a href="/#products">StockShield</a></li>
           <li><a href="/dashboard">Security Dashboard</a></li>
-          <li><a href="/dashboard">Transaction Simulator</a></li>
+          <li><a href="/dashboard">Security checks</a></li>
         </ul>
       </div>
       <div class="footer-col">
@@ -1350,7 +1678,7 @@
         <h4>Ecosystem</h4>
         <ul>
           <li><a href="https://base.org" target="_blank">Base Ecosystem</a></li>
-          <li><a href="/health" target="_blank">System Health</a></li>
+          <li><a href="/health" target="_blank">Service health endpoint</a></li>
           <li><a href="https://github.com/technea/PayGuard" target="_blank">GitHub Repository</a></li>
         </ul>
       </div>
@@ -1358,8 +1686,8 @@
         <h4>Security Commitment</h4>
         <ul style="color:#94a3b8; font-size:0.86rem; line-height:1.7;">
           <li>Verify Before You Trust</li>
-          <li>Autonomous Onchain Protection</li>
-          <li>Decentralized Threat Intelligence</li>
+          <li>Read-only security intelligence</li>
+          <li>Evidence from public sources</li>
         </ul>
       </div>
     </div>
@@ -1384,6 +1712,40 @@
     });
     if (path.includes('whitepaper')) {
       document.body.classList.add('whitepaper-page');
+
+      // This preference belongs only to the Whitepaper route; it does not read
+      // or modify the dashboard / global application theme.
+      const themeToggle = document.getElementById('whitepaper-theme-toggle');
+      const whitepaperThemeKey = 'payguard-whitepaper-theme';
+      let savedWhitepaperTheme = 'light';
+      try {
+        savedWhitepaperTheme = window.localStorage.getItem(whitepaperThemeKey) === 'dark' ? 'dark' : 'light';
+      } catch (error) {
+        // Keep the page usable when browser storage is unavailable.
+      }
+
+      const applyWhitepaperTheme = (theme, persist = false) => {
+        const nextTheme = theme === 'dark' ? 'dark' : 'light';
+        document.body.dataset.theme = nextTheme;
+        if (themeToggle) {
+          const nextLabel = nextTheme === 'dark' ? 'Light mode' : 'Dark mode';
+          themeToggle.textContent = nextLabel;
+          themeToggle.setAttribute('aria-label', 'Switch to ' + nextLabel.toLowerCase());
+          themeToggle.setAttribute('aria-pressed', String(nextTheme === 'dark'));
+        }
+        if (persist) {
+          try {
+            window.localStorage.setItem(whitepaperThemeKey, nextTheme);
+          } catch (error) {
+            // Theme still changes for this page view if storage is unavailable.
+          }
+        }
+      };
+
+      applyWhitepaperTheme(savedWhitepaperTheme);
+      themeToggle?.addEventListener('click', () => {
+        applyWhitepaperTheme(document.body.dataset.theme === 'dark' ? 'light' : 'dark', true);
+      });
       document.getElementById('nav-whitepaper')?.classList.add('active');
     } else if (path.includes('faq')) {
       document.getElementById('nav-faq')?.classList.add('active');
@@ -1402,9 +1764,7 @@
         panel.hidden = !open;
         toggle.setAttribute("aria-expanded", String(open));
         toggle.setAttribute("aria-label", open ? "Close navigation menu" : "Open navigation menu");
-        toggle.innerHTML = open
-          ? '<i class="fa-solid fa-xmark" aria-hidden="true"></i>'
-          : '<i class="fa-solid fa-bars" aria-hidden="true"></i>';
+        toggle.textContent = open ? "Close" : "Menu";
         if (!open && restoreFocus) toggle.focus();
       };
 

@@ -1,0 +1,430 @@
+/**
+ * @module mcp/stockshield-tools
+ * @section StockShield MCP tools (read-only adapter)
+ *
+ * A thin adapter over services that already exist:
+ *   - the StockShield backend, reached ONLY through proxyStockShieldRequest
+ *     (same X-API-Key handling, timeouts and strict response validators the
+ *     website uses; the key is read from the environment and never returned);
+ *   - the deterministic trade calculator in public/assets/js/calculators-core.js.
+ *
+ * This module has no market, liquidity, verification or financial logic of its
+ * own. Backend bodies are returned verbatim under `data`. Missing evidence is
+ * reported as UNAVAILABLE with a reason, never as zero, clean or safe.
+ * Nothing here signs, approves, swaps or transfers.
+ */
+import { proxyStockShieldRequest } from "../stockshield-proxy.mjs";
+import { calculateTrade } from "../../public/assets/js/calculators-core.js";
+import { interpretResult } from "./stockshield-interpret.mjs";
+
+const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
+const SOURCE = "PayGuard StockShield backend";
+
+export const CALCULATOR_DEFAULTS = Object.freeze({
+  buyFeePct: 0,
+  sellFeePct: 0,
+  buySlippagePct: 0,
+  sellSlippagePct: 0,
+  concentrationLimitPct: 20,
+  minimumRiskReward: 1.5
+});
+
+const ADDRESS_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["address"],
+  properties: { address: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "Full Base (chain 8453) token contract address. A ticker alone never identifies a token." } }
+};
+
+const COST_PROPERTIES = {
+  buyFeePct: { type: "number", minimum: 0, maximum: 99.999, description: "Default 0 (calculator default)." },
+  sellFeePct: { type: "number", minimum: 0, maximum: 99.999, description: "Default 0 (calculator default)." },
+  buySlippagePct: { type: "number", minimum: 0, maximum: 99.999, description: "Your own assumption, default 0. Not an executable quote." },
+  sellSlippagePct: { type: "number", minimum: 0, maximum: 99.999, description: "Your own assumption, default 0. Not an executable quote." },
+  concentrationLimitPct: { type: "number", exclusiveMinimum: 0, maximum: 100, description: "Default 20 (calculator default)." },
+  minimumRiskReward: { type: "number", exclusiveMinimum: 0, description: "Default 1.5 (calculator default)." }
+};
+
+const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
+const finite = value => (typeof value === "number" && Number.isFinite(value) ? value : null);
+
+function envelope(tool, now, { status, data = null, sources = [], limitations = [], errors = [], extra = {} }) {
+  if (status === "UNAVAILABLE" && errors.length === 0) {
+    errors = sources.map(source => source?.error).filter(Boolean);
+  }
+  const warnings = Array.isArray(extra.warnings) ? extra.warnings : [];
+  return {
+    tool,
+    status,
+    interpretation: interpretResult(tool, { status, data, errors, warnings }),
+    read_only: true,
+    advisory_only: true,
+    observed_at: now().toISOString(),
+    source: SOURCE,
+    sources,
+    data,
+    limitations,
+    errors,
+    ...extra
+  };
+}
+
+/** Map one proxy call to a source record + body. Failures never carry upstream bodies. */
+async function call(proxy, args, now) {
+  const started = now().toISOString();
+  let result;
+  try {
+    result = await proxy({ ...args, clientIp: "mcp" });
+  } catch {
+    result = { status: 502, body: { error: "StockShield service could not be reached. The evidence is unavailable." } };
+  }
+  const ok = result?.status === 200 && isObject(result.body);
+  return {
+    ok,
+    body: ok ? result.body : null,
+    source: {
+      operation: args.operation,
+      http_status: Number.isInteger(result?.status) ? result.status : null,
+      requested_at: started,
+      state: ok ? "OBSERVED" : "UNAVAILABLE",
+      ...(ok ? {} : { error: typeof result?.body?.error === "string" ? result.body.error : "StockShield returned no usable response." })
+    }
+  };
+}
+
+function badAddress(tool, now) {
+  return envelope(tool, now, {
+    status: "INVALID_INPUT",
+    errors: ["A full Base token contract address (0x + 40 hex characters) is required. A ticker or name alone is not enough."]
+  });
+}
+
+const NOT_AN_EXECUTION_QUOTE = "Observed DEX/reference data is not an executable quote and says nothing about price impact for any trade size.";
+
+function backendTool({ name, title, description, schema, run }) {
+  return { name, title, description, inputSchema: schema, run };
+}
+
+export function createStockShieldTools({ proxy = proxyStockShieldRequest, now = () => new Date() } = {}) {
+  const defs = [
+    backendTool({
+      name: "search_stocks",
+      title: "Search Base tokenized stocks",
+      description: "Search the Coinbase tokenized-stock directory by ticker, company name or contract address. Returns the backend's own match status (MATCH_FOUND, MULTIPLE_MATCHES, NOT_FOUND). A ticker match is a lookup only; it does not verify a contract. Use for: \"is this stock on Base?\", resolving a ticker to an address before other tools.",
+      schema: { type: "object", additionalProperties: false, required: ["query"], properties: { query: { type: "string", minLength: 1, maxLength: 100 } } },
+      async run(input) {
+        const query = typeof input?.query === "string" ? input.query.trim() : "";
+        if (!query || query.length > 100) return envelope("search_stocks", now, { status: "INVALID_INPUT", errors: ["query must be 1 to 100 characters."] });
+        const r = await call(proxy, { operation: "search", query }, now);
+        return envelope("search_stocks", now, {
+          status: r.ok ? "OK" : "UNAVAILABLE", data: r.body, sources: [r.source],
+          limitations: ["A directory match identifies a registry record only. Confirm the contract with verify_stock_contract."]
+        });
+      }
+    }),
+    backendTool({
+      name: "get_stock_details",
+      title: "Official identity and contract reference",
+      description: "Issuer/identity evidence for a Base token address from the existing authenticity check (registry match, symbol/name consistency). The backend status is returned unchanged; UNVERIFIED stays UNVERIFIED. Use for: \"who issues this token / is it the official one?\" (pair with verify_stock_contract for a security answer).",
+      schema: ADDRESS_SCHEMA,
+      async run(input) {
+        if (!ADDRESS_RE.test(String(input?.address ?? ""))) return badAddress("get_stock_details", now);
+        const r = await call(proxy, { operation: "authenticity", address: input.address }, now);
+        return envelope("get_stock_details", now, { status: r.ok ? "OK" : "UNAVAILABLE", data: r.body, sources: [r.source] });
+      }
+    }),
+    backendTool({
+      name: "get_stock_price",
+      title: "Latest observed Base DEX price",
+      description: "The latest indexed Base DEX market observation for a token (price, 24h change/volume and liquidity context where the provider returned them). Not a Chainlink NAV, not an executable quote. Missing fields stay missing. Use for: \"what is the price?\".",
+      schema: ADDRESS_SCHEMA,
+      async run(input) {
+        if (!ADDRESS_RE.test(String(input?.address ?? ""))) return badAddress("get_stock_price", now);
+        const r = await call(proxy, { operation: "market", address: input.address }, now);
+        return envelope("get_stock_price", now, {
+          status: r.ok ? "OK" : "UNAVAILABLE", data: r.body, sources: [r.source],
+          limitations: [NOT_AN_EXECUTION_QUOTE, "Compare data.checked_at or the provider timestamps to judge freshness; a missing price means the provider returned none, not zero."]
+        });
+      }
+    }),
+    backendTool({
+      name: "get_stock_liquidity",
+      title: "Pool liquidity assessment",
+      description: "The existing liquidity check: indexed pools, reported depth, exclusions and its own status. Aggregate liquidity is provider-reported depth and is never converted into a price-impact estimate here. Use for: \"is there enough liquidity?\".",
+      schema: ADDRESS_SCHEMA,
+      async run(input) {
+        if (!ADDRESS_RE.test(String(input?.address ?? ""))) return badAddress("get_stock_liquidity", now);
+        const r = await call(proxy, { operation: "liquidity", address: input.address }, now);
+        return envelope("get_stock_liquidity", now, {
+          status: r.ok ? "OK" : "UNAVAILABLE", data: r.body, sources: [r.source],
+          limitations: [NOT_AN_EXECUTION_QUOTE, "Price impact is not inferred from aggregate liquidity."]
+        });
+      }
+    }),
+    backendTool({
+      name: "get_stock_market_overview",
+      title: "Base tokenized stock market overview",
+      description: "Directory-wide market observations from the existing discovery snapshot. Returns coverage counts and up to `limit` rows ordered by provider-reported liquidity (rows with no reported liquidity come last, never as zero). Use for: market-wide questions, not for one token.",
+      schema: { type: "object", additionalProperties: false, properties: { limit: { type: "integer", minimum: 1, maximum: 100, default: 20 } } },
+      async run(input) {
+        const limit = Number.isInteger(input?.limit) ? Math.min(Math.max(input.limit, 1), 100) : 20;
+        const r = await call(proxy, { operation: "discovery" }, now);
+        if (!r.ok) return envelope("get_stock_market_overview", now, { status: "UNAVAILABLE", sources: [r.source], errors: [r.source.error] });
+        const stocks = Array.isArray(r.body.stocks) ? r.body.stocks : [];
+        const liquidityOf = s => finite(s?.market?.liquidity?.reported_total_liquidity_usd);
+        const ordered = stocks.map((s, i) => ({ s, i, liq: liquidityOf(s) }))
+          .sort((a, b) => (b.liq ?? -1) - (a.liq ?? -1) || a.i - b.i);
+        return envelope("get_stock_market_overview", now, {
+          status: r.body.status === "AVAILABLE" || r.body.status === "REFERENCE_DATA_AVAILABLE" ? "OK" : "PARTIAL",
+          sources: [r.source],
+          data: {
+            directory_status: r.body.status,
+            directory_total: stocks.length,
+            with_price: stocks.filter(s => finite(s?.market?.price_usd) !== null).length,
+            with_reported_liquidity: ordered.filter(o => o.liq !== null).length,
+            returned: Math.min(limit, ordered.length),
+            rows: ordered.slice(0, limit).map(o => o.s)
+          },
+          limitations: ["Counts are of provider responses. Unavailable does not mean zero.", NOT_AN_EXECUTION_QUOTE]
+        });
+      }
+    }),
+    backendTool({
+      name: "compare_stock_markets",
+      title: "Compare observed markets side by side",
+      description: "Compare 2 to 5 tokens. Each entry is a full Base address or a ticker/name that resolves to exactly one directory match; ambiguous or unknown entries are reported as unresolved, never guessed. Values come from the existing market observation and are shown side by side; missing values stay null. Use for: \"compare NVDAc and AAPLc\".",
+      schema: { type: "object", additionalProperties: false, required: ["tokens"], properties: { tokens: { type: "array", minItems: 2, maxItems: 5, items: { type: "string", minLength: 1, maxLength: 100 } } } },
+      async run(input) {
+        const tokens = Array.isArray(input?.tokens) ? input.tokens.map(t => String(t ?? "").trim()) : [];
+        if (tokens.length < 2 || tokens.length > 5 || tokens.some(t => !t || t.length > 100)) {
+          return envelope("compare_stock_markets", now, { status: "INVALID_INPUT", errors: ["tokens must contain 2 to 5 non-empty entries (address, ticker or name)."] });
+        }
+        const sources = [];
+        const rows = await Promise.all(tokens.map(async requested => {
+          let address = ADDRESS_RE.test(requested) ? requested : null;
+          let identity = null;
+          if (!address) {
+            const s = await call(proxy, { operation: "search", query: requested }, now);
+            sources.push(s.source);
+            const matches = Array.isArray(s.body?.matches) ? s.body.matches : [];
+            if (s.ok && s.body.status === "MATCH_FOUND" && matches.length === 1 && ADDRESS_RE.test(String(matches[0]?.contract_address ?? ""))) {
+              address = matches[0].contract_address;
+              identity = { symbol: matches[0].symbol ?? null, name: matches[0].name ?? null };
+            } else {
+              return { requested, resolved: false, reason: !s.ok ? "SEARCH_UNAVAILABLE" : s.body.status === "MULTIPLE_MATCHES" ? "AMBIGUOUS_MATCH" : "NOT_FOUND",
+                candidates: s.ok ? matches.slice(0, 5).map(m => ({ symbol: m?.symbol ?? null, name: m?.name ?? null, contract_address: m?.contract_address ?? null })) : [] };
+            }
+          }
+          const m = await call(proxy, { operation: "market", address }, now);
+          sources.push(m.source);
+          const market = m.body;
+          return {
+            requested, resolved: true, address, ...(identity ? { identity } : {}),
+            market_state: m.ok ? "OBSERVED" : "UNAVAILABLE",
+            price_usd: finite(market?.price_usd),
+            price_change_24h_pct: finite(market?.price_change_24h_pct),
+            volume_24h_usd: finite(market?.volume_24h_usd),
+            liquidity_reported_usd: finite(market?.liquidity?.reported_total_liquidity_usd),
+            market_status: market?.status ?? null,
+            market_source: market?.price_source ?? null,
+            market_checked_at: market?.checked_at ?? null
+          };
+        }));
+        const resolved = rows.filter(r => r.resolved);
+        return envelope("compare_stock_markets", now, {
+          status: resolved.length === rows.length && resolved.every(r => r.market_state === "OBSERVED") ? "OK" : "PARTIAL",
+          sources,
+          data: { rows },
+          limitations: ["Null means the provider returned no value for that field; it is not zero and is not estimated.", NOT_AN_EXECUTION_QUOTE]
+        });
+      }
+    }),
+    backendTool({
+      name: "verify_stock_contract",
+      title: "Contract identity and security evidence",
+      description: "Combines the existing issuer/identity check with the existing contract audit for one Base address. Each status is returned as the backend reported it. Only the identity check's own VERIFIED status means the registry matched; an unavailable audit is UNVERIFIED, never clean. Use for: \"is this the official contract?\" and, with get_stock_risk_report, \"is it risky?\".",
+      schema: ADDRESS_SCHEMA,
+      async run(input) {
+        if (!ADDRESS_RE.test(String(input?.address ?? ""))) return badAddress("verify_stock_contract", now);
+        const [identity, audit] = await Promise.all([
+          call(proxy, { operation: "authenticity", address: input.address }, now),
+          call(proxy, { operation: "contractSecurity", address: input.address }, now)
+        ]);
+        return envelope("verify_stock_contract", now, {
+          status: identity.ok && audit.ok ? "OK" : "PARTIAL",
+          sources: [identity.source, audit.source],
+          data: {
+            identity_status: identity.body?.status ?? "NOT_CHECKED",
+            contract_audit_status: audit.body?.status ?? "NOT_CHECKED",
+            identity,
+            contract_audit: audit.ok ? audit.body : null
+          },
+          limitations: ["Never infer authenticity from a ticker. Results are observations, not an audit."]
+        });
+      }
+    }),
+    backendTool({
+      name: "get_stock_nav",
+      title: "Chainlink NAV / issuer reference",
+      description: "The existing NAV/reference comparison for a Base token: the issuer's Chainlink-based reference price versus the observed Base DEX price, with the backend's own staleness and status. The NAV is a reference, never an executable price. Use for: \"what is the issuer/NAV reference?\" and NAV-versus-DEX gaps.",
+      schema: ADDRESS_SCHEMA,
+      async run(input) {
+        if (!ADDRESS_RE.test(String(input?.address ?? ""))) return badAddress("get_stock_nav", now);
+        const r = await call(proxy, { operation: "nav", address: input.address }, now);
+        return envelope("get_stock_nav", now, {
+          status: r.ok ? "OK" : "UNAVAILABLE", data: r.body, sources: [r.source],
+          limitations: ["A NAV/reference price is not an executable market price.", "Check the reference timestamp in data; stale or missing NAV is reported by the backend, not filled in."]
+        });
+      }
+    }),
+    backendTool({
+      name: "get_stock_risk_report",
+      title: "Consolidated StockShield inspection",
+      description: "The existing one-call StockShield inspection for a Base address: identity, NAV/oracle, liquidity, manipulation signals and contract findings with an overall status. UNVERIFIED and NOT_CHECKED are preserved; missing evidence is never clean. Use for: \"is this risky?\" and complete assessments.",
+      schema: ADDRESS_SCHEMA,
+      async run(input) {
+        if (!ADDRESS_RE.test(String(input?.address ?? ""))) return badAddress("get_stock_risk_report", now);
+        const r = await call(proxy, { operation: "inspect", address: input.address }, now);
+        return envelope("get_stock_risk_report", now, {
+          status: r.ok ? "OK" : "UNAVAILABLE", data: r.body, sources: [r.source],
+          limitations: ["Results are observations, not an audit or investment advice."]
+        });
+      }
+    })
+  ];
+  return [...defs, ...calculatorTools(now)].map(freezeTool);
+}
+
+function calculatorResult(tool, now, input, result, assumptions, pick) {
+  if (!result.valid) {
+    return envelope(tool, now, { status: "INVALID_INPUT", errors: result.errors, extra: { warnings: result.warnings ?? [] } });
+  }
+  return envelope(tool, now, {
+    status: "OK",
+    sources: [{ operation: "calculators-core.calculateTrade", state: "COMPUTED", note: "Deterministic calculator shared with the website. No market data is fetched." }],
+    data: pick(result),
+    limitations: ["Illustrative arithmetic on the numbers you supplied. Slippage and fees are your assumptions, not quotes. Price impact is not modeled."],
+    extra: { warnings: result.warnings, assumptions }
+  });
+}
+
+function costInputs(input) {
+  const out = {};
+  const assumptions = {};
+  for (const [key, fallback] of Object.entries(CALCULATOR_DEFAULTS)) {
+    const supplied = input?.[key];
+    out[key] = supplied === undefined ? fallback : supplied;
+    assumptions[key] = supplied === undefined ? { value: fallback, source: "calculator default" } : { value: supplied, source: "caller" };
+  }
+  return { values: out, assumptions };
+}
+
+function calculatorTools(now) {
+  return [
+    backendTool({
+      name: "calculate_position",
+      title: "Risk-sized position (deterministic)",
+      description: "Size a long position from your equity, risk percentage (or fixed risk amount), entry price and stop-loss using the existing trade calculator. Use for: \"how big should my position be?\". Example: equity 5000, riskPct 2. All figures come from that calculator; nothing is invented here.",
+      schema: {
+        type: "object", additionalProperties: false, required: ["equity", "entryPrice", "stopLoss"],
+        properties: {
+          equity: { type: "number", exclusiveMinimum: 0, description: "Portfolio equity in USD." },
+          riskPct: { type: "number", exclusiveMinimum: 0, maximum: 100 },
+          fixedRisk: { type: "number", exclusiveMinimum: 0, description: "Fixed USD risk instead of riskPct." },
+          entryPrice: { type: "number", exclusiveMinimum: 0 },
+          stopLoss: { type: "number", exclusiveMinimum: 0, description: "Must be below entryPrice (long only)." },
+          takeProfit: { type: "number", exclusiveMinimum: 0 },
+          currentPrice: { type: "number", exclusiveMinimum: 0, description: "Defaults to entryPrice." },
+          ...COST_PROPERTIES
+        }
+      },
+      async run(input) {
+        const errors = [];
+        const hasFixed = input?.fixedRisk !== undefined;
+        if (input?.riskPct === undefined && !hasFixed) errors.push("Provide riskPct or fixedRisk.");
+        if (input?.riskPct !== undefined && hasFixed) errors.push("Provide riskPct or fixedRisk, not both.");
+        if (errors.length) return envelope("calculate_position", now, { status: "INVALID_INPUT", errors });
+        const { values, assumptions } = costInputs(input);
+        const base = {
+          ...values, equity: input.equity, stopLoss: input.stopLoss, takeProfit: input.takeProfit,
+          currentPrice: input.currentPrice ?? input.entryPrice,
+          riskMode: hasFixed ? "fixed" : "percent", riskPct: input.riskPct, fixedRisk: input.fixedRisk
+        };
+        if (input.currentPrice === undefined) assumptions.currentPrice = { value: input.entryPrice, source: "defaulted to entryPrice" };
+        // Pass 1: the calculator derives the risk-sized quantity from a one-unit probe lot.
+        const probe = calculateTrade({ ...base, lots: [{ quantity: 1, entryPrice: input.entryPrice }] });
+        if (!probe.valid) return calculatorResult("calculate_position", now, input, probe, assumptions, () => null);
+        const sizedQty = probe.outputs.riskSizedQuantity;
+        if (!(Number.isFinite(sizedQty) && sizedQty > 0)) {
+          return envelope("calculate_position", now, { status: "UNAVAILABLE", errors: ["The calculator could not derive a risk-sized quantity from these inputs."], extra: { warnings: probe.warnings, assumptions } });
+        }
+        // Pass 2: the same calculator evaluates the sized position (exposure, loss at stop, warnings).
+        const sized = calculateTrade({ ...base, lots: [{ quantity: sizedQty, entryPrice: input.entryPrice }] });
+        return calculatorResult("calculate_position", now, input, sized, assumptions, r => ({
+          risk_budget_usd: r.outputs.riskBudget,
+          risk_sized_quantity: sizedQty,
+          risk_sized_notional_usd: r.outputs.riskSizedNotional,
+          invested_capital_usd: r.outputs.investedCapital,
+          maximum_loss_at_stop_usd: r.outputs.maximumLossAtStop,
+          exposure_pct_of_equity: r.outputs.exposurePct,
+          risk_reward: r.outputs.riskReward,
+          break_even_price: r.outputs.breakEvenPrice,
+          remaining_risk_budget_usd: r.outputs.remainingRiskBudget,
+          risk_summary: r.riskSummary
+        }));
+      }
+    }),
+    backendTool({
+      name: "calculate_risk",
+      title: "Risk of an existing or planned position (deterministic)",
+      description: "Evaluate the risk of a long position you describe (quantity, entry, current price, stop-loss) with the existing trade calculator: maximum loss at stop, break-even, exposure versus equity, risk/reward and warnings. Returns the calculator's outputs unchanged. Use for: \"how risky is my existing position?\".",
+      schema: {
+        type: "object", additionalProperties: false, required: ["quantity", "entryPrice", "currentPrice"],
+        properties: {
+          quantity: { type: "number", exclusiveMinimum: 0 },
+          entryPrice: { type: "number", exclusiveMinimum: 0 },
+          currentPrice: { type: "number", exclusiveMinimum: 0 },
+          stopLoss: { type: "number", exclusiveMinimum: 0 },
+          takeProfit: { type: "number", exclusiveMinimum: 0 },
+          equity: { type: "number", exclusiveMinimum: 0 },
+          riskPct: { type: "number", exclusiveMinimum: 0, maximum: 100 },
+          fixedRisk: { type: "number", exclusiveMinimum: 0 },
+          ...COST_PROPERTIES
+        }
+      },
+      async run(input) {
+        const { values, assumptions } = costInputs(input);
+        const result = calculateTrade({
+          ...values, equity: input?.equity, stopLoss: input?.stopLoss, takeProfit: input?.takeProfit,
+          currentPrice: input?.currentPrice, riskPct: input?.riskPct, fixedRisk: input?.fixedRisk,
+          riskMode: input?.fixedRisk !== undefined ? "fixed" : "percent",
+          lots: [{ quantity: input?.quantity, entryPrice: input?.entryPrice }]
+        });
+        return calculatorResult("calculate_risk", now, input, result, assumptions, r => ({ outputs: r.outputs, risk_summary: r.riskSummary }));
+      }
+    })
+  ];
+}
+
+function freezeTool(def) {
+  const run = async input => def.run(isObject(input) ? input : {});
+  return Object.freeze({
+    id: def.name,
+    name: def.name,
+    title: def.title,
+    description: def.description,
+    inputSchema: def.inputSchema,
+    input_schema: def.inputSchema,
+    outputSchema: { type: "object" },
+    output_schema: { type: "object" },
+    annotations: Object.freeze({ readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }),
+    handler: run,
+    execute: run,
+    run
+  });
+}
+
+export const STOCKSHIELD_TOOL_NAMES = Object.freeze([
+  "search_stocks", "get_stock_details", "get_stock_price", "get_stock_liquidity", "get_stock_market_overview",
+  "compare_stock_markets", "verify_stock_contract", "get_stock_nav", "get_stock_risk_report", "calculate_position", "calculate_risk"
+]);

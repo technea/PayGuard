@@ -1,3 +1,4 @@
+import { getRegistrableDomain } from "./domain-intelligence.mjs";
 const DATASET_VERIFIED_AT = "2026-12-12T00:00:00.000Z";
 const COMPANY_DOMAINS = Object.freeze([
   ["Apple","AAPL","apple.com"],["Microsoft","MSFT","microsoft.com"],["NVIDIA","NVDA","nvidia.com"],
@@ -28,9 +29,9 @@ const COMPANY_DOMAINS = Object.freeze([
   investor_relations_url:"https://investor.apple.com/investor-relations/",
   approved_subdomains:Object.freeze(["investor.apple.com"])
   }:{
-  company_name,ticker,registered_domain,verification_status:"VERIFIED",
-  verified_at:DATASET_VERIFIED_AT,verification_basis:"OFFICIAL_COMPANY_DOMAIN",
-  verification_source:`https://${registered_domain}/`,investor_relations_url:null,approved_subdomains:Object.freeze([])
+  company_name,ticker,registered_domain,verification_status:"UNVERIFIED_CANDIDATE",
+  verified_at:null,verification_basis:"CANDIDATE_DOMAIN_ONLY",
+  verification_source:null,investor_relations_url:null,approved_subdomains:Object.freeze([])
 })));
 
 const levenshtein = (a,b) => {
@@ -59,7 +60,7 @@ function parseStockUrl(raw) {
   if(!["http:","https:"].includes(url.protocol) || !url.hostname || url.username || url.password) throw new TypeError("Only public HTTP/HTTPS URLs without embedded credentials are accepted.");
   const host=hostToAscii(url.hostname);
   if(!host || host==="localhost" || host.endsWith(".localhost") || host.endsWith(".local") || /^\d+(?:\.\d+){3}$/.test(host) || host.includes(":")) throw new TypeError("A public company website hostname is required.");
-  return {url,host,registeredDomain:host.split(".").slice(-2).join(".")};
+  return {url,host,registeredDomain:getRegistrableDomain(host)||host.split(".").slice(-2).join(".")};
 }
 
 export function matchStockCompanyDomain(host, registry=COMPANY_DOMAINS) {

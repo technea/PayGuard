@@ -1426,7 +1426,7 @@
     </button>
     <ul class="nav-links" id="landingNavLinks">
       <li><a href="#products">Products</a></li>
-      <li><a href="#agent">Agent</a></li>
+      <li><a href="/agentic">Agent</a></li>
       <li><a href="#features">Agent flow</a></li>
       <li><a href="/dashboard">Dashboard</a></li>
       <li><a href="/whitepaper">Whitepaper</a></li>
@@ -1453,13 +1453,12 @@
       </div>
 
       <h1 class="hero-title">
-        A read-only
-        <span class="gradient-text">security agent</span>
-        for Base
+        Check website URLs and Base tokenized stocks
+        <span class="gradient-text">before you trust them.</span>
       </h1>
 
       <p class="hero-subtitle">
-        PayGuard gives agents an evidence trail before they inspect a Base tokenized stock, evaluate a contract, or preflight an x402 payment. It explains what was checked, what was blocked, and what remains unknown.
+        PayGuard analyzes submitted URLs for phishing and domain-risk signals, and reviews Base tokenized-stock addresses against issuer references, available contract-security checks, and provider-reported pool liquidity. Each result shows its evidence and what remains unverified. All checks are read-only—no wallet connection, signatures, or transactions.
       </p>
 
       <div class="cta-group">
@@ -1475,9 +1474,7 @@
     <div class="visual-container">
       <div class="hud-card hud-threat">
         <div class="threat-icon">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-          </svg>
+          
         </div>
         <div>
           <div class="hud-threat-title">&bull; URL CHECK COMPLETE</div>
@@ -1497,7 +1494,7 @@
     </div>
   </section>
 
-  <!-- Base-first ecosystem scope; other integrations are planned -->
+  <!-- Current network support -->
   <div class="trust-bar">
     <div class="trust-item">
       <img src="/assets/logo_base.svg" alt="Base Logo" width="28" height="28" />
@@ -1505,15 +1502,15 @@
     </div>
     <div class="trust-item">
       <img src="/assets/logo_bnb.svg" alt="BNB Chain Logo" width="28" height="28" />
-      <span class="trust-name">Planned</span>
+      <span class="trust-name">Not supported</span>
     </div>
     <div class="trust-item">
       <img src="/assets/logo_near.svg" alt="NEAR Logo" width="28" height="28" />
-      <span class="trust-name">Planned</span>
+      <span class="trust-name">Not supported</span>
     </div>
     <div class="trust-item">
       <img src="/assets/logo_robinhood.svg" alt="Robinhood Logo" width="28" height="28" />
-      <span class="trust-name">Planned</span>
+      <span class="trust-name">Not supported</span>
     </div>
   </div>
 
@@ -1524,7 +1521,7 @@
       <div class="product-card">
         <div>
           <h3>StockShield Agent</h3>
-          <p>The dashboard agent checks issuer references, exact Base contract identity, reported liquidity, freshness, and policy outcomes for tokenized stocks. Missing evidence remains visible.</p>
+          <p>The dashboard agent checks issuer identity, exact Base contract details, pool liquidity, market freshness, and policy outcomes for tokenized stocks. Missing evidence remains visible.</p>
         </div>
         <a href="/dashboard#agent" class="card-btn">Open StockShield Agent &rarr;</a>
       </div>
@@ -1543,13 +1540,13 @@
     <div>
       <div class="agent-showcase-kicker">STOCKSHIELD AGENT · BASE 8453</div>
       <h2 class="agent-showcase-title" id="agent-showcase-title">A security Agent that <span>shows its work.</span></h2>
-      <p class="agent-showcase-copy">The Agent workspace turns issuer references, contract identity, liquidity, price freshness, and policy outcomes into a readable evidence trail. It can explain a blocked condition before action. It cannot sign, settle, transfer, or trade.</p>
+      <p class="agent-showcase-copy">The PayGuard Agent connects AI clients to Base-first security intelligence through MCP. Explore its tools, connect your preferred AI client, and learn how to use the evidence safely. PayGuard remains read-only: it cannot sign, settle, transfer, or trade.</p>
       <ul class="agent-showcase-points">
         <li><strong>Input</strong>Base observations</li>
         <li><strong>Policy</strong>Deterministic checks</li>
         <li><strong>Output</strong>Advisory evidence</li>
       </ul>
-      <div class="cta-group" style="margin-top:1.7rem;"><a href="/dashboard#agent" class="btn-primary">Open Agent Workspace <span>&rarr;</span></a><a href="/whitepaper#agent-security-shipped-boundary-and-future-coordination" class="btn-secondary">Read the boundary</a></div>
+      <div class="cta-group" style="margin-top:1.7rem;"><a href="/agentic" class="btn-primary">Explore the Agent &amp; Install MCP <span>&rarr;</span></a><a href="/whitepaper#agent-security-shipped-boundary-and-future-coordination" class="btn-secondary">Read the boundary</a></div>
     </div>
     <div class="agent-stage-3d" aria-label="Decorative 3D visualization of evidence flowing through the StockShield Agent">
       <span class="stage-grid" aria-hidden="true"></span><span class="agent-orbit-3d" aria-hidden="true"></span><span class="agent-orbit-3d orbit-b" aria-hidden="true"></span><span class="agent-orbit-3d orbit-c" aria-hidden="true"></span><span class="agent-core-3d">AGENT</span><span class="agent-node-3d evidence">evidence</span><span class="agent-node-3d policy">policy</span><span class="agent-node-3d advisory">advisory only</span><span class="agent-stage-caption">execution disabled</span>
@@ -1571,10 +1568,7 @@
 
       <div class="timeline-node">
         <div class="timeline-badge">
-          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect x="0.5" y="0.5" width="23" height="23" rx="11.5" stroke="currentColor"/>
-            <path d="M14.58 12.97C15.65 12.38 16.8 11.95 18 11.69L17.11 8.97C16.74 9.13 16.35 9.28 15.94 9.41C15.18 9.66 14.39 9.84 13.59 9.94C13.36 8.74 13.31 7.51 13.43 6.29L10.57 6.29C10.61 6.7 10.63 7.12 10.63 7.54C10.63 8.35 10.55 9.15 10.4 9.94C9.19 9.79 8.01 9.46 6.89 8.96L6 11.69C6.4 11.78 6.81 11.89 7.21 12.02C7.98 12.27 8.72 12.59 9.42 12.98C8.9 14.09 8.22 15.11 7.41 16.03L9.72 17.71C9.93 17.36 10.16 17.01 10.41 16.66C10.88 16.01 11.42 15.4 12 14.85C12.89 15.69 13.66 16.66 14.28 17.71L16.59 16.03C16.32 15.72 16.06 15.39 15.81 15.05C15.33 14.4 14.92 13.7 14.58 12.97Z" fill="currentColor"/>
-          </svg>
+          
         </div>
       </div>
 
@@ -1600,10 +1594,7 @@
 
       <div class="timeline-node">
         <div class="timeline-badge">
-          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect x="0.5" y="0.5" width="23" height="23" rx="11.5" stroke="currentColor"/>
-            <path d="M14.58 12.97C15.65 12.38 16.8 11.95 18 11.69L17.11 8.97C16.74 9.13 16.35 9.28 15.94 9.41C15.18 9.66 14.39 9.84 13.59 9.94C13.36 8.74 13.31 7.51 13.43 6.29L10.57 6.29C10.61 6.7 10.63 7.12 10.63 7.54C10.63 8.35 10.55 9.15 10.4 9.94C9.19 9.79 8.01 9.46 6.89 8.96L6 11.69C6.4 11.78 6.81 11.89 7.21 12.02C7.98 12.27 8.72 12.59 9.42 12.98C8.9 14.09 8.22 15.11 7.41 16.03L9.72 17.71C9.93 17.36 10.16 17.01 10.41 16.66C10.88 16.01 11.42 15.4 12 14.85C12.89 15.69 13.66 16.66 14.28 17.71L16.59 16.03C16.32 15.72 16.06 15.39 15.81 15.05C15.33 14.4 14.92 13.7 14.58 12.97Z" fill="currentColor"/>
-          </svg>
+          
         </div>
       </div>
 
@@ -1623,10 +1614,7 @@
 
       <div class="timeline-node">
         <div class="timeline-badge">
-          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect x="0.5" y="0.5" width="23" height="23" rx="11.5" stroke="currentColor"/>
-            <path d="M14.58 12.97C15.65 12.38 16.8 11.95 18 11.69L17.11 8.97C16.74 9.13 16.35 9.28 15.94 9.41C15.18 9.66 14.39 9.84 13.59 9.94C13.36 8.74 13.31 7.51 13.43 6.29L10.57 6.29C10.61 6.7 10.63 7.12 10.63 7.54C10.63 8.35 10.55 9.15 10.4 9.94C9.19 9.79 8.01 9.46 6.89 8.96L6 11.69C6.4 11.78 6.81 11.89 7.21 12.02C7.98 12.27 8.72 12.59 9.42 12.98C8.9 14.09 8.22 15.11 7.41 16.03L9.72 17.71C9.93 17.36 10.16 17.01 10.41 16.66C10.88 16.01 11.42 15.4 12 14.85C12.89 15.69 13.66 16.66 14.28 17.71L16.59 16.03C16.32 15.72 16.06 15.39 15.81 15.05C15.33 14.4 14.92 13.7 14.58 12.97Z" fill="currentColor"/>
-          </svg>
+          
         </div>
       </div>
 
@@ -1670,7 +1658,7 @@
       <p>Follow product updates, documentation improvements, and new Base-first security capabilities.</p>
       <form class="newsletter-form" onsubmit="event.preventDefault(); alert('Subscription signup is not connected yet.');">
         <input type="email" placeholder="Enter your email..." required />
-        <button type="submit" class="btn-primary" style="padding: 0.9rem 1.6rem;">Subscribe</button>
+        <button type="button" class="btn-primary" style="padding: 0.9rem 1.6rem;" disabled>Email signup unavailable</button>
       </form>
     </div>
 

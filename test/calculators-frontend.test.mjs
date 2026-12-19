@@ -10,13 +10,17 @@ const ui = read("public/assets/js/calculators-ui.js");
 const market = read("public/assets/js/stockshield.js");
 const shell = read("public/assets/js/dashboard-shell.js");
 const styles = read("public/assets/css/calculators.css");
+const securityWorkspace = read("public/security-workspace.html");
 
-test("workspace navigation links Stock Market and Calculators from both shells", () => {
-  assert.match(html, /href="\/stockshield"[^>]*>[\s\S]*?Stock Market/);
-  assert.match(html, /href="\/calculators"[^>]*>[\s\S]*?Calculators/);
-  assert.match(shell, /href="\/calculators"[^>]*>[\s\S]*?Calculators/);
-  assert.match(market, /return `\/calculators\?\$\{params\.toString\(\)\}`/);
-  assert.match(market, /mobileCalculatorLink = calculatorLink\.cloneNode/);
+test("calculator is a focused StockShield action inside one dashboard shell", () => {
+  assert.doesNotMatch(html, /<aside class="calc-sidebar"/);
+  assert.ok(!html.includes('href="/calculators"'));
+  assert.ok(!shell.includes('href="/calculators"'));
+  assert.ok(!securityWorkspace.includes('href="/calculators"'));
+  assert.ok(market.includes('return `/calculators?${params.toString()}`'));
+  assert.ok(market.includes("mobileCalculatorLink = calculatorLink.cloneNode"));
+  assert.match(html, /stockshield-directory-rows/);
+  assert.match(html, /trade-payoff-chart/);
 });
 
 test("calculator tabs expose accessible panels and keyboard selection behavior", () => {
@@ -33,14 +37,15 @@ test("calculator tabs expose accessible panels and keyboard selection behavior",
 });
 
 test("Market prefill remains editable and carries only reported price source and time", () => {
-  for (const field of ["asset", "name", "price", "source", "updated"]) {
+  for (const field of ["asset", "name", "address", "price", "source", "updated"]) {
     assert.match(market, new RegExp(`params\\.set\\("${field}"`));
   }
   assert.match(ui, /query\.get\("source"\)/);
   assert.match(ui, /query\.get\("updated"\)/);
-  assert.match(ui, /\$\("trade-current-price"\)\.value = String\(price\)/);
-  assert.match(ui, /Values are editable and are not refreshed on this page/);
-  assert.match(ui, /Observation time was not reported/);
+  assert.match(ui, /if \(currentCanUpdate\) current\.value = valueText/);
+  assert.match(ui, /const entryCanUpdate = firstEntry &&/);
+  assert.match(ui, /refreshStockMarket/);
+  assert.match(ui, /Timestamp unavailable/);
   const prefillBuilder = market.slice(market.indexOf("const calculatorUrl"), market.indexOf("const renderDiscovery"));
   assert.doesNotMatch(prefillBuilder, /reference_price_source|reference_price_updated_at/);
 });
@@ -51,7 +56,6 @@ test("workspace includes responsive breakpoints and light/dark theme variables",
   assert.match(styles, /@media \(max-width: 760px\)/);
   assert.match(styles, /@media \(max-width: 480px\)/);
   assert.match(styles, /min-width: 320px/);
-  assert.doesNotMatch(html, /https?:\/\//);
-  assert.match(styles, /--display: ui-sans-serif, system-ui/);
-  assert.match(styles, /--mono: ui-monospace/);
+  assert.match(styles, /--display: "Inter", ui-sans-serif, system-ui/);
+  assert.match(styles, /--mono: "IBM Plex Mono", ui-monospace/);
 });

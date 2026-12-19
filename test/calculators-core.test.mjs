@@ -77,6 +77,24 @@ test("trade calculator combines multiple lots, fees, stop risk, break-even, and 
   assert.ok(Number.isFinite(result.outputs.riskSizedQuantity));
 });
 
+test("trade calculator returns fee-adjusted payoff curve points and decision markers", () => {
+  const result = calculateTrade(tradeInput());
+  assert.equal(result.valid, true);
+  const curve = result.outputs.payoffCurve;
+  assert.equal(curve.points.length, 41);
+  assert.ok(curve.points[0].price < 90);
+  assert.ok(curve.points.at(-1).price > 120);
+  const breakEven = curve.markers.find((marker) => marker.label === "Break-even");
+  assert.ok(breakEven);
+  assert.ok(Math.abs(breakEven.pnl) < 1e-9);
+  const target = curve.markers.find((marker) => marker.label === "Target");
+  assert.ok(target);
+  assert.ok(target.pnl > 0);
+  const stop = curve.markers.find((marker) => marker.label === "Stop-loss");
+  assert.ok(stop);
+  assert.ok(stop.pnl < 0);
+});
+
 test("trade calculator supports independent optional leverage scenarios without changing base P&L", () => {
   const base = calculateTrade(tradeInput({ leverage: "" }));
   const leveraged = calculateTrade(tradeInput({ leverage: 3 }));

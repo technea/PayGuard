@@ -18,11 +18,17 @@ import {
   getZeroExConfigStatus
 } from "./src/plugin.mjs";
 import { handleMcpHttpRequest } from "./src/mcp/streamable-http.mjs";
+import { getStockShieldMcpHandler, stockShieldToolsEnabled } from "./src/mcp/stockshield-plugin.mjs";
 import { runSecurityAssessment } from "./src/agent/orchestrator.mjs";
 import { BAZAAR_DISCOVERY_METADATA, build402Challenge, verifyPaymentProof } from "./paybox.mjs";
 import { proxyStockShieldRequest } from "./src/stockshield-proxy.mjs";
 import { analyzeStockUrl } from "./src/stock-url-analysis.mjs";
+import { inspectDomainIntelligence } from "./src/domain-intelligence.mjs";
+import { inspectThreatIntelligence, inspectThreatAddress, getThreatIntelligenceSourceStatus } from "./src/threat-intelligence.mjs";
+import { lookupLocalBaseEcosystem } from "./src/base-ecosystem-catalog.mjs";
+import { analyzeWebsiteSnapshot } from "./src/website-scanner/index.mjs";
 import { listBaseTokenizedStocks } from "./src/tokenized-stock-directory.mjs";
+import { getStockShieldHistory, StockShieldHistoryError } from "./src/stockshield-history.mjs";
 import { listBaseStocksMarket } from "./src/bstocks-market-directory.mjs";
 import { buildStockShieldRegistryFallback } from "./src/stockshield-registry-fallback.mjs";
 
@@ -42,6 +48,22 @@ function loadStockShieldHtml() {
 }
 
 let cachedStockShieldHtml = "";
+
+function loadStockShieldAgentHtml() {
+  const candidates = [
+    new URL("./public/assets/stockshield-agent.html", import.meta.url),
+    path.join(process.cwd(), "public", "assets", "stockshield-agent.html")
+  ];
+  for (const candidate of candidates) {
+    try {
+      return readFileSync(candidate, "utf8");
+    } catch {
+      // Try next location.
+    }
+  }
+  return "";
+}
+let cachedStockShieldAgentHtml = "";
 
 function loadStockUrlAnalysisHtml() {
   try { return readFileSync(new URL("./public/stock-url-analysis.html", import.meta.url), "utf8"); }
@@ -116,6 +138,20 @@ function loadLandingHtml() {
   return null;
 }
 let cachedLandingHtml = loadLandingHtml();
+function loadAgenticHtml() {
+  const candidates = [
+    new URL("./public/agentic.html", import.meta.url),
+    new URL("../public/agentic.html", import.meta.url),
+    path.join(process.cwd(), "public", "agentic.html")
+  ];
+  for (const candidate of candidates) {
+    try {
+      if (existsSync(candidate)) return readFileSync(candidate, "utf8");
+    } catch { }
+  }
+  return null;
+}
+let cachedAgenticHtml = loadAgenticHtml();
 function loadDocsHtml() {
   const candidates = [
     new URL("./public/docs.html", import.meta.url),
@@ -231,6 +267,8 @@ function routeLabel(path) {
   if (path === "/api/stockshield/search") return "stockshield_search";
   if (path === "/api/stockshield/suggest") return "stockshield_suggest";
   if (path === "/api/analyze-url") return "analyze_url";
+  if (path === "/api/threat-intelligence" || path === "/api/threat-intelligence/address" || path === "/api/threat-intelligence/status") return "threat_intelligence";
+  if (path === "/api/scan-website-snapshot") return "scan_website_snapshot";
   if (path === "/api/stock-url-analysis" || path === "/stock-url-analysis") return "stock_url_analysis";
   if (path === "/api/check-payment") return "check_payment";
   if (path === "/api/threat-report") return "threat_report";
@@ -347,262 +385,127 @@ async function readJson(req) {
     throw error;
   }
 }
-const PHISHUNT_SOURCE_FLAGS = new Set([
-  "malicious_google",
-  "malicious_openphish",
-  "malicious_phishtank",
-  "malicious_tweetfeed",
-  "malicious_urlscan"
-]);
-
-function normalizePhishuntThreatIntel(payload) {
-  const raw = payload?.threat_intel;
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-
-  const allowedStatuses = new Set(["MATCH", "NO_MATCH", "UNAVAILABLE"]);
-  const allowedRiskLevels = new Set(["CRITICAL", "HIGH", "MEDIUM", "LOW", "NONE", "UNKNOWN"]);
-  const allowedVerdicts = new Set(["critical", "high", "medium", "low", "noise", "unknown"]);
-  const allowedScopes = new Set(["DOMAIN", "URL"]);
-
-  const sourceFlags = Array.isArray(raw.source_flags)
-    ? raw.source_flags.filter(value => typeof value === "string" && PHISHUNT_SOURCE_FLAGS.has(value)).slice(0, 5)
-    : [];
-  const topSignals = Array.isArray(raw.top_signals)
-    ? raw.top_signals.slice(0, 5).map(signal => {
-      if (!signal || typeof signal !== "object") return null;
-      const label = typeof signal.label === "string" ? signal.label.slice(0, 100) : null;
-      const name = typeof signal.signal === "string" ? signal.signal.slice(0, 80) : null;
-      const points = Number(signal.points);
-      return label || name
-        ? { signal: name, label, points: Number.isFinite(points) && points >= 0 && points <= 100 ? points : null }
-        : null;
-    }).filter(Boolean)
-    : [];
-  const score = Number(raw.score);
-
-  return {
-    provider: "Phishunt",
-    status: allowedStatuses.has(raw.status) ? raw.status : "UNAVAILABLE",
-    feedState: ["FRESH", "STALE", "UNAVAILABLE"].includes(raw.feed_state) ? raw.feed_state : "UNAVAILABLE",
-    matched: raw.matched === true,
-    matchScope: allowedScopes.has(raw.match_scope) ? raw.match_scope : null,
-    domain: typeof raw.domain === "string" ? raw.domain.slice(0, 253) : null,
-    verdict: allowedVerdicts.has(raw.verdict) ? raw.verdict : "unknown",
-    riskLevel: allowedRiskLevels.has(raw.risk_level) ? raw.risk_level : "UNKNOWN",
-    score: Number.isFinite(score) && score >= 0 && score <= 100 ? score : null,
-    sourceFlags,
-    topSignals
-  };
-}
-
-function applyPhishuntEvidence(analysis, threatIntel) {
-  const result = { ...analysis, threatIntel: threatIntel || null };
-  if (!threatIntel || threatIntel.status !== "MATCH" || threatIntel.matched !== true) return result;
-
-  const severityByRisk = {
-    CRITICAL: "critical",
-    HIGH: "high",
-    MEDIUM: "medium",
-    LOW: "low"
-  };
-  const severity = severityByRisk[threatIntel.riskLevel];
-  if (!severity) return result;
-
-  const sourceText = threatIntel.sourceFlags.length
-    ? threatIntel.sourceFlags.join(", ")
-    : "no corroborating source flag recorded";
-  const signalText = threatIntel.topSignals.length
-    ? threatIntel.topSignals.map(signal => signal.label || signal.signal).filter(Boolean).join(", ")
-    : "no additional signals supplied";
-  const scope = threatIntel.matchScope === "DOMAIN" ? "domain" : "URL";
-  const target = threatIntel.domain || analysis.hostname || "submitted URL";
-  const scoreText = threatIntel.score === null ? "not supplied" : String(threatIntel.score);
-
-  const checks = Array.isArray(analysis.checks) ? [...analysis.checks] : [];
-  checks.push({
-    id: "phishunt_feed_match",
-    severity,
-    status: "match",
-    detail: `Phishunt reports a ${threatIntel.verdict} ${scope} match for ${target} (Phishunt feed score: ${scoreText}). Source flags: ${sourceText}. Signals: ${signalText}. This is advisory feed evidence, not independent confirmation.`
-  });
-
-  result.checks = checks;
-
-  const currentPriority = {
-    KNOWN_MALICIOUS: 5,
-    SUSPICIOUS: 4,
-    CAUTION: 3,
-    UNVERIFIED: 2,
-    NO_KNOWN_THREAT: 1,
-    EXPECTED_DOMAIN_MATCH: 0
-  };
-  const currentVerdictPriority = currentPriority[result.verdict] ?? 2;
-
-  if (severity === "critical" || severity === "high") {
-    if (currentVerdictPriority < currentPriority.SUSPICIOUS) {
-      result.verdict = "SUSPICIOUS";
-      result.riskLevel = threatIntel.riskLevel;
-      result.statusCategory = "SUSPICIOUS";
-      result.summary = "Phishunt returned a high-risk match for this URL. Treat it as suspicious; the feed result is advisory and is not independent confirmation.";
-      result.recommendation = "Do not connect a wallet, sign a transaction, pay, or enter credentials until you independently verify the exact domain.";
-    }
-  } else if (currentVerdictPriority < currentPriority.CAUTION) {
-    result.verdict = "CAUTION";
-    result.riskLevel = threatIntel.riskLevel;
-    result.statusCategory = "CAUTION";
-    result.summary = `Phishunt returned a ${threatIntel.riskLevel.toLowerCase()}-risk match for this URL. Review this advisory signal and verify the exact domain independently.`;
-    result.recommendation = "Review the Phishunt match before proceeding. Do not connect a wallet, sign a transaction, pay, or enter credentials until you verify the exact domain independently.";
-  }
-
-  return result;
-}
-
-async function requestUrlMlPrediction(url) {
-  const endpoint = process.env.PAYGUARD_ML_API_URL;
-  const token = process.env.PAYGUARD_ML_API_TOKEN;
-  if (!endpoint || !token) {
-    return {
-      status: "NOT_CONFIGURED",
-      prediction: null,
-      label: null,
-      probability: null,
-      decisionScore: null,
-      reason: "The VM-hosted ML endpoint and its access token are not configured."
-    };
-  }
-
-  if (typeof url !== "string" || url.length < 8 || url.length > 2048) {
-    return {
-      status: "DEGRADED",
-      prediction: null,
-      label: null,
-      probability: null,
-      decisionScore: null,
-      reason: "A valid URL is required for ML inference."
-    };
-  }
-
-  let target;
-  try {
-    target = new URL(endpoint);
-    if (target.protocol !== "https:") throw new Error("HTTPS is required.");
-  } catch {
-    return {
-      status: "DEGRADED",
-      prediction: null,
-      label: null,
-      probability: null,
-      decisionScore: null,
-      reason: "The configured ML endpoint is invalid; HTTPS is required."
-    };
-  }
-
-  try {
-    const response = await fetch(target, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: `Bearer ${token}`
-      },
-      body: JSON.stringify({ url }),
-      signal: AbortSignal.timeout(4000)
-    });
-    if (!response.ok) {
-      return {
-        status: "DEGRADED",
-        prediction: null,
-        label: null,
-        probability: null,
-        decisionScore: null,
-        reason: `ML service returned HTTP ${response.status}.`
-      };
-    }
-
-    const data = await response.json();
-    const targetLabel = data?.target_label;
-    if (targetLabel !== 0 && targetLabel !== 1) {
-      return {
-        status: "DEGRADED",
-        prediction: null,
-        label: null,
-        probability: null,
-        decisionScore: null,
-        reason: "ML response did not contain a valid binary target_label."
-      };
-    }
-
-    const probability = data.malicious_probability === null || data.malicious_probability === undefined
-      ? Number.NaN : Number(data.malicious_probability);
-    const decisionScore = data.decision_score === null || data.decision_score === undefined
-      ? Number.NaN : Number(data.decision_score);
-    if (data.model_version === "url_model_v2" &&
-        !(Number.isFinite(probability) && probability >= 0 && probability <= 1)) {
-      // e.g. INVALID_URL: nothing was scored, so do not let the UI render a null score as 0%.
-      return {
-        status: "DEGRADED",
-        prediction: null,
-        label: null,
-        probability: null,
-        decisionScore: null,
-        reason: typeof data.headline === "string" ? data.headline.slice(0, 120) : "URL could not be scored."
-      };
-    }
-    return {
-      status: "AVAILABLE",
-      prediction: targetLabel,
-      // url_model_v2 returns a verdict headline; a bare 0/1 cannot express "uncertain" or "verified".
-      label: typeof data.headline === "string" && data.model_version === "url_model_v2" && data.headline.length <= 120
-        ? data.headline
-        : (targetLabel === 1 ? "PHISHING" : "BENIGN"),
-      probability: Number.isFinite(probability) && probability >= 0 && probability <= 1
-        ? probability : null,
-      decisionScore: Number.isFinite(decisionScore) ? decisionScore : null,
-      scoreType: typeof data.score_type === "string" ? data.score_type : "model_output",
-      modelStatus: typeof data.model_status === "string" ? data.model_status : "EXPERIMENTAL",
-      threatIntel: normalizePhishuntThreatIntel(data)
-    };
-  } catch (error) {
-    return {
-      status: "DEGRADED",
-      prediction: null,
-      label: null,
-      probability: null,
-      decisionScore: null,
-      reason: error?.name === "TimeoutError"
-        ? "ML service request timed out."
-        : "ML service could not be reached."
-    };
-  }
-}
-
 async function stockUrlAnalysisHandler(input) {
     if (typeof input?.url !== "string" || !input.url.trim() || input.url.length > 2048) {
       const error = new Error("Enter a valid company website URL.");
       error.statusCode = 422;
       throw error;
     }
-    let result;
+    let initial;
     try {
-      result = analyzeStockUrl(input.url.trim());
+      initial = analyzeStockUrl(input.url.trim());
     } catch (error) {
       if (error instanceof TypeError && !Number.isInteger(error.statusCode)) error.statusCode = 422;
       throw error;
     }
+
+    const [domainIntelligence, reputationAnalysis, threatIntelligence] = await Promise.all([
+      input.checkDomainIntelligence === true
+        ? inspectDomainIntelligence(initial.host)
+        : Promise.resolve({ status: "NOT_REQUESTED", domain: initial.registered_domain || null }),
+      input.checkReputation === true
+        ? analyzeUrlSecurity({ url: input.url.trim(), checkReputation: true })
+        : Promise.resolve(null),
+      input.checkThreatIntelligence === false
+        ? Promise.resolve({ status: "NOT_REQUESTED", findings: [], sources: [] })
+        : inspectThreatIntelligence(input.url.trim())
+    ]);
+    const reputation = reputationAnalysis?.reputation || {
+      status: "NOT_REQUESTED",
+      provider: null,
+      providers: [],
+      sources: [],
+      threatTypes: [],
+      lookupScope: "not_requested"
+    };
+    const threatIntel = input.checkReputation === true ? {
+      provider: reputation.provider || "Configured reputation providers",
+      status: reputation.status,
+      matched: reputation.status === "MATCH",
+      riskLevel: reputation.status === "MATCH" ? "HIGH" : "UNKNOWN",
+      sourceFlags: Array.isArray(reputation.sources) ? reputation.sources : [],
+      matchScope: "URL"
+    } : null;
+    const result = analyzeStockUrl(input.url.trim(), { threatIntel });
     recordVerdict("stock_url_analysis", result.verdict);
-    return result;
+    return { ...result, domain_intelligence: domainIntelligence, reputation, threat_intelligence: { ...result.threat_intelligence, multi_source: threatIntelligence } };
 }
 
 const routes = new Map([
+  ["/api/scan-website-snapshot", async input => analyzeWebsiteSnapshot(input)],
+  ["/api/threat-intelligence", async input => inspectThreatIntelligence(input?.url)],
+  ["/api/threat-intelligence/address", async input => inspectThreatAddress(input?.address)],
   ["/api/stock-url-analysis", stockUrlAnalysisHandler],
   ["/stock-url-analysis", stockUrlAnalysisHandler],
   ["/api/analyze-url", async input => {
-    const [baseResult, ml] = await Promise.all([
+    let domainHostname = null;
+    if (typeof input?.url === "string") {
+      try {
+        domainHostname = new URL(input.url).hostname;
+      } catch {}
+    }
+    const [baseResult, domainIntelligence, threatIntelligence] = await Promise.all([
       analyzeUrlSecurity(input),
-      requestUrlMlPrediction(input?.url)
+      input?.checkDomainIntelligence === true
+        ? inspectDomainIntelligence(domainHostname)
+        : Promise.resolve({ status: "NOT_REQUESTED", domain: null }),
+      input?.checkThreatIntelligence === false || !domainHostname
+        ? Promise.resolve({ status: "NOT_REQUESTED", findings: [], sources: [] })
+        : inspectThreatIntelligence(input.url)
     ]);
-    // Experimental URL ML is diagnostic only and cannot change the primary verdict.
-    recordVerdict("analyze_url", baseResult.verdict);
-    return { ...baseResult, ml };
+    // Exact Base catalog membership is directory evidence only, never a security verdict.
+    const baseEcosystem = lookupLocalBaseEcosystem(input?.url);
+    const combinedResult = { ...baseResult };
+    if (threatIntelligence.status === "MATCH") {
+      combinedResult.verdict = "KNOWN_MALICIOUS";
+      combinedResult.riskLevel = "CRITICAL";
+      combinedResult.statusCategory = "HIGH RISK";
+      combinedResult.summary = "A configured threat-intelligence blocklist returned an exact match for this hostname.";
+      combinedResult.recommendation = "Do not open the link, connect a wallet, sign, pay, or enter credentials.";
+      combinedResult.checks = [...(combinedResult.checks || []), {
+        id: "multi_source_threat_intelligence_match", severity: "critical", status: "fail",
+        detail: "Exact malicious-domain match returned by: " + threatIntelligence.findings.filter(item => item.type === "EXACT_BLOCKLIST_MATCH").map(item => item.source).join(", ") + "."
+      }];
+    } else if (threatIntelligence.verdict === "SUSPICIOUS_LOOKALIKE" &&
+      !["KNOWN_MALICIOUS", "SUSPICIOUS"].includes(combinedResult.verdict)) {
+      combinedResult.verdict = "SUSPICIOUS";
+      combinedResult.riskLevel = "MEDIUM";
+      combinedResult.statusCategory = "SUSPICIOUS";
+      combinedResult.summary = "Threat intelligence returned a fuzzy lookalike-domain signal. Independently verify the exact hostname.";
+      combinedResult.checks = [...(combinedResult.checks || []), {
+        id: "multi_source_lookalike_signal", severity: "medium", status: "warning",
+        detail: "A configured threat-intelligence source returned a fuzzy lookalike match."
+      }];
+    } else if (threatIntelligence.status === "NO_MATCH" && combinedResult.verdict === "UNVERIFIED") {
+      combinedResult.verdict = "NO_KNOWN_THREAT";
+      combinedResult.riskLevel = "LOW";
+      combinedResult.statusCategory = "NO KNOWN THREAT MATCH";
+      combinedResult.summary = "All configured threat-intelligence sources returned no matching record. This is not proof that the website is safe or genuine.";
+    }
+    // Report ecosystem membership as its own informational finding.
+    // It must never change the security verdict or risk level.
+    const membershipCheck = baseEcosystem
+      ? {
+          id: "base_ecosystem_membership",
+          severity: "info",
+          status: baseEcosystem.is_part_of_base_ecosystem ? "pass" : "unknown",
+          detail: baseEcosystem.is_part_of_base_ecosystem
+            ? "The registrable domain is listed in the Base ecosystem directory. Membership only; this is not a security or ownership verification."
+            : "The registrable domain is not listed in the current Base ecosystem directory snapshot."
+        }
+      : {
+          id: "base_ecosystem_membership",
+          severity: "info",
+          status: "unknown",
+          detail: "Base ecosystem membership could not be checked."
+        };
+    combinedResult.checks = [...(Array.isArray(combinedResult.checks) ? combinedResult.checks : []), membershipCheck];
+    recordVerdict("analyze_url", combinedResult.verdict);
+    return {
+      ...combinedResult, domainIntelligence, baseEcosystem,
+      baseEcosystemSource: baseEcosystem?.source || "BUNDLED_LOCAL_SNAPSHOT",
+      threatIntelligence
+    };
   }],
   ["/api/check-payment", async input => {
     return { status: "UPCOMING", feature: "Payment Check", message: "Payment Check is on the roadmap and is not active in this release." };
@@ -713,7 +616,8 @@ async function requestHandler(req, res) {
         statusCode = 429;
         return sendJson(res, statusCode, { error: "Rate limit exceeded. Try again later." });
       }
-      await handleMcpHttpRequest(req, res);
+      if (stockShieldToolsEnabled()) await getStockShieldMcpHandler().handleRequest(req, res);
+      else await handleMcpHttpRequest(req, res);
       statusCode = res.statusCode || 200;
       return;
     }
@@ -848,6 +752,19 @@ async function requestHandler(req, res) {
 
     const isBrowserRequest = (req.headers["accept"] || "").includes("text/html");
 
+    if (req.method === "GET" && parsed.pathname === "/agentic") {
+      statusCode = 200;
+      if (!cachedAgenticHtml) cachedAgenticHtml = loadAgenticHtml();
+      const page = cachedAgenticHtml || "<!doctype html><title>PayGuard Agentic</title><h1>Agent guide unavailable</h1>";
+      res.writeHead(statusCode, {
+        "content-type": "text/html; charset=utf-8",
+        "content-length": Buffer.byteLength(page),
+        "cache-control": "no-cache",
+        "x-content-type-options": "nosniff"
+      });
+      return res.end(req.method === "HEAD" ? undefined : page);
+    }
+
     // Documentation & Whitepaper & FAQ Viewer
     if (req.method === "GET" && (parsed.pathname === "/whitepaper" || parsed.pathname === "/faq" || parsed.pathname === "/docs" || parsed.pathname.startsWith("/docs/"))) {
       statusCode = 200;
@@ -904,6 +821,19 @@ async function requestHandler(req, res) {
       }
       const responseHtml = cachedStockShieldHtml || "<!DOCTYPE html><html><head><title>PayGuard StockShield</title></head><body><h1>PayGuard StockShield</h1></body></html>";
       res.writeHead(statusCode, {
+        "content-type": "text/html; charset=utf-8",
+        "content-length": Buffer.byteLength(responseHtml),
+        "cache-control": "no-cache",
+        "access-control-allow-origin": "*"
+      });
+      return res.end(responseHtml);
+    }
+
+    // Dedicated StockShield Agent dashboard; no iframe or dashboard-tab embedding.
+    if (req.method === "GET" && parsed.pathname === "/agent") {
+      if (!cachedStockShieldAgentHtml) cachedStockShieldAgentHtml = loadStockShieldAgentHtml();
+      const responseHtml = cachedStockShieldAgentHtml || "<!doctype html><title>PayGuard Agent unavailable</title><h1>PayGuard Agent dashboard unavailable</h1>";
+      res.writeHead(200, {
         "content-type": "text/html; charset=utf-8",
         "content-length": Buffer.byteLength(responseHtml),
         "cache-control": "no-cache",
@@ -980,6 +910,9 @@ async function requestHandler(req, res) {
           health: "/health",
           mcp: "/mcp",
           analyzeUrl: "/api/analyze-url",
+          threatIntelligence: "/api/threat-intelligence",
+          threatIntelligenceAddress: "/api/threat-intelligence/address",
+          threatIntelligenceStatus: "/api/threat-intelligence/status",
           stockUrlAnalysis: "/api/stock-url-analysis",
           checkPayment: "/api/check-payment",
           threatReport: "/api/threat-report",
@@ -1000,14 +933,23 @@ async function requestHandler(req, res) {
         service: "payguard",
         version: "0.1.0",
         mode: "read-only",
-        threatIntelligenceConfigured: Boolean(process.env.GOPLUS_API_KEY && process.env.GOPLUS_API_KEY.trim()),
-        externalReputationConfigured: Boolean(process.env.GOOGLE_WEB_RISK_API_KEY && process.env.GOOGLE_WEB_RISK_API_KEY.trim()),
+        threatIntelligenceConfigured: true,
+        publicThreatIntelligenceConfigured: true,
+        publicThreatIntelligenceSources: ["MetaMask eth-phishing-detect", "ScamSniffer", "Phantom blocklist", "DefiLlama protocols"],
+        externalReputationConfigured: Boolean(
+          (process.env.PHISHTANK_API_KEY && process.env.PHISHTANK_API_KEY.trim()) ||
+          (process.env.URLHAUS_AUTH_KEY && process.env.URLHAUS_AUTH_KEY.trim())
+        ),
         goPlusConfigured: Boolean(process.env.GOPLUS_API_KEY && process.env.GOPLUS_API_KEY.trim()),
-        webRiskConfigured: Boolean(process.env.GOOGLE_WEB_RISK_API_KEY && process.env.GOOGLE_WEB_RISK_API_KEY.trim()),
+        phishTankConfigured: Boolean(process.env.PHISHTANK_API_KEY && process.env.PHISHTANK_API_KEY.trim()),
+        urlhausConfigured: Boolean(process.env.URLHAUS_AUTH_KEY && process.env.URLHAUS_AUTH_KEY.trim()),
+        domainIntelligenceProviders: ["IANA RDAP", "System-configured DNS resolver (Node DNS)", "crt.sh Certificate Transparency", "Node TLS certificate inspection"],
         zeroexStatus: getZeroExConfigStatus(),
         supportedChains: ["8453"],
         stockshieldConfigured: Boolean(process.env.STOCKSHIELD_BACKEND_URL && process.env.STOCKSHIELD_API_KEY),
         endpoints: {
+          urlAnalysis: "/api/analyze-url",
+          websiteSnapshotAnalysis: "/api/scan-website-snapshot",
           stockshield: "/stockshield",
           stockshieldInspect: "/api/stockshield/inspect",
           stockshieldNav: "/api/stockshield/nav",
@@ -1016,6 +958,7 @@ async function requestHandler(req, res) {
         },
         modules: [
           "url-sentinel",
+          "passive-website-snapshot-analyzer",
           "payment-guard",
           "calldata-inspector",
           "token-security",
@@ -1066,10 +1009,23 @@ async function requestHandler(req, res) {
         try {
           const directory = await listBaseTokenizedStocks();
           statusCode = 200;
-          return sendJson(res, statusCode, directory, { "cache-control": "public, max-age=60, stale-while-revalidate=300" });
+          return sendJson(res, statusCode, directory, { "cache-control": "public, max-age=15, stale-while-revalidate=30" });
         } catch (error) {
           statusCode = 503;
           return sendJson(res, statusCode, { status: "UNVERIFIED", error: error.message || "Official Coinbase tokenized-stock directory unavailable." });
+        }
+      }
+      if (req.method === "GET" && parsed.pathname === "/api/stockshield/history") {
+        try {
+          const history = await getStockShieldHistory({ symbol: parsed.searchParams.get("symbol") || "" });
+          statusCode = 200;
+          return sendJson(res, statusCode, history, { "cache-control": "public, max-age=60, stale-while-revalidate=120" });
+        } catch (error) {
+          statusCode = error instanceof StockShieldHistoryError ? error.status : 502;
+          return sendJson(res, statusCode, {
+            status: "UNAVAILABLE",
+            error: error instanceof StockShieldHistoryError ? error.message : "StockShield history provider is unavailable.",
+          }, { "cache-control": "no-store" });
         }
       }
       if (req.method === "GET" && parsed.pathname === "/api/stockshield/discovery") {
@@ -1083,7 +1039,7 @@ async function requestHandler(req, res) {
               listBaseStocksMarket().catch(() => null),
             ]);
             statusCode = 200;
-            return sendJson(res, statusCode, buildStockShieldRegistryFallback(directory, upstream.status, marketDirectory), { "cache-control": "public, max-age=30, stale-while-revalidate=120" });
+            return sendJson(res, statusCode, buildStockShieldRegistryFallback(directory, upstream.status, marketDirectory), { "cache-control": "public, max-age=10, stale-while-revalidate=20" });
           } catch {
             // Preserve the precise upstream error if the public registry is also unavailable.
           }
@@ -1168,6 +1124,31 @@ async function requestHandler(req, res) {
         statusCode = upstream.status;
         return sendJson(res, statusCode, upstream.body);
       }
+    }
+
+    if (req.method === "GET" && (parsed.pathname === "/api/threat-intelligence" || parsed.pathname === "/api/threat-intelligence/status")) {
+      if (inFlight > MAX_CONCURRENT_REQUESTS) {
+        statusCode = 429;
+        return sendJson(res, statusCode, { error: "Server busy: maximum concurrency limit reached." });
+      }
+      const statusClientIp = resolveClientIp(req);
+      if (!checkRateLimit(statusClientIp)) {
+        statusCode = 429;
+        return sendJson(res, statusCode, { error: "Rate limit exceeded. Try again later." });
+      }
+      const statuses = await getThreatIntelligenceSourceStatus();
+      statusCode = 200;
+      return sendJson(res, statusCode, {
+        service: "payguard-threat-intelligence",
+        mode: "public-sources-no-api-key",
+        sources: statuses,
+        endpoints: {
+          domain: "POST /api/threat-intelligence",
+          address: "POST /api/threat-intelligence/address",
+          urlAnalysis: "POST /api/analyze-url"
+        },
+        notice: "Stale or unavailable feeds are never interpreted as clean."
+      });
     }
 
     if (req.method !== "POST" || !routes.has(parsed.pathname)) {

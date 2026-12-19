@@ -9,6 +9,7 @@
           "server.mjs",
           "paybox.mjs",
           "src/**",
+          "data/**",
           "public/**",
           "scripts/**",
           "docs/**",

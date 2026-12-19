@@ -40,15 +40,20 @@ Every external API integration (threat intelligence, on-chain indexers, Base RPC
 
 ### 3. Minimal External Surface and No User-Directed Fetching
 - **In-Memory URL Parsing:** URL Sentinel uses the WHATWG URL parser locally. No outbound connection is ever made to the inspected host.
-- **Fixed Upstream Providers:** External network requests are restricted to hardcoded endpoints:
+- **Fixed Upstream Providers:** External network requests are restricted to fixed provider endpoints:
   - GoPlus Security API (`api.gopluslabs.io`)
   - Base Mainnet Public RPC (`mainnet.base.org`)
   - Blockscout Base API v2 (`base.blockscout.com`)
-  - Google Web Risk API (`webrisk.googleapis.com` — opt-in only)
-- **Credential Redaction:** Sensitive query strings (passwords, tokens, bearer secrets) are redacted before any external reputation lookup.
+  - PhishTank check API (`checkurl.phishtank.com` — opt-in phishing lookup, requires `PHISHTANK_API_KEY`)
+  - URLhaus URL lookup API (`urlhaus-api.abuse.ch` — opt-in malware-distribution lookup, requires `URLHAUS_AUTH_KEY`)
+  - IANA RDAP DNS bootstrap (`data.iana.org`), followed only by HTTPS RDAP services listed in that authoritative bootstrap
+  - System-configured DNS resolver through Node.js DNS APIs (not a third-party DNS-over-HTTPS provider)
+  - Certificate Transparency search (`crt.sh`)
+- **No Target-Page Fetching:** URL Analysis does not issue an HTTP request to download or render the target page. It can resolve the submitted hostname and establish a TLS handshake to inspect the certificate. RDAP and Certificate Transparency checks use the normalized registrable domain. URL reputation checks, when explicitly enabled, send a redacted URL only to fixed provider endpoints. `POST /api/scan-website-snapshot` analyzes only caller-supplied HTML/headers and makes zero network requests.
+- **Credential Redaction:** Sensitive path segments are redacted and query strings are withheld before external reputation lookups. Reputation checks run only when `checkReputation: true` is explicitly supplied.
 
 ### 4. Credential Isolation
-- Server-side API keys (`GOPLUS_API_KEY`, `GOOGLE_WEB_RISK_API_KEY`) remain strictly on the backend.
+- Server-side API keys (`GOPLUS_API_KEY`, `PHISHTANK_API_KEY`, `URLHAUS_AUTH_KEY`) remain strictly on the backend.
 - API keys are never exposed in JSON responses, MCP tool outputs, or client-side bundles.
 
 ---
@@ -61,7 +66,8 @@ Every external API integration (threat intelligence, on-chain indexers, Base RPC
 |--------|--------------|---------------------|
 | **Base Phishing Domains** | Lookalikes like `bases.org` or `pаybox.sh` | Levenshtein distance check, Punycode deobfuscation, and NFKC confusable matching |
 | **Bidi Unicode Attacks** | Invisible right-to-left override characters (U+202E) hiding extensions | Pre-parser Unicode bidirectional control scan (fails closed with `BLOCK`) |
-| **Punycode Deception** | `xn--` IDN labels spoofing Latin characters | Punycode label identification and raw script validation |
+| **Punycode Deception** | `xn--` IDN labels spoofing Latin characters | Punycode label identification, raw-script inspection and cross-brand Unicode-confusable checks |
+| **Cross-brand Typosquatting** | Lookalike domains impersonating common financial, technology and crypto brands | Brand-root edit-distance and explicit brand-token checks, surfaced as suspicion rather than proof |
 | **Unlimited Token Approvals** | dApps requesting `approve(spender, 2^256 - 1)` | Calldata inspector decodes allowance; flags `uint256.max` as `UNLIMITED_ALLOWANCE` |
 | **Honeypot Tokens** | Contract allowing buys but blocking sells | Multi-signal `is_honeypot` and `cannot_sell_all` evaluation |
 | **Arbitrary Balance Modification** | Owner can arbitrarily edit holder balances | Multi-signal `owner_change_balance` evaluation (flags `BLOCK / CRITICAL`) |
@@ -118,7 +124,7 @@ PayGuard does **not** guarantee that an asset is risk-free, does **not** replace
 |----------|---------|----------------------|
 | Caller input (URL, calldata, addresses) | Validated against schemas and size limits | Content is attacker-controlled and treated as data |
 | x402 policy | Supplied by the user or developer in advance | A payment request is never used to define its own policy |
-| GoPlus, Blockscout, Base RPC, Google Web Risk | Fixed endpoints chosen by the operator | Provider accuracy and availability are not verified by PayGuard |
+| GoPlus, Blockscout, Base RPC, PhishTank, URLhaus | Fixed endpoints chosen by the operator | Provider accuracy and availability are not verified by PayGuard |
 | PayGuard server | Holds optional provider API keys server-side | No authentication; spoofable per-IP rate limit if not behind a trusted proxy |
 | External wallet | Outside PayGuard | PayGuard cannot stop a user from signing there |
 
@@ -128,7 +134,8 @@ PayGuard does **not** guarantee that an asset is risk-free, does **not** replace
 
 | Data | Where it goes | Notes |
 |------|---------------|-------|
-| Submitted URL | Processed in memory | Not fetched. With `checkReputation: true`, a redacted URL goes to Google Web Risk: path segments redacted, query parameters withheld |
+| Submitted URL | Processed in memory | Never fetched. With `checkReputation: true`, a redacted URL goes only to configured PhishTank (phishing) and/or URLhaus (malware URL) providers; query parameters are withheld |
+| Registrable domain | Sent to public RDAP, DNS and Certificate Transparency providers when `checkDomainIntelligence: true` | Hostname only; no URL path, query string, credentials or page content is sent. Results are contextual evidence, not a safety verdict |
 | Token or wallet address | GoPlus, Blockscout and Base RPC | These providers can see the address you query |
 | Calldata and x402 policy | Processed in memory | No outbound calls for these two checks |
 | Provider results | Process memory, 10 minute TTL | Cleared on restart; no database |

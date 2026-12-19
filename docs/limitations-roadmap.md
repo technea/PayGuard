@@ -41,7 +41,7 @@ These are honest, accurate limitations of the current implementation. They repre
 |---|-----------|---------|
 | 16 | **In-memory cache only** | Threat intelligence and address results are cached in process memory with a 10-minute TTL. Cache resets on process restart. |
 | 17 | **No cross-chain threat intelligence support** | Threat intelligence is scoped to Base Mainnet (8453). Ethereum mainnet, Arbitrum, Optimism, and Solana are not supported. |
-| 18 | **External reputation opt-in** | External reputation lookup requires both `checkReputation: true` in the request and a valid `GOOGLE_WEB_RISK_API_KEY` server-side. |
+| 18 | **External reputation opt-in** | Phishing and malware URL lookups require `checkReputation: true` plus server-side `PHISHTANK_API_KEY` and/or `URLHAUS_AUTH_KEY`. Unconfigured providers remain explicit. |
 | 19 | **No document or message analysis** | PayGuard analyzes URLs, EVM calldata, and on-chain addresses. It does not parse PDFs, emails, Discord messages, or social media text. |
 | 20 | **No authentication or quotas** | The API is open. The per-IP rate limit reads forwarded headers and is reliable only behind a trusted proxy. |
 | 21 | **CommonJS build issue** | `dist/index.cjs` fails the CI CommonJS check at the time of this update. ES module use is unaffected. |
@@ -107,3 +107,17 @@ PayGuard is an **advisory intelligence platform**. It delivers structured securi
 | Live threat-intelligence feeds, passive website scanner | Planned for main (exists on an unmerged branch) |
 | Authentication, Permit and EIP-712, EIP-7702, simulation, additional chains | Planned |
 | AI Security Agent | Planned |
+
+
+## URL Analysis implementation checkpoint — 18 December 2026
+
+| Area | Implemented on this branch | Remaining limitation |
+| :--- | :--- | :--- |
+| URL structure and impersonation | Local URL parsing, Unicode/Punycode, bidi controls, lookalike checks and independently supplied trusted-domain comparisons | Heuristic signals can be false positives and cannot certify legitimacy. |
+| Reputation lookups | Optional PhishTank phishing and URLhaus malware-URL lookups; strict match attribution, explicit provider states, timeouts, response limits and bounded in-memory caching | Production must configure `PHISHTANK_API_KEY` and/or `URLHAUS_AUTH_KEY`; missing keys remain `NOT_CONFIGURED`. These are lookups, not continuously ingested feeds. |
+| Domain intelligence | Optional IANA RDAP, system-configured Node DNS resolution, TLS certificate inspection and Certificate Transparency metadata | Registration, DNS, network and certificate records are contextual signals, not proof that the site is controlled by a claimed brand. DNSSEC validation is not exposed by the system resolver and remains `NOT_CHECKED`. |
+| Passive website snapshot | `POST /api/scan-website-snapshot` checks caller-supplied HTML/headers; makes zero network requests | It cannot verify that the snapshot is authentic or current. It is not a live crawler or active vulnerability scanner. |
+| Continuous feeds | Not enabled in this release | Requires approved provider terms, authenticated refresh, durable storage, freshness monitoring, quotas and deployment controls. OpenPhish is not enabled for organization/product/customer-protection use without prior written consent. |
+| Live website fetching | Not enabled in the public API | Do not expose target-site fetching until general API authentication, DNS/IP pinning, SSRF defenses, response caps, redirect policy and deployment-level egress controls are implemented and tested. |
+
+URL Analysis remains read-only. External provider lookups contact fixed reputation services only; the submitted target website is not opened by URL Sentinel.

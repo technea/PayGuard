@@ -1,0 +1,220 @@
+import { getRegistrableDomain } from "./domain-intelligence.mjs";
+
+const SOURCES = Object.freeze({
+  metamask: { name: "MetaMask eth-phishing-detect", url: "https://raw.githubusercontent.com/MetaMask/eth-phishing-detect/main/src/config.json", ttlMs: 900000 },
+  scamsnifferDomains: { name: "ScamSniffer domain database", url: "https://raw.githubusercontent.com/scamsniffer/scam-database/main/blacklist/domains.json", ttlMs: 900000 },
+  scamsnifferAddresses: { name: "ScamSniffer address database", url: "https://raw.githubusercontent.com/scamsniffer/scam-database/main/blacklist/address.json", ttlMs: 900000 },
+  phantom: { name: "Phantom blocklist", url: "https://raw.githubusercontent.com/phantom/blocklist/master/blocklist/blocklist.yaml", fallbackUrls: ["https://cdn.jsdelivr.net/gh/phantom/blocklist@master/blocklist/blocklist.yaml"], ttlMs: 1800000 },
+  defillama: { name: "DefiLlama protocol directory", url: "https://api.llama.fi/protocols", ttlMs: 3600000 }
+});
+const cache = new Map();
+const MAX_FEED_BYTES = 12 * 1024 * 1024;
+const REQUEST_TIMEOUT_MS = 8000;
+
+function hostname(value) {
+  if (typeof value !== "string" || !value.trim() || value.length > 2048) return null;
+  try {
+    const parsed = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : "https://" + value);
+    if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password) return null;
+    const host = parsed.hostname.toLowerCase().replace(/\.$/, "");
+    if (!host || !host.includes(".") || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || /^\d+(?:\.\d+){3}$/.test(host) || host.includes(":")) return null;
+    return host;
+  } catch { return null; }
+}
+function asStrings(value, output = []) {
+  if (typeof value === "string") output.push(value);
+  else if (Array.isArray(value)) for (const item of value) asStrings(item, output);
+  else if (value && typeof value === "object") for (const [key, item] of Object.entries(value)) {
+    if (/^(domain|hostname|url|host|address)$/i.test(key)) asStrings(item, output);
+    else if (item === true && hostname(key)) output.push(key);
+  }
+  return output;
+}
+function normalizeDomainSet(values) {
+  const result = new Set();
+  for (const value of values) { const host = hostname(value); if (host) result.add(host); }
+  return [...result];
+}
+function extractYamlDomains(text) {
+  const values = [];
+  for (const line of String(text || "").split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#") || /^(blocklist|domains|items):\s*$/i.test(trimmed) || /^versionTag:/i.test(trimmed)) continue;
+    const match = trimmed.match(/^\s*-\s+(?:url|domain|hostname):\s*(?:"([^"]+)"|'([^']+)'|([^\s#]+))/i);
+    if (match) values.push(match[1] || match[2] || match[3]);
+  }
+  return values;
+}
+async function fetchText(url, fetchImpl) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetchImpl(url, { method: "GET", headers: { accept: "application/json, text/plain, application/yaml" }, signal: controller.signal, redirect: "error" });
+    if (!response?.ok) return { status: response?.status === 404 ? "NOT_FOUND" : "UNAVAILABLE" };
+    const body = await response.text();
+    if (Buffer.byteLength(body, "utf8") > MAX_FEED_BYTES) return { status: "RESPONSE_TOO_LARGE" };
+    return { status: "AVAILABLE", body, fetchedAt: new Date().toISOString() };
+  } catch { return { status: controller.signal.aborted ? "TIMEOUT" : "UNAVAILABLE" }; }
+  finally { clearTimeout(timer); }
+}
+async function loadSource(id, fetchImpl = globalThis.fetch) {
+  const definition = SOURCES[id];
+  if (!definition) return { source: id, status: "NOT_CONFIGURED" };
+  const cached = cache.get(id);
+  if (cached && cached.expiresAt > Date.now()) return structuredClone(cached.value);
+  if (typeof fetchImpl !== "function") return { source: id, status: "UNAVAILABLE" };
+  let fetched = await fetchText(definition.url, fetchImpl);
+  if (fetched.status !== "AVAILABLE") {
+    for (const fallbackUrl of definition.fallbackUrls || []) {
+      const fallback = await fetchText(fallbackUrl, fetchImpl);
+      if (fallback.status === "AVAILABLE") { fetched = fallback; break; }
+      if (fallback.status !== "NOT_FOUND") fetched = fallback;
+    }
+  }
+  if (fetched.status !== "AVAILABLE") {
+    if (cached?.value?.status === "AVAILABLE") return { ...structuredClone(cached.value), freshness: "STALE", refresh_status: fetched.status };
+    return { source: id, name: definition.name, status: fetched.status, fetched_at: null, count: 0 };
+  }
+  let parsed;
+  try { parsed = id === "phantom" ? fetched.body : JSON.parse(fetched.body); }
+  catch { return { source: id, name: definition.name, status: "INVALID_RESPONSE", fetched_at: null, count: 0 }; }
+  let domains = [], allowlist = [], fuzzylist = [], addresses = [], protocols = [], tolerance = 1;
+  if (id === "metamask") {
+    domains = asStrings(parsed?.blacklist || parsed?.blocklist || []);
+    allowlist = asStrings(parsed?.whitelist || parsed?.allowlist || []);
+    fuzzylist = asStrings(parsed?.fuzzylist || []);
+    tolerance = Number.isInteger(parsed?.tolerance) ? Math.max(0, Math.min(2, parsed.tolerance)) : 1;
+  } else if (id === "scamsnifferDomains") domains = asStrings(parsed);
+  else if (id === "scamsnifferAddresses") addresses = asStrings(parsed).filter(value => /^0x[a-f0-9]{40}$/i.test(value)).map(value => value.toLowerCase());
+  else if (id === "phantom") domains = extractYamlDomains(parsed);
+  else if (id === "defillama") protocols = Array.isArray(parsed) ? parsed : [];
+  const validSchema = id === "metamask"
+    ? Array.isArray(parsed?.blacklist || parsed?.blocklist) && Array.isArray(parsed?.whitelist || parsed?.allowlist) && Array.isArray(parsed?.fuzzylist)
+    : id === "scamsnifferDomains" ? Array.isArray(parsed) && domains.length > 0
+    : id === "scamsnifferAddresses" ? Array.isArray(parsed) && addresses.length > 0
+    : id === "phantom" ? domains.length > 0
+    : id === "defillama" ? Array.isArray(parsed) && protocols.length > 0
+    : false;
+  if (!validSchema) {
+    if (cached?.value?.status === "AVAILABLE") return { ...structuredClone(cached.value), freshness: "STALE", refresh_status: "INVALID_RESPONSE" };
+    return { source: id, name: definition.name, status: "INVALID_RESPONSE", fetched_at: null, count: 0 };
+  }
+  const snapshot = {
+    source: id, name: definition.name, status: "AVAILABLE", fetched_at: fetched.fetchedAt, freshness: "FRESH",
+    domains: normalizeDomainSet(domains), allowlist: normalizeDomainSet(allowlist), fuzzylist: normalizeDomainSet(fuzzylist),
+    addresses: [...new Set(addresses)], protocols: protocols.slice(0, 15000), tolerance
+  };
+  snapshot.count = snapshot.domains.length + snapshot.allowlist.length + snapshot.fuzzylist.length + snapshot.addresses.length + snapshot.protocols.length;
+  cache.set(id, { value: snapshot, expiresAt: Date.now() + definition.ttlMs });
+  return structuredClone(snapshot);
+}
+function levenshtein(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 3;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(next[j - 1] + 1, prev[j] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = next;
+  }
+  return prev[b.length];
+}
+function matchFuzzy(host, candidates, tolerance = 1) {
+  const root = getRegistrableDomain(host) || host, label = root.split(".")[0];
+  for (const candidate of candidates) {
+    const candidateRoot = getRegistrableDomain(candidate) || candidate, candidateLabel = candidateRoot.split(".")[0];
+    if (candidateRoot === root || Math.abs(candidateLabel.length - label.length) > tolerance) continue;
+    const distance = levenshtein(label, candidateLabel);
+    if (distance > 0 && distance <= tolerance) return { matched_domain: candidateRoot, distance };
+  }
+  return null;
+}
+function protocolDomain(protocol) {
+  for (const key of ["url", "website", "websiteUrl"]) { const host = hostname(protocol?.[key]); if (host) return host; }
+  return null;
+}
+function auditLinks(protocol) {
+  const raw = protocol?.audit_links ?? protocol?.auditLinks ?? [];
+  const values = Array.isArray(raw) ? raw : typeof raw === "string" ? raw.split(/[,;\s]+/) : [];
+  return [...new Set(values.filter(value => typeof value === "string" && /^https:\/\//i.test(value)).slice(0, 10))];
+}
+async function enrichDefiLlamaProtocol(protocol, fetchImpl) {
+  if (!protocol?.slug || typeof protocol.slug !== "string" || protocol.slug.length > 160) return protocol;
+  const key = "defillama-detail:" + protocol.slug;
+  const cached = cache.get(key);
+  if (cached && cached.expiresAt > Date.now()) return cached.value;
+  const fetched = await fetchText("https://api.llama.fi/protocol/" + encodeURIComponent(protocol.slug), fetchImpl);
+  if (fetched.status !== "AVAILABLE") return protocol;
+  try {
+    const detail = JSON.parse(fetched.body);
+    const merged = { ...protocol, ...detail };
+    cache.set(key, { value: merged, expiresAt: Date.now() + 3600000 });
+    return merged;
+  } catch { return protocol; }
+}
+export async function inspectThreatIntelligence(input, { fetchImpl = globalThis.fetch } = {}) {
+  const host = hostname(input);
+  if (!host) { const error = new TypeError("A valid public HTTP or HTTPS URL/hostname is required."); error.statusCode = 422; throw error; }
+  const [metamask, scamDomains, scamAddressFeed, phantom, defillama] = await Promise.all([
+    loadSource("metamask", fetchImpl), loadSource("scamsnifferDomains", fetchImpl), loadSource("scamsnifferAddresses", fetchImpl),
+    loadSource("phantom", fetchImpl), loadSource("defillama", fetchImpl)
+  ]);
+  const findings = [];
+  for (const [source, feed] of [["METAMASK", metamask], ["SCAMNIFFER", scamDomains], ["PHANTOM", phantom]]) {
+    const match = (feed.domains || []).find(domain => host === domain || host.endsWith("." + domain));
+    if (match) findings.push({ source, type: "EXACT_BLOCKLIST_MATCH", severity: "HIGH", matched_domain: match });
+  }
+  const fuzzy = matchFuzzy(host, metamask.fuzzylist || [], metamask.tolerance ?? 1);
+  if (fuzzy) findings.push({ source: "METAMASK", type: "FUZZY_LOOKALIKE_MATCH", severity: "MEDIUM", ...fuzzy });
+  const candidateProtocols = (defillama.protocols || []).filter(protocol => {
+    const listed = protocolDomain(protocol);
+    return listed && (host === listed || host.endsWith("." + listed));
+  }).slice(0, 5);
+  const detailedProtocols = await Promise.all(candidateProtocols.map(protocol => enrichDefiLlamaProtocol(protocol, fetchImpl)));
+  const protocols = detailedProtocols.map(protocol => ({
+    name: typeof protocol.name === "string" ? protocol.name.slice(0, 120) : null,
+    slug: typeof protocol.slug === "string" ? protocol.slug.slice(0, 120) : null,
+    website: protocolDomain(protocol),
+    category: typeof protocol.category === "string" ? protocol.category : null,
+    audits: typeof protocol.audits === "string" || typeof protocol.audits === "number" ? String(protocol.audits) : null,
+    audit_links: auditLinks(protocol),
+    evidence_status: "PROTOCOL_DIRECTORY_MATCH",
+    audit_status: auditLinks(protocol).length ? "AUDIT_REFERENCES_AVAILABLE" : "NOT_LISTED"
+  }));
+  if (protocols.length) findings.push({ source: "DEFILLAMA", type: "PROTOCOL_DIRECTORY_MATCH", severity: "INFO", protocols });
+  const allowlistMatch = (metamask.allowlist || []).some(domain => host === domain || host.endsWith("." + domain));
+  const sources = [metamask, scamDomains, scamAddressFeed, phantom, defillama].map(feed => ({
+    source: feed.source, name: feed.name || SOURCES[feed.source]?.name || feed.source, status: feed.status,
+    freshness: feed.freshness || (feed.status === "AVAILABLE" ? "FRESH" : "UNKNOWN"),
+    fetched_at: feed.fetched_at || null, count: feed.count || 0, refresh_status: feed.refresh_status || null
+  }));
+  const available = sources.filter(source => source.status === "AVAILABLE" && source.freshness === "FRESH").length;
+  const exactMatch = findings.some(item => item.type === "EXACT_BLOCKLIST_MATCH");
+  const coverageComplete = available === sources.length;
+  return {
+    status: exactMatch ? "MATCH" : coverageComplete ? "NO_MATCH" : available > 0 ? "PARTIAL" : "UNAVAILABLE",
+    verdict: exactMatch ? "KNOWN_MALICIOUS" : fuzzy ? "SUSPICIOUS_LOOKALIKE" : "UNKNOWN",
+    matched: exactMatch, host, registrable_domain: getRegistrableDomain(host) || host,
+    allowlist_match: allowlistMatch,
+    allowlist_note: "Allowlist membership is context only and never overrides an exact malicious-source match.",
+    findings, sources, source_coverage: { available, total: sources.length },
+    address_database: { status: scamAddressFeed.status, count: scamAddressFeed.addresses?.length || 0, note: "ScamSniffer address data is not treated as a domain match." },
+    notice: "No match is not proof of safety. Feed outages and stale snapshots are reported separately."
+  };
+}
+export async function inspectThreatAddress(input, { fetchImpl = globalThis.fetch } = {}) {
+  const address = typeof input === "string" ? input.trim().toLowerCase() : "";
+  if (!/^0x[a-f0-9]{40}$/.test(address)) { const error = new TypeError("A valid 20-byte EVM address is required."); error.statusCode = 422; throw error; }
+  const feed = await loadSource("scamsnifferAddresses", fetchImpl);
+  const matched = (feed.addresses || []).includes(address);
+  return { status: feed.status === "AVAILABLE" ? (matched ? "MATCH" : "NO_MATCH") : feed.status,
+    verdict: matched ? "KNOWN_MALICIOUS" : "UNKNOWN", matched, address,
+    source: "SCAMNIFFER", fetched_at: feed.fetched_at || null, freshness: feed.freshness || "UNKNOWN",
+    note: "No address match is not proof of safety; an unavailable or stale source is reported separately." };
+}
+export async function getThreatIntelligenceSourceStatus(options = {}) {
+  const ids = ["metamask", "scamsnifferDomains", "scamsnifferAddresses", "phantom", "defillama"];
+  const feeds = await Promise.all(ids.map(id => loadSource(id, options.fetchImpl || globalThis.fetch)));
+  return feeds.map(feed => ({ source: feed.source, name: feed.name || SOURCES[feed.source]?.name || feed.source, status: feed.status,
+    freshness: feed.freshness || "UNKNOWN", fetched_at: feed.fetched_at || null, count: feed.count || 0, refresh_status: feed.refresh_status || null }));
+}
+export function clearThreatIntelligenceCacheForTests() { cache.clear(); }

@@ -19,13 +19,16 @@ function jsonResponse(payload, status = 200) {
   });
 }
 
-test("main dashboard is URL-only and fails closed when live analysis is unavailable", () => {
-  const html = readFileSync(path.join(process.cwd(), "public", "index.html"), "utf8");
-  assert.ok(html.includes("fetch('/api/analyze-url'"));
-  assert.ok(html.includes("verdict: 'UNVERIFIED'"));
-  assert.ok(html.includes("No local fallback verdict was substituted"));
-  assert.doesNotMatch(html, /isKnownPhish|isSafeCanonical|Honeypot transfer trap signature detected/);
-  assert.doesNotMatch(html, /\/api\/(assess|inspect-calldata|check-payment|scan-wallet-tokens|near-security)/);
+test("main dashboard embeds the URL-only scanner and fails closed when live analysis is unavailable", () => {
+  const dashboard = readFileSync(path.join(process.cwd(), "public", "index.html"), "utf8");
+  const scanner = readFileSync(path.join(process.cwd(), "public", "assets", "url-analysis.html"), "utf8");
+  assert.ok(dashboard.includes('id="urlAnalysisPrototypeFrame"'));
+  assert.ok(dashboard.includes('src="/assets/url-analysis.html"'));
+  assert.ok(scanner.includes('fetch("/api/analyze-url"'));
+  assert.ok(scanner.includes('verdict:"UNVERIFIED"'));
+  assert.ok(scanner.includes("No local fallback verdict was substituted"));
+  assert.doesNotMatch(dashboard, /isKnownPhish|isSafeCanonical|Honeypot transfer trap signature detected/);
+  assert.doesNotMatch(dashboard, /\/api\/(assess|inspect-calldata|check-payment|scan-wallet-tokens|near-security)/);
 });
 test("proxyStockShieldRequest validates address and server config", async () => {
   const badAddr = await proxyStockShieldRequest({ operation: "inspect", address: "0x123", env: ENV });
@@ -231,7 +234,7 @@ test("proxyStockShieldRequest rejects contradictory or tampered chat responses a
   }
 });
 
-test("StockShield UI clears stale results, avoids innerHTML for evidence, and is linked in workspace", () => {
+test("StockShield UI clears stale results, avoids innerHTML for evidence, and links separate dashboards", () => {
   const html = readFileSync(path.join(process.cwd(), "public", "stockshield-workstation.html"), "utf8");
   assert.match(html, /clearAnalysisResults\(\)/);
   assert.match(html, /analysisRunId/);
@@ -242,7 +245,8 @@ test("StockShield UI clears stale results, avoids innerHTML for evidence, and is
   assert.match(workspaceHtml, /href="\/stockshield"/, "legacy workspace must retain its direct StockShield route");
 
   const dashboardHtml = readFileSync(path.join(process.cwd(), "public", "index.html"), "utf8");
-  assert.match(dashboardHtml, /href="#stockshield"/, "unified dashboard must use its in-shell StockShield route");
+  assert.match(dashboardHtml, /href="\/stockshield"/, "URL dashboard must link to the standalone StockShield page");
+  assert.doesNotMatch(dashboardHtml, /href="#stockshield"/, "StockShield must not be a hash-switched in-page view");
 });
 
 test("StockShield dashboard renders untrusted values as text, never HTML", async () => {
@@ -423,7 +427,26 @@ test("proxy supports Base stock discovery and per-contract live market snapshots
   assert.equal(discovery.body.stocks.length, 2);
   assert.equal(discovery.body.stocks[1].market.price_usd, null);
   assert.equal(discovery.body.stocks[1].market.liquidity.reported_total_liquidity_usd, null);
-  assert.match(discoveryUrl, /\/stockshield\/discovery\?limit=50$/);
+  assert.match(discoveryUrl, /\/stockshield\/discovery\?limit=500$/);
+
+  // A full issuer directory larger than the old 50-record proxy cap must be accepted.
+  const expandedStocks = Array.from({ length: 236 }, (_, index) => ({
+    ...discoveryPayload.stocks[index % discoveryPayload.stocks.length],
+    symbol: `TEST${index}c`,
+    name: `Test tokenized stock ${index}`,
+    contract_address: `0x${(index + 1).toString(16).padStart(40, "0")}`
+  }));
+  const expandedDiscovery = await proxyStockShieldRequest({
+    operation: "discovery",
+    env: ENV,
+    fetchImpl: async () => jsonResponse({
+      ...discoveryPayload,
+      count: expandedStocks.length,
+      stocks: expandedStocks
+    })
+  });
+  assert.equal(expandedDiscovery.status, 200, "236 valid records must not trigger the BStocks-only fallback");
+  assert.equal(expandedDiscovery.body.stocks.length, 236);
 
   const malformedDiscovery = await proxyStockShieldRequest({
     operation: "discovery",
@@ -499,9 +522,9 @@ test("StockShield Market uses the full issuer directory endpoint and Stock Marke
   assert.match(html, /Base price/);
   assert.match(html, /Pool liquidity/);
   assert.match(clientScript, /\/api\/stockshield\/discovery/);
-  assert.match(proxy, /stockshield\/discovery\?limit=50/);
+  assert.match(proxy, /stockshield\/discovery\?limit=500/);
   assert.match(html, /href="\/dashboard"/);
-  assert.match(html, /Directory membership does not prove legal backing/);
+  assert.match(html, /Review Base tokenized stocks, compare Coinbase reference NAV with Base prices/);
   assert.doesNotMatch(html, /eth_requestAccounts|eth_sendTransaction/);
 });
 
@@ -513,10 +536,10 @@ test("Market directory retains assets with missing price or liquidity and pagina
   assert.match(html, /id="discovery-mobile-rows"/);
   assert.match(clientScript, /market\.price_usd/);
   assert.match(clientScript, /reported_total_liquidity_usd/);
-  assert.match(clientScript, /DISCOVERY_PAGE_SIZE = 25/);
-  assert.match(clientScript, /Not reported/);
-  assert.match(clientScript, /Data unavailable/);
-  assert.match(proxy, /parsed\.stocks\.length <= 50/);
+  assert.match(clientScript, /DISCOVERY_PAGE_SIZE = 20/);
+  assert.match(clientScript, /Liquidity unavailable/);
+  assert.match(clientScript, /Base price and pool liquidity unavailable/);
+  assert.match(proxy, /parsed\.stocks\.length <= 500/);
   assert.match(proxy, /REFERENCE_DATA_AVAILABLE/);
   assert.doesNotMatch(clientScript, /eligibleStocks/);
 });
@@ -702,6 +725,7 @@ test("StockShield Agent autocomplete uses the bounded suggestions endpoint and o
   assert.match(server, /parsed\.pathname === "\/api\/stockshield\/suggest"/);
   assert.match(proxy, /suggest: query => `\/stockshield\/agent\/suggest\?q=/);
   assert.doesNotMatch(dashboard, /id="themeToggle"/);
+  assert.match(dashboard, /class="url-analysis-prototype-frame pg-stockshield-frame"/);
   assert.match(shell, /addThemeButton\(header\.querySelector\("\.telemetry-bar"\)\)/);
 });
 

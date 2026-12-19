@@ -5,7 +5,8 @@ services:
     environment:
       HOST: 0.0.0.0
       PORT: 8080
-      GOOGLE_WEB_RISK_API_KEY: ${GOOGLE_WEB_RISK_API_KEY:-}
+      PHISHTANK_API_KEY: ${PHISHTANK_API_KEY:-}
+      URLHAUS_AUTH_KEY: ${URLHAUS_AUTH_KEY:-}
     ports:
       - "127.0.0.1:8080:8080"
     healthcheck:

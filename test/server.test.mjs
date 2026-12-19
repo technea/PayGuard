@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import net from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { readFile } from "node:fs/promises";
 
 const cwd = fileURLToPath(new URL("..", import.meta.url));
 let child;
@@ -34,7 +35,15 @@ before(async () => {
   baseUrl = "http://127.0.0.1:" + port;
   child = spawn(process.execPath, ["server.mjs"], {
     cwd,
-    env: { ...process.env, HOST: "127.0.0.1", PORT: String(port), GOOGLE_WEB_RISK_API_KEY: "" },
+    env: {
+      ...process.env,
+      HOST: "127.0.0.1",
+      PORT: String(port),
+      PHISHTANK_API_KEY: "",
+      URLHAUS_AUTH_KEY: "",
+      PAYGUARD_ML_API_URL: "",
+      PAYGUARD_ML_API_TOKEN: ""
+    },
     stdio: "ignore"
   });
   await waitForReady(baseUrl);
@@ -48,6 +57,97 @@ test("health endpoint reports read-only service mode", async () => {
   assert.equal(body.ok, true);
   assert.equal(body.paymentExecution, false);
 });
+test("GET /agent serves the redesigned evidence-first StockShield Agent and retains its live controls", async () => {
+  const response = await fetch(baseUrl + "/agent");
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type") || "", /text\/html/);
+  const html = await response.text();
+  for (const token of [
+    "Investigate a token.", "Understand the evidence.", "agent-theme-toggle",
+    "id=\"inspect-form\"", "id=\"address\"", "id=\"inspect\"", "id=\"report\"",
+    "id=\"chatlog\"", "id=\"chatform\"", "id=\"question\"", "id=\"send\"",
+    "/api/stockshield/suggest", "/api/stockshield/search", "/api/stockshield/inspect",
+    "/api/stockshield/contract-security", "/api/stockshield/chat"
+  ]) assert.ok(html.includes(token), "Missing Agent page token " + token);
+  assert.doesNotMatch(html, /TOKEN_DB|96 \/ 100|100\.2% Chainlink PoR|38ms/);
+});
+
+test("URL analysis folds confirmed threat matches into the primary verdict but leaves partial coverage unverified", async () => {
+  const source = await readFile(new URL("../server.mjs", import.meta.url), "utf8");
+  const route = source.slice(source.indexOf('["/api/analyze-url", async input =>'), source.indexOf('["/api/check-payment", async input =>'));
+  assert.match(route, /threatIntelligence\.status === "MATCH"/);
+  assert.match(route, /combinedResult\.verdict = "KNOWN_MALICIOUS"/);
+  assert.match(route, /threatIntelligence\.verdict === "SUSPICIOUS_LOOKALIKE"/);
+  assert.match(route, /threatIntelligence\.status === "NO_MATCH"/);
+  assert.match(route, /Exact Base catalog membership is directory evidence only/);
+});
+
+test("URL analysis resolves Base membership from the bundled local snapshot only", async () => {
+  const source = await readFile(new URL("../server.mjs", import.meta.url), "utf8");
+  assert.match(source, /lookupLocalBaseEcosystem\(input\?\.url\)/);
+  assert.doesNotMatch(source, /selectBaseEcosystemRecord|requestUrlMlPrediction|buildUrlV2Diagnostics/);
+  assert.match(source, /baseEcosystemSource:\s*baseEcosystem\?\.source/);
+});
+
+test("URL analysis uses the local Base catalog without calling the separate ML service", async () => {
+  const response = await fetch(baseUrl + "/api/analyze-url", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ url: "https://morpho.org/" })
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(typeof body.verdict, "string");
+  assert.equal(body.baseEcosystem.status, "BASE_ECOSYSTEM_VERIFIED");
+  assert.equal(body.baseEcosystem.base_directory_verified, true);
+  assert.equal(body.baseEcosystem.verification_scope, "BASE_ECOSYSTEM_DIRECTORY_MEMBERSHIP");
+  assert.equal(body.baseEcosystem.source, "BUNDLED_LOCAL_SNAPSHOT");
+  assert.equal(body.baseEcosystem.matched_projects[0].name, "Morpho");
+  assert.equal(body.baseEcosystem.verified_official, false);
+  assert.equal(body.baseEcosystemSource, "BUNDLED_LOCAL_SNAPSHOT");
+  assert.equal(Object.hasOwn(body, "ml"), false);
+  assert.equal(Object.hasOwn(body, "mlDiagnostics"), false);
+  assert.equal(body.checks.some(item => item.id === "url_v2_analysis_service"), false);
+  assert.equal(body.checks.some(item => item.id === "base_ecosystem_directory"), false);
+});
+
+test("URL Analysis UI hides optional reputation providers and keeps passive hostname intelligence", async () => {
+  const response = await fetch(baseUrl + "/assets/url-analysis.html");
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.doesNotMatch(html, /checkReputation:true|PhishTank|URLhaus|Phishing and malware reputation|reputationBlock/i);
+  assert.match(html, /checkDomainIntelligence:true/);
+  assert.match(html, /public RDAP and Certificate Transparency sources/i);
+  assert.match(html, /hostname DNS and TLS may be inspected/i);
+  assert.match(html, /does not fetch or render the target page/i);
+  assert.ok(html.includes("body:JSON.stringify({url:rawUrl,checkDomainIntelligence:true})"));
+  assert.match(html, /URL structure and domain signals/);
+  assert.match(html, /Evidence and status mapping/);
+  assert.match(html, /BASE ECOSYSTEM VERIFIED/);
+  assert.match(html, /NOT PART OF BASE ECOSYSTEM/);
+  assert.match(html, /Base ecosystem directory/);
+  assert.match(html, /Lookup source/);
+  assert.match(html, /TLS certificate/);
+  assert.match(html, /TLS hostname match/);
+  assert.match(html, /Recent certificate transparency observations/);
+  assert.match(html, /Multi-source threat intelligence/);
+  assert.match(html, /DefiLlama audit references/);
+  assert.doesNotMatch(html, /CertiK audit lookup/);
+  assert.match(html, /Network \/ ASN attribution/);
+  assert.match(html, /URL-structure findings/);
+  assert.match(html, /feed entries/);
+  assert.match(html, /No threat-intelligence match was found for this hostname/);
+  assert.match(html, /No URL-structure warning findings/);
+  assert.doesNotMatch(html, /URL v2 diagnostics|url_v2_analysis_service|mlDiagnostics/);
+  assert.match(html, /DNSSEC validation/);
+  assert.match(html, /SPF policy/);
+  assert.match(html, /DMARC policy/);
+  assert.match(html, /MTA-STS/);
+  assert.match(html, /SMTP TLS reporting/);
+  assert.match(html, /Domain parsing source/);
+  assert.match(html, /system resolver does not expose the validation bit/);
+});
+
 test("URL API flags PayBox-lookalike pattern without visiting URL", async () => {
   const response = await fetch(baseUrl + "/api/analyze-url", {
     method: "POST", headers: { "content-type": "application/json" },
@@ -159,6 +259,58 @@ test("GET /dashboard serves interactive HTML web application", async () => {
   assert.ok(!html.includes("Wallet Holdings"));
 });
 
+
+
+test("GET /agent serves the standalone StockShield Agent dashboard", async () => {
+  const response = await fetch(baseUrl + "/agent");
+  assert.equal(response.status, 200);
+  assert.ok(response.headers.get("content-type")?.includes("text/html"));
+  const html = await response.text();
+  assert.match(html, /Security Agent/);
+  assert.match(html, /\/api\/stockshield\/inspect\?address=/);
+  assert.match(html, /\/api\/stockshield\/chat/);
+  assert.match(html, /href="\/dashboard"/);
+  assert.match(html, /href="\/stockshield"/);
+  assert.match(html, /href="\/agent" aria-current="page"/);
+  assert.doesNotMatch(html, /<iframe/i);
+});
+
+test("URL Analysis dashboard server-renders shared navigation and keeps the responsive main layout", async () => {
+  const dashboard = await fetch(baseUrl + "/dashboard");
+  assert.equal(dashboard.status, 200);
+  const html = await dashboard.text();
+  assert.match(html, /id="urlAnalysisPrototypeFrame"/);
+  assert.match(html, /class="pg-sidebar agent-sidebar pg-workspace-sidebar"/);
+  assert.match(html, /id="payguard-theme-toggle"/);
+  assert.equal((html.match(/class="pg-theme-toggle"/g) || []).length, 1);
+  assert.match(html, /<main class="pg-main-column">/);
+  assert.match(html, /dashboard-shell\.js\?v=nav-v4/);
+  for (const path of ["/dashboard", "/stockshield", "/stock-url-analysis", "/agent"]) {
+    assert.ok(html.includes('href="' + path + '"'), "Missing shared navigation link " + path);
+  }
+
+  const stylesheet = await fetch(baseUrl + "/assets/css/url-analysis-redesign.css");
+  assert.equal(stylesheet.status, 200);
+  const css = await stylesheet.text();
+  assert.match(css, /\.workspace-shell:not\(:has\(\.agent-sidebar\)\)/);
+  assert.match(css, /grid-column:1 \/ -1!important/);
+  assert.match(css, /grid-template-columns:minmax\(0,1fr\)!important/);
+  assert.match(css, /\.url-analysis-prototype-frame/);
+});
+
+test("GET /assets/url-analysis.html serves the live URL-analysis prototype without demo verdicts", async () => {
+  const response = await fetch(baseUrl + "/assets/url-analysis.html");
+  assert.equal(response.status, 200);
+  assert.ok(response.headers.get("content-type")?.includes("text/html"));
+  const html = await response.text();
+  assert.match(html, /Inter/);
+  assert.match(html, /JetBrains Mono/);
+  assert.match(html, /\/api\/analyze-url/);
+  assert.match(html, /EXPECTED_DOMAIN_MATCH/);
+  assert.doesNotMatch(html, /Experimental model output|mlBody|renderModel|Decision margin \(not a probability\)/i);
+  assert.doesNotMatch(html, /stock-url-analysis\?embedded=1|stockUrlAnalysisFrame|tab-stock|p-stock/);
+  assert.doesNotMatch(html, /SAMPLE PREVIEW|simulated delay|Running checks \(simulated\)/i);
+});
 test("GET /stock-url-analysis serves issuer-specific results without general ML fields", async () => {
   const response = await fetch(baseUrl + "/stock-url-analysis?embedded=1");
   assert.equal(response.status, 200);
@@ -203,13 +355,13 @@ test("GET /stockshield serves the Stock Market tape", async () => {
   const response = await fetch(baseUrl + "/stockshield");
   assert.equal(response.status, 200);
   const html = await response.text();
-  assert.match(html, /<h1 id="page-title">Tokenized stock market<\/h1>/);
-  assert.match(html, /Issuer reference/);
+  assert.match(html, /<h1 id="page-title">Base tokenized stocks<\/h1>/);
+  assert.match(html, /Coinbase reference NAV/);
   assert.match(html, /Base price/);
   assert.match(html, /Gap/);
   assert.match(html, /Pool liquidity/);
   assert.match(html, /id="discovery-pager"/);
-  assert.match(html, /Poppins/);
+  assert.match(html, /family=Inter|font-family:["']Inter/i);
   assert.doesNotMatch(html, /Trade now|eth_sendTransaction/i);
   assert.match(html, /\/assets\/js\/stockshield\.js/);
   assert.doesNotMatch(html, /stockshield\/workstation/);
@@ -220,8 +372,8 @@ test("GET /stockshield serves the Stock Market tape", async () => {
   assert.match(jsText, /reference_price_usd/);
   assert.match(jsText, /reported_total_liquidity_usd/);
   assert.match(jsText, /stock\.market\?\.price_usd/);
-  assert.match(jsText, /DISCOVERY_PAGE_SIZE = 25/);
-  assert.match(jsText, /Data unavailable/);
+  assert.match(jsText, /DISCOVERY_PAGE_SIZE = 20/);
+  assert.match(jsText, /Base price and pool liquidity unavailable/);
 });
 
 test("GET /calculators serves the read-only calculator workspace and its modules", async () => {
@@ -229,11 +381,11 @@ test("GET /calculators serves the read-only calculator workspace and its modules
   assert.equal(response.status, 200);
   assert.ok(response.headers.get("content-type")?.includes("text/html"));
   const html = await response.text();
-  assert.match(html, /<h1>Calculators<\/h1>/);
+  assert.match(html, /<h1>Risk &amp; Position Planner<\/h1>/);
   assert.match(html, /data-tab="trade"/);
   assert.match(html, /data-tab="liquidity"/);
   assert.match(html, /data-tab="carry"/);
-  assert.match(html, /No trades, wallet connections, signatures, or transactions/);
+  assert.match(html, /No trade placement, wallet connection, signing, or transaction submission/);
 
   const script = await fetch(baseUrl + "/assets/js/calculators-ui.js");
   assert.equal(script.status, 200);
@@ -254,8 +406,13 @@ test("GET /workspace serves single-file Web3 security workspace", async () => {
   assert.ok(response.headers.get("content-type")?.includes("text/html"));
   const html = await response.text();
   assert.ok(html.includes("PAYGUARD"), "workspace should render the PayGuard brand");
-  assert.ok(html.includes("Active Threat Vectors"));
-  assert.ok(html.includes("Node Consensus Health"));
+  assert.ok(html.includes("Threat indicators"));
+  assert.ok(html.includes("Service connectivity"));
+  assert.ok(html.includes("NOT BENCHMARKED"));
+  assert.ok(html.includes("Illustrative event examples · not live telemetry"));
+  assert.ok(html.includes("AWAITING ANALYSIS"));
+  assert.ok(html.includes("REVIEW BEFORE SIGNING"));
+  assert.doesNotMatch(html, /99\\.4%|SYNCHRONIZED \\(14ms\\)|64 ACTIVE|DEFCON 2/);
   assert.ok(html.includes("logStream"));
 });
 
@@ -408,16 +565,15 @@ test("server rate limiting rejects excessive requests with HTTP 429", async () =
 });
 
 
-test("security workspace fails closed and keeps experimental ML diagnostic-only", async () => {
+test("security workspace fails closed without exposing experimental ML predictions", async () => {
   const response = await fetch(baseUrl + "/workspace");
   assert.equal(response.status, 200);
   const html = await response.text();
   assert.ok(html.includes("checkReputation: true"));
   assert.ok(html.includes("AbortSignal.timeout(10000)"));
   assert.match(html, /No local heuristic verdict was substituted/);
-  assert.match(html, /Experimental model output/);
-  assert.match(html, /does not determine the security result/);
-  assert.ok(html.includes("DECISION MARGIN (NOT A PROBABILITY)"));
+  assert.doesNotMatch(html, /Experimental model output|MODEL PREDICTION|MODEL LABEL|DECISION MARGIN \(NOT A PROBABILITY\)/i);
+  assert.doesNotMatch(html, /mlPrediction|mlDecisionMargin/);
   assert.ok(!html.includes("mlProbability") && !html.includes("VERIFIED PREDICTION"));
   assert.ok(!html.includes("isKnownPhish") && !html.includes("Honeypot transfer trap signature detected"));
   assert.ok(html.includes("apiResult?.overallStatus"));
@@ -430,10 +586,67 @@ test("StockShield Market displays real price and liquidity observations without 
   const html = await response.text();
   assert.match(html, /Base price/);
   assert.match(html, /Pool liquidity/);
-  assert.match(html, /Missing observations stay visible/);
+  assert.match(html, /BASE LIQUIDITY/);
+  assert.doesNotMatch(html, /BStocks|reported pool liquidity|configured liquidity source|reported Base pools/i);
+  assert.match(html, /Review Base tokenized stocks, compare Coinbase reference NAV with Base prices/);
   assert.doesNotMatch(html, /Trade now|eth_sendTransaction/i);
   const jsResponse = await fetch(baseUrl + "/assets/js/stockshield.js");
   const jsText = await jsResponse.text();
   assert.match(jsText, /reported_total_liquidity_usd/);
   assert.match(jsText, /stock\.market\?\.price_usd/);
+});
+
+
+test("URL Analysis dashboard restores shared navigation, theme control, and single-page scrolling", async () => {
+  const response = await fetch(baseUrl + "/dashboard");
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /id="urlAnalysisPrototypeFrame"/);
+  assert.match(html, /class="[^"]*pg-stockshield-frame/);
+  assert.match(html, /assets\/js\/dashboard-shell\.js\?v=nav-v4/);
+  assert.match(html, /class="pg-sidebar agent-sidebar pg-workspace-sidebar"/);
+  assert.match(html, /id="payguard-theme-toggle"/);
+  assert.equal((html.match(/class="pg-theme-toggle"/g) || []).length, 1);
+  assert.match(html, /<main class="pg-main-column">/);
+  assert.doesNotMatch(html, /id="themeToggle(?:Icon|Text)?"/);
+  assert.doesNotMatch(html, /class="[^"]*url-service-status/);
+  assert.doesNotMatch(html, /SOURCE:\s*<strong>\/health/);
+  assert.match(html, /payguard-theme/);
+  assert.match(html, /scrolling="no"/);
+
+  const shellResponse = await fetch(baseUrl + "/assets/js/dashboard-shell.js");
+  assert.equal(shellResponse.status, 200);
+  const shell = await shellResponse.text();
+  assert.match(shell, /pg-theme-toggle/);
+  assert.match(shell, /localStorage\.getItem\("payguard-theme"\)/);
+  assert.doesNotMatch(shell, /payguard-dashboard-theme/);
+  assert.match(shell, /Switch to /);
+  assert.match(shell, /pg-theme-icon-moon/);
+  assert.match(shell, /pg-theme-icon-sun/);
+  assert.match(shell, /className = "pg-sidebar agent-sidebar"/);
+  assert.match(shell, /<span>StockShield<\/span>/);
+  assert.match(shell, /<span>Agent<\/span>/);
+  assert.match(shell, /payguard-url-analysis-height/);
+  assert.match(shell, /urlAnalysisFrame\.style\.height/);
+  assert.match(shell, /let aside = shell\.querySelector\(":scope > \.pg-sidebar"\)/);
+  assert.match(shell, /let main = shell\.querySelector\(":scope > \.pg-main-column"\)/);
+  assert.match(shell, /button\.dataset\.themeToggleBound = "true"/);
+  assert.doesNotMatch(shell, /!matrix \|\| shell\.querySelector\("\.pg-sidebar"\)/);
+});
+
+test("URL Analysis page has responsive typography and mobile layout rules", async () => {
+  const response = await fetch(baseUrl + "/assets/url-analysis.html");
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /max-width:460px/);
+  assert.match(html, /clamp\(27px,3\.1vw,36px\)/);
+  assert.match(html, /stroke-width:1\.85/);
+  assert.match(html, /prefers-reduced-motion:reduce/);
+  assert.match(html, /overflow-y:hidden/);
+  assert.match(html, /payguard-url-analysis-height/);
+  assert.match(html, /Calm security visual refinement/);
+  assert.match(html, /--security-hover:#e8eff6/);
+  assert.match(html, /:root\[data-theme="dark"\]/);
+  assert.match(html, /\.cube\{transform:rotateY\(-24deg\) rotateX\(-12deg\)\}/);
+  assert.match(html, /\.go:hover:not\(:disabled\)/);
 });

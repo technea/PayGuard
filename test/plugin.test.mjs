@@ -115,30 +115,65 @@ test('URL Sentinel returns UNVERIFIED for an ordinary URL when there is no reput
   const result = await analyzeUrlSecurity({ url: 'https://example.org/' });
   assert.equal(result.verdict, 'UNVERIFIED');
 });
-test('URL Sentinel optionally queries Web Risk without sending query parameters or putting API key in URL', async () => {
-  let calledUrl = '';
+test("URL Sentinel optionally queries PhishTank using a fixed endpoint and redacted URL scope", async () => {
+  let calledUrl = "";
   let calledOptions = null;
   const result = await analyzeUrlSecurity(
-    { url: 'https://example.org/path?access_token=DO_NOT_SEND&campaign=test', checkReputation: true },
+    { url: "https://example.org/path?access_token=DO_NOT_SEND&campaign=test", checkReputation: true },
     {
-      webRiskApiKey: 'test-api-key',
+      phishTankApiKey: "test-api-key",
       fetchImpl: async (url, options) => {
         calledUrl = url;
         calledOptions = options;
-        return { ok: true, json: async () => ({ threat: { threatTypes: ['SOCIAL_ENGINEERING'] } }) };
+        return { ok: true, status: 200, text: async () => JSON.stringify({ results: { in_database: true, verified: true, valid: true, phish_id: "12345" } }) };
       }
     }
   );
-  assert.equal(result.verdict, 'KNOWN_MALICIOUS');
-  assert.ok(!calledUrl.includes('DO_NOT_SEND'));
-  assert.ok(!calledUrl.includes('campaign=test'));
-  assert.ok(!calledUrl.includes('test-api-key'));
-  assert.equal(calledOptions.headers['X-Goog-Api-Key'], 'test-api-key');
+  assert.equal(result.verdict, "KNOWN_MALICIOUS");
+  assert.equal(result.reputation.status, "MATCH");
+  assert.deepEqual(result.reputation.sources, ["PhishTank"]);
+  assert.equal(calledUrl, "https://checkurl.phishtank.com/checkurl/");
+  const body = new URLSearchParams(calledOptions.body);
+  assert.equal(body.get("url"), "https://example.org/path");
+  assert.equal(body.get("format"), "json");
+  assert.equal(body.get("app_key"), "test-api-key");
+  assert.ok(!calledUrl.includes("test-api-key"));
+  assert.ok(!calledOptions.body.includes("DO_NOT_SEND"));
+  assert.ok(!calledOptions.body.includes("campaign=test"));
+  assert.equal(calledOptions.redirect, "manual");
+  assert.match(calledOptions.headers["user-agent"], /PayGuard URL Sentinel/);
 });
-test('URL Sentinel handles an unavailable or unconfigured reputation provider without claiming clean', async () => {
-  const result = await analyzeUrlSecurity({ url: 'https://example.org', checkReputation: true }, { webRiskApiKey: '' });
-  assert.ok(['NOT_CONFIGURED', 'UNAVAILABLE'].includes(result.reputation.status));
-  assert.notEqual(result.verdict, 'NO_KNOWN_THREAT');
+
+test("PhishTank unverified submissions remain REVIEW and cannot create a malicious verdict", async () => {
+  const result = await analyzeUrlSecurity({ url: "https://review.example/path", checkReputation: true }, {
+    phishTankApiKey: "test-api-key",
+    fetchImpl: async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ results: { in_database: true, verified: false, valid: true, phish_id: "98" } }) })
+  });
+  assert.equal(result.reputation.status, "PARTIAL");
+  assert.equal(result.reputation.providers[0].status, "REVIEW");
+  assert.notEqual(result.verdict, "KNOWN_MALICIOUS");
+  assert.notEqual(result.verdict, "NO_KNOWN_THREAT");
+});
+
+test("PhishTank no-match is scoped to its database and does not prove legitimacy", async () => {
+  const result = await analyzeUrlSecurity({ url: "https://clean.example/path", checkReputation: true }, {
+    phishTankApiKey: "test-api-key",
+    fetchImpl: async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ results: { in_database: false } }) })
+  });
+  assert.equal(result.reputation.status, "NO_MATCH");
+  assert.equal(result.verdict, "NO_KNOWN_THREAT");
+  assert.match(result.summary, /does not prove the site is genuine/i);
+});
+
+test("URL Sentinel keeps unconfigured or unavailable PhishTank lookups fail-closed", async () => {
+  const unconfigured = await analyzeUrlSecurity({ url: "https://example.org", checkReputation: true }, { phishTankApiKey: "" });
+  assert.equal(unconfigured.reputation.status, "NOT_CONFIGURED");
+  assert.notEqual(unconfigured.verdict, "NO_KNOWN_THREAT");
+  const unavailable = await analyzeUrlSecurity({ url: "https://unavailable.example", checkReputation: true }, {
+    phishTankApiKey: "test-api-key", fetchImpl: async () => ({ ok: false, status: 509 })
+  });
+  assert.equal(unavailable.reputation.status, "UNAVAILABLE");
+  assert.notEqual(unavailable.verdict, "NO_KNOWN_THREAT");
 });
 test('URL Sentinel rejects unsupported and malformed URLs without network access', async () => {
   const invalid = await analyzeUrlSecurity({ url: 'javascript:alert(1)' });
@@ -210,12 +245,16 @@ test('Adversarial: Unicode homoglyph and IDN punycode are flagged', async () => 
   assert.ok(['CAUTION', 'SUSPICIOUS'].includes(unicodeResult.verdict));
 });
 
-test("Official Base domain verification correctly identifies official base.org and flags lookalikes", async () => {
+test("Base infrastructure references do not bypass the independent URL security verdict", async () => {
   const official = await analyzeUrlSecurity({ url: "https://base.org" });
-  assert.equal(official.verdict, "EXPECTED_DOMAIN_MATCH");
-  assert.equal(official.statusCategory, "VERIFIED OFFICIAL");
+  assert.equal(official.verdict, "UNVERIFIED");
+  assert.equal(official.statusCategory, "UNVERIFIED");
   assert.equal(official.isOfficialBaseProject, true);
-  assert.ok(official.checks.some(c => c.id === "verified_official_base_domain"));
+  assert.ok(official.checks.some(c => c.id === "base_infrastructure_reference"));
+
+  const ecosystemProject = await analyzeUrlSecurity({ url: "https://aerodrome.finance" });
+  assert.equal(ecosystemProject.isOfficialBaseProject, false);
+  assert.equal(ecosystemProject.verdict, "UNVERIFIED");
 
   const lookalike = await analyzeUrlSecurity({ url: "https://bases.org" });
   assert.equal(lookalike.verdict, "SUSPICIOUS");
@@ -223,35 +262,44 @@ test("Official Base domain verification correctly identifies official base.org a
   assert.equal(lookalike.isBaseImpersonation, true);
   assert.ok(lookalike.checks.some(c => c.id === "base_ecosystem_impersonation"));
 });
-test('Adversarial: sensitive path segments (reset tokens, invite codes) are redacted in reputation query and display', async () => {
+test('Adversarial: sensitive path segments (reset tokens, invite codes) are redacted before PhishTank reputation lookup and display', async () => {
   let calledUrl = '';
+  let calledBody = '';
   const result = await analyzeUrlSecurity(
     {
       url: 'https://service.example/reset-password/secret-token-abc123xyz987longtokenvalue/invite-code-999',
       checkReputation: true
     },
     {
-      webRiskApiKey: 'test-api-key',
-      fetchImpl: async (url) => {
-        calledUrl = url;
-        return { ok: true, json: async () => ({}) };
+      phishTankApiKey: 'test-api-key',
+      urlhausAuthKey: '',
+      fetchImpl: async (url, options) => {
+        calledUrl = String(url);
+        calledBody = options.body;
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({ results: { in_database: false } })
+        };
       }
     }
   );
-  // In the Web Risk query URL, the sensitive token path segments must be redacted
-  assert.ok(!calledUrl.includes('secret-token-abc123xyz987longtokenvalue'), 'Token was exposed in Web Risk lookup!');
-  assert.ok(!calledUrl.includes('invite-code-999'), 'Invite code was exposed in Web Risk lookup!');
-  assert.ok(calledUrl.includes('%5BREDACTED%5D') || calledUrl.includes('[REDACTED]'));
+  const requestUrl = new URLSearchParams(calledBody).get('url');
+  assert.equal(calledUrl, 'https://checkurl.phishtank.com/checkurl/');
+  assert.ok(!requestUrl.includes('secret-token-abc123xyz987longtokenvalue'), 'Token was exposed in PhishTank lookup!');
+  assert.ok(!requestUrl.includes('invite-code-999'), 'Invite code was exposed in PhishTank lookup!');
+  assert.ok(requestUrl.includes('%5BREDACTED%5D') || requestUrl.includes('[REDACTED]'));
   assert.equal(result.privacy.pathSegmentsRedactedForReputationProvider, true);
-  // Also redacted in displayedUrl
   assert.ok(!result.displayedUrl.includes('secret-token-abc123xyz987longtokenvalue'));
+  assert.ok(!result.displayedUrl.includes('invite-code-999'));
 });
 
-test('Adversarial: reputation service network error fails safe without claiming safe', async () => {
+test('Adversarial: PhishTank reputation service network error fails safe without claiming safe', async () => {
   const result = await analyzeUrlSecurity(
     { url: 'https://unknown-service.example', checkReputation: true },
     {
-      webRiskApiKey: 'test-api-key',
+      phishTankApiKey: 'test-api-key',
+      urlhausAuthKey: '',
       fetchImpl: async () => {
         throw new Error('Connection refused / DNS lookup failed');
       }
