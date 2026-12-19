@@ -1232,7 +1232,7 @@
             <div class="tele-stat-pill">
                 
                 <span>CONSENSUS:</span>
-                <strong style="color: var(--accent-green);" id="consensusDisplay">SYNCHRONIZED (14ms)</strong>
+                <strong style="color: var(--accent-green);" id="consensusDisplay">NOT MEASURED</strong>
             </div>
             <a href="/stockshield" class="tele-stat-pill" style="text-decoration:none;border-color:rgba(0,242,255,0.4);" title="Open Base Tokenized Stock AI Security Agent">
                 
@@ -1255,71 +1255,71 @@
 
     <!-- 3D Layered Modular Grid -->
     <div class="control-matrix">
-        <!-- Module 1: Active Threat Vectors -->
+        <!-- Module 1: Threat indicators -->
         <div class="module-card module-span-3 status-critical" id="threatCard">
             <div class="module-header">
                 <div class="header-label">
                     
-                    <span>Active Threat Vectors</span>
+                    <span>Threat indicators</span>
                 </div>
                 <span class="header-tag alert" id="threatTag">ELEVATED</span>
             </div>
-            <div class="metric-readout critical" id="activeThreatCount">01</div>
+            <div class="metric-readout critical" id="activeThreatCount">—</div>
             <div class="metric-caption" id="threatSummaryText">Honeypot transfer trap detected on monitored contract.</div>
             <div class="metric-footer">
                 <span>DRAIN VECTORS: <strong style="color: var(--accent-red);">1 ACTIVE</strong></span>
-                <span>INTERCEPT: <strong style="color: var(--accent-cyan);">100%</strong></span>
+                <span>INTERCEPT RATE: <strong style="color: var(--text-primary);">NOT MEASURED</strong></span>
             </div>
         </div>
 
-        <!-- Module 2: Node Consensus Health -->
+        <!-- Module 2: Service connectivity -->
         <div class="module-card module-span-3 status-pass">
             <div class="module-header">
                 <div class="header-label">
                     
-                    <span>Node Consensus Health</span>
+                    <span>Service connectivity</span>
                 </div>
-                <span class="header-tag" id="healthTag">GATEWAYS OK</span>
+                <span class="header-tag" id="healthTag">NOT MONITORED</span>
             </div>
-            <div class="metric-readout pass" id="nodeHealthValue">200 OK</div>
-            <div class="metric-caption">All regional endpoints & RPC gateways fully operational.</div>
+            <div class="metric-readout pass" id="nodeHealthValue">NOT MONITORED</div>
+            <div class="metric-caption">This page does not monitor regional peers or global RPC health.</div>
             <div class="metric-footer">
-                <span>LATENCY: <strong style="color: var(--accent-green);">14ms</strong></span>
-                <span>PEERS: <strong style="color: var(--text-primary);">64 ACTIVE</strong></span>
+                <span>LATENCY: <strong style="color: var(--text-primary);">NOT MEASURED</strong></span>
+                <span>PEERS: <strong style="color: var(--text-primary);">NOT REPORTED</strong></span>
             </div>
         </div>
 
-        <!-- Module 3: Pre-Execution Audits -->
+        <!-- Module 3: Security checks -->
         <div class="module-card module-span-3">
             <div class="module-header">
                 <div class="header-label">
                     
-                    <span>Pre-Execution Audits</span>
+                    <span>Security checks</span>
                 </div>
-                <span class="header-tag">CUMULATIVE</span>
+                <span class="header-tag">USAGE METRICS NOT PUBLISHED</span>
             </div>
-            <div class="metric-readout cyan" id="totalScansCount">1,448</div>
-            <div class="metric-caption">Mempool signatures, bytecode, and URLs verified.</div>
+            <div class="metric-readout cyan" id="totalScansCount">—</div>
+            <div class="metric-caption">No independently measured scan total is published.</div>
             <div class="metric-footer">
-                <span>FAIL-CLOSED: <strong style="color: var(--accent-green);">ARMED</strong></span>
-                <span>ACCURACY: <strong style="color: var(--accent-cyan);">99.4%</strong></span>
+                <span>EXECUTION: <strong style="color: var(--text-primary);">DISABLED</strong></span>
+                <span>ACCURACY: <strong style="color: var(--text-primary);">NOT BENCHMARKED</strong></span>
             </div>
         </div>
 
-        <!-- Module 4: Ecosystem Sentinel -->
+        <!-- Module 4: Threat intelligence status -->
         <div class="module-card module-span-3">
             <div class="module-header">
                 <div class="header-label">
                     
-                    <span>Ecosystem Sentinel</span>
+                    <span>Threat intelligence status</span>
                 </div>
-                <span class="header-tag">RADAR ACTIVE</span>
+                <span class="header-tag">PROVIDER STATUS</span>
             </div>
-            <div class="metric-readout" style="color: var(--accent-amber);">LEVEL 2</div>
-            <div class="metric-caption">Permit2 drainer signatures tracked across global mempool.</div>
+            <div class="metric-readout" style="color: var(--text-secondary);">NOT ASSESSED</div>
+            <div class="metric-caption">PayGuard does not monitor the global mempool.</div>
             <div class="metric-footer">
-                <span>INTEL SOURCE: <strong style="color: var(--text-primary);">MULTI-FEED</strong></span>
-                <span>ZERO-DAY: <strong style="color: var(--accent-amber);">DEFCON 2</strong></span>
+                <span>INTEL SOURCE: <strong style="color: var(--text-primary);">PER-CHECK</strong></span>
+                <span>ZERO-DAY: <strong style="color: var(--text-primary);">NOT MONITORED</strong></span>
             </div>
         </div>
 
@@ -1431,14 +1431,14 @@
                     <div class="verdict-bar">
                         <div>
                             <div class="verdict-seal crit" id="verdictBadge">
-                                <span id="verdictText">CRITICAL THREAT INTERCEPTED</span>
+                                <span id="verdictText">AWAITING ANALYSIS</span>
                             </div>
                             <div style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-secondary); margin-top: 8px;">
                                 TARGET: <code id="resultTargetName">0xa0b8...eb48</code> (<span id="resultTargetType" style="color: var(--accent-cyan);">SMART CONTRACT</span>)
                             </div>
                         </div>
                         <div class="risk-gauge-container">
-                            <span>RISK SEVERITY: <strong id="riskScoreLabel" style="color: var(--accent-red); font-variant-numeric: tabular-nums;">94 / 100</strong></span>
+                            <span>RISK SEVERITY: <strong id="riskScoreLabel" style="color: var(--accent-red); font-variant-numeric: tabular-nums;">—</strong></span>
                             <div class="gauge-track">
                                 <div class="gauge-fill" id="scoreBarFill" style="width: 94%; background: var(--accent-red);"></div>
                             </div>
@@ -1453,7 +1453,7 @@
                                 <span>Diagnostic Assessment</span>
                             </div>
                             <div class="tri-box-body" id="resultDiagnosis">
-                                Bytecode matches known honeypot transfer-trap topology. Sell transactions are artificially restricted via hidden internal reverts.
+                                Run a check to display the evidence returned for this target.
                             </div>
                         </div>
 
@@ -1464,9 +1464,7 @@
                                 <span>Threat Intelligence Vectors</span>
                             </div>
                             <div class="threat-vector-stream" id="vectorList">
-                                <div class="vector-row crit"><span>[CRIT]</span> Non-standard fee on transfer (>90%)</div>
-                                <div class="vector-row crit"><span>[CRIT]</span> Blacklist / owner-drain function present</div>
-                                <div class="vector-row warn"><span>[WARN]</span> Unverified contract source on BaseScan</div>
+                                <div class="vector-row">No findings loaded. Run a check to review returned evidence.</div>
                             </div>
                         </div>
 
@@ -1477,9 +1475,9 @@
                                 <span>Action Directive</span>
                             </div>
                             <div class="tri-box-body">
-                                <strong style="color: var(--accent-red);" id="advisoryAction">BLOCK TRANSACTION EXECUTION</strong>
+                                <strong style="color: var(--accent-red);" id="advisoryAction">REVIEW BEFORE SIGNING</strong>
                                 <p style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 8px;" id="advisoryExplanation">
-                                    Simulated execution results in irreversible asset loss. PayGuard security policy mandates rejecting signature approval.
+                                    PayGuard provides advisory findings only. It cannot block a wallet action or prevent a transaction from being submitted.
                                 </p>
                             </div>
                         </div>
@@ -1498,7 +1496,7 @@
             <div class="module-header">
                 <div class="header-label">
                     
-                    <span>Autonomous Agent Telemetry & Mempool Stream</span>
+                    <span>Illustrative event examples · not live telemetry</span>
                 </div>
                 <div class="telemetry-console-head">
                     <button type="button" class="console-tab-btn active" id="btnFilterAll" onclick="setLogFilter('ALL')">ALL</button>
@@ -1515,27 +1513,27 @@
                 <div class="log-line" data-type="PASS">
                     <span class="log-timestamp">[20:00:12]</span>
                     <span class="log-tag tag-pass">PASS</span>
-                    <span class="log-body">Consensus: Zero credential exposure detected on origin. Base Mainnet state verified.</span>
+                    <span class="log-body">Example only: a test case returned no credential-exposure signal.</span>
                 </div>
                 <div class="log-line" data-type="CRIT">
                     <span class="log-timestamp">[20:00:19]</span>
                     <span class="log-tag tag-crit">CRIT</span>
-                    <span class="log-body">Mempool Intercept: Honeypot trap signature intercepted on target contract <code>0xa0b8...eb48</code>.</span>
+                    <span class="log-body">Example only: a honeypot indicator was present in a controlled test case.</span>
                 </div>
                 <div class="log-line" data-type="WARN">
                     <span class="log-timestamp">[20:00:27]</span>
                     <span class="log-tag tag-warn">WARN</span>
-                    <span class="log-body">Gas Anomaly: Spurious execution limit spike detected on block <code>#22481938</code>.</span>
+                    <span class="log-body">Example only: a gas-anomaly indicator was present in a controlled test case.</span>
                 </div>
                 <div class="log-line" data-type="PASS">
                     <span class="log-timestamp">[20:00:36]</span>
                     <span class="log-tag tag-pass">PASS</span>
-                    <span class="log-body">Integrity: Advisory verdict confirmed. Pre-execution calldata policy passed clean.</span>
+                    <span class="log-body">Example only: an advisory check returned no risk signal in a controlled test case.</span>
                 </div>
                 <div class="log-line" data-type="AGENT">
                     <span class="log-timestamp">[20:00:44]</span>
                     <span class="log-tag tag-agent">AGENT</span>
-                    <span class="log-body">Autonomous Sentinel: Verified canonical origin <code>https://base.org</code> against PhishFort & local threat indices.</span>
+                    <span class="log-body">Example only: base.org matched a local Base ecosystem directory reference; this is not website-safety verification.</span>
                 </div>
             </div>
         </div>
@@ -1735,7 +1733,7 @@
     function clearLogs() {
         const feed = document.getElementById('logStream');
         feed.innerHTML = '';
-        appendLog('AGENT', 'Telemetry buffer reset. Listening for real-time mempool events...');
+        appendLog('AGENT', 'Telemetry buffer reset. Live mempool monitoring is not connected.');
     }
 
     // Load Preset Sample
@@ -1970,7 +1968,7 @@
                 summary: apiResult.summary || 'Evaluated through PayGuard Security Intelligence Engine.',
                 ml: apiResult.ml && typeof apiResult.ml === 'object' ? apiResult.ml : null,
                 vectors,
-                action: isCrit ? 'BLOCK TRANSACTION EXECUTION' : (isWarn ? 'REVIEW BEFORE PROCEEDING' : 'ADVISORY CHECKS PASSED'),
+                action: isCrit ? 'REVIEW BEFORE SIGNING' : (isWarn ? 'REVIEW BEFORE PROCEEDING' : 'ADVISORY CHECKS PASSED'),
                 explanation: `Assessment Schema: ${apiResult.assessmentSchemaVersion || 'v1'} | Sources: ${(apiResult.evidenceSources || []).join(', ') || 'multi-source'}`
             };
         }
@@ -1991,7 +1989,7 @@
                     tag: isCrit ? 'CRIT' : (isWarn ? 'WARN' : 'PASS'),
                     text: typeof s === 'string' ? s : (s.name || s.detail || JSON.stringify(s))
                 })),
-                action: isCrit ? 'BLOCK TRANSACTION EXECUTION' : (isWarn ? 'REVIEW BEFORE PROCEEDING' : 'VERIFIED SAFE'),
+                action: isCrit ? 'REVIEW BEFORE SIGNING' : (isWarn ? 'REVIEW BEFORE PROCEEDING' : 'NO RISK SIGNAL DETECTED'),
                 explanation: apiResult.recommendation || 'Policy enforced by PayGuard multi-source telemetry.'
             };
         }
