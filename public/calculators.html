@@ -20,13 +20,23 @@
   <div class="calc-app">
 
     <main id="calculator-main" class="calc-main">
-      <header class="topbar">
-        <div class="topbar-title"><span class="utility-kicker">PAYGUARD • FINANCIAL RISK ANALYSIS</span><h1>Portfolio Risk &amp; Scenario Analysis</h1><p class="topbar-subtitle">Model position sizing, downside exposure, liquidity returns and funding outcomes.</p></div>
+      <header class="topbar calculator-topbar">
+        <div class="topbar-identity">
+          <img class="topbar-brand-mark" src="/assets/payguard-mark.svg?v=base-blue-20261219" alt="PayGuard" width="40" height="40">
+          <div class="topbar-title">
+            <div class="topbar-brand-line"><strong>PAYGUARD</strong><span class="topbar-base-tag">BASE</span></div>
+            <h1>Portfolio Risk &amp; Scenario Analysis</h1>
+            <p class="topbar-subtitle">Position exposure, liquidity returns and funding outcomes.</p>
+          </div>
+        </div>
         <div class="topbar-utility" aria-label="Dashboard status">
           <span class="tele-stat-pill"><span>NETWORK:</span><strong>BASE [8453]</strong></span>
           <span class="tele-stat-pill"><span>ACCESS:</span><strong>READ-ONLY</strong></span>
           <a class="tele-stat-pill" href="/stockshield"><span>TOKENIZED STOCKS:</span><strong>STOCKSHIELD</strong></a>
-          <button class="theme-toggle pg-theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false"><span>Dark mode</span></button>
+          <button class="theme-toggle pg-theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">
+            <svg class="pg-theme-icon pg-theme-icon-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg>
+            <span id="theme-toggle-label">Dark mode</span>
+          </button>
         </div>
       </header>
 
