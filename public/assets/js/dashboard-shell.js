@@ -130,10 +130,22 @@
   const makeAgentShell = () => {
     const topbar = document.querySelector("body > .topbar");
     const page = document.querySelector("body > .page-wrap");
-    if (!topbar || !page || document.querySelector("body > .pg-sidebar")) return;
+    if (!topbar || !page) return;
     document.body.classList.add("pg-agent-workspace");
     topbar.querySelector(".workspace-nav")?.remove();
-    topbar.after(createWorkspaceSidebar("/agent"));
+    const existing = document.querySelector("body > .pg-sidebar");
+    if (existing) existing.replaceWith(createWorkspaceSidebar("/agent"));
+    else topbar.after(createWorkspaceSidebar("/agent"));
+  };
+  const makeCalculatorShell = () => {
+    const app = document.querySelector(".calc-app");
+    const main = app?.querySelector(":scope > .calc-main");
+    if (!app || !main || app.querySelector(":scope > .pg-workspace-sidebar")) return;
+    const existing = app.querySelector(":scope > .calc-sidebar");
+    const sidebar = createWorkspaceSidebar("/calculators");
+    sidebar.classList.add("calc-sidebar");
+    if (existing) existing.replaceWith(sidebar);
+    else app.insertBefore(sidebar, main);
   };
   const start = () => {
     if (new URLSearchParams(location.search).get("embed") === "1") {
@@ -184,7 +196,7 @@
       paintTheme(readTheme());
       return;
     }
-    makeDashboardShell(); makeStockShieldShell(); makeStockUrlAnalysisShell(); makeAgentShell(); applyTheme(readTheme());
+    makeDashboardShell(); makeStockShieldShell(); makeStockUrlAnalysisShell(); makeAgentShell(); makeCalculatorShell(); applyTheme(readTheme());
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once:true });
   else start();
