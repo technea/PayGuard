@@ -87,6 +87,35 @@ When started, access:
 
 ---
 
+## Claude Remote MCP (Zero Bearer Token)
+
+PayGuard can expose its read-only remote MCP endpoint to Claude without asking users
+to paste or manage a shared Bearer token.
+
+For the production deployment, set this existing server environment variable:
+
+```env
+MCP_ALLOW_UNAUTHENTICATED=true
+```
+
+Then add this URL in Claude's remote MCP connector:
+
+```text
+https://pay-guard-orcin.vercel.app/mcp
+```
+
+No Authorization header, personal API key, or MySQL-backed OAuth flow is required.
+The existing MCP transport, per-IP rate limiting, host validation, and read-only tool
+implementations remain in place.
+
+**Public-endpoint warning:** unauthenticated MCP cannot prove that a request came
+from Claude. Anyone who obtains the URL can call the exposed read-only MCP tools.
+The setting above intentionally overrides legacy static MCP Bearer-token settings.
+Do not enable it if the MCP toolset is later expanded to perform transactions,
+signing, approvals, or other privileged actions.
+
+---
+
 ## MCP Agent Integration
 
 Run PayGuard as a JSON-RPC 2.0 stdio server:
