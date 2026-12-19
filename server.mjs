@@ -484,6 +484,7 @@ const routes = new Map([
         id: "multi_source_lookalike_signal", severity: "medium", status: "warning",
         detail: "A configured threat-intelligence source returned a fuzzy lookalike match."
       }];
+    }
     // A no-match means only that the checked domain blocklists returned no exact entry.
     // It is not a safety signal and must never lower an UNVERIFIED result to LOW risk.
     if (["NO_MATCH", "PARTIAL", "UNAVAILABLE"].includes(threatIntelligence.status) && combinedResult.verdict === "UNVERIFIED") {
