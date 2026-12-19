@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Read-only trade, liquidity-pool, and carry scenario analysis with transparent assumptions.">
+  <meta name="description" content="Read-only analysis for position risk, liquidity pool returns, and funding and basis outcomes on Base.">
   <meta name="theme-color" content="#FFFFFF">
-  <title>Calculators | PayGuard</title>
+  <title>Portfolio Risk &amp; Scenario Analysis | PayGuard</title>
   <link rel="icon" type="image/svg+xml" href="/assets/payguard-mark.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -26,7 +26,7 @@
           <span class="tele-stat-pill"><span>NETWORK:</span><strong>BASE [8453]</strong></span>
           <span class="tele-stat-pill"><span>ACCESS:</span><strong>READ-ONLY</strong></span>
           <a class="tele-stat-pill" href="/stockshield"><span>TOKENIZED STOCKS:</span><strong>STOCKSHIELD</strong></a>
-          <button class="theme-toggle pg-theme-toggle" id="theme-toggle" type="button" aria-label="Switch to light mode" aria-pressed="true"><span>Light mode</span></button>
+          <button class="theme-toggle pg-theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false"><span>Dark mode</span></button>
         </div>
       </header>
 
@@ -37,9 +37,9 @@
       </section>
 
       <nav class="calculator-tabs" role="tablist" aria-label="Choose calculator">
-        <button class="calculator-tab active" type="button" role="tab" id="tab-trade" aria-controls="panel-trade" aria-selected="true" data-tab="trade"><span class="tab-index">01</span>Trade Planner</button>
+        <button class="calculator-tab active" type="button" role="tab" id="tab-trade" aria-controls="panel-trade" aria-selected="true" data-tab="trade"><span class="tab-index">01</span>Position Analysis</button>
         <button class="calculator-tab" type="button" role="tab" id="tab-liquidity" aria-controls="panel-liquidity" aria-selected="false" data-tab="liquidity"><span class="tab-index">02</span>Liquidity Pool</button>
-        <button class="calculator-tab" type="button" role="tab" id="tab-carry" aria-controls="panel-carry" aria-selected="false" data-tab="carry"><span class="tab-index">03</span>Carry</button>
+        <button class="calculator-tab" type="button" role="tab" id="tab-carry" aria-controls="panel-carry" aria-selected="false" data-tab="carry"><span class="tab-index">03</span>Funding &amp; Basis</button>
       </nav>
 
       <section class="calculator-panel" id="panel-trade" role="tabpanel" aria-labelledby="tab-trade" data-panel="trade">
@@ -75,7 +75,7 @@
                 </label>
                 <div class="stockshield-directory-browser" id="stockshield-directory-browser" hidden>
                   <div class="stockshield-directory-toolbar">
-                    <span id="stockshield-directory-count" aria-live="polite">Loading StockShield directory…</span>
+                    <span id="stockshield-directory-count" aria-live="polite">Retrieving the StockShield asset directory…</span>
                     <label class="stockshield-sort-label">Sort
                       <select id="stockshield-directory-sort" aria-label="Sort calculator stock search">
                         <option value="liquidity">Most liquidity</option>
@@ -95,7 +95,7 @@
                     <span id="stockshield-directory-page">—</span>
                     <button class="text-button" id="stockshield-directory-next" type="button" disabled>Next</button>
                   </div>
-                  <p class="stockshield-directory-empty" id="stockshield-directory-empty" hidden>No matching issuer-directory assets.</p>
+                  <p class="stockshield-directory-empty" id="stockshield-directory-empty" hidden>No matching StockShield assets found.</p>
                 </div>
                 <div class="stockshield-selection-meta"><span id="stockshield-market-price-label">Price and liquidity data not yet retrieved</span></div>
                 <div class="stockshield-picker-actions">
@@ -139,13 +139,13 @@
               <div id="trade-results-content" hidden>
                 <div id="trade-errors" class="message-list" hidden></div>
                 <div class="metric-grid" id="trade-metrics"></div>
-                <div class="detail-table-wrap"><table class="detail-table"><caption>Partial-exit scenarios</caption><thead><tr><th>Sell now</th><th>Remainder exits at</th><th>Estimated P&amp;L</th></tr></thead><tbody id="trade-partials"><tr><td colspan="3">Enter a valid position to see scenarios.</td></tr></tbody></table></div>
+                <div class="detail-table-wrap"><table class="detail-table"><caption>Partial-exit scenarios</caption><thead><tr><th>Sell now</th><th>Remainder exits at</th><th>Estimated P&amp;L</th></tr></thead><tbody id="trade-partials"><tr><td colspan="3">Enter valid position parameters to view partial-exit outcomes.</td></tr></tbody></table></div>
               </div>
             </section>
-            <section class="risk-card" data-risk-summary="trade" hidden aria-labelledby="trade-risk-title"><div class="card-heading"><h3 id="trade-risk-title">Risk summary</h3><span>INPUT-DRIVEN</span></div><div class="risk-metrics"></div><div class="scenario-strip"></div><div class="warning-list"></div></section>
+            <section class="risk-card" data-risk-summary="trade" hidden aria-labelledby="trade-risk-title"><div class="card-heading"><h3 id="trade-risk-title">Risk assessment</h3><span>INPUT-DRIVEN</span></div><div class="risk-metrics"></div><div class="scenario-strip"></div><div class="warning-list"></div></section>
             <section class="output-card payoff-card" aria-labelledby="trade-payoff-title" hidden>
               <div class="card-heading"><h3 id="trade-payoff-title">Position payoff curve</h3><span>Fee-adjusted exit P&amp;L</span></div>
-              <div id="trade-payoff-chart" class="trade-payoff-chart" aria-live="polite"><p class="result-placeholder">Enter a valid position to see the payoff curve.</p></div>
+              <div id="trade-payoff-chart" class="trade-payoff-chart" aria-live="polite"><p class="result-placeholder">Complete the position inputs to view projected exit P&amp;L across price levels.</p></div>
             </section>
             <section class="output-card market-visuals-card" aria-label="Stock market charts">
               <div class="card-heading"><h3>Market comparison</h3><span>StockShield reference data</span></div>
@@ -154,11 +154,11 @@
                 <button type="button" class="market-chart-tab" data-market-metric="volume" aria-pressed="false">24h volume</button>
                 <button type="button" class="market-chart-tab" data-market-metric="change" aria-pressed="false">24h change</button>
               </div>
-              <div id="stockshield-market-comparison" class="stockshield-chart" aria-live="polite"><p class="result-placeholder">Loading StockShield market observations…</p></div>
+              <div id="stockshield-market-comparison" class="stockshield-chart" aria-live="polite"><p class="result-placeholder">Retrieving StockShield market observations…</p></div>
             </section>
             <section class="output-card impact-chart-card" aria-labelledby="stockshield-impact-title">
               <div class="card-heading"><h3 id="stockshield-impact-title">Order execution impact</h3><span>Quote status</span></div>
-              <div id="stockshield-order-impact-chart" class="stockshield-chart" aria-live="polite"><p class="result-placeholder">Select a stock to view its liquidity context.</p></div>
+              <div id="stockshield-order-impact-chart" class="stockshield-chart" aria-live="polite"><p class="result-placeholder">Select an asset to review available pool liquidity and execution impact.</p></div>
             </section>
             <section class="output-card sensitivity-card" hidden><div class="card-heading"><h3>Exit price sensitivity</h3><span>Relative to current price</span></div><div class="sensitivity-bars" id="trade-sensitivity"></div></section>
             <details class="formula-card"><summary>Calculation methodology</summary><div class="formula-copy"><p>Weighted average entry equals total entry notional divided by total quantity. Invested capital includes buy fees and buy slippage. Unrealized P&amp;L marks the position at the entered current price; estimated realized P&amp;L deducts sell fees and sell slippage from a full-position exit at that price.</p><p>Break-even price is invested capital divided by quantity after exit costs. Stop risk is entry capital less net stop proceeds. Risk sizing divides the selected risk budget by estimated loss per unit at the stop.</p><p>Long-only model. Taxes, funding, market impact beyond entered slippage, and venue-specific rules are not included.</p></div></details>
@@ -191,8 +191,8 @@
             <p class="inline-note">The pool-share estimate uses deposit ÷ (TVL + deposit), unless you enter a share override. Check whether your TVL snapshot already includes the deposit.</p>
           </form>
           <div class="analysis-column">
-            <section class="output-card" aria-live="polite"><div class="card-heading"><h3>Pool analysis</h3><span id="liquidity-result-status">Enter inputs to calculate</span></div><div id="liquidity-errors" class="message-list" hidden></div><div class="metric-grid" id="liquidity-metrics"></div><div class="detail-table-wrap"><table class="detail-table"><caption>Token A price scenarios · Token B unchanged</caption><thead><tr><th>Token A move</th><th>Net return</th><th>Range status</th></tr></thead><tbody id="liquidity-scenarios"><tr><td colspan="3">Enter a valid pool scenario to see sensitivity.</td></tr></tbody></table></div></section>
-            <section class="risk-card" data-risk-summary="liquidity" aria-labelledby="liquidity-risk-title"><div class="card-heading"><h3 id="liquidity-risk-title">Risk summary</h3><span>INPUT-DRIVEN</span></div><div class="risk-metrics"></div><div class="scenario-strip"></div><div class="warning-list"></div></section>
+            <section class="output-card" aria-live="polite"><div class="card-heading"><h3>Pool analysis</h3><span id="liquidity-result-status">Add the required parameters to calculate</span></div><div id="liquidity-errors" class="message-list" hidden></div><div class="metric-grid" id="liquidity-metrics"></div><div class="detail-table-wrap"><table class="detail-table"><caption>Token A price scenarios · Token B unchanged</caption><thead><tr><th>Token A move</th><th>Net return</th><th>Range status</th></tr></thead><tbody id="liquidity-scenarios"><tr><td colspan="3">Complete the pool parameters to view price sensitivity.</td></tr></tbody></table></div></section>
+            <section class="risk-card" data-risk-summary="liquidity" aria-labelledby="liquidity-risk-title"><div class="card-heading"><h3 id="liquidity-risk-title">Risk assessment</h3><span>INPUT-DRIVEN</span></div><div class="risk-metrics"></div><div class="scenario-strip"></div><div class="warning-list"></div></section>
             <section class="output-card sensitivity-card"><div class="card-heading"><h3>Fee income vs. impermanent loss</h3><span id="liquidity-fee-context">No fee estimate yet</span></div><div class="sensitivity-bars" id="liquidity-sensitivity"></div></section>
             <details class="formula-card"><summary>Calculation methodology</summary><div class="formula-copy"><p>Constant-product mode assumes a 50/50 starting value, continuous rebalancing, and no pool-specific fee-share changes. Impermanent loss compares the modeled pool value with holding the initial token allocation.</p><p>Concentrated mode uses a simplified symmetric range around the entered pair price. In-range status uses the ratio of Token A price to Token B price; out-of-range positions are shown as single-asset exposure and may stop accruing fees.</p><p>Daily fee income = daily volume × pool fee × estimated share. APR is simple. APY compounds that daily estimate for 365 days at a constant rate; it is not a forecast or guarantee. Gas and transaction costs are deducted from net return.</p></div></details>
           </div>
@@ -206,7 +206,7 @@
             <div class="card-heading"><h3>Position &amp; funding parameters</h3><span>USER-DEFINED VALUES</span></div>
             <div class="field-grid two-col">
               <label class="field full"><span>Asset / market pair</span><input id="carry-pair" name="pair" type="text" autocomplete="off" placeholder="e.g. Asset / USD" maxlength="100"></label>
-              <label class="field full"><span>Carry direction</span><select id="carry-direction" name="direction"><option value="short_perp">Long spot / short perpetual</option><option value="long_perp">Short spot / long perpetual</option></select></label>
+              <label class="field full"><span>Position direction</span><select id="carry-direction" name="direction"><option value="short_perp">Long spot / short perpetual</option><option value="long_perp">Short spot / long perpetual</option></select></label>
               <label class="field"><span>Spot price <small>USD</small></span><input id="carry-spot" name="spotPrice" type="number" min="0" step="any" placeholder="Required"></label>
               <label class="field"><span>Perpetual price <small>USD</small></span><input id="carry-perp" name="perpetualPrice" type="number" min="0" step="any" placeholder="Required"></label>
               <label class="field"><span>Position notional <small>USD</small></span><input id="carry-notional" name="notional" type="number" min="0" step="any" placeholder="Required"></label>
@@ -218,15 +218,15 @@
               <label class="field"><span>Slippage per side <small>%</small></span><input id="carry-slip" name="slippagePct" type="number" min="0" max="99.999" step="any" value="0"></label>
               <label class="field"><span>Collateral / equity <small>USD · optional</small></span><input id="carry-collateral" name="collateral" type="number" min="0" step="any" placeholder="Optional"></label>
               <label class="field"><span>Maintenance margin assumption <small>% · needed with collateral</small></span><input id="carry-maintenance" name="maintenanceMarginPct" type="number" min="0" max="100" step="any" placeholder="Optional without collateral"></label>
-              <label class="field"><span>Funding scenario change <small>percentage points per interval</small></span><input id="carry-shock" name="fundingShockPct" type="number" min="0" step="any" value="0"></label>
+              <label class="field"><span>Funding rate adjustment <small>percentage points per interval</small></span><input id="carry-shock" name="fundingShockPct" type="number" min="0" step="any" value="0"></label>
               <label class="field"><span>Assumed exit basis <small>% · blank = unchanged</small></span><input id="carry-exit-basis" name="exitBasisPct" type="number" step="any" placeholder="Unchanged from entry"></label>
             </div>
             <p class="inline-note">Positive funding pays the short-perpetual side; negative funding reverses who pays. The exit-basis field is an explicit scenario assumption; blank means no basis change.</p>
           </form>
           <div class="analysis-column">
-            <section class="output-card" aria-live="polite"><div class="card-heading"><h3>Funding &amp; basis results</h3><span id="carry-result-status">Enter inputs to calculate</span></div><div id="carry-errors" class="message-list" hidden></div><div class="metric-grid" id="carry-metrics"></div><div class="detail-table-wrap"><table class="detail-table"><caption>Funding-rate sensitivity · all other inputs held constant</caption><thead><tr><th>Rate per interval</th><th>Estimated net P&amp;L</th></tr></thead><tbody id="carry-scenarios"><tr><td colspan="2">Enter a valid carry scenario to see sensitivity.</td></tr></tbody></table></div></section>
-            <section class="risk-card" data-risk-summary="carry" aria-labelledby="carry-risk-title"><div class="card-heading"><h3 id="carry-risk-title">Risk summary</h3><span>INPUT-DRIVEN</span></div><div class="risk-metrics"></div><div class="scenario-strip"></div><div class="warning-list"></div></section>
-            <section class="output-card sensitivity-card"><div class="card-heading"><h3>Funding rate sensitivity</h3><span>Funding changes; other inputs held constant</span></div><div class="sensitivity-bars" id="carry-sensitivity"></div></section>
+            <section class="output-card" aria-live="polite"><div class="card-heading"><h3>Funding &amp; basis results</h3><span id="carry-result-status">Add the required parameters to calculate</span></div><div id="carry-errors" class="message-list" hidden></div><div class="metric-grid" id="carry-metrics"></div><div class="detail-table-wrap"><table class="detail-table"><caption>Funding-rate sensitivity · all other inputs held constant</caption><thead><tr><th>Rate per interval</th><th>Estimated net P&amp;L</th></tr></thead><tbody id="carry-scenarios"><tr><td colspan="2">Enter a valid carry scenario to see sensitivity.</td></tr></tbody></table></div></section>
+            <section class="risk-card" data-risk-summary="carry" aria-labelledby="carry-risk-title"><div class="card-heading"><h3 id="carry-risk-title">Risk assessment</h3><span>INPUT-DRIVEN</span></div><div class="risk-metrics"></div><div class="scenario-strip"></div><div class="warning-list"></div></section>
+            <section class="output-card sensitivity-card"><div class="card-heading"><h3>Funding rate sensitivity</h3><span>Funding rate changes; all other inputs held constant</span></div><div class="sensitivity-bars" id="carry-sensitivity"></div></section>
             <details class="formula-card"><summary>Calculation methodology</summary><div class="formula-copy"><p>Funding transfers are counted only for complete funding intervals in the holding period. Positive funding is income for a short perpetual and a cost for a long perpetual; future rates can change.</p><p>Basis P&amp;L assumes the entered position direction and the assumed exit basis. If exit basis is blank, it is held equal to the entry basis, so no basis change is modeled. Annualized basis scales the current basis over the selected holding horizon and is not a forecast.</p><p>Borrowing cost applies the entered APR to the full notional. Round-trip trading fees and slippage apply to both legs at entry and exit. Any collateral buffer is a simplified ratio-based estimate, not a venue liquidation price.</p></div></details>
           </div>
         </div>
