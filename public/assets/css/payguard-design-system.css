@@ -581,8 +581,7 @@ body[data-theme="light"]:has(.workstation-sidebar) a {
 
 
 /* One consistent icon-only theme control across dashboard workspaces, StockShield and Calculator. */
-.pg-theme-toggle,
-.theme-toggle {
+.pg-theme-toggle {
   appearance:none !important;
   display:inline-flex !important;
   align-items:center !important;
@@ -602,8 +601,7 @@ body[data-theme="light"]:has(.workstation-sidebar) a {
   line-height:0 !important;
   white-space:normal !important;
 }
-.pg-theme-toggle svg,
-.theme-toggle svg {
+.pg-theme-toggle svg {
   display:block !important;
   flex:0 0 18px !important;
   width:18px !important;
