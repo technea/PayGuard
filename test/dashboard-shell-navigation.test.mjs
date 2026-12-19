@@ -33,6 +33,7 @@ const navigationCss = readFileSync(new URL("../public/assets/css/payguard-worksp
 const stockShieldPage = readFileSync(new URL("../public/stockshield.html", import.meta.url), "utf8");
 const stockUrlPage = readFileSync(new URL("../public/stock-url-analysis.html", import.meta.url), "utf8");
 const agentPage = readFileSync(new URL("../public/assets/stockshield-agent.html", import.meta.url), "utf8");
+const securityWorkspace = readFileSync(new URL("../public/security-workspace.html", import.meta.url), "utf8");
 
 test("dashboard menu and global theme control are present in server-rendered HTML", () => {
   assert.match(dashboard, /<aside class="pg-sidebar agent-sidebar pg-workspace-sidebar"/);
@@ -112,4 +113,15 @@ test("all four workspaces load the same route-invariant sidebar stylesheet", () 
   assert.match(navigationCss, /background:\s*var\(--pg-nav-item-bg\)\s*!important/);
   assert.match(navigationCss, /--pg-nav-item-bg:\s*#17212d/);
   assert.match(navigationCss, /background:\s*var\(--pg-nav-item-bg\)\s*!important;[\s\S]*border-color:\s*var\(--pg-nav-accent\)\s*!important/);
+});
+
+ 
+test("Stock URL Analysis workspace uses the Calculator icon-only theme control", () => {
+  const themeButton = securityWorkspace.match(/<button class="theme-toggle pg-theme-toggle" id="agent-theme-toggle"[^>]*>([\s\S]*?)<\/button>/);
+  assert.ok(themeButton, "Stock URL Analysis workspace theme control must remain present.");
+  assert.match(themeButton[1], /pg-theme-icon-sun/);
+  assert.doesNotMatch(themeButton[1], /(?:Light|Dark) mode/);
+  assert.match(securityWorkspace, /#agent-theme-toggle\{width:40px;min-width:40px;padding:8px;gap:0\}/);
+  assert.match(securityWorkspace, /themeButton\.setAttribute\('aria-label'/);
+  assert.doesNotMatch(securityWorkspace, /themeButton\.textContent\s*=/);
 });
