@@ -1092,6 +1092,8 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
     const severity = String(item.severity || "").toLowerCase();
     const id = String(item.id || "").toLowerCase();
     if (id === "base_ecosystem_directory" && status === "listed") return "notchecked";
+    if (status === "verified" && severity === "info") return "expected";
+    if (status === "not_listed") return "notchecked";
     if (status === "observed" || (status === "pass" && severity === "info")) return "observed";
     if (status === "fail" || status === "match") return severity === "critical" ? "critical" : (severity === "high" ? "suspicious" : "caution");
     if (status === "pass") return /official|trusted_domain_match/.test(id) ? "expected" : "nomatch";
@@ -1140,7 +1142,7 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
     },0))) : null;
     const findings = checks.length ? checks.map((item,index) => {
       const key = checkClass(item);
-      const id = String(item.id || "security_check").replace(/_/g," ");
+      const id = item.id === "first_party_base_domain_identity" ? "first-party Base domain identity" : String(item.id || "security_check").replace(/_/g," ");
       const severity = String(item.severity || "info").toUpperCase();
       const status = String(item.status || "NOT_CHECKED").replace(/_/g," ").toUpperCase();
       const shownStatus = status === "OBSERVED" || (status === "PASS" && severity === "INFO") ? "OBSERVED" : status;
