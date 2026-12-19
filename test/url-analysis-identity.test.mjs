@@ -219,3 +219,55 @@ test("every evidence-backed official hostname is on the plugin's reference list 
     }
   }
 });
+
+
+test("Phantom blocklist loads from the canonical repository-root endpoint", async () => {
+  clearThreatIntelligenceCacheForTests();
+  const requested = [];
+  const primary = "https://raw.githubusercontent.com/phantom/blocklist/master/blocklist.yaml";
+  const obsolete = "https://raw.githubusercontent.com/phantom/blocklist/master/blocklist/blocklist.yaml";
+  const fetchImpl = async url => {
+    const value = String(url);
+    requested.push(value);
+    if (value.includes("eth-phishing-detect")) return json({ blacklist: [], whitelist: [], fuzzylist: [] });
+    if (value.includes("blacklist/domains.json")) return json(["unrelated-bad.example"]);
+    if (value.includes("blacklist/address.json")) return json(["0x" + "a".repeat(40)]);
+    if (value === primary) return text('- url: phantom-bad.example\nversionTag: "0.13.0"\n');
+    if (value.includes("api.llama.fi/protocols")) return json([{ name: "Example", url: "https://example.test" }]);
+    return down();
+  };
+  const intel = await inspectThreatIntelligence("https://phantom-bad.example/", { fetchImpl });
+  const phantom = intel.sources.find(source => source.source === "phantom");
+  assert.ok(requested.includes(primary), "canonical Phantom URL must be requested");
+  assert.ok(!requested.includes(obsolete), "obsolete nested path must never be requested");
+  assert.equal(phantom.status, "AVAILABLE");
+  assert.equal(phantom.freshness, "FRESH");
+  assert.equal(phantom.count, 1);
+  assert.equal(intel.verdict, "KNOWN_MALICIOUS");
+  assert.equal(intel.findings.some(item => item.source === "PHANTOM" && item.matched_domain === "phantom-bad.example"), true);
+});
+
+test("Phantom CDN fallback uses the repository-root blocklist path", async () => {
+  clearThreatIntelligenceCacheForTests();
+  const requested = [];
+  const primary = "https://raw.githubusercontent.com/phantom/blocklist/master/blocklist.yaml";
+  const fallback = "https://cdn.jsdelivr.net/gh/phantom/blocklist@master/blocklist.yaml";
+  const fetchImpl = async url => {
+    const value = String(url);
+    requested.push(value);
+    if (value.includes("eth-phishing-detect")) return json({ blacklist: [], whitelist: [], fuzzylist: [] });
+    if (value.includes("blacklist/domains.json")) return json(["unrelated-bad.example"]);
+    if (value.includes("blacklist/address.json")) return json(["0x" + "a".repeat(40)]);
+    if (value === primary) return down();
+    if (value === fallback) return text('- url: phantom-bad.example\nversionTag: "0.13.0"\n');
+    if (value.includes("api.llama.fi/protocols")) return json([{ name: "Example", url: "https://example.test" }]);
+    return down();
+  };
+  const intel = await inspectThreatIntelligence("https://phantom-bad.example/", { fetchImpl });
+  const phantom = intel.sources.find(source => source.source === "phantom");
+  assert.ok(requested.includes(primary), "primary Phantom URL must be attempted first");
+  assert.ok(requested.includes(fallback), "correct jsDelivr fallback URL must be attempted");
+  assert.equal(phantom.status, "AVAILABLE");
+  assert.equal(phantom.freshness, "FRESH");
+  assert.equal(intel.verdict, "KNOWN_MALICIOUS");
+});
