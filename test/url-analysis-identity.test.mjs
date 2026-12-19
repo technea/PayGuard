@@ -224,7 +224,7 @@ test("every evidence-backed official hostname is on the plugin's reference list 
 test("Phantom blocklist loads from the canonical repository-root endpoint", async () => {
   clearThreatIntelligenceCacheForTests();
   const requested = [];
-  const primary = "https://raw.githubusercontent.com/phantom/blocklist/master/blocklist.yaml";
+  const primary = "https://raw.githubusercontent.com/phantom/blocklist/refs/heads/master/blocklist.yaml";
   const obsolete = "https://raw.githubusercontent.com/phantom/blocklist/master/blocklist/blocklist.yaml";
   const fetchImpl = async url => {
     const value = String(url);
