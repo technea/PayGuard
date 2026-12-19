@@ -6,15 +6,18 @@ const root = readFileSync(new URL("../public/index.html", import.meta.url), "utf
 const shell = readFileSync(new URL("../public/assets/js/dashboard-shell.js", import.meta.url), "utf8");
 const url = readFileSync(new URL("../public/assets/url-analysis.html", import.meta.url), "utf8");
 const stock = readFileSync(new URL("../public/stock-url-analysis.html", import.meta.url), "utf8");
+const landing = readFileSync(new URL("../public/landing.html", import.meta.url), "utf8");
 
 test("the root dashboard owns the single persisted global theme with light as default", () => {
   assert.match(root, /localStorage\.getItem\("payguard-theme"\)/);
   assert.match(root, /pgTheme="light"/);
+  assert.doesNotMatch(root, /payguard-landing-dark-only|dataset\.theme="dark"/);
   assert.match(shell, /localStorage\.getItem\("payguard-theme"\)/);
   assert.match(shell, /return "light"/);
   assert.match(shell, /localStorage\.setItem\("payguard-theme", theme\)/);
   assert.doesNotMatch(shell, /payguard-dashboard-theme/);
   assert.match(shell, /root\.classList\.toggle\("dark", theme === "dark"\)/);
+  assert.match(shell, /button\.addEventListener\("click", \(\) => applyTheme\(root\.dataset\.theme === "dark" \? "light" : "dark"\)\)/);
 });
 
 test("URL Analysis mirrors the root theme and Stock URL Analysis is a separate workspace", () => {
@@ -42,4 +45,12 @@ test("Stock URL status cards and inputs remain full-width and unclipped on phone
   assert.match(stock, /\.embedded \.input-wrap, \.embedded \.run-btn\s*\{[^}]*width:100%/s);
   assert.match(stock, /\.embedded \.metrics\s*\{[^}]*grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/s);
   assert.match(stock, /\.embedded \.metrics, \.embedded \.detail-grid/);
+});
+
+
+test("the public landing route stays independently black and dark", () => {
+  assert.match(landing, /<html lang="en" data-theme="dark">/);
+  assert.match(landing, /--bg-void:\s*#000000/);
+  assert.match(landing, /payguard-landing-black-theme/);
+  assert.match(landing, /--pg-design-canvas:\s*#000000/);
 });
