@@ -75,7 +75,7 @@ test("plugin and domain-identity registries stay synchronized for Base hostnames
   assert.match(src, /url: "https:\/\/www\.base\.org\/"/);
 });
 
-test("route: www.base.org is first-party VERIFIED, directory NOT LISTED, security UNVERIFIED/UNKNOWN", async () => {
+test("route: www.base.org is first-party VERIFIED and SAFE while directory membership stays separate", async () => {
   const { body } = await analyze("https://www.base.org/");
   assert.equal(body.domainIdentity.status, "OFFICIAL_DOMAIN_VERIFIED");
   assert.equal(body.baseEcosystem.status, "NOT_LISTED_IN_BASE_ECOSYSTEM_DIRECTORY");
@@ -83,8 +83,10 @@ test("route: www.base.org is first-party VERIFIED, directory NOT LISTED, securit
   const membership = body.checks.find(c => c.id === "base_ecosystem_membership");
   assert.deepEqual([identity.severity, identity.status], ["info", "verified"]);
   assert.deepEqual([membership.severity, membership.status], ["info", "not_listed"]);
-  assert.equal(body.verdict, "UNVERIFIED");
-  assert.equal(body.riskLevel, "UNKNOWN");
+  assert.equal(body.verdict, "SAFE");
+  assert.equal(body.riskLevel, "LOW");
+  assert.ok(body.checks.some(c => c.id === "first_party_base_domain_safe_policy" && c.status === "pass"));
+  assert.ok(body.checks.some(c => c.id === "threat_intelligence_coverage"));
 });
 
 test("route: lookalike www.base.org.evil.io is never verified", async () => {
