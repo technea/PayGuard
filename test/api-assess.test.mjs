@@ -13,7 +13,7 @@ const WALLET   = "0x2222222222222222222222222222222222222222";
 // Minimal mock invokeTool that returns valid PASS output for all tools
 function mockInvokeTool(toolName) {
   if (toolName === "payguard_analyze_url") {
-    return Promise.resolve({ verdict: "EXPECTED_DOMAIN_MATCH", riskLevel: "LOW" });
+    return Promise.resolve({ verdict: "UNVERIFIED", riskLevel: "UNKNOWN" });
   }
   if (toolName === "payguard_check_token_security") {
     return Promise.resolve({ verdict: "PASS", dataStatus: "AVAILABLE", reasonCodes: [] });
@@ -73,6 +73,8 @@ test("2. Assessment with url subject works and returns dimensions", async () => 
   );
   assert.ok(result.report.dimensions);
   assert.ok("securityVerdict" in result.report.dimensions);
+  assert.equal(result.report.overallStatus, "UNVERIFIED");
+  assert.ok(result.report.evidence.some(item => item.source === "payguard_analyze_url" && item.status === "UNVERIFIED"));
 });
 
 // ── Assessment with walletAddress subject ────────────────────────────────
