@@ -364,3 +364,209 @@ body[data-theme="light"]:has(.workstation-sidebar) #summaryCard {
 body[data-theme="light"]:has(.workstation-sidebar) a {
   color:#0000FF;
 }
+
+
+/* Calculator: Base-aligned light theme. Dark mode remains controlled by the existing toggle. */
+:root:not([data-theme="dark"]):has(.calc-app) {
+  color-scheme: light;
+  --pg-design-canvas:#FFFFFF;
+  --pg-design-surface:#FFFFFF;
+  --pg-design-raised:#EEF0F3;
+  --pg-design-inset:#FFFFFF;
+  --pg-design-border:#DEE1E7;
+  --pg-design-border-strong:#B1B7C3;
+  --pg-design-ink:#0A0B0D;
+  --pg-design-body:#32353D;
+  --pg-design-muted:#5B616E;
+  --pg-design-subtle:#717886;
+  --pg-design-accent:#0000FF;
+  --pg-design-accent-strong:#0000FF;
+  --pg-design-accent-soft:#EEF0F3;
+  --pg-canvas:#FFFFFF;
+  --pg-bg:#FFFFFF;
+  --pg-surface:#FFFFFF;
+  --pg-surface-2:#EEF0F3;
+  --pg-border:#DEE1E7;
+  --pg-ink:#0A0B0D;
+  --pg-body:#32353D;
+  --pg-muted:#5B616E;
+  --pg-subtle:#717886;
+  --pg-accent:#0000FF;
+  --pg-accent-strong:#0000FF;
+  --pg-accent-soft:#EEF0F3;
+  --canvas:#FFFFFF;
+  --surface:#FFFFFF;
+  --surface-soft:#EEF0F3;
+  --ink:#0A0B0D;
+  --body:#32353D;
+  --muted:#5B616E;
+  --subtle:#717886;
+  --line:#DEE1E7;
+  --line-strong:#B1B7C3;
+  --accent:#0000FF;
+  --accent-soft:#EEF0F3;
+  --display:"Inter",ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --shadow:0 1px 2px rgba(10,11,13,.04);
+}
+
+:root:not([data-theme="dark"]):has(.calc-app) .calc-app {
+  color:#0A0B0D !important;
+  background:#FFFFFF !important;
+  font-family:"Inter",ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif !important;
+  font-weight:500;
+  line-height:1.6;
+}
+:root:not([data-theme="dark"]):has(.calc-app) .calc-app :is(h1,h2,h3,h4,h5,h6) {
+  color:#0A0B0D !important;
+  font-family:"Inter",ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif !important;
+  font-weight:650 !important;
+  letter-spacing:-.025em;
+}
+:root:not([data-theme="dark"]):has(.calc-app) .topbar-title h1 {
+  font-size:clamp(1.45rem,2vw,1.85rem) !important;
+  font-weight:700 !important;
+}
+:root:not([data-theme="dark"]):has(.calc-app) .calc-app :is(
+  .calc-sidebar,.topbar,.page-intro,.input-card,.output-card,.risk-card,.formula-card,
+  .stockshield-picker,.stockshield-asset-summary,.stockshield-directory-browser
+) {
+  color:#0A0B0D !important;
+  background:#FFFFFF !important;
+  border-color:#DEE1E7 !important;
+  box-shadow:none !important;
+}
+:root:not([data-theme="dark"]):has(.calc-app) .calc-app :is(
+  .calculator-tabs,.input-disclosure,.data-notice,.sidebar-note,.metric-card,
+  .risk-metric,.scenario-chip,.entry-lot,.field input,.field select,.lot-field input,
+  .stockshield-directory-toolbar,.stockshield-directory-pager,.stockshield-connection
+) {
+  color:#32353D !important;
+  background:#EEF0F3 !important;
+  border-color:#DEE1E7 !important;
+  box-shadow:none !important;
+}
+:root:not([data-theme="dark"]):has(.calc-app) .calc-app :is(
+  .page-intro p,.topbar-subtitle,.market-status-copy p,.field,.field small,
+  .card-heading > span,.panel-heading p,.inline-note,.formula-copy,
+  .sidebar-note,.metric-label,.metric-note,.result-placeholder,.chart-footnote,
+  .chart-summary,.chart-empty-state,.detail-table td,.detail-table th,.page-footer,
+  .stockshield-picker-heading p,.stockshield-selection-meta
+) {
+  color:#5B616E !important;
+}
+:root:not([data-theme="dark"]):has(.calc-app) .calc-app :is(
+  .topbar-title h1,.page-intro h2,.panel-heading h2,.card-heading h3,
+  .field-group-heading h4,.stockshield-picker-heading h4,.metric-value,
+  .risk-metric strong,.scenario-chip strong,.detail-table caption,
+  .formula-card summary,.input-disclosure summary,.data-notice strong,
+  .trade-readiness strong,.asset-summary-heading strong
+) {
+  color:#0A0B0D !important;
+}
+:root:not([data-theme="dark"]):has(.calc-app) .calc-app :is(
+  .field input,.field select,.lot-field input,.stockshield-search-field input,
+  .stockshield-sort-label select
+) {
+  color:#0A0B0D !important;
+  background:#FFFFFF !important;
+  border-color:#B1B7C3 !important;
+  font-weight:500;
+}
+:root:not([data-theme="dark"]):has(.calc-app) .calc-app :is(input,select,button,summary):focus-visible {
+  outline:2px solid #0000FF !important;
+  outline-offset:2px;
+}
+:root:not([data-theme="dark"]):has(.calc-app) .calc-app :is(
+  .calculator-tab.active,.route-link.active,.route-link:hover,.text-button,
+  .market-chart-tab.active,.scope-chip,.model-tag
+) {
+  color:#0000FF !important;
+}
+:root:not([data-theme="dark"]):has(.calc-app) .calc-app .calculator-tab.active {
+  background:#FFFFFF !important;
+  border-color:#B1B7C3 !important;
+  box-shadow:none !important;
+  font-weight:650 !important;
+}
+:root:not([data-theme="dark"]):has(.calc-app) .calc-app .route-link.active {
+  background:#EEF0F3 !important;
+  border-color:#DEE1E7 !important;
+  box-shadow:inset 3px 0 #0000FF !important;
+}
+:root:not([data-theme="dark"]):has(.calc-app) .calc-app :is(
+  .run-btn,.go,.primary-button,.ss-button-primary
+) {
+  color:#FFFFFF !important;
+  background:#0000FF !important;
+  border-color:#0000FF !important;
+  box-shadow:none !important;
+}
+:root:not([data-theme="dark"]):has(.calc-app) .calc-app .theme-toggle {
+  color:#32353D !important;
+  background:#FFFFFF !important;
+  border-color:#B1B7C3 !important;
+  box-shadow:none !important;
+  font-weight:600 !important;
+}
+:root:not([data-theme="dark"]):has(.calc-app) .calc-app .brand-mark {
+  color:#FFFFFF !important;
+  background:#0000FF !important;
+  border:1px solid #0000FF !important;
+  box-shadow:none !important;
+}
+:root:not([data-theme="dark"]):has(.calc-app) .calc-app :is(
+  .trade-readiness,.detail-table-wrap,.metric-card.primary,.market-chart-track,
+  .sensitivity-track,.stockshield-directory-scroll
+) {
+  border-color:#DEE1E7 !important;
+  background-color:#EEF0F3 !important;
+  box-shadow:none !important;
+}
+:root:not([data-theme="dark"]):has(.calc-app) .calc-app .metric-value {
+  color:#0A0B0D !important;
+  font-weight:700 !important;
+}
+:root:not([data-theme="dark"]):has(.calc-app) .calc-app .detail-table caption {
+  color:#0A0B0D !important;
+  background:#EEF0F3 !important;
+}
+:root:not([data-theme="dark"]):has(.calc-app) .calc-app .input-disclosure summary {
+  color:#0A0B0D !important;
+  font-weight:650 !important;
+}
+:root:not([data-theme="dark"]):has(.calc-app) .calc-app .formula-card summary {
+  color:#0A0B0D !important;
+  font-weight:650 !important;
+}
+:root:not([data-theme="dark"]):has(.calc-app) .calc-app .data-notice {
+  background:#EEF0F3 !important;
+  border-color:#DEE1E7 !important;
+}
+:root:not([data-theme="dark"]):has(.calc-app) .calc-app .notice-mark {
+  color:#0000FF !important;
+}
+:root:not([data-theme="dark"]):has(.calc-app) .calc-app .readonly-pill {
+  color:#087A54 !important;
+  background:#EEF0F3 !important;
+  border-color:#DEE1E7 !important;
+}
+:root:not([data-theme="dark"]):has(.calc-app) .calc-app .stockshield-picker-heading .eyebrow,
+:root:not([data-theme="dark"]):has(.calc-app) .calc-app .utility-kicker {
+  color:#0000FF !important;
+}
+:root:not([data-theme="dark"]):has(.calc-app) .calc-app a {
+  text-underline-offset:3px;
+}
+:root:not([data-theme="dark"]):has(.calc-app) .calc-app .topbar-utility .tele-stat-pill {
+  background:#FFFFFF !important;
+  color:#5B616E !important;
+  border-color:#DEE1E7 !important;
+  box-shadow:none !important;
+}
+:root:not([data-theme="dark"]):has(.calc-app) .calc-app .topbar-utility .tele-stat-pill strong {
+  color:#0A0B0D !important;
+}
+:root[data-theme="dark"] img[src*="payguard-mark.svg"] {
+  filter:grayscale(1) brightness(0) invert(1) !important;
+}

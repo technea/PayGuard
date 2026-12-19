@@ -40,7 +40,7 @@ function renderMetrics(container, metrics) {
   if (!metrics?.length) {
     const placeholder = document.createElement("p");
     placeholder.className = "result-placeholder";
-    placeholder.textContent = "Enter the required inputs to see estimates. Outputs use only the assumptions shown in this workspace.";
+    placeholder.textContent = "Complete the required fields to calculate results from the values entered above.";
     container.appendChild(placeholder);
     return;
   }
@@ -79,7 +79,7 @@ function renderRiskSummary(type, result, extraWarnings = []) {
     metrics.className = "risk-metrics";
     const placeholder = document.createElement("div");
     placeholder.className = "result-placeholder";
-    placeholder.textContent = "Risk metrics appear after valid inputs are provided.";
+    placeholder.textContent = "Risk metrics will appear once the required inputs are valid.";
     metrics.appendChild(placeholder);
     return;
   }
@@ -117,7 +117,7 @@ function renderSensitivity(container, items) {
   container.replaceChildren();
   const values = (items || []).filter((item) => Number.isFinite(item.value));
   if (!values.length) {
-    const empty = document.createElement("p"); empty.className = "result-placeholder"; empty.textContent = "Sensitivity appears after valid inputs are provided."; container.appendChild(empty); return;
+    const empty = document.createElement("p"); empty.className = "result-placeholder"; empty.textContent = "Sensitivity analysis will appear once valid inputs are supplied."; container.appendChild(empty); return;
   }
   const maxAbs = Math.max(1, ...values.map((item) => Math.abs(item.value)));
   values.forEach((item) => {
@@ -133,7 +133,7 @@ function renderSensitivity(container, items) {
 function renderRows(container, rows, columnCount, formatter = (value) => value) {
   container.replaceChildren();
   if (!rows?.length) {
-    const row = document.createElement("tr"); const cell = document.createElement("td"); cell.colSpan = columnCount; cell.textContent = "No scenario values available."; row.appendChild(cell); container.appendChild(row); return;
+    const row = document.createElement("tr"); const cell = document.createElement("td"); cell.colSpan = columnCount; cell.textContent = "No calculated values are available for this input set."; row.appendChild(cell); container.appendChild(row); return;
   }
   rows.forEach((values) => {
     const row = document.createElement("tr");
@@ -398,7 +398,7 @@ function renderOrderImpactChart() {
   notice.className = "quote-unavailable-notice";
   notice.textContent = selectedStock
     ? "Live swap quote unavailable — showing StockShield reference liquidity below."
-    : "Select a StockShield asset to view reference liquidity. Live swap quote unavailable.";
+    : "Select a StockShield asset to review reference liquidity. Live execution quotes are not available.";
   container.appendChild(notice);
 }
 
@@ -418,7 +418,7 @@ function updateTrade() {
   document.querySelector(".sensitivity-card")?.toggleAttribute("hidden", !quantityReady);
 
   const started = hasValue(["trade-current-price", "trade-equity", "trade-stop", "trade-take-profit", "trade-risk-pct", "trade-fixed-risk", "trade-leverage"]) || quantityInputs.some((input) => input.value.trim());
-  if (status) status.textContent = !quantityReady ? "Quantity required" : result.valid ? "Estimates updated" : started ? "Review required inputs" : "Enter inputs to calculate";
+  if (status) status.textContent = !quantityReady ? "Quantity required" : result.valid ? "Results updated" : started ? "Review required inputs" : "Add the required values to calculate";
   renderErrors(errors, result.errors, quantityReady && started && !result.valid);
   renderMetrics($("trade-metrics"), tradeMetrics(result));
   const warnings = [...(result.warnings || [])];
@@ -469,12 +469,12 @@ function liquidityMetrics(result) {
 function updateLiquidity() {
   const result = calculateLiquidityPool(getLiquidityInput());
   const started = hasValue(["lp-deposit", "lp-tvl", "lp-price-a", "lp-price-b", "lp-fee", "lp-volume", "lp-days"]);
-  $("liquidity-result-status").textContent = result.valid ? "Estimates updated from entered values" : started ? "Review required inputs" : "Enter inputs to calculate";
+  $("liquidity-result-status").textContent = result.valid ? "Results updated from the entered parameters" : started ? "Review required inputs" : "Add the required values to calculate";
   renderErrors($("liquidity-errors"), result.errors, started && !result.valid);
   renderMetrics($("liquidity-metrics"), liquidityMetrics(result));
   renderRiskSummary("liquidity", result);
   renderSensitivity($("liquidity-sensitivity"), result.valid ? result.outputs.sensitivity : []);
-  $("liquidity-fee-context").textContent = result.valid ? `Holding-period fees: ${formatMoney(result.outputs.feeIncome)} · estimated IL: ${formatMoney(result.outputs.impermanentLossUsd)}` : "No fee estimate yet";
+  $("liquidity-fee-context").textContent = result.valid ? `Holding-period fees: ${formatMoney(result.outputs.feeIncome)} · estimated IL: ${formatMoney(result.outputs.impermanentLossUsd)}` : "Enter valid pool parameters to calculate fee income.";
   renderRows($("liquidity-scenarios"), result.valid ? result.outputs.sensitivity.map((item) => [
     item.label.replace("Token A ", "").replace(" vs Token B", ""),
     { value: signedMoney(item.value), tone: toneFor(item.value) },
@@ -515,7 +515,7 @@ function carryMetrics(result) {
 function updateCarry() {
   const result = calculateCarry(getCarryInput());
   const started = hasValue(["carry-spot", "carry-perp", "carry-notional", "carry-funding", "carry-interval", "carry-days"]);
-  $("carry-result-status").textContent = result.valid ? "Estimates updated from entered values" : started ? "Review required inputs" : "Enter inputs to calculate";
+  $("carry-result-status").textContent = result.valid ? "Results updated from the entered parameters" : started ? "Review required inputs" : "Add the required values to calculate";
   renderErrors($("carry-errors"), result.errors, started && !result.valid);
   renderMetrics($("carry-metrics"), carryMetrics(result));
   renderRiskSummary("carry", result);
@@ -601,7 +601,7 @@ function renderStockDirectory() {
   if (!visible.length) {
     empty.textContent = stockDirectory.length
       ? "No stock matches this search. Search by ticker, company, underlying ticker, or exact contract address."
-      : "StockShield directory unavailable. Manual scenario inputs remain available.";
+      : "StockShield directory unavailable. You can continue with manually entered values.";
   }
 
   visible.forEach((stock) => {
@@ -979,7 +979,7 @@ function applyEmbeddedMode() {
   const query = new URLSearchParams(window.location.search);
   if (query.get("embed") !== "1") return false;
   document.documentElement.classList.add("calculator-embedded");
-  document.title = "Risk & Position Planner | PayGuard";
+  document.title = "Portfolio Risk & Scenario Analysis | PayGuard";
   return true;
 }
 
@@ -1085,7 +1085,7 @@ function init() {
     else if (event.currentTarget.value.trim()) {
       selectedStock = null;
       showSelectedStock(null);
-      renderMarketNotice("Manual asset selected", "No exact issuer-directory match was selected. You can still calculate with manual price inputs; no issuer verification is implied.", "manual");
+      renderMarketNotice("Manual reference selected", "No exact StockShield asset match was found. Results will use your manual price input and do not confirm issuer identity.", "manual");
     }
   });
   $("stockshield-refresh-price").addEventListener("click", () => {
@@ -1093,7 +1093,7 @@ function init() {
   });
   try {
     const savedTheme = localStorage.getItem("payguard-dashboard-theme") || localStorage.getItem("payguard-theme");
-    applyTheme(savedTheme === "dark" || savedTheme === "light" ? savedTheme : "dark");
+    applyTheme(savedTheme === "dark" || savedTheme === "light" ? savedTheme : "light");
   } catch { applyTheme("light"); }
   window.addEventListener("storage", (event) => {
     if (event.key === "payguard-dashboard-theme" || event.key === "payguard-theme") {

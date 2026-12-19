@@ -402,11 +402,11 @@ test("GET /calculators serves the read-only calculator workspace and its modules
   assert.equal(response.status, 200);
   assert.ok(response.headers.get("content-type")?.includes("text/html"));
   const html = await response.text();
-  assert.match(html, /<h1>Risk &amp; Position Planner<\/h1>/);
+  assert.match(html, /<h1>Portfolio Risk &amp; Scenario Analysis<\/h1>/);
   assert.match(html, /data-tab="trade"/);
   assert.match(html, /data-tab="liquidity"/);
   assert.match(html, /data-tab="carry"/);
-  assert.match(html, /No trade placement, wallet connection, signing, or transaction submission/);
+  assert.match(html, /does not connect to wallets, place orders, sign transactions or submit transactions/);
 
   const script = await fetch(baseUrl + "/assets/js/calculators-ui.js");
   assert.equal(script.status, 200);
