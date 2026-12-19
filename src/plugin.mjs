@@ -970,10 +970,10 @@ export async function analyzeUrlSecurity(input, options = {}) {
   const shownUrl = redactUrl(input.url);
   // Emit neutral primary findings for checks that completed successfully.
   // These are evidence records, not a positive safety or ownership verdict.
-  addUrlCheck("url_syntax_valid", "info", "The submitted URL parsed successfully as an HTTP or HTTPS address.", "pass");
-  addUrlCheck("hostname_format_valid", "info", "The hostname is syntactically valid and was extracted for analysis.", "pass");
+  addUrlCheck("url_syntax_valid", "info", "The submitted URL parsed successfully as an HTTP or HTTPS address.", "observed");
+  addUrlCheck("hostname_format_valid", "info", "The hostname is syntactically valid and was extracted for analysis.", "observed");
   if (parsed.protocol === "https:") {
-    addUrlCheck("https_scheme_present", "info", "The submitted URL uses HTTPS. Transport encryption alone does not establish site legitimacy.", "pass");
+    addUrlCheck("https_scheme_present", "info", "The submitted URL uses HTTPS. Transport encryption alone does not establish site legitimacy.", "observed");
   }
   const expectedDomain = input.expectedDomain ? normalizeTrustedDomain(input.expectedDomain) : null;
   const suppliedTrustedDomains = Array.isArray(input.trustedDomains)
@@ -1023,7 +1023,7 @@ export async function analyzeUrlSecurity(input, options = {}) {
   const exactHost = host.toLowerCase().replace(/\.$/, "");
   const isBaseReference = BASE_REFERENCE_HOSTNAMES.includes(exactHost);
   if (isBaseReference) {
-    addUrlCheck("base_infrastructure_reference", "info", "The exact hostname is on the known Base/Coinbase reference list. This is a reference only. It does not verify ownership, page content or website safety.", "pass");
+    addUrlCheck("base_infrastructure_reference", "info", "The exact hostname is on the known Base/Coinbase reference list. This is a reference only. It does not verify ownership, page content or website safety.", "observed");
   }
 
   // Detect impersonation / typosquatting of Base official infrastructure
