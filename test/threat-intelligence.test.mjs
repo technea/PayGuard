@@ -112,7 +112,6 @@ test("context feed outages do not make complete domain blocklist coverage PARTIA
     if (value.includes("eth-phishing-detect")) return Response.json({ blacklist: [], whitelist: [], fuzzylist: [] });
     if (value.includes("scam-database") && value.endsWith("domains.json")) return Response.json(["unrelated-bad.example"]);
     if (value.includes("scam-database") && value.endsWith("address.json")) return new Response("offline", { status: 503 });
-    if (value.includes("phantom/blocklist")) return new Response("blocklist:\n  - url: unrelated-bad.example\n", { status: 200 });
     if (value.endsWith("/protocols")) return new Response("offline", { status: 503 });
     return new Response("not found", { status: 404 });
   };
