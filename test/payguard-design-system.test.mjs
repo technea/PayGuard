@@ -146,3 +146,16 @@ test("Calculator copy uses product-specific analysis language", () => {
     assert.ok(!page.includes(genericPhrase) && !script.includes(genericPhrase), "Generic copy remains: " + genericPhrase);
   }
 });
+
+test("Calculator header uses the shared PayGuard brand identity and compact dashboard theme control", () => {
+  const page = read("public/calculators.html");
+  const styles = read("public/assets/css/calculators.css");
+  const script = read("public/assets/js/calculators-ui.js");
+  assert.match(page, /class="topbar-brand-mark" src="\/assets\/payguard-mark\.svg/);
+  assert.match(page, /topbar-brand-line"><strong>PAYGUARD<\/strong><span class="topbar-base-tag">BASE/);
+  assert.match(page, /pg-theme-icon-sun/);
+  assert.doesNotMatch(page, /PAYGUARD • FINANCIAL RISK ANALYSIS/);
+  assert.match(styles, /\.calc-app \.topbar-title h1 \{[\s\S]*?font-size: clamp\(1\.08rem,1\.45vw,1\.28rem\)/);
+  assert.match(script, /theme-toggle-label/);
+  assert.match(script, /label\.textContent = selected === "dark"/);
+});
