@@ -4,7 +4,7 @@ const SOURCES = Object.freeze({
   metamask: { name: "MetaMask eth-phishing-detect", url: "https://raw.githubusercontent.com/MetaMask/eth-phishing-detect/main/src/config.json", ttlMs: 900000 },
   scamsnifferDomains: { name: "ScamSniffer domain database", url: "https://raw.githubusercontent.com/scamsniffer/scam-database/main/blacklist/domains.json", ttlMs: 900000 },
   scamsnifferAddresses: { name: "ScamSniffer address database", url: "https://raw.githubusercontent.com/scamsniffer/scam-database/main/blacklist/address.json", ttlMs: 900000 },
-  phantom: { name: "Phantom blocklist", url: "https://raw.githubusercontent.com/phantom/blocklist/refs/heads/master/blocklist.yaml", fallbackUrls: ["https://cdn.jsdelivr.net/gh/phantom/blocklist@master/blocklist.yaml"], ttlMs: 1800000 },
+  phantom: { name: "Phantom blocklist", url: "https://raw.githubusercontent.com/phantom/blocklist/refs/heads/master/blocklist.yaml", fallbackUrls: ["https://cdn.jsdelivr.net/gh/phantom/blocklist@master/blocklist.yaml", "https://api.github.com/repos/phantom/blocklist/contents/blocklist.yaml?ref=master"], ttlMs: 1800000 },
   defillama: { name: "DefiLlama protocol directory", url: "https://api.llama.fi/protocols", ttlMs: 3600000 }
 });
 const SOURCE_ROLES = Object.freeze({
@@ -83,14 +83,16 @@ async function loadSource(id, fetchImpl = globalThis.fetch) {
   if (typeof fetchImpl !== "function") return { source: id, status: "UNAVAILABLE" };
   const fetch_attempts = [];
   let fetched = await fetchText(definition.url, fetchImpl);
+  let fetchedEndpoint = "PRIMARY";
   fetch_attempts.push(summarizeFetchAttempt("PRIMARY", fetched));
   if (fetched.status !== "AVAILABLE") {
     let fallbackIndex = 0;
     for (const fallbackUrl of definition.fallbackUrls || []) {
       const fallback = await fetchText(fallbackUrl, fetchImpl);
       fallbackIndex += 1;
-      fetch_attempts.push(summarizeFetchAttempt("FALLBACK_" + fallbackIndex, fallback));
-      if (fallback.status === "AVAILABLE") { fetched = fallback; break; }
+      const endpoint = "FALLBACK_" + fallbackIndex;
+      fetch_attempts.push(summarizeFetchAttempt(endpoint, fallback));
+      if (fallback.status === "AVAILABLE") { fetched = fallback; fetchedEndpoint = endpoint; break; }
       if (fallback.status !== "NOT_FOUND") fetched = fallback;
     }
   }
@@ -101,8 +103,15 @@ async function loadSource(id, fetchImpl = globalThis.fetch) {
     return { source: id, name: definition.name, status: fetched.status, fetched_at: null, count: 0, fetch_attempts };
   }
   let parsed;
-  try { parsed = id === "phantom" ? fetched.body : JSON.parse(fetched.body); }
-  catch { return { source: id, name: definition.name, status: "INVALID_RESPONSE", fetched_at: null, count: 0, fetch_attempts }; }
+  try {
+    if (id === "phantom" && fetchedEndpoint === "FALLBACK_2") {
+      const payload = JSON.parse(fetched.body);
+      if (payload?.encoding !== "base64" || typeof payload.content !== "string") throw new TypeError("Invalid GitHub Contents API payload");
+      parsed = Buffer.from(payload.content.replace(/\\s/g, ""), "base64").toString("utf8");
+    } else {
+      parsed = id === "phantom" ? fetched.body : JSON.parse(fetched.body);
+    }
+  } catch { return { source: id, name: definition.name, status: "INVALID_RESPONSE", fetched_at: null, count: 0, fetch_attempts }; }
   let domains = [], allowlist = [], fuzzylist = [], addresses = [], protocols = [], tolerance = 1;
   if (id === "metamask") {
     domains = asStrings(parsed?.blacklist || parsed?.blocklist || []);
