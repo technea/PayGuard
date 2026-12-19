@@ -4,6 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PayGuard — Documentation & Guides</title>
+  <script>
+    // Keep the public Docs section dark independently of Whitepaper and FAQ preferences.
+    if (window.location.pathname === "/docs" || window.location.pathname.startsWith("/docs/")) {
+      document.documentElement.dataset.theme = "dark";
+      document.documentElement.classList.add("docs-route");
+    }
+  </script>
   <meta name="description" content="Technical documentation, whitepaper, architecture guides, and FAQ for PayGuard: the Base ecosystem security platform.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1556,6 +1563,169 @@ body.whitepaper-page[data-theme="dark"] .whitepaper-theme-toggle:hover {
 
 </style>
   <link rel="stylesheet" href="/assets/css/payguard-design-system.css?v=design-system-20261219">
+  <style id="payguard-docs-dark-readability">
+    /* The Docs routes use a dedicated dark palette. Whitepaper and FAQ remain independent. */
+    html.docs-route {
+      color-scheme: dark;
+      --pg-design-canvas: #070b12;
+      --pg-design-surface: #0e1624;
+      --pg-design-raised: #142033;
+      --pg-design-inset: #080f1a;
+      --pg-design-border: #26364a;
+      --pg-design-border-strong: #3a5069;
+      --pg-design-ink: #edf4fc;
+      --pg-design-body: #c5d1df;
+      --pg-design-muted: #9aabc0;
+      --pg-design-subtle: #8193aa;
+      --pg-design-accent: #67d9f2;
+      --pg-design-accent-strong: #a5edff;
+      --pg-design-accent-soft: rgba(103, 217, 242, .12);
+    }
+    html.docs-route, html.docs-route body {
+      color-scheme: dark !important;
+      background: #070b12 !important;
+      background-color: #070b12 !important;
+      color: #dbe6f3 !important;
+    }
+    html.docs-route body .sec-header {
+      color: #edf4fc !important;
+      background: rgba(10, 17, 29, .97) !important;
+      border-bottom: 1px solid #26364a !important;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, .24) !important;
+    }
+    html.docs-route body .brand-link,
+    html.docs-route body .brand-title-text { color: #f1f6fc !important; }
+    html.docs-route body .brand-title-text {
+      -webkit-text-fill-color: #f1f6fc !important;
+      background: none !important;
+    }
+    html.docs-route body .brand-tag,
+    html.docs-route body .nav-status {
+      color: #b9eefa !important;
+      background: #142638 !important;
+      border-color: #31516a !important;
+    }
+    html.docs-route body .nav-link { color: #bdc9d8 !important; }
+    html.docs-route body .nav-link:hover,
+    html.docs-route body .nav-link.active { color: #67d9f2 !important; }
+    html.docs-route body .nav-cta {
+      color: #04121a !important;
+      background: #67d9f2 !important;
+      border-color: #67d9f2 !important;
+    }
+    html.docs-route body .doc-layout > aside:first-child {
+      border-right-color: #26364a !important;
+      background: transparent !important;
+    }
+    html.docs-route body .sidebar-heading,
+    html.docs-route body .forta-toc-title { color: #91a4bb !important; }
+    html.docs-route body .doc-nav-item,
+    html.docs-route body .forta-toc-link { color: #b7c5d6 !important; }
+    html.docs-route body .doc-nav-item:hover,
+    html.docs-route body .doc-nav-item.active {
+      color: #9be9fb !important;
+      background: #14283a !important;
+    }
+    html.docs-route body .doc-nav-item.active { border-left-color: #67d9f2 !important; }
+    html.docs-route body #docViewer,
+    html.docs-route body .doc-content {
+      color: #d6e1ee !important;
+      background: linear-gradient(180deg, #101b2b 0%, #0b1421 100%) !important;
+      border-color: #2a3b51 !important;
+      box-shadow: 0 18px 52px rgba(0, 0, 0, .3) !important;
+    }
+    html.docs-route body .doc-content :is(h1,h2,h3,h4,h5,h6) {
+      color: #f1f6fc !important;
+      -webkit-text-fill-color: #f1f6fc !important;
+    }
+    html.docs-route body .doc-content > h1:first-child {
+      background: none !important;
+      -webkit-text-fill-color: #f1f6fc !important;
+      color: #f1f6fc !important;
+    }
+    html.docs-route body .doc-content p,
+    html.docs-route body .doc-content li,
+    html.docs-route body .doc-content td,
+    html.docs-route body .doc-content blockquote {
+      color: #cbd7e5 !important;
+    }
+    html.docs-route body .doc-content strong { color: #f5f8fc !important; }
+    html.docs-route body .doc-content li::marker { color: #67d9f2 !important; }
+    html.docs-route body .doc-content a {
+      color: #75ddf5 !important;
+      text-decoration-color: rgba(117, 221, 245, .58) !important;
+    }
+    html.docs-route body .doc-content a:hover { color: #b4f1ff !important; }
+    html.docs-route body .doc-content hr,
+    html.docs-route body .doc-content .doc-divider { border-color: #2b3d53 !important; }
+    html.docs-route body .doc-content .table-scroll {
+      background: #0b1421 !important;
+      border-color: #2a3b51 !important;
+      scrollbar-color: #526b83 #101b2b !important;
+    }
+    html.docs-route body .doc-content table { background: #0d1725 !important; color: #cbd7e5 !important; }
+    html.docs-route body .doc-content th {
+      color: #f1f6fc !important;
+      background: #1a2a3d !important;
+      border-color: #34485f !important;
+    }
+    html.docs-route body .doc-content td {
+      color: #cbd7e5 !important;
+      background: #0d1725 !important;
+      border-color: #293b50 !important;
+    }
+    html.docs-route body .doc-content tr:nth-child(even) td { background: #142033 !important; }
+    html.docs-route body .doc-content code {
+      color: #a9eafa !important;
+      background: #14283a !important;
+      border-color: #31516a !important;
+    }
+    html.docs-route body .doc-content pre {
+      color: #dce7f3 !important;
+      background: #070e18 !important;
+      border-color: #2a3b51 !important;
+    }
+    html.docs-route body .doc-content pre code {
+      color: #dce7f3 !important;
+      background: transparent !important;
+      border: 0 !important;
+    }
+    html.docs-route body .doc-content blockquote {
+      background: #142638 !important;
+      border-left-color: #67d9f2 !important;
+    }
+    html.docs-route body .doc-content .doc-toc {
+      color: #dce7f3 !important;
+      background: #142033 !important;
+      border-color: #2a3b51 !important;
+    }
+    html.docs-route body .forta-toc-sidebar { border-left-color: #26364a !important; }
+    html.docs-route body footer {
+      color: #aebed0 !important;
+      background: #080e18 !important;
+      border-top-color: #26364a !important;
+    }
+    html.docs-route body footer a { color: #b9eefa !important; }
+    html.docs-route body .docs-menu-toggle,
+    html.docs-route body .docs-mobile-nav {
+      color: #e6eff8 !important;
+      background: #111d2d !important;
+      border-color: #30445b !important;
+    }
+    html.docs-route body .docs-mobile-nav a {
+      color: #cbd7e5 !important;
+      background: #142033 !important;
+      border-color: #30445b !important;
+    }
+    html.docs-route body .docs-mobile-nav a:hover {
+      color: #a9eafa !important;
+      background: #19324a !important;
+    }
+    html.docs-route body :is(a,button):focus-visible {
+      outline: 2px solid #67d9f2 !important;
+      outline-offset: 3px !important;
+    }
+  </style>
 </head>
 <body>
 
