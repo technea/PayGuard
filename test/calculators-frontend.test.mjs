@@ -59,3 +59,14 @@ test("workspace includes responsive breakpoints and light/dark theme variables",
   assert.match(styles, /--display: "Inter", ui-sans-serif, system-ui/);
   assert.match(styles, /--mono: "IBM Plex Mono", ui-monospace/);
 });
+
+
+test("Calculator uses the shared icon-only sun/moon theme control", () => {
+  const button = html.match(/<button class="theme-toggle pg-theme-toggle" id="theme-toggle"[^>]*>([\s\S]*?)<\/button>/);
+  assert.ok(button, "Calculator theme control must remain present.");
+  assert.match(button[1], /pg-theme-icon-sun/);
+  assert.doesNotMatch(button[1], /(?:Light|Dark) mode|theme-toggle-label/);
+  assert.match(ui, /pg-theme-icon-moon/);
+  assert.match(ui, /button\.innerHTML = icon;/);
+  assert.match(ui, /setAttribute\("aria-label"/);
+});
