@@ -536,21 +536,57 @@ const URL_SENTINEL_NAME = "payguard_analyze_url";
 const THREAT_REPORT_NAME = "payguard_prepare_threat_report";
 const MAX_URL_INPUT = 4096;
 const PAYBOX_OFFICIAL_DOMAINS = ["paybox.sh", "app.paybox.sh", "docs.paybox.sh", "developer.paybox.sh", "api.paybox.sh"];
-export const BASE_OFFICIAL_DOMAINS = Object.freeze([
-  "base.org",
-  "bridge.base.org",
-  "docs.base.org",
-  "developer.base.org",
-  "api.base.org",
-  "learn.base.org",
-  "status.base.org",
-  "ecosystem.base.org",
-  "builder.base.org",
-  "coinbase.com",
-  "wallet.coinbase.com",
-  "basescan.org",
-  "sepolia.basescan.org"
+const BASE_FIRST_PARTY_RECORDS = Object.freeze([
+  { organisation: "Coinbase", hostnames: ["www.coinbase.com"], evidence: [{
+    source: "Coinbase Help Center: phishing",
+    url: "https://help.coinbase.com/en/coinbase/privacy-and-security/avoiding-phishing-and-scams/avoiding-cryptocurrency-scams/phishing",
+    statement: "One of the best ways to avoid phishing sites is to always make sure you're accessing https://www.coinbase.com directly."
+  }] },
+  { organisation: "Coinbase", hostnames: ["help.coinbase.com"], evidence: [{
+    source: "Coinbase blog: Security PSA",
+    url: "https://www.coinbase.com/blog/security-psa-search-engine-phishing",
+    statement: "...you can find other ways to contact us at help.coinbase.com."
+  }] },
+  { organisation: "Base", hostnames: ["docs.base.org"], evidence: [{
+    source: "Base documentation home",
+    url: "https://docs.base.org/",
+    statement: "Base documentation is published at docs.base.org."
+  }] }
 ]);
+export const BASE_LINKED_SERVICE_HOSTNAMES = Object.freeze(["mainnet.base.org", "sepolia.base.org", "basescan.org", "sepolia.basescan.org"]);
+const BASE_UNREVIEWED_REFERENCE_HOSTNAMES = Object.freeze([
+  "base.org", "bridge.base.org", "api.base.org", "learn.base.org", "status.base.org",
+  "ecosystem.base.org", "builder.base.org", "developer.base.org", "coinbase.com", "wallet.coinbase.com"
+]);
+export const BASE_REFERENCE_HOSTNAMES = Object.freeze([
+  ...new Set([...BASE_FIRST_PARTY_RECORDS.flatMap(record => record.hostnames), ...BASE_LINKED_SERVICE_HOSTNAMES, ...BASE_UNREVIEWED_REFERENCE_HOSTNAMES])
+]);
+export const BASE_OFFICIAL_DOMAINS = Object.freeze(BASE_FIRST_PARTY_RECORDS.flatMap(record => record.hostnames));
+
+function resolvePluginDomainIdentity({ hostname, reputation, verdict }) {
+  const host = String(hostname || "").toLowerCase();
+  const risk = ["KNOWN_MALICIOUS", "SUSPICIOUS", "SUSPICIOUS_LOOKALIKE", "HIGH_RISK", "RISK_DETECTED", "PHISHING", "BLOCKED"];
+  if (reputation?.matched === true || reputation?.status === "MATCH" || risk.includes(String(verdict || "").toUpperCase())) {
+    return { status: "WITHHELD_SECURITY_EVIDENCE", hostname: host || null, organisation: null,
+      basis: "Security evidence takes precedence. No domain identity is asserted while it stands.", evidence: [] };
+  }
+  const official = BASE_FIRST_PARTY_RECORDS.find(record => record.hostnames.includes(host));
+  if (official) return { status: "OFFICIAL_DOMAIN_VERIFIED", hostname: host, organisation: official.organisation,
+    basis: "This exact hostname is named by " + official.organisation + "'s first-party channel. This verifies the named domain only, not the safety of the page.",
+    evidence: official.evidence.map(item => ({ ...item })) };
+  if (BASE_LINKED_SERVICE_HOSTNAMES.includes(host)) return {
+    status: "FIRST_PARTY_LINKED_SERVICE", hostname: host, organisation: "Base",
+    basis: "This exact hostname is linked by Base documentation as an ecosystem service. This does not establish domain ownership or website safety.",
+    evidence: [{ source: "Base documentation home", url: "https://docs.base.org/",
+      statement: "Base documentation lists " + host + " as an RPC endpoint or block explorer. This is an ecosystem reference, not a claim that Base owns this domain." }]
+  };
+  if (BASE_UNREVIEWED_REFERENCE_HOSTNAMES.includes(host)) return {
+    status: "KNOWN_REFERENCE_UNREVIEWED", hostname: host, organisation: host.endsWith("coinbase.com") ? "Coinbase" : "Base",
+    basis: "Listed as a known Base/Coinbase hostname, but first-party evidence is not attached to this exact hostname. Not marked verified.", evidence: []
+  };
+  return { status: "NOT_ESTABLISHED", hostname: host || null, organisation: null,
+    basis: "No first-party source names this exact hostname.", evidence: [] };
+}
 
 const BIDI_CONTROL_CHARS = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/;
 
@@ -978,21 +1014,23 @@ export async function analyzeUrlSecurity(input, options = {}) {
     }
   }
 
-  const isOfficialBase = BASE_OFFICIAL_DOMAINS.some(d => hostnameMatches(host, d));
-  if (isOfficialBase) {
-    addUrlCheck("base_infrastructure_reference", "info", "The hostname matches a known Base/Coinbase infrastructure reference. This is contextual identity evidence only and does not verify page content or website safety.", "pass");
+  // Exact hostname only: a suffix match would make every subdomain of a listed domain "official".
+  const exactHost = host.toLowerCase().replace(/\.$/, "");
+  const isBaseReference = BASE_REFERENCE_HOSTNAMES.includes(exactHost);
+  if (isBaseReference) {
+    addUrlCheck("base_infrastructure_reference", "info", "The exact hostname is on the known Base/Coinbase reference list. This is a reference only. It does not verify ownership, page content or website safety.", "pass");
   }
 
   // Detect impersonation / typosquatting of Base official infrastructure
   const flattenedHostForBase = host.replace(/[.-]/g, "");
-  const isBaseLookalike = !isOfficialBase && (
+  const isBaseLookalike = !isBaseReference && (
     editDistanceAtMostOne(host, "base.org") <= 1 ||
     host === "bases.org" ||
     host === "base-org.xyz" ||
     host.endsWith(".bases.org") ||
     (flattenedHostForBase.includes("baseorg") && !host.endsWith(".base.org")) ||
     (flattenedHostForBase.includes("basescan") && !host.endsWith("basescan.org")) ||
-    ((flattenedHostForBase.includes("basebridge") || flattenedHostForBase.includes("claimbase") || flattenedHostForBase.includes("airdropbase")) && !isOfficialBase)
+    ((flattenedHostForBase.includes("basebridge") || flattenedHostForBase.includes("claimbase") || flattenedHostForBase.includes("airdropbase")) && !isBaseReference)
   );
 
   if (isBaseLookalike) {
@@ -1151,8 +1189,15 @@ export async function analyzeUrlSecurity(input, options = {}) {
     statusCategory = "UNVERIFIED";
   }
 
+  const domainIdentity = resolvePluginDomainIdentity({ hostname: host, reputation, verdict });
+  const isFirstPartyVerified = domainIdentity.status === "OFFICIAL_DOMAIN_VERIFIED";
+
   return {
-    verdict, riskLevel, statusCategory, isOfficialBaseProject: isOfficialBase, isBaseImpersonation: isBaseLookalike, hostname: host, displayedUrl: shownUrl, summary, checks, reputation,
+    verdict, riskLevel, statusCategory,
+    isOfficialBaseProject: isFirstPartyVerified,
+    referenceListed: isBaseReference,
+    domainIdentity,
+    isBaseImpersonation: isBaseLookalike, hostname: host, displayedUrl: shownUrl, summary, checks, reputation,
     recommendation,
     privacy: {
       urlOpened: false,
