@@ -110,8 +110,10 @@ test("base.org is first-party verified while incomplete threat coverage keeps th
   assert.equal(body.verdict, "UNVERIFIED");
   assert.equal(body.riskLevel, "UNKNOWN");
   const membership = body.checks.find(item => item.id === "base_ecosystem_membership");
-  assert.equal(membership.status, "unknown");
-  assert.match(membership.detail, /separately identified by Base’s first-party source/);
+  assert.equal(membership.status, "not_listed");
+  assert.match(membership.detail, /does not negate first-party domain identity/);
+  const identityFinding = body.checks.find(item => item.id === "first_party_base_domain_identity");
+  assert.equal(identityFinding.status, "verified");
 });
 
 test("an exact malicious match still overrides base.org first-party identity", async () => {

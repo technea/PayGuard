@@ -519,9 +519,9 @@ const routes = new Map([
       ? {
           id: "base_ecosystem_membership",
           severity: "info",
-          status: baseEcosystem.is_part_of_base_ecosystem ? "pass" : "unknown",
-          detail: firstPartyBaseDomain
-            ? "This hostname is separately identified by Base’s first-party source as a Base web property. It is not listed as a project in the current ecosystem directory snapshot; directory membership is a separate signal and does not negate first-party domain identity."
+          status: baseEcosystem.is_part_of_base_ecosystem ? "verified" : "not_listed",
+          detail: firstPartyBaseDomain && !baseEcosystem.is_part_of_base_ecosystem
+            ? "This hostname is not listed as a project in the current ecosystem directory snapshot. Directory membership is a separate signal and does not negate first-party domain identity."
             : baseEcosystem.is_part_of_base_ecosystem
               ? "BASE_ECOSYSTEM_VERIFIED: the registrable domain is listed in the Base ecosystem directory. This is directory membership only; it is not a security or ownership verification and not a security verdict, and it never overrides threat evidence."
               : "The registrable domain is not listed in the current Base ecosystem directory snapshot. Directory absence does not establish that a domain is outside Base’s first-party infrastructure or malicious."
@@ -532,7 +532,15 @@ const routes = new Map([
           status: "unknown",
           detail: "Base ecosystem membership could not be checked."
         };
-    combinedResult.checks = [...(Array.isArray(combinedResult.checks) ? combinedResult.checks : []), membershipCheck];
+    const identityCheck = firstPartyBaseDomain
+      ? [{
+          id: "first_party_base_domain_identity",
+          severity: "info",
+          status: "verified",
+          detail: "This hostname is identified by Base’s first-party source as a Base web property. This is domain identity only; it is not a security verdict and never overrides threat evidence."
+        }]
+      : [];
+    combinedResult.checks = [...(Array.isArray(combinedResult.checks) ? combinedResult.checks : []), ...identityCheck, membershipCheck];
     recordVerdict("analyze_url", combinedResult.verdict);
     return {
       ...combinedResult, domainIntelligence, baseEcosystem, domainIdentity,

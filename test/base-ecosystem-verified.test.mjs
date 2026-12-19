@@ -171,3 +171,51 @@ test("URL Analysis page labels: BASE ECOSYSTEM VERIFIED with INFO · VERIFIED; f
   assert.match(html, /OFFICIAL DOMAIN VERIFIED · NOT A DIRECTORY ENTRY/);
   assert.match(html, /Separate from the security verdict/);
 });
+
+// ----- finding status rules -----
+const finding = (body, id) => body.checks.find(c => c.id === id);
+
+test("base.org: first-party identity VERIFIED, directory NOT LISTED, no INFO UNKNOWN finding", async () => {
+  const { body } = await analyze("https://base.org/");
+  const identity = finding(body, "first_party_base_domain_identity");
+  assert.deepEqual([identity.severity, identity.status], ["info", "verified"]);
+  const membership = finding(body, "base_ecosystem_membership");
+  assert.deepEqual([membership.severity, membership.status], ["info", "not_listed"]);
+  assert.equal(body.checks.filter(c => c.severity === "info" && c.status === "unknown" && /base_ecosystem|first_party/.test(c.id)).length, 0);
+  assert.equal(body.verdict, "UNVERIFIED");
+});
+
+test("morpho.org: ecosystem membership VERIFIED, no first-party identity finding", async () => {
+  const { body } = await analyze("https://morpho.org/");
+  const membership = finding(body, "base_ecosystem_membership");
+  assert.deepEqual([membership.severity, membership.status], ["info", "verified"]);
+  assert.equal(finding(body, "first_party_base_domain_identity"), undefined);
+});
+
+test("an unlisted domain is NOT LISTED, never VERIFIED", async () => {
+  const { body } = await analyze("https://example.com/");
+  const membership = finding(body, "base_ecosystem_membership");
+  assert.deepEqual([membership.severity, membership.status], ["info", "not_listed"]);
+  assert.equal(finding(body, "first_party_base_domain_identity"), undefined);
+});
+
+test("a listed domain with an exact malicious match keeps the malicious security verdict", async () => {
+  const { body } = await analyze("https://morpho.org/", { block: ["morpho.org"] });
+  assert.equal(finding(body, "base_ecosystem_membership").status, "verified");
+  assert.equal(body.verdict, "KNOWN_MALICIOUS");
+  assert.equal(body.riskLevel, "CRITICAL");
+});
+
+test("an unavailable catalog lookup stays UNKNOWN", async () => {
+  const { body } = await analyze("https://vercel.app/");
+  assert.equal(body.baseEcosystem ?? null, null);
+  const membership = finding(body, "base_ecosystem_membership");
+  assert.deepEqual([membership.severity, membership.status], ["info", "unknown"]);
+});
+
+test("page renders verified and not_listed without turning them into OBSERVED or UNKNOWN", () => {
+  const html = readFileSync(new URL("../public/assets/url-analysis.html", import.meta.url), "utf8");
+  assert.match(html, /status === "verified" && severity === "info"\) return "expected"/);
+  assert.match(html, /status === "not_listed"\) return "notchecked"/);
+  assert.match(html, /first-party Base domain identity/);
+});
