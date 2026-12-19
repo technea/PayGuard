@@ -484,19 +484,23 @@ const routes = new Map([
         id: "multi_source_lookalike_signal", severity: "medium", status: "warning",
         detail: "A configured threat-intelligence source returned a fuzzy lookalike match."
       }];
-    } else if (threatIntelligence.status === "NO_MATCH" && combinedResult.verdict === "UNVERIFIED") {
-      combinedResult.verdict = "NO_KNOWN_THREAT";
-      combinedResult.riskLevel = "LOW";
-      combinedResult.statusCategory = "NO KNOWN THREAT MATCH";
-      combinedResult.summary = "All configured threat-intelligence sources returned no matching record. This is not proof that the website is safe or genuine.";
-    }
-    // Partial coverage: say what was and was not checked. The verdict stays UNVERIFIED/UNKNOWN.
-    if (["PARTIAL", "UNAVAILABLE"].includes(threatIntelligence.status) && combinedResult.verdict === "UNVERIFIED") {
-      combinedResult.summary = (threatIntelligence.coverage?.summary || "Threat-intelligence coverage was incomplete.") +
-        " Domain identity and the security verdict are reported separately.";
+    // A no-match means only that the checked domain blocklists returned no exact entry.
+    // It is not a safety signal and must never lower an UNVERIFIED result to LOW risk.
+    if (["NO_MATCH", "PARTIAL", "UNAVAILABLE"].includes(threatIntelligence.status) && combinedResult.verdict === "UNVERIFIED") {
+      const coverageSummary = threatIntelligence.coverage?.summary ||
+        (threatIntelligence.status === "NO_MATCH"
+          ? "No exact match was returned by the configured domain blocklists. This is not proof that the website is safe or genuine."
+          : "Threat-intelligence coverage was incomplete.");
+      combinedResult.verdict = "UNVERIFIED";
+      combinedResult.riskLevel = "UNKNOWN";
+      combinedResult.statusCategory = "UNVERIFIED";
+      combinedResult.summary = coverageSummary +
+        " The URL remains UNVERIFIED / UNKNOWN; no-match results do not establish domain legitimacy or page safety.";
       combinedResult.checks = [...(combinedResult.checks || []), {
-        id: "threat_intelligence_coverage", severity: "info", status: "unknown",
-        detail: threatIntelligence.coverage?.summary || "Threat-intelligence coverage was incomplete."
+        id: "threat_intelligence_coverage",
+        severity: "info",
+        status: threatIntelligence.status === "NO_MATCH" ? "observed" : "unknown",
+        detail: coverageSummary
       }];
     }
     // Identity is separate from the verdict and can never override threat evidence.
