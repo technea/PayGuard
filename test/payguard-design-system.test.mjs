@@ -101,3 +101,46 @@ test("the four dashboard workspaces use the Base light palette without changing 
   assert.ok(css.includes('--pg-design-canvas:#080c14'));
   assert.ok(css.includes('--pg-design-canvas:#f5f7fb'));
 });
+
+test("PayGuard logo uses the Base Blue mark and resolves to white in dark mode", () => {
+  const logo = read("public/assets/payguard-mark.svg");
+  assert.match(logo, /stroke="#0000FF"/);
+  assert.match(logo, /fill="#0000FF"/);
+  assert.doesNotMatch(logo, /linearGradient|stop-color/);
+  assert.ok(css.includes(':root[data-theme="dark"] img[src*="payguard-mark.svg"]'));
+});
+
+test("Calculator defaults to the shared light theme and uses the Base palette", () => {
+  const page = read("public/calculators.html");
+  const script = read("public/assets/js/calculators-ui.js");
+  assert.match(page, /<html lang="en" data-theme="light">/);
+  assert.match(page, /theme-color" content="#FFFFFF"/);
+  assert.ok(script.includes('savedTheme === "dark" || savedTheme === "light" ? savedTheme : "light"'));
+  assert.ok(css.includes(':has(.calc-app)'));
+  for (const swatch of [
+    '--pg-design-canvas:#FFFFFF',
+    '--pg-design-ink:#0A0B0D',
+    '--pg-design-body:#32353D',
+    '--pg-design-accent:#0000FF'
+  ]) assert.ok(css.includes(swatch), "Missing Calculator Base swatch " + swatch);
+  assert.ok(css.includes('.calc-app :is(h1,h2,h3,h4,h5,h6)'));
+  assert.ok(css.includes('font-weight:650 !important'));
+});
+
+test("Calculator copy uses product-specific analysis language", () => {
+  const page = read("public/calculators.html");
+  const script = read("public/assets/js/calculators-ui.js");
+  assert.ok(page.includes('Portfolio Risk &amp; Scenario Analysis'));
+  assert.ok(page.includes('Liquidity pool returns'));
+  assert.ok(page.includes('Funding &amp; basis analysis'));
+  assert.ok(page.includes('Calculation methodology'));
+  for (const genericPhrase of [
+    'Risk &amp; Position Planner',
+    'ASSUMPTION-DRIVEN',
+    'VARIABLE FUNDING',
+    'Manual values only',
+    'No exact issuer-directory match was selected'
+  ]) {
+    assert.ok(!page.includes(genericPhrase) && !script.includes(genericPhrase), "Generic copy remains: " + genericPhrase);
+  }
+});
