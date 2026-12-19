@@ -128,6 +128,15 @@
     rail.replaceWith(createWorkspaceSidebar("/stock-url-analysis"));
   };
   const makeAgentShell = () => {
+    const workspaceShell = document.querySelector("body > .workspace-shell");
+    if (workspaceShell) {
+      document.body.classList.add("pg-agent-workspace");
+      const existing = workspaceShell.querySelector(":scope > .pg-sidebar");
+      if (existing) existing.replaceWith(createWorkspaceSidebar("/agent"));
+      else workspaceShell.prepend(createWorkspaceSidebar("/agent"));
+      addThemeButton(workspaceShell.querySelector(".telemetry-bar"));
+      return;
+    }
     const topbar = document.querySelector("body > .topbar");
     const page = document.querySelector("body > .page-wrap");
     if (!topbar || !page) return;
