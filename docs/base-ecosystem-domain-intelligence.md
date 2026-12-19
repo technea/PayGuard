@@ -56,3 +56,19 @@ The current directory snapshot is the 596 importable project records from the Ba
 ## MCP handoff later
 
 Expose these existing structured fields as read-only MCP tools only after manual API behavior and tests are stable. Keep the MCP layer as an orchestration wrapper; do not duplicate RDAP, DNS, TLS, CT or Base catalogue logic in a second backend.
+
+## Domain identity vs security verdict
+
+`/api/analyze-url` returns a `domainIdentity` object that is separate from `verdict`.
+
+| `domainIdentity.status` | Meaning |
+|---|---|
+| `OFFICIAL_DOMAIN_VERIFIED` | The exact hostname is named by the operator's own channel. The record in `src/domain-identity.mjs` carries the source URL and quoted statement. It verifies the domain name only. |
+| `KNOWN_REFERENCE_UNREVIEWED` | On the known Base/Coinbase hostname list, but no first-party evidence is attached yet. Not verified. |
+| `BASE_DIRECTORY_LISTED` | Directory membership only. Not ownership. |
+| `WITHHELD_SECURITY_EVIDENCE` | An exact malicious match, a lookalike signal or a suspicious verdict exists. No identity is asserted. |
+| `NOT_ESTABLISHED` | Nothing names this exact hostname. |
+
+Matching is by exact hostname. Subdomains of a listed domain are not official. TLS, DNS, RDAP, Certificate Transparency, Base directory and DefiLlama results never establish ownership or safety. Add a record only after the operator's own site, docs or help centre names the exact hostname.
+
+`threatIntelligence.coverage` states which sources answered and which did not. Partial or unavailable coverage keeps the verdict `UNVERIFIED`/`UNKNOWN`.

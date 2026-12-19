@@ -7,6 +7,10 @@ const SOURCES = Object.freeze({
   phantom: { name: "Phantom blocklist", url: "https://raw.githubusercontent.com/phantom/blocklist/master/blocklist/blocklist.yaml", fallbackUrls: ["https://cdn.jsdelivr.net/gh/phantom/blocklist@master/blocklist/blocklist.yaml"], ttlMs: 1800000 },
   defillama: { name: "DefiLlama protocol directory", url: "https://api.llama.fi/protocols", ttlMs: 3600000 }
 });
+const SOURCE_ROLES = Object.freeze({
+  metamask: "DOMAIN_BLOCKLIST", scamsnifferDomains: "DOMAIN_BLOCKLIST", phantom: "DOMAIN_BLOCKLIST",
+  scamsnifferAddresses: "ADDRESS_DATABASE", defillama: "PROTOCOL_DIRECTORY"
+});
 const cache = new Map();
 const MAX_FEED_BYTES = 12 * 1024 * 1024;
 const REQUEST_TIMEOUT_MS = 8000;
@@ -151,6 +155,39 @@ async function enrichDefiLlamaProtocol(protocol, fetchImpl) {
     return merged;
   } catch { return protocol; }
 }
+const isUsable = source => source.status === "AVAILABLE" && source.freshness === "FRESH";
+const names = list => list.map(source => source.name).join(", ");
+/**
+ * Plain-language coverage statement. It names the sources that answered and the ones that did not,
+ * and never claims that no lookup occurred when some sources responded.
+ */
+export function describeCoverage(sources, exactMatch, complete) {
+  const usable = sources.filter(isUsable);
+  const missing = sources.filter(source => !isUsable(source));
+  const blocklists = sources.filter(source => source.role === "DOMAIN_BLOCKLIST");
+  const blocklistsUsable = blocklists.filter(isUsable);
+  const unavailable_sources = missing.map(source => ({
+    source: source.source, name: source.name, status: source.status === "AVAILABLE" ? "STALE" : source.status, role: source.role
+  }));
+  let summary;
+  if (usable.length === 0) {
+    summary = "No threat-intelligence source responded, so nothing was checked against threat data. This is unknown, not safe.";
+  } else if (exactMatch) {
+    summary = "An exact blocklist match was returned. See the findings.";
+  } else if (complete) {
+    summary = "No exact match was returned by any of the " + sources.length + " sources (" + names(usable) + "). This is not proof that the site is safe or genuine.";
+  } else {
+    summary = "No exact match was returned by the " + usable.length + " available source" + (usable.length === 1 ? "" : "s") + " (" + names(usable) + "). " +
+      missing.length + " source" + (missing.length === 1 ? " was" : "s were") + " unavailable and not checked: " +
+      unavailable_sources.map(source => source.name + " (" + source.status + ")").join(", ") + ". Coverage is incomplete, so the result stays unknown, not safe.";
+  }
+  return {
+    complete, exact_match: exactMatch, summary,
+    available_sources: usable.map(source => source.name), unavailable_sources,
+    domain_blocklists: { available: blocklistsUsable.length, total: blocklists.length },
+    note: "ScamSniffer address data and the DefiLlama protocol directory are not domain blocklists. A DefiLlama listing or audit link is a reference, not proof of safety."
+  };
+}
 export async function inspectThreatIntelligence(input, { fetchImpl = globalThis.fetch } = {}) {
   const host = hostname(input);
   if (!host) { const error = new TypeError("A valid public HTTP or HTTPS URL/hostname is required."); error.statusCode = 422; throw error; }
@@ -185,18 +222,20 @@ export async function inspectThreatIntelligence(input, { fetchImpl = globalThis.
   const sources = [metamask, scamDomains, scamAddressFeed, phantom, defillama].map(feed => ({
     source: feed.source, name: feed.name || SOURCES[feed.source]?.name || feed.source, status: feed.status,
     freshness: feed.freshness || (feed.status === "AVAILABLE" ? "FRESH" : "UNKNOWN"),
-    fetched_at: feed.fetched_at || null, count: feed.count || 0, refresh_status: feed.refresh_status || null
+    fetched_at: feed.fetched_at || null, count: feed.count || 0, refresh_status: feed.refresh_status || null,
+    role: SOURCE_ROLES[feed.source] || "OTHER"
   }));
   const available = sources.filter(source => source.status === "AVAILABLE" && source.freshness === "FRESH").length;
   const exactMatch = findings.some(item => item.type === "EXACT_BLOCKLIST_MATCH");
   const coverageComplete = available === sources.length;
+  const coverage = describeCoverage(sources, exactMatch, coverageComplete);
   return {
     status: exactMatch ? "MATCH" : coverageComplete ? "NO_MATCH" : available > 0 ? "PARTIAL" : "UNAVAILABLE",
     verdict: exactMatch ? "KNOWN_MALICIOUS" : fuzzy ? "SUSPICIOUS_LOOKALIKE" : "UNKNOWN",
     matched: exactMatch, host, registrable_domain: getRegistrableDomain(host) || host,
     allowlist_match: allowlistMatch,
     allowlist_note: "Allowlist membership is context only and never overrides an exact malicious-source match.",
-    findings, sources, source_coverage: { available, total: sources.length },
+    findings, sources, source_coverage: { available, total: sources.length }, coverage,
     address_database: { status: scamAddressFeed.status, count: scamAddressFeed.addresses?.length || 0, note: "ScamSniffer address data is not treated as a domain match." },
     notice: "No match is not proof of safety. Feed outages and stale snapshots are reported separately."
   };

@@ -1111,9 +1111,14 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
     const baseIsVerified = baseEcosystem && baseEcosystem.is_part_of_base_ecosystem === true;
     const baseIsListed = baseIsVerified;
     const checks = Array.isArray(data.checks) ? [...data.checks] : (Array.isArray(data.findings) ? [...data.findings] : []);
-    const baseStatus = baseIsVerified ? ["expected","Part of Base ecosystem"] :
-      (data.isBaseImpersonation ? ["critical","Possible Base impersonation"] :
-      (baseEcosystem ? ["notchecked","Not part of Base ecosystem"] : ["unavailable","Base catalog lookup unavailable"]));
+    const identity = data.domainIdentity && typeof data.domainIdentity === "object" ? data.domainIdentity : null;
+    const identityStatus = identity ? String(identity.status || "NOT_ESTABLISHED") : "";
+    const baseStatus = data.isBaseImpersonation ? ["critical","Possible Base impersonation"] :
+      (identityStatus === "WITHHELD_SECURITY_EVIDENCE" ? ["critical","Identity withheld: security evidence"] :
+      (identityStatus === "OFFICIAL_DOMAIN_VERIFIED" ? ["expected","Official domain verified (first-party source)"] :
+      (identityStatus === "KNOWN_REFERENCE_UNREVIEWED" ? ["notchecked","Known reference, not verified"] :
+      (baseIsVerified ? ["notchecked","Base directory listing, not verification"] :
+      (baseEcosystem ? ["notchecked","No current Base directory match"] : ["unavailable","Base catalog lookup unavailable"])))));
     const urlParts = safeUrlParts(rawUrl,data);
     const risk = String(data.riskLevel || "UNKNOWN").toUpperCase();
     const riskSlots = risk === "CRITICAL" ? 5 : risk === "HIGH" ? 4 : risk === "MEDIUM" ? 3 : risk === "LOW" ? 1 : 0;
@@ -1143,7 +1148,9 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
     const asnLookup = hosting.asn_lookup && typeof hosting.asn_lookup === "object" ? hosting.asn_lookup : {};
     const emailSecurity = domainIntel && domainIntel.dns && domainIntel.dns.email_security &&
       typeof domainIntel.dns.email_security === "object" ? domainIntel.dns.email_security : {};
-    const emailRecordLabel = item => item && item.record
+    const emailRecordLabel = item => item && item.status === "NOT_FOUND"
+      ? "No record published (informational: a missing record is not malicious evidence)"
+      : item && item.record
       ? item.status + " · " + item.record
       : (item && item.policy ? item.status + " · policy=" + item.policy : item && item.status || "NOT_CHECKED");
     const asnRows = Array.isArray(asnLookup.records) ? asnLookup.records.slice(0,5).map(record =>
@@ -1199,7 +1206,7 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
       '<div class="fh">Base ecosystem directory<span>NOT AVAILABLE</span></div><p style="margin:0;color:var(--mut);font-size:12px">The bundled Base ecosystem directory did not return a membership record for this hostname.</p>';
     const threatSourceRows = Array.isArray(threatIntel.sources) ? threatIntel.sources.map(source =>
       '<div class="m s3"><dt>' + esc(source.name || source.source || "Threat source") + '</dt><dd>' +
-      esc((source.status || "UNKNOWN") + " · " + (source.freshness || "UNKNOWN") + " · " + (source.count || 0) + " feed entries") + '</dd></div>'
+      esc((source.status || "UNKNOWN") + " · " + (source.freshness || "UNKNOWN") + " · " + (source.count || 0) + " feed entries" + (source.role === "ADDRESS_DATABASE" ? " · address data, not a domain check" : source.role === "PROTOCOL_DIRECTORY" ? " · directory, not a blocklist" : "")) + '</dd></div>'
     ).join("") : "";
     const threatFindingRows = Array.isArray(threatIntel.findings) ? threatIntel.findings.map(finding => {
       const protocols = Array.isArray(finding.protocols) ? finding.protocols.map(protocol => {
@@ -1217,6 +1224,7 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
     }).join("") : "";
     const threatIntelBlock = '<div class="fh">Multi-source threat intelligence<span>' + esc(threatIntel.status || "UNAVAILABLE") + ' · ' +
       esc(threatIntel.source_coverage ? threatIntel.source_coverage.available + "/" + threatIntel.source_coverage.total + " sources" : "coverage unknown") + '</span></div>' +
+      (threatIntel.coverage && threatIntel.coverage.summary ? '<p style="margin:0 0 8px;font-size:13px"><b>Coverage:</b> ' + esc(threatIntel.coverage.summary) + '</p>' : "") +
       '<p style="margin:0 0 8px;color:var(--mut);font-size:12px">Exact blocklist matches are strong warnings; fuzzy matches are lookalike evidence. Allowlist entries never override malicious matches. No match is not proof of safety. DefiLlama audit references are links only and do not establish security, current audit coverage or endorsement.</p>' +
       '<dl class="meta" style="margin:0">' + threatSourceRows + '</dl>' + (threatFindingRows || (threatIntel.status === "NO_MATCH" ? '<p style="margin:8px 0;color:var(--mut);font-size:12px">No threat-intelligence match was found for this hostname in the available feeds. Any unavailable source remains unknown.</p>' : '<p style="margin:8px 0;color:var(--mut);font-size:12px">No itemized threat findings were returned; unavailable sources are not treated as clean.</p>'));
     const domainIntelBlock = domainIntel ? '<div class="fh">Passive domain intelligence<span>' + esc(domainIntel.status || "UNKNOWN") + '</span></div>' +
@@ -1251,6 +1259,14 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
       '</dl>' +
       (certHistory ? '<div class="fh">Recent certificate transparency observations<span>Up to 5 records</span></div><dl class="meta" style="margin:0">' + certHistory + '</dl>' : "") +
       '<p style="margin:8px 0 0;color:var(--mut);font-size:12px">RDAP, DNS, ASN, TLS and certificate history are contextual evidence. ASN identifies the network announcing an IP and may reflect a CDN or shared edge, not the origin host. Native DNS does not expose DNSSEC validation status here. None of these checks proves project ownership or website safety. DefiLlama audit links are references only, not proof of current security or an audit endorsement.</p>' : "";
+    const identityEvidence = identity && Array.isArray(identity.evidence) ? identity.evidence.map(function(item){
+      let link = "";
+      try { const u = new URL(item.url); if (u.protocol === "https:") link = ' · <a href="' + esc(u.href) + '" target="_blank" rel="noopener noreferrer">Source</a>'; } catch (_) {}
+      return '<div class="m s3"><dt>' + esc(item.source || "First-party source") + '</dt><dd>' + esc(item.statement || "") + link + '</dd></div>';
+    }).join("") : "";
+    const identityBlock = identity ? '<div class="fh">Domain identity (separate from the security verdict)<span>' + esc(identityStatus.replace(/_/g," ")) + '</span></div>' +
+      '<p style="margin:0 0 8px;color:var(--mut);font-size:12px">' + esc(identity.basis || "") + ' Base ecosystem or DefiLlama listings, TLS, DNS, RDAP and Certificate Transparency are context only; they do not prove ownership or website safety. Identity never overrides a threat match or lookalike signal.</p>' +
+      (identityEvidence ? '<dl class="meta" style="margin:0">' + identityEvidence + '</dl>' : "") : "";
     const report = '<div class="card rep">' +
       '<div class="samp">LIVE SECURITY ASSESSMENT<span>Evidence returned by PayGuard for this submitted URL.</span></div>' +
       '<div class="verdict s-' + main[0] + '"><div>' +
@@ -1263,7 +1279,8 @@ button,.tab,.go,.b2,.tbtn {font-weight:500;letter-spacing:-.005em}
       '<dl class="meta" style="margin:0">' +
       '<div class="m s3"><dt>Hostname</dt><dd class="mono">' + esc(data.hostname || urlParts.host) + '</dd></div>' +
       '<div class="m s3"><dt>Primary URL findings</dt><dd><b>' + checks.length + '</b> <span style="color:var(--mut)">structural and reputation findings</span></dd></div>' +
-      '<div class="m s3"><dt>Base directory</dt><dd>' + pill(baseStatus[0],baseStatus[1]) + '</dd></div></dl>' +
+      '<div class="m s3"><dt>Domain identity</dt><dd>' + pill(baseStatus[0],baseStatus[1]) + '</dd></div></dl>' +
+      identityBlock +
       baseProjectBlock +
       domainIntelBlock +
       threatIntelBlock +

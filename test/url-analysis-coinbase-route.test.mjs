@@ -1,0 +1,80 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { clearThreatIntelligenceCacheForTests } from "../src/threat-intelligence.mjs";
+
+const { server } = await import("../server.mjs");
+const realFetch = globalThis.fetch;
+const json = body => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+const bad = () => new Response("x", { status: 503 });
+
+function stubFeeds({ fail = [], block = [] } = {}) {
+  globalThis.fetch = async (url, init) => {
+    const u = String(url);
+    if (u.startsWith("http://127.0.0.1")) return realFetch(url, init);
+    if (u.includes("eth-phishing-detect")) return fail.includes("metamask") ? bad() : json({ blacklist: [], whitelist: [], fuzzylist: [], tolerance: 1 });
+    if (u.includes("blacklist/domains.json")) return json(["unrelated-bad.example", ...block]);
+    if (u.includes("blacklist/address.json")) return json(["0x" + "a".repeat(40)]);
+    if (u.includes("phantom")) return fail.includes("phantom") ? bad() : new Response("blocklist:\n  - url: other-bad.example\n", { status: 200 });
+    if (u.includes("api.llama.fi/protocols")) return json([{ name: "Coinbase", slug: "coinbase", url: "https://www.coinbase.com", audits: "2" }]);
+    return bad();
+  };
+}
+
+async function analyze(url, feedOptions) {
+  clearThreatIntelligenceCacheForTests();
+  stubFeeds(feedOptions);
+  const port = server.address().port;
+  const res = await realFetch(`http://127.0.0.1:${port}/api/analyze-url`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url }) });
+  return { status: res.status, body: await res.json() };
+}
+
+test.before(() => new Promise(resolve => server.listen(0, "127.0.0.1", resolve)));
+test.after(async () => { globalThis.fetch = realFetch; await new Promise(resolve => server.close(resolve)); });
+
+test("Coinbase with 4 of 5 sources: honest coverage, separate identity, verdict stays UNVERIFIED/UNKNOWN", async () => {
+  const { status, body } = await analyze("https://www.coinbase.com/", { fail: ["phantom"] });
+  assert.equal(status, 200);
+  assert.equal(body.verdict, "UNVERIFIED");
+  assert.equal(body.riskLevel, "UNKNOWN");
+  assert.equal(body.threatIntelligence.status, "PARTIAL");
+  assert.match(body.summary, /No exact match was returned by the 4 available sources/);
+  assert.match(body.summary, /Phantom blocklist \(UNAVAILABLE\)/);
+  assert.doesNotMatch(body.summary, /has not been verified against a threat-intelligence service/);
+  assert.equal(body.domainIdentity.status, "OFFICIAL_DOMAIN_VERIFIED");
+  assert.equal(body.domainIdentity.organisation, "Coinbase");
+  assert.ok(body.checks.some(c => c.id === "threat_intelligence_coverage" && c.status === "unknown"));
+  const membership = body.checks.find(c => c.id === "base_ecosystem_membership");
+  assert.match(membership.detail, /not a security or ownership verification/);
+});
+
+test("Coinbase with all 5 sources and no match: no-known-threat wording, never proof of safety", async () => {
+  const { body } = await analyze("https://www.coinbase.com/");
+  assert.equal(body.threatIntelligence.status, "NO_MATCH");
+  assert.equal(body.verdict, "NO_KNOWN_THREAT");
+  assert.match(body.summary, /not proof/);
+  assert.equal(body.domainIdentity.status, "OFFICIAL_DOMAIN_VERIFIED");
+});
+
+test("an exact malicious match overrides an official-domain record", async () => {
+  const { body } = await analyze("https://www.coinbase.com/", { block: ["www.coinbase.com"] });
+  assert.equal(body.verdict, "KNOWN_MALICIOUS");
+  assert.equal(body.riskLevel, "CRITICAL");
+  assert.equal(body.domainIdentity.status, "WITHHELD_SECURITY_EVIDENCE");
+  assert.equal(body.domainIdentity.evidence.length, 0);
+});
+
+test("a subdomain or lookalike of Coinbase is not verified", async () => {
+  for (const url of ["https://evil.coinbase.com/", "https://coinbase.com.evil.example/", "https://c0inbase.com/"]) {
+    const { body } = await analyze(url, { fail: ["phantom"] });
+    assert.notEqual(body.domainIdentity.status, "OFFICIAL_DOMAIN_VERIFIED", url);
+    assert.equal(body.isOfficialBaseProject, false, url);
+  }
+});
+
+test("Base directory membership alone is a listing: UNVERIFIED verdict, no verified identity", async () => {
+  const { body } = await analyze("https://aerodrome.finance/", { fail: ["phantom"] });
+  assert.equal(body.baseEcosystem?.is_part_of_base_ecosystem, true);
+  assert.equal(body.domainIdentity.status, "BASE_DIRECTORY_LISTED");
+  assert.equal(body.verdict, "UNVERIFIED");
+  assert.equal(body.riskLevel, "UNKNOWN");
+});

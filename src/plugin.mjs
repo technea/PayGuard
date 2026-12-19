@@ -1,3 +1,4 @@
+import { OFFICIAL_DOMAIN_RECORDS } from "./domain-identity.mjs";
 import { inspectCalldata } from "./calldata-inspector.mjs";
 import { checkTokenSecurity } from "./token-security.mjs";
 import { checkAddressSecurity } from "./address-security.mjs";
@@ -978,9 +979,11 @@ export async function analyzeUrlSecurity(input, options = {}) {
     }
   }
 
-  const isOfficialBase = BASE_OFFICIAL_DOMAINS.some(d => hostnameMatches(host, d));
+  // Exact hostname only: a suffix match would make every subdomain of a listed domain "official".
+  const exactHost = host.toLowerCase().replace(/\.$/, "");
+  const isOfficialBase = BASE_OFFICIAL_DOMAINS.includes(exactHost) || OFFICIAL_DOMAIN_RECORDS.some(record => record.hostnames.includes(exactHost));
   if (isOfficialBase) {
-    addUrlCheck("base_infrastructure_reference", "info", "The hostname matches a known Base/Coinbase infrastructure reference. This is contextual identity evidence only and does not verify page content or website safety.", "pass");
+    addUrlCheck("base_infrastructure_reference", "info", "The exact hostname is on the known Base/Coinbase reference list. This is a reference only. It does not verify ownership, page content or website safety.", "pass");
   }
 
   // Detect impersonation / typosquatting of Base official infrastructure
