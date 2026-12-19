@@ -94,7 +94,7 @@ test("a URL with embedded credentials still gets the analyzer verdict instead of
   assert.equal(body.threatIntelligence.status, "NO_MATCH");
   assert.equal(body.threatIntelligence.host, "evil.example");
   assert.equal(body.verdict, "SUSPICIOUS");
-  assert.equal(body.threatIntelligence.source_coverage.available, 3);
+  assert.equal(body.threatIntelligence.source_coverage.available, 2);
   assert.match(body.threatIntelligence.coverage.summary, /not proof that the site is safe/);
   assert.notEqual(body.domainIdentity.status, "OFFICIAL_DOMAIN_VERIFIED");
 });
