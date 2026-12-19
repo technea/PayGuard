@@ -166,6 +166,7 @@ test("GET /api/base-ecosystem/search returns listed entries and never a security
 test("URL Analysis page labels: BASE ECOSYSTEM VERIFIED with INFO · VERIFIED; first-party non-entry labelled", () => {
   const html = readFileSync(new URL("../public/assets/url-analysis.html", import.meta.url), "utf8");
   assert.match(html, /BASE ECOSYSTEM VERIFIED/);
+  assert.match(html, /SAFE · Base ecosystem registered/);
   assert.match(html, /INFO · VERIFIED/);
   assert.match(html, /NOT A DIRECTORY ENTRY/);
   assert.match(html, /OFFICIAL DOMAIN VERIFIED · NOT A DIRECTORY ENTRY/);
