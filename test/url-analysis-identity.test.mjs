@@ -30,7 +30,7 @@ test("partial coverage names the available and the unavailable sources and never
   assert.match(intel.coverage.summary, /MetaMask eth-phishing-detect \(UNAVAILABLE\)/);
   assert.match(intel.coverage.summary, /not safe/);
   assert.doesNotMatch(intel.coverage.summary, /has not been verified against a threat-intelligence service|no lookup/i);
-  assert.deepEqual(intel.coverage.unavailable_sources.map(s => s.name), ["Phantom blocklist"]);
+  assert.deepEqual(intel.coverage.unavailable_sources.map(s => s.name), ["MetaMask eth-phishing-detect"]);
   assert.equal(intel.verdict, "UNKNOWN");
   assert.deepEqual(intel.coverage.domain_blocklists, { available: 1, total: 2 });
   assert.equal(intel.coverage.contextual_sources.available, 2);
