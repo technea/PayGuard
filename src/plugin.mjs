@@ -1131,8 +1131,8 @@ export async function analyzeUrlSecurity(input, options = {}) {
       addUrlCheck(
         "threat_intelligence_no_match",
         "info",
-        "All configured reputation providers returned no matching records for the redacted URL scope. Absence of a match is not proof of legitimacy.",
-        "pass"
+        "No exact match was returned by the configured reputation providers for the redacted URL scope. Absence of a match does not establish domain legitimacy or page safety.",
+        "observed"
       );
     } else if (reputation.status === "NOT_CONFIGURED") {
       addUrlCheck(
@@ -1170,9 +1170,9 @@ export async function analyzeUrlSecurity(input, options = {}) {
     summary = "Some caution signals were detected. Review the findings before proceeding.";
     recommendation = "Confirm the domain independently and do not reveal wallet recovery information.";
   } else if (reputation.status === "NO_MATCH") {
-    verdict = "NO_KNOWN_THREAT"; riskLevel = "LOW";
-    summary = "All configured reputation providers returned no matching records for this redacted URL scope. This does not prove the site is genuine.";
-    recommendation = "Verify the domain independently before connecting a wallet, approving a transaction, or entering sensitive information.";
+    verdict = "UNVERIFIED"; riskLevel = "UNKNOWN";
+    summary = "No exact match was returned by the configured reputation providers for this redacted URL scope. This does not establish domain legitimacy or page safety; the URL remains unverified.";
+    recommendation = "Verify the exact domain independently before connecting a wallet, approving a transaction, or entering sensitive information. Never enter a seed phrase or private key.";
   } else if (trustedMatched) {
     verdict = "EXPECTED_DOMAIN_MATCH"; riskLevel = "LOW";
     summary = "The URL matches a separately supplied trusted domain and no heuristic warning was found. This is not a guarantee that the page or payment request is safe.";
@@ -1188,7 +1188,7 @@ export async function analyzeUrlSecurity(input, options = {}) {
     statusCategory = "HIGH RISK";
   } else if (verdict === "SUSPICIOUS" || verdict === "CAUTION") {
     statusCategory = "SUSPICIOUS";
-  } else if (verdict === "NO_KNOWN_THREAT" || verdict === "EXPECTED_DOMAIN_MATCH") {
+  } else if (verdict === "EXPECTED_DOMAIN_MATCH") {
     statusCategory = "NO KNOWN ISSUES FOUND";
   } else {
     statusCategory = "UNVERIFIED";
