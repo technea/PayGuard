@@ -283,10 +283,15 @@ test("Base references, first-party domains and linked services have distinct plu
   assert.equal(lookalike.statusCategory, "HIGH RISK");
   assert.equal(lookalike.isBaseImpersonation, true);
   assert.ok(lookalike.checks.some(c => c.id === "base_ecosystem_impersonation"));
+
+  const nonstandardPort = await analyzeUrlSecurity({ url: "https://base.org:8443/" });
+  assert.equal(nonstandardPort.verdict, "CAUTION");
+  assert.equal(nonstandardPort.riskLevel, "MEDIUM");
 });
 
 test("direct MCP URL tool returns the same first-party identity semantics", async () => {
   const result = await plugin.invokeTool("payguard_analyze_url", { url: "https://base.org" });
+  assert.equal(result.verdict, "SAFE");
   assert.equal(result.isOfficialBaseProject, true);
   assert.equal(result.referenceListed, true);
   assert.equal(result.domainIdentity.status, "OFFICIAL_DOMAIN_VERIFIED");
