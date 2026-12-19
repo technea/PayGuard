@@ -249,9 +249,11 @@ test("Base references, first-party domains and linked services have distinct plu
   const reference = await analyzeUrlSecurity({ url: "https://base.org" });
   assert.equal(reference.verdict, "UNVERIFIED");
   assert.equal(reference.statusCategory, "UNVERIFIED");
-  assert.equal(reference.isOfficialBaseProject, false);
+  assert.equal(reference.isOfficialBaseProject, true);
   assert.equal(reference.referenceListed, true);
-  assert.equal(reference.domainIdentity.status, "KNOWN_REFERENCE_UNREVIEWED");
+  assert.equal(reference.domainIdentity.status, "OFFICIAL_DOMAIN_VERIFIED");
+  assert.equal(reference.domainIdentity.organisation, "Base");
+  assert.match(reference.domainIdentity.evidence[0].url, /www\.base\.org\/blog\/open-sourcing-bases-contracts-and-frontend/);
   assert.ok(reference.checks.some(c => c.id === "base_infrastructure_reference"));
 
   const official = await analyzeUrlSecurity({ url: "https://www.coinbase.com" });
@@ -276,9 +278,9 @@ test("Base references, first-party domains and linked services have distinct plu
 
 test("direct MCP URL tool returns the same first-party identity semantics", async () => {
   const result = await plugin.invokeTool("payguard_analyze_url", { url: "https://base.org" });
-  assert.equal(result.isOfficialBaseProject, false);
+  assert.equal(result.isOfficialBaseProject, true);
   assert.equal(result.referenceListed, true);
-  assert.equal(result.domainIdentity.status, "KNOWN_REFERENCE_UNREVIEWED");
+  assert.equal(result.domainIdentity.status, "OFFICIAL_DOMAIN_VERIFIED");
 });
 test('Adversarial: sensitive path segments (reset tokens, invite codes) are redacted before PhishTank reputation lookup and display', async () => {
   let calledUrl = '';
