@@ -166,8 +166,10 @@ test("Alchemy wallet activity cursors load only the remaining stream", async () 
   });
   assert.equal(calls.length, 1);
   assert.equal(calls[0].method, "alchemy_getAssetTransfers");
-  assert.equal(calls[0].params[1], "alchemy-next-page");
+  assert.equal(calls[0].params.length, 1);
+  assert.equal(calls[0].params[0].pageKey, "alchemy-next-page");
   assert.equal(calls[0].params[0].fromAddress, WALLET);
+  assert.deepEqual(calls[0].params[0].category, ["external", "erc20"]);
   assert.equal(calls[0].params[0].toAddress, undefined);
   assert.equal(result.status, "SUCCESS");
   assert.equal(result.hasMoreTransactions, false);
