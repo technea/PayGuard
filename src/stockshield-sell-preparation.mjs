@@ -22,6 +22,14 @@ function normalizeAddress(value) {
   return typeof value === "string" && ADDRESS_RE.test(value.trim()) ? value.trim().toLowerCase() : null;
 }
 
+function formatUnits(value, decimals) {
+  const amount = BigInt(value);
+  const scale = 10n ** BigInt(decimals);
+  const whole = amount / scale;
+  const remainder = (amount % scale).toString().padStart(decimals, "0").replace(/0+$/, "");
+  return remainder ? String(whole) + "." + remainder : String(whole);
+}
+
 function blocked(message, statusCode = 400, errors = []) {
   return {
     statusCode,
@@ -202,6 +210,8 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
         sellAmount,
         buyAmount: normalized.buyAmount,
         minBuyAmount: normalized.minBuyAmount,
+        buyAmountUsdc: formatUnits(normalized.buyAmount, 6),
+        minBuyAmountUsdc: formatUnits(normalized.minBuyAmount, 6),
         slippageBps: slippage
       } : null,
       approval: {
