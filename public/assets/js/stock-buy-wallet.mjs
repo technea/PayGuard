@@ -96,6 +96,54 @@ export function buildBuyTransaction({ from, chainId, gate, walletAddress, stockA
   return tx;
 }
 
+/**
+ * Run a read-only Base eth_call against the exact unsigned buy transaction.
+ * This is a pre-broadcast simulation only: it does not sign, submit or mutate chain state.
+ */
+export async function simulateBaseBuyTransaction(provider, transaction) {
+  if (!provider || typeof provider.request !== "function") {
+    throw new Error("A connected wallet RPC provider is required for Base transaction simulation.");
+  }
+  const from = String(transaction?.from || "").toLowerCase();
+  const to = String(transaction?.to || "").toLowerCase();
+  const data = transaction?.data;
+  const value = transaction?.value ?? "0x0";
+  if (!ADDRESS_RE.test(from) || to !== ZEROEX_ALLOWANCE_HOLDER_BASE ||
+      typeof data !== "string" || !HEX_RE.test(data) || !isZeroValue(value)) {
+    throw new Error("Base transaction simulation refused an invalid sender, target, calldata or native value.");
+  }
+
+  const chainId = await provider.request({ method: "eth_chainId" });
+  if (String(chainId).toLowerCase() !== BASE_CHAIN_ID_HEX && String(chainId) !== "8453") {
+    throw new Error("Base transaction simulation requires Base Mainnet (chain ID 8453).");
+  }
+
+  const call = { from, to, data, value: "0x0" };
+  if (transaction.gas !== undefined && transaction.gas !== null) {
+    let gas;
+    try { gas = BigInt(transaction.gas); } catch { throw new Error("Base transaction simulation received an invalid gas limit."); }
+    if (gas <= 0n || gas > 3000000n) throw new Error("Base transaction simulation gas limit is outside the supported range.");
+    call.gas = "0x" + gas.toString(16);
+  }
+
+  let returnData;
+  try {
+    returnData = await provider.request({ method: "eth_call", params: [call, "latest"] });
+  } catch (error) {
+    const detail = String(error?.message || "RPC rejected the call").slice(0, 180);
+    throw new Error("Base eth_call simulation failed or reverted: " + detail);
+  }
+  if (typeof returnData !== "string" || !/^0x(?:[0-9a-f]{2})*$/i.test(returnData)) {
+    throw new Error("Base eth_call simulation returned malformed data; purchase blocked.");
+  }
+  return {
+    status: "SIMULATED",
+    chainId: 8453,
+    blockTag: "latest",
+    returnData
+  };
+}
+
 export function createWalletTransactionRecord({ hash, walletAddress, kind, stockAddress, symbol, stockDecimals, usdcAmount, outputAmount, minOutputAmount, status = "PENDING", timestamp = new Date().toISOString() }) {
   if (!HASH_RE.test(String(hash || ""))) throw new Error("Wallet returned an invalid transaction hash.");
   if (!ADDRESS_RE.test(String(walletAddress || ""))) throw new Error("Transaction history requires the signing wallet address.");
