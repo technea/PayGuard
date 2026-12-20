@@ -1,0 +1,221 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  inspectZeroExQuote, evaluateBuyExecutability, parseDecimalAmount,
+  BASE_USDC_ADDRESS, BUY_MAX_SLIPPAGE_BPS
+} from "../src/zeroex-swap.mjs";
+import { ZEROEX_ALLOWANCE_HOLDER_BASE, ZEROEX_SELECTORS } from "../src/zeroex-decoder.mjs";
+
+const STOCK = "0x1111111111111111111111111111111111111aaa";
+const TAKER = "0x3333333333333333333333333333333333333333";
+const SETTLER = "0x2222222222222222222222222222222222222222";
+const AMOUNT = "25000000"; // 25 USDC
+const pad = a => "0".repeat(24) + a.slice(2).toLowerCase();
+const u256 = v => BigInt(v).toString(16).padStart(64, "0");
+const settlerExecute = (recipient = TAKER, buyToken = STOCK, minAmountOut = "99000000000000000") => {
+  // execute((address recipient,address buyToken,uint256 minAmountOut),bytes[] actions,bytes32)
+  // The action payload is intentionally opaque; 0x documents DEX-specific action layouts as unstable.
+  const actionArray = u256(1) + u256(32) + u256(4) + "deadbeef".padEnd(64, "0");
+  return "0x1fff991f" + pad(recipient) + pad(buyToken) + u256(minAmountOut) + u256(160) + u256(0) + actionArray;
+};
+const exec = (token = BASE_USDC_ADDRESS, amount = AMOUNT, innerData = settlerExecute()) => {
+  const innerHex = innerData.slice(2);
+  const innerLength = innerHex.length / 2;
+  return ZEROEX_SELECTORS.ALLOWANCE_HOLDER_EXEC + pad(TAKER) + pad(token) + u256(amount) + pad(SETTLER) +
+    u256(160) + u256(innerLength) + innerHex.padEnd(Math.ceil(innerHex.length / 64) * 64, "0");
+};
+
+function zeroExPayload(over = {}) {
+  return {
+    liquidityAvailable: true, sellToken: BASE_USDC_ADDRESS, buyToken: STOCK, sellAmount: AMOUNT,
+    buyAmount: "100000000000000000", minBuyAmount: "99000000000000000",
+    allowanceTarget: ZEROEX_ALLOWANCE_HOLDER_BASE,
+    issues: { allowance: { actual: "0", spender: ZEROEX_ALLOWANCE_HOLDER_BASE }, balance: null, simulationIncomplete: false, invalidSourcesPassed: [] },
+    transaction: { to: ZEROEX_ALLOWANCE_HOLDER_BASE, data: exec(), value: "0", gas: "250000", gasPrice: "1000000" },
+    route: { fills: [{ source: "Uniswap_V3" }], tokens: [{ address: BASE_USDC_ADDRESS }, { address: STOCK }] },
+    ...over
+  };
+}
+const quoteFor = async payload => inspectZeroExQuote(
+  { sellToken: BASE_USDC_ADDRESS, buyToken: STOCK, sellAmount: AMOUNT, taker: TAKER },
+  { enabled: true, quoteEnabled: true, apiKey: "test-key", fetchImpl: async () => ({ ok: true, status: 200, headers: new Headers({ "content-type": "application/json" }), text: async () => JSON.stringify(payload), json: async () => payload }) }
+);
+const verifiedInspection = (over = {}) => ({
+  status: "VERIFIED",
+  evidence: {
+    authenticity: { status: "VERIFIED", registered_asset: { address: STOCK, symbol: "TEST" } },
+    liquidity: { status: "VERIFIED" }, oracle: { status: "VERIFIED" }, market_manipulation: { status: "VERIFIED" },
+    ...over
+  }
+});
+async function decide({ payload = zeroExPayload(), inspection = verifiedInspection(), ack = false, settlerRegistry = { status: "VERIFIED", verified: true, target: SETTLER }, slippageBps = 100, amount = AMOUNT } = {}) {
+  return evaluateBuyExecutability({ stockAddress: STOCK, sellAmount: amount, taker: TAKER, slippageBps, inspection, quote: await quoteFor(payload), settlerRegistry, acknowledgeIncompleteEvidence: ack });
+}
+const status = (d, id) => d.checks.find(c => c.id === id)?.status;
+
+test("parseDecimalAmount converts strictly and rejects bad input", () => {
+  assert.equal(parseDecimalAmount("25", 6), "25000000");
+  assert.equal(parseDecimalAmount("0.000001", 6), "1");
+  for (const bad of ["", "0", "0.0", "-1", "1e3", "1.1234567", "abc", null, "1,5"]) assert.throws(() => parseDecimalAmount(bad, 6), bad);
+});
+
+test("all hard checks pass: READY_FOR_USER_SIGNATURE with exact-amount approval and the unsigned transaction", async () => {
+  const d = await decide();
+  assert.equal(d.executable, true, JSON.stringify(d.checks.filter(c => c.status !== "PASS")));
+  assert.equal(d.decision, "READY_FOR_USER_SIGNATURE");
+  assert.deepEqual(d.blockedBy, []);
+  assert.equal(d.transaction.to, ZEROEX_ALLOWANCE_HOLDER_BASE);
+  assert.equal(d.transaction.value, "0");
+  assert.deepEqual(d.approval, { required: true, token: BASE_USDC_ADDRESS, spender: ZEROEX_ALLOWANCE_HOLDER_BASE, amount: AMOUNT, note: d.approval.note });
+  assert.deepEqual(d.requiredAcknowledgements, []);
+  assert.equal(status(d, "settler_output"), "PASS");
+  assert.equal(status(d, "settler_registry"), "PASS");
+  assert.equal(d.safetyProof, false);
+  assert.ok(Date.parse(d.expiresAt) > Date.parse(d.quotedAt));
+});
+
+test("unverified or mismatching stock contract blocks", async () => {
+  for (const inspection of [null, verifiedInspection({ authenticity: { status: "UNVERIFIED" } }), verifiedInspection({ authenticity: { status: "VERIFIED", registered_asset: { address: "0x" + "9".repeat(40) } } })]) {
+    const d = await decide({ inspection });
+    assert.equal(d.executable, false);
+    assert.equal(d.transaction, null);
+    assert.ok(d.blockedBy.includes("stock_identity"));
+  }
+});
+
+test("RISK_DETECTED in any StockShield dimension blocks, even with acknowledgement", async () => {
+  for (const dim of ["liquidity", "oracle", "market_manipulation"]) {
+    const d = await decide({ inspection: verifiedInspection({ [dim]: { status: "RISK_DETECTED" } }), ack: true });
+    assert.equal(d.executable, false, dim);
+    assert.ok(d.blockedBy.includes("stock_" + dim));
+  }
+});
+
+test("unknown or missing risk evidence blocks buying even when the user acknowledges it", async () => {
+  const inspection = verifiedInspection({ oracle: { status: "UNVERIFIED" }, market_manipulation: undefined });
+  for (const ack of [false, true]) {
+    const result = await decide({ inspection, ack });
+    assert.equal(result.executable, false);
+    assert.equal(result.transaction, null);
+    assert.equal(status(result, "stock_oracle"), "UNKNOWN");
+    assert.equal(status(result, "stock_market_manipulation"), "UNKNOWN");
+    assert.ok(result.blockedBy.includes("stock_oracle"));
+    assert.ok(result.blockedBy.includes("stock_market_manipulation"));
+  }
+});
+
+test("quote problems block: no liquidity, incomplete, tampered target, wrong token/amount, ETH value, insufficient balance", async () => {
+  const cases = {
+    quote_liquidity: zeroExPayload({ liquidityAvailable: false }),
+    transaction_target: zeroExPayload({ transaction: { to: "0x" + "7".repeat(40), data: exec(), value: "0", gas: "1" } }),
+    transaction_value: zeroExPayload({ transaction: { to: ZEROEX_ALLOWANCE_HOLDER_BASE, data: exec(), value: "1000", gas: "1" } }),
+    transaction_decoded: zeroExPayload({ transaction: { to: ZEROEX_ALLOWANCE_HOLDER_BASE, data: exec(BASE_USDC_ADDRESS, "99999999"), value: "0", gas: "1" } }),
+    quote_tokens: zeroExPayload({ buyToken: "0x" + "8".repeat(40) }),
+    min_buy_amount: zeroExPayload({ minBuyAmount: "0" }),
+    taker_balance: zeroExPayload({ issues: { allowance: null, balance: { token: BASE_USDC_ADDRESS, actual: "0", expected: AMOUNT }, simulationIncomplete: false, invalidSourcesPassed: [] } }),
+    allowance_target: zeroExPayload({ allowanceTarget: "0x" + "6".repeat(40) })
+  };
+  for (const [id, payload] of Object.entries(cases)) {
+    const d = await decide({ payload, ack: true });
+    assert.equal(d.executable, false, id);
+    assert.equal(d.transaction, null, id);
+    assert.ok(d.blockedBy.length > 0, id);
+    assert.ok(d.checks.some(c => c.status === "FAIL"), id);
+  }
+  const incomplete = await decide({ payload: zeroExPayload({ issues: { allowance: null, balance: null, simulationIncomplete: true, invalidSourcesPassed: [] } }) });
+  assert.equal(incomplete.executable, false);
+  assert.equal(status(incomplete, "simulation"), "UNKNOWN");
+});
+
+test("Settler recipient, buy token and minimum output are independently checked", async () => {
+  const wrongRecipient = await decide({ payload: zeroExPayload({ transaction: { to: ZEROEX_ALLOWANCE_HOLDER_BASE, data: exec(BASE_USDC_ADDRESS, AMOUNT, settlerExecute("0x4444444444444444444444444444444444444444")), value: "0", gas: "250000" } }) });
+  assert.equal(wrongRecipient.executable, false);
+  assert.ok(wrongRecipient.blockedBy.includes("settler_output"));
+
+  const wrongBuyToken = await decide({ payload: zeroExPayload({ transaction: { to: ZEROEX_ALLOWANCE_HOLDER_BASE, data: exec(BASE_USDC_ADDRESS, AMOUNT, settlerExecute(TAKER, "0x5555555555555555555555555555555555555555")), value: "0", gas: "250000" } }) });
+  assert.equal(wrongBuyToken.executable, false);
+  assert.ok(wrongBuyToken.blockedBy.includes("settler_output"));
+
+  const weakMinOut = await decide({ payload: zeroExPayload({ transaction: { to: ZEROEX_ALLOWANCE_HOLDER_BASE, data: exec(BASE_USDC_ADDRESS, AMOUNT, settlerExecute(TAKER, STOCK, "1")), value: "0", gas: "250000" } }) });
+  assert.equal(weakMinOut.executable, false);
+  assert.ok(weakMinOut.blockedBy.includes("settler_output"));
+});
+
+test("missing or unverified Settler registry evidence always blocks", async () => {
+  for (const settlerRegistry of [null, { status: "UNKNOWN", verified: false, target: SETTLER }, { status: "BLOCKED", verified: false, target: SETTLER }]) {
+    const result = await decide({ settlerRegistry });
+    assert.equal(result.executable, false);
+    assert.ok(result.blockedBy.includes("settler_registry"));
+  }
+});
+
+test("a quote that omits allowance details is incomplete and blocked (existing 0x normalization is kept fail-closed)", async () => {
+  const payload = zeroExPayload({ issues: { allowance: null, balance: null, simulationIncomplete: false, invalidSourcesPassed: [] } });
+  const quote = await quoteFor(payload);
+  assert.equal(quote.dataStatus, "INCOMPLETE");
+  const d = await decide({ payload, ack: true });
+  assert.equal(d.executable, false);
+  assert.ok(d.blockedBy.includes("quote_data"));
+});
+
+test("an unavailable quote provider fails closed", async () => {
+  const quote = await inspectZeroExQuote({ sellToken: BASE_USDC_ADDRESS, buyToken: STOCK, sellAmount: AMOUNT, taker: TAKER }, { enabled: true, quoteEnabled: true, apiKey: "k", fetchImpl: async () => { throw new Error("network down"); } });
+  const d = evaluateBuyExecutability({ stockAddress: STOCK, sellAmount: AMOUNT, taker: TAKER, slippageBps: 100, inspection: verifiedInspection(), quote, acknowledgeIncompleteEvidence: true });
+  assert.equal(d.executable, false);
+  assert.equal(d.transaction, null);
+});
+
+test("invalid inputs and excessive slippage block", async () => {
+  assert.equal((await decide({ slippageBps: BUY_MAX_SLIPPAGE_BPS + 1 })).executable, false);
+  assert.equal((await decide({ slippageBps: 1.5 })).executable, false);
+  assert.equal((await decide({ amount: "0" })).executable, false);
+  assert.equal(evaluateBuyExecutability({}).executable, false);
+});
+
+test("the gate never signs or sends: it is a pure function with no wallet or network access", () => {
+  assert.equal(evaluateBuyExecutability.length <= 1, true);
+  assert.equal(evaluateBuyExecutability({}).readOnly, true);
+});
+
+// ----- route: POST /api/stockshield/buy-quote -----
+import http from "node:http";
+import { requestHandler } from "../server.mjs";
+async function post(body) {
+  const server = http.createServer(requestHandler);
+  await new Promise(r => server.listen(0, "127.0.0.1", r));
+  try {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/api/stockshield/buy-quote`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    return { status: res.status, body: await res.json() };
+  } finally { await new Promise(r => server.close(r)); }
+}
+
+test("route validates input before any provider call", async () => {
+  for (const body of [
+    { stockAddress: STOCK, taker: TAKER, usdcAmount: "0" },
+    { stockAddress: STOCK, taker: TAKER, usdcAmount: "1001" },
+    { stockAddress: STOCK, taker: TAKER, usdcAmount: "5", slippageBps: 301 },
+    { stockAddress: STOCK, taker: TAKER, usdcAmount: "5", slippageBps: "100" },
+    { stockAddress: "nope", taker: TAKER, usdcAmount: "5" },
+    { stockAddress: STOCK, taker: "0x123", usdcAmount: "5" }
+  ]) {
+    const r = await post(body);
+    assert.equal(r.status, 400, JSON.stringify(body));
+    assert.equal(r.body.decision, "BLOCKED");
+  }
+});
+
+test("route fails closed when StockShield and 0x are not configured: BLOCKED, no transaction", async () => {
+  const saved = { a: process.env.STOCKSHIELD_BACKEND_URL, b: process.env.STOCKSHIELD_API_KEY, c: process.env.ZEROEX_API_KEY };
+  delete process.env.STOCKSHIELD_BACKEND_URL; delete process.env.STOCKSHIELD_API_KEY; delete process.env.ZEROEX_API_KEY;
+  try {
+    const r = await post({ stockAddress: STOCK, taker: TAKER, usdcAmount: "5", acknowledgeIncompleteEvidence: true });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.executable, false);
+    assert.equal(r.body.decision, "BLOCKED");
+    assert.equal(r.body.transaction, null);
+    assert.ok(r.body.blockedBy.includes("stock_identity"));
+    assert.equal(r.body.safetyProof, false);
+  } finally {
+    for (const [k, v] of [["STOCKSHIELD_BACKEND_URL", saved.a], ["STOCKSHIELD_API_KEY", saved.b], ["ZEROEX_API_KEY", saved.c]]) if (v !== undefined) process.env[k] = v;
+  }
+});

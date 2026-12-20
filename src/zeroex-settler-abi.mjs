@@ -1,0 +1,114 @@
+/**
+ * Minimal decoder for the stable 0x Settler taker-submitted execute envelope.
+ * It validates the AllowedSlippage tuple and the ABI structure of bytes[] actions,
+ * but deliberately does not interpret DEX-specific action selectors/arguments:
+ * 0x documents those action layouts as unstable.
+ */
+export const ZEROEX_SETTLER_EXECUTE_SELECTOR = "0x1fff991f";
+
+const ADDRESS_RE = /^0x[0-9a-f]{40}$/i;
+const MAX_ACTIONS = 128;
+
+function wordAt(hex, byteOffset) {
+  if (!Number.isSafeInteger(byteOffset) || byteOffset < 0) return null;
+  const start = byteOffset * 2;
+  const word = hex.slice(start, start + 64);
+  return word.length === 64 && /^[0-9a-f]{64}$/i.test(word) ? word : null;
+}
+
+function uintAt(hex, byteOffset) {
+  const word = wordAt(hex, byteOffset);
+  return word ? BigInt("0x" + word) : null;
+}
+
+function addressAt(hex, byteOffset) {
+  const word = wordAt(hex, byteOffset);
+  if (!word || !/^0{24}$/i.test(word.slice(0, 24))) return null;
+  const address = "0x" + word.slice(24);
+  return ADDRESS_RE.test(address) ? address.toLowerCase() : null;
+}
+
+/**
+ * Decode execute((address recipient,address buyToken,uint256 minAmountOut),bytes[],bytes32).
+ * Selector: 0x1fff991f. Returns no PASS/safety verdict.
+ */
+export function decodeZeroExSettlerExecute(data) {
+  if (typeof data !== "string" || !/^0x([0-9a-f]{2})+$/i.test(data)) {
+    return { ok: false, code: "MALFORMED_SETTLER_CALLDATA", message: "Settler calldata must be even-length 0x-prefixed hex." };
+  }
+  const normalized = data.toLowerCase();
+  if (normalized.slice(0, 10) !== ZEROEX_SETTLER_EXECUTE_SELECTOR) {
+    return { ok: false, code: "UNSUPPORTED_SETTLER_ENTRYPOINT", message: "The nested target is not the supported taker-submitted Settler execute() entrypoint." };
+  }
+  const params = normalized.slice(10);
+  const totalBytes = params.length / 2;
+  if (totalBytes < 160) {
+    return { ok: false, code: "TRUNCATED_SETTLER_HEAD", message: "Settler execute() is missing its five ABI head words." };
+  }
+
+  const recipient = addressAt(params, 0);
+  const buyToken = addressAt(params, 32);
+  const minAmountOut = uintAt(params, 64);
+  const actionsOffset = uintAt(params, 96);
+  if (!recipient || !buyToken || minAmountOut === null || minAmountOut <= 0n ||
+      actionsOffset === null || actionsOffset < 160n || actionsOffset % 32n !== 0n ||
+      actionsOffset > BigInt(Number.MAX_SAFE_INTEGER)) {
+    return { ok: false, code: "INVALID_SETTLER_SLIPPAGE_TUPLE", message: "Settler AllowedSlippage recipient, buy token, minimum output or actions offset is invalid." };
+  }
+
+  const arrayStart = Number(actionsOffset);
+  const actionsLength = uintAt(params, arrayStart);
+  if (actionsLength === null || actionsLength < 1n || actionsLength > BigInt(MAX_ACTIONS)) {
+    return { ok: false, code: "INVALID_SETTLER_ACTION_ARRAY", message: "Settler actions array is empty, malformed or exceeds the decoder limit." };
+  }
+  const count = Number(actionsLength);
+  const headStart = arrayStart + 32;
+  const headEnd = headStart + count * 32;
+  if (!Number.isSafeInteger(headEnd) || headEnd > totalBytes) {
+    return { ok: false, code: "TRUNCATED_SETTLER_ACTION_HEAD", message: "Settler actions offset table is truncated." };
+  }
+
+  let previousEnd = headEnd;
+  for (let i = 0; i < count; i += 1) {
+    const relative = uintAt(params, headStart + i * 32);
+    if (relative === null || relative < BigInt(count * 32) || relative > BigInt(Number.MAX_SAFE_INTEGER)) {
+      return { ok: false, code: "INVALID_SETTLER_ACTION_OFFSET", message: "A Settler action has an invalid dynamic bytes offset." };
+    }
+    const actionStart = headStart + Number(relative);
+    if (actionStart < previousEnd || actionStart + 32 > totalBytes) {
+      return { ok: false, code: "OVERLAPPING_SETTLER_ACTION_DATA", message: "Settler action data overlaps, is out of order or exceeds calldata." };
+    }
+    const actionLength = uintAt(params, actionStart);
+    if (actionLength === null || actionLength < 4n || actionLength > BigInt(Number.MAX_SAFE_INTEGER)) {
+      return { ok: false, code: "INVALID_SETTLER_ACTION_LENGTH", message: "A Settler action is missing its 4-byte selector or has an invalid length." };
+    }
+    const paddedLength = Math.ceil(Number(actionLength) / 32) * 32;
+    const actionEnd = actionStart + 32 + paddedLength;
+    if (!Number.isSafeInteger(actionEnd) || actionEnd > totalBytes) {
+      return { ok: false, code: "TRUNCATED_SETTLER_ACTION_DATA", message: "Settler action data is truncated." };
+    }
+    const unpaddedEnd = actionStart + 32 + Number(actionLength);
+    const padding = params.slice(unpaddedEnd * 2, actionEnd * 2);
+    if (!/^0*$/.test(padding)) {
+      return { ok: false, code: "NON_CANONICAL_SETTLER_ACTION_PADDING", message: "Settler action ABI padding is non-zero." };
+    }
+    previousEnd = actionEnd;
+  }
+
+  if (previousEnd !== totalBytes) {
+    return { ok: false, code: "TRAILING_SETTLER_CALLDATA", message: "Settler execute() contains unexpected trailing bytes." };
+  }
+
+  return {
+    ok: true,
+    decoded: {
+      functionName: "execute",
+      selector: ZEROEX_SETTLER_EXECUTE_SELECTOR,
+      recipient,
+      buyToken,
+      minAmountOut: minAmountOut.toString(),
+      actionsCount: count,
+      actionPayloadsDecoded: false
+    }
+  };
+}

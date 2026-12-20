@@ -1,0 +1,114 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { decodeZeroExSettlerExecute, ZEROEX_SETTLER_EXECUTE_SELECTOR } from "../src/zeroex-settler-abi.mjs";
+import {
+  verifyZeroExSettlerTarget,
+  ZEROEX_SETTLER_REGISTRY_BASE,
+  ZEROEX_SETTLER_OWNER_OF_SELECTOR,
+  ZEROEX_SETTLER_PREV_SELECTOR
+} from "../src/zeroex-settler-registry.mjs";
+
+const TAKER = "0x1111111111111111111111111111111111111111";
+const STOCK = "0x2222222222222222222222222222222222222222";
+const CURRENT = "0x3333333333333333333333333333333333333333";
+const PREVIOUS = "0x4444444444444444444444444444444444444444";
+const padAddress = value => "0".repeat(24) + value.slice(2).toLowerCase();
+const word = value => BigInt(value).toString(16).padStart(64, "0");
+
+function encodeSettlerExecute({ recipient = TAKER, buyToken = STOCK, minAmountOut = "1000", actionsCount = 1 } = {}) {
+  const actions = word(actionsCount) + word(32) + word(4) + "deadbeef".padEnd(64, "0");
+  return ZEROEX_SETTLER_EXECUTE_SELECTOR + padAddress(recipient) + padAddress(buyToken) +
+    word(minAmountOut) + word(160) + word(0) + actions;
+}
+const addressResult = address => "0x" + padAddress(address);
+const response = result => ({ ok: true, json: async () => ({ jsonrpc: "2.0", id: 1, result }) });
+
+test("decodes stable Settler AllowedSlippage envelope without interpreting unstable DEX action selectors", () => {
+  const decoded = decodeZeroExSettlerExecute(encodeSettlerExecute());
+  assert.equal(decoded.ok, true);
+  assert.equal(decoded.decoded.recipient, TAKER);
+  assert.equal(decoded.decoded.buyToken, STOCK);
+  assert.equal(decoded.decoded.minAmountOut, "1000");
+  assert.equal(decoded.decoded.actionsCount, 1);
+  assert.equal(decoded.decoded.actionPayloadsDecoded, false);
+});
+
+test("rejects wrong entrypoint, zero minimum output and malformed action offsets", () => {
+  assert.equal(decodeZeroExSettlerExecute("0xdeadbeef" + "00".repeat(160)).ok, false);
+  assert.equal(decodeZeroExSettlerExecute(encodeSettlerExecute({ minAmountOut: "0" })).ok, false);
+  const malformed = encodeSettlerExecute().slice(0, 10) + padAddress(TAKER) + padAddress(STOCK) +
+    word(1000) + word(159) + word(0) + encodeSettlerExecute().slice(10 + 64 * 5);
+  assert.equal(decodeZeroExSettlerExecute(malformed).ok, false);
+});
+
+test("rejects truncation and unexpected trailing bytes", () => {
+  const valid = encodeSettlerExecute();
+  assert.equal(decodeZeroExSettlerExecute(valid.slice(0, -64)).ok, false);
+  assert.equal(decodeZeroExSettlerExecute(valid + "00".repeat(32)).code, "TRAILING_SETTLER_CALLDATA");
+});
+
+test("verifies current Settler from Base registry at a single block", async () => {
+  const calls = [];
+  const fetchImpl = async (_url, options) => {
+    const request = JSON.parse(options.body);
+    calls.push(request);
+    if (request.method === "eth_chainId") return response("0x2105");
+    if (request.method === "eth_blockNumber") return response("0x1234");
+    if (request.method === "eth_call") return response(addressResult(CURRENT));
+    throw new Error("unexpected RPC method");
+  };
+  const result = await verifyZeroExSettlerTarget(CURRENT, { fetchImpl });
+  assert.equal(result.status, "VERIFIED");
+  assert.equal(result.deployment, "CURRENT");
+  assert.equal(calls.filter(call => call.method === "eth_call").length, 1);
+  assert.equal(calls.at(-1).params[0].to, ZEROEX_SETTLER_REGISTRY_BASE);
+  assert.equal(calls.at(-1).params[0].data, ZEROEX_SETTLER_OWNER_OF_SELECTOR + word(2));
+});
+
+test("supports the previous Settler only for 0x API deployment dwell time", async () => {
+  let ethCall = 0;
+  const fetchImpl = async (_url, options) => {
+    const request = JSON.parse(options.body);
+    if (request.method === "eth_chainId") return response("0x2105");
+    if (request.method === "eth_blockNumber") return response("0x1234");
+    if (request.method === "eth_call") {
+      ethCall += 1;
+      return response(addressResult(ethCall === 1 ? CURRENT : PREVIOUS));
+    }
+    throw new Error("unexpected RPC method");
+  };
+  const result = await verifyZeroExSettlerTarget(PREVIOUS, { fetchImpl });
+  assert.equal(result.status, "VERIFIED");
+  assert.equal(result.deployment, "PREVIOUS_DWELL_TIME");
+  assert.equal(ethCall, 2);
+});
+
+test("fails closed for wrong chain, paused feature, RPC errors and counterfeit Settler", async () => {
+  const wrongChain = await verifyZeroExSettlerTarget(CURRENT, { fetchImpl: async () => response("0x1") });
+  assert.equal(wrongChain.status, "UNKNOWN");
+
+  let calledPrev = false;
+  const paused = await verifyZeroExSettlerTarget(CURRENT, { fetchImpl: async (_url, options) => {
+    const request = JSON.parse(options.body);
+    if (request.method === "eth_chainId") return response("0x2105");
+    if (request.method === "eth_blockNumber") return response("0x123");
+    if (request.method === "eth_call") return { ok: true, json: async () => ({ error: { message: "paused" } }) };
+    calledPrev = request.params?.[0]?.data?.startsWith(ZEROEX_SETTLER_PREV_SELECTOR);
+    throw new Error("unexpected RPC method");
+  } });
+  assert.equal(paused.status, "UNKNOWN");
+  assert.equal(calledPrev, false);
+
+  const counterfeit = await verifyZeroExSettlerTarget(PREVIOUS, { fetchImpl: async (_url, options) => {
+    const request = JSON.parse(options.body);
+    if (request.method === "eth_chainId") return response("0x2105");
+    if (request.method === "eth_blockNumber") return response("0x123");
+    if (request.method === "eth_call") return response(addressResult(CURRENT));
+    throw new Error("unexpected RPC method");
+  } });
+  assert.equal(counterfeit.status, "BLOCKED");
+  assert.equal(counterfeit.verified, false);
+
+  const unavailable = await verifyZeroExSettlerTarget(CURRENT, { fetchImpl: async () => { throw new Error("network down"); } });
+  assert.equal(unavailable.status, "UNKNOWN");
+});
