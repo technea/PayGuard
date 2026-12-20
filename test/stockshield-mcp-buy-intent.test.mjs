@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createStockShieldTools, STOCKSHIELD_TOOL_NAMES } from "../src/mcp/stockshield-tools.mjs";
 import { interpretResult, SERVER_INSTRUCTIONS } from "../src/mcp/stockshield-interpret.mjs";
+import { runWithClientIp } from "../src/mcp/request-context.mjs";
 
 const STOCK = "0x1111111111111111111111111111111111111111";
 const WALLET = "0x2222222222222222222222222222222222222222";
@@ -11,7 +12,7 @@ test("prepare_stock_buy_intent is a read-only MCP quote-preparation tool", async
   const definitions = createStockShieldTools({
     now: () => new Date("2026-12-20T08:00:00.000Z"),
     quotePreparer: async (input, options) => {
-      received = { input, hasProxy: typeof options.proxy === "function" };
+      received = { input, hasProxy: typeof options.proxy === "function", clientIp: options.clientIp };
       return {
         statusCode: 200,
         body: {
@@ -35,9 +36,10 @@ test("prepare_stock_buy_intent is a read-only MCP quote-preparation tool", async
   assert.equal(tool.annotations.readOnlyHint, true);
   assert.equal(tool.annotations.destructiveHint, false);
 
-  const result = await tool.run({ stockAddress: STOCK, taker: WALLET, usdcAmount: "0.01" });
+  const result = await runWithClientIp("203.0.113.50", () => tool.run({ stockAddress: STOCK, taker: WALLET, usdcAmount: "0.01" }));
   assert.equal(received.input.usdcAmount, "0.01");
   assert.equal(received.hasProxy, true);
+  assert.equal(received.clientIp, "203.0.113.50");
   assert.equal(result.status, "OK");
   assert.equal(result.data.chainId, 8453);
   assert.equal(result.data.decision, "BLOCKED");
