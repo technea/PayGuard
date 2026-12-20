@@ -393,7 +393,7 @@ Inputs: exact `stockAddress`, the user's Base `taker` wallet address, decimal `u
 
 The tool is read-only and preparation-only. It never connects to a wallet, signs, approves, submits, or broadcasts. Production's server-side buy execution flag remains disabled, so production calls cannot return an unsigned transaction for signing. Even in a deployment with the flag enabled, the result requires separate wallet review and explicit user confirmation.
 
-The 0x Settler wrapper is checked, but its nested DEX action payload is not fully decoded; `safetyProof` remains false. This tool does not claim that a token is a legally issued share or guarantee execution safety. There is no sell-order tool in this release.
+The 0x Settler wrapper is checked, but its nested DEX action payload is not fully decoded; `safetyProof` remains false. This tool does not claim that a token is a legally issued share or guarantee execution safety. A separate sell-quote-only tool is documented below; no sell execution tool is available.
 
 
 ### `prepare_stock_sell_quote`
