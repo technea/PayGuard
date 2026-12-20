@@ -460,6 +460,7 @@
       <a href="#evidenceGrid" title="Security evidence"><span class="nav-text">Security Intel</span></a>
       <a href="#walletSection" title="Base wallet"><span class="nav-text">Base Wallet</span></a>
       <a href="#quoteSection" title="Quote preview"><span class="nav-text">Quote Preview</span></a>
+      <a href="#portfolioSection" title="Portfolio and transaction history"><span class="nav-text">Portfolio & Activity</span></a>
       <a href="#agentSection" title="AI security agent"><span class="nav-text">AI Agent</span></a>
     </nav>
     <div class="ws-sidebar-foot"><div class="muted"><span class="ws-live-dot"></span>BASE MAINNET</div><div style="font-size:10px;color:#63748f;margin-top:5px;">8453 · WALLET-APPROVED TRADING</div></div>
@@ -512,6 +513,32 @@
       <div id="swapQuoteResult" class="muted" style="margin-top:8px;white-space:pre-line;"></div>
       <button id="executeBuyBtn" type="button" hidden disabled style="margin-top:12px;">Review &amp; Buy with Wallet</button>
       <a id="buyExplorerLink" class="badge" href="#" target="_blank" rel="noopener noreferrer" hidden style="margin-top:10px;">View transaction on BaseScan</a>
+    </section>
+
+    <section id="portfolioSection" class="card">
+      <div class="section-heading">
+        <div class="section-copy">
+          <h2>Portfolio &amp; transaction history</h2>
+          <p class="muted">Live Base wallet holdings from PayGuard's existing scanner, plus indexed transaction calls and ERC-20 transfers. This section is read-only.</p>
+        </div>
+        <button id="refreshWalletDashboardBtn" class="secondary action-button" type="button">Refresh wallet data</button>
+      </div>
+      <div id="walletDashboardStatus" class="muted" style="margin:8px 0 14px;" aria-live="polite">Connect your Base wallet to load holdings and activity.</div>
+      <div id="portfolioTotals" class="muted" style="margin:0 0 12px;"></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;">
+        <div style="min-width:0;">
+          <h3 style="margin:0 0 8px;font-size:15px;">Token holdings</h3>
+          <div id="portfolioHoldings" class="muted">No wallet loaded.</div>
+          <button id="loadMoreHoldingsBtn" class="secondary" type="button" hidden style="margin-top:10px;">Load more holdings</button>
+        </div>
+        <div style="min-width:0;">
+          <h3 style="margin:0 0 8px;font-size:15px;">Wallet activity</h3>
+          <div id="walletActivityStatus" class="muted" style="margin-bottom:8px;"></div>
+          <div id="walletActivity" class="muted">No wallet activity loaded.</div>
+          <button id="loadMoreActivityBtn" class="secondary" type="button" hidden style="margin-top:10px;">Load a larger activity window</button>
+        </div>
+      </div>
+      <p class="muted" style="margin:12px 0 0;">Explorer activity is indexed and may be partial or delayed. PayGuard transaction records are stored in this browser only; the blockchain and explorer remain the source of truth. Prices are estimates and are shown only when StockShield returns live market data.</p>
     </section>
 
     <section id="analysisSection" class="card scanner-card">
@@ -628,6 +655,14 @@
     const swapQuoteResult = document.getElementById("swapQuoteResult");
     const executeBuyBtn = document.getElementById("executeBuyBtn");
     const buyExplorerLink = document.getElementById("buyExplorerLink");
+    const refreshWalletDashboardBtn = document.getElementById("refreshWalletDashboardBtn");
+    const loadMoreActivityBtn = document.getElementById("loadMoreActivityBtn");
+    const loadMoreHoldingsBtn = document.getElementById("loadMoreHoldingsBtn");
+    const walletDashboardStatus = document.getElementById("walletDashboardStatus");
+    const portfolioTotals = document.getElementById("portfolioTotals");
+    const portfolioHoldings = document.getElementById("portfolioHoldings");
+    const walletActivityStatus = document.getElementById("walletActivityStatus");
+    const walletActivity = document.getElementById("walletActivity");
     const USDC_BASE = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
     let connectedWalletAddress = null;
     let walletProvider = null;
@@ -635,6 +670,10 @@
     let latestBuyContext = null;
     let buyInProgress = false;
     let stockBuyFeatureFlags = { buyQuoteEnabled: true, buyExecutionEnabled: false, walletDashboardEnabled: false, productionReady: false };
+    let walletActivityCursor = null;
+    let walletActivityItems = [];
+    let walletPortfolioPageKey = null;
+    let walletPortfolioTokens = [];
     let discoveredStocks = [];
     const MAX_HISTORY_ENTRIES = 12;
     const addressInput = document.getElementById("addressInput");
@@ -891,6 +930,7 @@
           ? "Connected: " + connectedWalletAddress.slice(0, 6) + "..." + connectedWalletAddress.slice(-4) + " · Re-checking network before any purchase."
           : "Wallet disconnected. No transaction can be submitted.";
         connectWalletBtn.textContent = connectedWalletAddress ? "Wallet Connected" : "Connect wallet";
+        if (connectedWalletAddress) refreshWalletDashboard().catch(() => {});
       });
       provider.on("chainChanged", (chainId) => {
         latestBuyContext = null;
@@ -928,6 +968,7 @@
         connectedWalletAddress = accounts[0];
         walletStatus.textContent = "Connected: " + connectedWalletAddress.slice(0, 6) + "..." + connectedWalletAddress.slice(-4) + " · Base Mainnet · Non-custodial";
         connectWalletBtn.textContent = "Wallet Connected";
+        refreshWalletDashboard().catch(() => {});
       } catch (error) {
         walletStatus.textContent = error.message || "Wallet connection was not completed.";
       } finally {
@@ -1097,6 +1138,285 @@
       }
       return accounts[0];
     }
+
+    function walletHistoryKey(walletAddress) {
+      return "payguard.stockshield.transactions.v1:" + String(walletAddress || "").toLowerCase();
+    }
+
+    function loadLocalWalletTransactions(walletAddress) {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(walletHistoryKey(walletAddress)) || "[]");
+        return Array.isArray(parsed) ? parsed.filter(item => item && typeof item.hash === "string") : [];
+      } catch { return []; }
+    }
+
+    function shortAddress(value) {
+      return typeof value === "string" && ADDRESS_RE.test(value) ? value.slice(0, 6) + "..." + value.slice(-4) : "—";
+    }
+
+    function makeDashboardCell(text, tag = "td") {
+      const cell = document.createElement(tag);
+      cell.textContent = text === null || text === undefined || text === "" ? "—" : String(text);
+      cell.style.cssText = "padding:8px 10px;border-bottom:1px solid var(--border,#263243);text-align:left;vertical-align:top;font-size:12px;";
+      return cell;
+    }
+
+    async function renderPortfolioHoldings(portfolio) {
+      portfolioHoldings.replaceChildren();
+      const tokens = Array.isArray(portfolio?.tokens) ? portfolio.tokens : [];
+      const holdings = tokens.filter(token => {
+        try { return BigInt(token.balanceRaw || "0") > 0n; } catch { return Number(token.balanceFormatted || 0) > 0; }
+      });
+      if (!holdings.length) {
+        portfolioHoldings.textContent = "No positive token balances were returned by the wallet scanner.";
+        portfolioTotals.textContent = "No token holdings found in the indexed scan.";
+        return;
+      }
+
+      const stockAddresses = new Map([...tokenizedStockDirectory, ...discoveredStocks]
+        .filter(item => ADDRESS_RE.test(item.contract_address || ""))
+        .map(item => [item.contract_address.toLowerCase(), item]));
+      const stockHoldings = holdings.filter(token => stockAddresses.has(String(token.contractAddress || token.address || "").toLowerCase()));
+      const priceResults = await Promise.all(stockHoldings.slice(0, 12).map(async token => {
+        const address = String(token.contractAddress || token.address || "").toLowerCase();
+        try {
+          const response = await fetch("/api/stockshield/market?address=" + encodeURIComponent(address));
+          const data = await response.json();
+          const market = data.market || data;
+          const price = Number(market.price_usd ?? market.priceUsd ?? market.last_price_usd ?? 0);
+          return [address, Number.isFinite(price) && price > 0 ? price : null];
+        } catch { return [address, null]; }
+      }));
+      const priceMap = new Map(priceResults);
+      let estimatedTotal = 0;
+      let pricedCount = 0;
+
+      const list = document.createElement("div");
+      list.style.cssText = "display:grid;gap:8px;";
+      for (const token of holdings.slice(0, 500)) {
+        const address = String(token.contractAddress || token.address || "").toLowerCase();
+        const stock = stockAddresses.get(address);
+        const symbol = token.symbol || stock?.symbol || token.name || "Token";
+        const balance = token.balanceFormatted || (token.balanceRaw ? formatUnits(token.balanceRaw, Number(token.decimals || 18)) : "—");
+        const row = document.createElement("div");
+        row.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 10px;border:1px solid var(--border,#263243);border-radius:8px;";
+        const left = document.createElement("div");
+        const name = document.createElement("strong");
+        name.textContent = symbol;
+        name.style.cssText = "display:block;font-size:13px;";
+        const meta = document.createElement("span");
+        meta.textContent = shortAddress(address) + (stock ? " · Coinbase stock registry" : " · Wallet token");
+        meta.style.cssText = "display:block;font-size:11px;color:var(--muted,#8b98a8);";
+        left.append(name, meta);
+        const right = document.createElement("div");
+        right.style.cssText = "text-align:right;font-variant-numeric:tabular-nums;";
+        const qty = document.createElement("strong");
+        qty.textContent = balance;
+        qty.style.cssText = "display:block;font-size:12px;";
+        const price = priceMap.get(address);
+        const numericBalance = Number(balance);
+        const value = stock && price && Number.isFinite(numericBalance) ? numericBalance * price : null;
+        const usd = document.createElement("span");
+        usd.textContent = value !== null && Number.isFinite(value) ? "$" + value.toLocaleString(undefined, { maximumFractionDigits: 2 }) : "Value unavailable";
+        usd.style.cssText = "display:block;font-size:11px;color:var(--muted,#8b98a8);";
+        if (value !== null && Number.isFinite(value)) { estimatedTotal += value; pricedCount += 1; }
+        right.append(qty, usd);
+        row.append(left, right);
+        list.append(row);
+      }
+      portfolioHoldings.append(list);
+      portfolioTotals.textContent = "Indexed holdings: " + holdings.length +
+        " · Stock positions with live prices: " + pricedCount +
+        " · Partial estimated stock value: " + (pricedCount ? "$" + estimatedTotal.toLocaleString(undefined, { maximumFractionDigits: 2 }) : "unavailable");
+    }
+
+    function renderWalletActivity(activity, walletAddress) {
+      walletActivity.replaceChildren();
+      const indexed = Array.isArray(activity?.items) ? activity.items : [];
+      const local = loadLocalWalletTransactions(walletAddress);
+      const merged = new Map(indexed.map(item => [item.hash, { ...item }]));
+      for (const record of local) {
+        const existing = merged.get(record.hash);
+        if (existing) {
+          existing.payGuardKind = record.kind;
+          existing.payGuardSymbol = record.symbol;
+          existing.payGuardAmount = record.usdcAmount;
+          existing.status = existing.status === "UNKNOWN" ? record.status : existing.status;
+        } else {
+          merged.set(record.hash, {
+            hash: record.hash,
+            timestamp: record.timestamp,
+            method: record.kind === "BUY" ? "PayGuard stock purchase" : "USDC approval",
+            status: record.status || "PENDING",
+            from: record.walletAddress,
+            to: null,
+            transfers: [],
+            payGuardKind: record.kind,
+            payGuardSymbol: record.symbol,
+            payGuardAmount: record.usdcAmount,
+            localOnly: true
+          });
+        }
+      }
+      const rows = [...merged.values()].sort((a, b) => String(b.timestamp || "").localeCompare(String(a.timestamp || "")));
+      if (!rows.length) {
+        walletActivity.textContent = "No indexed transactions or PayGuard purchases were found for this wallet.";
+        return;
+      }
+      const tableWrap = document.createElement("div");
+      tableWrap.style.cssText = "overflow-x:auto;";
+      const table = document.createElement("table");
+      table.style.cssText = "width:100%;border-collapse:collapse;min-width:520px;";
+      const thead = document.createElement("thead");
+      const heading = document.createElement("tr");
+      ["Time", "Activity", "From / To", "Token movements", "Fee", "Status", "Explorer"].forEach(label => heading.append(makeDashboardCell(label, "th")));
+      thead.append(heading);
+      const tbody = document.createElement("tbody");
+      for (const item of rows.slice(0, 300)) {
+        const tr = document.createElement("tr");
+        const date = item.timestamp && Number.isFinite(Date.parse(item.timestamp)) ? new Date(item.timestamp).toLocaleString() : "—";
+        const method = item.payGuardKind === "BUY" ? "PayGuard buy · " + (item.payGuardSymbol || "Stock") :
+          item.payGuardKind === "APPROVAL" ? "USDC approval" : (item.method || "Wallet transaction");
+        const movements = (item.transfers || []).slice(0, 3).map(transfer =>
+          (transfer.amount || "—") + " " + (transfer.symbol || "Token")
+        ).join(", ") || (item.payGuardAmount ? item.payGuardAmount + " USDC" :
+          (item.valueWei && BigInt(item.valueWei) > 0n ? formatUnits(item.valueWei, 18) + " ETH" : "—"));
+        const fee = item.feeWei && /^\\d+$/.test(String(item.feeWei)) ? formatUnits(item.feeWei, 18) + " ETH" : "—";
+        tr.append(
+          makeDashboardCell(date),
+          makeDashboardCell(method),
+          makeDashboardCell(shortAddress(item.from) + " → " + shortAddress(item.to)),
+          makeDashboardCell(movements),
+          makeDashboardCell(fee),
+          makeDashboardCell(item.status || "UNKNOWN")
+        );
+        const linkCell = document.createElement("td");
+        linkCell.style.cssText = "padding:8px 10px;border-bottom:1px solid var(--border,#263243);font-size:12px;";
+        const link = document.createElement("a");
+        link.href = "https://basescan.org/tx/" + encodeURIComponent(item.hash);
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = item.hash.slice(0, 10) + "…";
+        linkCell.append(link);
+        tr.append(linkCell);
+        tbody.append(tr);
+      }
+      table.append(thead, tbody);
+      tableWrap.append(table);
+      walletActivity.append(tableWrap);
+    }
+
+    async function refreshWalletDashboard() {
+      await loadStockShieldFeatureFlags();
+      if (!stockBuyFeatureFlags.walletDashboardEnabled) {
+        walletDashboardStatus.textContent = "Wallet dashboard is disabled by default. Enable STOCKSHIELD_WALLET_DASHBOARD_ENABLED after staging validation.";
+        walletActivityStatus.textContent = "Read-only portfolio and activity APIs are feature-flagged off.";
+        portfolioHoldings.textContent = "Wallet holdings are not requested while this feature flag is off.";
+        walletActivity.textContent = "Wallet activity is not requested while this feature flag is off.";
+        loadMoreActivityBtn.hidden = true;
+        loadMoreHoldingsBtn.hidden = true;
+        return;
+      }
+      if (!connectedWalletAddress) {
+        walletDashboardStatus.textContent = "Connect your Base wallet first. PayGuard does not request access until you click Connect.";
+        return;
+      }
+      refreshWalletDashboardBtn.disabled = true;
+      loadMoreActivityBtn.disabled = true;
+      loadMoreHoldingsBtn.disabled = true;
+      walletDashboardStatus.textContent = "Loading read-only Base wallet balances and activity...";
+      walletActivityCursor = null;
+      walletActivityItems = [];
+      walletPortfolioPageKey = null;
+      walletPortfolioTokens = [];
+      try {
+        const address = connectedWalletAddress;
+        const portfolioResponse = await fetch("/api/wallet/portfolio?address=" + encodeURIComponent(address) + "&pages=3", { cache: "no-store" });
+        const portfolio = await portfolioResponse.json();
+        if (!portfolioResponse.ok && portfolio.status === "ERROR") throw new Error(portfolio.error || "Wallet portfolio scan unavailable.");
+        // Serialize Alchemy portfolio and history requests to avoid bursts against the same API key.
+        const activityResponse = await fetch("/api/wallet/activity?address=" + encodeURIComponent(address) + "&pages=1", { cache: "no-store" });
+        const activity = await activityResponse.json();
+        walletPortfolioTokens = Array.isArray(portfolio.tokens) ? portfolio.tokens : [];
+        walletPortfolioPageKey = portfolio.hasMorePages && portfolio.nextPageKey ? portfolio.nextPageKey : null;
+        walletActivityItems = Array.isArray(activity.items) ? activity.items : [];
+        walletActivityCursor = activity.nextCursors || null;
+        await renderPortfolioHoldings({ ...portfolio, tokens: walletPortfolioTokens });
+        renderWalletActivity({ items: walletActivityItems }, address);
+        const portfolioLabel = portfolio.scanCompletionStatus || portfolio.status || "UNKNOWN";
+        const activityLabel = activity.scanCompletionStatus || activity.status || "UNKNOWN";
+        const warnings = [...(portfolio.warnings || []), portfolio.warning, portfolio.paginationWarning, ...(activity.warnings || []), activity.error].filter(Boolean);
+        walletDashboardStatus.textContent = "Wallet: " + shortAddress(address) + " · Holdings scan: " + portfolioLabel + " · Activity index: " + activityLabel +
+          (warnings.length ? " · " + warnings.slice(0, 2).join(" · ") : "");
+        walletActivityStatus.textContent = "Explorer: " + (activity.provider || "unavailable") +
+          " · " + (activity.transactionCount ?? walletActivityItems.length) + " indexed transactions loaded" +
+          ((activity.hasMoreTransactions || activity.hasMoreTokenTransfers) ? " · older history available" : "");
+        loadMoreActivityBtn.hidden = !(walletActivityCursor?.transactions || walletActivityCursor?.transfers);
+        loadMoreHoldingsBtn.hidden = !walletPortfolioPageKey;
+      } catch (error) {
+        walletDashboardStatus.textContent = error.message || "Wallet dashboard refresh failed.";
+        walletActivityStatus.textContent = "Wallet history may be unavailable; locally stored PayGuard transaction hashes remain in this browser.";
+        renderWalletActivity({ items: walletActivityItems }, connectedWalletAddress);
+      } finally {
+        refreshWalletDashboardBtn.disabled = false;
+        loadMoreActivityBtn.disabled = false;
+        loadMoreHoldingsBtn.disabled = false;
+      }
+    }
+
+    async function loadMoreWalletActivity() {
+      await loadStockShieldFeatureFlags();
+      if (!stockBuyFeatureFlags.walletDashboardEnabled) return;
+      if (!connectedWalletAddress || !walletActivityCursor || (!walletActivityCursor.transactions && !walletActivityCursor.transfers)) return;
+      loadMoreActivityBtn.disabled = true;
+      try {
+        const encodedCursor = btoa(JSON.stringify(walletActivityCursor)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+        const response = await fetch("/api/wallet/activity?address=" + encodeURIComponent(connectedWalletAddress) +
+          "&pages=3&cursor=" + encodeURIComponent(encodedCursor), { cache: "no-store" });
+        const activity = await response.json();
+        if (!response.ok && !["PARTIAL", "SUCCESS"].includes(activity.status)) throw new Error(activity.error || activity.warnings?.join("; ") || "Unable to load older wallet activity.");
+        const byHash = new Map(walletActivityItems.map(item => [item.hash, item]));
+        for (const item of activity.items || []) byHash.set(item.hash, item);
+        walletActivityItems = [...byHash.values()].sort((a, b) => String(b.timestamp || "").localeCompare(String(a.timestamp || "")));
+        walletActivityCursor = activity.nextCursors || null;
+        renderWalletActivity({ items: walletActivityItems }, connectedWalletAddress);
+        walletActivityStatus.textContent = "Explorer: " + (activity.provider || "Blockscout Base") +
+          " · " + walletActivityItems.length + " indexed transactions loaded" +
+          ((walletActivityCursor?.transactions || walletActivityCursor?.transfers) ? " · older history available" : "");
+        loadMoreActivityBtn.hidden = !(walletActivityCursor?.transactions || walletActivityCursor?.transfers);
+      } catch (error) {
+        walletActivityStatus.textContent = error.message || "Unable to load older wallet activity.";
+      } finally {
+        loadMoreActivityBtn.disabled = false;
+      }
+    }
+
+    async function loadMoreWalletHoldings() {
+      await loadStockShieldFeatureFlags();
+      if (!stockBuyFeatureFlags.walletDashboardEnabled) return;
+      if (!connectedWalletAddress || !walletPortfolioPageKey) return;
+      loadMoreHoldingsBtn.disabled = true;
+      try {
+        const response = await fetch("/api/wallet/portfolio?address=" + encodeURIComponent(connectedWalletAddress) +
+          "&pages=3&pageKey=" + encodeURIComponent(walletPortfolioPageKey), { cache: "no-store" });
+        const portfolio = await response.json();
+        if (!response.ok || portfolio.status === "ERROR") throw new Error(portfolio.error || "Unable to load additional wallet holdings.");
+        const byAddress = new Map(walletPortfolioTokens.map(item => [String(item.contractAddress || "").toLowerCase(), item]));
+        for (const item of portfolio.tokens || []) byAddress.set(String(item.contractAddress || "").toLowerCase(), item);
+        walletPortfolioTokens = [...byAddress.values()];
+        walletPortfolioPageKey = portfolio.hasMorePages && portfolio.nextPageKey ? portfolio.nextPageKey : null;
+        await renderPortfolioHoldings({ ...portfolio, tokens: walletPortfolioTokens });
+        walletDashboardStatus.textContent = "Wallet: " + shortAddress(connectedWalletAddress) +
+          " · " + walletPortfolioTokens.length + " token balances loaded · " + (portfolio.scanCompletionStatus || "UNKNOWN") +
+          (portfolio.warning ? " · " + portfolio.warning : "");
+        loadMoreHoldingsBtn.hidden = !walletPortfolioPageKey;
+      } catch (error) {
+        walletDashboardStatus.textContent = error.message || "Unable to load additional holdings.";
+      } finally {
+        loadMoreHoldingsBtn.disabled = false;
+      }
+    }
+
 
     async function executeStockBuy() {
       if (buyInProgress) return;
@@ -1419,6 +1739,9 @@
     connectWalletBtn.addEventListener("click", connectBaseWallet);
     getSwapQuoteBtn.addEventListener("click", requestStockSwapQuote);
     executeBuyBtn.addEventListener("click", executeStockBuy);
+    refreshWalletDashboardBtn.addEventListener("click", refreshWalletDashboard);
+    loadMoreActivityBtn.addEventListener("click", loadMoreWalletActivity);
+    loadMoreHoldingsBtn.addEventListener("click", loadMoreWalletHoldings);
     loadStockDiscovery();
     if (typeof setInterval === "function") setInterval(loadStockDiscovery, 30000);
   </script>
