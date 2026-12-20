@@ -1171,7 +1171,7 @@
         .filter(record => record.kind === "BUY" && record.status === "PENDING" &&
           record.chainId === 8453 && record.walletAddress?.toLowerCase() === walletAddress.toLowerCase() &&
           ADDRESS_RE.test(String(record.stockAddress || "")) &&
-          HASH_RE.test(String(record.hash || "")))
+          /^0x[a-fA-F0-9]{64}$/.test(String(record.hash || "")))
         .slice(0, 3);
       if (!pending.length) return 0;
       const walletHelpers = await getStockBuyWalletHelpers();
