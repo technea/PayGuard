@@ -35,7 +35,8 @@
     ["/dashboard", "URL Analysis", '<a class="pg-sidebar-link pg-workspace-link" href="/dashboard"><span>URL Analysis</span></a>'],
     ["/stockshield", "StockShield", '<a class="pg-sidebar-link pg-workspace-link" href="/stockshield"><span>StockShield</span></a>'],
     ["/stock-url-analysis", "Stock URL Analysis", '<a class="pg-sidebar-link pg-workspace-link" href="/stock-url-analysis"><span>Stock URL Analysis</span></a>'],
-    ["/agent", "Agent", '<a class="pg-sidebar-link pg-workspace-link" href="/agent"><span>Agent</span></a>']
+    ["/agent", "Agent", '<a class="pg-sidebar-link pg-workspace-link" href="/agent"><span>Agent</span></a>'],
+    ["/stock-pnl", "Stock P&L", '<a class="pg-sidebar-link pg-workspace-link" href="/stock-pnl"><span>Stock P&amp;L</span></a>']
   ];
   const createWorkspaceSidebar = (activePath) => {
     const aside = document.createElement("aside");
@@ -151,6 +152,21 @@
     if (existing) existing.replaceWith(createWorkspaceSidebar("/agent"));
     else topbar.after(createWorkspaceSidebar("/agent"));
   };
+  const makeStockPnlShell = () => {
+    const route = location.pathname.replace(/\/+$/, "") || "/";
+    if (route !== "/stock-pnl") return;
+    const topbar = document.querySelector("body > .topbar");
+    const page = document.querySelector("body > .page-wrap");
+    if (!topbar || !page) return;
+    document.body.classList.add("pg-agent-workspace");
+    const existing = document.querySelector("body > .pg-sidebar");
+    if (existing) existing.replaceWith(createWorkspaceSidebar("/stock-pnl"));
+    else topbar.after(createWorkspaceSidebar("/stock-pnl"));
+    const sidebar = document.querySelector("body > .pg-sidebar");
+    const foot = sidebar?.querySelector(".pg-sidebar-foot");
+    if (foot) foot.innerHTML = "<strong>BASE MAINNET · 8453</strong>Wallet stays non-custodial. Each transaction requires your approval.";
+    addThemeButton(topbar.querySelector(".top-actions"));
+  };
   const makeCalculatorShell = () => {
     const app = document.querySelector(".calc-app");
     const main = app?.querySelector(":scope > .calc-main");
@@ -210,7 +226,7 @@
       paintTheme(readTheme());
       return;
     }
-    makeDashboardShell(); makeStockShieldShell(); makeStockUrlAnalysisShell(); makeAgentShell(); makeCalculatorShell(); applyTheme(readTheme());
+    makeDashboardShell(); makeStockShieldShell(); makeStockUrlAnalysisShell(); makeAgentShell(); makeStockPnlShell(); makeCalculatorShell(); applyTheme(readTheme());
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once:true });
   else start();

@@ -1,25 +1,47 @@
 /**
- * PayGuard PayBox & x402 Marketplace Integration
+ * PayGuard PayBox & x402 Marketplace Integration.
  *
- * Implements:
- * 1. x402 HTTP 402 Payment Required flow for PayGuard security scanning
- * 2. Bazaar discovery metadata for autonomous AI agent discovery
- * 3. Verified testnet flow (Sepolia/Base-Sepolia) support
- * 4. PayBox Marketplace tool descriptor and handler
+ * x402 is configured for Base Mainnet only. Sepolia, testnet USDC and public
+ * testnet facilitators are deliberately not used as fallbacks.
  */
-
 import { plugin } from "./src/plugin.mjs";
 
-export const X402_CONFIG = {
-  version: "1.0",
+export const BASE_MAINNET_NETWORK = "eip155:8453";
+export const BASE_MAINNET_USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
+const EVM_ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
+
+export const X402_CONFIG = Object.freeze({
+  version: "2",
   serviceName: "payguard",
-  description: "Security-focused x402 service for AI agents: URL Sentinel phishing detection & Payment Guard intent verification.",
-  defaultPriceAtomic: "1000", // e.g. 0.001 USDC (6 decimals)
-  network: process.env.PAYGUARD_NETWORK || "eip155:84532", // Base Sepolia testnet
-  asset: process.env.PAYGUARD_ASSET || "0x036CbD53842c5426634e7929541eC2318f3dCF7e", // Testnet USDC
-  payTo: process.env.PAYGUARD_PAY_TO || "0x20556F0cfA3f93F0206faeb5452d2745e1423469", // Public test receiving address
-  facilitatorUrl: process.env.X402_FACILITATOR_URL || "https://facilitator.x402.org"
-};
+  description: "Security-focused x402 service for PayGuard APIs and agents on Base Mainnet.",
+  defaultPriceAtomic: "1000", // 0.001 native Base USDC (6 decimals); price is independently configurable per resource.
+  network: BASE_MAINNET_NETWORK,
+  asset: BASE_MAINNET_USDC,
+  // No sample/test recipient is shipped. Configure the real Base receiving wallet explicitly.
+  payTo: String(process.env.PAYGUARD_PAY_TO || "").trim(),
+  // No testnet public facilitator fallback. A production Base-capable facilitator is required.
+  facilitatorUrl: String(process.env.X402_FACILITATOR_URL || "").trim(),
+  liveSettlement: process.env.X402_LIVE_SETTLEMENT === "true"
+});
+
+export function getX402ConfigStatus(config = X402_CONFIG) {
+  const issues = [];
+  if (config?.network !== BASE_MAINNET_NETWORK) issues.push("X402_NETWORK_MUST_BE_BASE_MAINNET");
+  if (String(config?.asset || "").toLowerCase() !== BASE_MAINNET_USDC) issues.push("X402_ASSET_MUST_BE_NATIVE_BASE_USDC");
+  if (typeof config?.payTo !== "string" || !EVM_ADDRESS_RE.test(config.payTo)) issues.push("X402_BASE_MAINNET_RECIPIENT_NOT_CONFIGURED");
+  if (config?.liveSettlement !== true) issues.push("X402_LIVE_SETTLEMENT_DISABLED");
+  let facilitator = null;
+  try {
+    facilitator = new URL(String(config?.facilitatorUrl || ""));
+    if (facilitator.protocol !== "https:") issues.push("X402_FACILITATOR_MUST_USE_HTTPS");
+    if (["facilitator.x402.org", "x402.org"].includes(facilitator.hostname.toLowerCase())) {
+      issues.push("X402_PUBLIC_TESTNET_FACILITATOR_DOES_NOT_SUPPORT_BASE_MAINNET");
+    }
+  } catch {
+    issues.push("X402_BASE_MAINNET_FACILITATOR_NOT_CONFIGURED");
+  }
+  return { configured: issues.length === 0, network: BASE_MAINNET_NETWORK, asset: BASE_MAINNET_USDC, issues };
+}
 
 /**
  * Standard Bazaar discovery metadata conforming to x402 Bazaar specifications.
@@ -82,12 +104,32 @@ export const BAZAAR_DISCOVERY_METADATA = {
 /**
  * Generates an x402 HTTP 402 challenge response for unpaid requests.
  */
-export function build402Challenge(resource, priceAtomic = X402_CONFIG.defaultPriceAtomic) {
+export function build402Challenge(resource, priceAtomic = X402_CONFIG.defaultPriceAtomic, config = X402_CONFIG) {
+  const readiness = getX402ConfigStatus(config);
+  if (!readiness.configured) {
+    return {
+      status: 503,
+      headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+      body: {
+        error: "PayGuard x402 is not configured for Base Mainnet.",
+        network: BASE_MAINNET_NETWORK,
+        configurationIssues: readiness.issues
+      }
+    };
+  }
+  if (typeof priceAtomic !== "string" || !/^[1-9]\d*$/.test(priceAtomic)) {
+    return {
+      status: 500,
+      headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+      body: { error: "Invalid x402 USDC price configuration." }
+    };
+  }
   return {
     status: 402,
     headers: {
-      "www-authenticate": `x402 scheme="exact" network="${X402_CONFIG.network}" asset="${X402_CONFIG.asset}" amount="${priceAtomic}" payTo="${X402_CONFIG.payTo}"`,
-      "content-type": "application/json; charset=utf-8"
+      "www-authenticate": `x402 scheme="exact" network="${config.network}" asset="${config.asset}" amount="${priceAtomic}" payTo="${config.payTo}"`,
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
     },
     body: {
       error: "Payment Required",
@@ -95,9 +137,9 @@ export function build402Challenge(resource, priceAtomic = X402_CONFIG.defaultPri
       accepts: [
         {
           scheme: "exact",
-          network: X402_CONFIG.network,
-          asset: X402_CONFIG.asset,
-          payTo: X402_CONFIG.payTo,
+          network: config.network,
+          asset: config.asset,
+          payTo: config.payTo,
           amount: priceAtomic,
           maxTimeoutSeconds: 300
         }
@@ -116,13 +158,13 @@ export function build402Challenge(resource, priceAtomic = X402_CONFIG.defaultPri
 /**
  * Builds the standard payment requirements object for a given resource and price.
  */
-export function buildPaymentRequirements(resource, priceAtomic = X402_CONFIG.defaultPriceAtomic) {
+export function buildPaymentRequirements(resource, priceAtomic = X402_CONFIG.defaultPriceAtomic, config = X402_CONFIG) {
   return {
     scheme: "exact",
-    network: X402_CONFIG.network,
+    network: config.network,
     amount: priceAtomic,
-    asset: X402_CONFIG.asset,
-    payTo: X402_CONFIG.payTo,
+    asset: config.asset,
+    payTo: config.payTo,
     maxTimeoutSeconds: 300,
     extra: {
       name: "USDC",
@@ -175,7 +217,12 @@ export async function verifyPaymentProof(paymentProofHeader, resource, priceAtom
     return { valid: false, settled: false, reason: "Missing Payment-Signature or X-Payment header." };
   }
 
-  const requirements = buildPaymentRequirements(resource, priceAtomic);
+  const config = options.config || X402_CONFIG;
+  const readiness = getX402ConfigStatus(config);
+  if (!readiness.configured) {
+    return { valid: false, settled: false, mode: "live_facilitator", reason: readiness.issues.join(", ") };
+  }
+  const requirements = buildPaymentRequirements(resource, priceAtomic, config);
 
   // Parse header
   let paymentPayload = null;
@@ -215,8 +262,19 @@ export async function verifyPaymentProof(paymentProofHeader, resource, priceAtom
     return { valid: false, settled: false, reason: validation.reason };
   }
 
-  const isLive = Boolean(options.liveFacilitator || process.env.X402_LIVE_SETTLEMENT === "true");
-  const facilitatorUrl = options.facilitatorUrl || process.env.X402_FACILITATOR_URL;
+  const isLive = options.liveFacilitator === true || process.env.X402_LIVE_SETTLEMENT === "true";
+  const facilitatorUrl = String(options.facilitatorUrl || config.facilitatorUrl || "").replace(/\/+$/, "");
+
+  // On Base Mainnet, payment signatures are never accepted on structure alone.
+  // Mock/simulation is only available to explicitly opted-in unit tests.
+  if (!isLive && options.allowMockSimulation !== true) {
+    return {
+      valid: false,
+      settled: false,
+      mode: "live_facilitator",
+      reason: "Base Mainnet x402 requires live facilitator verification and settlement; simulated proofs cannot be accepted."
+    };
+  }
 
   // 2. Live mode: Must verify and settle via facilitator. NEVER fall back to mock.
   if (isLive) {
@@ -224,13 +282,21 @@ export async function verifyPaymentProof(paymentProofHeader, resource, priceAtom
       return { valid: false, settled: false, mode: "live_facilitator", reason: "Facilitator URL not configured for live settlement." };
     }
     const fetchFn = options.fetchImpl || fetch;
+    const facilitatorHeaders = { "content-type": "application/json" };
+    const authorization = options.authorization || process.env.X402_FACILITATOR_AUTHORIZATION || "";
+    let facilitatorHost = "";
+    try { facilitatorHost = new URL(facilitatorUrl).hostname.toLowerCase(); } catch { }
+    if (facilitatorHost === "api.cdp.coinbase.com" && !authorization) {
+      return { valid: false, settled: false, mode: "live_facilitator", reason: "CDP Base Mainnet facilitator requires X402_FACILITATOR_AUTHORIZATION." };
+    }
+    if (authorization) facilitatorHeaders.Authorization = authorization.startsWith("Bearer ") ? authorization : "Bearer " + authorization;
 
     // Step A: Call /verify
     let verifyData;
     try {
       const verifyRes = await fetchFn(`${facilitatorUrl}/verify`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: facilitatorHeaders,
         body: JSON.stringify({
           x402Version: 2,
           paymentPayload,
@@ -260,7 +326,7 @@ export async function verifyPaymentProof(paymentProofHeader, resource, priceAtom
     try {
       const settleRes = await fetchFn(`${facilitatorUrl}/settle`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: facilitatorHeaders,
         body: JSON.stringify({
           x402Version: 2,
           paymentPayload,
@@ -276,12 +342,15 @@ export async function verifyPaymentProof(paymentProofHeader, resource, priceAtom
     }
 
     // Validate real settlement response fields
-    if (!settleData || settleData.success !== true || !settleData.transaction) {
+    if (!settleData || settleData.success !== true || !settleData.transaction ||
+        (settleData.network && settleData.network !== requirements.network)) {
       return {
         valid: false,
         settled: false,
         mode: "live_facilitator",
-        reason: settleData?.errorReason || "Settlement failed on-chain."
+        reason: settleData?.network && settleData.network !== requirements.network
+          ? "Facilitator settlement network did not match Base Mainnet."
+          : (settleData?.errorReason || "Settlement failed on-chain.")
       };
     }
 
@@ -336,6 +405,7 @@ export const payboxIntegration = Object.freeze({
   },
   plugin,
   build402Challenge,
+  getX402ConfigStatus,
   verifyPaymentProof
 });
 
