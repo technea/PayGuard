@@ -21,6 +21,8 @@
 @media(max-width:900px){.grid-two{grid-template-columns:1fr}.editorial{display:block}.editorial-aside{align-items:flex-start;margin-top:16px;flex-direction:row;flex-wrap:wrap}}
 @media(max-width:760px){.topbar-inner{gap:8px}.network-pill{display:none}.editorial{padding:28px 0 23px}.telemetry{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px}.panel-head,.panel-body{padding-left:15px;padding-right:15px}.section-foot{padding-left:15px;padding-right:15px}.field-grid{grid-template-columns:1fr}.actions>*{flex:1}.actions button{width:100%}}
 @media(max-width:480px){.topbar{height:58px}.brand-product,.brand-divider{display:none}.page-wrap{padding-left:12px;padding-right:12px}.editorial h1{font-size:31px}.lead{font-size:12px}.telemetry{gap:12px 8px}.metric-value{font-size:11px}.panel-head h2{font-size:15px}.position-row{grid-template-columns:minmax(0,1fr) auto}.position-value{font-size:10px}.actions{align-items:stretch}.actions>*{width:100%}}
+.empty-state{min-height:108px;display:grid;place-items:center;padding:20px;border:1px dashed var(--line);border-radius:9px;background:var(--surface-2);color:var(--muted);font-size:11px;line-height:1.6;text-align:center}.activity-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.activity-metric{padding:11px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2);min-width:0}.activity-metric small{display:block;color:var(--muted);font:9px var(--mono);letter-spacing:.05em;text-transform:uppercase}.activity-metric strong{display:block;margin-top:6px;font:600 14px var(--mono);color:var(--ink)}
+@media(max-width:760px){.activity-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 </style>
 <noscript><nav class="workspace-nav" aria-label="PayGuard workspaces"><a href="/dashboard">URL Analysis</a><a href="/stockshield">StockShield</a><a href="/stock-url-analysis">Stock URL Analysis</a><a href="/agent">Agent</a><a href="/stock-pnl" aria-current="page">Stock P&amp;L</a></nav></noscript>
@@ -43,6 +45,22 @@
   <div class="metric"><span class="metric-label">P&amp;L reconciliation</span><strong class="metric-value accent" id="metric-pnl">NOT CHECKED</strong></div>
  </section>
  <main class="workspace" id="stock-pnl-workspace">
+  <section class="panel" aria-labelledby="global-activity-title">
+   <div class="panel-head"><div><span class="step-label">GLOBAL BASE ACTIVITY · REAL CHAIN DATA ONLY</span><h2 id="global-activity-title">Base stock activity</h2><p>Confirmed tokenized-stock buys and sells across the supported Base market. This is separate from your connected-wallet portfolio.</p></div><span class="status warn" id="global-indexer-badge">INDEXER NOT CONNECTED</span></div>
+   <div class="panel-body">
+    <div class="activity-metrics" aria-label="Global Base stock metrics">
+     <div class="activity-metric"><small>Confirmed stock trades</small><strong id="global-trade-count">—</strong></div>
+     <div class="activity-metric"><small>Unique trader wallets</small><strong id="global-wallet-count">—</strong></div>
+     <div class="activity-metric"><small>Verified USDC volume</small><strong id="global-usdc-volume">—</strong></div>
+     <div class="activity-metric"><small>Active stock symbols</small><strong id="global-active-stocks">—</strong></div>
+    </div>
+    <div class="field-label" style="margin-top:18px;">Market price &amp; transaction history</div>
+    <div class="empty-state" id="global-stock-chart" role="status">No verified global price history is connected in this Preview. The chart will render only real, timestamped Base market data — never sample points.</div>
+    <div class="field-label" style="margin-top:18px;">Latest confirmed stock transactions</div>
+    <div class="empty-state" id="global-stock-feed" role="status">No global transaction feed is connected yet. Confirmed Base stock swaps will appear here after the cloud indexer verifies their transaction receipts and swap events. Demo and simulated transactions are excluded.</div>
+   </div>
+   <div class="section-foot">Global trader counts represent distinct wallet addresses, not identified people. Stock swaps, wallet transfers, approvals and x402 service payments are classified separately. Until the global event indexer is live and coverage is complete, global totals remain unavailable.</div>
+  </section>
   <div class="grid-two">
    <section class="panel" aria-labelledby="wallet-title">
     <div class="panel-head"><div><span class="step-label">STEP 01 · WALLET</span><h2 id="wallet-title">Connect your Base wallet</h2><p>Your address is used to read balances and prepare a purchase. PayGuard never receives your private key or seed phrase.</p></div><span class="status warn" id="wallet-badge">DISCONNECTED</span></div>
@@ -64,7 +82,7 @@
    </section>
   </div>
   <section class="panel" aria-labelledby="portfolio-title">
-   <div class="panel-head"><div><span class="step-label">STEP 03 · WALLET DATA</span><h2 id="portfolio-title">Portfolio &amp; transaction activity</h2><p>Holdings and activity are read-only views of your connected Base wallet. Partial provider scans remain clearly labelled and are never treated as complete.</p></div><span class="status" id="portfolio-badge">NOT CHECKED</span></div>
+   <div class="panel-head"><div><span class="step-label">MY WALLET · PRIVATE ADDRESS-SCOPED DATA</span><h2 id="portfolio-title">My portfolio &amp; transaction activity</h2><p>Holdings and activity are read-only views of only your connected Base wallet. Partial provider scans remain clearly labelled and are never treated as complete.</p></div><span class="status" id="portfolio-badge">NOT CHECKED</span></div>
    <div class="panel-body">
     <div class="summary-line" id="walletDashboardStatus" role="status" aria-live="polite">Connect your Base wallet to load wallet balances and activity.</div>
     <div class="summary-line" id="portfolioTotals" style="margin-top:8px;"></div>
@@ -76,7 +94,7 @@
    <div class="section-foot">Explorer/provider activity may be delayed or incomplete. PayGuard purchase records are kept in this browser; Base RPC receipts and on-chain wallet activity remain authoritative.</div>
   </section>
   <section class="panel" aria-labelledby="pnl-title">
-   <div class="panel-head"><div><span class="step-label">STEP 04 · VERIFIED LEDGER</span><h2 id="pnl-title">Stock P&amp;L</h2><p>Unrealized performance from verified PayGuard purchases only. Cost basis comes from actual transfer logs in independently verified Base receipts.</p></div><span class="status warn" id="pnl-badge">PENDING RECONCILIATION</span></div>
+   <div class="panel-head"><div><span class="step-label">MY PORTFOLIO · VERIFIED LEDGER</span><h2 id="pnl-title">My Stock P&amp;L</h2><p>Unrealized performance from verified PayGuard purchases only. Cost basis comes from actual transfer logs in independently verified Base receipts.</p></div><span class="status warn" id="pnl-badge">PENDING RECONCILIATION</span></div>
    <div class="panel-body"><div class="summary-line" id="walletPnlSummary" role="status" aria-live="polite">Connect your Base wallet to calculate verified stock P&amp;L.</div><div class="rows" id="walletPnlRows"></div></div>
    <div class="section-foot">P&amp;L is withheld until actual buy receipts, complete indexed activity, full holdings and live prices reconcile. External/unmatched transfers remain excluded. USDC is treated as $1 for this estimate; gas is excluded. Realized P&amp;L and sell execution are not enabled in this release. Records are browser-local.</div>
   </section>
