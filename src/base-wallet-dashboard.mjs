@@ -191,16 +191,16 @@ async function fetchAlchemyWalletActivity(wallet, {
   for (const transfer of fromResult.items) append(transfer);
   for (const transfer of toResult.items) append(transfer);
   const items = [...byHash.values()].sort((a, b) => String(b.timestamp || "").localeCompare(String(a.timestamp || "")));
-  const errors = [
-    fallbackWarning,
+  const transferErrors = [
     fromResult.error && "Outgoing transfers: " + fromResult.error,
     toResult.error && "Incoming transfers: " + toResult.error
   ].filter(Boolean);
+  const warnings = [fallbackWarning, ...transferErrors].filter(Boolean);
   const hasAny = fromResult.items.length > 0 || toResult.items.length > 0;
-  const partial = errors.length > 0 || fromResult.hasMore || toResult.hasMore;
+  const partial = transferErrors.length > 0 || fromResult.hasMore || toResult.hasMore;
   return {
-    status: hasAny ? (partial ? "PARTIAL" : "SUCCESS") : "UNAVAILABLE",
-    scanCompletionStatus: partial || !hasAny ? "PARTIAL" : "COMPLETE",
+    status: transferErrors.length && !hasAny ? "UNAVAILABLE" : (partial ? "PARTIAL" : "SUCCESS"),
+    scanCompletionStatus: partial ? "PARTIAL" : "COMPLETE",
     provider: "Alchemy Base Mainnet",
     walletAddress: wallet,
     chainId: 8453,
@@ -212,7 +212,7 @@ async function fetchAlchemyWalletActivity(wallet, {
     hasMoreTransactions: fromResult.hasMore,
     hasMoreTokenTransfers: toResult.hasMore,
     nextCursors: { transactions: fromResult.nextPageKey, transfers: toResult.nextPageKey },
-    warnings: errors
+    warnings
   };
 }
 
