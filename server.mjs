@@ -23,6 +23,7 @@ import { runSecurityAssessment } from "./src/agent/orchestrator.mjs";
 import { BAZAAR_DISCOVERY_METADATA, build402Challenge, verifyPaymentProof } from "./paybox.mjs";
 import { proxyStockShieldRequest } from "./src/stockshield-proxy.mjs";
 import { evaluateBuyExecutability, parseDecimalAmount, BASE_USDC_ADDRESS, BUY_MAX_SLIPPAGE_BPS } from "./src/zeroex-swap.mjs";
+import { verifyZeroExSettlerTarget } from "./src/zeroex-settler-registry.mjs";
 import { analyzeUrlWithEvidence, analyzeStockUrlWithEvidence } from "./src/url-analysis-service.mjs";
 import { inspectDomainIntelligence } from "./src/domain-intelligence.mjs";
 import { inspectThreatIntelligence, inspectThreatAddress, getThreatIntelligenceSourceStatus } from "./src/threat-intelligence.mjs";
@@ -1038,10 +1039,12 @@ async function requestHandler(req, res) {
         }
         const inspected = await proxyStockShieldRequest({ operation: "inspect", address: stockAddress, clientIp });
         const quote = await payGuardInspectZeroExQuote({ chainId: "8453", sellToken: BASE_USDC_ADDRESS, buyToken: stockAddress, sellAmount, taker, slippageBps });
+        const settlerTarget = quote?.decodedTransaction?.decoded?.target || null;
+        const settlerRegistry = await verifyZeroExSettlerTarget(settlerTarget);
         const decision = evaluateBuyExecutability({
           stockAddress, sellAmount, taker, slippageBps,
           inspection: inspected.status === 200 ? inspected.body : null,
-          quote, acknowledgeIncompleteEvidence: input.acknowledgeIncompleteEvidence === true
+          quote, settlerRegistry
         });
         recordVerdict("stockshield_buy_quote", decision.executable ? "UNVERIFIED" : "BLOCK");
         statusCode = 200;
