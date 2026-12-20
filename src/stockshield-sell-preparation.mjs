@@ -16,7 +16,7 @@ import { verifyZeroExSettlerTarget } from "./zeroex-settler-registry.mjs";
 
 export const SELL_MAX_USDC_NOTIONAL = 1000;
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
-const POSITIVE_INTEGER_RE = /^[1-9]\\d*$/;
+const POSITIVE_INTEGER_RE = /^[1-9]\d*$/;
 
 function normalizeAddress(value) {
   return typeof value === "string" && ADDRESS_RE.test(value.trim()) ? value.trim().toLowerCase() : null;
