@@ -44,7 +44,7 @@ test("returns PARTIAL and keeps available activity when one explorer endpoint fa
     ["/addresses/" + WALLET + "/transactions"]: { items: [{ hash: HASH, timestamp: "2026-12-20T08:00:00Z", status: "ok" }], next_page_params: null },
     ["/addresses/" + WALLET + "/token-transfers"]: new Error("unavailable")
   });
-  const result = await fetchBaseWalletActivity(WALLET, { fetchImpl });
+  const result = await fetchBaseWalletActivity(WALLET, { fetchImpl, alchemyApiKey: "" });
   assert.equal(result.status, "PARTIAL");
   assert.equal(result.items.length, 1);
   assert.equal(result.scanCompletionStatus, "PARTIAL");
