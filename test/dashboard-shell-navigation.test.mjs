@@ -91,7 +91,7 @@ function initializeShellAt(pathname) {
       return null;
     },
     querySelectorAll: () => [],
-    createElement: () => ({ classList: { add() {} }, setAttribute() {} })
+    createElement: (tag) => ({ classList: { add() {} }, dataset: {}, setAttribute() {}, addEventListener() {}, querySelector: () => null, appendChild() {} })
   };
   const window = { addEventListener() {} };
   const location = { pathname, search: "", origin: "https://pay-guard-orcin.vercel.app" };
