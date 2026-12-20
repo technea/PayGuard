@@ -175,7 +175,7 @@ test("returns bounded sanitized ERC-20 transfer logs from an independently verif
   const padTopic = address => "0x" + address.slice(2).toLowerCase().padStart(64, "0");
   const transfer = {
     address: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
-    topics: [transferTopic, padTopic(TAKER), padTopic(STOCK), "0xignored"],
+    topics: [transferTopic, padTopic(TAKER), padTopic(STOCK)],
     data: "0x" + word("25000000")
   };
   const fetchImpl = async (_url, options) => {
@@ -194,4 +194,27 @@ test("returns bounded sanitized ERC-20 transfer logs from an independently verif
   assert.equal(result.transferLogs[0].address, transfer.address);
   assert.deepEqual(result.transferLogs[0].topics, transfer.topics.slice(0, 3));
   assert.equal(result.transferLogs[0].data, transfer.data);
+});
+
+test("withholds P&L receipt logs when Transfer topics are not canonical ERC-20 ABI shape", async () => {
+  const txHash = "0x" + "e".repeat(64);
+  const paddedWallet = "0x" + "1".repeat(24) + TAKER.slice(2);
+  const transferTopic = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+  const fetchImpl = async (_url, options) => {
+    const method = JSON.parse(options.body).method;
+    if (method === "eth_chainId") return response("0x2105");
+    if (method === "eth_getTransactionByHash") return response({ hash: txHash, from: TAKER, to: CURRENT });
+    return response({
+      transactionHash: txHash, status: "0x1",
+      logs: [{
+        address: CURRENT,
+        topics: [transferTopic, paddedWallet, "0x" + padAddress(STOCK).slice(2), "0x" + word("1")],
+        data: "0x" + word("1")
+      }]
+    });
+  };
+  const result = await fetchBaseTransactionReceipt(txHash, { fetchImpl, expectedFrom: TAKER, expectedTo: CURRENT });
+  assert.equal(result.status, "CONFIRMED");
+  assert.equal(result.transferLogsComplete, false);
+  assert.deepEqual(result.transferLogs, []);
 });
