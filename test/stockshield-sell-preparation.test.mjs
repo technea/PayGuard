@@ -87,6 +87,8 @@ test("sell quote preparation fixes Base Mainnet and maps exact stock units to US
   assert.equal(result.body.stock.symbol, "AAPLc");
   assert.equal(result.body.quote.sellAmount, "125000000");
   assert.equal(result.body.quote.minBuyAmount, "49000000");
+  assert.equal(result.body.quote.buyAmountUsdc, "50");
+  assert.equal(result.body.quote.minBuyAmountUsdc, "49");
   assert.equal(result.body.approval.required, true);
   assert.equal(result.body.approval.token, STOCK.toLowerCase());
   assert.equal(result.body.approval.amount, "125000000");
