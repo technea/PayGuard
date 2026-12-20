@@ -1121,7 +1121,7 @@
       } catch { }
     }
 
-    async function waitForWalletReceipt(hash, expectedFrom, expectedTo, timeoutMs = 90000) {
+    async function waitForWalletReceipt(hash, expectedFrom, expectedTo, timeoutMs = 30000) {
       const started = Date.now();
       let latest = { status: "PENDING", verified: false, reason: "Waiting for Base RPC receipt." };
       while (Date.now() - started < timeoutMs) {
@@ -1279,7 +1279,7 @@
       table.style.cssText = "width:100%;border-collapse:collapse;min-width:520px;";
       const thead = document.createElement("thead");
       const heading = document.createElement("tr");
-      ["Time", "Activity", "Token movements", "Status", "Explorer"].forEach(label => heading.append(makeDashboardCell(label, "th")));
+      ["Time", "Activity", "From / To", "Token movements", "Fee", "Status", "Explorer"].forEach(label => heading.append(makeDashboardCell(label, "th")));
       thead.append(heading);
       const tbody = document.createElement("tbody");
       for (const item of rows.slice(0, 100)) {
@@ -1289,11 +1289,15 @@
           item.payGuardKind === "APPROVAL" ? "USDC approval" : (item.method || "Wallet transaction");
         const movements = (item.transfers || []).slice(0, 3).map(transfer =>
           (transfer.amount || "—") + " " + (transfer.symbol || "Token")
-        ).join(", ") || (item.payGuardAmount ? item.payGuardAmount + " USDC" : "—");
+        ).join(", ") || (item.payGuardAmount ? item.payGuardAmount + " USDC" :
+          (item.valueWei && BigInt(item.valueWei) > 0n ? formatUnits(item.valueWei, 18) + " ETH" : "—"));
+        const fee = item.feeWei && /^\\d+$/.test(String(item.feeWei)) ? formatUnits(item.feeWei, 18) + " ETH" : "—";
         tr.append(
           makeDashboardCell(date),
           makeDashboardCell(method),
+          makeDashboardCell(shortAddress(item.from) + " → " + shortAddress(item.to)),
           makeDashboardCell(movements),
+          makeDashboardCell(fee),
           makeDashboardCell(item.status || "UNKNOWN")
         );
         const linkCell = document.createElement("td");
@@ -1302,7 +1306,7 @@
         link.href = "https://basescan.org/tx/" + encodeURIComponent(item.hash);
         link.target = "_blank";
         link.rel = "noopener noreferrer";
-        link.textContent = "View";
+        link.textContent = item.hash.slice(0, 10) + "…";
         linkCell.append(link);
         tr.append(linkCell);
         tbody.append(tr);
@@ -1527,7 +1531,7 @@
         buyExplorerLink.hidden = false;
         swapQuoteStatus.textContent = "Purchase submitted · awaiting Base confirmation.";
         swapQuoteResult.textContent = "Transaction: " + buyHash + "\nPending confirmation. The dashboard will not mark this as successful until a successful Base receipt is observed.";
-        const receipt = await waitForWalletReceipt(buyHash, walletAddress, "0x0000000000001ff3684f28c67538d4d072c22734", 90000);
+        const receipt = await waitForWalletReceipt(buyHash, walletAddress, "0x0000000000001ff3684f28c67538d4d072c22734", 30000);
         if (receipt?.status === "CONFIRMED" && receipt.verified === true) {
           updateWalletTransaction(walletAddress, buyHash, "CONFIRMED");
           swapQuoteStatus.textContent = "Base transaction receipt independently confirmed.";
