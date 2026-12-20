@@ -895,7 +895,11 @@ async function requestHandler(req, res) {
       return res.end(body);
     }
 
-    if (parsed.pathname.startsWith("/api/stockshield/")) {
+    if (
+      parsed.pathname.startsWith("/api/stockshield/") ||
+      parsed.pathname.startsWith("/api/wallet/") ||
+      parsed.pathname === "/api/base/transaction-receipt"
+    ) {
       if (inFlight > MAX_CONCURRENT_REQUESTS) {
         statusCode = 429;
         return sendJson(res, statusCode, { error: "Server busy: maximum concurrency limit reached." });
