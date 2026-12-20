@@ -14,6 +14,7 @@
  */
 
 import { decodeZeroExTransaction, ZEROEX_ALLOWANCE_HOLDER_BASE } from "./zeroex-decoder.mjs";
+import { decodeZeroExSettlerExecute } from "./zeroex-settler-abi.mjs";
 
 export const ZEROEX_API_BASE_URL = "https://api.0x.org";
 export const ZEROEX_API_VERSION = "v2";
@@ -871,6 +872,21 @@ export function normalizeZeroExQuoteResponse(payload, requestParams = {}) {
     decodedTransaction = decodeZeroExTransaction(rawTx, {
       expectedAllowanceHolder: ZEROEX_ALLOWANCE_HOLDER_BASE
     });
+    if (decodedTransaction.operation === "ZEROEX_ALLOWANCE_HOLDER_EXEC" && decodedTransaction.decoded?.innerData) {
+      const settlerEnvelope = decodeZeroExSettlerExecute(decodedTransaction.decoded.innerData);
+      decodedTransaction.decoded.settlerExecute = settlerEnvelope.ok ? settlerEnvelope.decoded : null;
+      if (!settlerEnvelope.ok) {
+        const finding = {
+          code: "SETTLER_EXECUTION_ENVELOPE_UNVERIFIED",
+          severity: "high",
+          message: settlerEnvelope.message || "The nested 0x Settler execute() envelope could not be independently verified."
+        };
+        decodedTransaction.findings = [...(decodedTransaction.findings || []), finding];
+        decodedTransaction.reasonCodes = [...new Set([...(decodedTransaction.reasonCodes || []), finding.code])];
+        decodedTransaction.verdict = "REVIEW";
+        decodedTransaction.riskLevel = "HIGH";
+      }
+    }
     for (const f of decodedTransaction.findings || []) {
       addFinding(f.code, f.severity, f.message);
     }
@@ -993,7 +1009,7 @@ export const BASE_USDC_ADDRESS = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
 export const BUY_MAX_SLIPPAGE_BPS = 300;
 export const BUY_QUOTE_VALIDITY_SECONDS = 30;
 const BLOCKING_HIGH_CODES = new Set([
-  "QUOTE_PARAM_MISMATCH", "ALLOWANCE_TARGET_SPENDER_MISMATCH", "NON_CANONICAL_ALLOWANCE_HOLDER"
+  "QUOTE_PARAM_MISMATCH", "ALLOWANCE_TARGET_SPENDER_MISMATCH", "NON_CANONICAL_ALLOWANCE_HOLDER", "SETTLER_EXECUTION_ENVELOPE_UNVERIFIED"
 ]);
 
 /** Converts a positive decimal string to base units. Throws on anything else. */
@@ -1015,7 +1031,7 @@ export function parseDecimalAmount(value, decimals) {
  * and PayGuard never signs or sends it: the user's own wallet does. Missing or unknown evidence is never a pass.
  * `requiredAcknowledgements` lists limitations the user must accept before signing; they never become a pass.
  */
-export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slippageBps, inspection, quote, acknowledgeIncompleteEvidence = false, now = Date.now() } = {}) {
+export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slippageBps, inspection, quote, settlerRegistry, now = Date.now() } = {}) {
   const stock = normalizeAddress(stockAddress);
   const takerAddress = normalizeAddress(taker);
   const checks = [];
@@ -1024,7 +1040,11 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
   const n = q.normalized && typeof q.normalized === "object" ? q.normalized : {};
   const tx = n.transaction && typeof n.transaction === "object" ? n.transaction : null;
   const decoded = q.decodedTransaction && typeof q.decodedTransaction === "object" ? q.decodedTransaction : null;
+  const outer = decoded?.decoded && typeof decoded.decoded === "object" ? decoded.decoded : null;
+  const settler = outer?.settlerExecute && typeof outer.settlerExecute === "object" ? outer.settlerExecute : null;
   const evidence = inspection && typeof inspection === "object" && inspection.evidence && typeof inspection.evidence === "object" ? inspection.evidence : {};
+  const registryTarget = normalizeAddress(settlerRegistry?.target);
+  const registryMatchesQuote = Boolean(registryTarget && outer?.target && registryTarget === normalizeAddress(outer.target));
 
   check("inputs", stock && takerAddress && /^[1-9]\d*$/.test(String(sellAmount ?? "")) && Number.isInteger(slippageBps) && slippageBps >= 0 && slippageBps <= BUY_MAX_SLIPPAGE_BPS ? "PASS" : "FAIL",
     "Valid stock address, wallet address, positive USDC amount and slippage within " + BUY_MAX_SLIPPAGE_BPS + " bps.");
@@ -1034,12 +1054,11 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
   check("stock_identity", auth?.status === "VERIFIED" && registered && registered === stock ? "PASS" : "FAIL",
     "Contract must be VERIFIED against the Coinbase tokenized-stock registry and match the requested address.");
 
-  const unknownDimensions = [];
   for (const [id, label] of [["liquidity", "liquidity"], ["oracle", "NAV/price"], ["market_manipulation", "market-manipulation"]]) {
     const status = evidence[id]?.status;
     if (status === "RISK_DETECTED") check("stock_" + id, "FAIL", "StockShield detected risk in " + label + " evidence.");
     else if (status === "VERIFIED") check("stock_" + id, "PASS", "StockShield " + label + " evidence verified.");
-    else { check("stock_" + id, "UNKNOWN", "StockShield " + label + " evidence is " + (status || "missing") + ". Not treated as safe."); unknownDimensions.push(id); }
+    else check("stock_" + id, "UNKNOWN", "StockShield " + label + " evidence is " + (status || "missing") + ". Unknown evidence blocks buying.");
   }
 
   check("quote_data", q.dataStatus === "AVAILABLE" && q.provider === "0x-v2" ? "PASS" : "FAIL", "The 0x quote must be complete (dataStatus AVAILABLE).");
@@ -1050,11 +1069,19 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
   check("quote_tokens", n.sellToken === BASE_USDC_ADDRESS && n.buyToken === stock && String(n.sellAmount) === String(sellAmount) ? "PASS" : "FAIL",
     "Quote must sell exactly the requested USDC amount for exactly the requested stock contract.");
   check("min_buy_amount", /^[1-9]\d*$/.test(String(n.minBuyAmount ?? "")) ? "PASS" : "FAIL", "0x must supply a positive minimum received amount.");
-  check("transaction_target", tx && tx.to === ZEROEX_ALLOWANCE_HOLDER_BASE && decoded?.operation === "ZEROEX_ALLOWANCE_HOLDER_EXEC" && decoded?.decoded ? "PASS" : "FAIL",
+  check("transaction_target", tx && tx.to === ZEROEX_ALLOWANCE_HOLDER_BASE && decoded?.operation === "ZEROEX_ALLOWANCE_HOLDER_EXEC" && outer ? "PASS" : "FAIL",
     "Transaction must target the canonical 0x AllowanceHolder and decode as exec().");
   check("transaction_value", tx && String(tx.value) === "0" ? "PASS" : "FAIL", "A USDC buy must not send native ETH.");
-  check("transaction_decoded", decoded?.decoded && decoded.decoded.token === BASE_USDC_ADDRESS && decoded.decoded.amount === String(sellAmount) ? "PASS" : "FAIL",
-    "Decoded exec() token and amount must equal the requested USDC and amount.");
+  check("transaction_decoded", outer && outer.operator === takerAddress && outer.token === BASE_USDC_ADDRESS && outer.amount === String(sellAmount) ? "PASS" : "FAIL",
+    "AllowanceHolder.exec operator must be the connected wallet; token and amount must match the requested USDC purchase.");
+  const registryStatus = settlerRegistry?.status === "VERIFIED" && registryMatchesQuote
+    ? "PASS"
+    : settlerRegistry?.status === "BLOCKED" ? "FAIL" : "UNKNOWN";
+  check("settler_registry", registryStatus, "The quoted Settler target must match current or previous feature-2 address in the live Base registry; RPC and registry errors block buying.");
+  check("settler_output", settler && settler.recipient === takerAddress && settler.buyToken === stock &&
+    /^[1-9]\d*$/.test(String(settler.minAmountOut ?? "")) &&
+    BigInt(settler.minAmountOut) >= BigInt(n.minBuyAmount || "0") ? "PASS" : "FAIL",
+    "Settler AllowedSlippage must pay the connected wallet, deliver the requested stock, and enforce at least the 0x minimum output.");
   check("allowance_target", n.allowanceTarget === ZEROEX_ALLOWANCE_HOLDER_BASE && (!n.allowanceIssueSpender || n.allowanceIssueSpender === ZEROEX_ALLOWANCE_HOLDER_BASE) ? "PASS" : "FAIL",
     "Any USDC approval must be to the canonical AllowanceHolder only.");
   check("taker_balance", n.issues?.present && n.issues.balance === null ? "PASS" : (n.issues?.present ? "FAIL" : "UNKNOWN"),
@@ -1064,10 +1091,8 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
 
   const failed = checks.filter(c => c.status === "FAIL");
   const unknown = checks.filter(c => c.status === "UNKNOWN");
-  const requiredAcknowledgements = ["INNER_SWAP_CALLDATA_NOT_DECODED"];
-  if (unknown.length) requiredAcknowledgements.push("INCOMPLETE_EVIDENCE: " + unknown.map(c => c.id).join(", "));
-  const evidenceAccepted = unknown.length === 0 || acknowledgeIncompleteEvidence === true;
-  const executable = failed.length === 0 && evidenceAccepted;
+  // There is deliberately no acknowledgement bypass for missing risk, RPC, simulation or calldata evidence.
+  const executable = failed.length === 0 && unknown.length === 0;
 
   const approval = executable && n.issues?.allowance
     ? { required: true, token: BASE_USDC_ADDRESS, spender: ZEROEX_ALLOWANCE_HOLDER_BASE, amount: String(sellAmount), note: "Approve the exact amount only, never an unlimited allowance." }
@@ -1075,16 +1100,17 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
   return {
     executable,
     decision: executable ? "READY_FOR_USER_SIGNATURE" : "BLOCKED",
-    blockedBy: failed.map(c => c.id).concat(evidenceAccepted ? [] : unknown.map(c => c.id)),
+    blockedBy: failed.map(c => c.id).concat(unknown.map(c => c.id)),
     checks,
-    requiredAcknowledgements,
+    requiredAcknowledgements: [],
     approval,
     transaction: executable ? { to: tx.to, data: tx.data, value: "0", gas: tx.gas } : null,
     quote: { sellToken: n.sellToken || null, buyToken: n.buyToken || null, sellAmount: n.sellAmount || null, buyAmount: n.buyAmount || null, minBuyAmount: n.minBuyAmount || null, slippageBps: Number.isInteger(slippageBps) ? slippageBps : null },
+    settlerRegistry: settlerRegistry || { status: "UNKNOWN", verified: false, reason: "No Settler registry validation was supplied." },
     quotedAt: new Date(now).toISOString(),
     expiresAt: new Date(now + BUY_QUOTE_VALIDITY_SECONDS * 1000).toISOString(),
     limitations: [
-      "The nested Settler swap calldata is not ABI-decoded, so recipient and slippage inside it are not independently verified.",
+      "0x DEX-specific action payloads are structurally checked but not interpreted; the stable Settler output constraint is independently verified.",
       "This is an advisory risk gate, not an audit or proof of safety.",
       "PayGuard never signs or sends transactions; the user's own wallet signs after reviewing."
     ],
