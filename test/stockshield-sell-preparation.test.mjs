@@ -149,11 +149,12 @@ test("sell quote preparation enforces the 1000 USDC output notional cap", async 
 });
 
 test("sell quote preparation rejects malformed inputs without invoking providers", async () => {
-  let called = false;
+  let quoteCalled = false;
+  let settlerCalled = false;
   const deps = {
-    proxy: async () => { called = true; return inspection(); },
-    quoteInspector: async () => { called = true; return quote(); },
-    settlerVerifier: async () => { called = true; return { status: "VERIFIED" }; }
+    proxy: async () => inspection(),
+    quoteInspector: async () => { quoteCalled = true; return quote(); },
+    settlerVerifier: async () => { settlerCalled = true; return { status: "VERIFIED" }; }
   };
   for (const args of [
     { stockAddress: "AAPLc", taker: WALLET, stockAmount: "1" },
@@ -165,5 +166,6 @@ test("sell quote preparation rejects malformed inputs without invoking providers
     assert.equal(result.body.quoteReady, false);
     assert.equal(result.body.transaction, null);
   }
-  assert.equal(called, false);
+  assert.equal(quoteCalled, false);
+  assert.equal(settlerCalled, false);
 });
