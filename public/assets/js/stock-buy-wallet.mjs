@@ -134,6 +134,8 @@ function transferLogParts(log) {
       !ADDRESS_RE.test(String(log?.address || "")) ||
       !/^0x[0-9a-f]{64}$/i.test(String(topics[1] || "")) ||
       !/^0x[0-9a-f]{64}$/i.test(String(topics[2] || "")) ||
+      String(topics[1]).slice(2, 26) !== "0".repeat(24) ||
+      String(topics[2]).slice(2, 26) !== "0".repeat(24) ||
       !/^0x[0-9a-f]{64}$/i.test(String(log?.data || ""))) return null;
   return {
     token: String(log.address).toLowerCase(),
