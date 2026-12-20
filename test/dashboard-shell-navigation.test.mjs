@@ -12,7 +12,7 @@ test("shared dashboard shell parses and can initialize navigation", () => {
   );
   assert.equal([...shell.matchAll(/^\s*const addThemeButton\s*=/gm)].length, 1);
   assert.match(shell, /const createWorkspaceSidebar = \(activePath\)/);
-  assert.match(shell, /makeDashboardShell\(\); makeStockShieldShell\(\); makeStockUrlAnalysisShell\(\); makeAgentShell\(\)/);
+  assert.match(shell, /makeDashboardShell\(\); makeStockShieldShell\(\); makeStockUrlAnalysisShell\(\); makeAgentShell\(\); makeStockPnlShell\(\)/);
 });
 
 test("shared workspace navigation contains every supported module destination", () => {
@@ -20,7 +20,8 @@ test("shared workspace navigation contains every supported module destination", 
     ["/dashboard", "URL Analysis"],
     ["/stockshield", "StockShield"],
     ["/stock-url-analysis", "Stock URL Analysis"],
-    ["/agent", "Agent"]
+    ["/agent", "Agent"],
+    ["/stock-pnl", "Stock P&L"]
   ]) {
     assert.ok(shell.includes(path), "Missing workspace destination " + path);
     assert.ok(shell.includes(label), "Missing workspace label " + label);
@@ -33,6 +34,7 @@ const navigationCss = readFileSync(new URL("../public/assets/css/payguard-worksp
 const stockShieldPage = readFileSync(new URL("../public/stockshield.html", import.meta.url), "utf8");
 const stockUrlPage = readFileSync(new URL("../public/stock-url-analysis.html", import.meta.url), "utf8");
 const agentPage = readFileSync(new URL("../public/assets/stockshield-agent.html", import.meta.url), "utf8");
+const stockPnlPage = readFileSync(new URL("../public/stock-pnl.html", import.meta.url), "utf8");
 const securityWorkspace = readFileSync(new URL("../public/security-workspace.html", import.meta.url), "utf8");
 const designSystemCss = readFileSync(new URL("../public/assets/css/payguard-design-system.css", import.meta.url), "utf8");
 
@@ -44,7 +46,7 @@ test("dashboard menu and global theme control are present in server-rendered HTM
   assert.match(dashboard, /<main class="pg-main-column">/);
   assert.match(dashboard, /dashboard-shell\.js\?v=icon-only-theme-20261219/);
   assert.match(dashboard, /payguard-workspace-nav\.css\?v=workspace-nav-v4/);
-  for (const path of ["/dashboard", "/stockshield", "/stock-url-analysis", "/agent"]) {
+  for (const path of ["/dashboard", "/stockshield", "/stock-url-analysis", "/agent", "/stock-pnl"]) {
     assert.ok(dashboard.includes('href="' + path + '"'), "Dashboard HTML is missing " + path);
   }
   assert.match(navigationCss, /\.workspace-shell \.pg-theme-toggle\s*\{/);
@@ -72,7 +74,7 @@ function initializeShellAt(pathname) {
   const insertedSidebars = [];
   const workspaceShell = { querySelector: () => null, prepend: (node) => insertedSidebars.push(node) };
   const topbar = {
-    querySelector: () => ({ remove() {} }),
+    querySelector: () => ({ remove() {}, querySelector: () => null, appendChild() {} }),
     after: (node) => insertedSidebars.push(node)
   };
   const pageWrap = {};
@@ -84,8 +86,8 @@ function initializeShellAt(pathname) {
       if (selector === ".workspace-shell" || selector === "body > .workspace-shell") {
         return pathname === "/dashboard" ? workspaceShell : null;
       }
-      if (selector === "body > .topbar") return pathname === "/agent" ? topbar : null;
-      if (selector === "body > .page-wrap") return pathname === "/agent" ? pageWrap : null;
+      if (selector === "body > .topbar") return pathname === "/agent" || pathname === "/stock-pnl" ? topbar : null;
+      if (selector === "body > .page-wrap") return pathname === "/agent" || pathname === "/stock-pnl" ? pageWrap : null;
       return null;
     },
     querySelectorAll: () => [],
@@ -107,11 +109,15 @@ test("Agent shell is route-scoped and cannot constrain or relabel the URL dashbo
   const agent = initializeShellAt("/agent");
   assert.equal(agent.bodyClasses.has("pg-agent-workspace"), true);
   assert.equal(agent.insertedSidebars.length, 1);
+
+  const stockPnl = initializeShellAt("/stock-pnl");
+  assert.equal(stockPnl.bodyClasses.has("pg-agent-workspace"), true);
+  assert.equal(stockPnl.insertedSidebars.length, 1);
 });
 
 
-test("all four workspaces load the same route-invariant sidebar stylesheet", () => {
-  for (const page of [dashboard, stockShieldPage, stockUrlPage, agentPage]) {
+test("all five workspaces load the same route-invariant sidebar stylesheet", () => {
+  for (const page of [dashboard, stockShieldPage, stockUrlPage, agentPage, stockPnlPage]) {
     assert.match(page, /payguard-workspace-nav\.css\?v=workspace-nav-v4/);
   }
   assert.match(navigationCss, /\.pg-workspace-sidebar \.pg-sidebar-route-links\.pg-workspace-nav/);
