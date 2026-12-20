@@ -461,6 +461,7 @@
       <a href="#walletSection" title="Base wallet"><span class="nav-text">Base Wallet</span></a>
       <a href="#quoteSection" title="Quote preview"><span class="nav-text">Quote Preview</span></a>
       <a href="#portfolioSection" title="Portfolio and transaction history"><span class="nav-text">Portfolio & Activity</span></a>
+      <a href="#pnlSection" title="Verified PayGuard stock profit and loss"><span class="nav-text">Stock P&amp;L</span></a>
       <a href="#agentSection" title="AI security agent"><span class="nav-text">AI Agent</span></a>
     </nav>
     <div class="ws-sidebar-foot"><div class="muted"><span class="ws-live-dot"></span>BASE MAINNET</div><div style="font-size:10px;color:#63748f;margin-top:5px;">8453 · WALLET-APPROVED TRADING</div></div>
@@ -539,6 +540,19 @@
         </div>
       </div>
       <p class="muted" style="margin:12px 0 0;">Explorer activity is indexed and may be partial or delayed. PayGuard transaction records are stored in this browser only; the blockchain and explorer remain the source of truth. Prices are estimates and are shown only when StockShield returns live market data.</p>
+    </section>
+
+    <section id="pnlSection" class="card">
+      <div class="section-heading">
+        <div class="section-copy">
+          <h2>PayGuard-tracked stock P&amp;L</h2>
+          <p class="muted">Unrealized performance for verified PayGuard buys only.</p>
+        </div>
+        <span class="badge">Cost basis reconciliation</span>
+      </div>
+      <div id="walletPnlSummary" class="muted" aria-live="polite">Connect a Base wallet to calculate verified buy performance.</div>
+      <div id="walletPnlRows" style="display:grid;gap:8px;margin-top:10px;"></div>
+      <p class="muted" style="margin:12px 0 0;">P&amp;L is withheld until actual receipt transfers, complete indexed wallet activity, and current balances reconcile. External acquisitions or unmatched transfers are excluded. USDC is treated as $1.00 for this estimate; network fees are excluded. Realized P&amp;L is not tracked because selling is not enabled. Records are stored in this browser only.</p>
     </section>
 
     <section id="analysisSection" class="card scanner-card">
@@ -663,6 +677,8 @@
     const portfolioHoldings = document.getElementById("portfolioHoldings");
     const walletActivityStatus = document.getElementById("walletActivityStatus");
     const walletActivity = document.getElementById("walletActivity");
+    const walletPnlSummary = document.getElementById("walletPnlSummary");
+    const walletPnlRows = document.getElementById("walletPnlRows");
     const USDC_BASE = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
     let connectedWalletAddress = null;
     let walletProvider = null;
@@ -672,8 +688,11 @@
     let stockBuyFeatureFlags = { buyQuoteEnabled: true, buyExecutionEnabled: false, walletDashboardEnabled: false, productionReady: false };
     let walletActivityCursor = null;
     let walletActivityItems = [];
+    let walletActivityComplete = false;
     let walletPortfolioPageKey = null;
     let walletPortfolioTokens = [];
+    let walletPortfolioComplete = false;
+    let walletLivePrices = new Map();
     let discoveredStocks = [];
     const MAX_HISTORY_ENTRIES = 12;
     const addressInput = document.getElementById("addressInput");
@@ -930,7 +949,19 @@
           ? "Connected: " + connectedWalletAddress.slice(0, 6) + "..." + connectedWalletAddress.slice(-4) + " · Re-checking network before any purchase."
           : "Wallet disconnected. No transaction can be submitted.";
         connectWalletBtn.textContent = connectedWalletAddress ? "Wallet Connected" : "Connect wallet";
-        if (connectedWalletAddress) refreshWalletDashboard().catch(() => {});
+        if (connectedWalletAddress) {
+          refreshWalletDashboard().catch(() => {});
+        } else {
+          walletPortfolioTokens = [];
+          walletActivityItems = [];
+          walletActivityComplete = false;
+          walletPortfolioComplete = false;
+          walletLivePrices = new Map();
+          portfolioHoldings.textContent = "No wallet loaded.";
+          walletActivity.textContent = "No wallet activity loaded.";
+          portfolioTotals.textContent = "";
+          renderWalletPnlDashboard().catch(() => {});
+        }
       });
       provider.on("chainChanged", (chainId) => {
         latestBuyContext = null;
@@ -945,6 +976,17 @@
         executeBuyBtn.hidden = true;
         walletStatus.textContent = "Wallet disconnected.";
         connectWalletBtn.textContent = "Connect wallet";
+        walletPortfolioTokens = [];
+        walletActivityItems = [];
+        walletActivityCursor = null;
+        walletPortfolioPageKey = null;
+        walletActivityComplete = false;
+        walletPortfolioComplete = false;
+        walletLivePrices = new Map();
+        portfolioHoldings.textContent = "No wallet loaded.";
+        walletActivity.textContent = "No wallet activity loaded.";
+        portfolioTotals.textContent = "";
+        renderWalletPnlDashboard().catch(() => {});
       });
     }
 
@@ -1101,12 +1143,12 @@
       } catch { /* local browser history is best-effort; chain data remains authoritative */ }
     }
 
-    function updateWalletTransaction(walletAddress, hash, status) {
+    function updateWalletTransaction(walletAddress, hash, status, metadata = {}) {
       try {
         const key = walletTransactionStorageKey(walletAddress);
         const rows = JSON.parse(localStorage.getItem(key) || "[]");
         if (!Array.isArray(rows)) return;
-        const updated = rows.map(item => item.hash === hash ? { ...item, status } : item);
+        const updated = rows.map(item => item.hash === hash ? { ...item, ...metadata, status } : item);
         localStorage.setItem(key, JSON.stringify(updated));
       } catch { }
     }
@@ -1127,6 +1169,54 @@
         await new Promise(resolve => setTimeout(resolve, 2500));
       }
       return latest.status === "PENDING" ? latest : { ...latest, status: latest.status || "UNKNOWN" };
+    }
+
+    async function reconcilePendingWalletBuyReceipts(walletAddress) {
+      const pending = loadLocalWalletTransactions(walletAddress)
+        .filter(record => record.kind === "BUY" && record.status === "PENDING" &&
+          record.chainId === 8453 && record.walletAddress?.toLowerCase() === walletAddress.toLowerCase() &&
+          ADDRESS_RE.test(String(record.stockAddress || "")) &&
+          /^0x[a-fA-F0-9]{64}$/.test(String(record.hash || "")))
+        .slice(0, 3);
+      if (!pending.length) return 0;
+      const walletHelpers = await getStockBuyWalletHelpers();
+      let updatedCount = 0;
+      await Promise.all(pending.map(async record => {
+        try {
+          const query = new URLSearchParams({
+            hash: record.hash,
+            from: walletAddress,
+            to: "0x0000000000001ff3684f28c67538d4d072c22734"
+          });
+          const response = await fetch("/api/base/transaction-receipt?" + query.toString(), { cache: "no-store" });
+          if (!response.ok) return;
+          const receipt = await response.json();
+          if (receipt?.status === "CONFIRMED" && receipt.verified === true) {
+            const fill = walletHelpers.extractVerifiedBuyFill(record, receipt);
+            if (fill.status === "VERIFIED") {
+              const { status: fillStatus, ...fillMetadata } = fill;
+              updateWalletTransaction(walletAddress, record.hash, "CONFIRMED", fillMetadata);
+            } else {
+              updateWalletTransaction(walletAddress, record.hash, "CONFIRMED", {
+                receiptVerified: false,
+                costBasisStatus: "UNAVAILABLE",
+                costBasisReason: fill.reason
+              });
+            }
+            updatedCount += 1;
+          } else if (receipt?.status === "FAILED" && receipt.verified === true) {
+            updateWalletTransaction(walletAddress, record.hash, "FAILED");
+            updatedCount += 1;
+          } else if (receipt?.status === "PENDING") {
+            updateWalletTransaction(walletAddress, record.hash, "PENDING", {
+              lastReceiptCheckAt: new Date().toISOString()
+            });
+          }
+        } catch {
+          // Keep pending records unchanged when the independent Base receipt endpoint is unavailable.
+        }
+      }));
+      return updatedCount;
     }
 
     async function verifyWalletContext(provider) {
@@ -1170,6 +1260,7 @@
       if (!holdings.length) {
         portfolioHoldings.textContent = "No positive token balances were returned by the wallet scanner.";
         portfolioTotals.textContent = "No token holdings found in the indexed scan.";
+        await renderWalletPnlDashboard();
         return;
       }
 
@@ -1188,6 +1279,7 @@
         } catch { return [address, null]; }
       }));
       const priceMap = new Map(priceResults);
+      walletLivePrices = priceMap;
       let estimatedTotal = 0;
       let pricedCount = 0;
 
@@ -1228,6 +1320,74 @@
       portfolioTotals.textContent = "Indexed holdings: " + holdings.length +
         " · Stock positions with live prices: " + pricedCount +
         " · Partial estimated stock value: " + (pricedCount ? "$" + estimatedTotal.toLocaleString(undefined, { maximumFractionDigits: 2 }) : "unavailable");
+      await renderWalletPnlDashboard();
+    }
+
+    async function renderWalletPnlDashboard() {
+      if (!walletPnlSummary || !walletPnlRows) return;
+      walletPnlRows.replaceChildren();
+      if (!connectedWalletAddress) {
+        walletPnlSummary.textContent = "Connect a Base wallet to calculate verified buy performance.";
+        return;
+      }
+      try {
+        const helpers = await getStockBuyWalletHelpers();
+        const result = helpers.calculateReconciledStockPnl({
+          walletAddress: connectedWalletAddress,
+          localRecords: loadLocalWalletTransactions(connectedWalletAddress),
+          holdings: walletPortfolioTokens,
+          activityItems: walletActivityItems,
+          activityComplete: walletActivityComplete,
+          portfolioComplete: walletPortfolioComplete,
+          prices: walletLivePrices
+        });
+        if (result.status === "EMPTY") {
+          walletPnlSummary.textContent = result.reason + (result.invalidBuyCount ? " (" + result.invalidBuyCount + " confirmed buy record(s) have no verifiable fill data.)" : "");
+          return;
+        }
+        const usd = value => "$" + Number(value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        if (result.completePositionCount > 0) {
+          const pnl = result.reconciledUnrealizedPnlUsd;
+          const signedPnl = (pnl >= 0 ? "+" : "−") + usd(Math.abs(pnl));
+          walletPnlSummary.textContent =
+            (result.status === "COMPLETE" ? "Reconciled" : "Partial · reconciled positions only") +
+            " · Invested " + usd(result.reconciledCostBasisUsd) +
+            " · Current value " + usd(result.reconciledCurrentValueUsd) +
+            " · Unrealized P&L " + signedPnl +
+            (result.incompletePositionCount ? " · " + result.incompletePositionCount + " position(s) withheld" : "");
+        } else {
+          walletPnlSummary.textContent = "No position currently meets the complete receipt, activity and balance reconciliation requirements. P&L is withheld.";
+        }
+        for (const position of result.positions) {
+          const row = document.createElement("div");
+          row.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px;border:1px solid var(--border);border-radius:8px;";
+          const left = document.createElement("div");
+          const title = document.createElement("strong");
+          title.textContent = position.symbol + " · " + shortAddress(position.address);
+          title.style.cssText = "display:block;font-size:13px;";
+          const detail = document.createElement("span");
+          detail.style.cssText = "display:block;font-size:11px;color:var(--muted);";
+          if (position.status === "COMPLETE") {
+            detail.textContent = "Qty " + formatUnits(position.quantityAtomic, position.stockDecimals) +
+              " · Invested " + usd(position.costBasisUsd) +
+              " · Value " + usd(position.currentValueUsd);
+          } else {
+            detail.textContent = position.reason || "Cost basis unavailable.";
+          }
+          left.append(title, detail);
+          const right = document.createElement("strong");
+          right.style.cssText = "font-size:13px;text-align:right;font-variant-numeric:tabular-nums;";
+          if (position.status === "COMPLETE") {
+            right.textContent = (position.unrealizedPnlUsd >= 0 ? "+" : "−") + usd(Math.abs(position.unrealizedPnlUsd));
+          } else {
+            right.textContent = position.status.replaceAll("_", " ");
+          }
+          row.append(left, right);
+          walletPnlRows.append(row);
+        }
+      } catch (error) {
+        walletPnlSummary.textContent = error?.message || "Verified buy P&L is currently unavailable.";
+      }
     }
 
     function renderWalletActivity(activity, walletAddress) {
@@ -1311,6 +1471,7 @@
       if (!stockBuyFeatureFlags.walletDashboardEnabled) {
         walletDashboardStatus.textContent = "Wallet dashboard is disabled by default. Enable STOCKSHIELD_WALLET_DASHBOARD_ENABLED after staging validation.";
         walletActivityStatus.textContent = "Read-only portfolio and activity APIs are feature-flagged off.";
+        walletPnlSummary.textContent = "P&L reconciliation is unavailable while the wallet dashboard is disabled.";
         portfolioHoldings.textContent = "Wallet holdings are not requested while this feature flag is off.";
         walletActivity.textContent = "Wallet activity is not requested while this feature flag is off.";
         loadMoreActivityBtn.hidden = true;
@@ -1327,10 +1488,15 @@
       walletDashboardStatus.textContent = "Loading read-only Base wallet balances and activity...";
       walletActivityCursor = null;
       walletActivityItems = [];
+      walletActivityComplete = false;
       walletPortfolioPageKey = null;
       walletPortfolioTokens = [];
+      walletPortfolioComplete = false;
+      walletLivePrices = new Map();
       try {
         const address = connectedWalletAddress;
+        const receiptUpdates = await reconcilePendingWalletBuyReceipts(address).catch(() => 0);
+        if (receiptUpdates) walletActivityStatus.textContent = receiptUpdates + " pending PayGuard buy receipt(s) independently reconciled.";
         const portfolioResponse = await fetch("/api/wallet/portfolio?address=" + encodeURIComponent(address) + "&pages=3", { cache: "no-store" });
         const portfolio = await portfolioResponse.json();
         if (!portfolioResponse.ok && portfolio.status === "ERROR") throw new Error(portfolio.error || "Wallet portfolio scan unavailable.");
@@ -1341,6 +1507,9 @@
         walletPortfolioPageKey = portfolio.hasMorePages && portfolio.nextPageKey ? portfolio.nextPageKey : null;
         walletActivityItems = Array.isArray(activity.items) ? activity.items : [];
         walletActivityCursor = activity.nextCursors || null;
+        walletPortfolioComplete = portfolio.scanCompletionStatus === "COMPLETE" && !walletPortfolioPageKey;
+        walletActivityComplete = activity.scanCompletionStatus === "COMPLETE" &&
+          !(walletActivityCursor?.transactions || walletActivityCursor?.transfers);
         await renderPortfolioHoldings({ ...portfolio, tokens: walletPortfolioTokens });
         renderWalletActivity({ items: walletActivityItems }, address);
         const portfolioLabel = portfolio.scanCompletionStatus || portfolio.status || "UNKNOWN";
@@ -1350,7 +1519,8 @@
           (warnings.length ? " · " + warnings.slice(0, 2).join(" · ") : "");
         walletActivityStatus.textContent = "Explorer: " + (activity.provider || "unavailable") +
           " · " + (activity.transactionCount ?? walletActivityItems.length) + " indexed transactions loaded" +
-          ((activity.hasMoreTransactions || activity.hasMoreTokenTransfers) ? " · older history available" : "");
+          ((activity.hasMoreTransactions || activity.hasMoreTokenTransfers) ? " · older history available" : "") +
+          (receiptUpdates ? " · " + receiptUpdates + " pending PayGuard buy receipt(s) reconciled" : "");
         loadMoreActivityBtn.hidden = !(walletActivityCursor?.transactions || walletActivityCursor?.transfers);
         loadMoreHoldingsBtn.hidden = !walletPortfolioPageKey;
       } catch (error) {
@@ -1379,7 +1549,10 @@
         for (const item of activity.items || []) byHash.set(item.hash, item);
         walletActivityItems = [...byHash.values()].sort((a, b) => String(b.timestamp || "").localeCompare(String(a.timestamp || "")));
         walletActivityCursor = activity.nextCursors || null;
+        walletActivityComplete = activity.scanCompletionStatus === "COMPLETE" &&
+          !(walletActivityCursor?.transactions || walletActivityCursor?.transfers);
         renderWalletActivity({ items: walletActivityItems }, connectedWalletAddress);
+        await renderWalletPnlDashboard();
         walletActivityStatus.textContent = "Explorer: " + (activity.provider || "Blockscout Base") +
           " · " + walletActivityItems.length + " indexed transactions loaded" +
           ((walletActivityCursor?.transactions || walletActivityCursor?.transfers) ? " · older history available" : "");
@@ -1405,6 +1578,7 @@
         for (const item of portfolio.tokens || []) byAddress.set(String(item.contractAddress || "").toLowerCase(), item);
         walletPortfolioTokens = [...byAddress.values()];
         walletPortfolioPageKey = portfolio.hasMorePages && portfolio.nextPageKey ? portfolio.nextPageKey : null;
+        walletPortfolioComplete = portfolio.scanCompletionStatus === "COMPLETE" && !walletPortfolioPageKey;
         await renderPortfolioHoldings({ ...portfolio, tokens: walletPortfolioTokens });
         walletDashboardStatus.textContent = "Wallet: " + shortAddress(connectedWalletAddress) +
           " · " + walletPortfolioTokens.length + " token balances loaded · " + (portfolio.scanCompletionStatus || "UNKNOWN") +
@@ -1488,6 +1662,11 @@
           stockAddress: context.stockAddress,
           sellAmountAtomic: sellAmountAtomic.toString()
         });
+        executeBuyBtn.textContent = "Simulating on Base...";
+        swapQuoteStatus.textContent = "Running read-only Base preflight simulation (eth_call). No stock-buy transaction has been sent.";
+        const simulation = await walletHelpers.simulateBaseBuyTransaction(provider, buyTx);
+        swapQuoteStatus.textContent = "Base preflight simulation passed at the latest block · waiting for your review.";
+        swapQuoteResult.textContent = "Preflight simulation: PASSED (read-only eth_call)\\nNo signature or transaction broadcast has occurred.\\nThe chain state can still change before mining.";
         const buyConfirm = [
           "Review your stock purchase before opening your wallet.",
           "",
@@ -1498,8 +1677,9 @@
           "Minimum output: " + formatUnits(gate.quote.minBuyAmount, context.decimals) + " " + context.symbol,
           "Max slippage: " + (100 / 100) + "%",
           "Route: existing 0x Base integration",
+          "PayGuard Base preflight simulation: " + simulation.status + " (read-only eth_call at latest state)",
           "",
-          "The connected wallet will show the transaction. Verify the details and approve it there. Network fee is shown by your wallet."
+          "Simulation does not guarantee mining; Base state and route conditions can change. The connected wallet will show the transaction. Verify the details and approve it there. Network fee is shown by your wallet."
         ].join("\n");
         if (!window.confirm(buyConfirm)) throw new Error("Stock purchase cancelled. No buy transaction was sent.");
 
@@ -1511,6 +1691,7 @@
           kind: "BUY",
           stockAddress: context.stockAddress,
           symbol: context.symbol,
+          stockDecimals: context.decimals,
           usdcAmount: context.usdcAmount,
           outputAmount: formatUnits(gate.quote.buyAmount, context.decimals),
           minOutputAmount: formatUnits(gate.quote.minBuyAmount, context.decimals),
@@ -1523,9 +1704,22 @@
         swapQuoteResult.textContent = "Transaction: " + buyHash + "\nPending confirmation. The dashboard will not mark this as successful until a successful Base receipt is observed.";
         const receipt = await waitForWalletReceipt(buyHash, walletAddress, "0x0000000000001ff3684f28c67538d4d072c22734", 30000);
         if (receipt?.status === "CONFIRMED" && receipt.verified === true) {
-          updateWalletTransaction(walletAddress, buyHash, "CONFIRMED");
-          swapQuoteStatus.textContent = "Base transaction receipt independently confirmed.";
-          swapQuoteResult.textContent = "Transaction: " + buyHash + "\nReceipt status: CONFIRMED\nStock balance reconciliation is still a separate portfolio check; production readiness remains disabled.";
+          const fill = walletHelpers.extractVerifiedBuyFill(record, receipt);
+          if (fill.status === "VERIFIED") {
+            const { status: fillStatus, ...fillMetadata } = fill;
+            updateWalletTransaction(walletAddress, buyHash, "CONFIRMED", fillMetadata);
+            swapQuoteStatus.textContent = "Base receipt confirmed · actual stock fill recorded for cost-basis reconciliation.";
+            swapQuoteResult.textContent = "Transaction: " + buyHash + "\nReceipt status: CONFIRMED\nActual USDC spent and stock units received were derived from Base Transfer logs. The dashboard will show P&L only after full wallet reconciliation.";
+          } else {
+            updateWalletTransaction(walletAddress, buyHash, "CONFIRMED", {
+              receiptVerified: false,
+              costBasisStatus: "UNAVAILABLE",
+              costBasisReason: fill.reason
+            });
+            swapQuoteStatus.textContent = "Base receipt confirmed · actual fill details unavailable for P&L.";
+            swapQuoteResult.textContent = "Transaction: " + buyHash + "\nReceipt status: CONFIRMED\nThe transaction is confirmed, but PayGuard could not verify both actual USDC spend and stock received. No cost basis or P&L will be inferred.";
+          }
+          refreshWalletDashboard().catch(() => {});
         } else if (receipt?.status === "FAILED") {
           updateWalletTransaction(walletAddress, buyHash, "FAILED");
           swapQuoteStatus.textContent = "Purchase transaction reverted on Base.";
@@ -1538,8 +1732,14 @@
         latestBuyContext = null;
         executeBuyBtn.hidden = true;
       } catch (error) {
-        swapQuoteStatus.textContent = error?.code === 4001 ? "Wallet request rejected. No transaction was submitted." : (error.message || "Wallet purchase could not be completed.");
-        if (buyExplorerLink.hidden) swapQuoteResult.textContent = "";
+        const message = error?.message || "Wallet purchase could not be completed.";
+        if (/simulation/i.test(message)) {
+          swapQuoteStatus.textContent = "Base transaction simulation blocked the purchase. No stock-buy transaction was sent.";
+          swapQuoteResult.textContent = message;
+        } else {
+          swapQuoteStatus.textContent = error?.code === 4001 ? "Wallet request rejected. No transaction was submitted." : message;
+        }
+        if (buyExplorerLink.hidden && !/simulation/i.test(message)) swapQuoteResult.textContent = "";
       } finally {
         buyInProgress = false;
         executeBuyBtn.disabled = !latestBuyContext;
