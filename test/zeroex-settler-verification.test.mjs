@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { decodeZeroExSettlerExecute, ZEROEX_SETTLER_EXECUTE_SELECTOR } from "../src/zeroex-settler-abi.mjs";
 import {
   verifyZeroExSettlerTarget,
+  fetchBaseTransactionReceipt,
   ZEROEX_SETTLER_REGISTRY_BASE,
   ZEROEX_SETTLER_OWNER_OF_SELECTOR,
   ZEROEX_SETTLER_PREV_SELECTOR
@@ -111,4 +112,59 @@ test("fails closed for wrong chain, paused feature, RPC errors and counterfeit S
 
   const unavailable = await verifyZeroExSettlerTarget(CURRENT, { fetchImpl: async () => { throw new Error("network down"); } });
   assert.equal(unavailable.status, "UNKNOWN");
+});
+
+test("independently verifies Base transaction sender, target and successful receipt", async () => {
+  const txHash = "0x" + "a".repeat(64);
+  const calls = [];
+  const fetchImpl = async (_url, options) => {
+    const request = JSON.parse(options.body);
+    calls.push(request.method);
+    if (request.method === "eth_chainId") return response("0x2105");
+    if (request.method === "eth_getTransactionByHash") return response({ hash: txHash, from: TAKER, to: CURRENT, value: "0x0" });
+    if (request.method === "eth_getTransactionReceipt") return response({ transactionHash: txHash, status: "0x1", blockNumber: "0x123", gasUsed: "0x5208" });
+    throw new Error("unexpected RPC method");
+  };
+  const result = await fetchBaseTransactionReceipt(txHash, { fetchImpl, expectedFrom: TAKER, expectedTo: CURRENT });
+  assert.equal(result.status, "CONFIRMED");
+  assert.equal(result.verified, true);
+  assert.equal(result.from, TAKER);
+  assert.equal(result.to, CURRENT);
+  assert.deepEqual(calls.sort(), ["eth_chainId", "eth_getTransactionByHash", "eth_getTransactionReceipt"].sort());
+});
+
+test("keeps missing receipts pending and rejects sender or target mismatches", async () => {
+  const txHash = "0x" + "b".repeat(64);
+  const pending = await fetchBaseTransactionReceipt(txHash, { fetchImpl: async (_url, options) => {
+    const method = JSON.parse(options.body).method;
+    if (method === "eth_chainId") return response("0x2105");
+    return response(null);
+  } });
+  assert.equal(pending.status, "PENDING");
+  const mismatch = await fetchBaseTransactionReceipt(txHash, { fetchImpl: async (_url, options) => {
+    const method = JSON.parse(options.body).method;
+    if (method === "eth_chainId") return response("0x2105");
+    if (method === "eth_getTransactionByHash") return response({ hash: txHash, from: PREVIOUS, to: CURRENT });
+    return response({ transactionHash: txHash, status: "0x1" });
+  }, expectedFrom: TAKER, expectedTo: CURRENT });
+  assert.equal(mismatch.status, "MISMATCH");
+  assert.equal(mismatch.verified, false);
+});
+
+test("marks reverted receipts failed and unknown RPC states remain unknown", async () => {
+  const txHash = "0x" + "c".repeat(64);
+  const failed = await fetchBaseTransactionReceipt(txHash, { fetchImpl: async (_url, options) => {
+    const method = JSON.parse(options.body).method;
+    if (method === "eth_chainId") return response("0x2105");
+    if (method === "eth_getTransactionByHash") return response({ hash: txHash, from: TAKER, to: CURRENT });
+    return response({ transactionHash: txHash, status: "0x0" });
+  } });
+  assert.equal(failed.status, "FAILED");
+  const unknown = await fetchBaseTransactionReceipt(txHash, { fetchImpl: async (_url, options) => {
+    const method = JSON.parse(options.body).method;
+    if (method === "eth_chainId") return response("0x2105");
+    if (method === "eth_getTransactionByHash") return response({ hash: txHash, from: TAKER, to: CURRENT });
+    return response({ transactionHash: txHash });
+  } });
+  assert.equal(unknown.status, "UNKNOWN");
 });
