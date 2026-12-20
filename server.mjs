@@ -11,6 +11,7 @@ import {
   payGuardCheckTokenSecurity,
   payGuardCheckAddressSecurity,
   payGuardScanWalletTokens,
+  payGuardGetWalletPortfolio,
   payGuardAnalyzeNearSecurity,
   payGuardInspectZeroExPrice,
   payGuardInspectZeroExQuote,
@@ -24,6 +25,7 @@ import { BAZAAR_DISCOVERY_METADATA, build402Challenge, verifyPaymentProof } from
 import { proxyStockShieldRequest } from "./src/stockshield-proxy.mjs";
 import { evaluateBuyExecutability, parseDecimalAmount, BASE_USDC_ADDRESS, BUY_MAX_SLIPPAGE_BPS } from "./src/zeroex-swap.mjs";
 import { verifyZeroExSettlerTarget } from "./src/zeroex-settler-registry.mjs";
+import { fetchBaseWalletActivity } from "./src/base-wallet-dashboard.mjs";
 import { analyzeUrlWithEvidence, analyzeStockUrlWithEvidence } from "./src/url-analysis-service.mjs";
 import { inspectDomainIntelligence } from "./src/domain-intelligence.mjs";
 import { inspectThreatIntelligence, inspectThreatAddress, getThreatIntelligenceSourceStatus } from "./src/threat-intelligence.mjs";
@@ -959,6 +961,25 @@ async function requestHandler(req, res) {
         const upstream = await proxyStockShieldRequest({ operation: "rpcHealth", clientIp });
         statusCode = upstream.status;
         return sendJson(res, statusCode, upstream.body);
+      }
+      if (req.method === "GET" && parsed.pathname === "/api/wallet/portfolio") {
+        if (!checkRateLimit(clientIp)) return sendJson(res, 429, { error: "Rate limit exceeded. Try again later." });
+        const walletAddress = parsed.searchParams.get("address") || "";
+        if (!/^0x[a-fA-F0-9]{40}$/.test(walletAddress)) return sendJson(res, 400, { error: "A valid Base wallet address is required." });
+        const portfolio = await payGuardGetWalletPortfolio({ walletAddress });
+        statusCode = portfolio?.status === "ERROR" ? 502 : 200;
+        return sendJson(res, statusCode, portfolio, { "cache-control": "private, no-store" });
+      }
+      if (req.method === "GET" && parsed.pathname === "/api/wallet/activity") {
+        if (!checkRateLimit(clientIp)) return sendJson(res, 429, { error: "Rate limit exceeded. Try again later." });
+        const walletAddress = parsed.searchParams.get("address") || "";
+        if (!/^0x[a-fA-F0-9]{40}$/.test(walletAddress)) return sendJson(res, 400, { error: "A valid Base wallet address is required." });
+        const activity = await fetchBaseWalletActivity(walletAddress, {
+          apiKey: process.env.BLOCKSCOUT_PRO_API_KEY || process.env.BLOCKSCOUT_API_KEY || "",
+          maxPages: 3
+        });
+        statusCode = activity?.status === "ERROR" ? 400 : activity?.status === "UNAVAILABLE" ? 503 : 200;
+        return sendJson(res, statusCode, activity, { "cache-control": "private, no-store" });
       }
       const readOnlyRoutes = {
         "/api/stockshield/liquidity": "liquidity",
