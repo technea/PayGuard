@@ -132,7 +132,7 @@ test("withholds buy cost basis when receipt identity or transfer logs are incomp
 
 test("calculates unrealized P&L only after complete history and holdings reconcile to recorded fills", () => {
   const fill = extractVerifiedBuyFill(BUY_RECORD, VERIFIED_BUY_RECEIPT);
-  const record = { ...BUY_RECORD, ...fill };
+  const record = { ...BUY_RECORD, ...fill, status: "CONFIRMED" };
   const result = calculateReconciledStockPnl({
     walletAddress: WALLET,
     localRecords: [record],
@@ -152,7 +152,7 @@ test("calculates unrealized P&L only after complete history and holdings reconci
 
 test("never labels partial history or unmatched wallet transfers as complete P&L", () => {
   const fill = extractVerifiedBuyFill(BUY_RECORD, VERIFIED_BUY_RECEIPT);
-  const record = { ...BUY_RECORD, ...fill };
+  const record = { ...BUY_RECORD, ...fill, status: "CONFIRMED" };
   const base = {
     walletAddress: WALLET,
     localRecords: [record],
@@ -184,4 +184,18 @@ test("does not include purchases without a verifiable recorded fill in P&L", () 
   });
   assert.equal(result.status, "EMPTY");
   assert.equal(result.invalidBuyCount, 1);
+});
+
+test("does not count a pending transaction toward confirmed buy cost basis", () => {
+  const fill = extractVerifiedBuyFill(BUY_RECORD, VERIFIED_BUY_RECEIPT);
+  const result = calculateReconciledStockPnl({
+    walletAddress: WALLET,
+    localRecords: [{ ...BUY_RECORD, ...fill, status: "PENDING" }],
+    holdings: [{ contractAddress: STOCK, balanceRaw: "500000000000000000", decimals: 18 }],
+    activityItems: [],
+    activityComplete: true,
+    portfolioComplete: true,
+    prices: new Map([[STOCK, 60]])
+  });
+  assert.equal(result.status, "EMPTY");
 });
