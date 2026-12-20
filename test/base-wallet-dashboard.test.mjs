@@ -115,3 +115,62 @@ test("skips already-exhausted explorer streams when paging the other stream", as
   assert.equal(result.items.length, 1);
   assert.equal(result.hasMoreTransactions, false);
 });
+
+test("falls back to Alchemy Base transfers when Blockscout is forbidden", async () => {
+  const calls = [];
+  const destination = "0x3333333333333333333333333333333333333333";
+  const stock = "0x4444444444444444444444444444444444444444";
+  const fetchImpl = async (url, options = {}) => {
+    if (options.method !== "POST") return { ok: false, status: 403, json: async () => ({}) };
+    const body = JSON.parse(options.body);
+    calls.push(body);
+    const query = body.params[0];
+    const transfer = query.fromAddress ? {
+      category: "erc20", from: WALLET, to: destination, value: 25, asset: "USDC",
+      hash: HASH,
+      rawContract: { address: TOKEN, decimal: "0x6", value: "0x17d7840" },
+      metadata: { blockTimestamp: "2026-12-20T08:00:00Z" }
+    } : {
+      category: "erc20", from: stock, to: WALLET, value: 0.5, asset: "NVDAc",
+      hash: HASH,
+      rawContract: { address: stock, decimal: "0x12", value: "0x6f05b59d3b20000" },
+      metadata: { blockTimestamp: "2026-12-20T08:00:00Z" }
+    };
+    return { ok: true, json: async () => ({ result: { transfers: [transfer] } }) };
+  };
+  const result = await fetchBaseWalletActivity(WALLET, { fetchImpl, alchemyApiKey: "test-key", maxPages: 1 });
+  assert.equal(result.status, "SUCCESS");
+  assert.equal(result.provider, "Alchemy Base Mainnet");
+  assert.equal(result.transactionCount, 1);
+  assert.equal(result.items[0].status, "UNKNOWN");
+  assert.equal(result.items[0].transfers.length, 2);
+  assert.ok(result.items[0].transfers.some(item => item.symbol === "USDC" && item.amount === "25"));
+  assert.ok(result.items[0].transfers.some(item => item.symbol === "NVDAc" && item.amount === "0.5"));
+  assert.ok(result.warnings.some(item => item.includes("Blockscout was unavailable")));
+  assert.equal(calls.length, 2);
+});
+
+test("Alchemy wallet activity cursors load only the remaining stream", async () => {
+  const calls = [];
+  const fetchImpl = async (_url, options = {}) => {
+    const body = JSON.parse(options.body);
+    calls.push(body);
+    return { ok: true, json: async () => ({ result: { transfers: [] } }) };
+  };
+  const result = await fetchBaseWalletActivity(WALLET, {
+    fetchImpl,
+    alchemyApiKey: "test-key",
+    transactionCursor: "alchemy-next-page",
+    skipTransfers: true,
+    maxPages: 1
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].method, "alchemy_getAssetTransfers");
+  assert.equal(calls[0].params[1], "alchemy-next-page");
+  assert.equal(calls[0].params[0].fromAddress, WALLET);
+  assert.equal(calls[0].params[0].toAddress, undefined);
+  assert.equal(result.status, "SUCCESS");
+  assert.equal(result.hasMoreTransactions, false);
+  assert.equal(result.hasMoreTokenTransfers, false);
+});
+
