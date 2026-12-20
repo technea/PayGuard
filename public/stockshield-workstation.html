@@ -1080,7 +1080,7 @@
       } catch { }
     }
 
-    async function waitForWalletReceipt(hash, expectedFrom, expectedTo, timeoutMs = 90000) {
+    async function waitForWalletReceipt(hash, expectedFrom, expectedTo, timeoutMs = 30000) {
       const started = Date.now();
       let latest = { status: "PENDING", verified: false, reason: "Waiting for Base RPC receipt." };
       while (Date.now() - started < timeoutMs) {
@@ -1211,7 +1211,7 @@
         buyExplorerLink.hidden = false;
         swapQuoteStatus.textContent = "Purchase submitted · awaiting Base confirmation.";
         swapQuoteResult.textContent = "Transaction: " + buyHash + "\nPending confirmation. The dashboard will not mark this as successful until a successful Base receipt is observed.";
-        const receipt = await waitForWalletReceipt(buyHash, walletAddress, "0x0000000000001ff3684f28c67538d4d072c22734", 90000);
+        const receipt = await waitForWalletReceipt(buyHash, walletAddress, "0x0000000000001ff3684f28c67538d4d072c22734", 30000);
         if (receipt?.status === "CONFIRMED" && receipt.verified === true) {
           updateWalletTransaction(walletAddress, buyHash, "CONFIRMED");
           swapQuoteStatus.textContent = "Base transaction receipt independently confirmed.";
