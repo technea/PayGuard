@@ -1513,9 +1513,13 @@ export async function payGuardGetWalletPortfolio(input, options = {}) {
   if (!isRecord(input)) {
     return { status: "ERROR", error: "Input must be a valid JSON object containing walletAddress." };
   }
-  return getWalletPortfolio({
+  const portfolioInput = {
     walletAddress: typeof input.walletAddress === "string" ? input.walletAddress : ""
-  }, options);
+  };
+  if (Number.isInteger(input.maxPages)) portfolioInput.maxPages = Math.max(1, Math.min(5, input.maxPages));
+  if (typeof input.pageKey === "string" && input.pageKey.length <= 4096) portfolioInput.pageKey = input.pageKey;
+  if (Number.isInteger(input.maxCount)) portfolioInput.maxCount = Math.max(1, Math.min(500, input.maxCount));
+  return getWalletPortfolio(portfolioInput, options);
 }
 
 export async function payGuardVerifyWalletScan(input, options = {}) {
