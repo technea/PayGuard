@@ -599,14 +599,14 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@base-org/account@2.6.0/dist/base-account.min.js"></script>
-  <script type="module">
-    import {
-      assertReadyBuyGate,
-      buildExactUsdcApprovalTransaction,
-      buildBuyTransaction,
-      createWalletTransactionRecord
-    } from "/assets/js/stock-buy-wallet.mjs";
-
+  <script>
+    let stockBuyWalletHelpersPromise = null;
+    function getStockBuyWalletHelpers() {
+      if (!stockBuyWalletHelpersPromise) {
+        stockBuyWalletHelpersPromise = import("/assets/js/stock-buy-wallet.mjs");
+      }
+      return stockBuyWalletHelpersPromise;
+    }
     const themeToggle = document.getElementById("themeToggle");
     function applyTheme(theme) {
       const next = theme === "dark" ? "dark" : "light";
@@ -1390,16 +1390,17 @@
       try {
         const provider = getWalletProvider();
         if (!provider) throw new Error("Wallet provider is unavailable. Reconnect your Base wallet.");
+        const walletHelpers = await getStockBuyWalletHelpers();
         const walletAddress = await verifyWalletContext(provider);
         const stock = [...discoveredStocks, ...tokenizedStockDirectory].find(item => item.contract_address?.toLowerCase() === context.stockAddress.toLowerCase());
         if (!stock) throw new Error("Stock is no longer available in the official directory.");
         const sellAmountAtomic = parseUnits(context.usdcAmount, 6);
         let gate = await fetchFreshBuyGate(stock, context.usdcAmount);
-        assertReadyBuyGate(gate, { walletAddress, stockAddress: context.stockAddress, sellAmountAtomic: sellAmountAtomic.toString() });
+        walletHelpers.assertReadyBuyGate(gate, { walletAddress, stockAddress: context.stockAddress, sellAmountAtomic: sellAmountAtomic.toString() });
         let approvalHash = null;
 
         if (gate.approval?.required) {
-          const approvalTx = buildExactUsdcApprovalTransaction({
+          const approvalTx = walletHelpers.buildExactUsdcApprovalTransaction({
             from: walletAddress,
             tokenAddress: gate.approval.token,
             spender: gate.approval.spender,
@@ -1416,7 +1417,7 @@
           ].join("\n");
           if (!window.confirm(approvalConfirm)) throw new Error("USDC approval cancelled. No buy transaction was sent.");
           approvalHash = await provider.request({ method: "eth_sendTransaction", params: [approvalTx] });
-          const approvalRecord = createWalletTransactionRecord({
+          const approvalRecord = walletHelpers.createWalletTransactionRecord({
             hash: approvalHash, walletAddress, kind: "APPROVAL", stockAddress: context.stockAddress,
             symbol: context.symbol, usdcAmount: context.usdcAmount, status: "PENDING"
           });
@@ -1435,11 +1436,11 @@
           updateWalletTransaction(walletAddress, approvalHash, "CONFIRMED");
           // Approval changes chain state: never reuse its old quote. Re-run every check and use a fresh quote.
           gate = await fetchFreshBuyGate(stock, context.usdcAmount);
-          assertReadyBuyGate(gate, { walletAddress, stockAddress: context.stockAddress, sellAmountAtomic: sellAmountAtomic.toString() });
+          walletHelpers.assertReadyBuyGate(gate, { walletAddress, stockAddress: context.stockAddress, sellAmountAtomic: sellAmountAtomic.toString() });
           if (gate.approval?.required) throw new Error("0x still reports an insufficient allowance after approval. Purchase blocked.");
         }
 
-        const buyTx = buildBuyTransaction({
+        const buyTx = walletHelpers.buildBuyTransaction({
           from: walletAddress,
           chainId: await provider.request({ method: "eth_chainId" }),
           gate,
@@ -1464,7 +1465,7 @@
 
         executeBuyBtn.textContent = "Waiting for wallet approval...";
         const buyHash = await provider.request({ method: "eth_sendTransaction", params: [buyTx] });
-        const record = createWalletTransactionRecord({
+        const record = walletHelpers.createWalletTransactionRecord({
           hash: buyHash,
           walletAddress,
           kind: "BUY",
