@@ -20,7 +20,8 @@ export const X402_CONFIG = Object.freeze({
   // No sample/test recipient is shipped. Configure the real Base receiving wallet explicitly.
   payTo: String(process.env.PAYGUARD_PAY_TO || "").trim(),
   // No testnet public facilitator fallback. A production Base-capable facilitator is required.
-  facilitatorUrl: String(process.env.X402_FACILITATOR_URL || "").trim()
+  facilitatorUrl: String(process.env.X402_FACILITATOR_URL || "").trim(),
+  liveSettlement: process.env.X402_LIVE_SETTLEMENT === "true"
 });
 
 export function getX402ConfigStatus(config = X402_CONFIG) {
@@ -28,6 +29,7 @@ export function getX402ConfigStatus(config = X402_CONFIG) {
   if (config?.network !== BASE_MAINNET_NETWORK) issues.push("X402_NETWORK_MUST_BE_BASE_MAINNET");
   if (String(config?.asset || "").toLowerCase() !== BASE_MAINNET_USDC) issues.push("X402_ASSET_MUST_BE_NATIVE_BASE_USDC");
   if (typeof config?.payTo !== "string" || !EVM_ADDRESS_RE.test(config.payTo)) issues.push("X402_BASE_MAINNET_RECIPIENT_NOT_CONFIGURED");
+  if (config?.liveSettlement !== true) issues.push("X402_LIVE_SETTLEMENT_DISABLED");
   let facilitator = null;
   try {
     facilitator = new URL(String(config?.facilitatorUrl || ""));
