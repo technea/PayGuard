@@ -1028,7 +1028,9 @@ async function requestHandler(req, res) {
           apiKey: process.env.BLOCKSCOUT_PRO_API_KEY || process.env.BLOCKSCOUT_API_KEY || "",
           maxPages,
           transactionCursor: cursor?.transactions || null,
-          transferCursor: cursor?.transfers || null
+          transferCursor: cursor?.transfers || null,
+          skipTransactions: Boolean(cursor && cursor.transactions === null),
+          skipTransfers: Boolean(cursor && cursor.transfers === null)
         });
         statusCode = activity?.status === "ERROR" ? 400 : activity?.status === "UNAVAILABLE" ? 503 : 200;
         return sendJson(res, statusCode, activity, { "cache-control": "private, no-store" });
