@@ -88,7 +88,7 @@ async function fetchAlchemyDirection(wallet, direction, {
       fromBlock: "0x0",
       toBlock: "latest",
       [direction === "from" ? "fromAddress" : "toAddress"]: wallet,
-      category: ["external", "erc20"],
+      category: ["external", "internal", "erc20"],
       withMetadata: true,
       excludeZeroValue: true,
       maxCount: "0x64",
