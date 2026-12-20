@@ -26,17 +26,19 @@ function transferAmount(item) {
   return { raw: digits, decimals, formatted };
 }
 
-async function fetchPages(path, { fetchImpl, apiBase, apiKey, maxPages, timeoutMs }) {
+async function fetchPages(path, { fetchImpl, apiBase, apiKey, maxPages, timeoutMs, initialCursor = null }) {
   const items = [];
+  let cursor = initialCursor;
   let nextPageParams = null;
   let pages = 0;
   let error = null;
   while (pages < maxPages) {
     const url = new URL(apiBase + path);
     if (apiKey) url.searchParams.set("apikey", apiKey);
-    if (nextPageParams && typeof nextPageParams === "object") {
-      for (const [key, value] of Object.entries(nextPageParams)) {
-        if (/^[a-z_]+$/.test(key) && (typeof value === "string" || typeof value === "number")) {
+    if (cursor && typeof cursor === "object") {
+      for (const [key, value] of Object.entries(cursor)) {
+        if (["block_number", "index", "items_count", "transaction_index"].includes(key) &&
+            (typeof value === "string" || typeof value === "number")) {
           url.searchParams.set(key, String(value));
         }
       }
@@ -50,12 +52,13 @@ async function fetchPages(path, { fetchImpl, apiBase, apiKey, maxPages, timeoutM
       nextPageParams = payload.next_page_params || null;
       pages += 1;
       if (!nextPageParams || payload.items.length === 0) break;
+      cursor = nextPageParams;
     } catch (err) {
       error = err?.message || "Blockscout request failed.";
       break;
     }
   }
-  return { items, pages, hasMore: Boolean(nextPageParams), error };
+  return { items, pages, hasMore: Boolean(nextPageParams), nextPageParams, error };
 }
 
 /**
@@ -67,15 +70,17 @@ export async function fetchBaseWalletActivity(walletAddress, {
   apiKey = process.env.BLOCKSCOUT_PRO_API_KEY || process.env.BLOCKSCOUT_API_KEY || "",
   apiBase = apiKey ? DEFAULT_PRO_API : DEFAULT_PUBLIC_API,
   maxPages = 2,
-  timeoutMs = 8000
+  timeoutMs = 8000,
+  transactionCursor = null,
+  transferCursor = null
 } = {}) {
   const wallet = typeof walletAddress === "string" && ADDRESS_RE.test(walletAddress) ? walletAddress.toLowerCase() : null;
   if (!wallet) return { status: "ERROR", scanCompletionStatus: "FAILED", error: "Invalid wallet address.", walletAddress: walletAddress || null };
   if (typeof fetchImpl !== "function") return { status: "ERROR", scanCompletionStatus: "FAILED", error: "No HTTP fetch implementation is available.", walletAddress: wallet };
 
   const [txResult, transferResult] = await Promise.all([
-    fetchPages("/addresses/" + wallet + "/transactions", { fetchImpl, apiBase, apiKey, maxPages, timeoutMs }),
-    fetchPages("/addresses/" + wallet + "/token-transfers?type=ERC-20", { fetchImpl, apiBase, apiKey, maxPages, timeoutMs })
+    fetchPages("/addresses/" + wallet + "/transactions", { fetchImpl, apiBase, apiKey, maxPages, timeoutMs, initialCursor: transactionCursor }),
+    fetchPages("/addresses/" + wallet + "/token-transfers?type=ERC-20", { fetchImpl, apiBase, apiKey, maxPages, timeoutMs, initialCursor: transferCursor })
   ]);
 
   const byHash = new Map();
@@ -145,6 +150,7 @@ export async function fetchBaseWalletActivity(walletAddress, {
     transferPagesFetched: transferResult.pages,
     hasMoreTransactions: txResult.hasMore,
     hasMoreTokenTransfers: transferResult.hasMore,
+    nextCursors: { transactions: txResult.nextPageParams, transfers: transferResult.nextPageParams },
     warnings: errors
   };
 }
