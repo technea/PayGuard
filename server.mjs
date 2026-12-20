@@ -26,7 +26,7 @@ import { proxyStockShieldRequest } from "./src/stockshield-proxy.mjs";
 import { evaluateBuyExecutability, parseDecimalAmount, BASE_USDC_ADDRESS, BUY_MAX_SLIPPAGE_BPS } from "./src/zeroex-swap.mjs";
 import { verifyZeroExSettlerTarget, fetchBaseTransactionReceipt } from "./src/zeroex-settler-registry.mjs";
 import { ZEROEX_ALLOWANCE_HOLDER_BASE } from "./src/zeroex-decoder.mjs";
-import { getStockShieldFeatureFlags } from "./src/stockshield-feature-flags.mjs";
+import { getStockShieldFeatureFlags, gateBuyExecutionByFeatureFlag } from "./src/stockshield-feature-flags.mjs";
 import { fetchBaseWalletActivity } from "./src/base-wallet-dashboard.mjs";
 import { analyzeUrlWithEvidence, analyzeStockUrlWithEvidence } from "./src/url-analysis-service.mjs";
 import { inspectDomainIntelligence } from "./src/domain-intelligence.mjs";
@@ -1127,9 +1127,10 @@ async function requestHandler(req, res) {
           inspection: inspected.status === 200 ? inspected.body : null,
           quote, settlerRegistry
         });
-        recordVerdict("stockshield_buy_quote", decision.executable ? "UNVERIFIED" : "BLOCK");
+        const gatedDecision = gateBuyExecutionByFeatureFlag(decision);
+        recordVerdict("stockshield_buy_quote", gatedDecision.executable ? "UNVERIFIED" : "BLOCK");
         statusCode = 200;
-        return sendJson(res, statusCode, { service: "payguard-buy-gate", phase: "quote-and-risk-gate", ...decision }, { "cache-control": "no-store" });
+        return sendJson(res, statusCode, { service: "payguard-buy-gate", phase: "quote-and-risk-gate", ...gatedDecision }, { "cache-control": "no-store" });
       }
       if (req.method === "POST" && parsed.pathname === "/api/stockshield/chat") {
         const input = await readJson(req);
