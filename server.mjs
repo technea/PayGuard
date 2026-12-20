@@ -972,7 +972,7 @@ async function requestHandler(req, res) {
         return sendJson(res, 200, getStockShieldFeatureFlags(), { "cache-control": "no-store" });
       }
       if (req.method === "GET" && parsed.pathname === "/api/base/transaction-receipt") {
-        if (!checkRateLimit(clientIp)) return sendJson(res, 429, { error: "Rate limit exceeded. Try again later." });
+
         const hash = parsed.searchParams.get("hash") || "";
         const expectedFrom = parsed.searchParams.get("from") || undefined;
         const expectedTo = parsed.searchParams.get("to") || undefined;
@@ -988,7 +988,7 @@ async function requestHandler(req, res) {
       }
       if (req.method === "GET" && parsed.pathname === "/api/wallet/portfolio") {
         if (!getStockShieldFeatureFlags().walletDashboardEnabled) return sendJson(res, 503, { error: "Wallet dashboard is disabled. Enable STOCKSHIELD_WALLET_DASHBOARD_ENABLED after staging validation." });
-        if (!checkRateLimit(clientIp)) return sendJson(res, 429, { error: "Rate limit exceeded. Try again later." });
+
         const walletAddress = parsed.searchParams.get("address") || "";
         if (!/^0x[a-fA-F0-9]{40}$/.test(walletAddress)) return sendJson(res, 400, { error: "A valid Base wallet address is required." });
         const requestedPortfolioPages = Number(parsed.searchParams.get("pages") || "3");
@@ -1000,7 +1000,7 @@ async function requestHandler(req, res) {
       }
       if (req.method === "GET" && parsed.pathname === "/api/wallet/activity") {
         if (!getStockShieldFeatureFlags().walletDashboardEnabled) return sendJson(res, 503, { error: "Wallet dashboard is disabled. Enable STOCKSHIELD_WALLET_DASHBOARD_ENABLED after staging validation." });
-        if (!checkRateLimit(clientIp)) return sendJson(res, 429, { error: "Rate limit exceeded. Try again later." });
+
         const walletAddress = parsed.searchParams.get("address") || "";
         if (!/^0x[a-fA-F0-9]{40}$/.test(walletAddress)) return sendJson(res, 400, { error: "A valid Base wallet address is required." });
         const requestedPages = Number(parsed.searchParams.get("pages") || "3");
