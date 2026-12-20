@@ -1,0 +1,167 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  prepareStockSellQuote,
+  SELL_MAX_USDC_NOTIONAL
+} from "../src/stockshield-sell-preparation.mjs";
+
+const STOCK = "0x1111111111111111111111111111111111111111";
+const WALLET = "0x2222222222222222222222222222222222222222";
+const SETTLER = "0x3333333333333333333333333333333333333333";
+const ALLOWANCE_HOLDER = "0x0000000000001ff3684f28c67538d4d072c22734";
+const USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
+
+function inspection(status = "VERIFIED") {
+  return {
+    status: 200,
+    body: {
+      evidence: {
+        authenticity: {
+          status,
+          registered_asset: { address: STOCK, symbol: "AAPLc", decimals: 8 }
+        },
+        liquidity: { status: "VERIFIED" },
+        oracle: { status: "VERIFIED" },
+        market_manipulation: { status: "VERIFIED" }
+      }
+    }
+  };
+}
+
+function quote(overrides = {}) {
+  const normalized = {
+    liquidityAvailable: true,
+    sellToken: STOCK,
+    buyToken: USDC,
+    sellAmount: "125000000",
+    buyAmount: "50000000",
+    minBuyAmount: "49000000",
+    transaction: { to: ALLOWANCE_HOLDER, value: "0", data: "0x1234" },
+    allowanceTarget: ALLOWANCE_HOLDER,
+    allowanceIssueSpender: ALLOWANCE_HOLDER,
+    issues: { present: true, balance: null, simulationIncomplete: false, allowance: { spender: ALLOWANCE_HOLDER } },
+    ...overrides
+  };
+  return {
+    provider: "0x-v2",
+    dataStatus: "AVAILABLE",
+    verdict: "PASS",
+    reasonCodes: [],
+    normalized,
+    decodedTransaction: {
+      operation: "ZEROEX_ALLOWANCE_HOLDER_EXEC",
+      decoded: {
+        operator: WALLET,
+        token: STOCK,
+        amount: "125000000",
+        target: SETTLER,
+        settlerExecute: { recipient: WALLET, buyToken: USDC, minAmountOut: "49000000" }
+      }
+    }
+  };
+}
+
+test("sell quote preparation fixes Base Mainnet and maps exact stock units to USDC", async () => {
+  const calls = [];
+  const result = await prepareStockSellQuote(
+    { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25", slippageBps: 100 },
+    {
+      proxy: async args => { calls.push({ type: "inspect", args }); return inspection(); },
+      quoteInspector: async args => { calls.push({ type: "quote", args }); return quote(); },
+      settlerVerifier: async target => { calls.push({ type: "settler", target }); return { status: "VERIFIED", verified: true, target: SETTLER }; },
+      clientIp: "203.0.113.7"
+    }
+  );
+  assert.equal(result.statusCode, 200);
+  assert.equal(calls[0].args.operation, "inspect");
+  assert.equal(calls[0].args.address, STOCK.toLowerCase());
+  assert.equal(calls[0].args.clientIp, "203.0.113.7");
+  assert.equal(calls[1].args.chainId, "8453");
+  assert.equal(calls[1].args.sellToken, STOCK.toLowerCase());
+  assert.equal(calls[1].args.buyToken, USDC);
+  assert.equal(calls[1].args.sellAmount, "125000000");
+  assert.equal(calls[1].args.taker, WALLET.toLowerCase());
+  assert.equal(calls[2].target, SETTLER);
+  assert.equal(result.body.quoteReady, true);
+  assert.equal(result.body.decision, "QUOTE_READY_FOR_SEPARATE_WALLET_REVIEW");
+  assert.equal(result.body.stock.symbol, "AAPLc");
+  assert.equal(result.body.quote.sellAmount, "125000000");
+  assert.equal(result.body.quote.minBuyAmount, "49000000");
+  assert.equal(result.body.approval.required, true);
+  assert.equal(result.body.approval.token, STOCK.toLowerCase());
+  assert.equal(result.body.approval.amount, "125000000");
+  assert.equal(result.body.transaction, null);
+  assert.equal(result.body.signingEnabled, false);
+  assert.equal(result.body.approvalGranted, false);
+  assert.equal(result.body.transactionBroadcast, false);
+});
+
+test("sell quote preparation blocks unverified identity before calling 0x", async () => {
+  let quoteCalled = false;
+  const result = await prepareStockSellQuote(
+    { stockAddress: STOCK, taker: WALLET, stockAmount: "1" },
+    {
+      proxy: async () => inspection("UNVERIFIED"),
+      quoteInspector: async () => { quoteCalled = true; return quote(); },
+      settlerVerifier: async () => ({ status: "VERIFIED" })
+    }
+  );
+  assert.equal(result.body.quoteReady, false);
+  assert.equal(result.body.transaction, null);
+  assert.ok(result.body.blockedBy.includes("STOCK_IDENTITY_NOT_VERIFIED"));
+  assert.equal(quoteCalled, false);
+});
+
+test("sell quote preparation rejects unknown market evidence and missing balances", async () => {
+  const result = await prepareStockSellQuote(
+    { stockAddress: STOCK, taker: WALLET, stockAmount: "1" },
+    {
+      proxy: async () => {
+        const response = inspection();
+        response.body.evidence.liquidity.status = "UNAVAILABLE";
+        return response;
+      },
+      quoteInspector: async () => quote({ issues: { present: true, balance: "INSUFFICIENT", simulationIncomplete: false, allowance: null } }),
+      settlerVerifier: async target => ({ status: "VERIFIED", target })
+    }
+  );
+  assert.equal(result.body.quoteReady, false);
+  assert.ok(result.body.blockedBy.includes("stock_liquidity"));
+  assert.ok(result.body.blockedBy.includes("taker_balance"));
+  assert.equal(result.body.transaction, null);
+});
+
+test("sell quote preparation enforces the 1000 USDC output notional cap", async () => {
+  assert.equal(SELL_MAX_USDC_NOTIONAL, 1000);
+  const result = await prepareStockSellQuote(
+    { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25" },
+    {
+      proxy: async () => inspection(),
+      quoteInspector: async () => quote({ buyAmount: "1000000001", minBuyAmount: "990000000" }),
+      settlerVerifier: async target => ({ status: "VERIFIED", target })
+    }
+  );
+  assert.equal(result.body.quoteReady, false);
+  assert.ok(result.body.blockedBy.includes("max_usdc_notional"));
+  assert.equal(result.body.quote, null);
+});
+
+test("sell quote preparation rejects malformed inputs without invoking providers", async () => {
+  let called = false;
+  const deps = {
+    proxy: async () => { called = true; return inspection(); },
+    quoteInspector: async () => { called = true; return quote(); },
+    settlerVerifier: async () => { called = true; return { status: "VERIFIED" }; }
+  };
+  for (const args of [
+    { stockAddress: "AAPLc", taker: WALLET, stockAmount: "1" },
+    { stockAddress: STOCK, taker: WALLET, stockAmount: "0" },
+    { stockAddress: STOCK, taker: WALLET, stockAmount: "1.000000001" },
+    { stockAddress: STOCK, taker: WALLET, stockAmount: "1", slippageBps: 301 }
+  ]) {
+    const result = await prepareStockSellQuote(args, deps);
+    assert.equal(result.body.quoteReady, false);
+    assert.equal(result.body.transaction, null);
+  }
+  assert.equal(called, false);
+});
