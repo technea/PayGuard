@@ -1331,12 +1331,12 @@
       walletPortfolioTokens = [];
       try {
         const address = connectedWalletAddress;
-        const [portfolioResponse, activityResponse] = await Promise.all([
-          fetch("/api/wallet/portfolio?address=" + encodeURIComponent(address) + "&pages=3", { cache: "no-store" }),
-          fetch("/api/wallet/activity?address=" + encodeURIComponent(address) + "&pages=3", { cache: "no-store" })
-        ]);
-        const [portfolio, activity] = await Promise.all([portfolioResponse.json(), activityResponse.json()]);
+        const portfolioResponse = await fetch("/api/wallet/portfolio?address=" + encodeURIComponent(address) + "&pages=3", { cache: "no-store" });
+        const portfolio = await portfolioResponse.json();
         if (!portfolioResponse.ok && portfolio.status === "ERROR") throw new Error(portfolio.error || "Wallet portfolio scan unavailable.");
+        // Serialize Alchemy portfolio and history requests to avoid bursts against the same API key.
+        const activityResponse = await fetch("/api/wallet/activity?address=" + encodeURIComponent(address) + "&pages=1", { cache: "no-store" });
+        const activity = await activityResponse.json();
         walletPortfolioTokens = Array.isArray(portfolio.tokens) ? portfolio.tokens : [];
         walletPortfolioPageKey = portfolio.hasMorePages && portfolio.nextPageKey ? portfolio.nextPageKey : null;
         walletActivityItems = Array.isArray(activity.items) ? activity.items : [];
