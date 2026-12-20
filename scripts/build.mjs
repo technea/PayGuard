@@ -282,8 +282,8 @@ function toZeroExSettlerAbiCJS(esmCode) {
 
 function toZeroExSwapCJS(esmCode) {
   let cjs = esmCode
-    .replace(/^import\\s*\\{[\\s\\S]*?\\}\\s*from\\s*['\"]\\.\\/zeroex-decoder\\.mjs['\"];?/gm, "const { decodeZeroExTransaction, ZEROEX_ALLOWANCE_HOLDER_BASE } = require('./zeroex-decoder.cjs');")
-    .replace(/^import\\s*\\{[\\s\\S]*?\\}\\s*from\\s*['\"]\\.\\/zeroex-settler-abi\\.mjs['\"];?/gm, "const { decodeZeroExSettlerExecute } = require('./zeroex-settler-abi.cjs');")
+    .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/zeroex-decoder\.mjs['"];?/gm, "const { decodeZeroExTransaction, ZEROEX_ALLOWANCE_HOLDER_BASE } = require('./zeroex-decoder.cjs');")
+    .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/zeroex-settler-abi\.mjs['"];?/gm, "const { decodeZeroExSettlerExecute } = require('./zeroex-settler-abi.cjs');")
     .replace(/^export\s+async\s+function\s+([a-zA-Z0-9_$]+)/gm, 'async function $1')
     .replace(/^export\s+function\s+([a-zA-Z0-9_$]+)/gm, 'function $1')
     .replace(/^export\s+const\s+([a-zA-Z0-9_$]+)/gm, 'const $1')
