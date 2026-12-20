@@ -14,7 +14,8 @@ import {
 const TEST_CONFIG = Object.freeze({
   ...X402_CONFIG,
   payTo: "0x1111111111111111111111111111111111111111",
-  facilitatorUrl: "https://mock-facilitator.example"
+  facilitatorUrl: "https://mock-facilitator.example",
+  liveSettlement: true
 });
 const verify = (proof, resource, priceAtomic, options = {}) =>
   verifyPaymentProof(proof, resource, priceAtomic, { config: TEST_CONFIG, ...options });
@@ -29,6 +30,7 @@ test("x402 is Base Mainnet-only and never defaults to Sepolia or testnet USDC", 
   assert.equal(getX402ConfigStatus(X402_CONFIG).configured, false);
   assert.ok(getX402ConfigStatus(X402_CONFIG).issues.includes("X402_BASE_MAINNET_RECIPIENT_NOT_CONFIGURED"));
   assert.ok(getX402ConfigStatus(X402_CONFIG).issues.includes("X402_BASE_MAINNET_FACILITATOR_NOT_CONFIGURED"));
+  assert.ok(getX402ConfigStatus(X402_CONFIG).issues.includes("X402_LIVE_SETTLEMENT_DISABLED"));
 
   const sepoliaConfig = {
     ...TEST_CONFIG,
