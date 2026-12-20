@@ -33,6 +33,6 @@ test("product requirements separate real stock swaps, wallet transfers, approval
   assert.match(prd, /Do not count ordinary token transfers, approvals, failed transactions, pending transactions, x402 service payments/);
   assert.match(prd, /The current Substreams module is a fixture\/event-normalization boundary and explicitly has no live Base sink/);
   assert.match(prd, /x402 itself is not a fiat on-ramp/);
-  assert.match(prd, /A user explicitly selects Connect wallet/);
+  assert.match(prd, /The user explicitly selects Connect wallet/);
   assert.match(prd, /\$0\.01, \$0\.05 and \$1\.00/);
 });
