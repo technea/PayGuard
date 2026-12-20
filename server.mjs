@@ -974,9 +974,11 @@ async function requestHandler(req, res) {
         if (!checkRateLimit(clientIp)) return sendJson(res, 429, { error: "Rate limit exceeded. Try again later." });
         const walletAddress = parsed.searchParams.get("address") || "";
         if (!/^0x[a-fA-F0-9]{40}$/.test(walletAddress)) return sendJson(res, 400, { error: "A valid Base wallet address is required." });
+        const requestedPages = Number(parsed.searchParams.get("pages") || "3");
+        const maxPages = Number.isInteger(requestedPages) ? Math.max(1, Math.min(5, requestedPages)) : 3;
         const activity = await fetchBaseWalletActivity(walletAddress, {
           apiKey: process.env.BLOCKSCOUT_PRO_API_KEY || process.env.BLOCKSCOUT_API_KEY || "",
-          maxPages: 3
+          maxPages
         });
         statusCode = activity?.status === "ERROR" ? 400 : activity?.status === "UNAVAILABLE" ? 503 : 200;
         return sendJson(res, statusCode, activity, { "cache-control": "private, no-store" });
