@@ -39,6 +39,7 @@ function blocked(message, statusCode = 400, errors = []) {
       chainId: 8453,
       decision: "BLOCKED",
       quoteReady: false,
+      blockedBy: [...errors],
       quote: null,
       approval: { required: false },
       transaction: null,
@@ -203,7 +204,7 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
       quoteReady,
       blockedBy: [...failed, ...unknown].map(item => item.id),
       checks,
-      stock: { address: stockAddress, symbol: symbol.trim(), decimals },
+      stock: { address: stockAddress, symbol: symbol.trim(), decimals, quantity: String(input.stockAmount).trim() },
       quote: quoteReady ? {
         sellToken: stockAddress,
         buyToken: BASE_USDC_ADDRESS,
