@@ -241,6 +241,12 @@ test("StockShield UI clears stale results, avoids innerHTML for evidence, and li
   assert.match(html, /chatInFlight/);
   assert.doesNotMatch(html, /\.innerHTML\s*=/);
 
+  const marketHtml = readFileSync(path.join(process.cwd(), "public", "stockshield.html"), "utf8");
+  assert.match(marketHtml, /href="\/stockshield\/workstation"/, "StockShield market page must link to the registered workstation route");
+
+  const serverSource = readFileSync(path.join(process.cwd(), "server.mjs"), "utf8");
+  assert.match(serverSource, /parsed\.pathname === "\/stockshield\/workstation"/, "server must serve the registered workstation route");
+
   const workspaceHtml = readFileSync(path.join(process.cwd(), "public", "security-workspace.html"), "utf8");
   assert.match(workspaceHtml, /href="\/stockshield"/, "legacy workspace must retain its direct StockShield route");
 
