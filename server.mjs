@@ -24,6 +24,7 @@ import { BAZAAR_DISCOVERY_METADATA, build402Challenge, verifyPaymentProof } from
 import { proxyStockShieldRequest } from "./src/stockshield-proxy.mjs";
 import { evaluateBuyExecutability, parseDecimalAmount, BASE_USDC_ADDRESS, BUY_MAX_SLIPPAGE_BPS } from "./src/zeroex-swap.mjs";
 import { verifyZeroExSettlerTarget } from "./src/zeroex-settler-registry.mjs";
+import { getStockShieldFeatureFlags } from "./src/stockshield-feature-flags.mjs";
 import { analyzeUrlWithEvidence, analyzeStockUrlWithEvidence } from "./src/url-analysis-service.mjs";
 import { inspectDomainIntelligence } from "./src/domain-intelligence.mjs";
 import { inspectThreatIntelligence, inspectThreatAddress, getThreatIntelligenceSourceStatus } from "./src/threat-intelligence.mjs";
@@ -959,6 +960,9 @@ async function requestHandler(req, res) {
         const upstream = await proxyStockShieldRequest({ operation: "rpcHealth", clientIp });
         statusCode = upstream.status;
         return sendJson(res, statusCode, upstream.body);
+      }
+      if (req.method === "GET" && parsed.pathname === "/api/stockshield/feature-flags") {
+        return sendJson(res, 200, getStockShieldFeatureFlags(), { "cache-control": "no-store" });
       }
       const readOnlyRoutes = {
         "/api/stockshield/liquidity": "liquidity",
