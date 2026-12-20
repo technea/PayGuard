@@ -461,6 +461,7 @@
       <a href="#walletSection" title="Base wallet"><span class="nav-text">Base Wallet</span></a>
       <a href="#quoteSection" title="Quote preview"><span class="nav-text">Quote Preview</span></a>
       <a href="#portfolioSection" title="Portfolio and transaction history"><span class="nav-text">Portfolio & Activity</span></a>
+      <a href="#pnlSection" title="Verified PayGuard stock profit and loss"><span class="nav-text">Stock P&amp;L</span></a>
       <a href="#agentSection" title="AI security agent"><span class="nav-text">AI Agent</span></a>
     </nav>
     <div class="ws-sidebar-foot"><div class="muted"><span class="ws-live-dot"></span>BASE MAINNET</div><div style="font-size:10px;color:#63748f;margin-top:5px;">8453 · WALLET-APPROVED TRADING</div></div>
@@ -525,15 +526,6 @@
       </div>
       <div id="walletDashboardStatus" class="muted" style="margin:8px 0 14px;" aria-live="polite">Connect your Base wallet to load holdings and activity.</div>
       <div id="portfolioTotals" class="muted" style="margin:0 0 12px;"></div>
-      <div class="card" style="margin:10px 0 16px;padding:14px;">
-        <div class="section-heading" style="margin-bottom:8px;">
-          <div class="section-copy"><h3 style="margin:0;font-size:15px;">PayGuard-tracked stock P&amp;L</h3><p class="muted" style="margin:3px 0 0;">Unrealized performance for verified PayGuard buys only.</p></div>
-          <span class="badge">Cost basis reconciliation</span>
-        </div>
-        <div id="walletPnlSummary" class="muted" aria-live="polite">Connect a Base wallet to calculate verified buy performance.</div>
-        <div id="walletPnlRows" style="display:grid;gap:8px;margin-top:10px;"></div>
-        <p class="muted" style="margin:12px 0 0;">P&amp;L is withheld until actual receipt transfers, complete indexed wallet activity, and current balances reconcile. External acquisitions or unmatched transfers are excluded. USDC is treated as $1.00 for this estimate; network fees are excluded. Realized P&amp;L is not tracked because selling is not enabled. Records are stored in this browser only.</p>
-      </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;">
         <div style="min-width:0;">
           <h3 style="margin:0 0 8px;font-size:15px;">Token holdings</h3>
@@ -548,6 +540,19 @@
         </div>
       </div>
       <p class="muted" style="margin:12px 0 0;">Explorer activity is indexed and may be partial or delayed. PayGuard transaction records are stored in this browser only; the blockchain and explorer remain the source of truth. Prices are estimates and are shown only when StockShield returns live market data.</p>
+    </section>
+
+    <section id="pnlSection" class="card">
+      <div class="section-heading">
+        <div class="section-copy">
+          <h2>PayGuard-tracked stock P&amp;L</h2>
+          <p class="muted">Unrealized performance for verified PayGuard buys only.</p>
+        </div>
+        <span class="badge">Cost basis reconciliation</span>
+      </div>
+      <div id="walletPnlSummary" class="muted" aria-live="polite">Connect a Base wallet to calculate verified buy performance.</div>
+      <div id="walletPnlRows" style="display:grid;gap:8px;margin-top:10px;"></div>
+      <p class="muted" style="margin:12px 0 0;">P&amp;L is withheld until actual receipt transfers, complete indexed wallet activity, and current balances reconcile. External acquisitions or unmatched transfers are excluded. USDC is treated as $1.00 for this estimate; network fees are excluded. Realized P&amp;L is not tracked because selling is not enabled. Records are stored in this browser only.</p>
     </section>
 
     <section id="analysisSection" class="card scanner-card">
