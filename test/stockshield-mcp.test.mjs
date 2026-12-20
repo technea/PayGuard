@@ -120,7 +120,7 @@ async function callTool(name, args) {
   return JSON.parse(json.result.content[0].text);
 }
 
-test("server exposes the 11 StockShield tools next to the 19 core tools, and no write-capable tool", async () => {
+test("server exposes the 12 StockShield tools next to the 19 core tools, and no write-capable tool", async () => {
   const { status, json } = await rpc("tools/list");
   assert.equal(status, 200);
   const names = json.result.tools.map(t => t.name);

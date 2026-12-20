@@ -14,7 +14,11 @@ function tools(responses) {
       const r = responses[operation];
       if (typeof r === "function") return r();
       return r ?? { status: 502, body: { error: "StockShield service could not be reached. The evidence is unavailable." } };
-    }
+    },
+    quotePreparer: async () => ({
+      statusCode: 200,
+      body: { chainId: 8453, decision: "BLOCKED", executable: false, transaction: null, executionEnabled: false, signingEnabled: false, approvalGranted: false, transactionBroadcast: false, blockedBy: ["execution_flag"] }
+    })
   });
   const byName = Object.fromEntries(list.map(t => [t.name, t]));
   return (name, args) => byName[name].run(args);
@@ -302,7 +306,8 @@ test("every tool result carries an interpretation and keeps read-only/advisory f
   const samples = {
     search_stocks: { query: "x" }, get_stock_details: { address: ADDR }, get_stock_price: { address: ADDR }, get_stock_liquidity: { address: ADDR },
     get_stock_market_overview: {}, compare_stock_markets: { tokens: ["a", "b"] }, verify_stock_contract: { address: ADDR }, get_stock_nav: { address: ADDR },
-    get_stock_risk_report: { address: ADDR }, calculate_position: { equity: 1000, riskPct: 1, entryPrice: 10, stopLoss: 9 }, calculate_risk: { quantity: 1, entryPrice: 10, currentPrice: 10 }
+    get_stock_risk_report: { address: ADDR }, calculate_position: { equity: 1000, riskPct: 1, entryPrice: 10, stopLoss: 9 }, calculate_risk: { quantity: 1, entryPrice: 10, currentPrice: 10 },
+    prepare_stock_buy_intent: { stockAddress: ADDR, taker: ADDR, usdcAmount: "0.01" }
   };
   assert.deepEqual(Object.keys(samples).sort(), [...STOCKSHIELD_TOOL_NAMES].sort());
   for (const [name, args] of Object.entries(samples)) {
@@ -318,7 +323,7 @@ test("every tool result carries an interpretation and keeps read-only/advisory f
 test("server instructions route every tool by intent and state the honesty rules", () => {
   for (const name of STOCKSHIELD_TOOL_NAMES) assert.ok(SERVER_INSTRUCTIONS.includes(name), `instructions mention ${name}`);
   for (const phrase of [
-    "read-only", "cannot sign, trade, swap", "UNVERIFIED stays unverified", "never zero", "not executable depth", "reference, not an executable price",
+    "read-only", "cannot sign, trade, swap", "prepare_stock_buy_intent", "UNVERIFIED stays unverified", "never zero", "not executable depth", "reference, not an executable price",
     "Never present a quote", "Lead with the direct answer", "Do not ask the user for anything a tool can retrieve", "ticker alone never identifies"
   ]) assert.ok(SERVER_INSTRUCTIONS.includes(phrase), phrase);
 });

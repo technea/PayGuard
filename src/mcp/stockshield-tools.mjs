@@ -14,6 +14,7 @@
  * Nothing here signs, approves, swaps or transfers.
  */
 import { proxyStockShieldRequest } from "../stockshield-proxy.mjs";
+import { prepareStockBuyQuote } from "../stockshield-buy-preparation.mjs";
 import { calculateTrade } from "../../public/assets/js/calculators-core.js";
 import { interpretResult } from "./stockshield-interpret.mjs";
 import { currentClientIp } from "./request-context.mjs";
@@ -106,7 +107,7 @@ function backendTool({ name, title, description, schema, run }) {
   return { name, title, description, inputSchema: schema, run };
 }
 
-export function createStockShieldTools({ proxy = proxyStockShieldRequest, now = () => new Date() } = {}) {
+export function createStockShieldTools({ proxy = proxyStockShieldRequest, now = () => new Date(), quotePreparer = prepareStockBuyQuote } = {}) {
   const defs = [
     backendTool({
       name: "search_stocks",
@@ -291,6 +292,60 @@ export function createStockShieldTools({ proxy = proxyStockShieldRequest, now = 
           limitations: ["Results are observations, not an audit or investment advice."]
         });
       }
+    }),
+    backendTool({
+      name: "prepare_stock_buy_intent",
+      title: "Prepare a Base stock buy quote",
+      description: "Prepare a Base Mainnet USDC-to-tokenized-stock quote using the existing StockShield inspection, 0x Swap API quote, Settler registry verification and fail-closed buy gate. This is quote preparation only: it never signs, approves, submits or broadcasts. A blocked result is normal when evidence is missing or server execution is disabled. Use for: preparing a user's requested stock purchase for separate wallet review.",
+      schema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["stockAddress", "taker", "usdcAmount"],
+        properties: {
+          stockAddress: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "Exact Base Mainnet (8453) tokenized-stock contract address." },
+          taker: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "The user's connected Base wallet address. This tool cannot access its private key." },
+          usdcAmount: { type: "string", pattern: "^\\d+(\\.\\d{1,6})?$", description: "Positive USDC amount, up to 6 decimal places; accepts small values such as 0.01 when providers support them. Per-order policy cap: 1000 USDC." },
+          slippageBps: { type: "integer", minimum: 0, maximum: 300, default: 100, description: "Maximum slippage in basis points; the existing policy cap is 300 bps." }
+        }
+      },
+      async run(input) {
+        let prepared;
+        try {
+          prepared = await quotePreparer(input, { proxy, clientIp: currentClientIp() });
+        } catch {
+          return envelope("prepare_stock_buy_intent", now, {
+            status: "UNAVAILABLE",
+            errors: ["The buy quote preparation service is unavailable. No transaction was prepared."],
+            limitations: ["This MCP tool never signs, approves, submits or broadcasts."]
+          });
+        }
+        const data = isObject(prepared?.body) ? prepared.body : null;
+        const isInputError = prepared?.statusCode === 400;
+        const isUnavailable = !data || (Number(prepared?.statusCode) >= 500);
+        const resultStatus = isInputError ? "INVALID_INPUT" : isUnavailable ? "UNAVAILABLE" : "OK";
+        return envelope("prepare_stock_buy_intent", now, {
+          status: resultStatus,
+          data,
+          errors: isInputError && typeof data?.error === "string" ? [data.error] : [],
+          sources: [
+            { operation: "stockshield_buy_quote", state: isUnavailable ? "UNAVAILABLE" : "OBSERVED", chain_id: 8453 },
+            { operation: "zeroex_swap_quote_and_settler_registry", state: data?.quote?.status || (data?.executable ? "PREPARED" : "GATED"), chain_id: 8453 }
+          ],
+          limitations: [
+            "Preparation only. PayGuard MCP never connects to a wallet, signs, approves, submits or broadcasts a transaction.",
+            "Any returned transaction is unsigned and requires separate review and explicit confirmation in the user's own Base wallet.",
+            "Missing, stale or unknown StockShield evidence and a disabled server execution flag keep the result blocked.",
+            "The 0x Settler inner DEX action payload is not fully decoded; safetyProof remains false. This tool is not a guarantee of execution safety."
+          ],
+          extra: {
+            decision: data?.decision || "BLOCKED",
+            executable: data?.executable === true,
+            signing_enabled: false,
+            approval_granted: false,
+            transaction_broadcast: false
+          }
+        });
+      }
     })
   ];
   return [...defs, ...calculatorTools(now)].map(freezeTool);
@@ -427,5 +482,6 @@ function freezeTool(def) {
 
 export const STOCKSHIELD_TOOL_NAMES = Object.freeze([
   "search_stocks", "get_stock_details", "get_stock_price", "get_stock_liquidity", "get_stock_market_overview",
-  "compare_stock_markets", "verify_stock_contract", "get_stock_nav", "get_stock_risk_report", "calculate_position", "calculate_risk"
+  "compare_stock_markets", "verify_stock_contract", "get_stock_nav", "get_stock_risk_report", "calculate_position", "calculate_risk",
+  "prepare_stock_buy_intent"
 ]);
