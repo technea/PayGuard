@@ -98,7 +98,7 @@ x402 has two distinct product roles and must not be confused with buying USDC or
 2. **USDC acquisition/on-ramp:** x402 itself is not a fiat on-ramp and does not convert a card/bank balance into USDC. To let users acquire USDC, integrate a separate wallet funding/on-ramp provider after confirming provider availability, fees, KYC and regional eligibility. The resulting USDC must arrive in the user's own wallet and be visible through real Base balance/transaction data.
 3. **Stock purchase:** Spending USDC for a tokenized stock remains the separate 0x/Base swap flow above. It is not an x402 payment.
 
-The current repository contains an optional PayGuard x402 verification/facilitator path. It must be audited and upgraded to a production-supported Base Mainnet facilitator before real user payments are enabled; do not rely on a testnet-only public facilitator or a mock/simulated proof. Any paid action needs explicit pricing and spend limits.
+The x402 implementation is Base Mainnet-only from its first live configuration: CAIP-2 `eip155:8453` and native Base USDC at `0x833589fcd6edb6e08f4c7c32d4f71b54bda02913`. There is no Sepolia configuration, testnet USDC fallback or testnet-to-mainnet migration stage. The receiving wallet, a Base-mainnet-capable facilitator, its required authentication and the explicit live-settlement flag must all be configured before PayGuard emits a 402 challenge. The public `facilitator.x402.org` test facilitator is not accepted for Base Mainnet. No mock/simulated proof can unlock a paid route. Any paid action needs explicit pricing and spend limits.
 
 ## 7. Cloud data and indexing architecture
 
@@ -126,7 +126,7 @@ Not yet delivered:
 - Real historical OHLCV/transaction chart pipeline and chart provenance/freshness.
 - Persisted, cloud-reconciled portfolio/P&L lifecycle across sessions/devices; current P&L records are browser-local.
 - Full sell preparation/execution workflow and associated reconciliation.
-- Production-ready x402 Base Mainnet integration for the selected facilitator and a separate USDC on-ramp/funding experience.
+- Production-ready x402 Base Mainnet facilitator authentication and live settlement configuration, plus a separate USDC on-ramp/funding experience. The network and asset are already fixed to Base Mainnet/native USDC in the implementation; no Sepolia flow is planned.
 - New MCP buy/sell preparation tools connected to the wallet-approval UI.
 - Real funded-wallet acceptance and full indexer reconciliation tests.
 
@@ -155,7 +155,7 @@ The PR #281 Preview is a UI integration scaffold, not proof that global activity
 4. Connect global charts/activity to the existing-stock panel, no demo data.
 5. Move wallet portfolio/activity/P&L reconciliation to cloud-persisted, address-scoped services; retain user wallet signing locally.
 6. Add guarded sell preparation and wallet-confirmed sell execution.
-7. Upgrade/validate x402 Base Mainnet micropayment settlement and separately integrate a region-eligible USDC on-ramp.
+7. Configure and validate live x402 settlement directly on Base Mainnet (8453) with the production facilitator and real Base recipient; separately integrate a region-eligible USDC on-ramp. Do not introduce a Sepolia stage.
 8. Add Claude MCP order-intent tools and connect them to the same explicit wallet-approval boundary.
 9. Complete real-wallet, global-indexer, micro-order, payment-settlement and failure-mode acceptance before Production rollout.
 
