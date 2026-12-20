@@ -91,3 +91,27 @@ test("uses safe explorer cursors to load the next page without forwarding arbitr
   assert.equal(urls[1].searchParams.get("type"), "ERC-20");
   assert.equal(urls[1].searchParams.has("injected"), false);
 });
+
+test("skips already-exhausted explorer streams when paging the other stream", async () => {
+  const urls = [];
+  const fetchImpl = async url => {
+    urls.push(url);
+    return {
+      ok: true,
+      json: async () => ({
+        items: [{ transaction_hash: HASH, timestamp: "2026-12-20T08:00:00Z", from: { hash: WALLET }, to: { hash: TOKEN }, token: { symbol: "STOCK", address_hash: TOKEN, decimals: 18 }, total: { value: "1000000000000000000", decimals: 18 } }],
+        next_page_params: null
+      })
+    };
+  };
+  const result = await fetchBaseWalletActivity(WALLET, {
+    fetchImpl,
+    skipTransactions: true,
+    transferCursor: { block_number: 100, index: 1, items_count: 50 },
+    maxPages: 1
+  });
+  assert.equal(urls.length, 1);
+  assert.match(urls[0], /token-transfers/);
+  assert.equal(result.items.length, 1);
+  assert.equal(result.hasMoreTransactions, false);
+});
