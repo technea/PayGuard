@@ -1080,14 +1080,22 @@
       } catch { }
     }
 
-    async function waitForWalletReceipt(provider, hash, timeoutMs = 90000) {
+    async function waitForWalletReceipt(hash, expectedFrom, expectedTo, timeoutMs = 90000) {
       const started = Date.now();
+      let latest = { status: "PENDING", verified: false, reason: "Waiting for Base RPC receipt." };
       while (Date.now() - started < timeoutMs) {
-        const receipt = await provider.request({ method: "eth_getTransactionReceipt", params: [hash] });
-        if (receipt) return receipt;
-        await new Promise(resolve => setTimeout(resolve, 2000));
+        try {
+          const query = new URLSearchParams({ hash, from: expectedFrom, to: expectedTo });
+          const response = await fetch("/api/base/transaction-receipt?" + query.toString(), { cache: "no-store" });
+          const result = await response.json();
+          latest = result;
+          if (["CONFIRMED", "FAILED", "MISMATCH", "ERROR"].includes(result.status)) return result;
+        } catch (error) {
+          latest = { status: "UNKNOWN", verified: false, reason: error?.message || "Base receipt endpoint unavailable." };
+        }
+        await new Promise(resolve => setTimeout(resolve, 2500));
       }
-      return null;
+      return latest.status === "PENDING" ? latest : { ...latest, status: latest.status || "UNKNOWN" };
     }
 
     async function verifyWalletContext(provider) {
@@ -1144,12 +1152,12 @@
             symbol: context.symbol, usdcAmount: context.usdcAmount, status: "PENDING"
           });
           saveWalletTransaction(approvalRecord);
-          const approvalReceipt = await waitForWalletReceipt(provider, approvalHash);
-          if (!approvalReceipt) throw new Error("USDC approval is still pending. No stock purchase was sent; refresh the wallet activity before continuing.");
-          const approvalStatus = String(approvalReceipt.status || "").toLowerCase();
-          if (approvalStatus !== "0x1") {
-            updateWalletTransaction(walletAddress, approvalHash, "FAILED");
-            throw new Error("USDC approval transaction failed or reverted. No stock purchase was sent.");
+          const approvalReceipt = await waitForWalletReceipt(approvalHash, walletAddress, USDC_BASE);
+          if (!approvalReceipt || approvalReceipt.status !== "CONFIRMED" || approvalReceipt.verified !== true) {
+            if (approvalReceipt?.status === "FAILED" || approvalReceipt?.status === "MISMATCH") updateWalletTransaction(walletAddress, approvalHash, "FAILED");
+            throw new Error(approvalReceipt?.status === "FAILED"
+              ? "USDC approval transaction failed or reverted. No stock purchase was sent."
+              : "USDC approval has not been independently confirmed by Base RPC. No stock purchase was sent.");
           }
           const allowanceData = "0xdd62ed3e" + walletAddress.slice(2).toLowerCase().padStart(64, "0") +
             gate.approval.spender.slice(2).toLowerCase().padStart(64, "0");
@@ -1203,15 +1211,19 @@
         buyExplorerLink.hidden = false;
         swapQuoteStatus.textContent = "Purchase submitted · awaiting Base confirmation.";
         swapQuoteResult.textContent = "Transaction: " + buyHash + "\nPending confirmation. The dashboard will not mark this as successful until a successful Base receipt is observed.";
-        const receipt = await waitForWalletReceipt(provider, buyHash, 90000);
-        if (receipt) {
-          const status = String(receipt.status || "").toLowerCase() === "0x1" ? "CONFIRMED" : "FAILED";
-          updateWalletTransaction(walletAddress, buyHash, status);
-          swapQuoteStatus.textContent = status === "CONFIRMED" ? "Purchase confirmed on Base." : "Purchase transaction reverted on Base.";
-          swapQuoteResult.textContent = "Transaction: " + buyHash + "\nStatus: " + status + "\nBaseScan verifies the on-chain receipt.";
+        const receipt = await waitForWalletReceipt(buyHash, walletAddress, "0x0000000000001ff3684f28c67538d4d072c22734", 90000);
+        if (receipt?.status === "CONFIRMED" && receipt.verified === true) {
+          updateWalletTransaction(walletAddress, buyHash, "CONFIRMED");
+          swapQuoteStatus.textContent = "Base transaction receipt independently confirmed.";
+          swapQuoteResult.textContent = "Transaction: " + buyHash + "\nReceipt status: CONFIRMED\nStock balance reconciliation is still a separate portfolio check; production readiness remains disabled.";
+        } else if (receipt?.status === "FAILED") {
+          updateWalletTransaction(walletAddress, buyHash, "FAILED");
+          swapQuoteStatus.textContent = "Purchase transaction reverted on Base.";
+          swapQuoteResult.textContent = "Transaction: " + buyHash + "\nReceipt status: FAILED";
         } else {
-          swapQuoteStatus.textContent = "Purchase submitted · confirmation pending.";
-          swapQuoteResult.textContent = "Transaction: " + buyHash + "\nStill pending. Check BaseScan for the current on-chain status.";
+          swapQuoteStatus.textContent = "Purchase submitted · independent receipt verification pending.";
+          swapQuoteResult.textContent = "Transaction: " + buyHash + "\nStatus: " + (receipt?.status || "UNKNOWN") +
+            "\nPayGuard did not mark this purchase confirmed. Check BaseScan and refresh wallet activity.";
         }
         latestBuyContext = null;
         executeBuyBtn.hidden = true;
