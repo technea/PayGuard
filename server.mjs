@@ -25,6 +25,7 @@ import { BAZAAR_DISCOVERY_METADATA, build402Challenge, verifyPaymentProof } from
 import { proxyStockShieldRequest } from "./src/stockshield-proxy.mjs";
 import { evaluateBuyExecutability, parseDecimalAmount, BASE_USDC_ADDRESS, BUY_MAX_SLIPPAGE_BPS } from "./src/zeroex-swap.mjs";
 import { verifyZeroExSettlerTarget } from "./src/zeroex-settler-registry.mjs";
+import { getStockShieldFeatureFlags } from "./src/stockshield-feature-flags.mjs";
 import { fetchBaseWalletActivity } from "./src/base-wallet-dashboard.mjs";
 import { analyzeUrlWithEvidence, analyzeStockUrlWithEvidence } from "./src/url-analysis-service.mjs";
 import { inspectDomainIntelligence } from "./src/domain-intelligence.mjs";
@@ -962,7 +963,11 @@ async function requestHandler(req, res) {
         statusCode = upstream.status;
         return sendJson(res, statusCode, upstream.body);
       }
+      if (req.method === "GET" && parsed.pathname === "/api/stockshield/feature-flags") {
+        return sendJson(res, 200, getStockShieldFeatureFlags(), { "cache-control": "no-store" });
+      }
       if (req.method === "GET" && parsed.pathname === "/api/wallet/portfolio") {
+        if (!getStockShieldFeatureFlags().walletDashboardEnabled) return sendJson(res, 503, { error: "Wallet dashboard is disabled. Enable STOCKSHIELD_WALLET_DASHBOARD_ENABLED after staging validation." });
         if (!checkRateLimit(clientIp)) return sendJson(res, 429, { error: "Rate limit exceeded. Try again later." });
         const walletAddress = parsed.searchParams.get("address") || "";
         if (!/^0x[a-fA-F0-9]{40}$/.test(walletAddress)) return sendJson(res, 400, { error: "A valid Base wallet address is required." });
@@ -974,6 +979,7 @@ async function requestHandler(req, res) {
         return sendJson(res, statusCode, portfolio, { "cache-control": "private, no-store" });
       }
       if (req.method === "GET" && parsed.pathname === "/api/wallet/activity") {
+        if (!getStockShieldFeatureFlags().walletDashboardEnabled) return sendJson(res, 503, { error: "Wallet dashboard is disabled. Enable STOCKSHIELD_WALLET_DASHBOARD_ENABLED after staging validation." });
         if (!checkRateLimit(clientIp)) return sendJson(res, 429, { error: "Rate limit exceeded. Try again later." });
         const walletAddress = parsed.searchParams.get("address") || "";
         if (!/^0x[a-fA-F0-9]{40}$/.test(walletAddress)) return sendJson(res, 400, { error: "A valid Base wallet address is required." });
