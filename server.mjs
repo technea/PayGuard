@@ -23,7 +23,9 @@ import { runSecurityAssessment } from "./src/agent/orchestrator.mjs";
 import { BAZAAR_DISCOVERY_METADATA, build402Challenge, verifyPaymentProof } from "./paybox.mjs";
 import { proxyStockShieldRequest } from "./src/stockshield-proxy.mjs";
 import { evaluateBuyExecutability, parseDecimalAmount, BASE_USDC_ADDRESS, BUY_MAX_SLIPPAGE_BPS } from "./src/zeroex-swap.mjs";
-import { verifyZeroExSettlerTarget } from "./src/zeroex-settler-registry.mjs";
+import { verifyZeroExSettlerTarget, fetchBaseTransactionReceipt } from "./src/zeroex-settler-registry.mjs";
+import { ZEROEX_ALLOWANCE_HOLDER_BASE } from "./src/zeroex-decoder.mjs";
+import { getStockShieldFeatureFlags, gateBuyExecutionByFeatureFlag } from "./src/stockshield-feature-flags.mjs";
 import { analyzeUrlWithEvidence, analyzeStockUrlWithEvidence } from "./src/url-analysis-service.mjs";
 import { inspectDomainIntelligence } from "./src/domain-intelligence.mjs";
 import { inspectThreatIntelligence, inspectThreatAddress, getThreatIntelligenceSourceStatus } from "./src/threat-intelligence.mjs";
@@ -893,7 +895,11 @@ async function requestHandler(req, res) {
       return res.end(body);
     }
 
-    if (parsed.pathname.startsWith("/api/stockshield/")) {
+    if (
+      parsed.pathname.startsWith("/api/stockshield/") ||
+      parsed.pathname.startsWith("/api/wallet/") ||
+      parsed.pathname === "/api/base/transaction-receipt"
+    ) {
       if (inFlight > MAX_CONCURRENT_REQUESTS) {
         statusCode = 429;
         return sendJson(res, statusCode, { error: "Server busy: maximum concurrency limit reached." });
@@ -959,6 +965,24 @@ async function requestHandler(req, res) {
         const upstream = await proxyStockShieldRequest({ operation: "rpcHealth", clientIp });
         statusCode = upstream.status;
         return sendJson(res, statusCode, upstream.body);
+      }
+      if (req.method === "GET" && parsed.pathname === "/api/stockshield/feature-flags") {
+        return sendJson(res, 200, getStockShieldFeatureFlags(), { "cache-control": "no-store" });
+      }
+      if (req.method === "GET" && parsed.pathname === "/api/base/transaction-receipt") {
+
+        const hash = parsed.searchParams.get("hash") || "";
+        const expectedFrom = parsed.searchParams.get("from") || undefined;
+        const expectedTo = parsed.searchParams.get("to") || undefined;
+        if (!/^0x[a-fA-F0-9]{64}$/.test(hash) ||
+            (expectedFrom && !/^0x[a-fA-F0-9]{40}$/.test(expectedFrom)) ||
+            (expectedTo && !/^0x[a-fA-F0-9]{40}$/.test(expectedTo)) ||
+            (expectedTo && ![BASE_USDC_ADDRESS.toLowerCase(), ZEROEX_ALLOWANCE_HOLDER_BASE.toLowerCase()].includes(expectedTo.toLowerCase()))) {
+          return sendJson(res, 400, { error: "A valid Base transaction hash and optional expected wallet/USDC/AllowanceHolder addresses are required." });
+        }
+        const verification = await fetchBaseTransactionReceipt(hash, { expectedFrom, expectedTo });
+        statusCode = verification.status === "UNKNOWN" ? 503 : verification.status === "MISMATCH" ? 409 : verification.status === "ERROR" ? 400 : 200;
+        return sendJson(res, statusCode, verification, { "cache-control": "private, no-store" });
       }
       const readOnlyRoutes = {
         "/api/stockshield/liquidity": "liquidity",
@@ -1046,9 +1070,10 @@ async function requestHandler(req, res) {
           inspection: inspected.status === 200 ? inspected.body : null,
           quote, settlerRegistry
         });
-        recordVerdict("stockshield_buy_quote", decision.executable ? "UNVERIFIED" : "BLOCK");
+        const gatedDecision = gateBuyExecutionByFeatureFlag(decision);
+        recordVerdict("stockshield_buy_quote", gatedDecision.executable ? "UNVERIFIED" : "BLOCK");
         statusCode = 200;
-        return sendJson(res, statusCode, { service: "payguard-buy-gate", phase: "quote-and-risk-gate", ...decision }, { "cache-control": "no-store" });
+        return sendJson(res, statusCode, { service: "payguard-buy-gate", phase: "quote-and-risk-gate", ...gatedDecision }, { "cache-control": "no-store" });
       }
       if (req.method === "POST" && parsed.pathname === "/api/stockshield/chat") {
         const input = await readJson(req);

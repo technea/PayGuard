@@ -67,3 +67,61 @@ export async function verifyZeroExSettlerTarget(target, {
     return { status: "UNKNOWN", verified: false, target: normalizedTarget, reason: error?.message || "Unable to verify 0x Settler registry." };
   }
 }
+
+/**
+ * Independently read a Base transaction and receipt. This is read-only and
+ * never submits or signs anything. Optional sender/target constraints bind
+ * the receipt to the expected wallet and USDC/AllowanceHolder transaction.
+ */
+export async function fetchBaseTransactionReceipt(hash, {
+  rpcUrl = process.env.BASE_RPC_URL || process.env.STOCKSHIELD_BASE_RPC_URL || "https://mainnet.base.org",
+  fetchImpl = globalThis.fetch,
+  timeoutMs = 5000,
+  expectedFrom,
+  expectedTo
+} = {}) {
+  const txHash = typeof hash === "string" && /^0x[0-9a-f]{64}$/i.test(hash) ? hash.toLowerCase() : null;
+  const from = typeof expectedFrom === "string" && ADDRESS_RE.test(expectedFrom) ? expectedFrom.toLowerCase() : null;
+  const to = typeof expectedTo === "string" && ADDRESS_RE.test(expectedTo) ? expectedTo.toLowerCase() : null;
+  if (!txHash || (expectedFrom && !from) || (expectedTo && !to) || typeof fetchImpl !== "function") {
+    return { status: "ERROR", verified: false, transactionHash: txHash, reason: "Invalid transaction hash, expected address or RPC client." };
+  }
+  try {
+    const chainId = await rpc(fetchImpl, rpcUrl, "eth_chainId", [], timeoutMs);
+    if (String(chainId).toLowerCase() !== BASE_CHAIN_ID_HEX) {
+      throw new Error("Configured RPC is not Base Mainnet (chain ID 8453).");
+    }
+    const [transaction, receipt] = await Promise.all([
+      rpc(fetchImpl, rpcUrl, "eth_getTransactionByHash", [txHash], timeoutMs),
+      rpc(fetchImpl, rpcUrl, "eth_getTransactionReceipt", [txHash], timeoutMs)
+    ]);
+    if (!transaction || !receipt) {
+      return { status: "PENDING", verified: false, transactionHash: txHash, chainId: 8453, reason: "Base RPC has not returned a mined receipt yet." };
+    }
+    const actualFrom = typeof transaction.from === "string" ? transaction.from.toLowerCase() : null;
+    const actualTo = typeof transaction.to === "string" ? transaction.to.toLowerCase() : null;
+    if ((from && actualFrom !== from) || (to && actualTo !== to) ||
+        (receipt.transactionHash && String(receipt.transactionHash).toLowerCase() !== txHash)) {
+      return { status: "MISMATCH", verified: false, transactionHash: txHash, chainId: 8453, actualFrom, actualTo, reason: "Mined Base transaction does not match the expected sender, destination or hash." };
+    }
+    const receiptStatus = String(receipt.status || "").toLowerCase();
+    const status = receiptStatus === "0x1" ? "CONFIRMED" : receiptStatus === "0x0" ? "FAILED" : "UNKNOWN";
+    return {
+      status,
+      verified: status === "CONFIRMED" || status === "FAILED",
+      transactionHash: txHash,
+      chainId: 8453,
+      from: actualFrom,
+      to: actualTo,
+      value: transaction.value ?? null,
+      blockNumber: receipt.blockNumber ?? null,
+      transactionIndex: receipt.transactionIndex ?? null,
+      gasUsed: receipt.gasUsed ?? null,
+      effectiveGasPrice: receipt.effectiveGasPrice ?? null,
+      receiptStatus: receiptStatus || null,
+      reason: status === "UNKNOWN" ? "Base receipt did not contain a recognized status." : null
+    };
+  } catch (error) {
+    return { status: "UNKNOWN", verified: false, transactionHash: txHash, chainId: 8453, reason: error?.message || "Base RPC receipt verification failed." };
+  }
+}
