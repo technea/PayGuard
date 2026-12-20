@@ -39,7 +39,7 @@ test("Stock P&L contains wallet, purchase, holdings, activity and verified P&L s
   ]) assert.match(page, new RegExp('id="' + id + '"'));
   assert.match(page, /Connect your Base wallet/);
   assert.match(page, /Buy a tokenized stock/);
-  assert.match(page, /Portfolio &amp; transaction activity/);
+  assert.match(page, /My portfolio &amp; transaction activity/);
   assert.match(page, /Stock P&amp;L/);
 });
 
