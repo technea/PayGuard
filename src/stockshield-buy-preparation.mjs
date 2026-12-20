@@ -1,0 +1,117 @@
+/**
+ * Shared Base Mainnet stock-buy quote preparation for the dashboard API and MCP.
+ *
+ * This module only gathers evidence, requests a 0x quote, and evaluates the
+ * existing fail-closed policy gate. It never signs, approves, submits, or
+ * broadcasts a transaction. Wallet authorization remains outside PayGuard.
+ */
+import { proxyStockShieldRequest } from "./stockshield-proxy.mjs";
+import {
+  inspectZeroExQuote,
+  evaluateBuyExecutability,
+  parseDecimalAmount,
+  BASE_USDC_ADDRESS,
+  BUY_MAX_SLIPPAGE_BPS
+} from "./zeroex-swap.mjs";
+import { verifyZeroExSettlerTarget } from "./zeroex-settler-registry.mjs";
+import {
+  getStockShieldFeatureFlags,
+  gateBuyExecutionByFeatureFlag
+} from "./stockshield-feature-flags.mjs";
+
+export const BUY_MAX_USDC = 1000;
+const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
+
+function invalid(message, statusCode = 400) {
+  return {
+    statusCode,
+    body: {
+      service: "payguard-buy-gate",
+      phase: "quote-and-risk-gate",
+      chainId: 8453,
+      decision: "BLOCKED",
+      executable: false,
+      transaction: null,
+      approval: { required: false },
+      readOnly: true,
+      error: message
+    }
+  };
+}
+
+/**
+ * Prepare a route-specific USDC -> Base tokenized-stock quote.
+ *
+ * Dependencies are injectable for deterministic tests. Production callers
+ * use the existing StockShield proxy, 0x API wrapper, Settler registry check,
+ * and server-side execution feature flag.
+ */
+export async function prepareStockBuyQuote(input = {}, options = {}) {
+  const proxy = typeof options.proxy === "function" ? options.proxy : proxyStockShieldRequest;
+  const quoteInspector = typeof options.quoteInspector === "function" ? options.quoteInspector : inspectZeroExQuote;
+  const settlerVerifier = typeof options.settlerVerifier === "function" ? options.settlerVerifier : verifyZeroExSettlerTarget;
+  const clientIp = typeof options.clientIp === "string" ? options.clientIp : undefined;
+  const featureFlags = options.featureFlags && typeof options.featureFlags === "object"
+    ? options.featureFlags
+    : getStockShieldFeatureFlags(options.env || process.env);
+  const slippageBps = input?.slippageBps === undefined ? 100 : input.slippageBps;
+
+  let sellAmount;
+  try {
+    sellAmount = parseDecimalAmount(input?.usdcAmount, 6);
+  } catch (error) {
+    return invalid(error?.message || "A positive USDC amount is required.");
+  }
+
+  if (BigInt(sellAmount) > BigInt(BUY_MAX_USDC) * 1000000n) {
+    return invalid("usdcAmount exceeds the " + BUY_MAX_USDC + " USDC per-order limit.");
+  }
+
+  const stockAddress = typeof input?.stockAddress === "string" ? input.stockAddress.trim() : "";
+  const taker = typeof input?.taker === "string" ? input.taker.trim() : "";
+  if (!ADDRESS_RE.test(stockAddress) || !ADDRESS_RE.test(taker) ||
+      !Number.isInteger(slippageBps) || slippageBps < 0 || slippageBps > BUY_MAX_SLIPPAGE_BPS) {
+    return invalid(
+      "stockAddress and taker must be 20-byte EVM addresses and slippageBps an integer from 0 to " +
+      BUY_MAX_SLIPPAGE_BPS + "."
+    );
+  }
+
+  const inspectArgs = { operation: "inspect", address: stockAddress };
+  if (clientIp) inspectArgs.clientIp = clientIp;
+  const inspected = await proxy(inspectArgs);
+  const quote = await quoteInspector({
+    chainId: "8453",
+    sellToken: BASE_USDC_ADDRESS,
+    buyToken: stockAddress,
+    sellAmount,
+    taker,
+    slippageBps
+  });
+  const settlerTarget = quote?.decodedTransaction?.decoded?.target || null;
+  const settlerRegistry = await settlerVerifier(settlerTarget);
+  const decision = evaluateBuyExecutability({
+    stockAddress,
+    sellAmount,
+    taker,
+    slippageBps,
+    inspection: inspected?.status === 200 ? inspected.body : null,
+    quote,
+    settlerRegistry
+  });
+  const gatedDecision = gateBuyExecutionByFeatureFlag(decision, featureFlags);
+
+  return {
+    statusCode: 200,
+    body: {
+      service: "payguard-buy-gate",
+      phase: "quote-and-risk-gate",
+      chainId: 8453,
+      ...gatedDecision,
+      executionEnabled: featureFlags?.buyExecutionEnabled === true,
+      signingEnabled: false,
+      approvalGranted: false,
+      transactionBroadcast: false
+    }
+  };
+}
