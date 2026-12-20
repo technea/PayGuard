@@ -422,6 +422,9 @@ test("GET /stockshield/workstation preserves the existing StockShield agent work
   const html = await response.text();
   assert.match(html, /Tokenized Stock Security on Base/);
   assert.match(html, /api\/stockshield\/chat/);
+  assert.match(html, /id="portfolioSection"/);
+  assert.match(html, /\/api\/wallet\/portfolio/);
+  assert.match(html, /\/api\/wallet\/activity/);
 });
 
 test("GET /workspace serves single-file Web3 security workspace", async () => {
