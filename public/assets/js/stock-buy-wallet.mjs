@@ -153,7 +153,8 @@ export function extractVerifiedBuyFill(record, receipt) {
   const stock = String(record?.stockAddress || "").toLowerCase();
   const hash = String(record?.hash || "").toLowerCase();
   const decimals = Number(record?.stockDecimals);
-  if (record?.kind !== "BUY" || !ADDRESS_RE.test(wallet) || !ADDRESS_RE.test(stock) ||
+  if (record?.kind !== "BUY" || Number(record?.chainId) !== 8453 ||
+      !ADDRESS_RE.test(wallet) || !ADDRESS_RE.test(stock) ||
       stock === BASE_USDC_ADDRESS || !HASH_RE.test(hash) ||
       !Number.isInteger(decimals) || decimals < 0 || decimals > 36) {
     return unavailable("Buy record is missing a valid wallet, stock token, transaction hash or token precision.");
