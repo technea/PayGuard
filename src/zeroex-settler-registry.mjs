@@ -106,6 +106,31 @@ export async function fetchBaseTransactionReceipt(hash, {
     }
     const receiptStatus = String(receipt.status || "").toLowerCase();
     const status = receiptStatus === "0x1" ? "CONFIRMED" : receiptStatus === "0x0" ? "FAILED" : "UNKNOWN";
+    const transferTopic = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+    const transferLogs = [];
+    let transferLogsComplete = true;
+    for (const log of Array.isArray(receipt.logs) ? receipt.logs : []) {
+      const topics = Array.isArray(log?.topics) ? log.topics : [];
+      if (String(topics[0] || "").toLowerCase() !== transferTopic) continue;
+      const address = typeof log.address === "string" ? log.address.toLowerCase() : "";
+      const data = typeof log.data === "string" ? log.data.toLowerCase() : "";
+      if (!ADDRESS_RE.test(address) || topics.length < 3 ||
+          !/^0x[0-9a-f]{64}$/i.test(String(topics[1] || "")) ||
+          !/^0x[0-9a-f]{64}$/i.test(String(topics[2] || "")) ||
+          !/^0x[0-9a-f]{64}$/i.test(data)) {
+        transferLogsComplete = false;
+        continue;
+      }
+      transferLogs.push({
+        address,
+        topics: topics.slice(0, 3).map(topic => String(topic).toLowerCase()),
+        data
+      });
+    }
+    if (transferLogs.length > 256) {
+      transferLogsComplete = false;
+      transferLogs.length = 256;
+    }
     return {
       status,
       verified: status === "CONFIRMED" || status === "FAILED",
@@ -119,6 +144,8 @@ export async function fetchBaseTransactionReceipt(hash, {
       gasUsed: receipt.gasUsed ?? null,
       effectiveGasPrice: receipt.effectiveGasPrice ?? null,
       receiptStatus: receiptStatus || null,
+      transferLogs,
+      transferLogsComplete,
       reason: status === "UNKNOWN" ? "Base receipt did not contain a recognized status." : null
     };
   } catch (error) {
