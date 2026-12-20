@@ -944,7 +944,19 @@
           ? "Connected: " + connectedWalletAddress.slice(0, 6) + "..." + connectedWalletAddress.slice(-4) + " · Re-checking network before any purchase."
           : "Wallet disconnected. No transaction can be submitted.";
         connectWalletBtn.textContent = connectedWalletAddress ? "Wallet Connected" : "Connect wallet";
-        if (connectedWalletAddress) refreshWalletDashboard().catch(() => {});
+        if (connectedWalletAddress) {
+          refreshWalletDashboard().catch(() => {});
+        } else {
+          walletPortfolioTokens = [];
+          walletActivityItems = [];
+          walletActivityComplete = false;
+          walletPortfolioComplete = false;
+          walletLivePrices = new Map();
+          portfolioHoldings.textContent = "No wallet loaded.";
+          walletActivity.textContent = "No wallet activity loaded.";
+          portfolioTotals.textContent = "";
+          renderWalletPnlDashboard().catch(() => {});
+        }
       });
       provider.on("chainChanged", (chainId) => {
         latestBuyContext = null;
@@ -959,6 +971,17 @@
         executeBuyBtn.hidden = true;
         walletStatus.textContent = "Wallet disconnected.";
         connectWalletBtn.textContent = "Connect wallet";
+        walletPortfolioTokens = [];
+        walletActivityItems = [];
+        walletActivityCursor = null;
+        walletPortfolioPageKey = null;
+        walletActivityComplete = false;
+        walletPortfolioComplete = false;
+        walletLivePrices = new Map();
+        portfolioHoldings.textContent = "No wallet loaded.";
+        walletActivity.textContent = "No wallet activity loaded.";
+        portfolioTotals.textContent = "";
+        renderWalletPnlDashboard().catch(() => {});
       });
     }
 
@@ -1184,6 +1207,7 @@
       if (!holdings.length) {
         portfolioHoldings.textContent = "No positive token balances were returned by the wallet scanner.";
         portfolioTotals.textContent = "No token holdings found in the indexed scan.";
+        await renderWalletPnlDashboard();
         return;
       }
 
