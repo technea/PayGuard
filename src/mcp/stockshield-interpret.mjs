@@ -409,7 +409,7 @@ export const SERVER_INSTRUCTIONS = [
   "- Use only values the tools returned. Never invent a price, liquidity figure, timestamp or status.",
   "- UNVERIFIED stays unverified, NOT_CHECKED stays not checked, PARTIAL means incomplete evidence, UNAVAILABLE means a lookup failed (name the failed operation from `sources`/`errors`).",
   "- A missing value is unknown, never zero. Missing risk evidence never means safe. A ticker match never means a verified contract.",
-  "- Aggregate liquidity is provider-reported depth, not executable depth; never infer price impact from it. A Chainlink/issuer NAV is a reference, not an executable price. Never present observed market data as an executable quote.",
+  "- Aggregate liquidity is provider-reported depth, not executable depth; never infer price impact from it. A Chainlink/issuer NAV is a reference, not an executable price. Never present a quote as a completed purchase or user authorization; prepare_stock_buy_intent is preflight and unsigned-intent preparation only.",
   "- A prepare_stock_buy_intent result is not a purchase, fill or user authorization. Report its exact blocked/preflight status. Never sign, approve or broadcast; the user must review any unsigned transaction in their own wallet. No sell-order MCP tool is available.",
   "- Avoid filler such as \"looks fine\" or \"check official sources\" when the tools gave a specific finding; state the finding.",
   "- Results are observations, not an audit or investment advice."
