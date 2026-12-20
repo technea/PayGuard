@@ -2,6 +2,7 @@ const ADDRESS_RE = /^0x[0-9a-f]{40}$/i;
 const HASH_RE = /^0x[0-9a-f]{64}$/i;
 const DEFAULT_PUBLIC_API = "https://base.blockscout.com/api/v2";
 const DEFAULT_PRO_API = "https://api.blockscout.com/8453/api/v2";
+const ALCHEMY_BASE_RPC = "https://base-mainnet.g.alchemy.com/v2";
 
 function addressOf(value) {
   const candidate = typeof value === "string" ? value : value?.hash;
