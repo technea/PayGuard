@@ -1,3 +1,4 @@
+import net from "node:net";
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 const REQUEST_TIMEOUT_MS = 50_000;
 
@@ -271,7 +272,7 @@ export async function proxyStockShieldRequest({ operation, address, query, body,
     const isPost = operation === "chat";
     const headers = { "X-API-Key": apiKey, Accept: "application/json" };
     if (isPost) headers["Content-Type"] = "application/json";
-    if (isString(clientIp) && clientIp && clientIp !== "unknown") {
+    if (isString(clientIp) && net.isIP(clientIp) !== 0) {
       headers["X-PayGuard-Client-IP"] = clientIp;
     }
     const response = await fetchImpl(upstreamUrl, {

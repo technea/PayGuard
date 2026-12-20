@@ -16,6 +16,7 @@
 import { proxyStockShieldRequest } from "../stockshield-proxy.mjs";
 import { calculateTrade } from "../../public/assets/js/calculators-core.js";
 import { interpretResult } from "./stockshield-interpret.mjs";
+import { currentClientIp } from "./request-context.mjs";
 
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 const SOURCE = "PayGuard StockShield backend";
@@ -74,7 +75,7 @@ async function call(proxy, args, now) {
   const started = now().toISOString();
   let result;
   try {
-    result = await proxy({ ...args, clientIp: "mcp" });
+    result = await proxy({ ...args, clientIp: currentClientIp() });
   } catch {
     result = { status: 502, body: { error: "StockShield service could not be reached. The evidence is unavailable." } };
   }
