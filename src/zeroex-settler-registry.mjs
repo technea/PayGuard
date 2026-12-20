@@ -108,15 +108,17 @@ export async function fetchBaseTransactionReceipt(hash, {
     const status = receiptStatus === "0x1" ? "CONFIRMED" : receiptStatus === "0x0" ? "FAILED" : "UNKNOWN";
     const transferTopic = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
     const transferLogs = [];
-    let transferLogsComplete = true;
+    let transferLogsComplete = Array.isArray(receipt.logs);
     for (const log of Array.isArray(receipt.logs) ? receipt.logs : []) {
       const topics = Array.isArray(log?.topics) ? log.topics : [];
       if (String(topics[0] || "").toLowerCase() !== transferTopic) continue;
       const address = typeof log.address === "string" ? log.address.toLowerCase() : "";
       const data = typeof log.data === "string" ? log.data.toLowerCase() : "";
-      if (!ADDRESS_RE.test(address) || topics.length < 3 ||
+      if (!ADDRESS_RE.test(address) || topics.length !== 3 ||
           !/^0x[0-9a-f]{64}$/i.test(String(topics[1] || "")) ||
           !/^0x[0-9a-f]{64}$/i.test(String(topics[2] || "")) ||
+          String(topics[1]).slice(2, 26) !== "0".repeat(24) ||
+          String(topics[2]).slice(2, 26) !== "0".repeat(24) ||
           !/^0x[0-9a-f]{64}$/i.test(data)) {
         transferLogsComplete = false;
         continue;
