@@ -69,3 +69,25 @@ test("rejects invalid wallet addresses without contacting the explorer", async (
   assert.equal(result.status, "ERROR");
   assert.equal(called, false);
 });
+
+test("uses safe explorer cursors to load the next page without forwarding arbitrary query keys", async () => {
+  const urls = [];
+  const fetchImpl = async url => {
+    urls.push(new URL(url));
+    return { ok: true, json: async () => ({ items: [], next_page_params: null }) };
+  };
+  await fetchBaseWalletActivity(WALLET, {
+    fetchImpl,
+    transactionCursor: { block_number: 100, index: 4, items_count: 50, malicious: "no" },
+    transferCursor: { block_number: 90, index: 2, items_count: 50, injected: "no" },
+    maxPages: 1
+  });
+  assert.equal(urls.length, 2);
+  assert.equal(urls[0].searchParams.get("block_number"), "100");
+  assert.equal(urls[0].searchParams.get("index"), "4");
+  assert.equal(urls[0].searchParams.has("malicious"), false);
+  assert.equal(urls[1].searchParams.get("block_number"), "90");
+  assert.equal(urls[1].searchParams.get("index"), "2");
+  assert.equal(urls[1].searchParams.get("type"), "ERC-20");
+  assert.equal(urls[1].searchParams.has("injected"), false);
+});
