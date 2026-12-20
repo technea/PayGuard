@@ -11,6 +11,7 @@ import {
   payGuardCheckTokenSecurity,
   payGuardCheckAddressSecurity,
   payGuardScanWalletTokens,
+  payGuardGetWalletPortfolio,
   payGuardAnalyzeNearSecurity,
   payGuardInspectZeroExPrice,
   payGuardInspectZeroExQuote,
@@ -26,6 +27,7 @@ import { evaluateBuyExecutability, parseDecimalAmount, BASE_USDC_ADDRESS, BUY_MA
 import { verifyZeroExSettlerTarget, fetchBaseTransactionReceipt } from "./src/zeroex-settler-registry.mjs";
 import { ZEROEX_ALLOWANCE_HOLDER_BASE } from "./src/zeroex-decoder.mjs";
 import { getStockShieldFeatureFlags } from "./src/stockshield-feature-flags.mjs";
+import { fetchBaseWalletActivity } from "./src/base-wallet-dashboard.mjs";
 import { analyzeUrlWithEvidence, analyzeStockUrlWithEvidence } from "./src/url-analysis-service.mjs";
 import { inspectDomainIntelligence } from "./src/domain-intelligence.mjs";
 import { inspectThreatIntelligence, inspectThreatAddress, getThreatIntelligenceSourceStatus } from "./src/threat-intelligence.mjs";
@@ -983,6 +985,59 @@ async function requestHandler(req, res) {
         const verification = await fetchBaseTransactionReceipt(hash, { expectedFrom, expectedTo });
         statusCode = verification.status === "UNKNOWN" ? 503 : verification.status === "MISMATCH" ? 409 : verification.status === "ERROR" ? 400 : 200;
         return sendJson(res, statusCode, verification, { "cache-control": "private, no-store" });
+      }
+      if (req.method === "GET" && parsed.pathname === "/api/wallet/portfolio") {
+        if (!getStockShieldFeatureFlags().walletDashboardEnabled) return sendJson(res, 503, { error: "Wallet dashboard is disabled. Enable STOCKSHIELD_WALLET_DASHBOARD_ENABLED after staging validation." });
+        if (!checkRateLimit(clientIp)) return sendJson(res, 429, { error: "Rate limit exceeded. Try again later." });
+        const walletAddress = parsed.searchParams.get("address") || "";
+        if (!/^0x[a-fA-F0-9]{40}$/.test(walletAddress)) return sendJson(res, 400, { error: "A valid Base wallet address is required." });
+        const requestedPortfolioPages = Number(parsed.searchParams.get("pages") || "3");
+        const portfolioPages = Number.isInteger(requestedPortfolioPages) ? Math.max(1, Math.min(5, requestedPortfolioPages)) : 3;
+        const pageKey = parsed.searchParams.get("pageKey") || undefined;
+        const portfolio = await payGuardGetWalletPortfolio({ walletAddress, maxPages: portfolioPages, maxCount: 250, pageKey });
+        statusCode = portfolio?.status === "ERROR" ? 502 : 200;
+        return sendJson(res, statusCode, portfolio, { "cache-control": "private, no-store" });
+      }
+      if (req.method === "GET" && parsed.pathname === "/api/wallet/activity") {
+        if (!getStockShieldFeatureFlags().walletDashboardEnabled) return sendJson(res, 503, { error: "Wallet dashboard is disabled. Enable STOCKSHIELD_WALLET_DASHBOARD_ENABLED after staging validation." });
+        if (!checkRateLimit(clientIp)) return sendJson(res, 429, { error: "Rate limit exceeded. Try again later." });
+        const walletAddress = parsed.searchParams.get("address") || "";
+        if (!/^0x[a-fA-F0-9]{40}$/.test(walletAddress)) return sendJson(res, 400, { error: "A valid Base wallet address is required." });
+        const requestedPages = Number(parsed.searchParams.get("pages") || "3");
+        const maxPages = Number.isInteger(requestedPages) ? Math.max(1, Math.min(5, requestedPages)) : 3;
+        let cursor = null;
+        const cursorEncoded = parsed.searchParams.get("cursor");
+        if (cursorEncoded) {
+          try {
+            const parsedCursor = JSON.parse(Buffer.from(cursorEncoded, "base64url").toString("utf8"));
+            const safeCursor = value => {
+              if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+              const output = {};
+              for (const key of ["block_number", "index", "items_count", "transaction_index"]) {
+                const item = value[key];
+                if (typeof item === "string" && item.length <= 80 || typeof item === "number" && Number.isSafeInteger(item)) output[key] = item;
+              }
+              return Object.keys(output).length ? output : null;
+            };
+            cursor = {
+              transactions: safeCursor(parsedCursor?.transactions),
+              transfers: safeCursor(parsedCursor?.transfers)
+            };
+            if (!cursor.transactions && !cursor.transfers) return sendJson(res, 400, { error: "Invalid wallet activity pagination cursor." });
+          } catch {
+            return sendJson(res, 400, { error: "Invalid wallet activity pagination cursor." });
+          }
+        }
+        const activity = await fetchBaseWalletActivity(walletAddress, {
+          apiKey: process.env.BLOCKSCOUT_PRO_API_KEY || process.env.BLOCKSCOUT_API_KEY || "",
+          maxPages,
+          transactionCursor: cursor?.transactions || null,
+          transferCursor: cursor?.transfers || null,
+          skipTransactions: Boolean(cursor && cursor.transactions === null),
+          skipTransfers: Boolean(cursor && cursor.transfers === null)
+        });
+        statusCode = activity?.status === "ERROR" ? 400 : activity?.status === "UNAVAILABLE" ? 503 : 200;
+        return sendJson(res, statusCode, activity, { "cache-control": "private, no-store" });
       }
       const readOnlyRoutes = {
         "/api/stockshield/liquidity": "liquidity",
