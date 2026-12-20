@@ -226,6 +226,7 @@ export function calculateReconciledStockPnl({
 
   const validBuys = (Array.isArray(localRecords) ? localRecords : []).filter(record =>
     record?.kind === "BUY" &&
+    record.status === "CONFIRMED" &&
     String(record.walletAddress || "").toLowerCase() === wallet &&
     Number(record.chainId) === 8453 &&
     record.receiptVerified === true &&
