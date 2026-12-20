@@ -334,6 +334,25 @@ const READERS = {
  * @param {string} tool
  * @param {{status:string, data:any, errors:string[], warnings?:any[]}} ctx
  */
+function buyIntentReading(data) {
+  const r = blank();
+  const decision = text(data?.decision) || "BLOCKED";
+  const blockedBy = list(data?.blockedBy).filter(v => typeof v === "string");
+  if (decision === "READY_FOR_USER_SIGNATURE" && data?.executable === true && data?.transaction && data?.executionEnabled === true) {
+    r.headline = "The Base Mainnet stock-buy quote passed the configured preflight gate and is ready only for separate user-wallet review.";
+    r.observed.push("This MCP call did not connect to a wallet, sign, approve, submit or broadcast a transaction.");
+    r.not_confirmed.push("No purchase has occurred. The wallet must display and review the exact transaction, then the user must explicitly approve it.");
+    r.not_confirmed.push("0x Settler inner DEX actions are not fully decoded and safetyProof remains false.");
+  } else {
+    r.headline = "The stock-buy quote is blocked; no transaction is available for signing.";
+    if (blockedBy.length) r.observed.push("Blocking checks: " + blockedBy.join(", ") + ".");
+    if (data?.executionEnabled === false) r.observed.push("The server-side buy execution flag is disabled.");
+    r.not_confirmed.push("No purchase has occurred. Do not describe this result as a buy, fill or completed order.");
+  }
+  r.meaning.push("This tool prepares a route-specific 0x quote and applies the existing StockShield risk gate. It is not a wallet executor.");
+  return r;
+}
+
 export function interpretResult(tool, { status, data, errors = [], warnings = [] }) {
   try {
     let r;
@@ -346,7 +365,7 @@ export function interpretResult(tool, { status, data, errors = [], warnings = []
       r.headline = `No evidence was returned: the ${tool} lookup is unavailable.`;
       r.not_confirmed.push(...errors, "Nothing can be concluded from this call. Missing evidence is not a safe or clean result, and unavailable values are not zero.");
     } else {
-      r = READERS[tool]?.(data) ?? blank();
+      r = tool === "prepare_stock_buy_intent" ? buyIntentReading(data) : (READERS[tool]?.(data) ?? blank());
       if (!r.headline) r.headline = `${tool} returned status ${status}.`;
       if (status === "PARTIAL") r.not_confirmed.push("Some parts of this result are incomplete or unavailable; see the errors and per-source states.");
       for (const e of errors) r.not_confirmed.push(e);
@@ -368,7 +387,7 @@ export function interpretResult(tool, { status, data, errors = [], warnings = []
  * pick tools for an intent and how to write the answer. It adds no capability.
  */
 export const SERVER_INSTRUCTIONS = [
-  "PayGuard StockShield MCP: read-only, advisory evidence about tokenized stocks on Base (chain 8453). It cannot sign, trade, swap, approve or transfer.",
+  "PayGuard StockShield MCP: read-only market/security evidence plus unsigned stock-buy quote preparation for tokenized stocks on Base (chain 8453). It cannot sign, approve, submit or broadcast a transaction.",
   "",
   "Answer the question the user actually asked. Do not ask the user for anything a tool can retrieve. Remember a stock, ticker or address mentioned earlier in the conversation and reuse it. Call only the tools whose evidence the question needs.",
   "",
@@ -380,6 +399,7 @@ export const SERVER_INSTRUCTIONS = [
   "- Is it risky? -> verify_stock_contract + get_stock_risk_report.",
   "- Complete assessment -> search_stocks if only a ticker is known, then the identity, price, liquidity, NAV and risk tools.",
   "- Position size -> calculate_position. Risk of an existing position -> calculate_risk.",
+  "- The user explicitly asks to prepare a stock purchase -> resolve the exact contract, run verify_stock_contract, then prepare_stock_buy_intent with the user's wallet address and requested USDC amount. This only prepares and risk-checks a quote; it never executes the purchase.",
   "A ticker alone never identifies a token. If search returns several matches, show them and ask which one, or use the address.",
   "",
   "Every tool result has `interpretation` (headline, observed, meaning, not_confirmed, follow_up) built only from the backend values, plus the verbatim backend body in `data`. Build the answer from them:",
@@ -389,7 +409,8 @@ export const SERVER_INSTRUCTIONS = [
   "- Use only values the tools returned. Never invent a price, liquidity figure, timestamp or status.",
   "- UNVERIFIED stays unverified, NOT_CHECKED stays not checked, PARTIAL means incomplete evidence, UNAVAILABLE means a lookup failed (name the failed operation from `sources`/`errors`).",
   "- A missing value is unknown, never zero. Missing risk evidence never means safe. A ticker match never means a verified contract.",
-  "- Aggregate liquidity is provider-reported depth, not executable depth; never infer price impact from it. A Chainlink/issuer NAV is a reference, not an executable price. Never present a quote.",
+  "- Aggregate liquidity is provider-reported depth, not executable depth; never infer price impact from it. A Chainlink/issuer NAV is a reference, not an executable price. Never present observed market data as an executable quote.",
+  "- A prepare_stock_buy_intent result is not a purchase, fill or user authorization. Report its exact blocked/preflight status. Never sign, approve or broadcast; the user must review any unsigned transaction in their own wallet. No sell-order MCP tool is available.",
   "- Avoid filler such as \"looks fine\" or \"check official sources\" when the tools gave a specific finding; state the finding.",
   "- Results are observations, not an audit or investment advice."
 ].join("\n");
