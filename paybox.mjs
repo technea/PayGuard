@@ -115,7 +115,7 @@ export function build402Challenge(resource, priceAtomic = X402_CONFIG.defaultPri
       }
     };
   }
-  if (typeof priceAtomic !== "string" || !/^[1-9]\\d*$/.test(priceAtomic)) {
+  if (typeof priceAtomic !== "string" || !/^[1-9]\d*$/.test(priceAtomic)) {
     return {
       status: 500,
       headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
@@ -261,7 +261,7 @@ export async function verifyPaymentProof(paymentProofHeader, resource, priceAtom
   }
 
   const isLive = options.liveFacilitator === true || process.env.X402_LIVE_SETTLEMENT === "true";
-  const facilitatorUrl = String(options.facilitatorUrl || config.facilitatorUrl || "").replace(/\\/+$/, "");
+  const facilitatorUrl = String(options.facilitatorUrl || config.facilitatorUrl || "").replace(/\/+$/, "");
 
   // On Base Mainnet, payment signatures are never accepted on structure alone.
   // Mock/simulation is only available to explicitly opted-in unit tests.
