@@ -142,7 +142,7 @@ test("Settler recipient, buy token and minimum output are independently checked"
 });
 
 test("missing or unverified Settler registry evidence always blocks", async () => {
-  for (const settlerRegistry of [undefined, { status: "UNKNOWN", verified: false, target: SETTLER }, { status: "BLOCKED", verified: false, target: SETTLER }]) {
+  for (const settlerRegistry of [null, { status: "UNKNOWN", verified: false, target: SETTLER }, { status: "BLOCKED", verified: false, target: SETTLER }]) {
     const result = await decide({ settlerRegistry });
     assert.equal(result.executable, false);
     assert.ok(result.blockedBy.includes("settler_registry"));
