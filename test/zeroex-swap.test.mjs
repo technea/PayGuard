@@ -309,8 +309,9 @@ test('6. Quote adapter decodes AllowanceHolder.exec, keeps allowanceTarget & iss
     }
   );
 
-  assert.equal(res.verdict, 'UNVERIFIED');
+  assert.equal(res.verdict, 'REVIEW'); // malformed nested Settler envelope is a blocking high-severity finding
   assert.equal(res.dataStatus, 'INCOMPLETE');
+  assert.ok(res.reasonCodes.includes('SETTLER_EXECUTION_ENVELOPE_UNVERIFIED'));
   assert.ok(res.reasonCodes.includes('INCOMPLETE_SIMULATION'));
   assert.equal(res.normalized.allowanceTarget, ZEROEX_ALLOWANCE_HOLDER_BASE);
   assert.equal(res.normalized.allowanceIssueSpender, ZEROEX_ALLOWANCE_HOLDER_BASE);
