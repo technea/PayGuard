@@ -160,3 +160,8 @@ The PR #281 Preview is a UI integration scaffold, not proof that global activity
 9. Complete real-wallet, global-indexer, micro-order, payment-settlement and failure-mode acceptance before Production rollout.
 
 **Product rule:** Show the real chain, not a simulation. An empty dashboard is better than a convincing fake one.
+
+
+## Current MCP quote-preparation increment
+
+The MCP integration now includes `prepare_stock_buy_intent`, sharing the same server-side quote and risk-gate implementation as the dashboard's `POST /api/stockshield/buy-quote` route. It returns a blocked decision when StockShield or 0x evidence is unavailable, or when the server execution flag is disabled. It never signs, approves, submits, or broadcasts. The 0x Settler nested action remains only partially decoded (`safetyProof: false`); a real funded-wallet acceptance test is still required before production execution can be considered.
