@@ -1011,11 +1011,12 @@ async function requestHandler(req, res) {
           try {
             const parsedCursor = JSON.parse(Buffer.from(cursorEncoded, "base64url").toString("utf8"));
             const safeCursor = value => {
+              if (typeof value === "string" && value.length > 0 && value.length <= 1024 && /^[a-zA-Z0-9_+=/-]+$/.test(value)) return value;
               if (!value || typeof value !== "object" || Array.isArray(value)) return null;
               const output = {};
               for (const key of ["block_number", "index", "items_count", "transaction_index"]) {
                 const item = value[key];
-                if (typeof item === "string" && item.length <= 80 || typeof item === "number" && Number.isSafeInteger(item)) output[key] = item;
+                if ((typeof item === "string" && item.length <= 80) || (typeof item === "number" && Number.isSafeInteger(item))) output[key] = item;
               }
               return Object.keys(output).length ? output : null;
             };
@@ -1030,6 +1031,7 @@ async function requestHandler(req, res) {
         }
         const activity = await fetchBaseWalletActivity(walletAddress, {
           apiKey: process.env.BLOCKSCOUT_PRO_API_KEY || process.env.BLOCKSCOUT_API_KEY || "",
+          alchemyApiKey: process.env.ALCHEMY_API_KEY || "",
           maxPages,
           transactionCursor: cursor?.transactions || null,
           transferCursor: cursor?.transfers || null,
