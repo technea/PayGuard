@@ -353,6 +353,23 @@ function buyIntentReading(data) {
   return r;
 }
 
+function sellQuoteReading(data) {
+  const r = blank();
+  const blockedBy = list(data?.blockedBy).filter(v => typeof v === "string");
+  if (data?.quoteReady === true && data?.quote) {
+    r.headline = "The Base stock-to-USDC sell quote passed the configured preflight checks. This is a quote only, not a sale.";
+    r.observed.push("Expected USDC output: " + text(data.quote.buyAmount) + "; minimum output: " + text(data.quote.minBuyAmount) + ".");
+    if (data?.approval?.required === true) r.not_confirmed.push("A separate exact stock-token approval may be required; no approval transaction was created.");
+    r.not_confirmed.push("No sell transaction calldata was returned. No sale, approval, signing or broadcast occurred.");
+  } else {
+    r.headline = "The stock sell quote is blocked; no quote is ready for wallet review.";
+    if (blockedBy.length) r.observed.push("Blocking checks: " + blockedBy.join(", ") + ".");
+    r.not_confirmed.push("No stock was sold and no wallet transaction was prepared.");
+  }
+  r.meaning.push("This tool checks a Base Mainnet stock-to-USDC quote and preflight evidence. It is not a sell executor.");
+  return r;
+}
+
 export function interpretResult(tool, { status, data, errors = [], warnings = [] }) {
   try {
     let r;
