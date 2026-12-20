@@ -96,16 +96,21 @@ export function buildBuyTransaction({ from, chainId, gate, walletAddress, stockA
   return tx;
 }
 
-export function createWalletTransactionRecord({ hash, walletAddress, kind, stockAddress, symbol, usdcAmount, outputAmount, minOutputAmount, status = "PENDING", timestamp = new Date().toISOString() }) {
+export function createWalletTransactionRecord({ hash, walletAddress, kind, stockAddress, symbol, stockDecimals, usdcAmount, outputAmount, minOutputAmount, status = "PENDING", timestamp = new Date().toISOString() }) {
   if (!HASH_RE.test(String(hash || ""))) throw new Error("Wallet returned an invalid transaction hash.");
   if (!ADDRESS_RE.test(String(walletAddress || ""))) throw new Error("Transaction history requires the signing wallet address.");
   if (!["APPROVAL", "BUY"].includes(kind)) throw new Error("Unsupported wallet transaction kind.");
+  const decimals = Number(stockDecimals);
+  if (kind === "BUY" && (!Number.isInteger(decimals) || decimals < 0 || decimals > 36)) {
+    throw new Error("Buy transaction history requires valid stock-token decimals.");
+  }
   return {
     hash: hash.toLowerCase(),
     walletAddress: walletAddress.toLowerCase(),
     chainId: 8453,
     kind,
     stockAddress: ADDRESS_RE.test(String(stockAddress || "")) ? stockAddress.toLowerCase() : null,
+    stockDecimals: kind === "BUY" ? decimals : null,
     symbol: typeof symbol === "string" ? symbol.slice(0, 24) : null,
     usdcAmount: typeof usdcAmount === "string" ? usdcAmount.slice(0, 40) : null,
     outputAmount: typeof outputAmount === "string" ? outputAmount.slice(0, 60) : null,
