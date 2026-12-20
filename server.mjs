@@ -72,6 +72,22 @@ function loadStockShieldAgentHtml() {
 }
 let cachedStockShieldAgentHtml = "";
 
+function loadStockPnlHtml() {
+  const candidates = [
+    new URL("./public/stock-pnl.html", import.meta.url),
+    path.join(process.cwd(), "public", "stock-pnl.html")
+  ];
+  for (const candidate of candidates) {
+    try {
+      return readFileSync(candidate, "utf8");
+    } catch {
+      // Try the next deployment path.
+    }
+  }
+  return "";
+}
+let cachedStockPnlHtml = "";
+
 function loadStockUrlAnalysisHtml() {
   try { return readFileSync(new URL("./public/stock-url-analysis.html", import.meta.url), "utf8"); }
   catch { return ""; }
@@ -743,6 +759,18 @@ async function requestHandler(req, res) {
         "access-control-allow-origin": "*"
       });
       return res.end(responseHtml);
+    }
+
+    if (req.method === "GET" && parsed.pathname === "/stock-pnl") {
+      if (!cachedStockPnlHtml) cachedStockPnlHtml = loadStockPnlHtml();
+      const page = cachedStockPnlHtml || "<!doctype html><title>Stock P&L unavailable</title><h1>Stock P&L workspace unavailable</h1>";
+      res.writeHead(200, {
+        "content-type": "text/html; charset=utf-8",
+        "content-length": Buffer.byteLength(page),
+        "cache-control": "no-cache",
+        "access-control-allow-origin": "*"
+      });
+      return res.end(page);
     }
 
     if (req.method === "GET" && parsed.pathname === "/calculators") {
