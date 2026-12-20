@@ -1514,7 +1514,8 @@
           (warnings.length ? " · " + warnings.slice(0, 2).join(" · ") : "");
         walletActivityStatus.textContent = "Explorer: " + (activity.provider || "unavailable") +
           " · " + (activity.transactionCount ?? walletActivityItems.length) + " indexed transactions loaded" +
-          ((activity.hasMoreTransactions || activity.hasMoreTokenTransfers) ? " · older history available" : "");
+          ((activity.hasMoreTransactions || activity.hasMoreTokenTransfers) ? " · older history available" : "") +
+          (receiptUpdates ? " · " + receiptUpdates + " pending PayGuard buy receipt(s) reconciled" : "");
         loadMoreActivityBtn.hidden = !(walletActivityCursor?.transactions || walletActivityCursor?.transfers);
         loadMoreHoldingsBtn.hidden = !walletPortfolioPageKey;
       } catch (error) {
