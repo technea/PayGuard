@@ -422,9 +422,22 @@ test("GET /stockshield/workstation preserves the existing StockShield agent work
   const html = await response.text();
   assert.match(html, /Tokenized Stock Security on Base/);
   assert.match(html, /api\/stockshield\/chat/);
-  assert.match(html, /id="executeBuyBtn"/);
-  assert.match(html, /loadStockShieldFeatureFlags/);
-  assert.match(html, /\/api\/stockshield\/buy-quote/);
+  assert.match(html, /id="portfolioSection"/);
+  assert.match(html, /\/api\/wallet\/portfolio/);
+  assert.match(html, /\/api\/wallet\/activity/);
+});
+
+test("wallet dashboard endpoints are reachable but disabled by default", async () => {
+  const address = "0x1111111111111111111111111111111111111111";
+  for (const path of [
+    "/api/wallet/portfolio?address=" + address,
+    "/api/wallet/activity?address=" + address
+  ]) {
+    const response = await fetch(baseUrl + path);
+    assert.equal(response.status, 503, path + " must be guarded, not fall through to 404");
+    const body = await response.json();
+    assert.match(body.error, /Wallet dashboard is disabled/);
+  }
 });
 
 test("Base receipt verification route is reachable and validates input", async () => {
