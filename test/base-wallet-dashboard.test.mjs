@@ -176,3 +176,34 @@ test("Alchemy wallet activity cursors load only the remaining stream", async () 
   assert.equal(result.hasMoreTokenTransfers, false);
 });
 
+
+test("retries Alchemy HTTP 429 with bounded backoff before reporting history unavailable", async () => {
+  let alchemyCalls = 0;
+  const transfer = {
+    category: "erc20",
+    from: WALLET,
+    to: "0x3333333333333333333333333333333333333333",
+    value: 1,
+    asset: "USDC",
+    hash: HASH,
+    rawContract: { address: TOKEN, decimal: "0x6", value: "0xf4240" },
+    metadata: { blockTimestamp: "2026-12-20T08:00:00Z" }
+  };
+  const fetchImpl = async (_url, options = {}) => {
+    if (options.method !== "POST") return { ok: false, status: 403, json: async () => ({}) };
+    alchemyCalls += 1;
+    if (alchemyCalls === 1) {
+      return { ok: false, status: 429, headers: { get: () => null }, json: async () => ({}) };
+    }
+    const query = JSON.parse(options.body).params[0];
+    return {
+      ok: true,
+      json: async () => ({ result: { transfers: query.fromAddress ? [transfer] : [] } })
+    };
+  };
+  const result = await fetchBaseWalletActivity(WALLET, { fetchImpl, alchemyApiKey: "test-key", maxPages: 1 });
+  assert.equal(result.status, "SUCCESS");
+  assert.equal(result.provider, "Alchemy Base Mainnet");
+  assert.equal(alchemyCalls, 3, "one retry plus the second address direction");
+  assert.equal(result.transactionCount, 1);
+});
