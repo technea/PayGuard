@@ -114,3 +114,255 @@ export function createWalletTransactionRecord({ hash, walletAddress, kind, stock
     timestamp
   };
 }
+
+
+const ERC20_TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+
+function asNonNegativeBigInt(value) {
+  try {
+    if (typeof value !== "string" && typeof value !== "number" && typeof value !== "bigint") return null;
+    const parsed = BigInt(value);
+    return parsed >= 0n ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function transferLogParts(log) {
+  const topics = Array.isArray(log?.topics) ? log.topics : [];
+  if (String(topics[0] || "").toLowerCase() !== ERC20_TRANSFER_TOPIC ||
+      !ADDRESS_RE.test(String(log?.address || "")) ||
+      !/^0x[0-9a-f]{64}$/i.test(String(topics[1] || "")) ||
+      !/^0x[0-9a-f]{64}$/i.test(String(topics[2] || "")) ||
+      !/^0x[0-9a-f]{64}$/i.test(String(log?.data || ""))) return null;
+  return {
+    token: String(log.address).toLowerCase(),
+    from: ("0x" + String(topics[1]).slice(-40)).toLowerCase(),
+    to: ("0x" + String(topics[2]).slice(-40)).toLowerCase(),
+    amount: BigInt(log.data)
+  };
+}
+
+/**
+ * Derive a PayGuard buy's actual fill from a verified Base receipt.
+ * Quote values are deliberately not used as acquisition cost or quantity.
+ */
+export function extractVerifiedBuyFill(record, receipt) {
+  const unavailable = reason => ({ status: "UNAVAILABLE", reason });
+  const wallet = String(record?.walletAddress || "").toLowerCase();
+  const stock = String(record?.stockAddress || "").toLowerCase();
+  const hash = String(record?.hash || "").toLowerCase();
+  const decimals = Number(record?.stockDecimals);
+  if (record?.kind !== "BUY" || !ADDRESS_RE.test(wallet) || !ADDRESS_RE.test(stock) ||
+      stock === BASE_USDC_ADDRESS || !HASH_RE.test(hash) ||
+      !Number.isInteger(decimals) || decimals < 0 || decimals > 36) {
+    return unavailable("Buy record is missing a valid wallet, stock token, transaction hash or token precision.");
+  }
+  if (receipt?.status !== "CONFIRMED" || receipt?.verified !== true || receipt?.chainId !== 8453 ||
+      String(receipt?.transactionHash || "").toLowerCase() !== hash ||
+      String(receipt?.from || "").toLowerCase() !== wallet ||
+      String(receipt?.to || "").toLowerCase() !== ZEROEX_ALLOWANCE_HOLDER_BASE) {
+    return unavailable("The Base receipt is not independently confirmed for this wallet and canonical 0x execution target.");
+  }
+  if (receipt.transferLogsComplete !== true || !Array.isArray(receipt.transferLogs)) {
+    return unavailable("The Base receipt did not provide a complete transfer-log set.");
+  }
+
+  let usdcOut = 0n;
+  let usdcIn = 0n;
+  let stockOut = 0n;
+  let stockIn = 0n;
+  for (const rawLog of receipt.transferLogs) {
+    const log = transferLogParts(rawLog);
+    if (!log) return unavailable("A transfer log was malformed; cost basis was withheld.");
+    if (log.token === BASE_USDC_ADDRESS) {
+      if (log.from === wallet) usdcOut += log.amount;
+      if (log.to === wallet) usdcIn += log.amount;
+    }
+    if (log.token === stock) {
+      if (log.from === wallet) stockOut += log.amount;
+      if (log.to === wallet) stockIn += log.amount;
+    }
+  }
+
+  const usdcSpent = usdcOut - usdcIn;
+  const stockReceived = stockIn - stockOut;
+  if (usdcSpent <= 0n || stockReceived <= 0n) {
+    return unavailable("Receipt logs do not prove both a net USDC spend and a net stock-token acquisition to this wallet.");
+  }
+
+  let gasFeeWei = null;
+  const gasUsed = asNonNegativeBigInt(receipt.gasUsed);
+  const gasPrice = asNonNegativeBigInt(receipt.effectiveGasPrice);
+  if (gasUsed !== null && gasPrice !== null) gasFeeWei = (gasUsed * gasPrice).toString();
+
+  return {
+    status: "VERIFIED",
+    receiptVerified: true,
+    actualUsdcSpentAtomic: usdcSpent.toString(),
+    actualStockReceivedAtomic: stockReceived.toString(),
+    stockDecimals: decimals,
+    receiptBlockNumber: typeof receipt.blockNumber === "string" ? receipt.blockNumber : null,
+    gasFeeWei
+  };
+}
+
+/**
+ * Calculate unrealized P&L only when PayGuard-recorded buy fills fully reconcile
+ * with the complete wallet history and the current indexed token balance.
+ * It intentionally does not infer sells, external acquisition cost or tax basis.
+ */
+export function calculateReconciledStockPnl({
+  walletAddress,
+  localRecords = [],
+  holdings = [],
+  activityItems = [],
+  activityComplete = false,
+  portfolioComplete = false,
+  prices = new Map()
+} = {}) {
+  const wallet = String(walletAddress || "").toLowerCase();
+  if (!ADDRESS_RE.test(wallet)) return { status: "UNAVAILABLE", positions: [], reason: "A connected Base wallet is required." };
+
+  const validBuys = (Array.isArray(localRecords) ? localRecords : []).filter(record =>
+    record?.kind === "BUY" &&
+    String(record.walletAddress || "").toLowerCase() === wallet &&
+    Number(record.chainId) === 8453 &&
+    record.receiptVerified === true &&
+    ADDRESS_RE.test(String(record.stockAddress || "")) &&
+    /^\d+$/.test(String(record.actualUsdcSpentAtomic || "")) &&
+    /^\d+$/.test(String(record.actualStockReceivedAtomic || "")) &&
+    Number.isInteger(Number(record.stockDecimals)) &&
+    Number(record.stockDecimals) >= 0 && Number(record.stockDecimals) <= 36
+  );
+
+  const invalidBuyCount = (Array.isArray(localRecords) ? localRecords : []).filter(record =>
+    record?.kind === "BUY" &&
+    String(record.walletAddress || "").toLowerCase() === wallet &&
+    record.status === "CONFIRMED" &&
+    record.receiptVerified !== true
+  ).length;
+
+  if (!validBuys.length) {
+    return {
+      status: "EMPTY",
+      positions: [],
+      invalidBuyCount,
+      reason: invalidBuyCount
+        ? "Confirmed PayGuard buys exist, but their receipts do not contain a verifiable actual fill."
+        : "No verified PayGuard buy fills are saved in this browser for this wallet."
+    };
+  }
+
+  const groups = new Map();
+  for (const record of validBuys) {
+    const address = String(record.stockAddress).toLowerCase();
+    let group = groups.get(address);
+    if (!group) {
+      group = { address, symbol: typeof record.symbol === "string" ? record.symbol : "Stock", hashes: new Set(), quantity: 0n, cost: 0n, decimals: Number(record.stockDecimals) };
+      groups.set(address, group);
+    }
+    if (group.decimals !== Number(record.stockDecimals)) {
+      group.precisionMismatch = true;
+      continue;
+    }
+    group.hashes.add(String(record.hash || "").toLowerCase());
+    group.quantity += BigInt(record.actualStockReceivedAtomic);
+    group.cost += BigInt(record.actualUsdcSpentAtomic);
+  }
+
+  const balanceByAddress = new Map();
+  for (const holding of Array.isArray(holdings) ? holdings : []) {
+    const address = String(holding?.contractAddress || holding?.address || "").toLowerCase();
+    if (!ADDRESS_RE.test(address)) continue;
+    const amount = asNonNegativeBigInt(String(holding.balanceRaw ?? ""));
+    if (amount === null) continue;
+    const decimals = Number(holding.decimals ?? 18);
+    if (!balanceByAddress.has(address)) balanceByAddress.set(address, { amount: 0n, decimals });
+    const current = balanceByAddress.get(address);
+    if (current.decimals !== decimals) current.precisionMismatch = true;
+    current.amount += amount;
+  }
+
+  const positions = [];
+  for (const group of groups.values()) {
+    const balance = balanceByAddress.get(group.address);
+    const unmatchedTransfers = (Array.isArray(activityItems) ? activityItems : []).reduce((count, item) => {
+      const hash = String(item?.hash || "").toLowerCase();
+      if (group.hashes.has(hash)) return count;
+      return count + (Array.isArray(item?.transfers) ? item.transfers.filter(transfer =>
+        String(transfer?.tokenAddress || "").toLowerCase() === group.address &&
+        (String(transfer?.from || "").toLowerCase() === wallet || String(transfer?.to || "").toLowerCase() === wallet)
+      ).length : 0);
+    }, 0);
+
+    let status = "COMPLETE";
+    let reason = null;
+    if (!activityComplete || !portfolioComplete) {
+      status = "PARTIAL";
+      reason = "Load all available Base activity and portfolio pages before cost basis can be reconciled.";
+    } else if (group.precisionMismatch || balance?.precisionMismatch || !balance ||
+        balance.decimals !== group.decimals || balance.amount !== group.quantity || unmatchedTransfers > 0) {
+      status = "UNRECONCILED";
+      reason = "Current balance or indexed transfer history includes movements not represented by verified PayGuard buys; cost basis is withheld.";
+    }
+
+    const price = prices instanceof Map ? prices.get(group.address) : prices?.[group.address];
+    const currentPrice = Number(price);
+    let costBasisUsd = null;
+    let currentValueUsd = null;
+    let unrealizedPnlUsd = null;
+    let unrealizedPnlPercent = null;
+    if (status === "COMPLETE") {
+      if (!Number.isFinite(currentPrice) || currentPrice <= 0) {
+        status = "PRICE_UNAVAILABLE";
+        reason = "A live StockShield market price is not available for this token.";
+      } else {
+        costBasisUsd = Number(group.cost) / 1_000_000;
+        const currentBalance = Number(group.quantity) / (10 ** group.decimals);
+        currentValueUsd = currentBalance * currentPrice;
+        unrealizedPnlUsd = currentValueUsd - costBasisUsd;
+        unrealizedPnlPercent = costBasisUsd > 0 ? (unrealizedPnlUsd / costBasisUsd) * 100 : null;
+        if (![costBasisUsd, currentValueUsd, unrealizedPnlUsd].every(Number.isFinite)) {
+          status = "UNAVAILABLE";
+          reason = "Position size exceeds the safe numeric range for display.";
+          costBasisUsd = currentValueUsd = unrealizedPnlUsd = unrealizedPnlPercent = null;
+        }
+      }
+    }
+
+    positions.push({
+      address: group.address,
+      symbol: group.symbol,
+      status,
+      reason,
+      buyCount: group.hashes.size,
+      stockDecimals: group.decimals,
+      quantityAtomic: group.quantity.toString(),
+      usdcCostAtomic: group.cost.toString(),
+      unmatchedTransfers,
+      currentPrice: Number.isFinite(currentPrice) && currentPrice > 0 ? currentPrice : null,
+      costBasisUsd,
+      currentValueUsd,
+      unrealizedPnlUsd,
+      unrealizedPnlPercent
+    });
+  }
+
+  const complete = positions.filter(position => position.status === "COMPLETE");
+  const incompleteCount = positions.length - complete.length;
+  const totalCost = complete.reduce((sum, position) => sum + position.costBasisUsd, 0);
+  const totalValue = complete.reduce((sum, position) => sum + position.currentValueUsd, 0);
+  return {
+    status: incompleteCount ? "PARTIAL" : "COMPLETE",
+    positions,
+    verifiedBuyCount: validBuys.length,
+    invalidBuyCount,
+    completePositionCount: complete.length,
+    incompletePositionCount: incompleteCount,
+    reconciledCostBasisUsd: complete.length ? totalCost : null,
+    reconciledCurrentValueUsd: complete.length ? totalValue : null,
+    reconciledUnrealizedPnlUsd: complete.length ? totalValue - totalCost : null,
+    realizedPnlStatus: "NOT_TRACKED"
+  };
+}
