@@ -427,6 +427,11 @@ test("GET /stockshield/workstation preserves the existing StockShield agent work
   assert.match(html, /\/api\/stockshield\/buy-quote/);
 });
 
+test("Base receipt verification route is reachable and validates input", async () => {
+  const response = await fetch(baseUrl + "/api/base/transaction-receipt?hash=invalid");
+  assert.equal(response.status, 400, "invalid receipt requests must reach the validator, not fall through to 404");
+});
+
 test("GET /workspace serves single-file Web3 security workspace", async () => {
   const response = await fetch(baseUrl + "/workspace");
   assert.equal(response.status, 200);
