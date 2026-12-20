@@ -12,8 +12,18 @@ const SETTLER = "0x2222222222222222222222222222222222222222";
 const AMOUNT = "25000000"; // 25 USDC
 const pad = a => "0".repeat(24) + a.slice(2).toLowerCase();
 const u256 = v => BigInt(v).toString(16).padStart(64, "0");
-const exec = (token = BASE_USDC_ADDRESS, amount = AMOUNT) =>
-  ZEROEX_SELECTORS.ALLOWANCE_HOLDER_EXEC + pad(TAKER) + pad(token) + u256(amount) + pad(SETTLER) + u256(160) + u256(8) + "abcdef0100000000".padEnd(64, "0");
+const settlerExecute = (recipient = TAKER, buyToken = STOCK, minAmountOut = "99000000000000000") => {
+  // execute((address recipient,address buyToken,uint256 minAmountOut),bytes[] actions,bytes32)
+  // The action payload is intentionally opaque; 0x documents DEX-specific action layouts as unstable.
+  const actionArray = u256(1) + u256(32) + u256(4) + "deadbeef".padEnd(64, "0");
+  return "0x1fff991f" + pad(recipient) + pad(buyToken) + u256(minAmountOut) + u256(160) + u256(0) + actionArray;
+};
+const exec = (token = BASE_USDC_ADDRESS, amount = AMOUNT, innerData = settlerExecute()) => {
+  const innerHex = innerData.slice(2);
+  const innerLength = innerHex.length / 2;
+  return ZEROEX_SELECTORS.ALLOWANCE_HOLDER_EXEC + pad(TAKER) + pad(token) + u256(amount) + pad(SETTLER) +
+    u256(160) + u256(innerLength) + innerHex.padEnd(Math.ceil(innerHex.length / 64) * 64, "0");
+};
 
 function zeroExPayload(over = {}) {
   return {
@@ -38,8 +48,8 @@ const verifiedInspection = (over = {}) => ({
     ...over
   }
 });
-async function decide({ payload = zeroExPayload(), inspection = verifiedInspection(), ack = false, slippageBps = 100, amount = AMOUNT } = {}) {
-  return evaluateBuyExecutability({ stockAddress: STOCK, sellAmount: amount, taker: TAKER, slippageBps, inspection, quote: await quoteFor(payload), acknowledgeIncompleteEvidence: ack });
+async function decide({ payload = zeroExPayload(), inspection = verifiedInspection(), ack = false, settlerRegistry = { status: "VERIFIED", verified: true, target: SETTLER }, slippageBps = 100, amount = AMOUNT } = {}) {
+  return evaluateBuyExecutability({ stockAddress: STOCK, sellAmount: amount, taker: TAKER, slippageBps, inspection, quote: await quoteFor(payload), settlerRegistry, acknowledgeIncompleteEvidence: ack });
 }
 const status = (d, id) => d.checks.find(c => c.id === id)?.status;
 
@@ -57,7 +67,9 @@ test("all hard checks pass: READY_FOR_USER_SIGNATURE with exact-amount approval 
   assert.equal(d.transaction.to, ZEROEX_ALLOWANCE_HOLDER_BASE);
   assert.equal(d.transaction.value, "0");
   assert.deepEqual(d.approval, { required: true, token: BASE_USDC_ADDRESS, spender: ZEROEX_ALLOWANCE_HOLDER_BASE, amount: AMOUNT, note: d.approval.note });
-  assert.ok(d.requiredAcknowledgements.includes("INNER_SWAP_CALLDATA_NOT_DECODED"));
+  assert.deepEqual(d.requiredAcknowledgements, []);
+  assert.equal(status(d, "settler_output"), "PASS");
+  assert.equal(status(d, "settler_registry"), "PASS");
   assert.equal(d.safetyProof, false);
   assert.ok(Date.parse(d.expiresAt) > Date.parse(d.quotedAt));
 });
@@ -79,16 +91,17 @@ test("RISK_DETECTED in any StockShield dimension blocks, even with acknowledgeme
   }
 });
 
-test("unknown or missing risk evidence is never a pass: blocked until explicitly acknowledged, and still listed", async () => {
+test("unknown or missing risk evidence blocks buying even when the user acknowledges it", async () => {
   const inspection = verifiedInspection({ oracle: { status: "UNVERIFIED" }, market_manipulation: undefined });
-  const blocked = await decide({ inspection });
-  assert.equal(blocked.executable, false);
-  assert.equal(status(blocked, "stock_oracle"), "UNKNOWN");
-  assert.equal(status(blocked, "stock_market_manipulation"), "UNKNOWN");
-  const acked = await decide({ inspection, ack: true });
-  assert.equal(acked.executable, true);
-  assert.equal(status(acked, "stock_oracle"), "UNKNOWN"); // still visible, never converted to PASS
-  assert.ok(acked.requiredAcknowledgements.some(a => a.startsWith("INCOMPLETE_EVIDENCE")));
+  for (const ack of [false, true]) {
+    const result = await decide({ inspection, ack });
+    assert.equal(result.executable, false);
+    assert.equal(result.transaction, null);
+    assert.equal(status(result, "stock_oracle"), "UNKNOWN");
+    assert.equal(status(result, "stock_market_manipulation"), "UNKNOWN");
+    assert.ok(result.blockedBy.includes("stock_oracle"));
+    assert.ok(result.blockedBy.includes("stock_market_manipulation"));
+  }
 });
 
 test("quote problems block: no liquidity, incomplete, tampered target, wrong token/amount, ETH value, insufficient balance", async () => {
@@ -112,6 +125,28 @@ test("quote problems block: no liquidity, incomplete, tampered target, wrong tok
   const incomplete = await decide({ payload: zeroExPayload({ issues: { allowance: null, balance: null, simulationIncomplete: true, invalidSourcesPassed: [] } }) });
   assert.equal(incomplete.executable, false);
   assert.equal(status(incomplete, "simulation"), "UNKNOWN");
+});
+
+test("Settler recipient, buy token and minimum output are independently checked", async () => {
+  const wrongRecipient = await decide({ payload: zeroExPayload({ transaction: { to: ZEROEX_ALLOWANCE_HOLDER_BASE, data: exec(BASE_USDC_ADDRESS, AMOUNT, settlerExecute("0x4444444444444444444444444444444444444444")), value: "0", gas: "250000" } }) });
+  assert.equal(wrongRecipient.executable, false);
+  assert.ok(wrongRecipient.blockedBy.includes("settler_output"));
+
+  const wrongBuyToken = await decide({ payload: zeroExPayload({ transaction: { to: ZEROEX_ALLOWANCE_HOLDER_BASE, data: exec(BASE_USDC_ADDRESS, AMOUNT, settlerExecute(TAKER, "0x5555555555555555555555555555555555555555")), value: "0", gas: "250000" } }) });
+  assert.equal(wrongBuyToken.executable, false);
+  assert.ok(wrongBuyToken.blockedBy.includes("settler_output"));
+
+  const weakMinOut = await decide({ payload: zeroExPayload({ transaction: { to: ZEROEX_ALLOWANCE_HOLDER_BASE, data: exec(BASE_USDC_ADDRESS, AMOUNT, settlerExecute(TAKER, STOCK, "1")), value: "0", gas: "250000" } }) });
+  assert.equal(weakMinOut.executable, false);
+  assert.ok(weakMinOut.blockedBy.includes("settler_output"));
+});
+
+test("missing or unverified Settler registry evidence always blocks", async () => {
+  for (const settlerRegistry of [undefined, { status: "UNKNOWN", verified: false, target: SETTLER }, { status: "BLOCKED", verified: false, target: SETTLER }]) {
+    const result = await decide({ settlerRegistry });
+    assert.equal(result.executable, false);
+    assert.ok(result.blockedBy.includes("settler_registry"));
+  }
 });
 
 test("a quote that omits allowance details is incomplete and blocked (existing 0x normalization is kept fail-closed)", async () => {
