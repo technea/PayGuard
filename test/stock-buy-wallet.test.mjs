@@ -68,10 +68,12 @@ test("required approval must match exact amount, token and spender", () => {
 });
 
 test("transaction records only accept valid hashes, wallets and transaction kinds", () => {
-  const record = createWalletTransactionRecord({ hash: "0x" + "a".repeat(64), walletAddress: WALLET, kind: "BUY", stockAddress: STOCK, symbol: "NVDAc", usdcAmount: "25", outputAmount: "0.42", minOutputAmount: "0.41" });
+  const record = createWalletTransactionRecord({ hash: "0x" + "a".repeat(64), walletAddress: WALLET, kind: "BUY", stockAddress: STOCK, symbol: "NVDAc", stockDecimals: 18, usdcAmount: "25", outputAmount: "0.42", minOutputAmount: "0.41" });
   assert.equal(record.chainId, 8453);
   assert.equal(record.status, "PENDING");
   assert.equal(record.kind, "BUY");
+  assert.equal(record.stockDecimals, 18);
+  assert.throws(() => createWalletTransactionRecord({ hash: "0x" + "a".repeat(64), walletAddress: WALLET, kind: "BUY", stockAddress: STOCK }), /stock-token decimals/);
   assert.throws(() => createWalletTransactionRecord({ hash: "invalid", walletAddress: WALLET, kind: "BUY" }), /invalid transaction hash/);
   assert.throws(() => createWalletTransactionRecord({ hash: "0x" + "a".repeat(64), walletAddress: WALLET, kind: "SELL" }), /Unsupported/);
 });
