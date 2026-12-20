@@ -1203,7 +1203,7 @@
 
       const list = document.createElement("div");
       list.style.cssText = "display:grid;gap:8px;";
-      for (const token of holdings.slice(0, 100)) {
+      for (const token of holdings.slice(0, 500)) {
         const address = String(token.contractAddress || token.address || "").toLowerCase();
         const stock = stockAddresses.get(address);
         const symbol = token.symbol || stock?.symbol || token.name || "Token";
@@ -1282,7 +1282,7 @@
       ["Time", "Activity", "From / To", "Token movements", "Fee", "Status", "Explorer"].forEach(label => heading.append(makeDashboardCell(label, "th")));
       thead.append(heading);
       const tbody = document.createElement("tbody");
-      for (const item of rows.slice(0, 100)) {
+      for (const item of rows.slice(0, 300)) {
         const tr = document.createElement("tr");
         const date = item.timestamp && Number.isFinite(Date.parse(item.timestamp)) ? new Date(item.timestamp).toLocaleString() : "—";
         const method = item.payGuardKind === "BUY" ? "PayGuard buy · " + (item.payGuardSymbol || "Stock") :
@@ -1355,7 +1355,7 @@
         renderWalletActivity({ items: walletActivityItems }, address);
         const portfolioLabel = portfolio.scanCompletionStatus || portfolio.status || "UNKNOWN";
         const activityLabel = activity.scanCompletionStatus || activity.status || "UNKNOWN";
-        const warnings = [...(portfolio.warnings || []), portfolio.warning, portfolio.paginationWarning, ...(activity.warnings || [])].filter(Boolean);
+        const warnings = [...(portfolio.warnings || []), portfolio.warning, portfolio.paginationWarning, ...(activity.warnings || []), activity.error].filter(Boolean);
         walletDashboardStatus.textContent = "Wallet: " + shortAddress(address) + " · Holdings scan: " + portfolioLabel + " · Activity index: " + activityLabel +
           (warnings.length ? " · " + warnings.slice(0, 2).join(" · ") : "");
         walletActivityStatus.textContent = "Explorer: " + (activity.provider || "unavailable") +
@@ -1384,7 +1384,7 @@
         const response = await fetch("/api/wallet/activity?address=" + encodeURIComponent(connectedWalletAddress) +
           "&pages=3&cursor=" + encodeURIComponent(encodedCursor), { cache: "no-store" });
         const activity = await response.json();
-        if (!response.ok && activity.status === "ERROR") throw new Error(activity.error || "Unable to load older wallet activity.");
+        if (!response.ok && !["PARTIAL", "SUCCESS"].includes(activity.status)) throw new Error(activity.error || activity.warnings?.join("; ") || "Unable to load older wallet activity.");
         const byHash = new Map(walletActivityItems.map(item => [item.hash, item]));
         for (const item of activity.items || []) byHash.set(item.hash, item);
         walletActivityItems = [...byHash.values()].sort((a, b) => String(b.timestamp || "").localeCompare(String(a.timestamp || "")));
