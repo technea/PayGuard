@@ -529,6 +529,7 @@
         <div style="min-width:0;">
           <h3 style="margin:0 0 8px;font-size:15px;">Token holdings</h3>
           <div id="portfolioHoldings" class="muted">No wallet loaded.</div>
+          <button id="loadMoreHoldingsBtn" class="secondary" type="button" hidden style="margin-top:10px;">Load more holdings</button>
         </div>
         <div style="min-width:0;">
           <h3 style="margin:0 0 8px;font-size:15px;">Wallet activity</h3>
@@ -657,6 +658,7 @@
     const buyExplorerLink = document.getElementById("buyExplorerLink");
     const refreshWalletDashboardBtn = document.getElementById("refreshWalletDashboardBtn");
     const loadMoreActivityBtn = document.getElementById("loadMoreActivityBtn");
+    const loadMoreHoldingsBtn = document.getElementById("loadMoreHoldingsBtn");
     const walletDashboardStatus = document.getElementById("walletDashboardStatus");
     const portfolioTotals = document.getElementById("portfolioTotals");
     const portfolioHoldings = document.getElementById("portfolioHoldings");
@@ -669,6 +671,10 @@
     let walletEventsBound = false;
     let latestBuyContext = null;
     let buyInProgress = false;
+    let walletActivityCursor = null;
+    let walletActivityItems = [];
+    let walletPortfolioPageKey = null;
+    let walletPortfolioTokens = [];
     let discoveredStocks = [];
     const MAX_HISTORY_ENTRIES = 12;
     const addressInput = document.getElementById("addressInput");
@@ -1276,42 +1282,103 @@
       walletActivity.append(tableWrap);
     }
 
-    async function refreshWalletDashboard({ pages = 3 } = {}) {
+    async function refreshWalletDashboard() {
       if (!connectedWalletAddress) {
         walletDashboardStatus.textContent = "Connect your Base wallet first. PayGuard does not request access until you click Connect.";
         return;
       }
       refreshWalletDashboardBtn.disabled = true;
       loadMoreActivityBtn.disabled = true;
+      loadMoreHoldingsBtn.disabled = true;
       walletDashboardStatus.textContent = "Loading read-only Base wallet balances and activity...";
+      walletActivityCursor = null;
+      walletActivityItems = [];
+      walletPortfolioPageKey = null;
+      walletPortfolioTokens = [];
       try {
         const address = connectedWalletAddress;
         const [portfolioResponse, activityResponse] = await Promise.all([
-          fetch("/api/wallet/portfolio?address=" + encodeURIComponent(address), { cache: "no-store" }),
-          fetch("/api/wallet/activity?address=" + encodeURIComponent(address) + "&pages=" + encodeURIComponent(String(pages)), { cache: "no-store" })
+          fetch("/api/wallet/portfolio?address=" + encodeURIComponent(address) + "&pages=3", { cache: "no-store" }),
+          fetch("/api/wallet/activity?address=" + encodeURIComponent(address) + "&pages=3", { cache: "no-store" })
         ]);
         const [portfolio, activity] = await Promise.all([portfolioResponse.json(), activityResponse.json()]);
         if (!portfolioResponse.ok && portfolio.status === "ERROR") throw new Error(portfolio.error || "Wallet portfolio scan unavailable.");
-        await renderPortfolioHoldings(portfolio);
-        renderWalletActivity(activity, address);
+        walletPortfolioTokens = Array.isArray(portfolio.tokens) ? portfolio.tokens : [];
+        walletPortfolioPageKey = portfolio.hasMorePages && portfolio.nextPageKey ? portfolio.nextPageKey : null;
+        walletActivityItems = Array.isArray(activity.items) ? activity.items : [];
+        walletActivityCursor = activity.nextCursors || null;
+        await renderPortfolioHoldings({ ...portfolio, tokens: walletPortfolioTokens });
+        renderWalletActivity({ items: walletActivityItems }, address);
         const portfolioLabel = portfolio.scanCompletionStatus || portfolio.status || "UNKNOWN";
         const activityLabel = activity.scanCompletionStatus || activity.status || "UNKNOWN";
-        const warnings = [...(portfolio.warnings || []), ...(activity.warnings || [])].filter(Boolean);
+        const warnings = [...(portfolio.warnings || []), portfolio.warning, portfolio.paginationWarning, ...(activity.warnings || [])].filter(Boolean);
         walletDashboardStatus.textContent = "Wallet: " + shortAddress(address) + " · Holdings scan: " + portfolioLabel + " · Activity index: " + activityLabel +
           (warnings.length ? " · " + warnings.slice(0, 2).join(" · ") : "");
         walletActivityStatus.textContent = "Explorer: " + (activity.provider || "unavailable") +
-          " · " + (activity.transactionCount ?? 0) + " merged transactions" +
-          ((activity.hasMoreTransactions || activity.hasMoreTokenTransfers) ? " · more indexed history exists" : "");
-        loadMoreActivityBtn.hidden = !(activity.hasMoreTransactions || activity.hasMoreTokenTransfers);
+          " · " + (activity.transactionCount ?? walletActivityItems.length) + " indexed transactions loaded" +
+          ((activity.hasMoreTransactions || activity.hasMoreTokenTransfers) ? " · older history available" : "");
+        loadMoreActivityBtn.hidden = !(walletActivityCursor?.transactions || walletActivityCursor?.transfers);
+        loadMoreHoldingsBtn.hidden = !walletPortfolioPageKey;
       } catch (error) {
         walletDashboardStatus.textContent = error.message || "Wallet dashboard refresh failed.";
         walletActivityStatus.textContent = "Wallet history may be unavailable; locally stored PayGuard transaction hashes remain in this browser.";
-        renderWalletActivity({ items: [] }, connectedWalletAddress);
+        renderWalletActivity({ items: walletActivityItems }, connectedWalletAddress);
       } finally {
         refreshWalletDashboardBtn.disabled = false;
         loadMoreActivityBtn.disabled = false;
+        loadMoreHoldingsBtn.disabled = false;
       }
     }
+
+    async function loadMoreWalletActivity() {
+      if (!connectedWalletAddress || !walletActivityCursor || (!walletActivityCursor.transactions && !walletActivityCursor.transfers)) return;
+      loadMoreActivityBtn.disabled = true;
+      try {
+        const encodedCursor = btoa(JSON.stringify(walletActivityCursor)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+        const response = await fetch("/api/wallet/activity?address=" + encodeURIComponent(connectedWalletAddress) +
+          "&pages=3&cursor=" + encodeURIComponent(encodedCursor), { cache: "no-store" });
+        const activity = await response.json();
+        if (!response.ok && activity.status === "ERROR") throw new Error(activity.error || "Unable to load older wallet activity.");
+        const byHash = new Map(walletActivityItems.map(item => [item.hash, item]));
+        for (const item of activity.items || []) byHash.set(item.hash, item);
+        walletActivityItems = [...byHash.values()].sort((a, b) => String(b.timestamp || "").localeCompare(String(a.timestamp || "")));
+        walletActivityCursor = activity.nextCursors || null;
+        renderWalletActivity({ items: walletActivityItems }, connectedWalletAddress);
+        walletActivityStatus.textContent = "Explorer: " + (activity.provider || "Blockscout Base") +
+          " · " + walletActivityItems.length + " indexed transactions loaded" +
+          ((walletActivityCursor?.transactions || walletActivityCursor?.transfers) ? " · older history available" : "");
+        loadMoreActivityBtn.hidden = !(walletActivityCursor?.transactions || walletActivityCursor?.transfers);
+      } catch (error) {
+        walletActivityStatus.textContent = error.message || "Unable to load older wallet activity.";
+      } finally {
+        loadMoreActivityBtn.disabled = false;
+      }
+    }
+
+    async function loadMoreWalletHoldings() {
+      if (!connectedWalletAddress || !walletPortfolioPageKey) return;
+      loadMoreHoldingsBtn.disabled = true;
+      try {
+        const response = await fetch("/api/wallet/portfolio?address=" + encodeURIComponent(connectedWalletAddress) +
+          "&pages=3&pageKey=" + encodeURIComponent(walletPortfolioPageKey), { cache: "no-store" });
+        const portfolio = await response.json();
+        if (!response.ok || portfolio.status === "ERROR") throw new Error(portfolio.error || "Unable to load additional wallet holdings.");
+        const byAddress = new Map(walletPortfolioTokens.map(item => [String(item.contractAddress || "").toLowerCase(), item]));
+        for (const item of portfolio.tokens || []) byAddress.set(String(item.contractAddress || "").toLowerCase(), item);
+        walletPortfolioTokens = [...byAddress.values()];
+        walletPortfolioPageKey = portfolio.hasMorePages && portfolio.nextPageKey ? portfolio.nextPageKey : null;
+        await renderPortfolioHoldings({ ...portfolio, tokens: walletPortfolioTokens });
+        walletDashboardStatus.textContent = "Wallet: " + shortAddress(connectedWalletAddress) +
+          " · " + walletPortfolioTokens.length + " token balances loaded · " + (portfolio.scanCompletionStatus || "UNKNOWN") +
+          (portfolio.warning ? " · " + portfolio.warning : "");
+        loadMoreHoldingsBtn.hidden = !walletPortfolioPageKey;
+      } catch (error) {
+        walletDashboardStatus.textContent = error.message || "Unable to load additional holdings.";
+      } finally {
+        loadMoreHoldingsBtn.disabled = false;
+      }
+    }
+
 
     async function executeStockBuy() {
       if (buyInProgress) return;
@@ -1626,8 +1693,9 @@
     connectWalletBtn.addEventListener("click", connectBaseWallet);
     getSwapQuoteBtn.addEventListener("click", requestStockSwapQuote);
     executeBuyBtn.addEventListener("click", executeStockBuy);
-    refreshWalletDashboardBtn.addEventListener("click", () => refreshWalletDashboard({ pages: 3 }));
-    loadMoreActivityBtn.addEventListener("click", () => refreshWalletDashboard({ pages: 5 }));
+    refreshWalletDashboardBtn.addEventListener("click", refreshWalletDashboard);
+    loadMoreActivityBtn.addEventListener("click", loadMoreWalletActivity);
+    loadMoreHoldingsBtn.addEventListener("click", loadMoreWalletHoldings);
     loadStockDiscovery();
     if (typeof setInterval === "function") setInterval(loadStockDiscovery, 30000);
   </script>
