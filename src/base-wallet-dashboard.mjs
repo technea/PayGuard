@@ -88,13 +88,14 @@ async function fetchAlchemyDirection(wallet, direction, {
       fromBlock: "0x0",
       toBlock: "latest",
       [direction === "from" ? "fromAddress" : "toAddress"]: wallet,
-      category: ["external", "internal", "erc20"],
+      category: ["external", "erc20"],
       withMetadata: true,
       excludeZeroValue: true,
       maxCount: "0x64",
       order: "desc"
     };
-    const params = nextPageKey ? [query, nextPageKey] : [query];
+    if (nextPageKey) query.pageKey = nextPageKey;
+    const params = [query];
     try {
       const response = await fetchImpl(endpoint, {
         method: "POST",
