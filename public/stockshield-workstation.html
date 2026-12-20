@@ -636,6 +636,7 @@
     let walletEventsBound = false;
     let latestBuyContext = null;
     let buyInProgress = false;
+    let stockBuyFeatureFlags = { buyQuoteEnabled: true, buyExecutionEnabled: false, walletDashboardEnabled: false, productionReady: false };
     let discoveredStocks = [];
     const MAX_HISTORY_ENTRIES = 12;
     const addressInput = document.getElementById("addressInput");
@@ -856,6 +857,24 @@
       finally { refreshStocksBtn.disabled = false; }
     }
 
+    async function loadStockShieldFeatureFlags() {
+      try {
+        const response = await fetch("/api/stockshield/feature-flags", { cache: "no-store" });
+        if (!response.ok) throw new Error("Feature flags unavailable.");
+        const flags = await response.json();
+        stockBuyFeatureFlags = {
+          buyQuoteEnabled: flags.buyQuoteEnabled === true,
+          buyExecutionEnabled: flags.buyExecutionEnabled === true,
+          walletDashboardEnabled: flags.walletDashboardEnabled === true,
+          productionReady: false
+        };
+      } catch {
+        // A missing feature-flags response must never enable signing or wallet dashboard reads.
+        stockBuyFeatureFlags = { buyQuoteEnabled: true, buyExecutionEnabled: false, walletDashboardEnabled: false, productionReady: false };
+      }
+      return stockBuyFeatureFlags;
+    }
+
     function getWalletProvider() {
       if (walletProvider && typeof walletProvider.request === "function") return walletProvider;
       try {
@@ -960,7 +979,9 @@
     function renderBuyGate(gate, stock) {
       const failing = (gate.checks || []).filter(item => item.status !== "PASS")
         .map(item => item.status + " · " + item.id + ": " + item.detail);
-      swapQuoteStatus.textContent = "Buy gate: " + gate.decision + (gate.executable ? " · quote expires " + new Date(gate.expiresAt).toLocaleTimeString() : "");
+      const executionEnabled = stockBuyFeatureFlags.buyExecutionEnabled === true;
+      swapQuoteStatus.textContent = "Buy gate: " + gate.decision +
+        (gate.executable ? (executionEnabled ? " · quote expires " + new Date(gate.expiresAt).toLocaleTimeString() : " · wallet execution feature flag OFF") : "");
       swapQuoteResult.textContent = [
         gate.quote ? "Estimated output: " + formatUnits(gate.quote.buyAmount, stock.decimals) + " " + stock.symbol +
           " · Minimum output: " + formatUnits(gate.quote.minBuyAmount, stock.decimals) + " " + stock.symbol : "No executable quote available.",
@@ -970,7 +991,7 @@
         ...(gate.approval?.required ? ["An exact USDC approval to the canonical 0x AllowanceHolder will be required first."] : []),
         ...failing,
         ...(gate.limitations || []),
-        gate.executable ? "Review & Buy will fetch a new quote before any wallet request." : "Buying is blocked until every risk and transaction check passes."
+        gate.executable ? (executionEnabled ? "Review & Buy will fetch a new quote before any wallet request." : "Wallet signing is disabled by default. Enable STOCKSHIELD_BUY_EXECUTION_ENABLED only after staging validation.") : "Buying is blocked until every risk and transaction check passes."
       ].join("\n");
       latestBuyContext = gate.executable ? {
         stockAddress: stock.contract_address,
@@ -979,8 +1000,8 @@
         usdcAmount: swapAmount.value.trim(),
         decimals: stock.decimals
       } : null;
-      executeBuyBtn.hidden = !gate.executable;
-      executeBuyBtn.disabled = !gate.executable;
+      executeBuyBtn.hidden = !gate.executable || !executionEnabled;
+      executeBuyBtn.disabled = !gate.executable || !executionEnabled;
       executeBuyBtn.textContent = "Review & Buy " + stock.symbol + " with Wallet";
     }
 
@@ -989,6 +1010,7 @@
       executeBuyBtn.hidden = true;
       latestBuyContext = null;
       try {
+        await loadStockShieldFeatureFlags();
         if (!connectedWalletAddress) throw new Error("Connect a Base wallet first.");
         const stock = [...discoveredStocks, ...tokenizedStockDirectory].find(item => item.contract_address?.toLowerCase() === swapStock.value.toLowerCase());
         if (!stock) throw new Error("Select a stock from the Coinbase reference list.");
@@ -1086,6 +1108,8 @@
       executeBuyBtn.disabled = true;
       executeBuyBtn.textContent = "Preparing wallet approval...";
       try {
+        await loadStockShieldFeatureFlags();
+        if (!stockBuyFeatureFlags.buyExecutionEnabled) throw new Error("Wallet execution is disabled. Enable STOCKSHIELD_BUY_EXECUTION_ENABLED only after staging validation.");
         const provider = getWalletProvider();
         if (!provider) throw new Error("Wallet provider is unavailable. Reconnect your Base wallet.");
         const walletHelpers = await getStockBuyWalletHelpers();
@@ -1389,6 +1413,7 @@
     refreshStocksBtn.addEventListener("click", loadStockDiscovery);
     tokenizedStockSearch.addEventListener("input", () => { clearTimeout(stockSearchTimer); stockSearchTimer = setTimeout(searchTokenizedStocks, 250); });
     loadTokenizedStockDirectory();
+    loadStockShieldFeatureFlags().catch(() => {});
     connectWalletBtn.addEventListener("click", connectBaseWallet);
     getSwapQuoteBtn.addEventListener("click", requestStockSwapQuote);
     executeBuyBtn.addEventListener("click", executeStockBuy);
