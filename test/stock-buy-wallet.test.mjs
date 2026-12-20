@@ -7,6 +7,7 @@ import {
   assertReadyBuyGate,
   buildExactUsdcApprovalTransaction,
   buildBuyTransaction,
+  simulateBaseBuyTransaction,
   createWalletTransactionRecord,
   extractVerifiedBuyFill,
   calculateReconciledStockPnl
@@ -59,6 +60,66 @@ test("builds buy transaction only for Base and expected sender", () => {
   assert.equal(tx.gas, "0x3d090");
   assert.throws(() => buildBuyTransaction({ from: WALLET, chainId: "0x1", gate: VALID_GATE, walletAddress: WALLET, stockAddress: STOCK, sellAmountAtomic: AMOUNT }), /Base Mainnet/);
   assert.throws(() => buildBuyTransaction({ from: STOCK, chainId: BASE_CHAIN_ID_HEX, gate: VALID_GATE, walletAddress: WALLET, stockAddress: STOCK, sellAmountAtomic: AMOUNT }), /sender/);
+});
+
+test("runs a read-only Base eth_call for the exact unsigned buy and never broadcasts", async () => {
+  const calls = [];
+  const provider = {
+    request: async request => {
+      calls.push(request);
+      if (request.method === "eth_chainId") return "0x2105";
+      if (request.method === "eth_call") return "0x";
+      throw new Error("Unexpected wallet RPC method: " + request.method);
+    }
+  };
+  const tx = buildBuyTransaction({
+    from: WALLET, chainId: BASE_CHAIN_ID_HEX, gate: VALID_GATE,
+    walletAddress: WALLET, stockAddress: STOCK, sellAmountAtomic: AMOUNT
+  });
+  const result = await simulateBaseBuyTransaction(provider, tx);
+  assert.deepEqual(result, { status: "SIMULATED", chainId: 8453, blockTag: "latest", returnData: "0x" });
+  assert.equal(calls[0].method, "eth_chainId");
+  assert.equal(calls[1].method, "eth_call");
+  assert.deepEqual(calls[1].params[0], {
+    from: WALLET,
+    to: ZEROEX_ALLOWANCE_HOLDER_BASE,
+    data: tx.data,
+    value: "0x0",
+    gas: "0x3d090"
+  });
+  assert.equal(calls[1].params[1], "latest");
+  assert.equal(calls.some(call => call.method === "eth_sendTransaction"), false);
+});
+
+test("blocks Base buy simulation on wrong chain or malformed transaction without an eth_call", async () => {
+  const calls = [];
+  const wrongChain = { request: async request => { calls.push(request); return "0x1"; } };
+  await assert.rejects(() => simulateBaseBuyTransaction(wrongChain, {
+    from: WALLET, to: ZEROEX_ALLOWANCE_HOLDER_BASE, data: "0x12345678", value: "0x0"
+  }), /Base Mainnet/);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].method, "eth_chainId");
+
+  const noCalls = { request: async () => { throw new Error("Should not be called"); } };
+  await assert.rejects(() => simulateBaseBuyTransaction(noCalls, {
+    from: WALLET, to: STOCK, data: "0x12345678", value: "0x0"
+  }), /invalid sender, target/);
+});
+
+test("fails closed when Base eth_call reverts or returns malformed simulation data", async () => {
+  const tx = { from: WALLET, to: ZEROEX_ALLOWANCE_HOLDER_BASE, data: "0x12345678", value: "0x0" };
+  const revertingProvider = {
+    request: async ({ method }) => {
+      if (method === "eth_chainId") return "0x2105";
+      throw new Error("execution reverted");
+    }
+  };
+  await assert.rejects(() => simulateBaseBuyTransaction(revertingProvider, tx), /eth_call simulation failed or reverted/);
+
+  const malformedProvider = {
+    request: async ({ method }) => method === "eth_chainId" ? "0x2105" : "not-hex"
+  };
+  await assert.rejects(() => simulateBaseBuyTransaction(malformedProvider, tx), /returned malformed data/);
 });
 
 test("required approval must match exact amount, token and spender", () => {
