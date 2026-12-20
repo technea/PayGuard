@@ -359,6 +359,7 @@ function sellQuoteReading(data) {
   if (data?.quoteReady === true && data?.quote) {
     r.headline = "The Base stock-to-USDC sell quote passed the configured preflight checks. This is a quote only, not a sale.";
     r.observed.push("Expected USDC output: " + text(data.quote.buyAmountUsdc) + " USDC; minimum output: " + text(data.quote.minBuyAmountUsdc) + " USDC.");
+    r.observed.push("Stock amount: " + text(data?.stock?.quantity) + " " + text(data?.stock?.symbol) + ".");
     if (data?.approval?.required === true) r.not_confirmed.push("A separate exact stock-token approval may be required; no approval transaction was created.");
     r.not_confirmed.push("No sell transaction calldata was returned. No sale, approval, signing or broadcast occurred.");
   } else {
@@ -419,7 +420,7 @@ export const SERVER_INSTRUCTIONS = [
   "- Complete assessment -> search_stocks if only a ticker is known, then the identity, price, liquidity, NAV and risk tools.",
   "- Position size -> calculate_position. Risk of an existing position -> calculate_risk.",
   "- The user explicitly asks to prepare a stock purchase -> resolve the exact contract, run verify_stock_contract, then prepare_stock_buy_intent with the user's wallet address and requested USDC amount. This only prepares and risk-checks a quote; it never executes the purchase.",
-  "- For a requested sell quote, resolve the exact contract, run verify_stock_contract, then call prepare_stock_sell_quote with the wallet address and stock-token quantity. This returns quote/preflight evidence only and cannot sell.",
+  "- For a requested sell quote, resolve the exact contract, run verify_stock_contract, then call prepare_stock_sell_quote with the wallet address and stock-token quantity. This returns quote/preflight evidence only, returns no transaction calldata, and cannot sell.",
   "A ticker alone never identifies a token. If search returns several matches, show them and ask which one, or use the address.",
   "",
   "Every tool result has `interpretation` (headline, observed, meaning, not_confirmed, follow_up) built only from the backend values, plus the verbatim backend body in `data`. Build the answer from them:",
