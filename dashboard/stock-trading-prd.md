@@ -165,3 +165,8 @@ The PR #281 Preview is a UI integration scaffold, not proof that global activity
 ## Current MCP quote-preparation increment
 
 The MCP integration now includes `prepare_stock_buy_intent`, sharing the same server-side quote and risk-gate implementation as the dashboard's `POST /api/stockshield/buy-quote` route. It returns a blocked decision when StockShield or 0x evidence is unavailable, or when the server execution flag is disabled. It never signs, approves, submits, or broadcasts. The 0x Settler nested action remains only partially decoded (`safetyProof: false`); a real funded-wallet acceptance test is still required before production execution can be considered.
+
+
+## Current MCP sell-quote increment
+
+The StockShield MCP toolset now includes `prepare_stock_sell_quote`. It prepares a Base Mainnet stock-token-to-USDC quote using the existing StockShield inspection, 0x quote and Settler registry checks. It is read-only, returns no transaction calldata, creates no approval transaction, and cannot execute a sale. The full user-wallet sell workflow, on-chain receipt verification for sales, realized P&L and cloud portfolio persistence remain pending.
