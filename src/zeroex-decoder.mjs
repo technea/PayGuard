@@ -132,6 +132,7 @@ function decodeAllowanceHolderExec(paramsHex) {
       token,
       amount: amount.toString(),
       target,
+      innerData,
       innerDataLengthBytes: Number(dataLengthBytes),
       innerSelector,
       innerDataDecoded: false
