@@ -970,7 +970,7 @@ async function requestHandler(req, res) {
         return sendJson(res, 200, getStockShieldFeatureFlags(), { "cache-control": "no-store" });
       }
       if (req.method === "GET" && parsed.pathname === "/api/base/transaction-receipt") {
-        if (!checkRateLimit(clientIp)) return sendJson(res, 429, { error: "Rate limit exceeded. Try again later." });
+
         const hash = parsed.searchParams.get("hash") || "";
         const expectedFrom = parsed.searchParams.get("from") || undefined;
         const expectedTo = parsed.searchParams.get("to") || undefined;
