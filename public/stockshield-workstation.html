@@ -571,7 +571,6 @@
     </main>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@base-org/account@2.5.13/dist/base-account.min.js"></script>
   <script>
     let stockBuyWalletHelpersPromise = null;
     function getStockBuyWalletHelpers() {
@@ -632,7 +631,6 @@
     const USDC_BASE = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
     let connectedWalletAddress = null;
     let walletProvider = null;
-    let walletSDK = null;
     let walletEventsBound = false;
     let latestBuyContext = null;
     let buyInProgress = false;
@@ -877,16 +875,8 @@
 
     function getWalletProvider() {
       if (walletProvider && typeof walletProvider.request === "function") return walletProvider;
-      try {
-        if (typeof window.createBaseAccountSDK === "function") {
-          walletSDK = window.createBaseAccountSDK({ appName: "PayGuard StockShield" });
-          const baseProvider = walletSDK?.getProvider?.();
-          if (baseProvider && typeof baseProvider.request === "function") walletProvider = baseProvider;
-        }
-      } catch (error) {
-        console.warn("Base Account SDK provider unavailable; trying the injected wallet provider.", error?.message || "");
-      }
-      if (!walletProvider && window.ethereum && typeof window.ethereum.request === "function") walletProvider = window.ethereum;
+      // EIP-1193 provider supplied by the user's installed Base/Coinbase Wallet or another compatible wallet.
+      if (window.ethereum && typeof window.ethereum.request === "function") walletProvider = window.ethereum;
       return walletProvider;
     }
 
