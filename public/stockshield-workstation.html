@@ -1662,6 +1662,11 @@
           stockAddress: context.stockAddress,
           sellAmountAtomic: sellAmountAtomic.toString()
         });
+        executeBuyBtn.textContent = "Simulating on Base...";
+        swapQuoteStatus.textContent = "Running read-only Base preflight simulation (eth_call). No stock-buy transaction has been sent.";
+        const simulation = await walletHelpers.simulateBaseBuyTransaction(provider, buyTx);
+        swapQuoteStatus.textContent = "Base preflight simulation passed at the latest block · waiting for your review.";
+        swapQuoteResult.textContent = "Preflight simulation: PASSED (read-only eth_call)\\nNo signature or transaction broadcast has occurred.\\nThe chain state can still change before mining.";
         const buyConfirm = [
           "Review your stock purchase before opening your wallet.",
           "",
@@ -1672,8 +1677,9 @@
           "Minimum output: " + formatUnits(gate.quote.minBuyAmount, context.decimals) + " " + context.symbol,
           "Max slippage: " + (100 / 100) + "%",
           "Route: existing 0x Base integration",
+          "PayGuard Base preflight simulation: " + simulation.status + " (read-only eth_call at latest state)",
           "",
-          "The connected wallet will show the transaction. Verify the details and approve it there. Network fee is shown by your wallet."
+          "Simulation does not guarantee mining; Base state and route conditions can change. The connected wallet will show the transaction. Verify the details and approve it there. Network fee is shown by your wallet."
         ].join("\n");
         if (!window.confirm(buyConfirm)) throw new Error("Stock purchase cancelled. No buy transaction was sent.");
 
@@ -1726,8 +1732,14 @@
         latestBuyContext = null;
         executeBuyBtn.hidden = true;
       } catch (error) {
-        swapQuoteStatus.textContent = error?.code === 4001 ? "Wallet request rejected. No transaction was submitted." : (error.message || "Wallet purchase could not be completed.");
-        if (buyExplorerLink.hidden) swapQuoteResult.textContent = "";
+        const message = error?.message || "Wallet purchase could not be completed.";
+        if (/simulation/i.test(message)) {
+          swapQuoteStatus.textContent = "Base transaction simulation blocked the purchase. No stock-buy transaction was sent.";
+          swapQuoteResult.textContent = message;
+        } else {
+          swapQuoteStatus.textContent = error?.code === 4001 ? "Wallet request rejected. No transaction was submitted." : message;
+        }
+        if (buyExplorerLink.hidden && !/simulation/i.test(message)) swapQuoteResult.textContent = "";
       } finally {
         buyInProgress = false;
         executeBuyBtn.disabled = !latestBuyContext;
