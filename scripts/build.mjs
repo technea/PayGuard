@@ -274,9 +274,9 @@ function toUrlhausCJS(esmCode) {
 
 function toZeroExSettlerAbiCJS(esmCode) {
   let cjs = esmCode
-    .replace(/^export\\s+function\\s+([a-zA-Z0-9_$]+)/gm, 'function $1')
-    .replace(/^export\\s+const\\s+([a-zA-Z0-9_$]+)/gm, 'const $1');
-  cjs += "\\nmodule.exports = { ZEROEX_SETTLER_EXECUTE_SELECTOR, decodeZeroExSettlerExecute };\\n";
+    .replace(/^export\s+function\s+([a-zA-Z0-9_$]+)/gm, 'function $1')
+    .replace(/^export\s+const\s+([a-zA-Z0-9_$]+)/gm, 'const $1');
+  cjs += `\nmodule.exports = { ZEROEX_SETTLER_EXECUTE_SELECTOR, decodeZeroExSettlerExecute };\n`;
   return cjs;
 }
 
