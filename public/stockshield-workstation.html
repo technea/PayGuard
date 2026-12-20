@@ -1166,6 +1166,54 @@
       return latest.status === "PENDING" ? latest : { ...latest, status: latest.status || "UNKNOWN" };
     }
 
+    async function reconcilePendingWalletBuyReceipts(walletAddress) {
+      const pending = loadLocalWalletTransactions(walletAddress)
+        .filter(record => record.kind === "BUY" && record.status === "PENDING" &&
+          record.chainId === 8453 && record.walletAddress?.toLowerCase() === walletAddress.toLowerCase() &&
+          ADDRESS_RE.test(String(record.stockAddress || "")) &&
+          HASH_RE.test(String(record.hash || "")))
+        .slice(0, 3);
+      if (!pending.length) return 0;
+      const walletHelpers = await getStockBuyWalletHelpers();
+      let updatedCount = 0;
+      await Promise.all(pending.map(async record => {
+        try {
+          const query = new URLSearchParams({
+            hash: record.hash,
+            from: walletAddress,
+            to: "0x0000000000001ff3684f28c67538d4d072c22734"
+          });
+          const response = await fetch("/api/base/transaction-receipt?" + query.toString(), { cache: "no-store" });
+          if (!response.ok) return;
+          const receipt = await response.json();
+          if (receipt?.status === "CONFIRMED" && receipt.verified === true) {
+            const fill = walletHelpers.extractVerifiedBuyFill(record, receipt);
+            if (fill.status === "VERIFIED") {
+              const { status: fillStatus, ...fillMetadata } = fill;
+              updateWalletTransaction(walletAddress, record.hash, "CONFIRMED", fillMetadata);
+            } else {
+              updateWalletTransaction(walletAddress, record.hash, "CONFIRMED", {
+                receiptVerified: false,
+                costBasisStatus: "UNAVAILABLE",
+                costBasisReason: fill.reason
+              });
+            }
+            updatedCount += 1;
+          } else if (receipt?.status === "FAILED" && receipt.verified === true) {
+            updateWalletTransaction(walletAddress, record.hash, "FAILED");
+            updatedCount += 1;
+          } else if (receipt?.status === "PENDING") {
+            updateWalletTransaction(walletAddress, record.hash, "PENDING", {
+              lastReceiptCheckAt: new Date().toISOString()
+            });
+          }
+        } catch {
+          // Keep pending records unchanged when the independent Base receipt endpoint is unavailable.
+        }
+      }));
+      return updatedCount;
+    }
+
     async function verifyWalletContext(provider) {
       const accounts = await provider.request({ method: "eth_accounts" });
       const chainId = await provider.request({ method: "eth_chainId" });
@@ -1442,6 +1490,8 @@
       walletLivePrices = new Map();
       try {
         const address = connectedWalletAddress;
+        const receiptUpdates = await reconcilePendingWalletBuyReceipts(address);
+        if (receiptUpdates) walletActivityStatus.textContent = receiptUpdates + " pending PayGuard buy receipt(s) independently reconciled.";
         const portfolioResponse = await fetch("/api/wallet/portfolio?address=" + encodeURIComponent(address) + "&pages=3", { cache: "no-store" });
         const portfolio = await portfolioResponse.json();
         if (!portfolioResponse.ok && portfolio.status === "ERROR") throw new Error(portfolio.error || "Wallet portfolio scan unavailable.");
