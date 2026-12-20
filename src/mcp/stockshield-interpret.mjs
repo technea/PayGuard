@@ -358,7 +358,7 @@ function sellQuoteReading(data) {
   const blockedBy = list(data?.blockedBy).filter(v => typeof v === "string");
   if (data?.quoteReady === true && data?.quote) {
     r.headline = "The Base stock-to-USDC sell quote passed the configured preflight checks. This is a quote only, not a sale.";
-    r.observed.push("Expected USDC output: " + text(data.quote.buyAmount) + "; minimum output: " + text(data.quote.minBuyAmount) + ".");
+    r.observed.push("Expected USDC output: " + text(data.quote.buyAmountUsdc) + " USDC; minimum output: " + text(data.quote.minBuyAmountUsdc) + " USDC.");
     if (data?.approval?.required === true) r.not_confirmed.push("A separate exact stock-token approval may be required; no approval transaction was created.");
     r.not_confirmed.push("No sell transaction calldata was returned. No sale, approval, signing or broadcast occurred.");
   } else {
