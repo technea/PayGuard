@@ -153,7 +153,7 @@
     else topbar.after(createWorkspaceSidebar("/agent"));
   };
   const makeStockPnlShell = () => {
-    const route = location.pathname.replace(/\\/+$/, "") || "/";
+    const route = location.pathname.replace(/\/+$/, "") || "/";
     if (route !== "/stock-pnl") return;
     const topbar = document.querySelector("body > .topbar");
     const page = document.querySelector("body > .page-wrap");
