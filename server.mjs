@@ -14,7 +14,6 @@ import {
   payGuardGetWalletPortfolio,
   payGuardAnalyzeNearSecurity,
   payGuardInspectZeroExPrice,
-  payGuardInspectZeroExQuote,
   payGuardDecodeZeroExTx,
   getZeroExConfigStatus
 } from "./src/plugin.mjs";
@@ -23,10 +22,11 @@ import { getStockShieldMcpHandler, stockShieldToolsEnabled } from "./src/mcp/sto
 import { runSecurityAssessment } from "./src/agent/orchestrator.mjs";
 import { BAZAAR_DISCOVERY_METADATA, build402Challenge, verifyPaymentProof } from "./paybox.mjs";
 import { proxyStockShieldRequest } from "./src/stockshield-proxy.mjs";
-import { evaluateBuyExecutability, parseDecimalAmount, BASE_USDC_ADDRESS, BUY_MAX_SLIPPAGE_BPS } from "./src/zeroex-swap.mjs";
-import { verifyZeroExSettlerTarget, fetchBaseTransactionReceipt } from "./src/zeroex-settler-registry.mjs";
+import { BASE_USDC_ADDRESS } from "./src/zeroex-swap.mjs";
+import { fetchBaseTransactionReceipt } from "./src/zeroex-settler-registry.mjs";
 import { ZEROEX_ALLOWANCE_HOLDER_BASE } from "./src/zeroex-decoder.mjs";
-import { getStockShieldFeatureFlags, gateBuyExecutionByFeatureFlag } from "./src/stockshield-feature-flags.mjs";
+import { getStockShieldFeatureFlags } from "./src/stockshield-feature-flags.mjs";
+import { prepareStockBuyQuote } from "./src/stockshield-buy-preparation.mjs";
 import { fetchBaseWalletActivity } from "./src/base-wallet-dashboard.mjs";
 import { analyzeUrlWithEvidence, analyzeStockUrlWithEvidence } from "./src/url-analysis-service.mjs";
 import { inspectDomainIntelligence } from "./src/domain-intelligence.mjs";
@@ -218,7 +218,6 @@ let cachedWorkspaceHtml = loadWorkspaceHtml();
 const PORT = Number.parseInt(process.env.PORT || "8080", 10);
 const HOST = process.env.HOST;
 const MAX_BODY_BYTES = 64 * 1024;
-const BUY_MAX_USDC = 1000; // Phase 1 per-order cap
 const MAX_CONCURRENT_REQUESTS = Number.parseInt(process.env.MAX_CONCURRENT_REQUESTS || "100", 10);
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const MAX_REQUESTS_PER_WINDOW = Number.parseInt(process.env.MAX_REQUESTS_PER_WINDOW || "120", 10);
@@ -1131,39 +1130,25 @@ async function requestHandler(req, res) {
         return sendJson(res, statusCode, upstream.body);
       }
       if (req.method === "POST" && parsed.pathname === "/api/stockshield/buy-quote") {
-        // Phase 1: executable-quote risk gate. Never signs or sends; the user's wallet signs later.
+        // Shared preparation path also backs the MCP quote-intent tool.
+        // It only returns an unsigned transaction when every risk check and the
+        // server-side feature flag allow it. This handler never signs or sends.
         if (!checkRateLimit(clientIp)) {
           statusCode = 429;
           return sendJson(res, statusCode, { error: "Rate limit exceeded. Try again later." });
         }
         const input = await readJson(req);
-        const slippageBps = input.slippageBps === undefined ? 100 : input.slippageBps;
-        let sellAmount;
-        try { sellAmount = parseDecimalAmount(input.usdcAmount, 6); }
-        catch (error) { statusCode = 400; return sendJson(res, statusCode, { error: error.message, decision: "BLOCKED" }); }
-        if (BigInt(sellAmount) > BigInt(BUY_MAX_USDC) * 1000000n) {
-          statusCode = 400;
-          return sendJson(res, statusCode, { error: "usdcAmount exceeds the " + BUY_MAX_USDC + " USDC per-order limit.", decision: "BLOCKED" });
-        }
-        const stockAddress = typeof input.stockAddress === "string" ? input.stockAddress.trim() : "";
-        const taker = typeof input.taker === "string" ? input.taker.trim() : "";
-        if (!/^0x[a-fA-F0-9]{40}$/.test(stockAddress) || !/^0x[a-fA-F0-9]{40}$/.test(taker) || !Number.isInteger(slippageBps) || slippageBps < 0 || slippageBps > BUY_MAX_SLIPPAGE_BPS) {
-          statusCode = 400;
-          return sendJson(res, statusCode, { error: "stockAddress and taker must be 20-byte EVM addresses and slippageBps an integer from 0 to " + BUY_MAX_SLIPPAGE_BPS + ".", decision: "BLOCKED" });
-        }
-        const inspected = await proxyStockShieldRequest({ operation: "inspect", address: stockAddress, clientIp });
-        const quote = await payGuardInspectZeroExQuote({ chainId: "8453", sellToken: BASE_USDC_ADDRESS, buyToken: stockAddress, sellAmount, taker, slippageBps });
-        const settlerTarget = quote?.decodedTransaction?.decoded?.target || null;
-        const settlerRegistry = await verifyZeroExSettlerTarget(settlerTarget);
-        const decision = evaluateBuyExecutability({
-          stockAddress, sellAmount, taker, slippageBps,
-          inspection: inspected.status === 200 ? inspected.body : null,
-          quote, settlerRegistry
-        });
-        const gatedDecision = gateBuyExecutionByFeatureFlag(decision);
-        recordVerdict("stockshield_buy_quote", gatedDecision.executable ? "UNVERIFIED" : "BLOCK");
-        statusCode = 200;
-        return sendJson(res, statusCode, { service: "payguard-buy-gate", phase: "quote-and-risk-gate", ...gatedDecision }, { "cache-control": "no-store" });
+        const prepared = await prepareStockBuyQuote(input, { clientIp });
+        const body = prepared?.body || {
+          service: "payguard-buy-gate",
+          decision: "BLOCKED",
+          executable: false,
+          transaction: null,
+          error: "Buy quote preparation returned no result."
+        };
+        recordVerdict("stockshield_buy_quote", body.executable === true ? "UNVERIFIED" : "BLOCK");
+        statusCode = Number.isInteger(prepared?.statusCode) ? prepared.statusCode : 503;
+        return sendJson(res, statusCode, body, { "cache-control": "no-store" });
       }
       if (req.method === "POST" && parsed.pathname === "/api/stockshield/chat") {
         const input = await readJson(req);
