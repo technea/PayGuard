@@ -94,7 +94,7 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
     return blocked(error?.message || "A positive decimal stock amount is required.");
   }
 
-  if (sellAmount.length > 78) return blocked("Stock amount exceeds the supported uint256 range.");
+  if (BigInt(sellAmount) > (2n ** 256n) - 1n) return blocked("Stock amount exceeds the supported uint256 range.");
 
   const slippage = slippageBps;
   let quote;
