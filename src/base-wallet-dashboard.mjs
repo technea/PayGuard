@@ -72,15 +72,20 @@ export async function fetchBaseWalletActivity(walletAddress, {
   maxPages = 2,
   timeoutMs = 8000,
   transactionCursor = null,
-  transferCursor = null
+  transferCursor = null,
+  skipTransactions = false,
+  skipTransfers = false
 } = {}) {
   const wallet = typeof walletAddress === "string" && ADDRESS_RE.test(walletAddress) ? walletAddress.toLowerCase() : null;
   if (!wallet) return { status: "ERROR", scanCompletionStatus: "FAILED", error: "Invalid wallet address.", walletAddress: walletAddress || null };
   if (typeof fetchImpl !== "function") return { status: "ERROR", scanCompletionStatus: "FAILED", error: "No HTTP fetch implementation is available.", walletAddress: wallet };
 
+  const emptyPage = { items: [], pages: 0, hasMore: false, nextPageParams: null, error: null };
   const [txResult, transferResult] = await Promise.all([
-    fetchPages("/addresses/" + wallet + "/transactions", { fetchImpl, apiBase, apiKey, maxPages, timeoutMs, initialCursor: transactionCursor }),
-    fetchPages("/addresses/" + wallet + "/token-transfers?type=ERC-20", { fetchImpl, apiBase, apiKey, maxPages, timeoutMs, initialCursor: transferCursor })
+    skipTransactions ? Promise.resolve(emptyPage) :
+      fetchPages("/addresses/" + wallet + "/transactions", { fetchImpl, apiBase, apiKey, maxPages, timeoutMs, initialCursor: transactionCursor }),
+    skipTransfers ? Promise.resolve(emptyPage) :
+      fetchPages("/addresses/" + wallet + "/token-transfers?type=ERC-20", { fetchImpl, apiBase, apiKey, maxPages, timeoutMs, initialCursor: transferCursor })
   ]);
 
   const byHash = new Map();
