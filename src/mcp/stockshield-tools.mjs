@@ -15,6 +15,7 @@
  */
 import { proxyStockShieldRequest } from "../stockshield-proxy.mjs";
 import { prepareStockBuyQuote } from "../stockshield-buy-preparation.mjs";
+import { prepareStockSellQuote } from "../stockshield-sell-preparation.mjs";
 import { calculateTrade } from "../../public/assets/js/calculators-core.js";
 import { interpretResult } from "./stockshield-interpret.mjs";
 import { currentClientIp } from "./request-context.mjs";
@@ -107,7 +108,12 @@ function backendTool({ name, title, description, schema, run }) {
   return { name, title, description, inputSchema: schema, run };
 }
 
-export function createStockShieldTools({ proxy = proxyStockShieldRequest, now = () => new Date(), quotePreparer = prepareStockBuyQuote } = {}) {
+export function createStockShieldTools({
+  proxy = proxyStockShieldRequest,
+  now = () => new Date(),
+  quotePreparer = prepareStockBuyQuote,
+  sellQuotePreparer = prepareStockSellQuote
+} = {}) {
   const defs = [
     backendTool({
       name: "search_stocks",
@@ -346,6 +352,61 @@ export function createStockShieldTools({ proxy = proxyStockShieldRequest, now = 
           }
         });
       }
+    }),
+    backendTool({
+      name: "prepare_stock_sell_quote",
+      title: "Prepare a Base stock sell quote",
+      description: "Prepare a read-only Base Mainnet quote to sell a verified tokenized stock for native Base USDC. Reuses StockShield exact identity, liquidity/NAV/manipulation evidence, the existing 0x Swap API quote, and the live 0x Settler registry verifier. It returns no transaction calldata and never creates an approval transaction. Use for: checking the expected USDC proceeds and preflight requirements before a future separately reviewed wallet sell workflow.",
+      schema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["stockAddress", "taker", "stockAmount"],
+        properties: {
+          stockAddress: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "Exact Base Mainnet (8453) tokenized-stock contract address." },
+          taker: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "The user's connected Base wallet address; no private key is accessed." },
+          stockAmount: { type: "string", pattern: "^\\d+(\\.\\d+)?$", maxLength: 80, description: "Positive stock-token quantity in human units; token decimals are read from the verified issuer record." },
+          slippageBps: { type: "integer", minimum: 0, maximum: 300, default: 100, description: "Maximum slippage in basis points; policy cap 300 bps." }
+        }
+      },
+      async run(input) {
+        let prepared;
+        try {
+          prepared = await sellQuotePreparer(input, { proxy, clientIp: currentClientIp() });
+        } catch {
+          return envelope("prepare_stock_sell_quote", now, {
+            status: "UNAVAILABLE",
+            errors: ["The sell quote preflight service is unavailable. No transaction was prepared."],
+            limitations: ["This tool returns a quote and checks only. It does not construct calldata or perform stock sales."]
+          });
+        }
+        const data = isObject(prepared?.body) ? prepared.body : null;
+        const isInputError = prepared?.statusCode === 400;
+        const isUnavailable = !data || Number(prepared?.statusCode) >= 500;
+        return envelope("prepare_stock_sell_quote", now, {
+          status: isInputError ? "INVALID_INPUT" : isUnavailable ? "UNAVAILABLE" : "OK",
+          data,
+          errors: isInputError && Array.isArray(data?.errors) ? data.errors : [],
+          sources: [
+            { operation: "stockshield_inspect", state: isUnavailable ? "UNAVAILABLE" : "OBSERVED", chain_id: 8453 },
+            { operation: "zeroex_stock_to_base_usdc_quote", state: data?.quoteReady ? "QUOTED" : "BLOCKED", chain_id: 8453 },
+            { operation: "zeroex_settler_registry", state: data?.settlerRegistry?.status || "UNKNOWN", chain_id: 8453 }
+          ],
+          limitations: [
+            "Quote preparation only. PayGuard MCP never connects to a wallet, signs, approves, submits or broadcasts.",
+            "No sell transaction calldata or approval transaction is returned.",
+            "Unknown identity, market, liquidity, balance, quote or Settler evidence blocks quote readiness.",
+            "The 0x Settler inner DEX action payload is not fully decoded; safetyProof remains false.",
+            "A separate wallet-controlled sell workflow, receipt verification and portfolio reconciliation are not implemented."
+          ],
+          extra: {
+            decision: data?.decision || "BLOCKED",
+            quote_ready: data?.quoteReady === true,
+            signing_enabled: false,
+            approval_granted: false,
+            transaction_broadcast: false
+          }
+        });
+      }
     })
   ];
   return [...defs, ...calculatorTools(now)].map(freezeTool);
@@ -483,5 +544,5 @@ function freezeTool(def) {
 export const STOCKSHIELD_TOOL_NAMES = Object.freeze([
   "search_stocks", "get_stock_details", "get_stock_price", "get_stock_liquidity", "get_stock_market_overview",
   "compare_stock_markets", "verify_stock_contract", "get_stock_nav", "get_stock_risk_report", "calculate_position", "calculate_risk",
-  "prepare_stock_buy_intent"
+  "prepare_stock_buy_intent", "prepare_stock_sell_quote"
 ]);
