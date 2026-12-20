@@ -1490,7 +1490,7 @@
       walletLivePrices = new Map();
       try {
         const address = connectedWalletAddress;
-        const receiptUpdates = await reconcilePendingWalletBuyReceipts(address);
+        const receiptUpdates = await reconcilePendingWalletBuyReceipts(address).catch(() => 0);
         if (receiptUpdates) walletActivityStatus.textContent = receiptUpdates + " pending PayGuard buy receipt(s) independently reconciled.";
         const portfolioResponse = await fetch("/api/wallet/portfolio?address=" + encodeURIComponent(address) + "&pages=3", { cache: "no-store" });
         const portfolio = await portfolioResponse.json();
