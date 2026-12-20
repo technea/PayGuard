@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createStockShieldTools, STOCKSHIELD_TOOL_NAMES } from "../src/mcp/stockshield-tools.mjs";
+import { interpretResult, SERVER_INSTRUCTIONS } from "../src/mcp/stockshield-interpret.mjs";
 
 const STOCK = "0x1111111111111111111111111111111111111111";
 const WALLET = "0x2222222222222222222222222222222222222222";
@@ -62,4 +63,21 @@ test("prepare_stock_buy_intent reports invalid input without implying execution"
   assert.equal(result.data.transaction, null);
   assert.equal(result.signing_enabled, false);
   assert.equal(result.transaction_broadcast, false);
+});
+
+test("Claude guidance and interpretation distinguish quote preparation from a completed purchase", () => {
+  assert.match(SERVER_INSTRUCTIONS, /prepare_stock_buy_intent/);
+  assert.match(SERVER_INSTRUCTIONS, /never sign, approve or broadcast/i);
+  const blocked = interpretResult("prepare_stock_buy_intent", {
+    status: "OK",
+    data: { decision: "BLOCKED", executable: false, executionEnabled: false, blockedBy: ["execution_flag"] }
+  });
+  assert.match(blocked.headline, /blocked/i);
+  assert.match(blocked.not_confirmed.join(" "), /No purchase has occurred/i);
+  const ready = interpretResult("prepare_stock_buy_intent", {
+    status: "OK",
+    data: { decision: "READY_FOR_USER_SIGNATURE", executable: true, executionEnabled: true, transaction: { to: "0x1111111111111111111111111111111111111111" } }
+  });
+  assert.match(ready.headline, /separate user-wallet review/i);
+  assert.match(ready.not_confirmed.join(" "), /No purchase has occurred/i);
 });
