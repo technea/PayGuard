@@ -97,12 +97,21 @@ async function fetchAlchemyDirection(wallet, direction, {
     if (nextPageKey) query.pageKey = nextPageKey;
     const params = [query];
     try {
-      const response = await fetchImpl(endpoint, {
-        method: "POST",
-        headers: { "content-type": "application/json", accept: "application/json" },
-        body: JSON.stringify({ jsonrpc: "2.0", id: pages + 1, method: "alchemy_getAssetTransfers", params }),
-        signal: AbortSignal.timeout(timeoutMs)
-      });
+      let response;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        response = await fetchImpl(endpoint, {
+          method: "POST",
+          headers: { "content-type": "application/json", accept: "application/json" },
+          body: JSON.stringify({ jsonrpc: "2.0", id: pages + 1, method: "alchemy_getAssetTransfers", params }),
+          signal: AbortSignal.timeout(timeoutMs)
+        });
+        if (response?.status !== 429 || attempt === 2) break;
+        const retryAfterSeconds = Number(response.headers?.get?.("retry-after"));
+        const delayMs = Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
+          ? Math.min(2000, retryAfterSeconds * 1000)
+          : 500 * (attempt + 1);
+        await new Promise(resolve => setTimeout(resolve, delayMs));
+      }
       if (!response?.ok) throw new Error("Alchemy returned HTTP " + (response?.status ?? "unknown") + ".");
       const payload = await response.json();
       if (payload?.error || !Array.isArray(payload?.result?.transfers)) {
@@ -138,10 +147,12 @@ async function fetchAlchemyWalletActivity(wallet, {
     };
   }
 
-  const [fromResult, toResult] = await Promise.all([
-    fetchAlchemyDirection(wallet, "from", { fetchImpl, apiKey, maxPages, timeoutMs, pageKey: fromCursor, skip: skipTransactions }),
-    fetchAlchemyDirection(wallet, "to", { fetchImpl, apiKey, maxPages, timeoutMs, pageKey: toCursor, skip: skipTransfers })
-  ]);
+  const fromResult = await fetchAlchemyDirection(wallet, "from", {
+    fetchImpl, apiKey, maxPages, timeoutMs, pageKey: fromCursor, skip: skipTransactions
+  });
+  const toResult = await fetchAlchemyDirection(wallet, "to", {
+    fetchImpl, apiKey, maxPages, timeoutMs, pageKey: toCursor, skip: skipTransfers
+  });
   const byHash = new Map();
   const seenTransfers = new Set();
   const append = transfer => {
