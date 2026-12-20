@@ -136,10 +136,19 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
   const check = (id, status, detail) => checks.push({ id, status, detail });
 
   check("stock_identity", "PASS", "Exact Base stock contract matched the current Coinbase issuer reference.");
+  const cleanStatuses = {
+    liquidity: new Set(["VERIFIED", "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS"]),
+    oracle: new Set(["VERIFIED", "NO_DIVERGENCE_DETECTED"]),
+    market_manipulation: new Set(["VERIFIED", "NO_ABNORMAL_MARKET_SIGNAL"])
+  };
+  const riskStatuses = new Set([
+    "LOW_LIQUIDITY", "ZERO_LIQUIDITY_REPORTED", "LIQUIDITY_CONCENTRATION_RISK",
+    "PRICE_ORACLE_RISK", "ORACLE_STALE", "POSSIBLE_MANIPULATION_SIGNAL", "RISK_DETECTED"
+  ]);
   for (const [id, label] of [["liquidity", "liquidity"], ["oracle", "NAV/price"], ["market_manipulation", "market-manipulation"]]) {
     const status = evidence[id]?.status;
-    if (status === "VERIFIED") check("stock_" + id, "PASS", "StockShield " + label + " evidence is verified.");
-    else if (status === "RISK_DETECTED") check("stock_" + id, "FAIL", "StockShield detected risk in " + label + " evidence.");
+    if (cleanStatuses[id].has(status)) check("stock_" + id, "PASS", "StockShield " + label + " evidence is clean under its backend allow-list.");
+    else if (riskStatuses.has(status)) check("stock_" + id, "FAIL", "StockShield detected risk in " + label + " evidence: " + status + ".");
     else check("stock_" + id, "UNKNOWN", "StockShield " + label + " evidence is " + (status || "missing") + ". Unknown evidence blocks selling.");
   }
 
