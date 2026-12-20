@@ -20,9 +20,9 @@ function inspection(status = "VERIFIED") {
           status,
           registered_asset: { address: STOCK, symbol: "AAPLc", decimals: 8 }
         },
-        liquidity: { status: "VERIFIED" },
-        oracle: { status: "VERIFIED" },
-        market_manipulation: { status: "VERIFIED" }
+        liquidity: { status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS" },
+        oracle: { status: "NO_DIVERGENCE_DETECTED" },
+        market_manipulation: { status: "NO_ABNORMAL_MARKET_SIGNAL" }
       }
     }
   };
@@ -168,4 +168,43 @@ test("sell quote preparation rejects malformed inputs without invoking providers
   }
   assert.equal(quoteCalled, false);
   assert.equal(settlerCalled, false);
+});
+
+test("sell quote accepts actual FastAPI clean evidence statuses", async () => {
+  const result = await prepareStockSellQuote(
+    { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25" },
+    {
+      proxy: async () => inspection(),
+      quoteInspector: async () => quote(),
+      settlerVerifier: async target => ({ status: "VERIFIED", verified: true, target: SETTLER })
+    }
+  );
+  assert.equal(result.body.quoteReady, true);
+  assert.equal(result.body.checks.find(x => x.id === "stock_liquidity").status, "PASS");
+  assert.equal(result.body.checks.find(x => x.id === "stock_oracle").status, "PASS");
+  assert.equal(result.body.checks.find(x => x.id === "stock_market_manipulation").status, "PASS");
+});
+
+test("sell quote blocks actual FastAPI stale, risk and unavailable statuses", async () => {
+  for (const [key, status] of [
+    ["liquidity", "ZERO_LIQUIDITY_REPORTED"],
+    ["oracle", "ORACLE_STALE"],
+    ["market_manipulation", "UNVERIFIED"]
+  ]) {
+    const result = await prepareStockSellQuote(
+      { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25" },
+      {
+        proxy: async () => {
+          const response = inspection();
+          response.body.evidence[key].status = status;
+          return response;
+        },
+        quoteInspector: async () => quote(),
+        settlerVerifier: async target => ({ status: "VERIFIED", verified: true, target: SETTLER })
+      }
+    );
+    assert.equal(result.body.quoteReady, false);
+    assert.ok(result.body.blockedBy.includes("stock_" + key));
+    assert.equal(result.body.transaction, null);
+  }
 });
