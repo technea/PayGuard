@@ -989,6 +989,110 @@ export async function inspectZeroExQuote(input = {}, trustedOptions = {}) {
   return normalizeZeroExQuoteResponse(res.payload, res.requestParams);
 }
 
+export const BASE_USDC_ADDRESS = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
+export const BUY_MAX_SLIPPAGE_BPS = 300;
+export const BUY_QUOTE_VALIDITY_SECONDS = 30;
+const BLOCKING_HIGH_CODES = new Set([
+  "QUOTE_PARAM_MISMATCH", "ALLOWANCE_TARGET_SPENDER_MISMATCH", "NON_CANONICAL_ALLOWANCE_HOLDER"
+]);
+
+/** Converts a positive decimal string to base units. Throws on anything else. */
+export function parseDecimalAmount(value, decimals) {
+  const raw = String(value ?? "").trim();
+  if (!/^\d+(\.\d+)?$/.test(raw)) throw new TypeError("Amount must be a positive decimal string.");
+  const [whole, fraction = ""] = raw.split(".");
+  if (fraction.length > decimals) throw new TypeError("Amount supports at most " + decimals + " decimal places.");
+  const units = BigInt(whole) * 10n ** BigInt(decimals) + BigInt((fraction + "0".repeat(decimals)).slice(0, decimals) || "0");
+  if (units <= 0n) throw new TypeError("Amount must be greater than zero.");
+  return units.toString();
+}
+
+/**
+ * Fail-closed buy gate for USDC -> tokenized stock on Base.
+ *
+ * Pure function: combines a StockShield inspection result and a normalized 0x quote into an explicit
+ * decision. `executable` is true only when every hard check passes. The transaction is returned only then,
+ * and PayGuard never signs or sends it: the user's own wallet does. Missing or unknown evidence is never a pass.
+ * `requiredAcknowledgements` lists limitations the user must accept before signing; they never become a pass.
+ */
+export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slippageBps, inspection, quote, acknowledgeIncompleteEvidence = false, now = Date.now() } = {}) {
+  const stock = normalizeAddress(stockAddress);
+  const takerAddress = normalizeAddress(taker);
+  const checks = [];
+  const check = (id, status, detail) => checks.push({ id, status, detail });
+  const q = quote && typeof quote === "object" ? quote : {};
+  const n = q.normalized && typeof q.normalized === "object" ? q.normalized : {};
+  const tx = n.transaction && typeof n.transaction === "object" ? n.transaction : null;
+  const decoded = q.decodedTransaction && typeof q.decodedTransaction === "object" ? q.decodedTransaction : null;
+  const evidence = inspection && typeof inspection === "object" && inspection.evidence && typeof inspection.evidence === "object" ? inspection.evidence : {};
+
+  check("inputs", stock && takerAddress && /^[1-9]\d*$/.test(String(sellAmount ?? "")) && Number.isInteger(slippageBps) && slippageBps >= 0 && slippageBps <= BUY_MAX_SLIPPAGE_BPS ? "PASS" : "FAIL",
+    "Valid stock address, wallet address, positive USDC amount and slippage within " + BUY_MAX_SLIPPAGE_BPS + " bps.");
+
+  const auth = evidence.authenticity;
+  const registered = normalizeAddress(auth?.registered_asset?.address);
+  check("stock_identity", auth?.status === "VERIFIED" && registered && registered === stock ? "PASS" : "FAIL",
+    "Contract must be VERIFIED against the Coinbase tokenized-stock registry and match the requested address.");
+
+  const unknownDimensions = [];
+  for (const [id, label] of [["liquidity", "liquidity"], ["oracle", "NAV/price"], ["market_manipulation", "market-manipulation"]]) {
+    const status = evidence[id]?.status;
+    if (status === "RISK_DETECTED") check("stock_" + id, "FAIL", "StockShield detected risk in " + label + " evidence.");
+    else if (status === "VERIFIED") check("stock_" + id, "PASS", "StockShield " + label + " evidence verified.");
+    else { check("stock_" + id, "UNKNOWN", "StockShield " + label + " evidence is " + (status || "missing") + ". Not treated as safe."); unknownDimensions.push(id); }
+  }
+
+  check("quote_data", q.dataStatus === "AVAILABLE" && q.provider === "0x-v2" ? "PASS" : "FAIL", "The 0x quote must be complete (dataStatus AVAILABLE).");
+  check("quote_liquidity", n.liquidityAvailable === true ? "PASS" : "FAIL", "0x must report liquidityAvailable = true.");
+  const badCodes = (q.reasonCodes || []).filter(code => BLOCKING_HIGH_CODES.has(code));
+  check("quote_consistency", q.verdict !== "BLOCK" && q.verdict !== "REVIEW" && badCodes.length === 0 ? "PASS" : "FAIL",
+    badCodes.length ? "Quote flagged: " + badCodes.join(", ") : "Quote verdict " + (q.verdict || "missing") + "; any BLOCK or REVIEW stops execution.");
+  check("quote_tokens", n.sellToken === BASE_USDC_ADDRESS && n.buyToken === stock && String(n.sellAmount) === String(sellAmount) ? "PASS" : "FAIL",
+    "Quote must sell exactly the requested USDC amount for exactly the requested stock contract.");
+  check("min_buy_amount", /^[1-9]\d*$/.test(String(n.minBuyAmount ?? "")) ? "PASS" : "FAIL", "0x must supply a positive minimum received amount.");
+  check("transaction_target", tx && tx.to === ZEROEX_ALLOWANCE_HOLDER_BASE && decoded?.operation === "ZEROEX_ALLOWANCE_HOLDER_EXEC" && decoded?.decoded ? "PASS" : "FAIL",
+    "Transaction must target the canonical 0x AllowanceHolder and decode as exec().");
+  check("transaction_value", tx && String(tx.value) === "0" ? "PASS" : "FAIL", "A USDC buy must not send native ETH.");
+  check("transaction_decoded", decoded?.decoded && decoded.decoded.token === BASE_USDC_ADDRESS && decoded.decoded.amount === String(sellAmount) ? "PASS" : "FAIL",
+    "Decoded exec() token and amount must equal the requested USDC and amount.");
+  check("allowance_target", n.allowanceTarget === ZEROEX_ALLOWANCE_HOLDER_BASE && (!n.allowanceIssueSpender || n.allowanceIssueSpender === ZEROEX_ALLOWANCE_HOLDER_BASE) ? "PASS" : "FAIL",
+    "Any USDC approval must be to the canonical AllowanceHolder only.");
+  check("taker_balance", n.issues?.present && n.issues.balance === null ? "PASS" : (n.issues?.present ? "FAIL" : "UNKNOWN"),
+    "0x pre-flight must not report an insufficient taker balance.");
+  const simulationOk = n.issues?.present && n.issues.simulationIncomplete === false;
+  check("simulation", simulationOk ? "PASS" : "UNKNOWN", "0x pre-flight simulation must be complete.");
+
+  const failed = checks.filter(c => c.status === "FAIL");
+  const unknown = checks.filter(c => c.status === "UNKNOWN");
+  const requiredAcknowledgements = ["INNER_SWAP_CALLDATA_NOT_DECODED"];
+  if (unknown.length) requiredAcknowledgements.push("INCOMPLETE_EVIDENCE: " + unknown.map(c => c.id).join(", "));
+  const evidenceAccepted = unknown.length === 0 || acknowledgeIncompleteEvidence === true;
+  const executable = failed.length === 0 && evidenceAccepted;
+
+  const approval = executable && n.issues?.allowance
+    ? { required: true, token: BASE_USDC_ADDRESS, spender: ZEROEX_ALLOWANCE_HOLDER_BASE, amount: String(sellAmount), note: "Approve the exact amount only, never an unlimited allowance." }
+    : { required: false };
+  return {
+    executable,
+    decision: executable ? "READY_FOR_USER_SIGNATURE" : "BLOCKED",
+    blockedBy: failed.map(c => c.id).concat(evidenceAccepted ? [] : unknown.map(c => c.id)),
+    checks,
+    requiredAcknowledgements,
+    approval,
+    transaction: executable ? { to: tx.to, data: tx.data, value: "0", gas: tx.gas } : null,
+    quote: { sellToken: n.sellToken || null, buyToken: n.buyToken || null, sellAmount: n.sellAmount || null, buyAmount: n.buyAmount || null, minBuyAmount: n.minBuyAmount || null, slippageBps: Number.isInteger(slippageBps) ? slippageBps : null },
+    quotedAt: new Date(now).toISOString(),
+    expiresAt: new Date(now + BUY_QUOTE_VALIDITY_SECONDS * 1000).toISOString(),
+    limitations: [
+      "The nested Settler swap calldata is not ABI-decoded, so recipient and slippage inside it are not independently verified.",
+      "This is an advisory risk gate, not an audit or proof of safety.",
+      "PayGuard never signs or sends transactions; the user's own wallet signs after reviewing."
+    ],
+    safetyProof: false,
+    readOnly: true
+  };
+}
+
 export default {
   getZeroExConfigStatus,
   sanitizeZeroExSwapInput,
