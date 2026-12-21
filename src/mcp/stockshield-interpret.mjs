@@ -350,6 +350,11 @@ function portfolioRiskReading(data) {
   if (finite(quality.matched_hourly_return_count) !== null) {
     r.observed.push(`Common hourly return samples: ${quality.matched_hourly_return_count}; timestamp alignment coverage: ${pct(quality.timestamp_alignment_coverage_pct)}.`);
   }
+  for (const item of list(data?.risk_contributions)) {
+    if (finite(item?.contribution_to_portfolio_variance_pct) !== null) {
+      r.observed.push(`${text(item.symbol) ?? "A holding"} contributed ${pct(item.contribution_to_portfolio_variance_pct)} of historical portfolio variance.`);
+    }
+  }
   if (Array.isArray(quality.unavailable_symbols) && quality.unavailable_symbols.length) {
     r.not_confirmed.push(`History unavailable for: ${quality.unavailable_symbols.join(", ")}.`);
   }
