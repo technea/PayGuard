@@ -128,7 +128,7 @@ test("sell transaction is built and simulated only for Base canonical 0x envelop
   const simulation = await simulateBaseSellTransaction(provider, tx);
   assert.equal(simulation.status, "SIMULATED");
   assert.equal(calls.some(x => x.method === "eth_sendTransaction"), false);
-  await assert.rejects(() => buildSellTransaction({
+  assert.throws(() => buildSellTransaction({
     from: WALLET, chainId: "0x1", gate: gate(),
     walletAddress: WALLET, stockAddress: STOCK, sellAmountAtomic: AMOUNT
   }));
@@ -160,13 +160,13 @@ test("sell record permits only verified Base SELL facts and extracts net receipt
   assert.equal(extractVerifiedSellFill(record, { ...receipt, transferLogsComplete: false }).status, "UNAVAILABLE");
   assert.equal(extractVerifiedSellFill(record, {
     ...receipt,
-    transferLogs: [transfer(STOCK, WALLET, ZEROEX_ALLOWANCE_HOLDER, "1"), receipt.transferLogs[1]]
+    transferLogs: [transfer(STOCK, WALLET, ZEROEX_ALLOWANCE_HOLDER_BASE, "1"), receipt.transferLogs[1]]
   }).status, "UNAVAILABLE");
   assert.equal(extractVerifiedSellFill(record, {
     ...receipt,
     transferLogs: [
-      transfer(STOCK, WALLET, ZEROEX_ALLOWANCE_HOLDER, AMOUNT),
-      transfer(STOCK, ZEROEX_ALLOWANCE_HOLDER, WALLET, "1"),
+      transfer(STOCK, WALLET, ZEROEX_ALLOWANCE_HOLDER_BASE, AMOUNT),
+      transfer(STOCK, ZEROEX_ALLOWANCE_HOLDER_BASE, WALLET, "1"),
       receipt.transferLogs[1]
     ]
   }).status, "UNAVAILABLE", "offsetting stock inflow must not hide extra gross stock disposed");
