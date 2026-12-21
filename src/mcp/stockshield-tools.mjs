@@ -533,7 +533,7 @@ function calculatorTools(now) {
               const gapScenario = adverseExitScenario(input, gapQty, gapSized, {});
               gapRiskSizedPosition = {
                 quantity: gapQty,
-                notional_usd: gapSized.outputs.riskSizedNotional,
+                notional_usd: gapQty * input.entryPrice,
                 estimated_gap_loss_usd: gapScenario?.estimated_loss_usd ?? null,
                 risk_budget_usd: budget,
                 sizing_basis: "caller-defined adverse gap loss; excludes unmodeled market impact and execution uncertainty"
