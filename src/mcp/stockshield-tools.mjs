@@ -546,9 +546,9 @@ function calculatorTools(now) {
     backendTool({
       name: "calculate_position",
       title: "Risk-sized position (deterministic)",
-      description: "Size a long position from your equity, risk percentage (or fixed risk amount), entry price and stop-loss using the existing trade calculator. Use for: \"how big should my position be?\". Example: equity 5000, riskPct 2. All figures come from that calculator; nothing is invented here.",
+      description: "Calculate stop-risk sizing and a separate recommended quantity constrained by any supplied gap-stress, equity-exposure, gross-notional and available-capital caps. Provide either equity plus riskPct, or fixedRisk; optional hard caps are caller-supplied. This is arithmetic, not liquidity capacity or a live execution limit.",
       schema: {
-        type: "object", additionalProperties: false, required: ["equity", "entryPrice", "stopLoss"],
+        type: "object", additionalProperties: false, required: ["entryPrice", "stopLoss"],
         properties: {
           equity: { type: "number", exclusiveMinimum: 0, description: "Portfolio equity in USD." },
           riskPct: { type: "number", exclusiveMinimum: 0, maximum: 100 },
@@ -569,6 +569,12 @@ function calculatorTools(now) {
         const hasFixed = input?.fixedRisk !== undefined;
         if (input?.riskPct === undefined && !hasFixed) errors.push("Provide riskPct or fixedRisk.");
         if (input?.riskPct !== undefined && hasFixed) errors.push("Provide riskPct or fixedRisk, not both.");
+        if (input?.riskPct !== undefined && !(typeof input?.equity === "number" && Number.isFinite(input.equity) && input.equity > 0)) {
+          errors.push("equity must be a finite positive USD amount when riskPct is used.");
+        }
+        if (hasFixed && (typeof input.fixedRisk !== "number" || !Number.isFinite(input.fixedRisk) || input.fixedRisk <= 0)) {
+          errors.push("fixedRisk must be a finite USD amount greater than zero.");
+        }
         for (const [key, label] of [
           ["maxPositionPctOfEquity", "maxPositionPctOfEquity"],
           ["maxPositionNotionalUsd", "maxPositionNotionalUsd"],
