@@ -39,9 +39,9 @@ export function calculatePreTransactionSafety(input = {}) {
   const protocolFeeUsd = input.protocolFeeUsd ?? null;
   const estimatedTotalNetworkAndProtocolCostUsd = estimatedGasUsd === null && protocolFeeUsd === null
     ? null : (estimatedGasUsd ?? 0) + (protocolFeeUsd ?? 0);
-  const quotedOutputValueUsd = positive(input.quotedOutputAmount) && positive(input.outputAssetPriceUsd)
+  const quotedOutputValueUsd = nonNegative(input.quotedOutputAmount) && positive(input.outputAssetPriceUsd)
     ? input.quotedOutputAmount * input.outputAssetPriceUsd : null;
-  const minimumOutputAmount = positive(input.quotedOutputAmount) && input.slippageBps !== undefined
+  const minimumOutputAmount = nonNegative(input.quotedOutputAmount) && input.slippageBps !== undefined
     ? input.quotedOutputAmount * (1 - input.slippageBps / 10000) : null;
   const minimumOutputValueUsd = minimumOutputAmount !== null && positive(input.outputAssetPriceUsd)
     ? minimumOutputAmount * input.outputAssetPriceUsd : null;
