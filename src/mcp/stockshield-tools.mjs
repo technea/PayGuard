@@ -24,7 +24,7 @@ import { inspectZeroExPrice, parseDecimalAmount } from "../zeroex-swap.mjs";
 import { ZEROEX_ALLOWANCE_HOLDER_BASE } from "../zeroex-decoder.mjs";
 import { checkTokenSecurity } from "../token-security.mjs";
 import {
-  OFFICIAL_BASE_TOKENS, getErc20Metadata, readBasePreTransactionState
+  OFFICIAL_BASE_TOKENS, formatTokenUnits, getErc20Metadata, readBasePreTransactionState
 } from "../wallet-token-scanner.mjs";
 
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
