@@ -1011,7 +1011,6 @@ async function requestHandler(req, res) {
         const expectedTo = parsed.searchParams.get("to") || undefined;
         if (!/^0x[a-fA-F0-9]{64}$/.test(hash) ||
             (expectedFrom && !/^0x[a-fA-F0-9]{40}$/.test(expectedFrom)) ||
-            (expectedTo && !/^0x[a-fA-F0-9]{40}$/.test(expectedTo)) ||
             (expectedTo && !/^0x[a-fA-F0-9]{40}$/.test(expectedTo))) {
           return sendJson(res, 400, { error: "A valid Base transaction hash and optional 20-byte expected sender/destination addresses are required." });
         }
