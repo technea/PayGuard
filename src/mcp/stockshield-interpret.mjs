@@ -320,10 +320,13 @@ function preTransactionSafetyReading(data) {
   const r = blank();
   const cost = data?.cost ?? {};
   const security = data?.security ?? {};
-  r.headline = `Pre-transaction estimate: input value ${usd(cost.input_value_usd) ?? "not calculated"}; network/protocol cost ${usd(cost.estimated_network_and_protocol_cost_usd) ?? "incomplete"}; safety assessment ${security.assessment ?? "INSUFFICIENT_DATA"}.`;
+  const totalCost = usd(cost.estimated_network_and_protocol_cost_usd);
+  const knownCost = usd(cost.known_network_and_protocol_cost_subtotal_usd);
+  r.headline = `Pre-transaction estimate: input value ${usd(cost.input_value_usd) ?? "not calculated"}; network/protocol cost ${totalCost ?? (knownCost ? "incomplete (known subtotal " + knownCost + ")" : "incomplete")}; safety assessment ${security.assessment ?? "INSUFFICIENT_DATA"}.`;
   if (cost.estimated_gas_usd !== null && cost.estimated_gas_usd !== undefined) r.observed.push(`Estimated gas: ${usd(cost.estimated_gas_usd)}.`);
   else r.not_confirmed.push("Gas cost was not calculated because a complete gas estimate and native-token price were not supplied.");
-  if (cost.protocol_fee_usd !== null && cost.protocol_fee_usd !== undefined) r.observed.push(`Protocol fee: ${usd(cost.protocol_fee_usd)}.`);
+  if (cost.protocol_fee_usd !== null && cost.protocol_fee_usd !== undefined) r.observed.push(`Protocol/integrator fees: ${usd(cost.protocol_fee_usd)}.`);
+  else r.not_confirmed.push("Protocol/integrator fee data was unavailable; known gas subtotal is not presented as the total transaction cost.");
   if (data?.swap) {
     if (data.swap.quoted_output_amount !== null && data.swap.quoted_output_amount !== undefined) {
       r.observed.push(`Quoted output: ${data.swap.quoted_output_amount} ${data.swap.output_asset_symbol ?? "output asset"}; minimum at the supplied slippage limit: ${data.swap.minimum_output_amount_at_slippage_limit ?? "not calculated"}.`);
@@ -333,7 +336,7 @@ function preTransactionSafetyReading(data) {
   if (data?.approval?.unlimited) r.not_confirmed.push("The approval is unlimited; its potential exposure has no finite USD estimate.");
   else if (data?.approval?.estimated_approval_exposure_usd !== null && data?.approval?.estimated_approval_exposure_usd !== undefined) r.observed.push(`Estimated approval exposure: ${usd(data.approval.estimated_approval_exposure_usd)}.`);
   for (const warning of list(security.warnings)) r.not_confirmed.push(`Warning: ${warning}.`);
-  r.meaning.push("This is a deterministic estimate from caller-supplied observations, not a live quote or guarantee. No transaction was signed, approved, submitted or broadcast.");
+  r.meaning.push("This is a deterministic calculation over the provider and caller observations listed in sources; it is not a transaction simulation or execution guarantee. No transaction was signed, approved, submitted or broadcast.");
   return r;
 }
 
