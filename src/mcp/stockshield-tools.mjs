@@ -981,10 +981,18 @@ function preTransactionCalculatorTools(now, {
           ["input_token_security", securityResults[0]],
           ["output_token_security", securityResults[1]]
         ]) {
+          const isPrice = operation.endsWith("_usd_price");
+          const isIdentity = operation.endsWith("_token_identity");
+          const unavailable = observation?.status === "UNAVAILABLE" ||
+            observation?.source?.state === "UNAVAILABLE" ||
+            ["UNAVAILABLE", "ERROR", "NOT_CONFIGURED", "RATE_LIMITED"].includes(String(observation?.dataStatus || "").toUpperCase());
           sources.push({
             operation,
-            state: observation?.status || observation?.dataStatus || (observation?.priceUsd ? "OBSERVED" : "UNAVAILABLE"),
-            provider: observation?.provider || observation?.source?.operation || null,
+            state: unavailable || (isPrice && positiveNumber(observation?.priceUsd) === null) ? "UNAVAILABLE" : "OBSERVED",
+            provider: observation?.provider || (typeof observation?.source === "string" ? observation.source : observation?.source?.operation) || null,
+            ...(observation?.status ? { evidence_status: observation.status } : {}),
+            ...(isIdentity ? { identity_status: observation?.status || "NOT_CHECKED" } : {}),
+            ...(operation.endsWith("_token_security") && observation?.verdict ? { verdict: observation.verdict, risk_level: observation.riskLevel || "UNKNOWN" } : {}),
             observed_at: observation?.observedAt || observation?.checkedAt || nowIso(),
             ...(observation?.error ? { error: observation.error } : {})
           });
