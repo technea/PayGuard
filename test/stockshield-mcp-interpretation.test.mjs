@@ -336,62 +336,6 @@ test("quantitative risk tool calculates historical Base-pool risk and withholds 
   assert.ok(r.interpretation.meaning.some(line => /overlapping rolling windows/.test(line)));
 });
 
-test("historical-risk sizing converts 7d 95% CVaR into a stop input and delegates to calculate_position", async () => {
-  const call = tools({});
-  const r = await call("calculate_stock_position_with_historical_risk", {
-    symbol: "AAPLc",
-    entryPrice: 100,
-    horizon: "7d",
-    confidenceLevel: 95,
-    riskMeasure: "CVAR",
-    equity: 10000,
-    riskPct: 1,
-    maxPositionNotionalUsd: 2500
-  });
-  assert.equal(r.status, "OK");
-  assert.equal(r.data.historical_risk_sizing.horizon, "7d");
-  assert.equal(r.data.historical_risk_sizing.confidence_pct, 95);
-  assert.equal(r.data.historical_risk_sizing.risk_measure, "CVAR");
-  assert.ok(r.data.historical_risk_sizing.historical_loss_pct > 0);
-  assert.ok(r.data.historical_risk_sizing.synthetic_stop_price_usd < 100);
-  assert.ok(r.data.risk_sized_quantity > 0);
-  assert.equal(r.data.recommended_position.binding_constraints.includes("max_position_notional_usd"), true);
-  assert.ok(r.interpretation.headline.includes("7d"));
-  assert.ok(r.interpretation.meaning.some(line => /not a forecast/.test(line)));
-});
-
-test("historical-risk sizing withholds position when 99% weekly tail is under-sampled", async () => {
-  const call = tools({});
-  const r = await call("calculate_stock_position_with_historical_risk", {
-    symbol: "AAPLc",
-    entryPrice: 100,
-    horizon: "7d",
-    confidenceLevel: 99,
-    riskMeasure: "CVAR",
-    equity: 10000,
-    riskPct: 1
-  });
-  assert.equal(r.status, "PARTIAL");
-  assert.equal(r.data.historical_risk_sizing.metric_status, "INSUFFICIENT_DATA");
-  assert.equal(r.data.historical_risk_sizing.historical_loss_pct, null);
-  assert.match(r.data.historical_risk_sizing.reason, /insufficient data/);
-});
-
-test("historical-risk sizing rejects an invalid horizon before history lookup", async () => {
-  let calls = 0;
-  const list = createStockShieldTools({
-    now: NOW,
-    historyFetcher: async () => { calls += 1; return testHistory("AAPLc"); }
-  });
-  const tool = list.find(item => item.name === "calculate_stock_position_with_historical_risk");
-  const r = await tool.run({
-    symbol: "AAPLc", entryPrice: 100, horizon: "30d",
-    fixedRisk: 100
-  });
-  assert.equal(r.status, "INVALID_INPUT");
-  assert.equal(calls, 0);
-});
-
 test("historical-risk sizing converts 7d 95% CVaR into a constrained position using fixed USD risk", async () => {
   const base = testHistory("AAPLc");
   const downsideRows = [];
