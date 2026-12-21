@@ -381,7 +381,13 @@ function historicalRiskPositionReading(data) {
     r.headline = "Historical-risk-based position sizing is unavailable or incomplete for the selected window.";
     if (historical) {
       r.observed.push(`Selected measure: ${historical.confidence_pct ?? "not reported"}% ${text(historical.risk_measure) ?? "risk measure"} over ${text(historical.horizon) ?? "unreported horizon"}.`);
-      if (finite(historical.historical_loss_pct) !== null) r.observed.push(`Observed historical loss threshold: ${pct(historical.historical_loss_pct)}.`);
+      if (finite(historical.historical_loss_pct) !== null) {
+        if (historical.historical_loss_pct > 0) {
+          r.observed.push(`Observed historical loss threshold: ${historical.historical_loss_pct.toFixed(2)}%.`);
+        } else {
+          r.observed.push(`Selected historical tail-return metric: ${pct(historical.historical_loss_pct)}; it does not produce a positive loss magnitude.`);
+        }
+      }
       if (finite(historical.sample_count) !== null) r.observed.push(`Historical sample count: ${historical.sample_count}; required: ${historical.required_sample_count ?? "not reported"}.`);
       if (historical.reason) r.not_confirmed.push(historical.reason);
     }
