@@ -150,3 +150,40 @@ test("known gas subtotal is not presented as total cost when protocol fees are m
   assert.equal(result.data.cost.estimated_total_debit_usd, null);
   assert.ok(result.data.security.warnings.includes("PROTOCOL_FEE_NOT_PROVIDED"));
 });
+
+test("Coinbase spot references are only used for canonical Base USDC/WETH addresses", async () => {
+  const fakeWeth = "0x9999999999999999999999999999999999999999";
+  const spotCalls = [];
+  const tools = createStockShieldTools({
+    proxy: async args => {
+      if (args.operation === "market" && args.address.toLowerCase() === fakeWeth) {
+        return { status: 200, body: { status: "AVAILABLE", price_usd: 2, price_source: "StockShield Base market fixture" } };
+      }
+      if (args.operation === "authenticity") {
+        return { status: 200, body: { status: "UNVERIFIED", evidence: ["NOT_IN_COINBASE_DIRECTORY"] } };
+      }
+      return { status: 404, body: {} };
+    },
+    priceInspector: async () => ({ provider: "0x-v2", dataStatus: "UNAVAILABLE", normalized: {}, rawResponse: {} }),
+    walletStateReader: async () => ({
+      status: "OBSERVED", chainId: 8453, inputTokenDecimals: 6, outputTokenDecimals: 18,
+      gasPrice: { gwei: 1, status: "OBSERVED" }, errors: []
+    }),
+    tokenSecurityInspector: async () => ({ verdict: "UNVERIFIED", riskLevel: "UNKNOWN", dataStatus: "UNAVAILABLE", findings: [] }),
+    spotPriceFetcher: async symbol => {
+      spotCalls.push(symbol);
+      return { status: "OBSERVED", provider: "Coinbase public spot", product: symbol + "-USD", priceUsd: symbol === "USDC" ? 1 : 3000 };
+    }
+  });
+  const tool = tools.find(item => item.name === "calculate_pre_transaction_safety");
+  const result = await tool.run({
+    transactionType: "swap", chainId: 8453,
+    inputAmount: 5, inputAssetSymbol: "USDC", inputTokenAddress: USDC,
+    outputAssetSymbol: "WETH", outputTokenAddress: fakeWeth
+  });
+  assert.deepEqual(spotCalls.sort(), ["USDC", "WETH"], "WETH spot call is only for the canonical native gas-token reference");
+  assert.equal(result.live_observations.usdPrices.input.priceUsd, 1);
+  assert.equal(result.live_observations.usdPrices.output.priceUsd, 2);
+  assert.equal(result.live_observations.usdPrices.output.provider, "StockShield Base market fixture");
+  assert.equal(result.data.security.token_identity_status, "UNVERIFIED");
+});
