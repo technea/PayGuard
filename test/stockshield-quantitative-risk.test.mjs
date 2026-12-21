@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { analyzeHistoricalStockRisk } from "../src/mcp/stockshield-quantitative-risk.mjs";
+import { analyzeHistoricalStockRisk, analyzeHistoricalStockPortfolioRisk } from "../src/mcp/stockshield-quantitative-risk.mjs";
 
 const HOUR = 60 * 60 * 1000;
 const START = Date.parse("2026-11-01T00:00:00.000Z");
