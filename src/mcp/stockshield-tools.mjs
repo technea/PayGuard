@@ -1119,6 +1119,7 @@ function preTransactionCalculatorTools(now, {
         }
         if (finalRpc?.allowance?.status === "OBSERVED") {
           calcInput.unlimitedApproval = finalRpc.allowance.unlimited === true;
+          calcInput.approvalExposureSource = "Base RPC current allowance(owner, spender)";
           liveObservedFields.add("unlimitedApproval");
           if (Number.isFinite(finalRpc.allowance.amount)) { calcInput.approvalAmount = finalRpc.allowance.amount; liveObservedFields.add("approvalAmount"); }
           else if (input.approvalAmount === undefined) delete calcInput.approvalAmount;
