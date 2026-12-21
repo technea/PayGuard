@@ -289,7 +289,7 @@ function toStockShieldSecurityGateCJS(esmCode) {
   let cjs = esmCode
     .replace(/^export\s+function\s+([a-zA-Z0-9_$]+)/gm, 'function $1')
     .replace(/^export\s+const\s+([a-zA-Z0-9_$]+)/gm, 'const $1');
-  cjs += "\\nmodule.exports = { evaluateStockShieldSecurityGate };\\n";
+  cjs += "\nmodule.exports = { evaluateStockShieldSecurityGate };\n";
   return cjs;
 }
 
@@ -302,7 +302,7 @@ function toZeroExSwapCJS(esmCode) {
     .replace(/^export\s+function\s+([a-zA-Z0-9_$]+)/gm, 'function $1')
     .replace(/^export\s+const\s+([a-zA-Z0-9_$]+)/gm, 'const $1')
     .replace(/^export\s+default\s+\{[\s\S]*?\};?/gm, '');
-  cjs += "\\nmodule.exports = { ZEROEX_API_BASE_URL, ZEROEX_API_VERSION, SUPPORTED_CHAIN_ID, DEFAULT_TIMEOUT_MS, MAX_RESPONSE_BYTES, DEFAULT_MAX_RETRIES, getZeroExConfigStatus, sanitizeZeroExSwapInput, normalizeChainId, normalizeZeroExPriceResponse, normalizeZeroExQuoteResponse, inspectZeroExPrice, inspectZeroExQuote, default: { getZeroExConfigStatus, sanitizeZeroExSwapInput, inspectZeroExPrice, inspectZeroExQuote, normalizeZeroExPriceResponse, normalizeZeroExQuoteResponse } };\\n";
+  cjs += "\nmodule.exports = { ZEROEX_API_BASE_URL, ZEROEX_API_VERSION, SUPPORTED_CHAIN_ID, DEFAULT_TIMEOUT_MS, MAX_RESPONSE_BYTES, DEFAULT_MAX_RETRIES, getZeroExConfigStatus, sanitizeZeroExSwapInput, normalizeChainId, normalizeZeroExPriceResponse, normalizeZeroExQuoteResponse, inspectZeroExPrice, inspectZeroExQuote, default: { getZeroExConfigStatus, sanitizeZeroExSwapInput, inspectZeroExPrice, inspectZeroExQuote, normalizeZeroExPriceResponse, normalizeZeroExQuoteResponse } };\n";
   return cjs;
 }
 
