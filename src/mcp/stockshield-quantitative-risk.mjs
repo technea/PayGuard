@@ -225,10 +225,8 @@ export function analyzeHistoricalStockRisk(history) {
     pool: history?.pool ?? null,
     period_metrics: periodMetrics,
     historical_loss_risk: {
-      var_95_1h: var95,
-      cvar_95_1h: var95,
-      var_99_1h: var99,
-      cvar_99_1h: var99
+      confidence_95: var95,
+      confidence_99: var99
     },
     nav_reference_status: history?.reference?.nav_status ?? "UNAVAILABLE",
     nav_effective_reference_usd: navReference,
