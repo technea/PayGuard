@@ -1259,9 +1259,26 @@
       // The dialog may have remained open while the account or network changed.
       // Re-check wallet identity and quote expiry immediately before signing.
       await verifyWalletContext(provider);
+      await loadFeatureFlags();
+      if (!stockBuyFeatureFlags.sellExecutionEnabled) {
+        throw new Error("Sell execution was disabled before wallet submission. No sale was sent.");
+      }
       helpers.assertReadySellGate(gate, {
         walletAddress, stockAddress: context.stockAddress, sellAmountAtomic, now: Date.now()
       });
+      const finalAllowance = await helpers.readExactStockAllowance(provider, {
+        tokenAddress: context.stockAddress,
+        owner: walletAddress,
+        spender: ZEROEX_ALLOWANCE_HOLDER,
+        requiredAmount: sellAmountAtomic
+      });
+      if (!finalAllowance.exact) {
+        throw new Error("The exact stock-token allowance changed before wallet submission. Sale blocked; request a fresh quote.");
+      }
+      const finalSimulation = await helpers.simulateBaseSellTransaction(provider, sellTx);
+      if (finalSimulation.status !== "SIMULATED") {
+        throw new Error("The final Base sell simulation did not pass. No sale was sent.");
+      }
       $sell.textContent = "Waiting for wallet approval…";
       const sellHash = await provider.request({
         method: "eth_sendTransaction", params: [sellTx]
