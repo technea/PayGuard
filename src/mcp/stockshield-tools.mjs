@@ -491,6 +491,7 @@ function calculatorTools(now) {
         }
         // Pass 2: the same calculator evaluates the sized position (exposure, loss at stop, warnings).
         const sized = calculateTrade({ ...base, lots: [{ quantity: sizedQty, entryPrice: input.entryPrice }] });
+        if (!sized.valid) return calculatorResult("calculate_position", now, input, sized, assumptions, () => null);
         const scenario = adverseExitScenario(input, sizedQty, sized, assumptions);
         if (scenario?.error) return envelope("calculate_position", now, { status: "INVALID_INPUT", errors: [scenario.error] });
         return calculatorResult("calculate_position", now, input, sized, assumptions, r => ({
@@ -535,6 +536,7 @@ function calculatorTools(now) {
           riskMode: input?.fixedRisk !== undefined ? "fixed" : "percent",
           lots: [{ quantity: input?.quantity, entryPrice: input?.entryPrice }]
         });
+        if (!result.valid) return calculatorResult("calculate_risk", now, input, result, assumptions, r => ({ outputs: r.outputs, risk_summary: r.riskSummary }));
         const scenario = adverseExitScenario(input, input?.quantity, result, assumptions);
         if (scenario?.error) return envelope("calculate_risk", now, { status: "INVALID_INPUT", errors: [scenario.error] });
         return calculatorResult("calculate_risk", now, input, result, assumptions, r => ({ outputs: r.outputs, risk_summary: r.riskSummary, ...(scenario ? { adverse_exit_scenario: scenario } : {}) }));
