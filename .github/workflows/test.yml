@@ -5,6 +5,7 @@ name: PayGuard CI
     branches:
       - main
       - feat/agent-ajv-runtime-validation
+      - feat/pretransaction-live-observations
   pull_request:
   workflow_dispatch:
 
