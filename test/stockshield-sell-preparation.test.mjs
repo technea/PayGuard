@@ -124,7 +124,8 @@ test("sell quote preparation blocks unverified identity before calling 0x", asyn
   assert.equal(quoteCalled, false);
 });
 
-test("sell quote preparation rejects unknown market evidence and missing balances", async () => {
+test("sell quote preparation blocks unknown market evidence before requesting a 0x quote", async () => {
+  let quoteCalled = false;
   const result = await prepareStockSellQuote(
     { stockAddress: STOCK, taker: WALLET, stockAmount: "1" },
     {
@@ -134,12 +135,26 @@ test("sell quote preparation rejects unknown market evidence and missing balance
         response.body.evidence.liquidity.status = "UNAVAILABLE";
         return response;
       },
-      quoteInspector: async () => quote({ issues: { present: true, balance: "INSUFFICIENT", simulationIncomplete: false, allowance: null } }),
+      quoteInspector: async () => { quoteCalled = true; return quote(); },
       settlerVerifier: async target => ({ status: "VERIFIED", target })
     }
   );
   assert.equal(result.body.quoteReady, false);
   assert.ok(result.body.blockedBy.includes("stock_liquidity"));
+  assert.equal(result.body.transaction, null);
+  assert.equal(quoteCalled, false);
+});
+
+test("sell quote preparation blocks an insufficient stock-token balance after clean security", async () => {
+  const result = await prepareStockSellQuote(
+    { stockAddress: STOCK, taker: WALLET, stockAmount: "1" },
+    {
+      proxy: async args => args.operation === "contractSecurity" ? contractAudit() : inspection(),
+      quoteInspector: async () => quote({ issues: { present: true, balance: "INSUFFICIENT", simulationIncomplete: false, allowance: null } }),
+      settlerVerifier: async target => ({ status: "VERIFIED", target: SETTLER })
+    }
+  );
+  assert.equal(result.body.quoteReady, false);
   assert.ok(result.body.blockedBy.includes("taker_balance"));
   assert.equal(result.body.transaction, null);
 });
