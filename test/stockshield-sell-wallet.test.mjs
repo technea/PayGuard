@@ -149,6 +149,7 @@ test("sell record permits only verified Base SELL facts and extracts net receipt
       transfer(BASE_USDC_ADDRESS, ZEROEX_ALLOWANCE_HOLDER_BASE, WALLET, "50000000")
     ],
     blockNumber: "0x100",
+    transactionIndex: "0x2",
     gasUsed: "0x5208",
     effectiveGasPrice: "0x3b9aca00"
   };
@@ -157,6 +158,7 @@ test("sell record permits only verified Base SELL facts and extracts net receipt
   assert.equal(fill.actualStockSoldAtomic, AMOUNT);
   assert.equal(fill.actualUsdcReceivedAtomic, "50000000");
   assert.equal(fill.receiptVerified, true);
+  assert.equal(fill.receiptTransactionIndex, "0x2");
   assert.equal(extractVerifiedSellFill(record, { ...receipt, transferLogsComplete: false }).status, "UNAVAILABLE");
   assert.equal(extractVerifiedSellFill(record, {
     ...receipt,

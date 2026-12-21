@@ -209,6 +209,7 @@ const VERIFIED_BUY_RECEIPT = {
   from: WALLET,
   to: ZEROEX_ALLOWANCE_HOLDER_BASE,
   blockNumber: "0x123",
+  transactionIndex: "0x5",
   gasUsed: "0x5208",
   effectiveGasPrice: "0x3b9aca00",
   transferLogsComplete: true,
@@ -225,6 +226,7 @@ test("extracts actual USDC spend and stock received only from verified Base Tran
   assert.equal(fill.actualUsdcSpentAtomic, "25000000");
   assert.equal(fill.actualStockReceivedAtomic, "500000000000000000");
   assert.equal(fill.stockDecimals, 18);
+  assert.equal(fill.receiptTransactionIndex, "0x5");
   assert.equal(fill.gasFeeWei, (BigInt("0x5208") * BigInt("0x3b9aca00")).toString());
 });
 
@@ -300,6 +302,56 @@ test("calculates FIFO realized P&L only from a verified sell receipt and reconci
   assert.equal(result.reconciledRealizedPnlUsd, 10);
   assert.equal(result.reconciledUnrealizedPnlUsd, 3);
   assert.equal(result.realizedPnlStatus, "COMPLETE");
+});
+
+
+test("orders FIFO events by Base transactionIndex within a block and withholds ambiguous same-block order", () => {
+  const buyFill = extractVerifiedBuyFill(BUY_RECORD, VERIFIED_BUY_RECEIPT);
+  const buyRecord = {
+    ...BUY_RECORD,
+    ...buyFill,
+    hash: "0x" + "f".repeat(64),
+    status: "CONFIRMED",
+    receiptBlockNumber: "0x123",
+    receiptTransactionIndex: "0x0"
+  };
+  const sellRecord = {
+    hash: "0x" + "1".repeat(64),
+    walletAddress: WALLET,
+    chainId: 8453,
+    kind: "SELL",
+    stockAddress: STOCK,
+    stockDecimals: 18,
+    symbol: "NVDAc",
+    status: "CONFIRMED",
+    receiptVerified: true,
+    actualStockSoldAtomic: "200000000000000000",
+    actualUsdcReceivedAtomic: "20000000",
+    receiptBlockNumber: "0x123",
+    receiptTransactionIndex: "0x1",
+    timestamp: "2026-12-21T10:00:00.000Z"
+  };
+  const input = {
+    walletAddress: WALLET,
+    holdings: [{ contractAddress: STOCK, balanceRaw: "300000000000000000", decimals: 18 }],
+    activityItems: [
+      { hash: buyRecord.hash, transfers: [{ tokenAddress: STOCK, from: ZEROEX_ALLOWANCE_HOLDER_BASE, to: WALLET }] },
+      { hash: sellRecord.hash, transfers: [{ tokenAddress: STOCK, from: WALLET, to: ZEROEX_ALLOWANCE_HOLDER_BASE }] }
+    ],
+    activityComplete: true,
+    portfolioComplete: true,
+    prices: new Map([[STOCK, 60]])
+  };
+  const ordered = calculateReconciledStockPnl({ ...input, localRecords: [sellRecord, buyRecord] });
+  assert.equal(ordered.status, "COMPLETE");
+  assert.equal(ordered.reconciledRealizedPnlUsd, 10);
+
+  const ambiguousBuy = { ...buyRecord };
+  delete ambiguousBuy.receiptTransactionIndex;
+  const ambiguous = calculateReconciledStockPnl({ ...input, localRecords: [ambiguousBuy, sellRecord] });
+  assert.equal(ambiguous.status, "PARTIAL");
+  assert.equal(ambiguous.positions[0].status, "UNRECONCILED");
+  assert.equal(ambiguous.reconciledRealizedPnlUsd, null);
 });
 
 test("unverified or unmatched sell activity withholds realized P&L", () => {

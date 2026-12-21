@@ -303,6 +303,7 @@ export function extractVerifiedBuyFill(record, receipt) {
     actualStockReceivedAtomic: stockReceived.toString(),
     stockDecimals: decimals,
     receiptBlockNumber: typeof receipt.blockNumber === "string" ? receipt.blockNumber : null,
+    receiptTransactionIndex: receipt.transactionIndex ?? null,
     gasFeeWei
   };
 }
@@ -403,6 +404,7 @@ export function calculateReconciledStockPnl({
       kind: "BUY",
       hash: String(record.hash).toLowerCase(),
       block: record.receiptBlockNumber,
+      transactionIndex: record.receiptTransactionIndex,
       timestamp: record.timestamp,
       quantity: BigInt(record.actualStockReceivedAtomic),
       usdc: BigInt(record.actualUsdcSpentAtomic)
@@ -414,6 +416,7 @@ export function calculateReconciledStockPnl({
       kind: "SELL",
       hash: String(record.hash).toLowerCase(),
       block: record.receiptBlockNumber,
+      transactionIndex: record.receiptTransactionIndex,
       timestamp: record.timestamp,
       quantity: BigInt(record.actualStockSoldAtomic),
       usdc: BigInt(record.actualUsdcReceivedAtomic)
@@ -438,13 +441,37 @@ export function calculateReconciledStockPnl({
     } catch { }
     return null;
   };
+  const transactionOrder = value => {
+    try {
+      if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) return BigInt(value);
+      if (typeof value === "string" && /^0x[0-9a-f]+$/i.test(value)) return BigInt(value);
+      if (typeof value === "string" && /^\\d+$/.test(value)) return BigInt(value);
+    } catch { }
+    return null;
+  };
+  const hasAmbiguousEventOrder = events => {
+    const byBlock = new Map();
+    for (const event of events) {
+      const block = blockOrder(event.block);
+      if (block === null) return true;
+      const key = block.toString();
+      const sameBlock = byBlock.get(key) || [];
+      sameBlock.push(event);
+      byBlock.set(key, sameBlock);
+    }
+    for (const sameBlock of byBlock.values()) {
+      if (sameBlock.length < 2) continue;
+      const indexes = sameBlock.map(event => transactionOrder(event.transactionIndex));
+      if (indexes.some(index => index === null)) return true;
+      if (new Set(indexes.map(index => index.toString())).size !== indexes.length) return true;
+    }
+    return false;
+  };
   const compareEvents = (a, b) => {
     const ab = blockOrder(a.block), bb = blockOrder(b.block);
     if (ab !== null && bb !== null && ab !== bb) return ab < bb ? -1 : 1;
-    if (ab !== null && bb === null) return -1;
-    if (ab === null && bb !== null) return 1;
-    const at = Date.parse(a.timestamp || ""), bt = Date.parse(b.timestamp || "");
-    if (Number.isFinite(at) && Number.isFinite(bt) && at !== bt) return at - bt;
+    const ai = transactionOrder(a.transactionIndex), bi = transactionOrder(b.transactionIndex);
+    if (ai !== null && bi !== null && ai !== bi) return ai < bi ? -1 : 1;
     return a.hash.localeCompare(b.hash);
   };
 
@@ -464,6 +491,7 @@ export function calculateReconciledStockPnl({
   const positions = [];
   for (const group of groups.values()) {
     group.events.sort(compareEvents);
+    const ambiguousEventOrder = hasAmbiguousEventOrder(group.events);
     const lots = [];
     let realizedProceeds = 0n;
     let realizedCost = 0n;
@@ -518,12 +546,14 @@ export function calculateReconciledStockPnl({
     if (!activityComplete || !portfolioComplete) {
       status = "PARTIAL";
       reason = "Load all available Base activity and portfolio pages before cost basis can be reconciled.";
-    } else if (group.precisionMismatch || balance?.precisionMismatch ||
+    } else if (ambiguousEventOrder || group.precisionMismatch || balance?.precisionMismatch ||
         (balance && balance.decimals !== group.decimals) ||
         currentBalance === null || currentBalance !== remainingQuantity ||
         unmatchedTransfers > 0 || impossibleSell || group.invalidSell || group.pendingSell) {
       status = "UNRECONCILED";
-      reason = "A sale, wallet transfer, token balance or receipt does not reconcile to the verified FIFO lot ledger; P&L is withheld.";
+      reason = ambiguousEventOrder
+        ? "Verified Base receipts do not provide enough block and transactionIndex data to prove FIFO order; P&L is withheld."
+        : "A sale, wallet transfer, token balance or receipt does not reconcile to the verified FIFO lot ledger; P&L is withheld.";
     }
 
     const price = prices instanceof Map ? prices.get(group.address) : prices?.[group.address];

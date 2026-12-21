@@ -308,6 +308,7 @@ export function extractVerifiedSellFill(record, receipt) {
     actualUsdcReceivedAtomic: proceeds.toString(),
     stockDecimals: decimals,
     receiptBlockNumber: typeof receipt.blockNumber === "string" ? receipt.blockNumber : null,
+    receiptTransactionIndex: receipt.transactionIndex ?? null,
     gasFeeWei: gasUsed !== null && gasPrice !== null ? (gasUsed * gasPrice).toString() : null
   };
 }
