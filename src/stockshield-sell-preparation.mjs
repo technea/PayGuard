@@ -195,6 +195,7 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
       decision: quoteReady ? "QUOTE_READY_FOR_SEPARATE_WALLET_REVIEW" : "BLOCKED",
       quoteReady,
       blockedBy: [...failed, ...unknown].map(item => item.id),
+      securityGate: stockSecurity,
       checks,
       stock: { address: stockAddress, symbol: symbol.trim(), decimals, quantity: String(input.stockAmount).trim() },
       quote: quoteReady ? {
