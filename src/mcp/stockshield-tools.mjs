@@ -793,6 +793,9 @@ function preTransactionCalculatorTools(now, {
         inputTokenAddress: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "Base Mainnet sell/input token address. Enables live price and quote observations." },
         outputAssetSymbol: { type: "string", minLength: 1, maxLength: 20 },
         outputAssetPriceUsd: { type: "number", exclusiveMinimum: 0 },
+        quotedOutputAmount: { type: "number", minimum: 0 },
+        providerMinimumOutputAmount: { type: "number", minimum: 0, description: "Exact minimum output from the live provider quote, when supplied." },
+        minimumOutputSource: { type: "string", maxLength: 240 },
         outputTokenAddress: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "Base Mainnet buy/output token address." },
         taker: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "Optional Base wallet address. Used only for read-only balance and allowance observations; no wallet connection or authorization." },
         walletAddress: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "Optional alias for taker." },
@@ -892,7 +895,12 @@ function preTransactionCalculatorTools(now, {
             });
             if (liveQuoteReady && outputDecimals !== null) {
               const quotedAmount = atomicAmountToNumber(n.buyAmount, outputDecimals);
+              const providerMinimumAmount = atomicAmountToNumber(n.minBuyAmount, outputDecimals);
               if (quotedAmount !== null) calcInput.quotedOutputAmount = quotedAmount;
+              if (providerMinimumAmount !== null) {
+                calcInput.providerMinimumOutputAmount = providerMinimumAmount;
+                calcInput.minimumOutputSource = "0x Swap API v2 minBuyAmount";
+              }
               calcInput.slippageBps = Number.isInteger(input.slippageBps) ? input.slippageBps : 100;
             }
             const gas = quoteGas(mainQuote);
