@@ -680,7 +680,14 @@ async function readMarketUsdPrice(proxy, address, now) {
 }
 
 async function observeAssetUsdPrice({ address, symbol, proxy, now, spotPriceFetcher }) {
-  const coinbase = await spotPriceFetcher(symbol);
+  const normalizedAddress = String(address || "").toLowerCase();
+  // Only use Coinbase's USDC/ETH reference when the contract address is the
+  // canonical Base asset. Never trust a caller-supplied symbol to price a
+  // different token contract (symbol spoofing must not contaminate valuation).
+  const canonicalSpotSymbol = normalizedAddress === "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
+    ? "USDC"
+    : normalizedAddress === "0x4200000000000000000000000000000000000006" ? "WETH" : null;
+  const coinbase = canonicalSpotSymbol ? await spotPriceFetcher(canonicalSpotSymbol) : null;
   if (coinbase?.status === "OBSERVED" && positiveNumber(coinbase.priceUsd) !== null) {
     return { ...coinbase, address, sourceType: "independent_exchange_spot" };
   }
@@ -952,7 +959,7 @@ function preTransactionCalculatorTools(now, {
 
         const priceJobs = await Promise.all([
           observeAssetUsdPrice({ address: inputAddress, symbol: input.inputAssetSymbol, proxy, now, spotPriceFetcher }),
-          observeAssetUsdPrice({ address: outputAddress, symbol: input.outputAssetSymbol || "WETH", proxy, now, spotPriceFetcher }),
+          observeAssetUsdPrice({ address: outputAddress, symbol: input.outputAssetSymbol || "", proxy, now, spotPriceFetcher }),
           observeAssetUsdPrice({
             address: "0x4200000000000000000000000000000000000006",
             symbol: "ETH", proxy, now, spotPriceFetcher
