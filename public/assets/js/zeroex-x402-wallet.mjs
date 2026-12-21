@@ -427,6 +427,24 @@ export async function requestZeroExX402PriceAndQuote({
       walletAddress: wallet,
       payTo: expectedPayTo
     });
+    const previousState = readZeroExX402Attempt(storage, attemptKey) || {};
+    const settlementTransactions = [...new Set([
+      ...(Array.isArray(previousState.settlementTransactions) ? previousState.settlementTransactions : []),
+      settlement.transaction
+    ])];
+    const settlementReceipts = [
+      ...(Array.isArray(previousState.settlementReceipts) ? previousState.settlementReceipts : []),
+      { transaction: receipt.transaction, blockNumber: receipt.blockNumber, amountAtomic: receipt.amountAtomic }
+    ];
+    storage.setItem(attemptKey, JSON.stringify({
+      state: "UNCERTAIN",
+      startedAt: Date.now(),
+      wallet,
+      signedKinds: [...signedKinds],
+      settlementTransactions,
+      settlementReceipts,
+      reason: "A Base USDC payment receipt was verified; the full two-request pair is not yet complete."
+    }));
     let body;
     try { body = await response.json(); } catch {
       throw new Error("0x " + kind + " settled, but its JSON response was malformed. Do not repeat the paid request.");
@@ -471,12 +489,15 @@ export async function requestZeroExX402PriceAndQuote({
       startedAt: Date.now(),
       wallet,
       signedKinds: [...signedKinds],
-      settlementTransactions: [price.settlement.transaction, quote.settlement.transaction]
+      settlementTransactions: [price.settlement.transaction, quote.settlement.transaction],
+      settlementReceipts: [price.receipt, quote.receipt]
     }));
     return result;
   } catch (error) {
     if (signedKinds.size > 0) {
+      const previousState = readZeroExX402Attempt(storage, attemptKey) || {};
       storage.setItem(attemptKey, JSON.stringify({
+        ...previousState,
         state: "UNCERTAIN",
         startedAt: Date.now(),
         wallet,
