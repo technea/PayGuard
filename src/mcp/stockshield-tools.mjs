@@ -1146,16 +1146,36 @@ function preTransactionCalculatorTools(now, {
         ];
       }
 
-      if (canObserveSwap) {
-        if (positiveNumber(inputPrice?.priceUsd) === null && positiveNumber(input.inputAssetPriceUsd) !== null) {
-          sources.push({ operation: "input_asset_usd_price", state: "CALLER_SUPPLIED", note: "A caller-supplied price was used because no independent provider price was available." });
+      const callerSourceFields = [
+        ["inputAmount", "input_amount"],
+        ["inputAssetPriceUsd", "input_asset_usd_price"],
+        ["quotedOutputAmount", "quoted_output_amount"],
+        ["outputAssetPriceUsd", "output_asset_usd_price"],
+        ["gasUnits", "gas_units"],
+        ["gasPriceGwei", "gas_price"],
+        ["nativeTokenPriceUsd", "native_asset_usd_price"],
+        ["protocolFeeUsd", "protocol_fee"],
+        ["slippageBps", "slippage_tolerance"],
+        ["priceImpactPct", "price_impact"],
+        ["inputWalletBalance", "input_token_balance"],
+        ["nativeWalletBalance", "native_token_balance"],
+        ["unlimitedApproval", "approval_allowance"],
+        ["approvalAmount", "approval_amount"],
+        ["approvalTokenPriceUsd", "approval_token_usd_price"],
+        ["tokenIdentityStatus", "token_identity"],
+        ["contractAuditStatus", "contract_audit"],
+        ["spenderStatus", "spender_status"]
+      ];
+      for (const [field, operation] of callerSourceFields) {
+        if (input[field] !== undefined && !liveObservedFields.has(field)) {
+          sources.push({ operation, state: "CALLER_SUPPLIED", field, observed_at: nowIso() });
         }
-        if (positiveNumber(outputPrice?.priceUsd) === null && positiveNumber(input.outputAssetPriceUsd) !== null) {
-          sources.push({ operation: "output_asset_usd_price", state: "CALLER_SUPPLIED", note: "A caller-supplied price was used because no independent provider price was available." });
-        }
-        if (positiveNumber(calcInput.priceImpactPct) === null && positiveNumber(input.priceImpactPct) === null) {
-          sources.push({ operation: "route_size_price_impact", state: "UNAVAILABLE", note: "A same-pair smaller-size reference quote was not available; no impact was inferred from pool liquidity." });
-        }
+      }
+      if (canObserveSwap && input.slippageBps === undefined && mainQuote?.provider === "0x-v2") {
+        sources.push({ operation: "slippage_tolerance", state: "DEFAULTED", value_bps: 100, note: "Default 1% tolerance used for the indicative 0x price query." });
+      }
+      if (input.transactionType === "swap" && input.priceImpactPct === undefined && !liveObservedFields.has("priceImpactPct")) {
+        sources.push({ operation: "route_size_price_impact", state: "UNAVAILABLE", note: "A same-pair smaller-size reference quote was not available; no impact was inferred from pool liquidity." });
       }
 
       const tokenSecurityRisk = securityResults.some(item => item?.verdict === "BLOCK" || ["HIGH", "CRITICAL"].includes(String(item?.riskLevel || "").toUpperCase()));
