@@ -412,7 +412,7 @@ The quantitative layer reports:
 - Annualized realized volatility from contiguous hourly log returns, using an explicit 24/7 annualization factor of 8,760 hours.
 - Maximum drawdown over each returned 24h, 7d and approximately 30d window.
 - 14-hour ATR in USD and as a percentage of the latest close, when at least 14 contiguous hourly ranges are present.
-- Empirical one-hour historical VaR and CVaR / Expected Shortfall at 95%, only with at least 100 consecutive hourly returns and at least 5 observations in the tail.
+- Empirical one-hour historical VaR and CVaR / Expected Shortfall at 95%, only with at least 400 consecutive hourly returns and at least 20 observations in the tail.
 - Empirical one-hour historical VaR and CVaR at 99%, only with at least 2,000 returns and at least 20 tail observations. The current approximately 30-day source window normally cannot satisfy this requirement, so 99% values remain unavailable.
 - Latest Base-pool close versus fresh effective NAV premium/discount, only when both prices are available.
 
