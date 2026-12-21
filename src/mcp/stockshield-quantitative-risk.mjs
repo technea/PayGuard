@@ -239,6 +239,8 @@ export function analyzeHistoricalStockRisk(history) {
       annualization_factor_hours: HOURS_PER_YEAR_24_7,
       annualization_assumption: "Base pool trades continuously (24 hours × 365 days); this annualizes observed consecutive hourly log-return volatility.",
       var_cvar_method: "Empirical historical one-hour simple-return loss distribution; no normal-distribution assumption and no horizon scaling.",
+      max_drawdown_method: "Peak-to-trough drawdown from observed hourly closes; intrahour extremes are not used.",
+      atr_14_method: "Simple average true range over the latest 14 consecutive hourly ranges; a missing hour resets the window.",
       var95_minimum_returns: MIN_VAR95_RETURNS,
       var95_minimum_tail_samples: MIN_VAR95_TAIL,
       var99_minimum_returns: MIN_VAR99_RETURNS,
