@@ -436,6 +436,19 @@ function costInputs(input) {
   return { values: out, assumptions };
 }
 
+
+function adverseExitScenario(input, quantity, result, assumptions) {
+  if (input?.adverseExitGapPct === undefined) return null;
+  const pct = input.adverseExitGapPct;
+  if (typeof pct !== "number" || !Number.isFinite(pct) || pct < 0 || pct >= 100) return { error: "adverseExitGapPct must be from 0 up to (but not including) 100." };
+  if (!(Number.isFinite(input?.stopLoss) && input.stopLoss > 0)) return { error: "A stopLoss is required for an adverse gap scenario." };
+  const exitPrice = input.stopLoss * (1 - pct / 100);
+  const sellCostRate = (Number(input.sellFeePct ?? 0) + Number(input.sellSlippagePct ?? 0)) / 100;
+  const stressedLoss = result.outputs.investedCapital - quantity * exitPrice * (1 - sellCostRate);
+  assumptions.adverseExitGapPct = { value: pct, source: "caller-defined stress assumption; not a forecast" };
+  return { scenario: "caller_defined_adverse_exit_gap", adverse_exit_gap_pct: pct, assumed_exit_price_usd: exitPrice, estimated_loss_usd: stressedLoss, additional_loss_vs_stop_usd: stressedLoss - result.outputs.maximumLossAtStop, warning: "Illustrative scenario only. Actual loss may differ; order-book depth, market impact and execution certainty are not modeled." };
+}
+
 function calculatorTools(now) {
   return [
     backendTool({
