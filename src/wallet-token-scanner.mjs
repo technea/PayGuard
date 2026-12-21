@@ -1006,6 +1006,7 @@ export async function scanBaseWalletTokens(input = {}, options = {}) {
 export async function readBasePreTransactionState({
   walletAddress,
   tokenAddress,
+  outputTokenAddress,
   spenderAddress
 } = {}, options = {}) {
   const fetchImpl = options.fetchImpl || globalThis.fetch;
@@ -1017,12 +1018,16 @@ export async function readBasePreTransactionState({
   const validToken = tokenAddress === undefined || tokenAddress === null || tokenAddress === ""
     ? null
     : (isValidEvmAddress(tokenAddress) ? tokenAddress.toLowerCase() : false);
+  const validOutputToken = outputTokenAddress === undefined || outputTokenAddress === null || outputTokenAddress === ""
+    ? null
+    : (isValidEvmAddress(outputTokenAddress) ? outputTokenAddress.toLowerCase() : false);
   const validSpender = spenderAddress === undefined || spenderAddress === null || spenderAddress === ""
     ? null
     : (isValidEvmAddress(spenderAddress) ? spenderAddress.toLowerCase() : false);
   const invalid = [];
   if (validWallet === false) invalid.push("walletAddress is not a valid EVM address.");
   if (validToken === false) invalid.push("tokenAddress is not a valid EVM address.");
+  if (validOutputToken === false) invalid.push("outputTokenAddress is not a valid EVM address.");
   if (validSpender === false) invalid.push("spenderAddress is not a valid EVM address.");
   if (invalid.length) return { status: "INVALID_INPUT", errors: invalid, chainId: null, observedAt: new Date().toISOString() };
   if (typeof fetchImpl !== "function") {
@@ -1067,6 +1072,7 @@ export async function readBasePreTransactionState({
     gasPrice: settled(() => rpc("eth_gasPrice", [])),
     nativeBalance: validWallet ? settled(() => rpc("eth_getBalance", [validWallet, "latest"])) : Promise.resolve(null),
     tokenDecimals: validToken ? settled(() => rpc("eth_call", [{ to: validToken, data: "0x313ce567" }, "latest"])) : Promise.resolve(null),
+    outputTokenDecimals: validOutputToken ? settled(() => rpc("eth_call", [{ to: validOutputToken, data: "0x313ce567" }, "latest"])) : Promise.resolve(null),
     tokenBalance: validWallet && validToken
       ? settled(() => rpc("eth_call", [{ to: validToken, data: "0x70a08231" + word(validWallet) }, "latest"]))
       : Promise.resolve(null),
@@ -1075,8 +1081,8 @@ export async function readBasePreTransactionState({
       : Promise.resolve(null),
     spenderCode: validSpender ? settled(() => rpc("eth_getCode", [validSpender, "latest"])) : Promise.resolve(null)
   };
-  const [gasPrice, nativeBalance, tokenDecimals, tokenBalance, allowance, spenderCode] = await Promise.all([
-    tasks.gasPrice, tasks.nativeBalance, tasks.tokenDecimals, tasks.tokenBalance, tasks.allowance, tasks.spenderCode
+  const [gasPrice, nativeBalance, tokenDecimals, outputTokenDecimals, tokenBalance, allowance, spenderCode] = await Promise.all([
+    tasks.gasPrice, tasks.nativeBalance, tasks.tokenDecimals, tasks.outputTokenDecimals, tasks.tokenBalance, tasks.allowance, tasks.spenderCode
   ]);
   const errors = [];
   const numberFromHex = result => {
@@ -1092,9 +1098,13 @@ export async function readBasePreTransactionState({
   const decimals = tokenDecimals?.ok && typeof tokenDecimals.value === "string" && /^0x[0-9a-f]+$/i.test(tokenDecimals.value)
     ? Number(BigInt(tokenDecimals.value)) : null;
   const safeDecimals = Number.isInteger(decimals) && decimals >= 0 && decimals <= 36 ? decimals : null;
+  const outputDecimalsRaw = outputTokenDecimals?.ok && typeof outputTokenDecimals.value === "string" && /^0x[0-9a-f]+$/i.test(outputTokenDecimals.value)
+    ? Number(BigInt(outputTokenDecimals.value)) : null;
+  const safeOutputDecimals = Number.isInteger(outputDecimalsRaw) && outputDecimalsRaw >= 0 && outputDecimalsRaw <= 36 ? outputDecimalsRaw : null;
   if (gasPrice && !gasPrice.ok) errors.push("Gas price unavailable: " + gasPrice.error);
   if (validWallet && nativeBalance && !nativeBalance.ok) errors.push("Native wallet balance unavailable: " + nativeBalance.error);
   if (validToken && tokenDecimals && !tokenDecimals.ok) errors.push("Token decimals unavailable: " + tokenDecimals.error);
+  if (validOutputToken && outputTokenDecimals && !outputTokenDecimals.ok) errors.push("Output-token decimals unavailable: " + outputTokenDecimals.error);
   if (validToken && tokenBalance && !tokenBalance.ok) errors.push("Input-token balance unavailable: " + tokenBalance.error);
   if (validWallet && validToken && validSpender && allowance && !allowance.ok) errors.push("Token allowance unavailable: " + allowance.error);
   if (validSpender && spenderCode && !spenderCode.ok) errors.push("Spender contract code unavailable: " + spenderCode.error);
@@ -1120,6 +1130,9 @@ export async function readBasePreTransactionState({
     observedAt,
     walletAddress: validWallet,
     inputTokenAddress: validToken,
+    outputTokenAddress: validOutputToken,
+    inputTokenDecimals: safeDecimals,
+    outputTokenDecimals: safeOutputDecimals,
     nativeBalance: validWallet ? {
       rawWei: nativeWei,
       amount: nativeWei === null ? null : Number(formatTokenUnits(nativeWei, 18)),
