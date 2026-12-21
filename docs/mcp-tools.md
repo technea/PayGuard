@@ -383,6 +383,12 @@ Added to the base plugin, so they are served on `/mcp` with or without the Stock
 Input limits: `payguard_analyze_stock_url` url ≤ 2048 chars; snapshot `html` ≤ 48 KiB, ≤ 100 headers, ≤ 5 redirects, HTTP(S) URLs without credentials; address must be a 20-byte EVM address; the status tool takes no input.
 
 
+## StockShield gap-risk scenario (read-only MCP calculators)
+
+The existing `calculate_position` and `calculate_risk` tools optionally accept `adverseExitGapPct`. When supplied with a stop-loss, the response keeps `maximum_loss_at_stop_usd` (or `outputs.maximumLossAtStop`) separate and adds `adverse_exit_scenario`: caller-assumed exit price, illustrative stressed loss, and additional loss versus the stop.
+
+This is a user-defined stress assumption, not a forecast. It does not estimate order-book depth, market impact, halts, or actual execution. Liquidity observations remain separate; the tools must not turn aggregate pool liquidity into a guaranteed exit price. If no stress percentage is supplied, no gap-loss estimate is emitted.
+
 ## StockShield order preparation
 
 ### `prepare_stock_buy_intent`
