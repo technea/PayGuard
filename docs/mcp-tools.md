@@ -389,6 +389,8 @@ The existing `calculate_position` and `calculate_risk` tools optionally accept `
 
 This is a user-defined stress assumption, not a forecast. It does not estimate order-book depth, market impact, halts, or actual execution. Liquidity observations remain separate; the tools must not turn aggregate pool liquidity into a guaranteed exit price. If no stress percentage is supplied, no gap-loss estimate is emitted.
 
+Both calculators also return a `risk_context` block. When account equity is supplied it reports position exposure and stop/gap loss as percentages of equity. When a risk budget is supplied (percentage of equity or fixed USD amount), it separately labels stop-loss and adverse-gap outcomes as `WITHIN`, `EXCEEDS`, `NOT_PROVIDED`, or `NOT_CALCULATED`. Missing equity or budget remains unavailable; it is never assumed.
+
 ## StockShield order preparation
 
 ### `prepare_stock_buy_intent`

@@ -290,6 +290,21 @@ test("calculate_risk separates stop loss from a caller-defined adverse gap scena
   assert.equal(invalid.status, "INVALID_INPUT");
 });
 
+test("calculate_risk compares stop and adverse gap loss with equity and risk budget", async () => {
+  const r = await callTool("calculate_risk", {
+    quantity: 10, entryPrice: 100, currentPrice: 100, stopLoss: 95,
+    equity: 10000, riskPct: 0.5, adverseExitGapPct: 5
+  });
+  assert.equal(r.status, "OK");
+  assert.equal(r.data.risk_context.account_equity_usd, 10000);
+  assert.equal(r.data.risk_context.risk_budget_usd, 50);
+  assert.equal(r.data.risk_context.position_exposure_pct_of_equity, 10);
+  assert.equal(r.data.risk_context.stop_loss_pct_of_equity, 0.5);
+  assert.equal(r.data.risk_context.stop_loss_vs_risk_budget, "WITHIN");
+  assert.equal(r.data.risk_context.adverse_exit_loss_pct_of_equity, 0.975);
+  assert.equal(r.data.risk_context.adverse_exit_vs_risk_budget, "EXCEEDS");
+});
+
 test("invalid addresses are refused before any backend call", async () => {
   for (const name of ["get_stock_details", "get_stock_price", "get_stock_liquidity", "verify_stock_contract", "get_stock_nav", "get_stock_risk_report"]) {
     for (const address of ["AAPLc", "0x123", "", undefined]) {
