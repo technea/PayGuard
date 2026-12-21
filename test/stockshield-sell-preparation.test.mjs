@@ -103,6 +103,8 @@ test("sell quote preparation fixes Base Mainnet and maps exact stock units to US
   assert.equal(result.body.approval.token, STOCK.toLowerCase());
   assert.equal(result.body.approval.amount, "125000000");
   assert.equal(result.body.transaction, null);
+  assert.equal(result.body.executionEnabled, false);
+  assert.ok(Date.parse(result.body.expiresAt) > Date.now());
   assert.equal(result.body.signingEnabled, false);
   assert.equal(result.body.approvalGranted, false);
   assert.equal(result.body.transactionBroadcast, false);
@@ -209,6 +211,44 @@ test("sell quote accepts actual FastAPI clean evidence statuses", async () => {
   assert.equal(result.body.checks.find(x => x.id === "stock_liquidity").status, "PASS");
   assert.equal(result.body.checks.find(x => x.id === "stock_oracle").status, "PASS");
   assert.equal(result.body.checks.find(x => x.id === "stock_market_manipulation").status, "PASS");
+});
+
+
+test("sell execution quote exposes only a fresh unsigned transaction behind its independent server flag", async () => {
+  const result = await prepareStockSellQuote(
+    { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25" },
+    {
+      includeExecution: true,
+      featureFlags: { sellExecutionEnabled: true },
+      proxy: async args => args.operation === "contractSecurity" ? contractAudit() : inspection(),
+      quoteInspector: async () => quote(),
+      settlerVerifier: async target => ({ status: "VERIFIED", verified: true, target: SETTLER })
+    }
+  );
+  assert.equal(result.body.quoteReady, true);
+  assert.equal(result.body.executionEnabled, true);
+  assert.equal(result.body.executionPrepared, true);
+  assert.equal(result.body.transaction.to, ALLOWANCE_HOLDER);
+  assert.equal(result.body.transaction.data, "0x1234");
+  assert.equal(result.body.transaction.value, "0");
+  assert.equal(result.body.signingEnabled, false);
+  assert.equal(result.body.transactionBroadcast, false);
+  assert.ok(Date.parse(result.body.expiresAt) > Date.now());
+});
+
+test("sell execution flag alone cannot expose transaction data to read-only callers", async () => {
+  const result = await prepareStockSellQuote(
+    { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25" },
+    {
+      featureFlags: { sellExecutionEnabled: true },
+      proxy: async args => args.operation === "contractSecurity" ? contractAudit() : inspection(),
+      quoteInspector: async () => quote(),
+      settlerVerifier: async target => ({ status: "VERIFIED", verified: true, target: SETTLER })
+    }
+  );
+  assert.equal(result.body.quoteReady, true);
+  assert.equal(result.body.executionEnabled, false);
+  assert.equal(result.body.transaction, null);
 });
 
 test("sell quote blocks actual FastAPI stale, risk and unavailable statuses", async () => {
