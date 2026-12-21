@@ -222,7 +222,8 @@ export function analyzeHistoricalStockRisk(history) {
         horizons: {
           "1h": { confidence_95: null, confidence_99: null },
           "6h": { confidence_95: null, confidence_99: null },
-          "24h": { confidence_95: null, confidence_99: null }
+          "24h": { confidence_95: null, confidence_99: null },
+          "7d": { confidence_95: null, confidence_99: null }
         }
       },
       nav_premium_discount_pct: null
@@ -239,7 +240,8 @@ export function analyzeHistoricalStockRisk(history) {
   const returnsByHorizon = {
     "1h": contiguousHourlyReturns(oneMonth),
     "6h": rollingHorizonReturns(oneMonth, 6),
-    "24h": rollingHorizonReturns(oneMonth, 24)
+    "24h": rollingHorizonReturns(oneMonth, 24),
+    "7d": rollingHorizonReturns(oneMonth, 24 * 7)
   };
   const horizonRisk = Object.fromEntries(Object.entries(returnsByHorizon).map(([horizon, returns]) => [
     horizon,
@@ -278,8 +280,8 @@ export function analyzeHistoricalStockRisk(history) {
       candle_interval: "1h",
       annualization_factor_hours: HOURS_PER_YEAR_24_7,
       annualization_assumption: "Base pool trades continuously (24 hours × 365 days); this annualizes observed consecutive hourly log-return volatility.",
-      var_cvar_method: "Empirical historical 1h, 6h and 24h simple-return loss distributions from rolling consecutive hourly windows; no normal-distribution assumption or horizon scaling.",
-      var_cvar_window_method: "The 6h and 24h horizons use overlapping rolling windows. Their samples are dependent and should not be interpreted as independent observations or forward probabilities.",
+      var_cvar_method: "Empirical historical 1h, 6h, 24h and 7d simple-return loss distributions from rolling consecutive hourly windows; no normal-distribution assumption or horizon scaling.",
+      var_cvar_window_method: "The 6h, 24h and 7d horizons use overlapping rolling windows. Their samples are dependent and should not be interpreted as independent observations or forward probabilities.",
       max_drawdown_method: "Peak-to-trough drawdown from observed hourly closes; intrahour extremes are not used.",
       atr_14_method: "Simple average true range over the latest 14 consecutive hourly ranges; a missing hour resets the window.",
       var95_minimum_returns: MIN_VAR95_RETURNS,

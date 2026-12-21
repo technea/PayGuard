@@ -426,7 +426,7 @@ function quantitativeRiskReading(data) {
     r.not_confirmed.push(`One-hour 99% VaR/CVaR unavailable: ${confidence99.status ?? "NOT_CHECKED"}; ${confidence99.sample_count ?? 0} returns observed, ${confidence99.required_sample_count ?? "unknown"} required.`);
   }
   const horizons = isObject(lossRisk.horizons) ? lossRisk.horizons : {};
-  for (const horizon of ["6h", "24h"]) {
+  for (const horizon of ["6h", "24h", "7d"]) {
     const stats = isObject(horizons[horizon]) ? horizons[horizon] : {};
     const tail95 = isObject(stats.confidence_95) ? stats.confidence_95 : {};
     if (tail95.status === "AVAILABLE") {

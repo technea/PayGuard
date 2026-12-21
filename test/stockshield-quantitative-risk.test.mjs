@@ -70,6 +70,20 @@ test("historical risk computes volatility, drawdown, ATR and empirical one-hour 
   assert.match(result.methodology.gap_handling, /excluded/);
 });
 
+test("weekly 7d VaR/CVaR uses only contiguous hourly windows when the 30-day source has enough samples", () => {
+  const rows = candles(720);
+  const result = analyzeHistoricalStockRisk(history({
+    intervals: { "24h": rows.slice(-24), "7d": rows.slice(-168), "1m": rows }
+  }));
+  const weekly = result.historical_loss_risk.horizons["7d"].confidence_95;
+  assert.equal(weekly.status, "AVAILABLE");
+  assert.equal(weekly.horizon, "7d");
+  assert.equal(weekly.sample_count, 552);
+  assert.equal(weekly.tail_sample_count, 28);
+  assert.ok(weekly.cvar_loss_pct >= weekly.var_loss_pct);
+  assert.equal(result.historical_loss_risk.horizons["7d"].confidence_99.status, "INSUFFICIENT_DATA");
+});
+
 test("short history withholds VaR/CVaR rather than extrapolating a thin sample", () => {
   const rows = candles(40);
   const result = analyzeHistoricalStockRisk(history({
@@ -82,6 +96,7 @@ test("short history withholds VaR/CVaR rather than extrapolating a thin sample",
   assert.equal(result.historical_loss_risk.confidence_99.status, "INSUFFICIENT_DATA");
   assert.equal(result.historical_loss_risk.horizons["6h"].confidence_95.status, "INSUFFICIENT_DATA");
   assert.equal(result.historical_loss_risk.horizons["24h"].confidence_95.status, "INSUFFICIENT_DATA");
+  assert.equal(result.historical_loss_risk.horizons["7d"].confidence_95.status, "INSUFFICIENT_DATA");
 });
 
 test("multi-hour gaps are excluded from hourly volatility and tail-risk samples", () => {
@@ -96,6 +111,7 @@ test("multi-hour gaps are excluded from hourly volatility and tail-risk samples"
   assert.equal(result.historical_loss_risk.confidence_95.status, "INSUFFICIENT_DATA");
   assert.equal(result.historical_loss_risk.horizons["6h"].confidence_95.status, "INSUFFICIENT_DATA");
   assert.equal(result.historical_loss_risk.horizons["24h"].confidence_95.status, "INSUFFICIENT_DATA");
+  assert.equal(result.historical_loss_risk.horizons["7d"].confidence_95.status, "INSUFFICIENT_DATA");
 });
 
 test("no-real-data history stays explicit and never returns fabricated numeric risk", () => {
