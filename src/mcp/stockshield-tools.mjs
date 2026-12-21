@@ -491,6 +491,8 @@ function calculatorTools(now) {
         }
         // Pass 2: the same calculator evaluates the sized position (exposure, loss at stop, warnings).
         const sized = calculateTrade({ ...base, lots: [{ quantity: sizedQty, entryPrice: input.entryPrice }] });
+        const scenario = adverseExitScenario(input, sizedQty, sized, assumptions);
+        if (scenario?.error) return envelope("calculate_position", now, { status: "INVALID_INPUT", errors: [scenario.error] });
         return calculatorResult("calculate_position", now, input, sized, assumptions, r => ({
           risk_budget_usd: r.outputs.riskBudget,
           risk_sized_quantity: sizedQty,
@@ -502,7 +504,7 @@ function calculatorTools(now) {
           break_even_price: r.outputs.breakEvenPrice,
           remaining_risk_budget_usd: r.outputs.remainingRiskBudget,
           risk_summary: r.riskSummary,
-          ...(input.adverseExitGapPct !== undefined ? { adverse_exit_scenario: adverseExitScenario(input, sizedQty, r, assumptions) } : {})
+          ...(scenario ? { adverse_exit_scenario: scenario } : {})
         }));
       }
     }),
