@@ -20,6 +20,12 @@ import { calculateTrade } from "../../public/assets/js/calculators-core.js";
 import { interpretResult } from "./stockshield-interpret.mjs";
 import { currentClientIp } from "./request-context.mjs";
 import { calculatePreTransactionSafety } from "./pre-transaction-calculator.mjs";
+import { inspectZeroExPrice, parseDecimalAmount } from "../zeroex-swap.mjs";
+import { ZEROEX_ALLOWANCE_HOLDER_BASE } from "../zeroex-decoder.mjs";
+import { checkTokenSecurity } from "../token-security.mjs";
+import {
+  OFFICIAL_BASE_TOKENS, getErc20Metadata, readBasePreTransactionState
+} from "../wallet-token-scanner.mjs";
 
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 const SOURCE = "PayGuard StockShield backend";
