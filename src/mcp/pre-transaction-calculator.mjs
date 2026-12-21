@@ -42,7 +42,9 @@ export function calculatePreTransactionSafety(input = {}) {
   const estimatedGasNative = gasInputsPresent ? input.gasUnits * input.gasPriceGwei / 1e9 : null;
   const estimatedGasUsd = gasInputsPresent ? estimatedGasNative * input.nativeTokenPriceUsd : null;
   const protocolFeeUsd = input.protocolFeeUsd ?? null;
-  const knownNetworkAndProtocolCostSubtotalUsd = (estimatedGasUsd ?? 0) + (protocolFeeUsd ?? 0);
+  const knownCostComponents = [estimatedGasUsd, protocolFeeUsd].filter(value => value !== null);
+  const knownNetworkAndProtocolCostSubtotalUsd = knownCostComponents.length
+    ? knownCostComponents.reduce((sum, value) => sum + value, 0) : null;
   const estimatedTotalNetworkAndProtocolCostUsd = estimatedGasUsd === null || protocolFeeUsd === null
     ? null : knownNetworkAndProtocolCostSubtotalUsd;
   const quotedOutputValueUsd = nonNegative(input.quotedOutputAmount) && positive(input.outputAssetPriceUsd)
