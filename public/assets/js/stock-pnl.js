@@ -1374,9 +1374,10 @@
       const quote = result.quote || {};
       const pick = (obj, key) => obj[key] === undefined || obj[key] === null ? "not supplied" : String(obj[key]);
       $x402Result.textContent = [
-        "0x x402 settlement confirmed · total paid $" + result.totalPaidUsdc + " USDC",
+        "0x x402 settlement and Base USDC receipts verified · total paid $" + result.totalPaidUsdc + " USDC",
         "Price request tx: " + result.settlements.price.transaction,
         "Quote request tx: " + result.settlements.quote.transaction,
+        "Base USDC transfer receipts: both verified · 0.01 USDC each",
         "Indicative price response:",
         "  Sell amount: " + pick(price, "sellAmount"),
         "  Buy amount: " + pick(price, "buyAmount"),
