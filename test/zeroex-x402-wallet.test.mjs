@@ -8,7 +8,10 @@ import {
   buildZeroExX402Urls,
   validateZeroExX402Challenge,
   decodeZeroExX402Settlement,
-  createInjectedWalletEvmSigner
+  createInjectedWalletEvmSigner,
+  zeroExX402AttemptKey,
+  readZeroExX402Attempt,
+  clearZeroExX402Attempt
 } from "../public/assets/js/zeroex-x402-wallet.mjs";
 
 const WALLET = "0x1111111111111111111111111111111111111111";
@@ -149,4 +152,28 @@ test("wallet signer permits only exact Base USDC EIP-3009 authorization to the c
   }));
   active = null;
   await assert.rejects(() => signer.signTypedData(typedData));
+});
+
+
+test("x402 payment guard blocks duplicate unresolved pairs and requires wallet-history confirmation to clear", () => {
+  const values = new Map();
+  const storage = {
+    getItem: key => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: key => values.delete(key)
+  };
+  const key = zeroExX402AttemptKey({
+    walletAddress: WALLET, sellToken: STOCK, buyToken: ZEROEX_X402_USDC, sellAmount: "125000000"
+  });
+  assert.equal(readZeroExX402Attempt(storage, key), null);
+  storage.setItem(key, JSON.stringify({ state: "IN_PROGRESS", startedAt: Date.now(), signedKinds: ["price"] }));
+  assert.equal(readZeroExX402Attempt(storage, key).state, "IN_PROGRESS");
+  assert.throws(() => clearZeroExX402Attempt(storage, key), /after the user confirms/);
+  assert.equal(clearZeroExX402Attempt(storage, key, { walletHistoryChecked: true }), true);
+  assert.equal(readZeroExX402Attempt(storage, key), null);
+  storage.setItem(key, "{broken");
+  assert.equal(readZeroExX402Attempt(storage, key).state, "UNCERTAIN");
+  assert.throws(() => zeroExX402AttemptKey({
+    walletAddress: "bad", sellToken: STOCK, buyToken: ZEROEX_X402_USDC, sellAmount: "1"
+  }));
 });
