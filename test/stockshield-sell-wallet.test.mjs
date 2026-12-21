@@ -162,5 +162,13 @@ test("sell record permits only verified Base SELL facts and extracts net receipt
     ...receipt,
     transferLogs: [transfer(STOCK, WALLET, ZEROEX_ALLOWANCE_HOLDER, "1"), receipt.transferLogs[1]]
   }).status, "UNAVAILABLE");
+  assert.equal(extractVerifiedSellFill(record, {
+    ...receipt,
+    transferLogs: [
+      transfer(STOCK, WALLET, ZEROEX_ALLOWANCE_HOLDER, AMOUNT),
+      transfer(STOCK, ZEROEX_ALLOWANCE_HOLDER, WALLET, "1"),
+      receipt.transferLogs[1]
+    ]
+  }).status, "UNAVAILABLE", "offsetting stock inflow must not hide extra gross stock disposed");
   assert.equal(extractVerifiedSellFill(record, { ...receipt, to: WALLET }).status, "UNAVAILABLE");
 });
