@@ -389,13 +389,13 @@ Input limits: `payguard_analyze_stock_url` url ≤ 2048 chars; snapshot `html` �
 
 Builds a read-only preflight report for a user-described swap, transfer or token approval. For Base swaps, supply `inputTokenAddress` and `outputTokenAddress` to let the existing MCP tool orchestrate live observations through PayGuard's current services:
 
-- 0x Swap API v2 price inspection for the requested size, output, gas, fee and allowance target.
+- 0x Swap API v2 price inspection for the requested size, output, gas, fee and allowance target. When 0x returns `totalNetworkFee`, PayGuard uses that provider-reported native-token cost (rather than recomputing only `gas × gasPrice`); the latter is the fallback when the total is omitted.
 - A second 0x price inspection at 10% of the requested input size. The difference in indicative exchange rates is reported as an estimated route-size impact; it is not a provider-returned price-impact field. Fees, token taxes and route changes may contribute.
 - Independent USD references from Coinbase public spot for USDC/ETH where supported, with the existing StockShield market endpoint used for other Base tokens and as a fallback. These are reference prices, not executable quotes.
 - Existing Base RPC for chain verification, gas-price fallback, token decimals, optional wallet balances, optional allowance, and spender contract-code presence.
 - Existing GoPlus token-security checks and the canonical Base asset registry. GoPlus risk data is not represented as an independent source-code audit.
 
-A wallet address is optional. When supplied as `taker` (or `walletAddress`), the tool reads only balances and allowances; it never requests wallet authorization. When no wallet address is supplied, wallet-specific fields remain `null`/not checked. Missing or failed observations remain `null`; no missing balance or price is converted to zero. The canonical 0x AllowanceHolder spender is only marked verified when the reported target matches the expected Base address and Base RPC confirms contract code.
+A wallet address is optional. When supplied as `taker` (or `walletAddress`), the tool reads only balances and allowances; it never requests wallet authorization. Any allowance exposure in a swap report is the wallet's existing on-chain allowance for the reported spender, not a new approval request. When no wallet address is supplied, wallet-specific fields remain `null`/not checked. Missing or failed observations remain `null`; no missing balance or price is converted to zero. The canonical 0x AllowanceHolder spender is only marked verified when the reported target matches the expected Base address and Base RPC confirms contract code.
 
 For non-Base transactions or when token addresses are omitted, the tool remains a deterministic calculator over explicitly supplied observations. Token identity, contract audit and spender statuses remain conservative. Unlimited approval is reported as unbounded rather than assigned a fabricated USD value.
 
