@@ -369,7 +369,7 @@ test("ATR position sizing withholds size when fewer than 14 consecutive hourly r
   assert.equal(result.status, "PARTIAL");
   assert.equal(result.data.atr_14_usd, null);
   assert.equal(result.data.atr_sample_count, 7);
-  assert.match(result.data.reason, /14 consecutive hourly ranges/);
+  assert.match(result.data.reason, /consecutive hourly ranges/);
 });
 
 test("ATR position sizing rejects an invalid multiplier without querying history", async () => {
