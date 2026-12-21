@@ -328,7 +328,7 @@ test("orders FIFO events by Base transactionIndex within a block and withholds a
     actualStockSoldAtomic: "200000000000000000",
     actualUsdcReceivedAtomic: "20000000",
     receiptBlockNumber: "0x123",
-    receiptTransactionIndex: "0x1",
+    receiptTransactionIndex: "1",
     timestamp: "2026-12-21T10:00:00.000Z"
   };
   const input = {

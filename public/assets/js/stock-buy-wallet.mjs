@@ -445,7 +445,7 @@ export function calculateReconciledStockPnl({
     try {
       if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) return BigInt(value);
       if (typeof value === "string" && /^0x[0-9a-f]+$/i.test(value)) return BigInt(value);
-      if (typeof value === "string" && /^\\d+$/.test(value)) return BigInt(value);
+      if (typeof value === "string" && /^\d+$/.test(value)) return BigInt(value);
     } catch { }
     return null;
   };
