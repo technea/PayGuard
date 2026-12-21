@@ -277,6 +277,19 @@ test("calculate_risk returns the calculator's outputs unchanged", async () => {
   assert.ok(bad.errors.length > 0);
 });
 
+test("calculate_risk separates stop loss from a caller-defined adverse gap scenario", async () => {
+  const r = await callTool("calculate_risk", { quantity: 10, entryPrice: 100, currentPrice: 100, stopLoss: 95, adverseExitGapPct: 5 });
+  assert.equal(r.status, "OK");
+  assert.equal(r.data.outputs.maximumLossAtStop, 50);
+  assert.equal(r.data.adverse_exit_scenario.adverse_exit_gap_pct, 5);
+  assert.equal(r.data.adverse_exit_scenario.assumed_exit_price_usd, 90.25);
+  assert.equal(r.data.adverse_exit_scenario.estimated_loss_usd, 97.5);
+  assert.equal(r.data.adverse_exit_scenario.additional_loss_vs_stop_usd, 47.5);
+  assert.match(r.data.adverse_exit_scenario.warning, /not modeled/i);
+  const invalid = await callTool("calculate_risk", { quantity: 10, entryPrice: 100, currentPrice: 100, adverseExitGapPct: 5 });
+  assert.equal(invalid.status, "INVALID_INPUT");
+});
+
 test("invalid addresses are refused before any backend call", async () => {
   for (const name of ["get_stock_details", "get_stock_price", "get_stock_liquidity", "verify_stock_contract", "get_stock_nav", "get_stock_risk_report"]) {
     for (const address of ["AAPLc", "0x123", "", undefined]) {
