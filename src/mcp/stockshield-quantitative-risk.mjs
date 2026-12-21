@@ -190,10 +190,8 @@ export function analyzeHistoricalStockRisk(history) {
       reason: history?.reason ?? "No real hourly Base OHLCV history is available.",
       period_metrics: {},
       historical_loss_risk: {
-        var_95_1h: null,
-        cvar_95_1h: null,
-        var_99_1h: null,
-        cvar_99_1h: null
+        confidence_95: null,
+        confidence_99: null
       },
       nav_premium_discount_pct: null
     };
