@@ -12,7 +12,7 @@ export function calculatePreTransactionSafety(input = {}) {
   if (!["swap", "transfer", "approval"].includes(input.transactionType)) errors.push("transactionType must be swap, transfer or approval.");
   if (!positive(input.inputAmount)) errors.push("inputAmount must be greater than zero.");
   if (typeof input.inputAssetSymbol !== "string" || !input.inputAssetSymbol.trim()) errors.push("inputAssetSymbol is required.");
-  if (!positive(input.inputAssetPriceUsd)) errors.push("inputAssetPriceUsd must be greater than zero.");
+  if (input.inputAssetPriceUsd !== undefined && !positive(input.inputAssetPriceUsd)) errors.push("inputAssetPriceUsd must be greater than zero when provided.");
   if (!Number.isInteger(input.chainId) || input.chainId <= 0) errors.push("chainId must be a positive integer.");
   if (input.gasUnits !== undefined && !nonNegative(input.gasUnits)) errors.push("gasUnits must be zero or greater.");
   if (input.gasPriceGwei !== undefined && !nonNegative(input.gasPriceGwei)) errors.push("gasPriceGwei must be zero or greater.");
@@ -32,7 +32,7 @@ export function calculatePreTransactionSafety(input = {}) {
   }
   if (errors.length) return { valid: false, errors };
 
-  const inputValueUsd = input.inputAmount * input.inputAssetPriceUsd;
+  const inputValueUsd = positive(input.inputAssetPriceUsd) ? input.inputAmount * input.inputAssetPriceUsd : null;
   const gasInputsPresent = input.gasUnits !== undefined && input.gasPriceGwei !== undefined && positive(input.nativeTokenPriceUsd);
   const estimatedGasNative = gasInputsPresent ? input.gasUnits * input.gasPriceGwei / 1e9 : null;
   const estimatedGasUsd = gasInputsPresent ? estimatedGasNative * input.nativeTokenPriceUsd : null;
@@ -47,7 +47,7 @@ export function calculatePreTransactionSafety(input = {}) {
     ? minimumOutputAmount * input.outputAssetPriceUsd : null;
   const slippageExposureUsd = quotedOutputValueUsd !== null && input.slippageBps !== undefined
     ? quotedOutputValueUsd * input.slippageBps / 10000 : null;
-  const priceImpactExposureUsd = input.priceImpactPct !== undefined
+  const priceImpactExposureUsd = input.priceImpactPct !== undefined && inputValueUsd !== null
     ? inputValueUsd * input.priceImpactPct / 100 : null;
   const inputBalanceAfterTransaction = input.inputWalletBalance === undefined
     ? null : input.inputWalletBalance - input.inputAmount;
@@ -68,6 +68,7 @@ export function calculatePreTransactionSafety(input = {}) {
   for (const [key, code] of [["tokenIdentityStatus", "TOKEN_IDENTITY_NOT_VERIFIED"], ["contractAuditStatus", "CONTRACT_AUDIT_NOT_VERIFIED"], ["spenderStatus", "SPENDER_NOT_VERIFIED"]]) {
     if (input[key] !== "VERIFIED") warnings.push(code);
   }
+  if (inputValueUsd === null) warnings.push("INPUT_ASSET_PRICE_NOT_PROVIDED");
   if (estimatedGasUsd === null) warnings.push("GAS_COST_NOT_PROVIDED");
   if (quotedOutputValueUsd === null && input.transactionType === "swap") warnings.push("OUTPUT_QUOTE_NOT_PROVIDED");
 
@@ -89,7 +90,7 @@ export function calculatePreTransactionSafety(input = {}) {
       estimated_gas_usd: estimatedGasUsd,
       protocol_fee_usd: protocolFeeUsd,
       estimated_network_and_protocol_cost_usd: estimatedTotalNetworkAndProtocolCostUsd,
-      estimated_total_debit_usd: estimatedTotalNetworkAndProtocolCostUsd === null ? null : inputValueUsd + estimatedTotalNetworkAndProtocolCostUsd
+      estimated_total_debit_usd: estimatedTotalNetworkAndProtocolCostUsd === null || inputValueUsd === null ? null : inputValueUsd + estimatedTotalNetworkAndProtocolCostUsd
     },
     swap: input.transactionType === "swap" ? {
       quoted_output_amount: input.quotedOutputAmount ?? null,
