@@ -7,9 +7,9 @@
  */
 const HOUR_MS = 60 * 60 * 1000;
 const HOURS_PER_YEAR_24_7 = 24 * 365;
-const MIN_VAR95_RETURNS = 100;
+const MIN_VAR95_RETURNS = 400;
 const MIN_VAR99_RETURNS = 2000;
-const MIN_VAR95_TAIL = 5;
+const MIN_VAR95_TAIL = 20;
 const MIN_VAR99_TAIL = 20;
 
 const finite = value => typeof value === "number" && Number.isFinite(value) ? value : null;
