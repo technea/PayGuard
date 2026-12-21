@@ -716,8 +716,15 @@ function tokenIdentityObservation(address, proxy, now) {
   }
   return call(proxy, { operation: "authenticity", address }, now).then(result => {
     const raw = result.ok ? result.body : null;
-    const status = ["VERIFIED", "UNVERIFIED", "NOT_CHECKED", "PARTIAL", "UNKNOWN"].includes(raw?.status)
+    let status = ["VERIFIED", "UNVERIFIED", "NOT_CHECKED", "PARTIAL", "UNKNOWN"].includes(raw?.status)
       ? raw.status : "NOT_CHECKED";
+    if (status === "VERIFIED") {
+      const registryAddress = String(raw?.registered_asset?.address || "").toLowerCase();
+      const returnedAddress = String(raw?.token_address || "").toLowerCase();
+      if (raw?.chain_id !== 8453 || registryAddress !== normalized || returnedAddress !== normalized) {
+        status = "UNVERIFIED";
+      }
+    }
     return {
       status,
       source: result.source,
@@ -1178,7 +1185,13 @@ function preTransactionCalculatorTools(now, {
         sources.push({ operation: "route_size_price_impact", state: "UNAVAILABLE", note: "A same-pair smaller-size reference quote was not available; no impact was inferred from pool liquidity." });
       }
 
-      const tokenSecurityRisk = securityResults.some(item => item?.verdict === "BLOCK" || ["HIGH", "CRITICAL"].includes(String(item?.riskLevel || "").toUpperCase()));
+      const tokenSecurityRisk = securityResults.some(item =>
+        item?.verdict === "BLOCK" || item?.verdict === "REVIEW" ||
+        ["HIGH", "CRITICAL"].includes(String(item?.riskLevel || "").toUpperCase())
+      );
+      const tokenSecurityIncomplete = securityResults.length !== 2 || securityResults.some(item =>
+        item?.verdict !== "PASS" || !["OK", "AVAILABLE"].includes(String(item?.dataStatus || "").toUpperCase())
+      );
       const result = calculatePreTransactionSafety(calcInput);
       if (!result.valid) return envelope("calculate_pre_transaction_safety", now, {
         status: "INVALID_INPUT", errors: result.errors,
@@ -1186,9 +1199,10 @@ function preTransactionCalculatorTools(now, {
         limitations: ["No transaction was executed."]
       });
       const { status, ...data } = result;
-      if (tokenSecurityRisk && isObject(data.security)) {
-        data.security.warnings = [...(Array.isArray(data.security.warnings) ? data.security.warnings : []), "TOKEN_SECURITY_RISK_DETECTED"];
-        data.security.assessment = "REVIEW";
+      if (isObject(data.security)) {
+        if (tokenSecurityRisk) data.security.warnings = [...data.security.warnings, "TOKEN_SECURITY_RISK_DETECTED"];
+        else if (tokenSecurityIncomplete) data.security.warnings = [...data.security.warnings, "TOKEN_SECURITY_EVIDENCE_INCOMPLETE"];
+        if (tokenSecurityRisk || tokenSecurityIncomplete) data.security.assessment = "REVIEW";
       }
       return envelope("calculate_pre_transaction_safety", now, {
         status,
