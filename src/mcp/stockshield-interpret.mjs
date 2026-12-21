@@ -312,6 +312,57 @@ function positionReading(data) {
   return r;
 }
 
+function portfolioRiskReading(data) {
+  const r = blank();
+  const positions = list(data?.positions);
+  const statistics = isObject(data?.portfolio_statistics) ? data.portfolio_statistics : {};
+  const quality = isObject(data?.data_quality) ? data.data_quality : {};
+  const exposures = positions.map(item => item.symbol).filter(value => typeof value === "string");
+  if (data?.status === "AVAILABLE") {
+    r.headline = `Historical portfolio risk is available for ${exposures.length} positions across ${finite(quality.matched_hourly_return_count) ?? "an unreported number of"} timestamp-aligned hourly returns; annualized portfolio volatility is ${pct(statistics.realized_volatility_annualized_pct)}.`;
+  } else {
+    r.headline = `Complete portfolio risk is unavailable because one or more holdings have insufficient aligned hourly history.`;
+  }
+  if (finite(data?.invested_weight_pct_of_equity) !== null) {
+    r.observed.push(`Invested exposure: ${pct(data.invested_weight_pct_of_equity)} of equity; uninvested cash: ${usd(data.uninvested_cash_usd)}.`);
+  }
+  const concentration = isObject(data?.concentration) ? data.concentration : {};
+  if (finite(concentration.hhi) !== null) {
+    r.observed.push(`Invested-capital HHI: ${concentration.hhi.toFixed(4)}; effective number of positions: ${finite(concentration.effective_number_of_positions)?.toFixed(2) ?? "not calculated"}.`);
+  }
+  if (finite(concentration.largest_position_pct_of_invested_capital) !== null) {
+    r.observed.push(`Largest holding: ${text(concentration.largest_position_symbol) ?? "symbol not reported"} at ${pct(concentration.largest_position_pct_of_invested_capital)} of invested capital.`);
+  }
+  if (statistics.empirical_historical_loss_risk) {
+    const var95 = statistics.empirical_historical_loss_risk.confidence_95;
+    const var99 = statistics.empirical_historical_loss_risk.confidence_99;
+    if (var95?.status === "AVAILABLE") {
+      r.observed.push(`Portfolio one-hour 95% VaR loss: ${pct(var95.var_loss_pct)}; CVaR / expected shortfall: ${pct(var95.cvar_loss_pct)}.`);
+    } else {
+      r.not_confirmed.push(`Portfolio one-hour 95% VaR/CVaR unavailable: ${var95?.status ?? "NOT_CHECKED"}.`);
+    }
+    if (var99?.status === "AVAILABLE") {
+      r.observed.push(`Portfolio one-hour 99% VaR loss: ${pct(var99.var_loss_pct)}; CVaR / expected shortfall: ${pct(var99.cvar_loss_pct)}.`);
+    } else {
+      r.not_confirmed.push(`Portfolio one-hour 99% VaR/CVaR unavailable: ${var99?.status ?? "NOT_CHECKED"}.`);
+    }
+  }
+  if (finite(quality.matched_hourly_return_count) !== null) {
+    r.observed.push(`Common hourly return samples: ${quality.matched_hourly_return_count}; timestamp alignment coverage: ${pct(quality.timestamp_alignment_coverage_pct)}.`);
+  }
+  if (Array.isArray(quality.unavailable_symbols) && quality.unavailable_symbols.length) {
+    r.not_confirmed.push(`History unavailable for: ${quality.unavailable_symbols.join(", ")}.`);
+  }
+  if (finite(data?.invested_market_value_usd) !== null) {
+    r.observed.push(`Caller-supplied invested market value: ${usd(data.invested_market_value_usd)} across ${exposures.join(", ")}.`);
+  }
+  r.meaning.push("Covariance, correlation and risk contributions use matched historical Base DEX hourly returns. Position weights are held constant and cash is assumed to have zero return; this is not a wallet-reconciled historical performance series.");
+  r.meaning.push("Historical correlations and volatility can change materially. One-hour VaR/CVaR are not forecasts, maximum losses or daily loss limits.");
+  if (data?.reason) r.not_confirmed.push(data.reason);
+  if (Array.isArray(data?.limitations)) r.not_confirmed.push(...data.limitations);
+  return r;
+}
+
 function quantitativeRiskReading(data) {
   const r = blank();
   const month = isObject(data?.period_metrics?.["1m"]) ? data.period_metrics["1m"] : {};
@@ -403,6 +454,7 @@ const READERS = {
   get_stock_nav: (data) => navReading(data),
   get_stock_risk_report: (data) => riskReading(data),
   analyze_stock_quantitative_risk: (data) => quantitativeRiskReading(data),
+  analyze_stock_portfolio_risk: (data) => portfolioRiskReading(data),
   calculate_position: (data) => positionReading(data),
   calculate_risk: (data) => riskCalcReading(data),
   calculate_pre_transaction_safety: (data) => preTransactionSafetyReading(data)
@@ -496,6 +548,7 @@ export const SERVER_INSTRUCTIONS = [
   "- Compare tokens -> compare_stock_markets. Whole-market view -> get_stock_market_overview.",
   "- Is it risky? -> verify_stock_contract + get_stock_risk_report.",
   "- Historical quantitative risk (realized volatility, drawdown, ATR, sample-qualified one-hour VaR/CVaR) -> analyze_stock_quantitative_risk with the Coinbase tokenized-stock ticker.",
+  "- Portfolio concentration, covariance, correlation and per-position risk contribution -> analyze_stock_portfolio_risk with caller-supplied equity and current USD market values for 2 to 6 Coinbase tokenized-stock holdings.",
   "- Complete assessment -> search_stocks if only a ticker is known, then the identity, price, liquidity, NAV and risk tools.",
   "- Position size -> calculate_position; use its recommended_position when optional exposure, notional or available-capital caps are supplied. Risk of an existing position -> calculate_risk.",
   "- Before a user decides whether to make a swap, transfer or approval -> gather fresh quote, gas, balance and security observations with the existing tools, then call calculate_pre_transaction_safety. This only calculates and explains; it never executes anything.",
