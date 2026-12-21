@@ -16,6 +16,8 @@ export function calculatePreTransactionSafety(input = {}) {
   if (!Number.isInteger(input.chainId) || input.chainId <= 0) errors.push("chainId must be a positive integer.");
   if (input.gasUnits !== undefined && !nonNegative(input.gasUnits)) errors.push("gasUnits must be zero or greater.");
   if (input.gasPriceGwei !== undefined && !nonNegative(input.gasPriceGwei)) errors.push("gasPriceGwei must be zero or greater.");
+  if (input.providerNetworkFeeNative !== undefined && !nonNegative(input.providerNetworkFeeNative)) errors.push("providerNetworkFeeNative must be zero or greater.");
+  if (input.gasCostSource !== undefined && (typeof input.gasCostSource !== "string" || input.gasCostSource.length > 240)) errors.push("gasCostSource must be a string of at most 240 characters.");
   if (input.nativeTokenPriceUsd !== undefined && !positive(input.nativeTokenPriceUsd)) errors.push("nativeTokenPriceUsd must be greater than zero.");
   if (input.protocolFeeUsd !== undefined && !nonNegative(input.protocolFeeUsd)) errors.push("protocolFeeUsd must be zero or greater.");
   if (input.slippageBps !== undefined && (!Number.isInteger(input.slippageBps) || input.slippageBps < 0 || input.slippageBps > 10000)) errors.push("slippageBps must be an integer from 0 to 10000.");
@@ -38,9 +40,13 @@ export function calculatePreTransactionSafety(input = {}) {
   if (errors.length) return { valid: false, errors };
 
   const inputValueUsd = positive(input.inputAssetPriceUsd) ? input.inputAmount * input.inputAssetPriceUsd : null;
-  const gasInputsPresent = input.gasUnits !== undefined && input.gasPriceGwei !== undefined && positive(input.nativeTokenPriceUsd);
-  const estimatedGasNative = gasInputsPresent ? input.gasUnits * input.gasPriceGwei / 1e9 : null;
-  const estimatedGasUsd = gasInputsPresent ? estimatedGasNative * input.nativeTokenPriceUsd : null;
+  const gasInputsPresent = input.gasUnits !== undefined && input.gasPriceGwei !== undefined;
+  const providerNetworkFeePresent = input.providerNetworkFeeNative !== undefined;
+  const estimatedGasNative = providerNetworkFeePresent
+    ? input.providerNetworkFeeNative
+    : gasInputsPresent ? input.gasUnits * input.gasPriceGwei / 1e9 : null;
+  const estimatedGasUsd = estimatedGasNative !== null && positive(input.nativeTokenPriceUsd)
+    ? estimatedGasNative * input.nativeTokenPriceUsd : null;
   const protocolFeeUsd = input.protocolFeeUsd ?? null;
   const knownCostComponents = [estimatedGasUsd, protocolFeeUsd].filter(value => value !== null);
   const knownNetworkAndProtocolCostSubtotalUsd = knownCostComponents.length
@@ -106,6 +112,7 @@ export function calculatePreTransactionSafety(input = {}) {
       input_value_usd: inputValueUsd,
       estimated_gas_native: estimatedGasNative,
       estimated_gas_usd: estimatedGasUsd,
+      gas_cost_source: input.gasCostSource ?? (providerNetworkFeePresent ? "provider-observed" : gasInputsPresent ? "gasUnits × gasPriceGwei" : null),
       protocol_fee_usd: protocolFeeUsd,
       known_network_and_protocol_cost_subtotal_usd: knownNetworkAndProtocolCostSubtotalUsd,
       estimated_network_and_protocol_cost_usd: estimatedTotalNetworkAndProtocolCostUsd,
