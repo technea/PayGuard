@@ -804,12 +804,14 @@
           spender: gate.approval.spender,
           amount: gate.approval.amount
         });
+        const approvalSimulation = await helpers.simulateExactUsdcApproval(provider, approvalTx);
         const approvalPrompt = [
           "Review the exact USDC allowance requested for this purchase.",
           "",
           "Token: USDC",
           "Spender: " + gate.approval.spender,
           "Exact amount: " + context.usdcAmount + " USDC",
+          "Preflight: " + approvalSimulation.status + " (read-only Base eth_call)",
           "",
           "This approval is separate from the stock purchase. Your wallet will display the transaction."
         ].join("\n");
