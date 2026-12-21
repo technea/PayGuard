@@ -374,6 +374,31 @@ function portfolioRiskReading(data) {
   return r;
 }
 
+function atrPositionReading(data) {
+  const r = blank();
+  const atr = isObject(data?.atr_stop) ? data.atr_stop : null;
+  if (!atr) {
+    r.headline = "An ATR-based position size could not be calculated from the available hourly Base-pool history.";
+    if (data?.reason) r.not_confirmed.push(data.reason);
+    if (finite(data?.atr_14_usd) !== null) r.observed.push(`Observed 14-hour ATR: ${usd(data.atr_14_usd)}.`);
+    r.meaning.push("PayGuard withholds the stop and position size when real consecutive hourly ATR data is unavailable.");
+    return r;
+  }
+  const quantity = finite(data?.recommended_position?.quantity);
+  const symbol = text(atr.symbol) || "The selected stock";
+  r.headline = `${symbol}: a ${finite(atr.atr_multiplier)?.toFixed(2) ?? "unreported"}× 14-hour ATR stop is ${usd(atr.stop_price_usd)}, giving a constrained recommended position of ${quantity ?? "not reported"} units.`;
+  r.observed.push(`14-hour ATR: ${usd(atr.atr_14_usd)}; stop distance: ${usd(atr.stop_distance_usd)}.`);
+  r.observed.push(`Caller entry: ${usd(atr.entry_price_usd)}; latest Base-pool hourly close: ${usd(atr.latest_base_pool_close_usd)}.`);
+  if (finite(atr.entry_price_vs_latest_base_close_pct) !== null) {
+    r.observed.push(`Caller entry differs from latest Base-pool close by ${pct(atr.entry_price_vs_latest_base_close_pct)}.`);
+  }
+  const binding = list(data?.recommended_position?.binding_constraints);
+  if (binding.length) r.observed.push(`Binding size constraint(s): ${binding.join(", ")}.`);
+  r.meaning.push("The ATR-derived stop is an input to the existing deterministic position calculator. It is not a stop order, guaranteed exit price or prediction; actual liquidity, market impact and non-fill risk are not modeled.");
+  r.meaning.push("The ATR comes from historical Base DEX pool hourly candles, not the official underlying-stock exchange.");
+  return r;
+}
+
 function quantitativeRiskReading(data) {
   const r = blank();
   const month = isObject(data?.period_metrics?.["1m"]) ? data.period_metrics["1m"] : {};
@@ -466,6 +491,7 @@ const READERS = {
   get_stock_risk_report: (data) => riskReading(data),
   analyze_stock_quantitative_risk: (data) => quantitativeRiskReading(data),
   analyze_stock_portfolio_risk: (data) => portfolioRiskReading(data),
+  calculate_stock_position_with_atr: (data) => atrPositionReading(data),
   calculate_position: (data) => positionReading(data),
   calculate_risk: (data) => riskCalcReading(data),
   calculate_pre_transaction_safety: (data) => preTransactionSafetyReading(data)
@@ -560,6 +586,7 @@ export const SERVER_INSTRUCTIONS = [
   "- Is it risky? -> verify_stock_contract + get_stock_risk_report.",
   "- Historical quantitative risk (realized volatility, drawdown, ATR, sample-qualified one-hour VaR/CVaR) -> analyze_stock_quantitative_risk with the Coinbase tokenized-stock ticker.",
   "- Portfolio concentration, covariance, correlation and per-position risk contribution -> analyze_stock_portfolio_risk with caller-supplied equity and current USD market values for 2 to 6 Coinbase tokenized-stock holdings.",
+  "- Volatility-based position sizing -> calculate_stock_position_with_atr with a Coinbase tokenized-stock ticker, caller entry price, risk budget and explicit ATR multiplier. It derives a stop input from real 14-hour Base-pool ATR and then reuses calculate_position.",
   "- Complete assessment -> search_stocks if only a ticker is known, then the identity, price, liquidity, NAV and risk tools.",
   "- Position size -> calculate_position; use its recommended_position when optional exposure, notional or available-capital caps are supplied. Risk of an existing position -> calculate_risk.",
   "- Before a user decides whether to make a swap, transfer or approval -> gather fresh quote, gas, balance and security observations with the existing tools, then call calculate_pre_transaction_safety. This only calculates and explains; it never executes anything.",
