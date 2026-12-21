@@ -393,14 +393,36 @@ test("historical-risk sizing rejects an invalid horizon before history lookup", 
 });
 
 test("historical-risk sizing converts 7d 95% CVaR into a constrained position using fixed USD risk", async () => {
-  const call = tools({});
-  const r = await call("calculate_stock_position_with_historical_risk", {
+  const base = testHistory("AAPLc");
+  const downsideRows = [];
+  let close = 100;
+  for (let index = 0; index < 720; index += 1) {
+    const open = close;
+    close = open * (index % 9 === 0 ? 0.98 : index % 5 === 0 ? 1.002 : 1.0003);
+    downsideRows.push({
+      timestamp: base.intervals["1m"][index].timestamp,
+      open,
+      high: Math.max(open, close) * 1.002,
+      low: Math.min(open, close) * 0.998,
+      close,
+      volume_usd: 1000
+    });
+  }
+  const list = createStockShieldTools({
+    now: NOW,
+    historyFetcher: async () => ({
+      ...base,
+      intervals: { "24h": downsideRows.slice(-24), "7d": downsideRows.slice(-168), "1m": downsideRows }
+    })
+  });
+  const tool = list.find(item => item.name === "calculate_stock_position_with_historical_risk");
+  const r = await tool.run({
     symbol: "AAPLc",
     entryPrice: 100,
     horizon: "7d",
     confidenceLevel: 95,
     riskMeasure: "CVAR",
-    fixedRisk: 100,
+    fixedRisk: 500,
     maxPositionNotionalUsd: 500
   });
   assert.equal(r.status, "OK");
