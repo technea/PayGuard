@@ -786,6 +786,10 @@ function preTransactionCalculatorTools(now, {
         inputAmount: { type: "number", exclusiveMinimum: 0 },
         inputAssetSymbol: { type: "string", minLength: 1, maxLength: 20 },
         inputAssetPriceUsd: { type: "number", exclusiveMinimum: 0 },
+        inputAssetPriceSource: { type: "string", maxLength: 240 },
+        outputAssetPriceSource: { type: "string", maxLength: 240 },
+        nativeTokenPriceSource: { type: "string", maxLength: 240 },
+        priceImpactMethod: { type: "string", maxLength: 240 },
         inputTokenAddress: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "Base Mainnet sell/input token address. Enables live price and quote observations." },
         outputAssetSymbol: { type: "string", minLength: 1, maxLength: 20 },
         outputAssetPriceUsd: { type: "number", exclusiveMinimum: 0 },
@@ -876,7 +880,7 @@ function preTransactionCalculatorTools(now, {
               slippageBps: String(input.slippageBps ?? 100)
             });
             const n = normalizedPrice(mainQuote);
-            const liveQuoteReady = mainQuote?.provider === "0x-v2" &&
+            const liveQuoteReady = mainQuote?.provider === "0x-v2" && mainQuote?.dataStatus === "AVAILABLE" &&
               n.liquidityAvailable === true && positiveNumber(n.buyAmount) !== null;
             sources.push({
               operation: "zeroex_live_price",
@@ -908,12 +912,13 @@ function preTransactionCalculatorTools(now, {
                   ...(walletAddress ? { taker: walletAddress } : {}),
                   slippageBps: String(input.slippageBps ?? 100)
                 });
-                const referenceReady = referenceQuote?.provider === "0x-v2" &&
+                const referenceReady = referenceQuote?.provider === "0x-v2" && referenceQuote?.dataStatus === "AVAILABLE" &&
                   normalizedPrice(referenceQuote).liquidityAvailable === true &&
                   positiveNumber(normalizedPrice(referenceQuote).buyAmount) !== null;
                 const impact = referenceReady ? estimateSizeImpactPct(mainQuote, referenceQuote) : null;
                 if (impact !== null) {
                   calcInput.priceImpactPct = impact;
+                  calcInput.priceImpactMethod = "0x requested-size execution rate compared with a same-pair 10%-size reference quote";
                   liveObservations.priceImpact = {
                     status: "ESTIMATED",
                     valuePct: impact,
@@ -967,11 +972,11 @@ function preTransactionCalculatorTools(now, {
           });
         }
 
-        if (positiveNumber(inputPrice?.priceUsd) !== null) calcInput.inputAssetPriceUsd = inputPrice.priceUsd;
+        if (positiveNumber(inputPrice?.priceUsd) !== null) { calcInput.inputAssetPriceUsd = inputPrice.priceUsd; calcInput.inputAssetPriceSource = inputPrice.provider || "StockShield market"; }
         else if (positiveNumber(input.inputAssetPriceUsd) === null) delete calcInput.inputAssetPriceUsd;
-        if (positiveNumber(outputPrice?.priceUsd) !== null) calcInput.outputAssetPriceUsd = outputPrice.priceUsd;
+        if (positiveNumber(outputPrice?.priceUsd) !== null) { calcInput.outputAssetPriceUsd = outputPrice.priceUsd; calcInput.outputAssetPriceSource = outputPrice.provider || "StockShield market"; }
         else if (positiveNumber(input.outputAssetPriceUsd) === null) delete calcInput.outputAssetPriceUsd;
-        if (positiveNumber(nativePrice?.priceUsd) !== null) calcInput.nativeTokenPriceUsd = nativePrice.priceUsd;
+        if (positiveNumber(nativePrice?.priceUsd) !== null) { calcInput.nativeTokenPriceUsd = nativePrice.priceUsd; calcInput.nativeTokenPriceSource = nativePrice.provider || "StockShield market"; }
         else if (positiveNumber(input.nativeTokenPriceUsd) === null) delete calcInput.nativeTokenPriceUsd;
 
         const raw = quoteRaw(mainQuote);
@@ -1038,8 +1043,9 @@ function preTransactionCalculatorTools(now, {
         }
         if (finalRpc?.allowance?.status === "OBSERVED") {
           calcInput.unlimitedApproval = finalRpc.allowance.unlimited === true;
-          calcInput.approvalAmount = finalRpc.allowance.amount;
-          calcInput.approvalTokenPriceUsd = calcInput.inputAssetPriceUsd;
+          if (Number.isFinite(finalRpc.allowance.amount)) calcInput.approvalAmount = finalRpc.allowance.amount;
+          else delete calcInput.approvalAmount;
+          if (positiveNumber(calcInput.inputAssetPriceUsd) !== null) calcInput.approvalTokenPriceUsd = calcInput.inputAssetPriceUsd;
         }
         liveObservations.usdPrices = { input: inputPrice, output: outputPrice, nativeGasToken: nativePrice };
         liveObservations.zeroExPrice = mainQuote ? {
