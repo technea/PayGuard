@@ -26,6 +26,9 @@ export function calculatePreTransactionSafety(input = {}) {
   if (input.nativeWalletBalance !== undefined && !nonNegative(input.nativeWalletBalance)) errors.push("nativeWalletBalance must be zero or greater.");
   if (input.approvalAmount !== undefined && !nonNegative(input.approvalAmount)) errors.push("approvalAmount must be zero or greater.");
   if (input.approvalTokenPriceUsd !== undefined && !positive(input.approvalTokenPriceUsd)) errors.push("approvalTokenPriceUsd must be greater than zero.");
+  for (const key of ["inputAssetPriceSource", "outputAssetPriceSource", "nativeTokenPriceSource", "priceImpactMethod"]) {
+    if (input[key] !== undefined && (typeof input[key] !== "string" || input[key].length > 240)) errors.push(key + " must be a string of at most 240 characters.");
+  }
   const statuses = ["VERIFIED", "UNVERIFIED", "NOT_CHECKED", "PARTIAL", "UNKNOWN"];
   for (const key of ["tokenIdentityStatus", "contractAuditStatus", "spenderStatus"]) {
     if (input[key] !== undefined && !statuses.includes(input[key])) errors.push(`${key} must be one of ${statuses.join(", ")}.`);
@@ -70,7 +73,8 @@ export function calculatePreTransactionSafety(input = {}) {
   }
   if (inputValueUsd === null) warnings.push("INPUT_ASSET_PRICE_NOT_PROVIDED");
   if (estimatedGasUsd === null) warnings.push("GAS_COST_NOT_PROVIDED");
-  if (quotedOutputValueUsd === null && input.transactionType === "swap") warnings.push("OUTPUT_QUOTE_NOT_PROVIDED");
+  if (input.transactionType === "swap" && input.quotedOutputAmount === undefined) warnings.push("OUTPUT_QUOTE_NOT_PROVIDED");
+  if (input.transactionType === "swap" && input.quotedOutputAmount !== undefined && quotedOutputValueUsd === null) warnings.push("OUTPUT_ASSET_PRICE_NOT_PROVIDED");
 
   const securityEvidenceComplete = ["tokenIdentityStatus", "contractAuditStatus", "spenderStatus"].every(key => input[key] === "VERIFIED");
   const safetyStatus = warnings.length ? "REVIEW" : securityEvidenceComplete ? "PASS" : "INSUFFICIENT_DATA";
@@ -83,7 +87,12 @@ export function calculatePreTransactionSafety(input = {}) {
     execution_performed: false,
     chain_id: input.chainId,
     transaction_type: input.transactionType,
-    data_provenance: "All quote, gas, price, balance and security values are caller-supplied observations; calculated fields are deterministic estimates.",
+    data_provenance: "Each observed value is attributed in the MCP sources. Provider observations and caller-supplied fallbacks remain distinct; calculated fields are deterministic estimates.",
+    price_observations: {
+      input_asset_price_source: input.inputAssetPriceSource ?? (input.inputAssetPriceUsd !== undefined ? "caller-supplied" : null),
+      output_asset_price_source: input.outputAssetPriceSource ?? (input.outputAssetPriceUsd !== undefined ? "caller-supplied" : null),
+      native_token_price_source: input.nativeTokenPriceSource ?? (input.nativeTokenPriceUsd !== undefined ? "caller-supplied" : null)
+    },
     cost: {
       input_value_usd: inputValueUsd,
       estimated_gas_native: estimatedGasNative,
@@ -101,6 +110,7 @@ export function calculatePreTransactionSafety(input = {}) {
       minimum_output_value_usd: minimumOutputValueUsd,
       slippage_exposure_usd: slippageExposureUsd,
       price_impact_pct: input.priceImpactPct ?? null,
+      price_impact_method: input.priceImpactMethod ?? (input.priceImpactPct !== undefined ? "caller-supplied observation" : null),
       illustrative_price_impact_usd: priceImpactExposureUsd
     } : null,
     balances: {
