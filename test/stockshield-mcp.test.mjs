@@ -307,6 +307,48 @@ test("calculate_position adds separate gap-risk sizing without changing stop-bas
   assert.equal(r.data.adverse_exit_scenario.estimated_loss_usd, 97.5);
 });
 
+test("calculate_position applies optional concentration, notional and cash caps without changing stop-risk sizing", async () => {
+  const r = await callTool("calculate_position", {
+    equity: 10000, riskPct: 5, entryPrice: 100, stopLoss: 90,
+    maxPositionPctOfEquity: 10
+  });
+  assert.equal(r.status, "OK");
+  assert.equal(r.data.risk_sized_quantity, 50);
+  assert.equal(r.data.recommended_position.quantity, 10);
+  assert.equal(r.data.recommended_position.entry_notional_usd, 1000);
+  assert.deepEqual(r.data.recommended_position.binding_constraints, ["max_position_pct_of_equity"]);
+  assert.equal(r.data.recommended_position.exposure_pct_of_equity, 10);
+});
+
+test("calculate_position chooses the strictest combined gap, notional and available-capital constraint", async () => {
+  const r = await callTool("calculate_position", {
+    equity: 10000, riskPct: 2, entryPrice: 100, stopLoss: 90,
+    adverseExitGapPct: 5, maxPositionPctOfEquity: 50,
+    maxPositionNotionalUsd: 1500, availableCapitalUsd: 1000,
+    buyFeePct: 1, buySlippagePct: 1
+  });
+  assert.equal(r.status, "OK");
+  assert.ok(Math.abs(r.data.risk_sized_quantity - (200 / 12)) < 1e-10);
+  assert.ok(Math.abs(r.data.gap_risk_sized_position.quantity - (200 / 16.5)) < 1e-10);
+  assert.ok(Math.abs(r.data.recommended_position.quantity - (1000 / 102)) < 1e-10);
+  assert.deepEqual(r.data.recommended_position.binding_constraints, ["available_capital_usd"]);
+  assert.ok(Math.abs(r.data.recommended_position.estimated_total_entry_capital_usd - 1000) < 1e-8);
+  assert.ok(Math.abs(r.data.recommended_position.estimated_gap_loss_usd - ((102 - 85.5) * (1000 / 102))) < 1e-8);
+});
+
+test("calculate_position validates optional hard-cap inputs", async () => {
+  const tooHigh = await callTool("calculate_position", {
+    equity: 10000, riskPct: 1, entryPrice: 100, stopLoss: 90,
+    maxPositionPctOfEquity: 101
+  });
+  assert.equal(tooHigh.status, "INVALID_INPUT");
+  const zeroCash = await callTool("calculate_position", {
+    equity: 10000, riskPct: 1, entryPrice: 100, stopLoss: 90,
+    availableCapitalUsd: 0
+  });
+  assert.equal(zeroCash.status, "INVALID_INPUT");
+});
+
 test("calculate_risk compares stop and adverse gap loss with equity and risk budget", async () => {
   const r = await callTool("calculate_risk", {
     quantity: 10, entryPrice: 100, currentPrice: 100, stopLoss: 95,
