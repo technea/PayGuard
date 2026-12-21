@@ -54,7 +54,7 @@ test("central StockShield gate blocks known liquidity, oracle and manipulation r
 test("central StockShield gate keeps missing and unknown evidence as UNKNOWN, never PASS", () => {
   const result = evaluateStockShieldSecurityGate({
     stockAddress: STOCK,
-    inspection: inspection({ liquidity: { status: "NOT_CHECKED" }, oracle: null, market_manipulation: { status: "UNAVAILABLE" } })
+    inspection: inspection({ liquidity: { status: "NOT_CHECKED" }, oracle: null, market_manipulation: { status: "UNAVAILABLE" }, contract_security: null })
   });
   assert.equal(result.status, "BLOCKED");
   assert.deepEqual(result.blockedBy, ["stock_liquidity", "stock_oracle", "stock_market_manipulation", "stock_contract_security"]);
