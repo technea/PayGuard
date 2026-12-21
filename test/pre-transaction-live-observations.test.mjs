@@ -126,7 +126,7 @@ test("wallet-specific observations remain optional and missing prices never beco
   assert.equal(result.data.cost.input_value_usd, null);
   assert.equal(result.data.cost.estimated_gas_usd, null);
   assert.equal(result.data.swap.quoted_output_amount, null);
-  assert.equal(result.data.security.spender_status, "UNVERIFIED");
+  assert.equal(result.data.security.spender_status, "NOT_CHECKED");
   assert.equal(result.live_observations.wallet.status, "NOT_REQUESTED");
   assert.ok(result.data.security.warnings.includes("INPUT_ASSET_PRICE_NOT_PROVIDED"));
   assert.equal(result.execution_performed, false);
