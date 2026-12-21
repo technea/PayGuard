@@ -272,6 +272,7 @@ function sampleCovariance(left, right) {
 
 function portfolioExposureSummary(equityUsd, positions) {
   const totalInvestedUsd = positions.reduce((sum, item) => sum + item.marketValueUsd, 0);
+  const uninvestedCashUsd = Math.max(0, equityUsd - totalInvestedUsd);
   const allocation = positions.map(item => ({
     symbol: item.symbol,
     market_value_usd: item.marketValueUsd,
@@ -285,9 +286,9 @@ function portfolioExposureSummary(equityUsd, positions) {
   return {
     equity_usd: equityUsd,
     invested_market_value_usd: totalInvestedUsd,
-    uninvested_cash_usd: equityUsd - totalInvestedUsd,
+    uninvested_cash_usd: uninvestedCashUsd,
     invested_weight_pct_of_equity: totalInvestedUsd / equityUsd * 100,
-    cash_weight_pct_of_equity: (equityUsd - totalInvestedUsd) / equityUsd * 100,
+    cash_weight_pct_of_equity: uninvestedCashUsd / equityUsd * 100,
     positions: allocation,
     concentration: {
       largest_position_symbol: largest?.symbol ?? null,
