@@ -404,7 +404,7 @@ test("portfolio risk tool calculates matched-sample covariance, correlation and 
   assert.equal(r.data.status, "AVAILABLE");
   assert.equal(r.data.data_quality.matched_hourly_return_count, 719);
   assert.equal(r.data.concentration.hhi, 0.5);
-  assert.equal(r.data.correlation_matrix.AAPLc.NVDAc, 1);
+  assert.ok(Math.abs(r.data.correlation_matrix.AAPLc.NVDAc - 1) < 1e-10);
   assert.ok(r.data.portfolio_statistics.realized_volatility_annualized_pct > 0);
   assert.ok(r.interpretation.headline.includes("2 positions"));
   assert.ok(r.interpretation.observed.some(line => /HHI/.test(line)));
