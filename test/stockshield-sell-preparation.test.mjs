@@ -84,12 +84,14 @@ test("sell quote preparation fixes Base Mainnet and maps exact stock units to US
   assert.equal(calls[0].args.operation, "inspect");
   assert.equal(calls[0].args.address, STOCK.toLowerCase());
   assert.equal(calls[0].args.clientIp, "203.0.113.7");
-  assert.equal(calls[1].args.chainId, "8453");
-  assert.equal(calls[1].args.sellToken, STOCK.toLowerCase());
-  assert.equal(calls[1].args.buyToken, USDC);
-  assert.equal(calls[1].args.sellAmount, "125000000");
-  assert.equal(calls[1].args.taker, WALLET.toLowerCase());
-  assert.equal(calls[2].target, SETTLER);
+  assert.equal(calls[1].args.operation, "contractSecurity");
+  assert.equal(calls[1].args.address, STOCK.toLowerCase());
+  assert.equal(calls[2].args.chainId, "8453");
+  assert.equal(calls[2].args.sellToken, STOCK.toLowerCase());
+  assert.equal(calls[2].args.buyToken, USDC);
+  assert.equal(calls[2].args.sellAmount, "125000000");
+  assert.equal(calls[2].args.taker, WALLET.toLowerCase());
+  assert.equal(calls[3].target, SETTLER);
   assert.equal(result.body.quoteReady, true);
   assert.equal(result.body.decision, "QUOTE_READY_FOR_SEPARATE_WALLET_REVIEW");
   assert.equal(result.body.stock.symbol, "AAPLc");
@@ -183,7 +185,7 @@ test("sell quote accepts actual FastAPI clean evidence statuses", async () => {
   const result = await prepareStockSellQuote(
     { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25" },
     {
-      proxy: async () => inspection(),
+      proxy: async args => args.operation === "contractSecurity" ? contractAudit() : inspection(),
       quoteInspector: async () => quote(),
       settlerVerifier: async target => ({ status: "VERIFIED", verified: true, target: SETTLER })
     }
