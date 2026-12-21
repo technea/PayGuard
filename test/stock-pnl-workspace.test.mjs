@@ -34,11 +34,14 @@ test("Stock P&L uses the existing PayGuard workspace shell and theme", () => {
 test("Stock P&L contains wallet, purchase, holdings, activity and verified P&L sections", () => {
   for (const id of [
     "connectWalletBtn", "walletStatus", "swapStock", "swapAmount",
-    "getSwapQuoteBtn", "executeBuyBtn", "walletDashboardStatus",
+    "getSwapQuoteBtn", "executeBuyBtn", "getSellQuoteBtn", "executeSellBtn",
+    "getX402QuoteBtn", "walletDashboardStatus",
     "portfolioHoldings", "walletActivity", "walletPnlSummary", "walletPnlRows"
   ]) assert.match(page, new RegExp('id="' + id + '"'));
   assert.match(page, /Connect your Base wallet/);
   assert.match(page, /Buy a tokenized stock/);
+  assert.match(page, /Sell a tokenized stock/);
+  assert.match(page, /0x price \+ firm quote/);
   assert.match(page, /My portfolio &amp; transaction activity/);
   assert.match(page, /Stock P&amp;L/);
 });
@@ -57,8 +60,13 @@ test("purchase path keeps wallet approval, Base checks and exact allowance safeg
   assert.match(script, /extractVerifiedBuyFill/);
   assert.match(script, /calculateReconciledStockPnl/);
   assert.match(script, /buyExecutionEnabled: false/);
+  assert.match(script, /function executeStockSell/);
+  assert.match(script, /assertReadySellGate/);
+  assert.match(script, /buildExactStockApprovalTransaction/);
+  assert.match(script, /extractVerifiedSellFill/);
+  assert.match(script, /requestZeroExX402PriceAndQuote/);
   assert.doesNotMatch(script, /privateKey|mnemonic|seedPhrase/i);
-  assert.doesNotMatch(script, /executeSell|sellTransaction|stock_to_usdc/i);
+  assert.doesNotMatch(stockShield, /eth_sendTransaction|Buy stock|Review &amp; Buy/i);
 });
 
 test("existing StockShield, Stock URL Analysis and Agent workspaces remain distinct", () => {
