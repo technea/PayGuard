@@ -348,7 +348,8 @@ const READERS = {
   get_stock_nav: (data) => navReading(data),
   get_stock_risk_report: (data) => riskReading(data),
   calculate_position: (data) => positionReading(data),
-  calculate_risk: (data) => riskCalcReading(data),\n  calculate_pre_transaction_safety: (data) => preTransactionSafetyReading(data)
+  calculate_risk: (data) => riskCalcReading(data),
+  calculate_pre_transaction_safety: (data) => preTransactionSafetyReading(data)
 };
 
 /**
@@ -439,7 +440,8 @@ export const SERVER_INSTRUCTIONS = [
   "- Compare tokens -> compare_stock_markets. Whole-market view -> get_stock_market_overview.",
   "- Is it risky? -> verify_stock_contract + get_stock_risk_report.",
   "- Complete assessment -> search_stocks if only a ticker is known, then the identity, price, liquidity, NAV and risk tools.",
-  "- Position size -> calculate_position. Risk of an existing position -> calculate_risk.",\n  "- Before a user decides whether to make a swap, transfer or approval -> gather fresh quote, gas, balance and security observations with the existing tools, then call calculate_pre_transaction_safety. This only calculates and explains; it never executes anything.",
+  "- Position size -> calculate_position. Risk of an existing position -> calculate_risk.",
+  "- Before a user decides whether to make a swap, transfer or approval -> gather fresh quote, gas, balance and security observations with the existing tools, then call calculate_pre_transaction_safety. This only calculates and explains; it never executes anything.",
   "- The user explicitly asks to prepare a stock purchase -> resolve the exact contract, run verify_stock_contract, then prepare_stock_buy_intent with the user's wallet address and requested USDC amount. This only prepares and risk-checks a quote; it never executes the purchase.",
   "- For a requested sell quote, resolve the exact contract, run verify_stock_contract, then call prepare_stock_sell_quote with the wallet address and stock-token quantity. This returns quote/preflight evidence only, returns no transaction calldata, and cannot sell.",
   "A ticker alone never identifies a token. If search returns several matches, show them and ask which one, or use the address.",
@@ -455,5 +457,6 @@ export const SERVER_INSTRUCTIONS = [
   "- A prepare_stock_buy_intent result is not a purchase, fill or user authorization. Report its exact blocked/preflight status. Never sign, approve or broadcast; the user must review any unsigned transaction in their own wallet.",
   "- A prepare_stock_sell_quote result is not a sale, fill or user authorization. Report expected/minimum USDC output and any exact stock-token approval requirement. No sell calldata or executable sell workflow is available.",
   "- Avoid filler such as \"looks fine\" or \"check official sources\" when the tools gave a specific finding; state the finding.",
-  "- calculate_pre_transaction_safety uses caller-supplied observations; missing quote, gas, balance or security evidence stays unknown. Slippage and price impact are separate exposures, not guaranteed additive costs.",\n  "- Results are observations, not an audit or investment advice."
+  "- calculate_pre_transaction_safety uses caller-supplied observations; missing quote, gas, balance or security evidence stays unknown. Slippage and price impact are separate exposures, not guaranteed additive costs.",
+  "- Results are observations, not an audit or investment advice."
 ].join("\n");
