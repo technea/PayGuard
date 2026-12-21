@@ -44,12 +44,16 @@ const verifiedInspection = (over = {}) => ({
   status: "VERIFIED",
   evidence: {
     authenticity: { status: "VERIFIED", registered_asset: { address: STOCK, symbol: "TEST" } },
-    liquidity: { status: "VERIFIED" }, oracle: { status: "VERIFIED" }, market_manipulation: { status: "VERIFIED" }, contract_security: { status: "NO_CONTRACT_RISK_SIGNAL_DETECTED" },
+    liquidity: { status: "VERIFIED" }, oracle: { status: "VERIFIED" }, market_manipulation: { status: "VERIFIED" },
     ...over
   }
 });
-async function decide({ payload = zeroExPayload(), inspection = verifiedInspection(), ack = false, settlerRegistry = { status: "VERIFIED", verified: true, target: SETTLER }, slippageBps = 100, amount = AMOUNT } = {}) {
-  return evaluateBuyExecutability({ stockAddress: STOCK, sellAmount: amount, taker: TAKER, slippageBps, inspection, quote: await quoteFor(payload), settlerRegistry, acknowledgeIncompleteEvidence: ack });
+const contractAudit = (status = "NO_CONTRACT_RISK_SIGNAL_DETECTED", tokenAddress = STOCK, chainId = 8453) => ({
+  status: 200,
+  body: { status, token_address: tokenAddress, chain_id: chainId, evidence: ["TEST_CONTRACT_AUDIT_EVIDENCE"] }
+});
+async function decide({ payload = zeroExPayload(), inspection = verifiedInspection(), contractSecurity = contractAudit(), ack = false, settlerRegistry = { status: "VERIFIED", verified: true, target: SETTLER }, slippageBps = 100, amount = AMOUNT } = {}) {
+  return evaluateBuyExecutability({ stockAddress: STOCK, sellAmount: amount, taker: TAKER, slippageBps, inspection, contractSecurity, quote: await quoteFor(payload), settlerRegistry, acknowledgeIncompleteEvidence: ack });
 }
 const status = (d, id) => d.checks.find(c => c.id === id)?.status;
 
