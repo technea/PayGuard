@@ -1085,11 +1085,6 @@ export async function readBasePreTransactionState({
     tasks.gasPrice, tasks.nativeBalance, tasks.tokenDecimals, tasks.outputTokenDecimals, tasks.tokenBalance, tasks.allowance, tasks.spenderCode
   ]);
   const errors = [];
-  const numberFromHex = result => {
-    if (!result?.ok || typeof result.value !== "string" || !/^0x[0-9a-f]+$/i.test(result.value)) return null;
-    const n = Number(BigInt(result.value));
-    return Number.isFinite(n) ? n : null;
-  };
   const amountFromUnits = (raw, decimals) => {
     if (raw === null || decimals === null) return null;
     const n = Number(formatTokenUnits(raw, decimals));
@@ -1104,25 +1099,36 @@ export async function readBasePreTransactionState({
   if (gasPrice && !gasPrice.ok) errors.push("Gas price unavailable: " + gasPrice.error);
   if (validWallet && nativeBalance && !nativeBalance.ok) errors.push("Native wallet balance unavailable: " + nativeBalance.error);
   if (validToken && tokenDecimals && !tokenDecimals.ok) errors.push("Token decimals unavailable: " + tokenDecimals.error);
+  if (validToken && tokenDecimals?.ok && safeDecimals === null) errors.push("Token decimals RPC result was malformed or outside the supported 0–36 range.");
   if (validOutputToken && outputTokenDecimals && !outputTokenDecimals.ok) errors.push("Output-token decimals unavailable: " + outputTokenDecimals.error);
-  if (validToken && tokenBalance && !tokenBalance.ok) errors.push("Input-token balance unavailable: " + tokenBalance.error);
-  if (validWallet && validToken && validSpender && allowance && !allowance.ok) errors.push("Token allowance unavailable: " + allowance.error);
+  if (validOutputToken && outputTokenDecimals?.ok && safeOutputDecimals === null) errors.push("Output-token decimals RPC result was malformed or outside the supported 0–36 range.");
+  if (validWallet && validToken && tokenBalance && !tokenBalance.ok) errors.push("Input-token balance unavailable: " + tokenBalance.error);
+  if (validWallet && validToken && allowance && !allowance.ok) errors.push("Token allowance unavailable: " + allowance.error);
   if (validSpender && spenderCode && !spenderCode.ok) errors.push("Spender contract code unavailable: " + spenderCode.error);
 
-  let nativeWei = null;
-  if (nativeBalance?.ok && typeof nativeBalance.value === "string" && /^0x[0-9a-f]+$/i.test(nativeBalance.value)) nativeWei = BigInt(nativeBalance.value).toString();
-  let tokenUnits = null;
-  if (tokenBalance?.ok && typeof tokenBalance.value === "string" && /^0x[0-9a-f]+$/i.test(tokenBalance.value)) tokenUnits = BigInt(tokenBalance.value).toString();
-  let allowanceUnits = null;
-  if (allowance?.ok && typeof allowance.value === "string" && /^0x[0-9a-f]+$/i.test(allowance.value)) allowanceUnits = BigInt(allowance.value).toString();
+  const isHex = value => typeof value === "string" && /^0x[0-9a-f]+$/i.test(value);
+  let nativeWei = nativeBalance?.ok && isHex(nativeBalance.value) ? BigInt(nativeBalance.value).toString() : null;
+  let tokenUnits = tokenBalance?.ok && isHex(tokenBalance.value) ? BigInt(tokenBalance.value).toString() : null;
+  let allowanceUnits = allowance?.ok && isHex(allowance.value) ? BigInt(allowance.value).toString() : null;
+  if (validWallet && nativeBalance?.ok && nativeWei === null) errors.push("Native wallet balance RPC result was malformed.");
+  if (validWallet && validToken && tokenBalance?.ok && tokenUnits === null) errors.push("Input-token balance RPC result was malformed.");
+  if (validWallet && validToken && validSpender && allowance?.ok && allowanceUnits === null) errors.push("Token allowance RPC result was malformed.");
   const allowanceBigInt = allowanceUnits === null ? null : BigInt(allowanceUnits);
   const maxUint256 = (1n << 256n) - 1n;
-  const gasPriceWei = gasPrice?.ok && typeof gasPrice.value === "string" && /^0x[0-9a-f]+$/i.test(gasPrice.value)
-    ? BigInt(gasPrice.value).toString() : null;
-  const code = spenderCode?.ok && typeof spenderCode.value === "string" && /^0x[0-9a-f]*$/i.test(spenderCode.value)
+  const gasPriceWei = gasPrice?.ok && isHex(gasPrice.value) ? BigInt(gasPrice.value).toString() : null;
+  if (gasPrice?.ok && gasPriceWei === null) errors.push("Base RPC gas-price result was malformed.");
+  const code = spenderCode?.ok && typeof spenderCode.value === "string" && /^0x(?:[0-9a-f]{2})*$/i.test(spenderCode.value)
     ? spenderCode.value : null;
-  const fieldsAvailable = [gasPriceWei !== null, !validWallet || nativeWei !== null, !validToken || safeDecimals !== null && tokenUnits !== null,
-    !(validWallet && validToken && validSpender) || allowanceUnits !== null, !validSpender || code !== null];
+  if (validSpender && spenderCode?.ok && code === null) errors.push("Spender contract code RPC result was malformed.");
+  const fieldsAvailable = [
+    gasPriceWei !== null,
+    !validWallet || nativeWei !== null,
+    !validWallet || !validToken || tokenUnits !== null,
+    !validToken || safeDecimals !== null,
+    !validOutputToken || safeOutputDecimals !== null,
+    !(validWallet && validToken && validSpender) || allowanceUnits !== null,
+    !validSpender || code !== null
+  ];
   return {
     status: errors.length ? (fieldsAvailable.some(Boolean) ? "PARTIAL" : "UNAVAILABLE") : "OBSERVED",
     chainId: 8453,
