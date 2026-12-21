@@ -296,9 +296,11 @@ function positionReading(data) {
   const notional = usd(data?.risk_sized_notional_usd);
   const loss = usd(data?.maximum_loss_at_stop_usd);
   const exposure = finite(data?.exposure_pct_of_equity);
-  r.headline = `A risk budget of ${budget ?? "an unreported amount"} sizes the position at ${qty ?? "an unreported number of"} units (${notional ?? "notional not reported"}); the maximum loss at the stop is ${loss ?? "not reported"}.`;
-  if (exposure !== null) r.observed.push(`Exposure is ${exposure.toFixed(2)}% of equity.`);
   const recommended = finite(data?.recommended_position?.quantity);
+  r.headline = recommended !== null
+    ? `The constrained recommended position is ${recommended} units; the stop-risk-only size is ${qty ?? "not reported"} units and the maximum stop loss at that size is ${loss ?? "not reported"}.`
+    : `A risk budget of ${budget ?? "an unreported amount"} sizes the position at ${qty ?? "an unreported number of"} units (${notional ?? "notional not reported"}); the maximum loss at the stop is ${loss ?? "not reported"}.`;
+  if (exposure !== null) r.observed.push(`Exposure is ${exposure.toFixed(2)}% of equity.`);
   if (recommended !== null) {
     r.observed.push(`Recommended quantity after optional hard caps: ${recommended} units.`);
     const binding = list(data?.recommended_position?.binding_constraints);
