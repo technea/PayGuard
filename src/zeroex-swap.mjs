@@ -1032,7 +1032,7 @@ export function parseDecimalAmount(value, decimals) {
  * and PayGuard never signs or sends it: the user's own wallet does. Missing or unknown evidence is never a pass.
  * `requiredAcknowledgements` lists limitations the user must accept before signing; they never become a pass.
  */
-export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slippageBps, inspection, quote, settlerRegistry, now = Date.now() } = {}) {
+export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slippageBps, inspection, contractSecurity, quote, settlerRegistry, now = Date.now() } = {}) {
   const stock = normalizeAddress(stockAddress);
   const takerAddress = normalizeAddress(taker);
   const checks = [];
@@ -1043,7 +1043,7 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
   const decoded = q.decodedTransaction && typeof q.decodedTransaction === "object" ? q.decodedTransaction : null;
   const outer = decoded?.decoded && typeof decoded.decoded === "object" ? decoded.decoded : null;
   const settler = outer?.settlerExecute && typeof outer.settlerExecute === "object" ? outer.settlerExecute : null;
-  const stockSecurity = evaluateStockShieldSecurityGate({ stockAddress, inspection });
+  const stockSecurity = evaluateStockShieldSecurityGate({ stockAddress, inspection, contractSecurity });
   const registryTarget = normalizeAddress(settlerRegistry?.target);
   const registryMatchesQuote = Boolean(registryTarget && outer?.target && registryTarget === normalizeAddress(outer.target));
 
