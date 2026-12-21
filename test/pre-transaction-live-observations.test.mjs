@@ -127,6 +127,7 @@ test("wallet-specific observations remain optional and missing prices never beco
   });
   assert.equal(result.data.cost.input_value_usd, null);
   assert.equal(result.data.cost.estimated_gas_usd, null);
+  assert.equal(result.data.cost.known_network_and_protocol_cost_subtotal_usd, null);
   assert.equal(result.data.swap.quoted_output_amount, null);
   assert.equal(result.data.security.spender_status, "NOT_CHECKED");
   assert.equal(result.live_observations.wallet.status, "NOT_REQUESTED");
