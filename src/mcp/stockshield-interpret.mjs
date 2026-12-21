@@ -328,7 +328,7 @@ function preTransactionSafetyReading(data) {
     if (data.swap.quoted_output_amount !== null && data.swap.quoted_output_amount !== undefined) {
       r.observed.push(`Quoted output: ${data.swap.quoted_output_amount} ${data.swap.output_asset_symbol ?? "output asset"}; minimum at the supplied slippage limit: ${data.swap.minimum_output_amount_at_slippage_limit ?? "not calculated"}.`);
     } else r.not_confirmed.push("No output quote was supplied, so expected and minimum output are unknown.");
-    if (data.swap.price_impact_pct !== null && data.swap.price_impact_pct !== undefined) r.observed.push(`Caller-supplied price impact: ${data.swap.price_impact_pct}% (illustrative exposure ${usd(data.swap.illustrative_price_impact_usd)}).`);
+    if (data.swap.price_impact_pct !== null && data.swap.price_impact_pct !== undefined) r.observed.push(`Estimated price impact: ${data.swap.price_impact_pct}% using ${data.swap.price_impact_method || "a caller-supplied observation"} (illustrative exposure ${usd(data.swap.illustrative_price_impact_usd)}).`);
   }
   if (data?.approval?.unlimited) r.not_confirmed.push("The approval is unlimited; its potential exposure has no finite USD estimate.");
   else if (data?.approval?.estimated_approval_exposure_usd !== null && data?.approval?.estimated_approval_exposure_usd !== undefined) r.observed.push(`Estimated approval exposure: ${usd(data.approval.estimated_approval_exposure_usd)}.`);
