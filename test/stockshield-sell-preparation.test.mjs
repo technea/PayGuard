@@ -22,7 +22,8 @@ function inspection(status = "VERIFIED") {
         },
         liquidity: { status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS" },
         oracle: { status: "NO_DIVERGENCE_DETECTED" },
-        market_manipulation: { status: "NO_ABNORMAL_MARKET_SIGNAL" }
+        market_manipulation: { status: "NO_ABNORMAL_MARKET_SIGNAL" },
+        contract_security: { status: "NO_CONTRACT_RISK_SIGNAL_DETECTED" }
       }
     }
   };
