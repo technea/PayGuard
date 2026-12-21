@@ -132,6 +132,7 @@ test("wallet-specific observations remain optional and missing prices never beco
   assert.equal(result.data.security.spender_status, "NOT_CHECKED");
   assert.equal(result.live_observations.wallet.status, "NOT_REQUESTED");
   assert.ok(result.data.security.warnings.includes("INPUT_ASSET_PRICE_NOT_PROVIDED"));
+  assert.ok(result.data.security.warnings.includes("TOKEN_SECURITY_EVIDENCE_INCOMPLETE"));
   assert.equal(result.execution_performed, false);
 });
 
@@ -160,7 +161,16 @@ test("Coinbase spot references are only used for canonical Base USDC/WETH addres
         return { status: 200, body: { status: "AVAILABLE", price_usd: 2, price_source: "StockShield Base market fixture" } };
       }
       if (args.operation === "authenticity") {
-        return { status: 200, body: { status: "UNVERIFIED", evidence: ["NOT_IN_COINBASE_DIRECTORY"] } };
+        return {
+          status: 200,
+          body: {
+            status: "VERIFIED",
+            chain_id: 8453,
+            token_address: USDC,
+            registered_asset: { address: USDC, symbol: "USDC", name: "USD Coin" },
+            evidence: ["REGISTRY_MATCH"]
+          }
+        };
       }
       return { status: 404, body: {} };
     },
@@ -185,7 +195,7 @@ test("Coinbase spot references are only used for canonical Base USDC/WETH addres
   assert.equal(result.live_observations.usdPrices.input.priceUsd, 1);
   assert.equal(result.live_observations.usdPrices.output.priceUsd, 2);
   assert.equal(result.live_observations.usdPrices.output.provider, "StockShield Base market fixture");
-  assert.equal(result.data.security.token_identity_status, "UNVERIFIED");
+  assert.equal(result.data.security.token_identity_status, "UNVERIFIED", "backend VERIFIED status is rejected when registry address differs from the requested token");
 });
 
 test("zero current allowance is represented as zero exposure rather than missing data", async () => {
