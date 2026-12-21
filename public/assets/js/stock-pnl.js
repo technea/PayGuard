@@ -816,6 +816,7 @@
           "This approval is separate from the stock purchase. Your wallet will display the transaction."
         ].join("\n");
         if (!window.confirm(approvalPrompt)) throw new Error("USDC approval cancelled. No stock purchase was sent.");
+        await verifyWalletContext(provider);
         const approvalHashResult = await provider.request({ method: "eth_sendTransaction", params: [approvalTx] });
         if (!HASH_RE.test(String(approvalHashResult || ""))) throw new Error("Wallet did not return a valid approval transaction hash.");
         approvalHash = approvalHashResult;
@@ -884,6 +885,14 @@
         "The connected wallet will show the exact transaction and network fee. Approve it there only after checking the details."
       ].join("\n");
       if (!window.confirm(buyPrompt)) throw new Error("Stock purchase cancelled. No buy transaction was sent.");
+      // The user may leave the confirmation dialog open while wallet/account/network state changes.
+      // Revalidate the wallet and quote after the dialog, immediately before the wallet request.
+      await verifyWalletContext(provider);
+      helpers.assertReadyBuyGate(gate, {
+        walletAddress,
+        stockAddress: context.stockAddress,
+        sellAmountAtomic: spendAtomic
+      });
       $buy.textContent = "Waiting for wallet approval…";
       const buyHash = await provider.request({ method: "eth_sendTransaction", params: [buyTx] });
       if (!HASH_RE.test(String(buyHash || ""))) throw new Error("Wallet did not return a valid purchase transaction hash.");
