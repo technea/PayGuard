@@ -412,7 +412,13 @@ export async function requestZeroExX402PriceAndQuote({
   async function requestPaid(url, kind) {
     let response;
     try {
-      response = await paidFetch(url, { method: "GET", headers: { accept: "application/json" } });
+      response = await paidFetch(url, {
+        method: "GET",
+        cache: "no-store",
+        redirect: "error",
+        credentials: "omit",
+        headers: { accept: "application/json" }
+      });
     } catch (error) {
       throw new Error(
         "The paid 0x " + kind + " request failed or its settlement is uncertain. Do not retry automatically: " +
