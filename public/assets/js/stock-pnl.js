@@ -30,6 +30,7 @@
   const $x402Badge = $("x402-badge");
   const $x402Status = $("x402PaymentStatus");
   const $x402Result = $("x402PaymentResult");
+  const $x402ClearGuard = $("x402ClearGuardBtn");
   const $dashboardStatus = $("walletDashboardStatus");
   const $portfolioBadge = $("portfolio-badge");
   const $portfolioTotals = $("portfolioTotals");
@@ -1323,6 +1324,7 @@
 
   async function requestX402PriceAndQuote() {
     if (x402InProgress) return;
+    let x402Intent = null;
     x402InProgress = true;
     $x402Button.disabled = true;
     $x402Badge.textContent = "CHECKING";
@@ -1341,6 +1343,12 @@
       const amount = String($sellAmount.value || "").trim();
       const sellAmountAtomic = String(BigInt(parseUnits(amount, Number(stock.decimals))));
       const x402 = await import("/assets/js/zeroex-x402-wallet.mjs");
+      x402Intent = {
+        walletAddress,
+        sellToken: stock.contract_address,
+        buyToken: BASE_USDC,
+        sellAmount: sellAmountAtomic
+      };
       $x402Status.textContent = "Waiting for your $0.02 confirmation before contacting the paid 0x endpoints…";
       const result = await x402.requestZeroExX402PriceAndQuote({
         provider,
@@ -1386,6 +1394,17 @@
       $x402Badge.textContent = "NOT CONFIRMED";
       $x402Badge.className = "status warn";
       $x402Status.textContent = error?.message || "The x402 quote request failed. No automatic retry was attempted.";
+      $x402ClearGuard.classList.add("hidden");
+      if (x402Intent) {
+        try {
+          const x402 = await import("/assets/js/zeroex-x402-wallet.mjs");
+          const key = x402.zeroExX402AttemptKey(x402Intent);
+          const state = x402.readZeroExX402Attempt(window.localStorage, key);
+          if (state && ["IN_PROGRESS", "UNCERTAIN"].includes(state.state)) {
+            $x402ClearGuard.classList.remove("hidden");
+          }
+        } catch { }
+      }
     } finally {
       x402InProgress = false;
       updateControlAvailability();
@@ -1404,6 +1423,42 @@
   $sellQuote.addEventListener("click", requestSellQuote);
   $sell.addEventListener("click", executeStockSell);
   $x402Button.addEventListener("click", requestX402PriceAndQuote);
+  $x402ClearGuard.addEventListener("click", async () => {
+    try {
+      if (!connectedWalletAddress) throw new Error("Reconnect the same Base wallet before clearing a payment lock.");
+      const stock = selectedStock();
+      if (!stock) throw new Error("Select the same stock token and sell amount used in the unresolved request.");
+      const amount = String($sellAmount.value || "").trim();
+      const sellAmountAtomic = String(BigInt(parseUnits(amount, Number(stock.decimals))));
+      const x402 = await import("/assets/js/zeroex-x402-wallet.mjs");
+      const intent = {
+        walletAddress: connectedWalletAddress,
+        sellToken: stock.contract_address,
+        buyToken: BASE_USDC,
+        sellAmount: sellAmountAtomic
+      };
+      const key = x402.zeroExX402AttemptKey(intent);
+      const state = x402.readZeroExX402Attempt(window.localStorage, key);
+      if (!state || !["IN_PROGRESS", "UNCERTAIN"].includes(state.state)) {
+        throw new Error("There is no unresolved x402 payment lock for this exact wallet and quote.");
+      }
+      const confirmed = window.confirm([
+        "Clear the duplicate-payment lock for this exact 0x x402 quote?",
+        "",
+        "You must first check your Base wallet activity and every PAYMENT-RESPONSE transaction shown above.",
+        "A signed EIP-3009 authorization may already have settled even if the browser did not receive the response.",
+        "Clearing this lock can permit a second $0.01 request and may charge again if the first payment settled.",
+        "",
+        "Continue only after you have checked BaseScan and confirmed no unresolved payment remains."
+      ].join("\\n"));
+      if (confirmed !== true) return;
+      x402.clearZeroExX402Attempt(window.localStorage, key, { walletHistoryChecked: true });
+      $x402ClearGuard.classList.add("hidden");
+      $x402Status.textContent = "Pending payment lock cleared after your confirmation. This does not prove a previous payment failed; check the wallet history before starting another paid request.";
+    } catch (error) {
+      $x402Status.textContent = error?.message || "The unresolved x402 payment lock could not be cleared.";
+    }
+  });
   $sellAmount.addEventListener("input", () => {
     latestSellContext = null;
     $sell.classList.add("hidden");
