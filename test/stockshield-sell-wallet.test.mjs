@@ -87,7 +87,10 @@ test("read stock allowance and approval simulation enforce Base Mainnet and exac
   const provider = { request: async request => {
     calls.push(request);
     if (request.method === "eth_chainId") return BASE_CHAIN_ID_HEX;
-    if (request.method === "eth_call") return "0x" + word(AMOUNT);
+    if (request.method === "eth_call") {
+      const callIndex = calls.filter(item => item.method === "eth_call").length;
+      return "0x" + word(callIndex === 1 ? AMOUNT : 1);
+    }
     throw new Error("unexpected method");
   }};
   const allowance = await readExactStockAllowance(provider, {
@@ -101,9 +104,11 @@ test("read stock allowance and approval simulation enforce Base Mainnet and exac
   const simulation = await simulateExactStockApproval(provider, approval, AMOUNT);
   assert.equal(simulation.status, "SIMULATED");
   assert.equal(calls.filter(x => x.method === "eth_call").length, 2);
-  await assert.rejects(() => readExactStockAllowance(provider, {
-    tokenAddress: STOCK, owner: WALLET, spender: ZEROEX_ALLOWANCE_HOLDER_BASE, requiredAmount: "1"
-  }));
+  const insufficientProvider = { request: async request => request.method === "eth_chainId" ? BASE_CHAIN_ID_HEX : "0x" + word(1) };
+  const insufficient = await readExactStockAllowance(insufficientProvider, {
+    tokenAddress: STOCK, owner: WALLET, spender: ZEROEX_ALLOWANCE_HOLDER_BASE, requiredAmount: AMOUNT
+  });
+  assert.equal(insufficient.sufficient, false);
 });
 
 test("sell transaction is built and simulated only for Base canonical 0x envelope", async () => {
