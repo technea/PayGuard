@@ -60,7 +60,7 @@ test("pre-transaction workflow obtains independent prices, 0x quote, route-size 
       };
     },
     tokenSecurityInspector: async () => ({
-      verdict: "PASS", riskLevel: "LOW", dataStatus: "OK", findings: [], provider: "goplus"
+      verdict: "PASS", riskLevel: "LOW", dataStatus: "AVAILABLE", findings: [], provider: "goplus"
     }),
     spotPriceFetcher: async symbol => ({
       status: "OBSERVED",
