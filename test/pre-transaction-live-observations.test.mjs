@@ -9,7 +9,7 @@ const WALLET = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const buyUnits = "331898436788465640";
 const referenceBuyUnits = "33333333333333333";
 
-function priceResult(sellAmount, buyAmount) {
+function priceResult(sellAmount, buyAmount, minBuyAmount = buyAmount) {
   return {
     provider: "0x-v2",
     endpoint: "/swap/allowance-holder/price",
@@ -19,7 +19,7 @@ function priceResult(sellAmount, buyAmount) {
     reasonCodes: [],
     normalized: {
       sellToken: USDC, buyToken: WETH, sellAmount, buyAmount,
-      minBuyAmount: buyAmount, liquidityAvailable: true,
+      minBuyAmount, liquidityAvailable: true,
       allowanceTarget: ZEROEX_ALLOWANCE_HOLDER_BASE,
       allowanceIssueSpender: ZEROEX_ALLOWANCE_HOLDER_BASE,
       fees: { zeroExFee: { token: USDC, amount: "750000" } }
@@ -40,8 +40,8 @@ test("pre-transaction workflow obtains independent prices, 0x quote, route-size 
     priceInspector: async args => {
       quoteCalls.push(args);
       return args.sellAmount === "500000000"
-        ? priceResult("500000000", buyUnits)
-        : priceResult("50000000", referenceBuyUnits);
+        ? priceResult("500000000", buyUnits, "328579452420580984")
+        : priceResult("50000000", referenceBuyUnits, "32999999999999999");
     },
     walletStateReader: async args => {
       rpcCalls++;
@@ -91,6 +91,8 @@ test("pre-transaction workflow obtains independent prices, 0x quote, route-size 
   assert.ok(result.data.cost.estimated_gas_usd > 0);
   assert.ok(result.data.cost.protocol_fee_usd > 0.75);
   assert.ok(result.data.swap.quoted_output_amount > 0.3318);
+  assert.ok(Math.abs(result.data.swap.minimum_output_amount_at_slippage_limit - 0.328579452420580984) < 1e-15);
+  assert.equal(result.data.swap.minimum_output_source, "0x Swap API v2 minBuyAmount");
   assert.ok(result.data.swap.price_impact_pct > 0);
   assert.equal(result.data.balances.input_asset_balance_after, 100);
   assert.equal(result.data.approval.estimated_approval_exposure_usd, 200.02);
