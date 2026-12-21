@@ -824,7 +824,6 @@ function preTransactionCalculatorTools(now, {
         ADDRESS_RE.test(inputAddress || "") && ADDRESS_RE.test(outputAddress || "");
 
       let initialRpc = null;
-      let livePrice = null;
       let inputPrice = null;
       let outputPrice = null;
       let nativePrice = null;
@@ -1028,7 +1027,7 @@ function preTransactionCalculatorTools(now, {
             pricedFeeComponents++;
           }
         }
-        if (pricedFeeComponents > 0) calcInput.protocolFeeUsd = (Number.isFinite(calcInput.protocolFeeUsd) ? calcInput.protocolFeeUsd : 0) + totalProtocolFeeUsd;
+        if (pricedFeeComponents === feeComponents.length && pricedFeeComponents > 0) calcInput.protocolFeeUsd = totalProtocolFeeUsd;
 
 
         const spenderAddress = spenderEvidence?.address || null;
