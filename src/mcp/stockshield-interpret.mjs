@@ -316,6 +316,27 @@ function riskCalcReading(data) {
   return r;
 }
 
+function preTransactionSafetyReading(data) {
+  const r = blank();
+  const cost = data?.cost ?? {};
+  const security = data?.security ?? {};
+  r.headline = `Pre-transaction estimate: input value ${usd(cost.input_value_usd) ?? "not calculated"}; network/protocol cost ${usd(cost.estimated_network_and_protocol_cost_usd) ?? "incomplete"}; safety assessment ${security.assessment ?? "INSUFFICIENT_DATA"}.`;
+  if (cost.estimated_gas_usd !== null && cost.estimated_gas_usd !== undefined) r.observed.push(`Estimated gas: ${usd(cost.estimated_gas_usd)}.`);
+  else r.not_confirmed.push("Gas cost was not calculated because a complete gas estimate and native-token price were not supplied.");
+  if (cost.protocol_fee_usd !== null && cost.protocol_fee_usd !== undefined) r.observed.push(`Protocol fee: ${usd(cost.protocol_fee_usd)}.`);
+  if (data?.swap) {
+    if (data.swap.quoted_output_amount !== null && data.swap.quoted_output_amount !== undefined) {
+      r.observed.push(`Quoted output: ${data.swap.quoted_output_amount} ${data.swap.output_asset_symbol ?? "output asset"}; minimum at the supplied slippage limit: ${data.swap.minimum_output_amount_at_slippage_limit ?? "not calculated"}.`);
+    } else r.not_confirmed.push("No output quote was supplied, so expected and minimum output are unknown.");
+    if (data.swap.price_impact_pct !== null && data.swap.price_impact_pct !== undefined) r.observed.push(`Caller-supplied price impact: ${data.swap.price_impact_pct}% (illustrative exposure ${usd(data.swap.illustrative_price_impact_usd)}).`);
+  }
+  if (data?.approval?.unlimited) r.not_confirmed.push("The approval is unlimited; its potential exposure has no finite USD estimate.");
+  else if (data?.approval?.estimated_approval_exposure_usd !== null && data?.approval?.estimated_approval_exposure_usd !== undefined) r.observed.push(`Estimated approval exposure: ${usd(data.approval.estimated_approval_exposure_usd)}.`);
+  for (const warning of list(security.warnings)) r.not_confirmed.push(`Warning: ${warning}.`);
+  r.meaning.push("This is a deterministic estimate from caller-supplied observations, not a live quote or guarantee. No transaction was signed, approved, submitted or broadcast.");
+  return r;
+}
+
 const READERS = {
   search_stocks: (data) => searchReading(data),
   get_stock_details: (data) => identityReading(data),
@@ -327,7 +348,7 @@ const READERS = {
   get_stock_nav: (data) => navReading(data),
   get_stock_risk_report: (data) => riskReading(data),
   calculate_position: (data) => positionReading(data),
-  calculate_risk: (data) => riskCalcReading(data)
+  calculate_risk: (data) => riskCalcReading(data),\n  calculate_pre_transaction_safety: (data) => preTransactionSafetyReading(data)
 };
 
 /**
@@ -418,7 +439,7 @@ export const SERVER_INSTRUCTIONS = [
   "- Compare tokens -> compare_stock_markets. Whole-market view -> get_stock_market_overview.",
   "- Is it risky? -> verify_stock_contract + get_stock_risk_report.",
   "- Complete assessment -> search_stocks if only a ticker is known, then the identity, price, liquidity, NAV and risk tools.",
-  "- Position size -> calculate_position. Risk of an existing position -> calculate_risk.",
+  "- Position size -> calculate_position. Risk of an existing position -> calculate_risk.",\n  "- Before a user decides whether to make a swap, transfer or approval -> gather fresh quote, gas, balance and security observations with the existing tools, then call calculate_pre_transaction_safety. This only calculates and explains; it never executes anything.",
   "- The user explicitly asks to prepare a stock purchase -> resolve the exact contract, run verify_stock_contract, then prepare_stock_buy_intent with the user's wallet address and requested USDC amount. This only prepares and risk-checks a quote; it never executes the purchase.",
   "- For a requested sell quote, resolve the exact contract, run verify_stock_contract, then call prepare_stock_sell_quote with the wallet address and stock-token quantity. This returns quote/preflight evidence only, returns no transaction calldata, and cannot sell.",
   "A ticker alone never identifies a token. If search returns several matches, show them and ask which one, or use the address.",
@@ -434,5 +455,5 @@ export const SERVER_INSTRUCTIONS = [
   "- A prepare_stock_buy_intent result is not a purchase, fill or user authorization. Report its exact blocked/preflight status. Never sign, approve or broadcast; the user must review any unsigned transaction in their own wallet.",
   "- A prepare_stock_sell_quote result is not a sale, fill or user authorization. Report expected/minimum USDC output and any exact stock-token approval requirement. No sell calldata or executable sell workflow is available.",
   "- Avoid filler such as \"looks fine\" or \"check official sources\" when the tools gave a specific finding; state the finding.",
-  "- Results are observations, not an audit or investment advice."
+  "- calculate_pre_transaction_safety uses caller-supplied observations; missing quote, gas, balance or security evidence stays unknown. Slippage and price impact are separate exposures, not guaranteed additive costs.",\n  "- Results are observations, not an audit or investment advice."
 ].join("\n");
