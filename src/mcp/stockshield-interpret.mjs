@@ -393,7 +393,8 @@ function historicalRiskPositionReading(data) {
   const horizon = text(historical.horizon) || "unreported horizon";
   const confidence = finite(historical.confidence_pct);
   const measure = text(historical.risk_measure) || "historical risk";
-  r.headline = `${symbol}: ${confidence ?? "unreported"}% ${measure} over ${horizon} implies an illustrative loss threshold of ${pct(historical.historical_loss_pct)}; constrained recommended size is ${quantity ?? "not reported"} units.`;
+  const lossMagnitude = finite(historical.historical_loss_pct);
+  r.headline = `${symbol}: ${confidence ?? "unreported"}% ${measure} over ${horizon} implies an illustrative historical loss threshold of ${lossMagnitude === null ? "not reported" : lossMagnitude.toFixed(2) + "%"}; constrained recommended size is ${quantity ?? "not reported"} units.`;
   r.observed.push(`Historical loss per unit: ${usd(historical.historical_loss_usd_per_unit)}; derived synthetic stop: ${usd(historical.synthetic_stop_price_usd)}.`);
   r.observed.push(`Sample count: ${historical.sample_count}; tail observations: ${historical.tail_sample_count}.`);
   r.observed.push(`Caller entry: ${usd(historical.entry_price_usd)}; latest Base-pool close: ${usd(historical.latest_base_pool_close_usd)}.`);
