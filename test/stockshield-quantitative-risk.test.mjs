@@ -80,6 +80,7 @@ test("multi-hour gaps are excluded from hourly volatility and tail-risk samples"
   assert.equal(result.status, "AVAILABLE");
   assert.equal(result.period_metrics["1m"].contiguous_hourly_return_count, 0);
   assert.equal(result.period_metrics["1m"].realized_volatility_annualized_pct, null);
+  assert.equal(result.period_metrics["1m"].atr_14_usd, null);
   assert.equal(result.historical_loss_risk.confidence_95.status, "INSUFFICIENT_DATA");
 });
 
