@@ -818,6 +818,7 @@ function preTransactionCalculatorTools(now, {
     },
     async run(input) {
       const calcInput = { ...input };
+      const liveObservedFields = new Set();
       const sources = [];
       const liveObservations = {};
       const nowIso = () => now().toISOString();
@@ -897,7 +898,7 @@ function preTransactionCalculatorTools(now, {
             if (liveQuoteReady && outputDecimals !== null) {
               const quotedAmount = atomicAmountToNumber(n.buyAmount, outputDecimals);
               const providerMinimumAmount = atomicAmountToNumber(n.minBuyAmount, outputDecimals);
-              if (quotedAmount !== null) calcInput.quotedOutputAmount = quotedAmount;
+              if (quotedAmount !== null) { calcInput.quotedOutputAmount = quotedAmount; liveObservedFields.add("quotedOutputAmount"); }
               if (positiveNumber(providerMinimumAmount) !== null) {
                 calcInput.providerMinimumOutputAmount = providerMinimumAmount;
                 calcInput.minimumOutputSource = "0x Swap API v2 minBuyAmount";
@@ -905,9 +906,9 @@ function preTransactionCalculatorTools(now, {
               calcInput.slippageBps = Number.isInteger(input.slippageBps) ? input.slippageBps : 100;
             }
             const gas = quoteGas(mainQuote);
-            if (gas.gasUnits !== null) calcInput.gasUnits = gas.gasUnits;
-            if (gas.gasPriceGwei !== null) calcInput.gasPriceGwei = gas.gasPriceGwei;
-            else if (positiveNumber(initialRpc?.gasPrice?.gwei) !== null) calcInput.gasPriceGwei = initialRpc.gasPrice.gwei;
+            if (gas.gasUnits !== null) { calcInput.gasUnits = gas.gasUnits; liveObservedFields.add("gasUnits"); }
+            if (gas.gasPriceGwei !== null) { calcInput.gasPriceGwei = gas.gasPriceGwei; liveObservedFields.add("gasPriceGwei"); }
+            else if (positiveNumber(initialRpc?.gasPrice?.gwei) !== null) { calcInput.gasPriceGwei = initialRpc.gasPrice.gwei; liveObservedFields.add("gasPriceGwei"); }
             spenderEvidence = quoteSpender(mainQuote);
 
             const targetUnits = BigInt(sellAmountBaseUnits);
@@ -930,6 +931,7 @@ function preTransactionCalculatorTools(now, {
                 const impact = referenceReady ? estimateSizeImpactPct(mainQuote, referenceQuote) : null;
                 if (impact !== null) {
                   calcInput.priceImpactPct = impact;
+                  liveObservedFields.add("priceImpactPct");
                   calcInput.priceImpactMethod = "0x requested-size indicative rate compared with a same-pair 10%-size reference quote";
                   liveObservations.priceImpact = {
                     status: "ESTIMATED",
@@ -992,11 +994,11 @@ function preTransactionCalculatorTools(now, {
           });
         }
 
-        if (positiveNumber(inputPrice?.priceUsd) !== null) { calcInput.inputAssetPriceUsd = inputPrice.priceUsd; calcInput.inputAssetPriceSource = inputPrice.provider || "StockShield market"; }
+        if (positiveNumber(inputPrice?.priceUsd) !== null) { calcInput.inputAssetPriceUsd = inputPrice.priceUsd; calcInput.inputAssetPriceSource = inputPrice.provider || "StockShield market"; liveObservedFields.add("inputAssetPriceUsd"); }
         else if (positiveNumber(input.inputAssetPriceUsd) === null) delete calcInput.inputAssetPriceUsd;
-        if (positiveNumber(outputPrice?.priceUsd) !== null) { calcInput.outputAssetPriceUsd = outputPrice.priceUsd; calcInput.outputAssetPriceSource = outputPrice.provider || "StockShield market"; }
+        if (positiveNumber(outputPrice?.priceUsd) !== null) { calcInput.outputAssetPriceUsd = outputPrice.priceUsd; calcInput.outputAssetPriceSource = outputPrice.provider || "StockShield market"; liveObservedFields.add("outputAssetPriceUsd"); }
         else if (positiveNumber(input.outputAssetPriceUsd) === null) delete calcInput.outputAssetPriceUsd;
-        if (positiveNumber(nativePrice?.priceUsd) !== null) { calcInput.nativeTokenPriceUsd = nativePrice.priceUsd; calcInput.nativeTokenPriceSource = nativePrice.provider || "StockShield market"; }
+        if (positiveNumber(nativePrice?.priceUsd) !== null) { calcInput.nativeTokenPriceUsd = nativePrice.priceUsd; calcInput.nativeTokenPriceSource = nativePrice.provider || "StockShield market"; liveObservedFields.add("nativeTokenPriceUsd"); }
         else if (positiveNumber(input.nativeTokenPriceUsd) === null) delete calcInput.nativeTokenPriceUsd;
 
         const raw = quoteRaw(mainQuote);
@@ -1045,7 +1047,7 @@ function preTransactionCalculatorTools(now, {
             pricedFeeComponents++;
           }
         }
-        if (pricedFeeComponents === feeComponents.length && pricedFeeComponents > 0) calcInput.protocolFeeUsd = totalProtocolFeeUsd;
+        if (pricedFeeComponents === feeComponents.length && pricedFeeComponents > 0) { calcInput.protocolFeeUsd = totalProtocolFeeUsd; liveObservedFields.add("protocolFeeUsd"); }
 
 
         const spenderAddress = spenderEvidence?.address || null;
@@ -1069,33 +1071,46 @@ function preTransactionCalculatorTools(now, {
 
         const inputIdentity = identityResults[0]?.status || "NOT_CHECKED";
         const outputIdentity = identityResults[1]?.status || "NOT_CHECKED";
-        calcInput.tokenIdentityStatus = inputIdentity === "VERIFIED" && outputIdentity === "VERIFIED"
-          ? "VERIFIED"
-          : [inputIdentity, outputIdentity].includes("UNVERIFIED") ? "UNVERIFIED"
-            : [inputIdentity, outputIdentity].includes("PARTIAL") ? "PARTIAL" : "NOT_CHECKED";
-        // GoPlus threat signals are not an independent source-code audit. Keep
-        // contractAuditStatus NOT_CHECKED instead of upgrading token security to an audit.
-        calcInput.contractAuditStatus = "NOT_CHECKED";
+        const identityWasObserved = identityResults.some(item => typeof item?.source === "string" || item?.source?.state === "OBSERVED");
+        if (identityWasObserved) {
+          calcInput.tokenIdentityStatus = inputIdentity === "VERIFIED" && outputIdentity === "VERIFIED"
+            ? "VERIFIED"
+            : [inputIdentity, outputIdentity].includes("UNVERIFIED") ? "UNVERIFIED"
+              : [inputIdentity, outputIdentity].some(status => status === "PARTIAL" || status === "VERIFIED") ? "PARTIAL" : "NOT_CHECKED";
+          liveObservedFields.add("tokenIdentityStatus");
+        } else if (input.tokenIdentityStatus === undefined) calcInput.tokenIdentityStatus = "NOT_CHECKED";
+        // GoPlus token-risk findings do not establish source-code audit status.
+        // Preserve a caller-supplied audit observation; otherwise remain NOT_CHECKED.
+        calcInput.contractAuditStatus = input.contractAuditStatus ?? "NOT_CHECKED";
         const spenderCodeVerified = finalRpc?.spender?.status === "OBSERVED" && finalRpc?.spender?.hasCode === true;
         const canonicalSpender = spenderEvidence?.allowanceTarget === ZEROEX_ALLOWANCE_HOLDER_BASE.toLowerCase();
         const spenderReportedConsistently = !spenderEvidence?.issueSpender || spenderEvidence.issueSpender === ZEROEX_ALLOWANCE_HOLDER_BASE.toLowerCase();
-        calcInput.spenderStatus = canonicalSpender && spenderCodeVerified && spenderReportedConsistently
-          ? "VERIFIED" : spenderEvidence?.address ? "UNVERIFIED" : "NOT_CHECKED";
+        if (spenderEvidence?.address) {
+          calcInput.spenderStatus = canonicalSpender && spenderCodeVerified && spenderReportedConsistently ? "VERIFIED" : "UNVERIFIED";
+          liveObservedFields.add("spenderStatus");
+        } else if (input.spenderStatus === undefined) calcInput.spenderStatus = "NOT_CHECKED";
 
         if (finalRpc?.inputTokenBalance?.status === "OBSERVED" && Number.isFinite(finalRpc.inputTokenBalance.amount)) {
           calcInput.inputWalletBalance = finalRpc.inputTokenBalance.amount;
+          liveObservedFields.add("inputWalletBalance");
         }
         if (finalRpc?.nativeBalance?.status === "OBSERVED" && Number.isFinite(finalRpc.nativeBalance.amount)) {
           calcInput.nativeWalletBalance = finalRpc.nativeBalance.amount;
+          liveObservedFields.add("nativeWalletBalance");
         }
         if (calcInput.gasPriceGwei === undefined && positiveNumber(finalRpc?.gasPrice?.gwei) !== null) {
           calcInput.gasPriceGwei = finalRpc.gasPrice.gwei;
+          liveObservedFields.add("gasPriceGwei");
         }
         if (finalRpc?.allowance?.status === "OBSERVED") {
           calcInput.unlimitedApproval = finalRpc.allowance.unlimited === true;
-          if (Number.isFinite(finalRpc.allowance.amount)) calcInput.approvalAmount = finalRpc.allowance.amount;
-          else delete calcInput.approvalAmount;
-          if (positiveNumber(calcInput.inputAssetPriceUsd) !== null) calcInput.approvalTokenPriceUsd = calcInput.inputAssetPriceUsd;
+          liveObservedFields.add("unlimitedApproval");
+          if (Number.isFinite(finalRpc.allowance.amount)) { calcInput.approvalAmount = finalRpc.allowance.amount; liveObservedFields.add("approvalAmount"); }
+          else if (input.approvalAmount === undefined) delete calcInput.approvalAmount;
+          if (input.approvalTokenPriceUsd === undefined && positiveNumber(calcInput.inputAssetPriceUsd) !== null) {
+            calcInput.approvalTokenPriceUsd = calcInput.inputAssetPriceUsd;
+            sources.push({ operation: "approval_token_usd_price", state: "DERIVED", from: liveObservedFields.has("inputAssetPriceUsd") ? "independent asset USD price" : "caller-supplied input asset USD price" });
+          }
         }
         liveObservations.usdPrices = { input: inputPrice, output: outputPrice, nativeGasToken: nativePrice };
         liveObservations.zeroExPrice = mainQuote ? {
