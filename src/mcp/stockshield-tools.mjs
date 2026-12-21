@@ -745,9 +745,12 @@ function quoteGas(price) {
   const raw = quoteRaw(price);
   const gas = positiveNumber(raw.gas);
   const gasPriceWei = positiveNumber(raw.gasPrice);
+  const totalNetworkFeeNative = typeof raw.totalNetworkFee === "string" && /^\d+$/.test(raw.totalNetworkFee)
+    ? atomicAmountToNumber(raw.totalNetworkFee, 18) : null;
   return {
     gasUnits: gas,
-    gasPriceGwei: gasPriceWei === null ? null : gasPriceWei / 1e9
+    gasPriceGwei: gasPriceWei === null ? null : gasPriceWei / 1e9,
+    totalNetworkFeeNative
   };
 }
 
@@ -916,6 +919,11 @@ function preTransactionCalculatorTools(now, {
             if (gas.gasUnits !== null) { calcInput.gasUnits = gas.gasUnits; liveObservedFields.add("gasUnits"); }
             if (gas.gasPriceGwei !== null) { calcInput.gasPriceGwei = gas.gasPriceGwei; liveObservedFields.add("gasPriceGwei"); }
             else if (positiveNumber(initialRpc?.gasPrice?.gwei) !== null) { calcInput.gasPriceGwei = initialRpc.gasPrice.gwei; liveObservedFields.add("gasPriceGwei"); }
+            if (gas.totalNetworkFeeNative !== null) {
+              calcInput.providerNetworkFeeNative = gas.totalNetworkFeeNative;
+              calcInput.gasCostSource = "0x Swap API v2 totalNetworkFee (native token units)";
+              liveObservedFields.add("providerNetworkFeeNative");
+            }
             spenderEvidence = quoteSpender(mainQuote);
 
             const targetUnits = BigInt(sellAmountBaseUnits);
@@ -1128,7 +1136,10 @@ function preTransactionCalculatorTools(now, {
           buyAmount: normalizedPrice(mainQuote).buyAmount,
           minBuyAmount: normalizedPrice(mainQuote).minBuyAmount,
           liquidityAvailable: normalizedPrice(mainQuote).liquidityAvailable,
-          fees: normalizedPrice(mainQuote).fees
+          fees: normalizedPrice(mainQuote).fees,
+          gas: quoteRaw(mainQuote).gas ?? null,
+          gasPriceWei: quoteRaw(mainQuote).gasPrice ?? null,
+          totalNetworkFeeWei: quoteRaw(mainQuote).totalNetworkFee ?? null
         } : null;
         liveObservations.wallet = walletAddress ? {
           nativeBalance: finalRpc?.nativeBalance || null,
