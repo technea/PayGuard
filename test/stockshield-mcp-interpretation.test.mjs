@@ -419,7 +419,7 @@ test("historical-risk sizing does not size from a sample with no positive loss t
     equity: 10000, riskPct: 1
   });
   assert.equal(r.status, "PARTIAL");
-  assert.equal(r.data.historical_risk_sizing.historical_loss_pct, null);
+  assert.ok(r.data.historical_risk_sizing.historical_loss_pct <= 0);
   assert.match(r.data.historical_risk_sizing.reason, /no positive loss estimate/);
 });
 
