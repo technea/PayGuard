@@ -7,6 +7,32 @@ import { STOCKSHIELD_TOOL_NAMES } from "../src/mcp/stockshield-tools.mjs";
 const ADDR = "0x1111111111111111111111111111111111111111";
 const NOW = () => new Date("2026-12-16T10:00:00Z");
 
+function testHistory(symbol) {
+  const rows = [];
+  let close = 100;
+  const start = Date.parse("2026-11-24T00:00:00.000Z");
+  for (let index = 0; index < 520; index += 1) {
+    const open = close;
+    const movement = index % 9 === 0 ? -0.01 : index % 5 === 0 ? 0.004 : 0.001;
+    close = open * (1 + movement);
+    rows.push({
+      timestamp: start + index * 60 * 60 * 1000,
+      open,
+      high: Math.max(open, close) * 1.002,
+      low: Math.min(open, close) * 0.998,
+      close,
+      volume_usd: 900
+    });
+  }
+  return {
+    status: "AVAILABLE", source: "GeckoTerminal Base pool OHLCV",
+    checked_at: "2026-12-16T09:00:00Z", symbol, name: "Apple Inc.", contract_address: ADDR,
+    reference: { nav_status: "FRESH", effective_nav_usd: 100 },
+    pool: { address: "0x2222222222222222222222222222222222222222", liquidity_usd: 400000 },
+    intervals: { "24h": rows.slice(-24), "7d": rows.slice(-168), "1m": rows }
+  };
+}
+
 function tools(responses) {
   const list = createStockShieldTools({
     now: NOW,
@@ -22,7 +48,8 @@ function tools(responses) {
     sellQuotePreparer: async () => ({
       statusCode: 200,
       body: { chainId: 8453, decision: "BLOCKED", quoteReady: false, quote: null, transaction: null, blockedBy: ["stock_liquidity"] }
-    })
+    }),
+    historyFetcher: async ({ symbol }) => testHistory(symbol)
   });
   const byName = Object.fromEntries(list.map(t => [t.name, t]));
   return (name, args) => byName[name].run(args);
@@ -291,6 +318,32 @@ test("market overview: counts and ordering note, with unknown liquidity not coun
   assert.ok(i.not_confirmed.includes("1 listed token has no observed price."));
 });
 
+test("quantitative risk tool calculates historical Base-pool risk and withholds thin 99% tails", async () => {
+  const call = tools({});
+  const r = await call("analyze_stock_quantitative_risk", { symbol: "AAPLc" });
+  assert.equal(r.status, "OK");
+  assert.equal(r.data.status, "AVAILABLE");
+  assert.equal(r.data.symbol, "AAPLc");
+  assert.ok(r.data.period_metrics["1m"].realized_volatility_annualized_pct > 0);
+  assert.equal(r.data.historical_loss_risk.confidence_95.status, "AVAILABLE");
+  assert.equal(r.data.historical_loss_risk.confidence_99.status, "INSUFFICIENT_DATA");
+  assert.ok(r.interpretation.headline.includes("AAPLc"));
+  assert.ok(r.interpretation.observed.some(line => /95% VaR loss/.test(line)));
+  assert.ok(r.interpretation.not_confirmed.some(line => /99% VaR\/CVaR unavailable/.test(line)));
+});
+
+test("quantitative risk rejects invalid symbols without invoking the history provider", async () => {
+  let calls = 0;
+  const list = createStockShieldTools({
+    now: NOW,
+    historyFetcher: async () => { calls += 1; return testHistory("AAPLc"); }
+  });
+  const tool = list.find(item => item.name === "analyze_stock_quantitative_risk");
+  const result = await tool.run({ symbol: "0x1111111111111111111111111111111111111111" });
+  assert.equal(result.status, "INVALID_INPUT");
+  assert.equal(calls, 0);
+});
+
 test("calculators: the headline repeats the calculator's own numbers", async () => {
   const call = tools({});
   const p = await call("calculate_position", { equity: 5000, riskPct: 2, entryPrice: 50, stopLoss: 48 });
@@ -310,7 +363,8 @@ test("every tool result carries an interpretation and keeps read-only/advisory f
   const samples = {
     search_stocks: { query: "x" }, get_stock_details: { address: ADDR }, get_stock_price: { address: ADDR }, get_stock_liquidity: { address: ADDR },
     get_stock_market_overview: {}, compare_stock_markets: { tokens: ["a", "b"] }, verify_stock_contract: { address: ADDR }, get_stock_nav: { address: ADDR },
-    get_stock_risk_report: { address: ADDR }, calculate_position: { equity: 1000, riskPct: 1, entryPrice: 10, stopLoss: 9 }, calculate_risk: { quantity: 1, entryPrice: 10, currentPrice: 10 },
+    get_stock_risk_report: { address: ADDR }, analyze_stock_quantitative_risk: { symbol: "AAPLc" },
+    calculate_position: { equity: 1000, riskPct: 1, entryPrice: 10, stopLoss: 9 }, calculate_risk: { quantity: 1, entryPrice: 10, currentPrice: 10 },
     prepare_stock_buy_intent: { stockAddress: ADDR, taker: ADDR, usdcAmount: "0.01" },
     prepare_stock_sell_quote: { stockAddress: ADDR, taker: ADDR, stockAmount: "1" },
     calculate_pre_transaction_safety: { transactionType: "swap", chainId: 8453, inputAmount: 1, inputAssetSymbol: "USDC", inputAssetPriceUsd: 1, tokenIdentityStatus: "VERIFIED", contractAuditStatus: "VERIFIED", spenderStatus: "VERIFIED" }

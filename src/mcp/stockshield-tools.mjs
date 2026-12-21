@@ -6,17 +6,21 @@
  *   - the StockShield backend, reached ONLY through proxyStockShieldRequest
  *     (same X-API-Key handling, timeouts and strict response validators the
  *     website uses; the key is read from the environment and never returned);
- *   - the deterministic trade calculator in public/assets/js/calculators-core.js.
+ *   - the deterministic trade calculator in public/assets/js/calculators-core.js;
+ *   - the existing StockShield hourly OHLCV history service, consumed by a
+ *     separate pure quantitative-risk module.
  *
- * This module has no market, liquidity, verification or financial logic of its
- * own. Backend bodies are returned verbatim under `data`. Missing evidence is
- * reported as UNAVAILABLE with a reason, never as zero, clean or safe.
+ * Security and market observations are reused rather than duplicated. New
+ * calculations are deterministic and identify their source data, assumptions
+ * and sample limits. Missing evidence is never treated as zero, clean or safe.
  * Nothing here signs, approves, swaps or transfers.
  */
 import { proxyStockShieldRequest } from "../stockshield-proxy.mjs";
 import { prepareStockBuyQuote } from "../stockshield-buy-preparation.mjs";
 import { prepareStockSellQuote } from "../stockshield-sell-preparation.mjs";
 import { calculateTrade } from "../../public/assets/js/calculators-core.js";
+import { getStockShieldHistory, StockShieldHistoryError } from "../stockshield-history.mjs";
+import { analyzeHistoricalStockRisk } from "./stockshield-quantitative-risk.mjs";
 import { interpretResult } from "./stockshield-interpret.mjs";
 import { currentClientIp } from "./request-context.mjs";
 import { calculatePreTransactionSafety } from "./pre-transaction-calculator.mjs";
@@ -123,7 +127,8 @@ export function createStockShieldTools({
   priceInspector = inspectZeroExPrice,
   walletStateReader = readBasePreTransactionState,
   tokenSecurityInspector = checkTokenSecurity,
-  spotPriceFetcher = symbol => fetchCoinbaseSpotPrice(symbol)
+  spotPriceFetcher = symbol => fetchCoinbaseSpotPrice(symbol),
+  historyFetcher = getStockShieldHistory
 } = {}) {
   const defs = [
     backendTool({
@@ -311,6 +316,56 @@ export function createStockShieldTools({
       }
     }),
     backendTool({
+      name: "analyze_stock_quantitative_risk",
+      title: "Historical StockShield quantitative risk",
+      description: "Analyze real hourly Base/USDC pool OHLCV for a Coinbase tokenized-stock symbol. Returns historical realized volatility, drawdown, ATR and sample-qualified one-hour VaR/CVaR, plus NAV premium/discount when fresh NAV is available. Uses the existing StockShield history service; no prices are fabricated. This is historical risk analysis, not a forecast or trade recommendation.",
+      schema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["symbol"],
+        properties: {
+          symbol: { type: "string", pattern: "^[A-Za-z0-9.-]{1,16}$", description: "Coinbase tokenized-stock ticker, for example NVDAc. Must be present in the Coinbase tokenized-stock directory." }
+        }
+      },
+      async run(input) {
+        const symbol = typeof input?.symbol === "string" ? input.symbol.trim() : "";
+        if (!/^[A-Za-z0-9.-]{1,16}$/.test(symbol)) {
+          return envelope("analyze_stock_quantitative_risk", now, {
+            status: "INVALID_INPUT",
+            errors: ["symbol must be a valid Coinbase tokenized-stock ticker (1 to 16 letters, digits, dot or hyphen)."]
+          });
+        }
+        let history;
+        try {
+          history = await historyFetcher({ symbol });
+        } catch (error) {
+          const unavailableMessage = error instanceof StockShieldHistoryError
+            ? error.message
+            : "StockShield hourly market history is unavailable.";
+          return envelope("analyze_stock_quantitative_risk", now, {
+            status: "UNAVAILABLE",
+            errors: [unavailableMessage],
+            sources: [{ operation: "stockshield_hourly_ohlcv", state: "UNAVAILABLE", provider: "GeckoTerminal Base pool OHLCV" }],
+            limitations: ["No historical risk conclusion is produced when the market-history provider fails."]
+          });
+        }
+        const data = analyzeHistoricalStockRisk(history);
+        const hasRealHistory = data.status === "AVAILABLE";
+        return envelope("analyze_stock_quantitative_risk", now, {
+          status: hasRealHistory ? "OK" : "PARTIAL",
+          data,
+          sources: [{
+            operation: "stockshield_hourly_ohlcv",
+            state: hasRealHistory ? "OBSERVED" : "NO_REAL_DATA",
+            provider: data.history_source ?? "GeckoTerminal Base pool OHLCV",
+            checked_at: data.checked_at ?? null,
+            contract_address: data.contract_address ?? null
+          }],
+          limitations: data.limitations ?? ["No real hourly OHLCV history was available; statistical risk metrics were not calculated."]
+        });
+      }
+    }),
+    backendTool({
       name: "prepare_stock_buy_intent",
       title: "Prepare a Base stock buy quote",
       description: "Prepare a Base Mainnet USDC-to-tokenized-stock quote using the existing StockShield inspection, 0x Swap API quote, Settler registry verification and fail-closed buy gate. This is quote preparation only: it never signs, approves, submits or broadcasts. A blocked result is normal when evidence is missing or server execution is disabled. Use for: preparing a user's requested stock purchase for separate wallet review.",
@@ -491,9 +546,9 @@ function calculatorTools(now) {
     backendTool({
       name: "calculate_position",
       title: "Risk-sized position (deterministic)",
-      description: "Size a long position from your equity, risk percentage (or fixed risk amount), entry price and stop-loss using the existing trade calculator. Use for: \"how big should my position be?\". Example: equity 5000, riskPct 2. All figures come from that calculator; nothing is invented here.",
+      description: "Calculate stop-risk sizing and a separate recommended quantity constrained by any supplied gap-stress, equity-exposure, gross-notional and available-capital caps. Provide either equity plus riskPct, or fixedRisk; optional hard caps are caller-supplied. This is arithmetic, not liquidity capacity or a live execution limit.",
       schema: {
-        type: "object", additionalProperties: false, required: ["equity", "entryPrice", "stopLoss"],
+        type: "object", additionalProperties: false, required: ["entryPrice", "stopLoss"],
         properties: {
           equity: { type: "number", exclusiveMinimum: 0, description: "Portfolio equity in USD." },
           riskPct: { type: "number", exclusiveMinimum: 0, maximum: 100 },
@@ -503,6 +558,9 @@ function calculatorTools(now) {
           takeProfit: { type: "number", exclusiveMinimum: 0 },
           currentPrice: { type: "number", exclusiveMinimum: 0, description: "Defaults to entryPrice." },
           adverseExitGapPct: { type: "number", minimum: 0, exclusiveMaximum: 100, description: "Caller-defined percentage below stop price for a gap-through-stop scenario; not a forecast or liquidity estimate." },
+          maxPositionPctOfEquity: { type: "number", exclusiveMinimum: 0, maximum: 100, description: "Optional hard cap on the proposed position's value as a percentage of account equity. Requires equity." },
+          maxPositionNotionalUsd: { type: "number", exclusiveMinimum: 0, description: "Optional maximum gross entry notional in USD, excluding entry costs." },
+          availableCapitalUsd: { type: "number", exclusiveMinimum: 0, description: "Optional USD capital available for this purchase; includes configured buy fee and slippage assumptions in the affordability cap." },
           ...COST_PROPERTIES
         }
       },
@@ -511,8 +569,32 @@ function calculatorTools(now) {
         const hasFixed = input?.fixedRisk !== undefined;
         if (input?.riskPct === undefined && !hasFixed) errors.push("Provide riskPct or fixedRisk.");
         if (input?.riskPct !== undefined && hasFixed) errors.push("Provide riskPct or fixedRisk, not both.");
+        if (input?.riskPct !== undefined && !(typeof input?.equity === "number" && Number.isFinite(input.equity) && input.equity > 0)) {
+          errors.push("equity must be a finite positive USD amount when riskPct is used.");
+        }
+        if (hasFixed && (typeof input.fixedRisk !== "number" || !Number.isFinite(input.fixedRisk) || input.fixedRisk <= 0)) {
+          errors.push("fixedRisk must be a finite USD amount greater than zero.");
+        }
+        for (const [key, label] of [
+          ["maxPositionPctOfEquity", "maxPositionPctOfEquity"],
+          ["maxPositionNotionalUsd", "maxPositionNotionalUsd"],
+          ["availableCapitalUsd", "availableCapitalUsd"]
+        ]) {
+          if (input?.[key] !== undefined && (typeof input[key] !== "number" || !Number.isFinite(input[key]) || input[key] <= 0)) {
+            errors.push(`${label} must be a finite number greater than zero.`);
+          }
+        }
+        if (input?.maxPositionPctOfEquity !== undefined && input.maxPositionPctOfEquity > 100) {
+          errors.push("maxPositionPctOfEquity must not exceed 100.");
+        }
+        if (input?.maxPositionPctOfEquity !== undefined && !(typeof input?.equity === "number" && Number.isFinite(input.equity) && input.equity > 0)) {
+          errors.push("equity is required when maxPositionPctOfEquity is supplied.");
+        }
         if (errors.length) return envelope("calculate_position", now, { status: "INVALID_INPUT", errors });
         const { values, assumptions } = costInputs(input);
+        for (const key of ["maxPositionPctOfEquity", "maxPositionNotionalUsd", "availableCapitalUsd"]) {
+          if (input[key] !== undefined) assumptions[key] = { value: input[key], source: "caller" };
+        }
         const base = {
           ...values, equity: input.equity, stopLoss: input.stopLoss, takeProfit: input.takeProfit,
           currentPrice: input.currentPrice ?? input.entryPrice,
@@ -535,12 +617,14 @@ function calculatorTools(now) {
         // Separately size against the caller-defined gap exit, without changing
         // the existing stop-based quantity or the shared calculator's outputs.
         let gapRiskSizedPosition = null;
+        let gapRiskSizedQuantity = null;
         if (scenario) {
           const unitScenario = adverseExitScenario(input, 1, probe, {});
           const unitGapLoss = unitScenario?.estimated_loss_usd;
           const budget = finite(probe.outputs.riskBudget);
           if (Number.isFinite(unitGapLoss) && unitGapLoss > 0 && budget !== null && budget > 0) {
             const gapQty = budget / unitGapLoss;
+            gapRiskSizedQuantity = gapQty;
             const gapSized = calculateTrade({ ...base, lots: [{ quantity: gapQty, entryPrice: input.entryPrice }] });
             if (gapSized.valid) {
               const gapScenario = adverseExitScenario(input, gapQty, gapSized, {});
@@ -554,6 +638,75 @@ function calculatorTools(now) {
             }
           }
         }
+        // Preserve the original stop-based sizing outputs, then derive a separate
+        // conservative recommendation from every optional hard cap the caller supplied.
+        const referencePrice = input.currentPrice ?? input.entryPrice;
+        const buyCostRate = (Number(values.buyFeePct) + Number(values.buySlippagePct)) / 100;
+        const quantityLimits = {
+          stop_risk: {
+            quantity: sizedQty,
+            basis: "risk budget using the configured stop-loss and buy/sell cost assumptions"
+          }
+        };
+        if (Number.isFinite(gapRiskSizedQuantity) && gapRiskSizedQuantity > 0) {
+          quantityLimits.gap_stress = {
+            quantity: gapRiskSizedQuantity,
+            basis: "caller-defined adverse gap scenario; not a forecast"
+          };
+        }
+        if (input.maxPositionPctOfEquity !== undefined) {
+          quantityLimits.max_position_pct_of_equity = {
+            quantity: (input.equity * input.maxPositionPctOfEquity / 100) / referencePrice,
+            basis: "maximum position value as a percentage of equity, measured at current/reference price"
+          };
+        }
+        if (input.maxPositionNotionalUsd !== undefined) {
+          quantityLimits.max_position_notional_usd = {
+            quantity: input.maxPositionNotionalUsd / input.entryPrice,
+            basis: "maximum gross entry notional; excludes entry costs"
+          };
+        }
+        if (input.availableCapitalUsd !== undefined) {
+          quantityLimits.available_capital_usd = {
+            quantity: input.availableCapitalUsd / (input.entryPrice * (1 + buyCostRate)),
+            basis: "available purchase capital after configured buy fee and slippage assumptions"
+          };
+        }
+        const availableLimits = Object.entries(quantityLimits)
+          .filter(([, limit]) => Number.isFinite(limit.quantity) && limit.quantity > 0);
+        const recommendedQuantity = Math.min(...availableLimits.map(([, limit]) => limit.quantity));
+        const recommended = calculateTrade({
+          ...base,
+          lots: [{ quantity: recommendedQuantity, entryPrice: input.entryPrice }]
+        });
+        if (!recommended.valid) {
+          return calculatorResult("calculate_position", now, input, recommended, assumptions, () => null);
+        }
+        const recommendedGapScenario = scenario
+          ? adverseExitScenario(input, recommendedQuantity, recommended, {})
+          : null;
+        const recommendationReferenceValue = recommendedQuantity * referencePrice;
+        const bindingConstraints = availableLimits
+          .filter(([, limit]) => Math.abs(limit.quantity - recommendedQuantity) <= Math.max(1e-10, Math.abs(recommendedQuantity) * 1e-9))
+          .map(([name]) => name);
+        const recommendedPosition = {
+          quantity: recommendedQuantity,
+          entry_notional_usd: recommendedQuantity * input.entryPrice,
+          reference_exposure_usd: recommendationReferenceValue,
+          estimated_buy_costs_usd: recommended.outputs.entryCosts,
+          estimated_total_entry_capital_usd: recommended.outputs.investedCapital,
+          estimated_loss_at_stop_usd: recommended.outputs.maximumLossAtStop,
+          estimated_gap_loss_usd: recommendedGapScenario?.estimated_loss_usd ?? null,
+          exposure_pct_of_equity: finite(recommended.outputs.exposurePct),
+          risk_budget_usd: finite(recommended.outputs.riskBudget),
+          binding_constraints: bindingConstraints,
+          constraints: Object.fromEntries(availableLimits.map(([name, limit]) => [name, {
+            maximum_quantity: limit.quantity,
+            maximum_entry_notional_usd: limit.quantity * input.entryPrice,
+            basis: limit.basis
+          }]))
+        };
+
         return calculatorResult("calculate_position", now, input, sized, assumptions, r => ({
           risk_budget_usd: r.outputs.riskBudget,
           risk_sized_quantity: sizedQty,
@@ -566,6 +719,8 @@ function calculatorTools(now) {
           remaining_risk_budget_usd: r.outputs.remainingRiskBudget,
           risk_summary: r.riskSummary,
           risk_context: riskContext(input, r, scenario),
+          recommended_position: recommendedPosition,
+          sizing_policy: "minimum of stop-risk sizing and all optional caller-supplied hard caps",
           ...(scenario ? { adverse_exit_scenario: scenario, gap_risk_sized_position: gapRiskSizedPosition } : {})
         }));
       }
@@ -1317,6 +1472,6 @@ function freezeTool(def) {
 
 export const STOCKSHIELD_TOOL_NAMES = Object.freeze([
   "search_stocks", "get_stock_details", "get_stock_price", "get_stock_liquidity", "get_stock_market_overview",
-  "compare_stock_markets", "verify_stock_contract", "get_stock_nav", "get_stock_risk_report", "calculate_position", "calculate_risk",
+  "compare_stock_markets", "verify_stock_contract", "get_stock_nav", "get_stock_risk_report", "analyze_stock_quantitative_risk", "calculate_position", "calculate_risk",
   "prepare_stock_buy_intent", "prepare_stock_sell_quote", "calculate_pre_transaction_safety"
 ]);
