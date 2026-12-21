@@ -333,9 +333,9 @@ test("calculate_pre_transaction_safety estimates costs, output, balances and app
   assert.equal(r.data.read_only, true);
   assert.equal(r.data.execution_performed, false);
   assert.equal(r.data.cost.input_value_usd, 500);
-  assert.equal(r.data.cost.estimated_gas_native, 0.000015);
-  assert.equal(r.data.cost.estimated_gas_usd, 0.045);
-  assert.equal(r.data.cost.estimated_network_and_protocol_cost_usd, 1.295);
+  assert.equal(r.data.cost.estimated_gas_native, 0.0000015);
+  assert.equal(r.data.cost.estimated_gas_usd, 0.0045);
+  assert.equal(r.data.cost.estimated_network_and_protocol_cost_usd, 1.2545);
   assert.equal(r.data.swap.minimum_output_amount_at_slippage_limit, 1.98);
   assert.equal(r.data.swap.slippage_exposure_usd, 5);
   assert.equal(r.data.swap.illustrative_price_impact_usd, 4);
