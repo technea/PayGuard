@@ -1,0 +1,133 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createStockShieldTools } from "../src/mcp/stockshield-tools.mjs";
+import { ZEROEX_ALLOWANCE_HOLDER_BASE } from "../src/zeroex-decoder.mjs";
+
+const USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
+const WETH = "0x4200000000000000000000000000000000000006";
+const WALLET = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const buyUnits = "331898436788465640";
+const referenceBuyUnits = "33333333333333333";
+
+function priceResult(sellAmount, buyAmount) {
+  return {
+    provider: "0x-v2",
+    endpoint: "/swap/allowance-holder/price",
+    chainId: "8453",
+    dataStatus: "AVAILABLE",
+    verdict: "UNVERIFIED",
+    reasonCodes: [],
+    normalized: {
+      sellToken: USDC, buyToken: WETH, sellAmount, buyAmount,
+      minBuyAmount: buyAmount, liquidityAvailable: true,
+      allowanceTarget: ZEROEX_ALLOWANCE_HOLDER_BASE,
+      allowanceIssueSpender: ZEROEX_ALLOWANCE_HOLDER_BASE,
+      fees: { zeroExFee: { token: USDC, amount: "750000" } }
+    },
+    rawResponse: {
+      gas: "362094",
+      gasPrice: "13301904",
+      fees: { zeroExFee: { token: USDC, amount: "750000" } }
+    }
+  };
+}
+
+test("pre-transaction workflow obtains independent prices, 0x quote, route-size impact, gas, fee, balances and spender evidence", async () => {
+  const quoteCalls = [];
+  let rpcCalls = 0;
+  const tools = createStockShieldTools({
+    proxy: async () => ({ status: 503, body: { error: "not expected for canonical token fixture" } }),
+    priceInspector: async args => {
+      quoteCalls.push(args);
+      return args.sellAmount === "500000000"
+        ? priceResult("500000000", buyUnits)
+        : priceResult("50000000", referenceBuyUnits);
+    },
+    walletStateReader: async args => {
+      rpcCalls++;
+      if (rpcCalls === 1) return {
+        status: "OBSERVED", chainId: 8453, inputTokenDecimals: 6, outputTokenDecimals: 18,
+        gasPrice: { gwei: 0.013301904, status: "OBSERVED" }, errors: []
+      };
+      assert.equal(args.walletAddress, WALLET);
+      assert.equal(args.spenderAddress, ZEROEX_ALLOWANCE_HOLDER_BASE);
+      return {
+        status: "OBSERVED", chainId: 8453, inputTokenDecimals: 6, outputTokenDecimals: 18, errors: [],
+        nativeBalance: { amount: 0.01, status: "OBSERVED" },
+        inputTokenBalance: { amount: 600, status: "OBSERVED" },
+        allowance: { amount: 200, unlimited: false, status: "OBSERVED" },
+        spender: { address: ZEROEX_ALLOWANCE_HOLDER_BASE, hasCode: true, status: "OBSERVED" }
+      };
+    },
+    tokenSecurityInspector: async () => ({
+      verdict: "PASS", riskLevel: "LOW", dataStatus: "OK", findings: [], provider: "goplus"
+    }),
+    spotPriceFetcher: async symbol => ({
+      status: "OBSERVED",
+      provider: "Coinbase public spot",
+      product: symbol === "USDC" ? "USDC-USD" : "ETH-USD",
+      priceUsd: symbol === "USDC" ? 1.0001 : 3200,
+      observedAt: "2026-12-21T04:00:00.000Z"
+    })
+  });
+  const tool = tools.find(item => item.name === "calculate_pre_transaction_safety");
+  const result = await tool.run({
+    transactionType: "swap",
+    chainId: 8453,
+    inputAmount: 500,
+    inputAssetSymbol: "USDC",
+    inputTokenAddress: USDC,
+    outputAssetSymbol: "WETH",
+    outputTokenAddress: WETH,
+    taker: WALLET,
+    slippageBps: 100
+  });
+
+  assert.equal(result.status, "PARTIAL", "missing independent audit evidence remains visible as REVIEW");
+  assert.equal(result.read_only, true);
+  assert.equal(result.execution_performed, false);
+  assert.equal(result.data.cost.input_value_usd, 500.05);
+  assert.ok(Math.abs(result.data.cost.estimated_gas_native - (362094 * 0.013301904 / 1e9)) < 1e-15);
+  assert.ok(result.data.cost.estimated_gas_usd > 0);
+  assert.ok(result.data.cost.protocol_fee_usd > 0.75);
+  assert.ok(result.data.swap.quoted_output_amount > 0.3318);
+  assert.ok(result.data.swap.price_impact_pct > 0);
+  assert.equal(result.data.balances.input_asset_balance_after, 100);
+  assert.equal(result.data.approval.estimated_approval_exposure_usd, 200.02);
+  assert.equal(result.data.security.token_identity_status, "VERIFIED");
+  assert.equal(result.data.security.spender_status, "VERIFIED");
+  assert.equal(result.data.security.contract_audit_status, "NOT_CHECKED");
+  assert.equal(result.live_observations.spender.status, "VERIFIED");
+  assert.equal(result.live_observations.wallet.allowance.status, "OBSERVED");
+  assert.equal(quoteCalls.length, 2, "one requested-size 0x quote and one same-pair 10% reference quote");
+  assert.ok(result.sources.some(source => source.operation === "zeroex_live_price" && source.state === "OBSERVED"));
+  assert.ok(result.sources.some(source => source.operation === "zeroex_reference_size_quote" && source.state === "OBSERVED"));
+  assert.ok(result.sources.some(source => source.operation === "input_asset_usd_price" && source.provider === "Coinbase public spot"));
+  assert.equal(result.execution_performed, false);
+});
+
+test("wallet-specific observations remain optional and missing prices never become zero", async () => {
+  const tools = createStockShieldTools({
+    proxy: async () => ({ status: 503, body: {} }),
+    priceInspector: async () => ({ provider: "0x-v2", dataStatus: "UNAVAILABLE", normalized: {}, rawResponse: {} }),
+    walletStateReader: async () => ({
+      status: "PARTIAL", chainId: 8453, inputTokenDecimals: 6, outputTokenDecimals: 18,
+      errors: ["spender code unavailable"], spender: { status: "UNAVAILABLE", hasCode: null }
+    }),
+    tokenSecurityInspector: async () => ({ verdict: "UNVERIFIED", riskLevel: "UNKNOWN", dataStatus: "UNAVAILABLE", findings: [] }),
+    spotPriceFetcher: async () => ({ status: "UNAVAILABLE", error: "fixture has no spot feed" })
+  });
+  const tool = tools.find(item => item.name === "calculate_pre_transaction_safety");
+  const result = await tool.run({
+    transactionType: "swap", chainId: 8453,
+    inputAmount: 10, inputAssetSymbol: "USDC",
+    inputTokenAddress: USDC, outputAssetSymbol: "WETH", outputTokenAddress: WETH
+  });
+  assert.equal(result.data.cost.input_value_usd, null);
+  assert.equal(result.data.cost.estimated_gas_usd, null);
+  assert.equal(result.data.swap.quoted_output_amount, null);
+  assert.equal(result.data.security.spender_status, "UNVERIFIED");
+  assert.equal(result.live_observations.wallet.status, "NOT_REQUESTED");
+  assert.ok(result.data.security.warnings.includes("INPUT_ASSET_PRICE_NOT_PROVIDED"));
+  assert.equal(result.execution_performed, false);
+});
