@@ -312,7 +312,8 @@ test("every tool result carries an interpretation and keeps read-only/advisory f
     get_stock_market_overview: {}, compare_stock_markets: { tokens: ["a", "b"] }, verify_stock_contract: { address: ADDR }, get_stock_nav: { address: ADDR },
     get_stock_risk_report: { address: ADDR }, calculate_position: { equity: 1000, riskPct: 1, entryPrice: 10, stopLoss: 9 }, calculate_risk: { quantity: 1, entryPrice: 10, currentPrice: 10 },
     prepare_stock_buy_intent: { stockAddress: ADDR, taker: ADDR, usdcAmount: "0.01" },
-    prepare_stock_sell_quote: { stockAddress: ADDR, taker: ADDR, stockAmount: "1" },\n    calculate_pre_transaction_safety: { transactionType: "swap", chainId: 8453, inputAmount: 1, inputAssetSymbol: "USDC", inputAssetPriceUsd: 1, tokenIdentityStatus: "VERIFIED", contractAuditStatus: "VERIFIED", spenderStatus: "VERIFIED" }
+    prepare_stock_sell_quote: { stockAddress: ADDR, taker: ADDR, stockAmount: "1" },
+    calculate_pre_transaction_safety: { transactionType: "swap", chainId: 8453, inputAmount: 1, inputAssetSymbol: "USDC", inputAssetPriceUsd: 1, tokenIdentityStatus: "VERIFIED", contractAuditStatus: "VERIFIED", spenderStatus: "VERIFIED" }
   };
   assert.deepEqual(Object.keys(samples).sort(), [...STOCKSHIELD_TOOL_NAMES].sort());
   for (const [name, args] of Object.entries(samples)) {
