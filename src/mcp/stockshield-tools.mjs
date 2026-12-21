@@ -6,11 +6,13 @@
  *   - the StockShield backend, reached ONLY through proxyStockShieldRequest
  *     (same X-API-Key handling, timeouts and strict response validators the
  *     website uses; the key is read from the environment and never returned);
- *   - the deterministic trade calculator in public/assets/js/calculators-core.js.
+ *   - the deterministic trade calculator in public/assets/js/calculators-core.js;
+ *   - the existing StockShield hourly OHLCV history service, consumed by a
+ *     separate pure quantitative-risk module.
  *
- * This module has no market, liquidity, verification or financial logic of its
- * own. Backend bodies are returned verbatim under `data`. Missing evidence is
- * reported as UNAVAILABLE with a reason, never as zero, clean or safe.
+ * Security and market observations are reused rather than duplicated. New
+ * calculations are deterministic and identify their source data, assumptions
+ * and sample limits. Missing evidence is never treated as zero, clean or safe.
  * Nothing here signs, approves, swaps or transfers.
  */
 import { proxyStockShieldRequest } from "../stockshield-proxy.mjs";
