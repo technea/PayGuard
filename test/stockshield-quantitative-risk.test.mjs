@@ -128,6 +128,8 @@ test("portfolio risk aligns assets, computes covariance/correlation, HHI and ris
   assert.equal(result.concentration.effective_number_of_positions, 2);
   assert.equal(result.data_quality.matched_hourly_return_count, 519);
   assert.equal(result.correlation_matrix.NVDAc.AAPLc, 1);
+  assert.equal(result.portfolio_statistics.average_pairwise_correlation, 1);
+  assert.ok(Math.abs(result.portfolio_statistics.diversification_ratio - 1) < 1e-10);
   assert.ok(result.portfolio_statistics.realized_volatility_annualized_pct > 0);
   assert.equal(result.portfolio_statistics.empirical_historical_loss_risk.confidence_95.status, "AVAILABLE");
   assert.equal(result.portfolio_statistics.empirical_historical_loss_risk.confidence_99.status, "INSUFFICIENT_DATA");
