@@ -24,7 +24,7 @@ import { inspectZeroExPrice, parseDecimalAmount } from "../zeroex-swap.mjs";
 import { ZEROEX_ALLOWANCE_HOLDER_BASE } from "../zeroex-decoder.mjs";
 import { checkTokenSecurity } from "../token-security.mjs";
 import {
-  OFFICIAL_BASE_TOKENS, formatTokenUnits, getErc20Metadata, readBasePreTransactionState
+  OFFICIAL_BASE_TOKENS, formatTokenUnits, readBasePreTransactionState
 } from "../wallet-token-scanner.mjs";
 
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
@@ -984,26 +984,52 @@ function preTransactionCalculatorTools(now, {
         else if (positiveNumber(input.nativeTokenPriceUsd) === null) delete calcInput.nativeTokenPriceUsd;
 
         const raw = quoteRaw(mainQuote);
-        const fee = raw?.fees?.zeroExFee || normalizedPrice(mainQuote)?.fees?.zeroExFee || null;
-        if (isObject(fee) && positiveNumber(fee.amount) !== null && typeof fee.token === "string" && ADDRESS_RE.test(fee.token)) {
+        const feeComponents = [raw?.fees?.zeroExFee, raw?.fees?.integratorFee].filter(isObject);
+        let totalProtocolFeeUsd = 0;
+        let pricedFeeComponents = 0;
+        for (let index = 0; index < feeComponents.length; index++) {
+          const fee = feeComponents[index];
+          if (positiveNumber(fee.amount) === null || typeof fee.token !== "string" || !ADDRESS_RE.test(fee.token)) continue;
           const feeToken = fee.token.toLowerCase();
-          const feeDecimals = feeToken === inputAddress ? quoteDecimals.input : feeToken === outputAddress ? quoteDecimals.output : null;
+          let resolvedDecimals = feeToken === inputAddress ? quoteDecimals.input : feeToken === outputAddress ? quoteDecimals.output : null;
           let feePrice = feeToken === inputAddress ? inputPrice?.priceUsd : feeToken === outputAddress ? outputPrice?.priceUsd : null;
-          let resolvedDecimals = feeDecimals;
           if (resolvedDecimals === null) {
             try {
-              const metadata = await getErc20Metadata(feeToken);
-              if (Number.isInteger(metadata?.decimals) && metadata.decimals >= 0 && metadata.decimals <= 36) resolvedDecimals = metadata.decimals;
-              if (positiveNumber(feePrice) === null) {
-                const observed = await readMarketUsdPrice(proxy, feeToken, now);
-                feePrice = observed.priceUsd;
-                sources.push({ operation: "protocol_fee_token_usd_price", state: observed.status, provider: observed.provider || null, observed_at: observed.checkedAt || nowIso() });
+              const metadataObservation = await walletStateReader({ tokenAddress: feeToken });
+              if (Number.isInteger(metadataObservation?.inputTokenDecimals) &&
+                  metadataObservation.inputTokenDecimals >= 0 && metadataObservation.inputTokenDecimals <= 36) {
+                resolvedDecimals = metadataObservation.inputTokenDecimals;
               }
-            } catch {}
+              sources.push({
+                operation: "base_rpc_protocol_fee_token_decimals",
+                state: resolvedDecimals === null ? (metadataObservation?.status || "UNAVAILABLE") : "OBSERVED",
+                chain_id: 8453,
+                token_address: feeToken,
+                ...(metadataObservation?.errors?.length ? { errors: metadataObservation.errors } : {})
+              });
+            } catch (error) {
+              sources.push({ operation: "base_rpc_protocol_fee_token_decimals", state: "UNAVAILABLE", chain_id: 8453, token_address: feeToken, error: error?.message || "Fee token decimals unavailable." });
+            }
+          }
+          if (positiveNumber(feePrice) === null) {
+            const observed = await readMarketUsdPrice(proxy, feeToken, now);
+            feePrice = observed.priceUsd;
+            sources.push({
+              operation: "protocol_fee_token_usd_price",
+              state: observed.status,
+              provider: observed.provider || null,
+              observed_at: observed.checkedAt || nowIso(),
+              token_address: feeToken
+            });
           }
           const feeAmount = atomicAmountToNumber(String(fee.amount), resolvedDecimals);
-          if (feeAmount !== null && positiveNumber(feePrice) !== null) calcInput.protocolFeeUsd = feeAmount * feePrice;
+          if (feeAmount !== null && positiveNumber(feePrice) !== null) {
+            totalProtocolFeeUsd += feeAmount * feePrice;
+            pricedFeeComponents++;
+          }
         }
+        if (pricedFeeComponents > 0) calcInput.protocolFeeUsd = (Number.isFinite(calcInput.protocolFeeUsd) ? calcInput.protocolFeeUsd : 0) + totalProtocolFeeUsd;
+
 
         const spenderAddress = spenderEvidence?.address || null;
         try {
