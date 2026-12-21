@@ -19,7 +19,7 @@ import { proxyStockShieldRequest } from "../stockshield-proxy.mjs";
 import { prepareStockBuyQuote } from "../stockshield-buy-preparation.mjs";
 import { prepareStockSellQuote } from "../stockshield-sell-preparation.mjs";
 import { calculateTrade } from "../../public/assets/js/calculators-core.js";
-import { getStockShieldHistory } from "../stockshield-history.mjs";
+import { getStockShieldHistory, StockShieldHistoryError } from "../stockshield-history.mjs";
 import { analyzeHistoricalStockRisk } from "./stockshield-quantitative-risk.mjs";
 import { interpretResult } from "./stockshield-interpret.mjs";
 import { currentClientIp } from "./request-context.mjs";
@@ -339,7 +339,7 @@ export function createStockShieldTools({
         try {
           history = await historyFetcher({ symbol });
         } catch (error) {
-          const unavailableMessage = typeof error?.message === "string" && error.message.length <= 240
+          const unavailableMessage = error instanceof StockShieldHistoryError
             ? error.message
             : "StockShield hourly market history is unavailable.";
           return envelope("analyze_stock_quantitative_risk", now, {
