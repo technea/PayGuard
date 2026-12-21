@@ -27,6 +27,7 @@ function priceResult(sellAmount, buyAmount, minBuyAmount = buyAmount) {
     rawResponse: {
       gas: "362094",
       gasPrice: "13301904",
+      totalNetworkFee: "5000000000000",
       fees: { zeroExFee: { token: USDC, amount: "750000" } }
     }
   };
@@ -87,8 +88,10 @@ test("pre-transaction workflow obtains independent prices, 0x quote, route-size 
   assert.equal(result.read_only, true);
   assert.equal(result.execution_performed, false);
   assert.equal(result.data.cost.input_value_usd, 500.05);
-  assert.ok(Math.abs(result.data.cost.estimated_gas_native - (362094 * 0.013301904 / 1e9)) < 1e-15);
-  assert.ok(result.data.cost.estimated_gas_usd > 0);
+  assert.equal(result.data.cost.estimated_gas_native, 0.000005, "use 0x totalNetworkFee rather than gas × gasPrice when provided");
+  assert.equal(result.data.cost.estimated_gas_usd, 0.016);
+  assert.equal(result.data.cost.gas_cost_source, "0x Swap API v2 totalNetworkFee (native token units)");
+  assert.equal(result.live_observations.zeroExPrice.totalNetworkFeeWei, "5000000000000");
   assert.ok(result.data.cost.protocol_fee_usd > 0.75);
   assert.ok(result.data.swap.quoted_output_amount > 0.3318);
   assert.ok(Math.abs(result.data.swap.minimum_output_amount_at_slippage_limit - 0.328579452420580984) < 1e-15);
