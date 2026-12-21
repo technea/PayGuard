@@ -34,6 +34,7 @@ export function createStockShieldPlugin(options = {}) {
   }
   const plugin = Object.freeze({
     ...basePlugin,
+    version: STOCKSHIELD_MCP_SERVER_VERSION,
     instructions: SERVER_INSTRUCTIONS,
     tools: Object.freeze([...basePlugin.tools, ...stockTools]),
     invokeTool(name, input) {
