@@ -904,7 +904,7 @@ function preTransactionCalculatorTools(now, {
               const quotedAmount = atomicAmountToNumber(n.buyAmount, outputDecimals);
               const providerMinimumAmount = atomicAmountToNumber(n.minBuyAmount, outputDecimals);
               if (quotedAmount !== null) calcInput.quotedOutputAmount = quotedAmount;
-              if (providerMinimumAmount !== null) {
+              if (positiveNumber(providerMinimumAmount) !== null) {
                 calcInput.providerMinimumOutputAmount = providerMinimumAmount;
                 calcInput.minimumOutputSource = "0x Swap API v2 minBuyAmount";
               }
@@ -1011,7 +1011,8 @@ function preTransactionCalculatorTools(now, {
         let pricedFeeComponents = 0;
         for (let index = 0; index < feeComponents.length; index++) {
           const fee = feeComponents[index];
-          if (positiveNumber(fee.amount) === null || typeof fee.token !== "string" || !ADDRESS_RE.test(fee.token)) continue;
+          if (typeof fee.token !== "string" || !ADDRESS_RE.test(fee.token) || !/^\d+$/.test(String(fee.amount ?? ""))) continue;
+          if (BigInt(String(fee.amount)) === 0n) { pricedFeeComponents++; continue; }
           const feeToken = fee.token.toLowerCase();
           let resolvedDecimals = feeToken === inputAddress ? quoteDecimals.input : feeToken === outputAddress ? quoteDecimals.output : null;
           let feePrice = feeToken === inputAddress ? inputPrice?.priceUsd : feeToken === outputAddress ? outputPrice?.priceUsd : null;
@@ -1082,7 +1083,7 @@ function preTransactionCalculatorTools(now, {
         // contractAuditStatus NOT_CHECKED instead of upgrading token security to an audit.
         calcInput.contractAuditStatus = "NOT_CHECKED";
         const spenderCodeVerified = finalRpc?.spender?.status === "OBSERVED" && finalRpc?.spender?.hasCode === true;
-        const canonicalSpender = spenderEvidence?.address === ZEROEX_ALLOWANCE_HOLDER_BASE.toLowerCase();
+        const canonicalSpender = spenderEvidence?.allowanceTarget === ZEROEX_ALLOWANCE_HOLDER_BASE.toLowerCase();
         const spenderReportedConsistently = !spenderEvidence?.issueSpender || spenderEvidence.issueSpender === ZEROEX_ALLOWANCE_HOLDER_BASE.toLowerCase();
         calcInput.spenderStatus = canonicalSpender && spenderCodeVerified && spenderReportedConsistently
           ? "VERIFIED" : spenderEvidence?.address ? "UNVERIFIED" : "NOT_CHECKED";
