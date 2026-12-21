@@ -25,7 +25,7 @@ claude mcp add --transport http payguard https://<your-payguard-host>/mcp --head
 ```
 
 ## StockShield tools (read-only)
-Served on `/mcp` **only when `MCP_ENABLE_STOCKSHIELD_TOOLS=true`**; otherwise `/mcp` serves the 19 core tools (the original 15 plus `payguard_analyze_stock_url`, `payguard_scan_website_snapshot`, `payguard_check_threat_intelligence_address` and `payguard_get_threat_intelligence_status`). With StockShield enabled the current total is 19 core + 16 StockShield = 35 tools. The StockShield-enabled MCP server includes its deployment commit in `serverInfo.version`, so clients can detect a newly deployed tool catalogue.
+Served on `/mcp` **only when `MCP_ENABLE_STOCKSHIELD_TOOLS=true`**; otherwise `/mcp` serves the 19 core tools (the original 15 plus `payguard_analyze_stock_url`, `payguard_scan_website_snapshot`, `payguard_check_threat_intelligence_address` and `payguard_get_threat_intelligence_status`). With StockShield enabled the current total is 19 core + 17 StockShield = 36 tools. The StockShield-enabled MCP server includes its deployment commit in `serverInfo.version`, so clients can detect a newly deployed tool catalogue.
 
 | Tool | Backed by (existing) |
 |---|---|
@@ -40,6 +40,7 @@ Served on `/mcp` **only when `MCP_ENABLE_STOCKSHIELD_TOOLS=true`**; otherwise `/
 | `get_stock_risk_report` | `GET /stockshield/agent/inspect/{addr}` |
 | `analyze_stock_quantitative_risk` | existing `getStockShieldHistory` service + deterministic historical risk statistics (hourly Base/USDC OHLCV) |
 | `analyze_stock_portfolio_risk` | existing `getStockShieldHistory` service + timestamp-aligned portfolio covariance, correlation and risk contributions |
+| `calculate_stock_position_with_atr` | existing hourly StockShield OHLCV/ATR service + existing `calculate_position` calculator |
 | `calculate_position`, `calculate_risk` | `calculateTrade` in `public/assets/js/calculators-core.js`, plus optional multi-constraint sizing caps |
 
 StockShield asset observations go through `proxyStockShieldRequest` (existing `X-API-Key`, timeouts and strict response validators). The pre-transaction composite additionally reuses the existing 0x price inspector, GoPlus token-security service, canonical Base asset registry and Base RPC read path in `wallet-token-scanner.mjs`; it does not introduce another backend.
