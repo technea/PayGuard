@@ -56,6 +56,15 @@ test("historical risk computes volatility, drawdown, ATR and empirical one-hour 
   assert.ok(result.historical_loss_risk.confidence_95.var_loss_pct > 0);
   assert.ok(result.historical_loss_risk.confidence_95.cvar_loss_pct >= result.historical_loss_risk.confidence_95.var_loss_pct);
   assert.equal(result.historical_loss_risk.confidence_99.status, "INSUFFICIENT_DATA");
+  assert.equal(result.historical_loss_risk.horizons["1h"].confidence_95.status, "AVAILABLE");
+  assert.equal(result.historical_loss_risk.horizons["6h"].confidence_95.status, "AVAILABLE");
+  assert.equal(result.historical_loss_risk.horizons["6h"].confidence_95.horizon, "6h");
+  assert.equal(result.historical_loss_risk.horizons["6h"].confidence_95.sample_count, 514);
+  assert.equal(result.historical_loss_risk.horizons["24h"].confidence_95.status, "AVAILABLE");
+  assert.equal(result.historical_loss_risk.horizons["24h"].confidence_95.horizon, "24h");
+  assert.equal(result.historical_loss_risk.horizons["24h"].confidence_95.sample_count, 496);
+  assert.ok(result.historical_loss_risk.horizons["24h"].confidence_95.cvar_loss_pct >= result.historical_loss_risk.horizons["24h"].confidence_95.var_loss_pct);
+  assert.equal(result.historical_loss_risk.horizons["24h"].confidence_99.status, "INSUFFICIENT_DATA");
   assert.equal(result.nav_reference_status, "FRESH");
   assert.ok(Number.isFinite(result.nav_premium_discount_pct));
   assert.match(result.methodology.gap_handling, /excluded/);
@@ -71,6 +80,8 @@ test("short history withholds VaR/CVaR rather than extrapolating a thin sample",
   assert.equal(result.historical_loss_risk.confidence_95.var_loss_pct, null);
   assert.equal(result.historical_loss_risk.confidence_95.cvar_loss_pct, null);
   assert.equal(result.historical_loss_risk.confidence_99.status, "INSUFFICIENT_DATA");
+  assert.equal(result.historical_loss_risk.horizons["6h"].confidence_95.status, "INSUFFICIENT_DATA");
+  assert.equal(result.historical_loss_risk.horizons["24h"].confidence_95.status, "INSUFFICIENT_DATA");
 });
 
 test("multi-hour gaps are excluded from hourly volatility and tail-risk samples", () => {
@@ -83,6 +94,8 @@ test("multi-hour gaps are excluded from hourly volatility and tail-risk samples"
   assert.equal(result.period_metrics["1m"].realized_volatility_annualized_pct, null);
   assert.equal(result.period_metrics["1m"].atr_14_usd, null);
   assert.equal(result.historical_loss_risk.confidence_95.status, "INSUFFICIENT_DATA");
+  assert.equal(result.historical_loss_risk.horizons["6h"].confidence_95.status, "INSUFFICIENT_DATA");
+  assert.equal(result.historical_loss_risk.horizons["24h"].confidence_95.status, "INSUFFICIENT_DATA");
 });
 
 test("no-real-data history stays explicit and never returns fabricated numeric risk", () => {

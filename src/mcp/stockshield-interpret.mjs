@@ -425,10 +425,21 @@ function quantitativeRiskReading(data) {
   } else {
     r.not_confirmed.push(`One-hour 99% VaR/CVaR unavailable: ${confidence99.status ?? "NOT_CHECKED"}; ${confidence99.sample_count ?? 0} returns observed, ${confidence99.required_sample_count ?? "unknown"} required.`);
   }
+  const horizons = isObject(lossRisk.horizons) ? lossRisk.horizons : {};
+  for (const horizon of ["6h", "24h"]) {
+    const stats = isObject(horizons[horizon]) ? horizons[horizon] : {};
+    const tail95 = isObject(stats.confidence_95) ? stats.confidence_95 : {};
+    if (tail95.status === "AVAILABLE") {
+      r.observed.push(`Empirical rolling ${horizon} 95% VaR loss: ${pct(tail95.var_loss_pct)}; CVaR / expected shortfall: ${pct(tail95.cvar_loss_pct)} (${tail95.sample_count} overlapping windows).`);
+    } else {
+      r.not_confirmed.push(`Rolling ${horizon} 95% VaR/CVaR unavailable: ${tail95.status ?? "NOT_CHECKED"}; ${tail95.sample_count ?? 0} windows observed, ${tail95.required_sample_count ?? "unknown"} required.`);
+    }
+  }
   if (finite(data?.nav_premium_discount_pct) !== null) r.observed.push(`Latest Base-pool close versus effective NAV: ${pct(data.nav_premium_discount_pct)}.`);
   else r.not_confirmed.push("A fresh effective NAV and latest Base-pool close were not both available for a premium/discount calculation.");
   if (finite(month.contiguous_hour_coverage_pct) !== null) r.observed.push(`Consecutive-hour candle coverage: ${pct(month.contiguous_hour_coverage_pct)}.`);
-  r.meaning.push("These are historical Base DEX-pool statistics, not forecasts or official underlying-stock exchange volatility. VaR/CVaR measure one-hour historical losses, not daily or maximum possible loss.");
+  r.meaning.push("These are historical Base DEX-pool statistics, not forecasts or official underlying-stock exchange volatility. VaR/CVaR measure historical 1h, 6h and 24h losses, not maximum possible loss.");
+  if (data?.methodology?.var_cvar_window_method) r.meaning.push(data.methodology.var_cvar_window_method);
   if (data?.methodology?.annualization_assumption) r.meaning.push(data.methodology.annualization_assumption);
   if (Array.isArray(data?.limitations)) r.not_confirmed.push(...data.limitations);
   if (data?.reason) r.not_confirmed.push(data.reason);

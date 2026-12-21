@@ -330,6 +330,9 @@ test("quantitative risk tool calculates historical Base-pool risk and withholds 
   assert.ok(r.interpretation.headline.includes("AAPLc"));
   assert.ok(r.interpretation.observed.some(line => /95% VaR loss/.test(line)));
   assert.ok(r.interpretation.not_confirmed.some(line => /99% VaR\/CVaR unavailable/.test(line)));
+  assert.ok(r.interpretation.observed.some(line => /rolling 6h 95% VaR loss/.test(line)));
+  assert.ok(r.interpretation.observed.some(line => /rolling 24h 95% VaR loss/.test(line)));
+  assert.ok(r.interpretation.meaning.some(line => /overlapping rolling windows/.test(line)));
 });
 
 test("ATR position sizing derives a stop from real hourly history and reuses the position calculator", async () => {
