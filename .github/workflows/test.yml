@@ -5,12 +5,6 @@ name: PayGuard CI
     branches:
       - main
       - feat/agent-ajv-runtime-validation
-      - feat/pretransaction-live-observations
-      # Temporary branch filter for live-observation feature validation.
-      # Re-run against the final preflight source and regression tests.
-      # Final validation pass after provenance and security-assessment hardening.
-      # Final full suite after exact identity, GoPlus and CommonJS export hardening.
-      # Re-run with exact provider totalNetworkFee and current-allowance provenance tests.
   pull_request:
   workflow_dispatch:
 
