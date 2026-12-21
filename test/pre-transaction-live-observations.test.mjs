@@ -187,3 +187,15 @@ test("Coinbase spot references are only used for canonical Base USDC/WETH addres
   assert.equal(result.live_observations.usdPrices.output.provider, "StockShield Base market fixture");
   assert.equal(result.data.security.token_identity_status, "UNVERIFIED");
 });
+
+test("zero current allowance is represented as zero exposure rather than missing data", async () => {
+  const tool = createStockShieldTools().find(item => item.name === "calculate_pre_transaction_safety");
+  const result = await tool.run({
+    transactionType: "approval", chainId: 8453,
+    inputAmount: 10, inputAssetSymbol: "USDC", inputAssetPriceUsd: 1,
+    approvalAmount: 0, approvalTokenPriceUsd: 1, unlimitedApproval: false
+  });
+  assert.equal(result.data.approval.approval_amount, 0);
+  assert.equal(result.data.approval.estimated_approval_exposure_usd, 0);
+  assert.ok(!result.data.security.warnings.includes("APPROVAL_VALUE_NOT_CALCULATED"));
+});
