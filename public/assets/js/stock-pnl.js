@@ -1403,6 +1403,18 @@
           const state = x402.readZeroExX402Attempt(window.localStorage, key);
           if (state && ["IN_PROGRESS", "UNCERTAIN"].includes(state.state)) {
             $x402ClearGuard.classList.remove("hidden");
+            const paidTransactions = Array.isArray(state.settlementTransactions) ? state.settlementTransactions : [];
+            if (paidTransactions.length) {
+              $x402Result.textContent = [
+                "Payment state: " + state.state,
+                "Base-verified settlement transaction(s):",
+                ...paidTransactions.map((hash, index) => (index + 1) + ". " + hash),
+                "The x402 pair did not finish. Do not retry until you have checked the wallet and these Base transactions."
+              ].join("\\n");
+            } else if (state.signedKinds?.length) {
+              $x402Result.textContent = "Wallet signature(s) were made for: " + state.signedKinds.join(", ") +
+                ". The settlement response could not be fully confirmed; inspect Base wallet activity before clearing the payment lock.";
+            }
           }
         } catch { }
       }
