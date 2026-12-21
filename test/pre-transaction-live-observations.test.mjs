@@ -133,3 +133,19 @@ test("wallet-specific observations remain optional and missing prices never beco
   assert.ok(result.data.security.warnings.includes("INPUT_ASSET_PRICE_NOT_PROVIDED"));
   assert.equal(result.execution_performed, false);
 });
+
+test("known gas subtotal is not presented as total cost when protocol fees are missing", async () => {
+  const tools = createStockShieldTools();
+  const tool = tools.find(item => item.name === "calculate_pre_transaction_safety");
+  const result = await tool.run({
+    transactionType: "transfer", chainId: 8453,
+    inputAmount: 10, inputAssetSymbol: "USDC", inputAssetPriceUsd: 1,
+    gasUnits: 100000, gasPriceGwei: 1, nativeTokenPriceUsd: 3000
+  });
+  assert.equal(result.data.cost.estimated_gas_usd, 0.3);
+  assert.equal(result.data.cost.known_network_and_protocol_cost_subtotal_usd, 0.3);
+  assert.equal(result.data.cost.protocol_fee_usd, null);
+  assert.equal(result.data.cost.estimated_network_and_protocol_cost_usd, null);
+  assert.equal(result.data.cost.estimated_total_debit_usd, null);
+  assert.ok(result.data.security.warnings.includes("PROTOCOL_FEE_NOT_PROVIDED"));
+});
