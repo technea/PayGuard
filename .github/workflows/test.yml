@@ -9,6 +9,7 @@ name: PayGuard CI
       # Temporary branch filter for live-observation feature validation.
       # Re-run against the final preflight source and regression tests.
       # Final validation pass after provenance and security-assessment hardening.
+      # Final full suite after exact identity, GoPlus and CommonJS export hardening.
   pull_request:
   workflow_dispatch:
 
