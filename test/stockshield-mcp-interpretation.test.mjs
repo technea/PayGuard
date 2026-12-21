@@ -10,8 +10,8 @@ const NOW = () => new Date("2026-12-16T10:00:00Z");
 function testHistory(symbol) {
   const rows = [];
   let close = 100;
-  const start = Date.parse("2026-12-09T00:00:00.000Z");
-  for (let index = 0; index < 160; index += 1) {
+  const start = Date.parse("2026-11-24T00:00:00.000Z");
+  for (let index = 0; index < 520; index += 1) {
     const open = close;
     const movement = index % 9 === 0 ? -0.01 : index % 5 === 0 ? 0.004 : 0.001;
     close = open * (1 + movement);
@@ -29,7 +29,7 @@ function testHistory(symbol) {
     checked_at: "2026-12-16T09:00:00Z", symbol, name: "Apple Inc.", contract_address: ADDR,
     reference: { nav_status: "FRESH", effective_nav_usd: 100 },
     pool: { address: "0x2222222222222222222222222222222222222222", liquidity_usd: 400000 },
-    intervals: { "24h": rows.slice(-24), "7d": rows.slice(-160), "1m": rows }
+    intervals: { "24h": rows.slice(-24), "7d": rows.slice(-168), "1m": rows }
   };
 }
 
