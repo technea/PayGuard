@@ -106,3 +106,64 @@ test("invalid OHLCV rows are excluded from risk calculations", () => {
   assert.equal(result.period_metrics["1m"].invalid_candle_count, 1);
   assert.equal(result.period_metrics["1m"].candle_count, 140);
 });
+
+test("portfolio risk aligns assets, computes covariance/correlation, HHI and risk contributions", () => {
+  const nvdaHistory = history();
+  const appleHistory = history({
+    symbol: "AAPLc",
+    name: "Apple Inc.",
+    contract_address: "0x3333333333333333333333333333333333333333"
+  });
+  const result = analyzeHistoricalStockPortfolioRisk({
+    equityUsd: 10000,
+    positions: [
+      { symbol: "NVDAc", marketValueUsd: 5000, history: nvdaHistory },
+      { symbol: "AAPLc", marketValueUsd: 5000, history: appleHistory }
+    ]
+  });
+  assert.equal(result.status, "AVAILABLE");
+  assert.equal(result.invested_market_value_usd, 10000);
+  assert.equal(result.uninvested_cash_usd, 0);
+  assert.equal(result.concentration.hhi, 0.5);
+  assert.equal(result.concentration.effective_number_of_positions, 2);
+  assert.equal(result.data_quality.matched_hourly_return_count, 519);
+  assert.equal(result.correlation_matrix.NVDAc.AAPLc, 1);
+  assert.ok(result.portfolio_statistics.realized_volatility_annualized_pct > 0);
+  assert.equal(result.portfolio_statistics.empirical_historical_loss_risk.confidence_95.status, "AVAILABLE");
+  assert.equal(result.portfolio_statistics.empirical_historical_loss_risk.confidence_99.status, "INSUFFICIENT_DATA");
+  const totalContribution = result.risk_contributions.reduce((sum, item) => sum + item.contribution_to_portfolio_variance_pct, 0);
+  assert.ok(Math.abs(totalContribution - 100) < 1e-9);
+});
+
+test("portfolio risk withholds covariance when any holding lacks real OHLCV history", () => {
+  const result = analyzeHistoricalStockPortfolioRisk({
+    equityUsd: 10000,
+    positions: [
+      { symbol: "NVDAc", marketValueUsd: 6000, history: history() },
+      { symbol: "AAPLc", marketValueUsd: 4000, history: { status: "NO_REAL_DATA", symbol: "AAPLc", reason: "No Base/USDC pool." } }
+    ]
+  });
+  assert.equal(result.status, "INCOMPLETE_HISTORY");
+  assert.equal(result.portfolio_statistics, null);
+  assert.equal(result.correlation_matrix, null);
+  assert.deepEqual(result.data_quality.unavailable_symbols, ["AAPLc"]);
+  assert.equal(result.concentration.hhi, 0.52);
+});
+
+test("portfolio risk withholds covariance and VaR when aligned history is below the sample threshold", () => {
+  const shortRows = candles(100);
+  const shortHistory = history({
+    intervals: { "24h": shortRows.slice(-24), "7d": shortRows, "1m": shortRows }
+  });
+  const result = analyzeHistoricalStockPortfolioRisk({
+    equityUsd: 10000,
+    positions: [
+      { symbol: "NVDAc", marketValueUsd: 5000, history: shortHistory },
+      { symbol: "AAPLc", marketValueUsd: 5000, history: { ...shortHistory, symbol: "AAPLc" } }
+    ]
+  });
+  assert.equal(result.status, "INSUFFICIENT_DATA");
+  assert.equal(result.data_quality.matched_hourly_return_count, 99);
+  assert.equal(result.portfolio_statistics, null);
+  assert.equal(result.covariance_matrix_hourly_pct2, null);
+});
