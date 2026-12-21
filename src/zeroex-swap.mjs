@@ -15,6 +15,7 @@
 
 import { decodeZeroExTransaction, ZEROEX_ALLOWANCE_HOLDER_BASE } from "./zeroex-decoder.mjs";
 import { decodeZeroExSettlerExecute } from "./zeroex-settler-abi.mjs";
+import { evaluateStockShieldSecurityGate } from "./stockshield-security-gate.mjs";
 
 export const ZEROEX_API_BASE_URL = "https://api.0x.org";
 export const ZEROEX_API_VERSION = "v2";
@@ -1042,24 +1043,14 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
   const decoded = q.decodedTransaction && typeof q.decodedTransaction === "object" ? q.decodedTransaction : null;
   const outer = decoded?.decoded && typeof decoded.decoded === "object" ? decoded.decoded : null;
   const settler = outer?.settlerExecute && typeof outer.settlerExecute === "object" ? outer.settlerExecute : null;
-  const evidence = inspection && typeof inspection === "object" && inspection.evidence && typeof inspection.evidence === "object" ? inspection.evidence : {};
+  const stockSecurity = evaluateStockShieldSecurityGate({ stockAddress, inspection });
   const registryTarget = normalizeAddress(settlerRegistry?.target);
   const registryMatchesQuote = Boolean(registryTarget && outer?.target && registryTarget === normalizeAddress(outer.target));
 
   check("inputs", stock && takerAddress && /^[1-9]\d*$/.test(String(sellAmount ?? "")) && Number.isInteger(slippageBps) && slippageBps >= 0 && slippageBps <= BUY_MAX_SLIPPAGE_BPS ? "PASS" : "FAIL",
     "Valid stock address, wallet address, positive USDC amount and slippage within " + BUY_MAX_SLIPPAGE_BPS + " bps.");
 
-  const auth = evidence.authenticity;
-  const registered = normalizeAddress(auth?.registered_asset?.address);
-  check("stock_identity", auth?.status === "VERIFIED" && registered && registered === stock ? "PASS" : "FAIL",
-    "Contract must be VERIFIED against the Coinbase tokenized-stock registry and match the requested address.");
-
-  for (const [id, label] of [["liquidity", "liquidity"], ["oracle", "NAV/price"], ["market_manipulation", "market-manipulation"]]) {
-    const status = evidence[id]?.status;
-    if (status === "RISK_DETECTED") check("stock_" + id, "FAIL", "StockShield detected risk in " + label + " evidence.");
-    else if (status === "VERIFIED") check("stock_" + id, "PASS", "StockShield " + label + " evidence verified.");
-    else check("stock_" + id, "UNKNOWN", "StockShield " + label + " evidence is " + (status || "missing") + ". Unknown evidence blocks buying.");
-  }
+  checks.push(...stockSecurity.checks);
 
   check("quote_data", q.dataStatus === "AVAILABLE" && q.provider === "0x-v2" ? "PASS" : "FAIL", "The 0x quote must be complete (dataStatus AVAILABLE).");
   check("quote_liquidity", n.liquidityAvailable === true ? "PASS" : "FAIL", "0x must report liquidityAvailable = true.");
