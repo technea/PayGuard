@@ -793,21 +793,23 @@ function preTransactionCalculatorTools(now, {
   return [backendTool({
     name: "calculate_pre_transaction_safety",
     title: "Pre-transaction safety and cost calculator (read-only)",
-    description: "Build a read-only preflight report using the existing Base market, 0x price, GoPlus token-security and Base RPC services. For swaps, provide token addresses to retrieve independent USD reference prices, a live 0x output/gas/fee observation, a route-size impact estimate, and optional wallet balance/allowance evidence. A wallet address is optional. Missing provider observations remain null. Never signs, approves, submits, broadcasts or executes.",
+    description: "Build a read-only preflight report using the existing Base market, 0x price, GoPlus token-security and Base RPC services. For Base swaps, provide asset names or symbols only: PayGuard resolves each through its existing Base asset directory, then verifies the exact match before requesting quotes and security observations. Contract addresses are resolved internally; users normally do not provide them. Ambiguous or unknown names stop live checks rather than guessing. A wallet address is optional. Missing provider observations remain null. Never signs, approves, submits, broadcasts or executes.",
     schema: {
       type: "object", additionalProperties: false,
-      required: ["transactionType", "chainId", "inputAmount", "inputAssetSymbol"],
+      required: ["transactionType", "chainId", "inputAmount"],
       properties: {
         transactionType: { type: "string", enum: ["swap", "transfer", "approval"] },
         chainId: { type: "integer", minimum: 1 },
         inputAmount: { type: "number", exclusiveMinimum: 0 },
-        inputAssetSymbol: { type: "string", minLength: 1, maxLength: 20 },
+        inputAssetSymbol: { type: "string", minLength: 1, maxLength: 100, description: "Asset ticker or exact asset name. PayGuard resolves it to one trusted Base token; do not provide a contract address." },
+        inputAssetName: { type: "string", minLength: 1, maxLength: 100, description: "Optional exact asset name; PayGuard resolves it through the existing Base asset directory." },
         inputAssetPriceUsd: { type: "number", exclusiveMinimum: 0 },
-        inputTokenAddress: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "Base Mainnet sell/input token address. Enables live price and quote observations." },
-        outputAssetSymbol: { type: "string", minLength: 1, maxLength: 20 },
+        inputTokenAddress: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "Optional advanced compatibility field. Normally omit; PayGuard resolves the asset name/symbol automatically." },
+        outputAssetSymbol: { type: "string", minLength: 1, maxLength: 100, description: "Output asset ticker or exact asset name. PayGuard resolves it automatically." },
+        outputAssetName: { type: "string", minLength: 1, maxLength: 100, description: "Optional exact output asset name." },
         outputAssetPriceUsd: { type: "number", exclusiveMinimum: 0 },
         quotedOutputAmount: { type: "number", minimum: 0 },
-        outputTokenAddress: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "Base Mainnet buy/output token address." },
+        outputTokenAddress: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "Optional advanced compatibility field. Normally omit; PayGuard resolves the output asset name/symbol automatically." },
         taker: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "Optional Base wallet address. Used only for read-only balance and allowance observations; no wallet connection or authorization." },
         walletAddress: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "Optional alias for taker." },
         gasUnits: { type: "number", minimum: 0, description: "Fallback gas estimate when no live quote gas estimate is available." },
@@ -832,11 +834,56 @@ function preTransactionCalculatorTools(now, {
       const sources = [];
       const liveObservations = {};
       const nowIso = () => now().toISOString();
-      const inputAddress = typeof input.inputTokenAddress === "string" ? input.inputTokenAddress.toLowerCase() : null;
-      const outputAddress = typeof input.outputTokenAddress === "string" ? input.outputTokenAddress.toLowerCase() : null;
+      let inputAddress = typeof input.inputTokenAddress === "string" ? input.inputTokenAddress.toLowerCase() : null;
+      let outputAddress = typeof input.outputTokenAddress === "string" ? input.outputTokenAddress.toLowerCase() : null;
       const walletAddress = typeof input.taker === "string" ? input.taker : (typeof input.walletAddress === "string" ? input.walletAddress : null);
+      const inputQuery = String(input.inputAssetName || input.inputAssetSymbol || "").trim();
+      const outputQuery = String(input.outputAssetName || input.outputAssetSymbol || "").trim();
+      const tokenResolution = { input: null, output: null };
+      const resolveBaseAsset = async (requested, suppliedAddress, side) => {
+        if (suppliedAddress && ADDRESS_RE.test(suppliedAddress)) {
+          return { status: "ADDRESS_SUPPLIED", requested, address: suppliedAddress, source: "caller-supplied compatibility address" };
+        }
+        if (!requested) return { status: "NOT_REQUESTED", requested: null, address: null };
+        const searched = await call(proxy, { operation: "search", query: requested }, now);
+        const matches = Array.isArray(searched.body?.matches) ? searched.body.matches : [];
+        const exactMatches = matches.filter(match => {
+          const sameName = String(match?.name || "").trim().toLowerCase() === requested.toLowerCase();
+          const sameSymbol = String(match?.symbol || "").trim().toLowerCase() === requested.toLowerCase();
+          const chain = match?.chain_id ?? match?.chainId;
+          return (sameName || sameSymbol) &&
+            (chain === undefined || chain === null || Number(chain) === 8453) &&
+            ADDRESS_RE.test(String(match?.contract_address || ""));
+        });
+        const unique = [...new Map(exactMatches.map(match => [String(match.contract_address).toLowerCase(), match])).values()];
+        const result = searched.ok && searched.body?.status === "MATCH_FOUND" && unique.length === 1
+          ? { status: "RESOLVED", requested, address: String(unique[0].contract_address).toLowerCase(),
+              symbol: unique[0].symbol || null, name: unique[0].name || null, chainId: 8453 }
+          : { status: !searched.ok ? "UNAVAILABLE" : (searched.body?.status === "MULTIPLE_MATCHES" || unique.length > 1 ? "AMBIGUOUS" : "NOT_FOUND"),
+              requested, address: null, candidates: matches.slice(0, 5).map(match => ({
+                symbol: match?.symbol || null, name: match?.name || null, chainId: match?.chain_id ?? match?.chainId ?? 8453
+              })) };
+        sources.push({ operation: side + "_asset_name_resolution", state: result.status, provider: "Existing PayGuard Base asset directory", requested, ...searched.source });
+        return result;
+      };
+
+      if (input.transactionType === "swap" && input.chainId === 8453) {
+        if (!inputAddress) {
+          tokenResolution.input = await resolveBaseAsset(inputQuery, null, "input");
+          inputAddress = tokenResolution.input.address;
+        } else tokenResolution.input = await resolveBaseAsset(inputQuery || input.inputAssetSymbol || inputAddress, inputAddress, "input");
+        if (!outputAddress) {
+          tokenResolution.output = await resolveBaseAsset(outputQuery, null, "output");
+          outputAddress = tokenResolution.output.address;
+        } else tokenResolution.output = await resolveBaseAsset(outputQuery || input.outputAssetSymbol || outputAddress, outputAddress, "output");
+      }
       const canObserveSwap = input.transactionType === "swap" && input.chainId === 8453 &&
         ADDRESS_RE.test(inputAddress || "") && ADDRESS_RE.test(outputAddress || "");
+      const resolutionBlocked = input.transactionType === "swap" && input.chainId === 8453 && !canObserveSwap;
+      if (inputQuery) calcInput.inputAssetSymbol = input.inputAssetSymbol || inputQuery;
+      if (outputQuery) calcInput.outputAssetSymbol = input.outputAssetSymbol || outputQuery;
+      if (inputAddress) calcInput.inputTokenAddress = inputAddress;
+      if (outputAddress) calcInput.outputTokenAddress = outputAddress;
 
       let initialRpc = null;
       let inputPrice = null;
@@ -1128,6 +1175,7 @@ function preTransactionCalculatorTools(now, {
             sources.push({ operation: "approval_token_usd_price", state: "DERIVED", from: liveObservedFields.has("inputAssetPriceUsd") ? "independent asset USD price" : "caller-supplied input asset USD price" });
           }
         }
+        liveObservations.tokenResolution = tokenResolution;
         liveObservations.usdPrices = { input: inputPrice, output: outputPrice, nativeGasToken: nativePrice };
         liveObservations.zeroExPrice = mainQuote ? {
           provider: mainQuote.provider,
@@ -1212,6 +1260,10 @@ function preTransactionCalculatorTools(now, {
       });
       const { status, ...data } = result;
       if (isObject(data.security)) {
+        if (resolutionBlocked) {
+          data.security.warnings = [...data.security.warnings, "TOKEN_ADDRESS_RESOLUTION_FAILED"];
+          data.security.assessment = "REVIEW";
+        }
         if (tokenSecurityRisk) data.security.warnings = [...data.security.warnings, "TOKEN_SECURITY_RISK_DETECTED"];
         else if (tokenSecurityIncomplete) data.security.warnings = [...data.security.warnings, "TOKEN_SECURITY_EVIDENCE_INCOMPLETE"];
         if (tokenSecurityRisk || tokenSecurityIncomplete) data.security.assessment = "REVIEW";
@@ -1233,7 +1285,7 @@ function preTransactionCalculatorTools(now, {
           warnings: data.security.warnings,
           safety_assessment: data.security.assessment,
           execution_performed: false,
-          live_observations: liveObservations
+          live_observations: { ...liveObservations, ...(tokenResolution.input || tokenResolution.output ? { tokenResolution } : {}) }
         }
       });
     }
