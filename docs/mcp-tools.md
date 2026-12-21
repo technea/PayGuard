@@ -383,6 +383,17 @@ Added to the base plugin, so they are served on `/mcp` with or without the Stock
 Input limits: `payguard_analyze_stock_url` url ≤ 2048 chars; snapshot `html` ≤ 48 KiB, ≤ 100 headers, ≤ 5 redirects, HTTP(S) URLs without credentials; address must be a 20-byte EVM address; the status tool takes no input.
 
 
+## Pre-transaction safety and cost calculator (read-only MCP)
+
+### `calculate_pre_transaction_safety`
+
+Calculates an advisory preflight report for a user-described swap, transfer or token approval. It reports the USD value of the input, estimated gas cost when gas units + gas price + native-token USD price are supplied, protocol fees, estimated total debit, quoted output and minimum output at the caller's slippage limit, separate slippage and price-impact exposures, estimated wallet balances after input/gas, and finite approval exposure where possible.
+
+The caller must supply fresh observations from the existing quote, market, balance and security tools. This calculator does not fetch live quotes or infer price impact from aggregate liquidity. Missing values remain `null`; it never substitutes zero or claims a quote was obtained. Token identity, contract audit and spender statuses are carried into a conservative `PASS`, `REVIEW` or `INSUFFICIENT_DATA` assessment. Unlimited approval is explicitly reported as unbounded rather than assigned a fabricated USD value.
+
+The calculator is deterministic and read-only. It does not connect to a wallet, sign, approve, submit, broadcast or execute a transaction. Gas and output can change before a user independently submits anything. Slippage tolerance and price impact are separate exposures, not additive guaranteed costs.
+
+
 ## StockShield gap-risk scenario (read-only MCP calculators)
 
 The existing `calculate_position` and `calculate_risk` tools optionally accept `adverseExitGapPct`. When supplied with a stop-loss, the response keeps `maximum_loss_at_stop_usd` (or `outputs.maximumLossAtStop`) separate and adds `adverse_exit_scenario`: caller-assumed exit price, illustrative stressed loss, and additional loss versus the stop.

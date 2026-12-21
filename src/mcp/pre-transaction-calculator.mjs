@@ -1,0 +1,132 @@
+/**
+ * Deterministic, read-only pre-transaction cost and exposure calculator.
+ * All market, quote, gas and security values are caller-supplied observations.
+ * This module never fetches data, signs, approves, broadcasts or executes.
+ */
+const finite = value => typeof value === "number" && Number.isFinite(value);
+const positive = value => finite(value) && value > 0;
+const nonNegative = value => finite(value) && value >= 0;
+
+export function calculatePreTransactionSafety(input = {}) {
+  const errors = [];
+  if (!["swap", "transfer", "approval"].includes(input.transactionType)) errors.push("transactionType must be swap, transfer or approval.");
+  if (!positive(input.inputAmount)) errors.push("inputAmount must be greater than zero.");
+  if (typeof input.inputAssetSymbol !== "string" || !input.inputAssetSymbol.trim()) errors.push("inputAssetSymbol is required.");
+  if (!positive(input.inputAssetPriceUsd)) errors.push("inputAssetPriceUsd must be greater than zero.");
+  if (!Number.isInteger(input.chainId) || input.chainId <= 0) errors.push("chainId must be a positive integer.");
+  if (input.gasUnits !== undefined && !nonNegative(input.gasUnits)) errors.push("gasUnits must be zero or greater.");
+  if (input.gasPriceGwei !== undefined && !nonNegative(input.gasPriceGwei)) errors.push("gasPriceGwei must be zero or greater.");
+  if (input.nativeTokenPriceUsd !== undefined && !positive(input.nativeTokenPriceUsd)) errors.push("nativeTokenPriceUsd must be greater than zero.");
+  if (input.protocolFeeUsd !== undefined && !nonNegative(input.protocolFeeUsd)) errors.push("protocolFeeUsd must be zero or greater.");
+  if (input.slippageBps !== undefined && (!Number.isInteger(input.slippageBps) || input.slippageBps < 0 || input.slippageBps > 10000)) errors.push("slippageBps must be an integer from 0 to 10000.");
+  if (input.priceImpactPct !== undefined && (!nonNegative(input.priceImpactPct) || input.priceImpactPct > 100)) errors.push("priceImpactPct must be between 0 and 100.");
+  if (input.quotedOutputAmount !== undefined && !nonNegative(input.quotedOutputAmount)) errors.push("quotedOutputAmount must be zero or greater.");
+  if (input.outputAssetPriceUsd !== undefined && !positive(input.outputAssetPriceUsd)) errors.push("outputAssetPriceUsd must be greater than zero.");
+  if (input.inputWalletBalance !== undefined && !nonNegative(input.inputWalletBalance)) errors.push("inputWalletBalance must be zero or greater.");
+  if (input.nativeWalletBalance !== undefined && !nonNegative(input.nativeWalletBalance)) errors.push("nativeWalletBalance must be zero or greater.");
+  if (input.approvalAmount !== undefined && !nonNegative(input.approvalAmount)) errors.push("approvalAmount must be zero or greater.");
+  if (input.approvalTokenPriceUsd !== undefined && !positive(input.approvalTokenPriceUsd)) errors.push("approvalTokenPriceUsd must be greater than zero.");
+  const statuses = ["VERIFIED", "UNVERIFIED", "NOT_CHECKED", "PARTIAL", "UNKNOWN"];
+  for (const key of ["tokenIdentityStatus", "contractAuditStatus", "spenderStatus"]) {
+    if (input[key] !== undefined && !statuses.includes(input[key])) errors.push(`${key} must be one of ${statuses.join(", ")}.`);
+  }
+  if (errors.length) return { valid: false, errors };
+
+  const inputValueUsd = input.inputAmount * input.inputAssetPriceUsd;
+  const gasInputsPresent = input.gasUnits !== undefined && input.gasPriceGwei !== undefined && positive(input.nativeTokenPriceUsd);
+  const estimatedGasNative = gasInputsPresent ? input.gasUnits * input.gasPriceGwei / 1e9 : null;
+  const estimatedGasUsd = gasInputsPresent ? estimatedGasNative * input.nativeTokenPriceUsd : null;
+  const protocolFeeUsd = input.protocolFeeUsd ?? null;
+  const estimatedTotalNetworkAndProtocolCostUsd = estimatedGasUsd === null && protocolFeeUsd === null
+    ? null : (estimatedGasUsd ?? 0) + (protocolFeeUsd ?? 0);
+  const quotedOutputValueUsd = nonNegative(input.quotedOutputAmount) && positive(input.outputAssetPriceUsd)
+    ? input.quotedOutputAmount * input.outputAssetPriceUsd : null;
+  const minimumOutputAmount = nonNegative(input.quotedOutputAmount) && input.slippageBps !== undefined
+    ? input.quotedOutputAmount * (1 - input.slippageBps / 10000) : null;
+  const minimumOutputValueUsd = minimumOutputAmount !== null && positive(input.outputAssetPriceUsd)
+    ? minimumOutputAmount * input.outputAssetPriceUsd : null;
+  const slippageExposureUsd = quotedOutputValueUsd !== null && input.slippageBps !== undefined
+    ? quotedOutputValueUsd * input.slippageBps / 10000 : null;
+  const priceImpactExposureUsd = input.priceImpactPct !== undefined
+    ? inputValueUsd * input.priceImpactPct / 100 : null;
+  const inputBalanceAfterTransaction = input.inputWalletBalance === undefined
+    ? null : input.inputWalletBalance - input.inputAmount;
+  const nativeBalanceAfterGas = input.nativeWalletBalance === undefined || estimatedGasNative === null
+    ? null : input.nativeWalletBalance - estimatedGasNative;
+  const approvalExposureUsd = input.unlimitedApproval === true
+    ? null
+    : positive(input.approvalAmount) && positive(input.approvalTokenPriceUsd)
+      ? input.approvalAmount * input.approvalTokenPriceUsd : null;
+
+  const warnings = [];
+  if (input.inputWalletBalance !== undefined && inputBalanceAfterTransaction < 0) warnings.push("INSUFFICIENT_INPUT_TOKEN_BALANCE");
+  if (input.nativeWalletBalance !== undefined && nativeBalanceAfterGas !== null && nativeBalanceAfterGas < 0) warnings.push("INSUFFICIENT_NATIVE_TOKEN_FOR_GAS");
+  if (input.unlimitedApproval === true) warnings.push("UNLIMITED_APPROVAL_EXPOSURE");
+  if (input.approvalAmount !== undefined && input.unlimitedApproval !== true && approvalExposureUsd === null) warnings.push("APPROVAL_VALUE_NOT_CALCULATED");
+  if (input.slippageBps > 300) warnings.push("HIGH_SLIPPAGE_TOLERANCE");
+  if (input.priceImpactPct > 5) warnings.push("HIGH_PRICE_IMPACT");
+  for (const [key, code] of [["tokenIdentityStatus", "TOKEN_IDENTITY_NOT_VERIFIED"], ["contractAuditStatus", "CONTRACT_AUDIT_NOT_VERIFIED"], ["spenderStatus", "SPENDER_NOT_VERIFIED"]]) {
+    if (input[key] !== "VERIFIED") warnings.push(code);
+  }
+  if (estimatedGasUsd === null) warnings.push("GAS_COST_NOT_PROVIDED");
+  if (quotedOutputValueUsd === null && input.transactionType === "swap") warnings.push("OUTPUT_QUOTE_NOT_PROVIDED");
+
+  const securityEvidenceComplete = ["tokenIdentityStatus", "contractAuditStatus", "spenderStatus"].every(key => input[key] === "VERIFIED");
+  const safetyStatus = warnings.length ? "REVIEW" : securityEvidenceComplete ? "PASS" : "INSUFFICIENT_DATA";
+  return {
+    valid: true,
+    tool: "calculate_pre_transaction_safety",
+    status: warnings.length ? "PARTIAL" : "OK",
+    read_only: true,
+    advisory_only: true,
+    execution_performed: false,
+    chain_id: input.chainId,
+    transaction_type: input.transactionType,
+    data_provenance: "All quote, gas, price, balance and security values are caller-supplied observations; calculated fields are deterministic estimates.",
+    cost: {
+      input_value_usd: inputValueUsd,
+      estimated_gas_native: estimatedGasNative,
+      estimated_gas_usd: estimatedGasUsd,
+      protocol_fee_usd: protocolFeeUsd,
+      estimated_network_and_protocol_cost_usd: estimatedTotalNetworkAndProtocolCostUsd,
+      estimated_total_debit_usd: estimatedTotalNetworkAndProtocolCostUsd === null ? null : inputValueUsd + estimatedTotalNetworkAndProtocolCostUsd
+    },
+    swap: input.transactionType === "swap" ? {
+      quoted_output_amount: input.quotedOutputAmount ?? null,
+      output_asset_symbol: input.outputAssetSymbol ?? null,
+      quoted_output_value_usd: quotedOutputValueUsd,
+      slippage_tolerance_bps: input.slippageBps ?? null,
+      minimum_output_amount_at_slippage_limit: minimumOutputAmount,
+      minimum_output_value_usd: minimumOutputValueUsd,
+      slippage_exposure_usd: slippageExposureUsd,
+      price_impact_pct: input.priceImpactPct ?? null,
+      illustrative_price_impact_usd: priceImpactExposureUsd
+    } : null,
+    balances: {
+      input_asset_balance_before: input.inputWalletBalance ?? null,
+      input_asset_balance_after: inputBalanceAfterTransaction,
+      native_balance_before: input.nativeWalletBalance ?? null,
+      estimated_native_gas_after: nativeBalanceAfterGas
+    },
+    approval: input.transactionType === "approval" || input.approvalAmount !== undefined || input.unlimitedApproval === true ? {
+      unlimited: input.unlimitedApproval === true,
+      approval_amount: input.unlimitedApproval === true ? "UNLIMITED" : input.approvalAmount ?? null,
+      token_price_usd: input.approvalTokenPriceUsd ?? null,
+      estimated_approval_exposure_usd: approvalExposureUsd
+    } : null,
+    security: {
+      token_identity_status: input.tokenIdentityStatus ?? "NOT_CHECKED",
+      contract_audit_status: input.contractAuditStatus ?? "NOT_CHECKED",
+      spender_status: input.spenderStatus ?? "NOT_CHECKED",
+      assessment: safetyStatus,
+      warnings
+    },
+    limitations: [
+      "This is a calculator, not a live quote or transaction simulation. Supply fresh provider quote, gas, balance and security observations.",
+      "Slippage tolerance and price impact are separate exposures and are not added together as guaranteed costs.",
+      "Gas can change before submission; actual execution cost and output may differ.",
+      "Approval exposure is not a prediction of loss. Unlimited approval has no finite USD exposure estimate.",
+      "The tool never signs, approves, submits, broadcasts or executes a transaction."
+    ]
+  };
+}
