@@ -11,7 +11,21 @@ test("quote preparation fixes Base Mainnet and accepts small real USDC amounts",
   const result = await prepareStockBuyQuote(
     { stockAddress: STOCK, taker: TAKER, usdcAmount: "0.01" },
     {
-      proxy: async args => { calls.push({ type: "inspection", args }); return { status: 503, body: null }; },
+      proxy: async args => {
+        calls.push({ type: args.operation, args });
+        if (args.operation === "contractSecurity") {
+          return { status: 200, body: { status: "NO_CONTRACT_RISK_SIGNAL_DETECTED", token_address: STOCK, chain_id: 8453, evidence: ["TEST_AUDIT"] } };
+        }
+        return {
+          status: 200,
+          body: { evidence: {
+            authenticity: { status: "VERIFIED", registered_asset: { address: STOCK, symbol: "AAPLc" } },
+            liquidity: { status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS" },
+            oracle: { status: "NO_DIVERGENCE_DETECTED" },
+            market_manipulation: { status: "NO_ABNORMAL_MARKET_SIGNAL" }
+          } }
+        };
+      },
       quoteInspector: async args => {
         calls.push({ type: "quote", args });
         return { provider: "0x-v2", dataStatus: "UNAVAILABLE", decodedTransaction: { decoded: { target: SETTLER } } };
@@ -23,12 +37,14 @@ test("quote preparation fixes Base Mainnet and accepts small real USDC amounts",
   assert.equal(result.statusCode, 200);
   assert.equal(calls[0].args.operation, "inspect");
   assert.equal(calls[0].args.address, STOCK);
-  assert.equal(calls[1].args.chainId, "8453");
-  assert.equal(calls[1].args.sellAmount, "10000");
-  assert.equal(calls[1].args.sellToken, "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913");
-  assert.equal(calls[1].args.buyToken, STOCK);
-  assert.equal(calls[1].args.taker, TAKER);
-  assert.equal(calls[2].target, SETTLER);
+  assert.equal(calls[1].args.operation, "contractSecurity");
+  assert.equal(calls[1].args.address, STOCK);
+  assert.equal(calls[2].args.chainId, "8453");
+  assert.equal(calls[2].args.sellAmount, "10000");
+  assert.equal(calls[2].args.sellToken, "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913");
+  assert.equal(calls[2].args.buyToken, STOCK);
+  assert.equal(calls[2].args.taker, TAKER);
+  assert.equal(calls[3].target, SETTLER);
   assert.equal(result.body.executable, false);
   assert.equal(result.body.transaction, null);
   assert.equal(result.body.signingEnabled, false);
@@ -63,4 +79,29 @@ test("quote preparation never enables execution when the server feature flag is 
   assert.equal(result.body.executable, false);
   assert.equal(result.body.transaction, null);
   assert.equal(result.body.executionEnabled, false);
+});
+
+test("buy quote preparation blocks before the 0x quote when contract audit is missing or mismatched", async () => {
+  let quoteCalled = false;
+  const result = await prepareStockBuyQuote(
+    { stockAddress: STOCK, taker: TAKER, usdcAmount: "5" },
+    {
+      proxy: async args => args.operation === "contractSecurity"
+        ? { status: 200, body: { status: "NO_CONTRACT_RISK_SIGNAL_DETECTED", token_address: "0x9999999999999999999999999999999999999999", chain_id: 8453, evidence: ["WRONG_ADDRESS"] } }
+        : { status: 200, body: { evidence: {
+            authenticity: { status: "VERIFIED", registered_asset: { address: STOCK, symbol: "AAPLc" } },
+            liquidity: { status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS" },
+            oracle: { status: "NO_DIVERGENCE_DETECTED" },
+            market_manipulation: { status: "NO_ABNORMAL_MARKET_SIGNAL" }
+          } } },
+      quoteInspector: async () => { quoteCalled = true; return { provider: "0x-v2", dataStatus: "AVAILABLE" }; },
+      settlerVerifier: async () => ({ status: "VERIFIED", verified: true }),
+      featureFlags: { buyExecutionEnabled: false }
+    }
+  );
+  assert.equal(result.body.executable, false);
+  assert.equal(result.body.securityGate.status, "BLOCKED");
+  assert.ok(result.body.blockedBy.includes("stock_contract_security"));
+  assert.equal(result.body.transaction, null);
+  assert.equal(quoteCalled, false);
 });
