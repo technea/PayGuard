@@ -285,12 +285,13 @@ function toZeroExSettlerAbiCJS(esmCode) {
   return cjs;
 }
 
-function toZeroExSwapCJS(esmCode) {
 function toStockShieldSecurityGateCJS(esmCode) {
   let cjs = esmCode
-    .replace(/^export\\s+function\\s+([a-zA-Z0-9_$]+)/gm, 'function $1')
-    .replace(/^export\\s+const\\s+([a-zA-Z0-9_$]+)/gm, 'const $1');
-  cjs += "\\nmodule.exports = { evaluateStockShieldSecurityGate };\\n";
+    .replace(/^export\s+function\s+([a-zA-Z0-9_$]+)/gm, 'function $1')
+    .replace(/^export\s+const\s+([a-zA-Z0-9_$]+)/gm, 'const $1');
+  cjs += \`
+module.exports = { evaluateStockShieldSecurityGate };
+\`;
   return cjs;
 }
 
@@ -298,12 +299,14 @@ function toZeroExSwapCJS(esmCode) {
   let cjs = esmCode
     .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/zeroex-decoder\.mjs['"];?/gm, "const { decodeZeroExTransaction, ZEROEX_ALLOWANCE_HOLDER_BASE } = require('./zeroex-decoder.cjs');")
     .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/zeroex-settler-abi\.mjs['"];?/gm, "const { decodeZeroExSettlerExecute } = require('./zeroex-settler-abi.cjs');")
-    .replace(/^import\\s*\\{[\\s\\S]*?\\}\\s*from\\s*['"]\\.\\/stockshield-security-gate\\.mjs['"];?/gm, "const { evaluateStockShieldSecurityGate } = require('./stockshield-security-gate.cjs');")
+    .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/stockshield-security-gate\.mjs['"];?/gm, "const { evaluateStockShieldSecurityGate } = require('./stockshield-security-gate.cjs');")
     .replace(/^export\s+async\s+function\s+([a-zA-Z0-9_$]+)/gm, 'async function $1')
     .replace(/^export\s+function\s+([a-zA-Z0-9_$]+)/gm, 'function $1')
     .replace(/^export\s+const\s+([a-zA-Z0-9_$]+)/gm, 'const $1')
     .replace(/^export\s+default\s+\{[\s\S]*?\};?/gm, '');
-  cjs += `\nmodule.exports = { ZEROEX_API_BASE_URL, ZEROEX_API_VERSION, SUPPORTED_CHAIN_ID, DEFAULT_TIMEOUT_MS, MAX_RESPONSE_BYTES, DEFAULT_MAX_RETRIES, getZeroExConfigStatus, sanitizeZeroExSwapInput, normalizeChainId, normalizeZeroExPriceResponse, normalizeZeroExQuoteResponse, inspectZeroExPrice, inspectZeroExQuote, default: { getZeroExConfigStatus, sanitizeZeroExSwapInput, inspectZeroExPrice, inspectZeroExQuote, normalizeZeroExPriceResponse, normalizeZeroExQuoteResponse } };\n`;
+  cjs += \`
+module.exports = { ZEROEX_API_BASE_URL, ZEROEX_API_VERSION, SUPPORTED_CHAIN_ID, DEFAULT_TIMEOUT_MS, MAX_RESPONSE_BYTES, DEFAULT_MAX_RETRIES, getZeroExConfigStatus, sanitizeZeroExSwapInput, normalizeChainId, normalizeZeroExPriceResponse, normalizeZeroExQuoteResponse, inspectZeroExPrice, inspectZeroExQuote, default: { getZeroExConfigStatus, sanitizeZeroExSwapInput, inspectZeroExPrice, inspectZeroExQuote, normalizeZeroExPriceResponse, normalizeZeroExQuoteResponse } };
+\`;
   return cjs;
 }
 
