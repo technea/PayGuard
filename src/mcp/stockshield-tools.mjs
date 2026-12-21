@@ -605,6 +605,161 @@ function calculatorTools(now) {
   ];
 }
 
+
+const COINBASE_SPOT_PRODUCTS = Object.freeze({
+  USDC: "USDC-USD",
+  ETH: "ETH-USD",
+  WETH: "ETH-USD"
+});
+
+async function fetchCoinbaseSpotPrice(symbol, { fetchImpl = globalThis.fetch, timeoutMs = 3500 } = {}) {
+  const product = COINBASE_SPOT_PRODUCTS[String(symbol || "").trim().toUpperCase()];
+  if (!product || typeof fetchImpl !== "function") return null;
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    const response = await fetchImpl("https://api.coinbase.com/v2/prices/" + product + "/spot", {
+      headers: { accept: "application/json" },
+      signal: controller?.signal
+    });
+    if (!response.ok) return { status: "UNAVAILABLE", provider: "Coinbase public spot", error: "Coinbase spot HTTP " + response.status };
+    const payload = await response.json();
+    const priceUsd = Number(payload?.data?.amount);
+    if (!Number.isFinite(priceUsd) || priceUsd <= 0 || payload?.data?.currency !== "USD") {
+      return { status: "UNAVAILABLE", provider: "Coinbase public spot", error: "Coinbase returned no valid USD spot price." };
+    }
+    return {
+      status: "OBSERVED",
+      provider: "Coinbase public spot",
+      product,
+      priceUsd,
+      observedAt: new Date().toISOString(),
+      note: product === "ETH-USD" && String(symbol).toUpperCase() === "WETH"
+        ? "ETH-USD is used as the USD reference for wrapped Base ETH; wrapper deviation is not measured."
+        : "Public spot reference; not an executable DEX price."
+    };
+  } catch (error) {
+    return { status: "UNAVAILABLE", provider: "Coinbase public spot", error: error?.message || "Coinbase price request failed." };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+function positiveNumber(value) {
+  const number = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(number) && number > 0 ? number : null;
+}
+
+function atomicAmountToNumber(rawAmount, decimals) {
+  if ((typeof rawAmount !== "string" && typeof rawAmount !== "number") || !Number.isInteger(decimals) || decimals < 0 || decimals > 36) return null;
+  const raw = String(rawAmount);
+  if (!/^\d+$/.test(raw)) return null;
+  const value = Number(formatTokenUnits(raw, decimals));
+  return Number.isFinite(value) ? value : null;
+}
+
+async function readMarketUsdPrice(proxy, address, now) {
+  const result = await call(proxy, { operation: "market", address }, now);
+  if (!result.ok) return { status: "UNAVAILABLE", source: result.source, priceUsd: null };
+  const market = isObject(result.body?.market) ? result.body.market : result.body;
+  const priceUsd = positiveNumber(market?.price_usd ?? market?.priceUsd ?? market?.last_price_usd);
+  return {
+    status: priceUsd === null ? "UNAVAILABLE" : "OBSERVED",
+    provider: market?.price_source || market?.market_source || "StockShield market observation",
+    priceUsd,
+    checkedAt: market?.checked_at || market?.fetched_at || null,
+    source: result.source,
+    note: priceUsd === null ? "The existing StockShield market provider did not return a usable USD price." : "Market observation; not an executable quote."
+  };
+}
+
+async function observeAssetUsdPrice({ address, symbol, proxy, now, spotPriceFetcher }) {
+  const coinbase = await spotPriceFetcher(symbol);
+  if (coinbase?.status === "OBSERVED" && positiveNumber(coinbase.priceUsd) !== null) {
+    return { ...coinbase, address, sourceType: "independent_exchange_spot" };
+  }
+  const market = await readMarketUsdPrice(proxy, address, now);
+  if (market.status === "OBSERVED") return { ...market, address, fallbackAfter: coinbase?.error || null, sourceType: "independent_base_market" };
+  return {
+    status: "UNAVAILABLE",
+    address,
+    priceUsd: null,
+    source: market.source,
+    fallbackAfter: coinbase?.error || null,
+    error: market.note || coinbase?.error || "No independent USD price observation was available."
+  };
+}
+
+function tokenIdentityObservation(address, proxy, now) {
+  const normalized = String(address || "").toLowerCase();
+  const official = OFFICIAL_BASE_TOKENS[normalized];
+  if (official) {
+    return Promise.resolve({
+      status: "VERIFIED",
+      source: "PayGuard canonical Base asset registry",
+      symbol: official.symbol,
+      address: official.address
+    });
+  }
+  return call(proxy, { operation: "authenticity", address }, now).then(result => {
+    const raw = result.ok ? result.body : null;
+    const status = ["VERIFIED", "UNVERIFIED", "NOT_CHECKED", "PARTIAL", "UNKNOWN"].includes(raw?.status)
+      ? raw.status : "NOT_CHECKED";
+    return {
+      status,
+      source: result.source,
+      ...(raw ? { issuer: raw.issuer || raw.verified_issuer || null, evidence: raw.evidence || [] } : {})
+    };
+  });
+}
+
+function quoteRaw(price) {
+  return isObject(price?.rawResponse) ? price.rawResponse : {};
+}
+
+function normalizedPrice(price) {
+  return isObject(price?.normalized) ? price.normalized : {};
+}
+
+function quoteGas(price) {
+  const raw = quoteRaw(price);
+  const gas = positiveNumber(raw.gas);
+  const gasPriceWei = positiveNumber(raw.gasPrice);
+  return {
+    gasUnits: gas,
+    gasPriceGwei: gasPriceWei === null ? null : gasPriceWei / 1e9
+  };
+}
+
+function quoteSpender(price) {
+  const normalized = normalizedPrice(price);
+  const raw = quoteRaw(price);
+  const allowanceTarget = String(normalized.allowanceTarget || raw.allowanceTarget || "").toLowerCase();
+  const issueSpender = String(normalized.allowanceIssueSpender || raw.issues?.allowance?.spender || "").toLowerCase();
+  return {
+    address: allowanceTarget || issueSpender || null,
+    allowanceTarget: allowanceTarget || null,
+    issueSpender: issueSpender || null,
+    matches: Boolean(allowanceTarget && issueSpender && allowanceTarget === issueSpender)
+  };
+}
+
+function estimateSizeImpactPct(targetPrice, referencePrice) {
+  const target = normalizedPrice(targetPrice);
+  const reference = normalizedPrice(referencePrice);
+  const targetSell = positiveNumber(target.sellAmount);
+  const targetBuy = positiveNumber(target.buyAmount);
+  const referenceSell = positiveNumber(reference.sellAmount);
+  const referenceBuy = positiveNumber(reference.buyAmount);
+  if (![targetSell, targetBuy, referenceSell, referenceBuy].every(Number.isFinite)) return null;
+  const targetRate = targetBuy / targetSell;
+  const referenceRate = referenceBuy / referenceSell;
+  if (!Number.isFinite(targetRate) || !Number.isFinite(referenceRate) || targetRate <= 0 || referenceRate <= 0) return null;
+  // This is route-size degradation against a smaller 0x reference order, not
+  // a provider-supplied impact field and not a guarantee of execution outcome.
+  return Math.max(0, (referenceRate - targetRate) / referenceRate * 100);
+}
+
 function preTransactionCalculatorTools(now) {
   return [backendTool({
     name: "calculate_pre_transaction_safety",
