@@ -429,7 +429,7 @@ Accepts caller-supplied account equity and 2–6 Coinbase tokenized-stock positi
 The tool calculates:
 - Position weights against total equity, uninvested cash weight, largest holding, Herfindahl–Hirschman concentration index (HHI), and effective number of holdings.
 - A timestamp-aligned hourly covariance matrix and correlation matrix across all supplied positions.
-- Annualized portfolio volatility using current market-value weights held constant across the historical sample.
+- Annualized portfolio volatility using current market-value weights held constant across the historical sample, plus a diversification ratio and average pairwise historical correlation.
 - Each position's component contribution to portfolio variance and its annualized volatility contribution (which can be negative for a historical hedge).
 - Empirical one-hour 95% portfolio VaR/CVaR when at least 400 common hourly returns and 20 tail observations exist. The 99% result remains unavailable until at least 2,000 common hourly returns and 20 tail observations exist.
 
