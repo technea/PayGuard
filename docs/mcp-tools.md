@@ -412,6 +412,17 @@ Both calculators also return a `risk_context` block. When account equity is supp
 
 The `calculate_position` tool additionally returns `gap_risk_sized_position` when `adverseExitGapPct` is supplied and a positive risk budget is available. This is a separate maximum quantity/notional sized against the illustrative gap-loss assumption; the existing stop-based `risk_sized_quantity` is unchanged. It is not a guaranteed fill size or an execution limit.
 
+### Optional hard caps and recommended position
+
+The tool now also returns `recommended_position`. The original `risk_sized_quantity` and `gap_risk_sized_position` remain available and retain their existing meanings. The recommended quantity is the minimum of stop-risk sizing and any additional hard caps explicitly supplied:
+
+- `maxPositionPctOfEquity`: caps position market value against account equity, using `currentPrice` (or `entryPrice` when current price is omitted).
+- `maxPositionNotionalUsd`: caps gross entry notional, excluding transaction costs.
+- `availableCapitalUsd`: caps purchase quantity using entry price plus the configured buy fee and buy slippage assumptions.
+
+The response identifies the binding constraint(s), each maximum quantity, gross entry notional, estimated buy costs, total entry capital, stop-loss estimate and (when supplied) gap-loss estimate. The additional caps are opt-in; existing callers that do not supply them retain their prior stop-risk sizing behavior.
+
+These are deterministic arithmetic caps, not a full portfolio optimizer. They do not infer available cash, current holdings, token precision, order-book depth, DEX pool exit capacity, or market impact. Those values must be observed and supplied by the relevant wallet/market services before a live execution decision. A mathematical quantity must still pass the security gate, live quote, balance and route checks.
 
 ## StockShield order preparation
 
