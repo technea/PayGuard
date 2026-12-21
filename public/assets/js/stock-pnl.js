@@ -597,7 +597,9 @@
     walletLivePrices = new Map();
     try {
       const address = connectedWalletAddress;
-      const receiptUpdates = await reconcilePendingBuyReceipts(address).catch(() => 0);
+      const buyReceiptUpdates = await reconcilePendingBuyReceipts(address).catch(() => 0);
+      const sellReceiptUpdates = await reconcilePendingSellReceipts(address).catch(() => 0);
+      const receiptUpdates = buyReceiptUpdates + sellReceiptUpdates;
       const portfolioResponse = await fetch("/api/wallet/portfolio?address=" + encodeURIComponent(address) + "&pages=3", { cache: "no-store" });
       const portfolio = await portfolioResponse.json();
       if (!portfolioResponse.ok && portfolio.status === "ERROR") throw new Error(portfolio.error || "Wallet portfolio scan unavailable.");
@@ -623,7 +625,7 @@
       $activityStatus.textContent = "Provider: " + (activity.provider || "unavailable") +
         " · " + (activity.transactionCount ?? walletActivityItems.length) + " transactions loaded" +
         ((activity.hasMoreTransactions || activity.hasMoreTokenTransfers) ? " · more history available" : "") +
-        (receiptUpdates ? " · " + receiptUpdates + " pending buy receipt(s) reconciled" : "");
+        (receiptUpdates ? " · " + receiptUpdates + " pending PayGuard receipt(s) reconciled" : "");
       $moreActivity.hidden = !(walletActivityCursor?.transactions || walletActivityCursor?.transfers);
       $moreHoldings.hidden = !walletPortfolioPageKey;
     } catch (error) {
@@ -701,7 +703,9 @@
     provider.on("accountsChanged", accounts => {
       connectedWalletAddress = Array.isArray(accounts) && ADDRESS_RE.test(accounts[0] || "") ? accounts[0] : null;
       latestBuyContext = null;
+      latestSellContext = null;
       $buy.classList.add("hidden");
+      $sell.classList.add("hidden");
       $walletStatus.textContent = connectedWalletAddress
         ? "Wallet changed to " + shortAddress(connectedWalletAddress) + ". Refreshing Base wallet data."
         : "Wallet disconnected. No transaction can be submitted.";
@@ -711,7 +715,9 @@
     });
     provider.on("chainChanged", chainId => {
       latestBuyContext = null;
+      latestSellContext = null;
       $buy.classList.add("hidden");
+      $sell.classList.add("hidden");
       const base = String(chainId).toLowerCase() === BASE_CHAIN_ID;
       $("metric-network").textContent = base ? "Base Mainnet · 8453" : "Wrong network";
       $walletStatus.textContent = base
@@ -722,7 +728,9 @@
     provider.on("disconnect", () => {
       connectedWalletAddress = null;
       latestBuyContext = null;
+      latestSellContext = null;
       $buy.classList.add("hidden");
+      $sell.classList.add("hidden");
       resetWalletView();
       $walletStatus.textContent = "Wallet disconnected.";
       updateControlAvailability();
