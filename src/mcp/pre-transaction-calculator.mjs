@@ -42,8 +42,9 @@ export function calculatePreTransactionSafety(input = {}) {
   const estimatedGasNative = gasInputsPresent ? input.gasUnits * input.gasPriceGwei / 1e9 : null;
   const estimatedGasUsd = gasInputsPresent ? estimatedGasNative * input.nativeTokenPriceUsd : null;
   const protocolFeeUsd = input.protocolFeeUsd ?? null;
-  const estimatedTotalNetworkAndProtocolCostUsd = estimatedGasUsd === null && protocolFeeUsd === null
-    ? null : (estimatedGasUsd ?? 0) + (protocolFeeUsd ?? 0);
+  const knownNetworkAndProtocolCostSubtotalUsd = (estimatedGasUsd ?? 0) + (protocolFeeUsd ?? 0);
+  const estimatedTotalNetworkAndProtocolCostUsd = estimatedGasUsd === null || protocolFeeUsd === null
+    ? null : knownNetworkAndProtocolCostSubtotalUsd;
   const quotedOutputValueUsd = nonNegative(input.quotedOutputAmount) && positive(input.outputAssetPriceUsd)
     ? input.quotedOutputAmount * input.outputAssetPriceUsd : null;
   const minimumOutputAmount = input.providerMinimumOutputAmount !== undefined
@@ -77,6 +78,7 @@ export function calculatePreTransactionSafety(input = {}) {
   }
   if (inputValueUsd === null) warnings.push("INPUT_ASSET_PRICE_NOT_PROVIDED");
   if (estimatedGasUsd === null) warnings.push("GAS_COST_NOT_PROVIDED");
+  if (protocolFeeUsd === null) warnings.push("PROTOCOL_FEE_NOT_PROVIDED");
   if (input.transactionType === "swap" && input.quotedOutputAmount === undefined) warnings.push("OUTPUT_QUOTE_NOT_PROVIDED");
   if (input.transactionType === "swap" && input.quotedOutputAmount !== undefined && quotedOutputValueUsd === null) warnings.push("OUTPUT_ASSET_PRICE_NOT_PROVIDED");
 
@@ -102,6 +104,7 @@ export function calculatePreTransactionSafety(input = {}) {
       estimated_gas_native: estimatedGasNative,
       estimated_gas_usd: estimatedGasUsd,
       protocol_fee_usd: protocolFeeUsd,
+      known_network_and_protocol_cost_subtotal_usd: knownNetworkAndProtocolCostSubtotalUsd,
       estimated_network_and_protocol_cost_usd: estimatedTotalNetworkAndProtocolCostUsd,
       estimated_total_debit_usd: estimatedTotalNetworkAndProtocolCostUsd === null || inputValueUsd === null ? null : inputValueUsd + estimatedTotalNetworkAndProtocolCostUsd
     },
