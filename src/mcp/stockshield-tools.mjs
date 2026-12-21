@@ -19,6 +19,7 @@ import { prepareStockSellQuote } from "../stockshield-sell-preparation.mjs";
 import { calculateTrade } from "../../public/assets/js/calculators-core.js";
 import { interpretResult } from "./stockshield-interpret.mjs";
 import { currentClientIp } from "./request-context.mjs";
+import { calculatePreTransactionSafety } from "./pre-transaction-calculator.mjs";
 
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 const SOURCE = "PayGuard StockShield backend";
@@ -409,7 +410,7 @@ export function createStockShieldTools({
       }
     })
   ];
-  return [...defs, ...calculatorTools(now)].map(freezeTool);
+  return [...defs, ...calculatorTools(now), ...preTransactionCalculatorTools(now)].map(freezeTool);
 }
 
 function calculatorResult(tool, now, input, result, assumptions, pick) {
@@ -598,6 +599,56 @@ function calculatorTools(now) {
   ];
 }
 
+function preTransactionCalculatorTools(now) {
+  return [backendTool({
+    name: "calculate_pre_transaction_safety",
+    title: "Pre-transaction safety and cost calculator (read-only)",
+    description: "Calculate estimated transaction costs, swap output after a caller-defined slippage limit, price-impact exposure, wallet balances after input/gas, and token approval exposure before the user decides whether to proceed. Supply fresh values from existing quote, balance and security tools. Missing values remain null; this tool does not fetch quotes or execute transactions. Never signs, approves, submits or broadcasts.",
+    schema: {
+      type: "object", additionalProperties: false,
+      required: ["transactionType", "chainId", "inputAmount", "inputAssetSymbol", "inputAssetPriceUsd"],
+      properties: {
+        transactionType: { type: "string", enum: ["swap", "transfer", "approval"] },
+        chainId: { type: "integer", minimum: 1 },
+        inputAmount: { type: "number", exclusiveMinimum: 0 },
+        inputAssetSymbol: { type: "string", minLength: 1, maxLength: 20 },
+        inputAssetPriceUsd: { type: "number", exclusiveMinimum: 0 },
+        outputAssetSymbol: { type: "string", minLength: 1, maxLength: 20 },
+        quotedOutputAmount: { type: "number", minimum: 0 },
+        outputAssetPriceUsd: { type: "number", exclusiveMinimum: 0 },
+        gasUnits: { type: "number", minimum: 0, description: "Fresh gas estimate in units." },
+        gasPriceGwei: { type: "number", minimum: 0, description: "Fresh gas price in gwei." },
+        nativeTokenPriceUsd: { type: "number", exclusiveMinimum: 0, description: "USD price of the chain's native gas token." },
+        protocolFeeUsd: { type: "number", minimum: 0 },
+        slippageBps: { type: "integer", minimum: 0, maximum: 10000 },
+        priceImpactPct: { type: "number", minimum: 0, maximum: 100 },
+        inputWalletBalance: { type: "number", minimum: 0 },
+        nativeWalletBalance: { type: "number", minimum: 0 },
+        unlimitedApproval: { type: "boolean" },
+        approvalAmount: { type: "number", minimum: 0 },
+        approvalTokenPriceUsd: { type: "number", exclusiveMinimum: 0 },
+        tokenIdentityStatus: { type: "string", enum: ["VERIFIED", "UNVERIFIED", "NOT_CHECKED", "PARTIAL", "UNKNOWN"] },
+        contractAuditStatus: { type: "string", enum: ["VERIFIED", "UNVERIFIED", "NOT_CHECKED", "PARTIAL", "UNKNOWN"] },
+        spenderStatus: { type: "string", enum: ["VERIFIED", "UNVERIFIED", "NOT_CHECKED", "PARTIAL", "UNKNOWN"] }
+      }
+    },
+    async run(input) {
+      const result = calculatePreTransactionSafety(input);
+      if (!result.valid) return envelope("calculate_pre_transaction_safety", now, {
+        status: "INVALID_INPUT", errors: result.errors,
+        limitations: ["No transaction was executed."]
+      });
+      const { status, ...data } = result;
+      return envelope("calculate_pre_transaction_safety", now, {
+        status, data,
+        sources: [{ operation: "caller_supplied_quote_balance_and_security_observations", state: "INPUT" }, { operation: "deterministic_pre_transaction_calculation", state: "COMPUTED" }],
+        limitations: result.limitations,
+        extra: { warnings: result.security.warnings, safety_assessment: result.security.assessment, execution_performed: false }
+      });
+    }
+  })];
+}
+
 function freezeTool(def) {
   const run = async input => def.run(isObject(input) ? input : {});
   return Object.freeze({
@@ -619,5 +670,5 @@ function freezeTool(def) {
 export const STOCKSHIELD_TOOL_NAMES = Object.freeze([
   "search_stocks", "get_stock_details", "get_stock_price", "get_stock_liquidity", "get_stock_market_overview",
   "compare_stock_markets", "verify_stock_contract", "get_stock_nav", "get_stock_risk_report", "calculate_position", "calculate_risk",
-  "prepare_stock_buy_intent", "prepare_stock_sell_quote"
+  "prepare_stock_buy_intent", "prepare_stock_sell_quote", "calculate_pre_transaction_safety"
 ]);
