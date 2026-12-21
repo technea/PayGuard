@@ -1401,6 +1401,24 @@
   });
   $quote.addEventListener("click", requestBuyQuote);
   $buy.addEventListener("click", executeStockBuy);
+  $sellQuote.addEventListener("click", requestSellQuote);
+  $sell.addEventListener("click", executeStockSell);
+  $x402Button.addEventListener("click", requestX402PriceAndQuote);
+  $sellAmount.addEventListener("input", () => {
+    latestSellContext = null;
+    $sell.classList.add("hidden");
+    updateControlAvailability();
+  });
+  $stock.addEventListener("change", () => {
+    latestBuyContext = null;
+    latestSellContext = null;
+    $buy.classList.add("hidden");
+    $sell.classList.add("hidden");
+    $sellBadge.textContent = "CHECK STOCK";
+    $sellResult.textContent = "";
+    $x402Result.textContent = "";
+    updateControlAvailability();
+  });
   $moreActivity.addEventListener("click", loadMoreWalletActivity);
   $moreHoldings.addEventListener("click", loadMoreWalletHoldings);
 
