@@ -306,6 +306,42 @@
     return changed;
   }
 
+  async function reconcilePendingSellReceipts(walletAddress) {
+    const pending = loadLocalWalletTransactions(walletAddress)
+      .filter(record => record.kind === "SELL" && record.status === "PENDING" &&
+        record.chainId === 8453 && ADDRESS_RE.test(String(record.stockAddress || "")))
+      .slice(0, 3);
+    if (!pending.length) return 0;
+    const helpers = await import("/assets/js/stockshield-sell-wallet.mjs");
+    let changed = 0;
+    for (const record of pending) {
+      try {
+        const query = new URLSearchParams({ hash: record.hash, from: walletAddress, to: ZEROEX_ALLOWANCE_HOLDER });
+        const response = await fetch("/api/base/transaction-receipt?" + query.toString(), { cache: "no-store" });
+        if (!response.ok) continue;
+        const receipt = await response.json();
+        if (receipt.status === "CONFIRMED" && receipt.verified === true) {
+          const fill = helpers.extractVerifiedSellFill(record, receipt);
+          if (fill.status === "VERIFIED") {
+            const { status, ...metadata } = fill;
+            updateWalletTransaction(walletAddress, record.hash, "CONFIRMED", metadata);
+          } else {
+            updateWalletTransaction(walletAddress, record.hash, "CONFIRMED", {
+              receiptVerified: false,
+              realizedPnlStatus: "UNAVAILABLE",
+              realizedPnlReason: fill.reason
+            });
+          }
+          changed += 1;
+        } else if (receipt.status === "FAILED" && receipt.verified === true) {
+          updateWalletTransaction(walletAddress, record.hash, "FAILED");
+          changed += 1;
+        }
+      } catch { }
+    }
+    return changed;
+  }
+
   function appendCell(row, value, heading = false) {
     const cell = document.createElement(heading ? "th" : "td");
     cell.textContent = value === null || value === undefined || value === "" ? "—" : String(value);
@@ -321,20 +357,22 @@
       if (existing) {
         existing.payGuardKind = record.kind;
         existing.payGuardSymbol = record.symbol;
-        existing.payGuardAmount = record.usdcAmount;
+        existing.payGuardAmount = record.kind === "SELL" ? record.stockAmountAtomic : record.usdcAmount;
+        existing.payGuardDecimals = record.stockDecimals;
         if (existing.status === "UNKNOWN") existing.status = record.status;
       } else {
         merged.set(record.hash, {
           hash: record.hash,
           timestamp: record.timestamp,
-          method: record.kind === "BUY" ? "PayGuard stock purchase" : "USDC approval",
+          method: record.kind === "BUY" ? "PayGuard stock purchase" : record.kind === "SELL" ? "PayGuard stock sale" : "Token approval",
           status: record.status || "PENDING",
           from: record.walletAddress,
           to: null,
           transfers: [],
           payGuardKind: record.kind,
           payGuardSymbol: record.symbol,
-          payGuardAmount: record.usdcAmount,
+          payGuardAmount: record.kind === "SELL" ? record.stockAmountAtomic : record.usdcAmount,
+          payGuardDecimals: record.stockDecimals,
           localOnly: true
         });
       }
@@ -356,10 +394,13 @@
       const tr = document.createElement("tr");
       const date = item.timestamp && Number.isFinite(Date.parse(item.timestamp)) ? new Date(item.timestamp).toLocaleString() : "—";
       const activityName = item.payGuardKind === "BUY" ? "PayGuard buy · " + (item.payGuardSymbol || "Stock") :
-        item.payGuardKind === "APPROVAL" ? "USDC approval" : (item.method || "Wallet transaction");
+        item.payGuardKind === "SELL" ? "PayGuard sell · " + (item.payGuardSymbol || "Stock") :
+        item.payGuardKind === "APPROVAL" ? "Token approval" : (item.method || "Wallet transaction");
       const movements = (item.transfers || []).slice(0, 3).map(transfer =>
         (transfer.amount || "—") + " " + (transfer.symbol || "Token")
-      ).join(", ") || (item.payGuardAmount ? item.payGuardAmount + " USDC" : "—");
+      ).join(", ") || (item.payGuardKind === "SELL" && item.payGuardAmount
+        ? formatUnits(item.payGuardAmount, Number(item.payGuardDecimals || 18)) + " " + (item.payGuardSymbol || "Stock") + " sold"
+        : item.payGuardAmount ? item.payGuardAmount + " USDC" : "—");
       appendCell(tr, date);
       appendCell(tr, activityName);
       appendCell(tr, shortAddress(item.from) + " → " + shortAddress(item.to));
@@ -406,6 +447,12 @@
         $("metric-pnl").textContent = "NO VERIFIED FILLS";
         return;
       }
+      const realizedAvailable = result.reconciledRealizedPnlUsd !== null &&
+        result.reconciledRealizedPnlUsd !== undefined;
+      const realizedText = realizedAvailable
+        ? " · Realized P&L " + (result.reconciledRealizedPnlUsd >= 0 ? "+" : "−") +
+          money(Math.abs(result.reconciledRealizedPnlUsd))
+        : "";
       if (result.completePositionCount > 0) {
         const pnl = result.reconciledUnrealizedPnlUsd;
         const signed = (pnl >= 0 ? "+" : "−") + money(Math.abs(pnl));
@@ -413,13 +460,20 @@
           (result.status === "COMPLETE" ? "Fully reconciled" : "Partial · complete positions only") +
           " · Invested " + money(result.reconciledCostBasisUsd) +
           " · Current value " + money(result.reconciledCurrentValueUsd) +
-          " · Unrealized P&L " + signed +
-          (result.incompletePositionCount ? " · " + result.incompletePositionCount + " position(s) withheld" : "");
+          " · Unrealized P&L " + signed + realizedText +
+          (result.incompletePositionCount ? " · " + result.incompletePositionCount + " position(s) withheld" : "") +
+          (result.verifiedSellCount ? " · " + result.verifiedSellCount + " verified sale(s) · FIFO basis" : "");
         $pnlBadge.textContent = result.status;
         $pnlBadge.className = "status " + (result.status === "COMPLETE" ? "ok" : "warn");
         $("metric-pnl").textContent = result.status;
+      } else if (realizedAvailable) {
+        $pnlSummary.textContent = "Verified sale receipts and wallet balances reconcile" + realizedText +
+          ". Unrealized P&L is unavailable until remaining positions have complete live prices.";
+        $pnlBadge.textContent = result.status || "PRICE UNAVAILABLE";
+        $pnlBadge.className = "status warn";
+        $("metric-pnl").textContent = "REALIZED ONLY";
       } else {
-        $pnlSummary.textContent = "No position currently meets the complete receipt, wallet-activity and balance reconciliation requirements. P&L is withheld.";
+        $pnlSummary.textContent = "No position currently meets complete receipt, wallet-activity and balance reconciliation requirements. Realized and unrealized P&L are withheld.";
         $pnlBadge.textContent = result.status || "PARTIAL";
         $pnlBadge.className = "status warn";
         $("metric-pnl").textContent = "WITHHELD";
@@ -433,14 +487,19 @@
         const detail = document.createElement("small");
         detail.textContent = position.status === "COMPLETE"
           ? "Qty " + formatUnits(position.quantityAtomic, position.stockDecimals) +
-            " · Invested " + money(position.costBasisUsd) + " · Current value " + money(position.currentValueUsd)
-          : position.reason || "Cost basis unavailable.";
+            " · Invested " + money(position.costBasisUsd) + " · Current value " + money(position.currentValueUsd) +
+            (position.sellCount ? " · Realized " + money(position.realizedPnlUsd) : "")
+          : position.reason || (position.realizedPnlUsd !== null && position.realizedPnlUsd !== undefined
+            ? "Realized P&L " + money(position.realizedPnlUsd) + " · Live price unavailable."
+            : "Cost basis unavailable.");
         left.append(name, detail);
         const value = document.createElement("strong");
         value.className = "position-value";
-        value.textContent = position.status === "COMPLETE"
+        value.textContent = position.unrealizedPnlUsd !== null && position.unrealizedPnlUsd !== undefined
           ? (position.unrealizedPnlUsd >= 0 ? "+" : "−") + money(Math.abs(position.unrealizedPnlUsd))
-          : String(position.status || "UNAVAILABLE").replaceAll("_", " ");
+          : position.realizedPnlUsd !== null && position.realizedPnlUsd !== undefined
+            ? "Realized " + (position.realizedPnlUsd >= 0 ? "+" : "−") + money(Math.abs(position.realizedPnlUsd))
+            : String(position.status || "UNAVAILABLE").replaceAll("_", " ");
         row.append(left, value);
         $pnlRows.append(row);
       }
