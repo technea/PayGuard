@@ -79,11 +79,28 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
     return blocked("StockShield inspection is unavailable. No sell quote was prepared.", 503);
   }
 
-  const stockSecurity = evaluateStockShieldSecurityGate({ stockAddress, inspection: inspected.body });
-  const identityCheck = stockSecurity.checks.find(item => item.id === "stock_identity");
-  if (identityCheck?.status !== "PASS") {
-    return blocked("The exact stock contract is not currently VERIFIED by the StockShield issuer reference. Selling is blocked.", 200,
-      ["STOCK_IDENTITY_NOT_VERIFIED"]);
+  const contractAuditArgs = { operation: "contractSecurity", address: stockAddress };
+  if (clientIp) contractAuditArgs.clientIp = clientIp;
+  let contractSecurity;
+  try {
+    contractSecurity = await proxy(contractAuditArgs);
+  } catch {
+    contractSecurity = null;
+  }
+  const stockSecurity = evaluateStockShieldSecurityGate({
+    stockAddress,
+    inspection: inspected.body,
+    contractSecurity
+  });
+  if (stockSecurity.status !== "PASS") {
+    const result = blocked(
+      "The central StockShield security gate did not pass. Missing, unavailable, or risk evidence blocks the sell quote.",
+      200,
+      stockSecurity.blockedBy
+    );
+    result.body.securityGate = stockSecurity;
+    result.body.checks = stockSecurity.checks;
+    return result;
   }
 
   const decimals = stockSecurity.identity.decimals;
@@ -133,7 +150,7 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
   const checks = [];
   const check = (id, status, detail) => checks.push({ id, status, detail });
 
-  checks.push(...stockSecurity.checks.filter(item => item.id !== "stock_identity"));
+  checks.push(...stockSecurity.checks);
 
   check("quote_data", quote?.dataStatus === "AVAILABLE" && quote?.provider === "0x-v2" ? "PASS" : "FAIL",
     "A complete 0x Base Mainnet quote is required.");
