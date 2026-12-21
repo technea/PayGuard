@@ -147,6 +147,63 @@ export function decodeZeroExX402Settlement(headerValue, walletAddress) {
   };
 }
 
+export async function verifyZeroExX402SettlementReceipt(
+  provider,
+  settlement,
+  { walletAddress, payTo, amountAtomic = ZEROEX_X402_AMOUNT } = {}
+) {
+  const wallet = normalizeAddress(walletAddress);
+  const recipient = normalizeAddress(payTo);
+  if (!provider || typeof provider.request !== "function" || !wallet || !recipient ||
+      settlement?.success !== true || settlement?.network !== ZEROEX_X402_NETWORK ||
+      normalizeAddress(settlement?.payer) !== wallet || !HASH_RE.test(String(settlement?.transaction || ""))) {
+    throw new Error("A valid x402 Base settlement and connected wallet are required for receipt verification.");
+  }
+  const expectedAmount = normalizePositiveAtomic(amountAtomic, "Expected x402 transfer amount");
+  if (expectedAmount !== ZEROEX_X402_AMOUNT) {
+    throw new Error("x402 receipt verification is restricted to exactly 0.01 Base USDC.");
+  }
+  const chainId = await provider.request({ method: "eth_chainId" });
+  if (String(chainId).toLowerCase() !== "0x2105" && String(chainId) !== "8453") {
+    throw new Error("x402 settlement receipt can only be checked on Base Mainnet (8453).");
+  }
+  const receipt = await provider.request({
+    method: "eth_getTransactionReceipt",
+    params: [String(settlement.transaction).toLowerCase()]
+  });
+  if (!receipt || !["0x1", "1", 1].includes(receipt.status) ||
+      String(receipt.transactionHash || "").toLowerCase() !== String(settlement.transaction).toLowerCase() ||
+      normalizeAddress(receipt.to) !== ZEROEX_X402_USDC ||
+      !Array.isArray(receipt.logs)) {
+    throw new Error("Base has not returned a successful canonical Base USDC receipt for the x402 settlement.");
+  }
+  const transferTopic = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+  const matching = receipt.logs.filter(log => {
+    const topics = Array.isArray(log?.topics) ? log.topics : [];
+    return normalizeAddress(log?.address) === ZEROEX_X402_USDC &&
+      String(topics[0] || "").toLowerCase() === transferTopic &&
+      /^0x0{24}[0-9a-f]{40}$/i.test(String(topics[1] || "")) &&
+      /^0x0{24}[0-9a-f]{40}$/i.test(String(topics[2] || "")) &&
+      ("0x" + String(topics[1]).slice(-40)).toLowerCase() === wallet &&
+      ("0x" + String(topics[2]).slice(-40)).toLowerCase() === recipient &&
+      /^0x[0-9a-f]{64}$/i.test(String(log?.data || "")) &&
+      BigInt(log.data).toString() === expectedAmount;
+  });
+  if (matching.length !== 1) {
+    throw new Error("Base USDC receipt does not prove exactly one 0.01 USDC transfer from this wallet to the validated x402 recipient.");
+  }
+  return {
+    verified: true,
+    chainId: 8453,
+    transaction: String(settlement.transaction).toLowerCase(),
+    payer: wallet,
+    payTo: recipient,
+    asset: ZEROEX_X402_USDC,
+    amountAtomic: expectedAmount,
+    blockNumber: typeof receipt.blockNumber === "string" ? receipt.blockNumber : null
+  };
+}
+
 function toJsonSafe(value) {
   if (typeof value === "bigint") return value.toString();
   if (Array.isArray(value)) return value.map(toJsonSafe);
@@ -366,6 +423,10 @@ export async function requestZeroExX402PriceAndQuote({
       throw new Error("The paid 0x " + kind + " endpoint returned HTTP " + response.status + ". No retry was attempted.");
     }
     const settlement = decodeZeroExX402Settlement(response.headers.get("PAYMENT-RESPONSE"), wallet);
+    const receipt = await verifyZeroExX402SettlementReceipt(provider, settlement, {
+      walletAddress: wallet,
+      payTo: expectedPayTo
+    });
     let body;
     try { body = await response.json(); } catch {
       throw new Error("0x " + kind + " settled, but its JSON response was malformed. Do not repeat the paid request.");
@@ -373,7 +434,7 @@ export async function requestZeroExX402PriceAndQuote({
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       throw new Error("0x " + kind + " settled, but its response shape is invalid. Do not repeat the paid request.");
     }
-    return { body, settlement };
+    return { body, settlement, receipt };
   }
 
   try {
@@ -397,6 +458,10 @@ export async function requestZeroExX402PriceAndQuote({
       settlements: {
         price: price.settlement,
         quote: quote.settlement
+      },
+      verifiedPaymentReceipts: {
+        price: price.receipt,
+        quote: quote.receipt
       },
       noTradeExecuted: true,
       note: "These are paid 0x API responses only. They do not authorize or execute a stock transaction."
