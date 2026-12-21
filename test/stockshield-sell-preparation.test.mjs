@@ -11,6 +11,13 @@ const SETTLER = "0x3333333333333333333333333333333333333333";
 const ALLOWANCE_HOLDER = "0x0000000000001ff3684f28c67538d4d072c22734";
 const USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
 
+function contractAudit(status = "NO_CONTRACT_RISK_SIGNAL_DETECTED", tokenAddress = STOCK, chainId = 8453) {
+  return {
+    status: 200,
+    body: { status, token_address: tokenAddress, chain_id: chainId, evidence: ["TEST_AUDIT"] }
+  };
+}
+
 function inspection(status = "VERIFIED") {
   return {
     status: 200,
@@ -22,7 +29,8 @@ function inspection(status = "VERIFIED") {
         },
         liquidity: { status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS" },
         oracle: { status: "NO_DIVERGENCE_DETECTED" },
-        market_manipulation: { status: "NO_ABNORMAL_MARKET_SIGNAL" }
+        market_manipulation: { status: "NO_ABNORMAL_MARKET_SIGNAL" },
+        contract_security: { status: "NO_CONTRACT_RISK_SIGNAL_DETECTED" }
       }
     }
   };
@@ -66,7 +74,7 @@ test("sell quote preparation fixes Base Mainnet and maps exact stock units to US
   const result = await prepareStockSellQuote(
     { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25", slippageBps: 100 },
     {
-      proxy: async args => { calls.push({ type: "inspect", args }); return inspection(); },
+      proxy: async args => { calls.push({ type: args.operation, args }); return args.operation === "contractSecurity" ? contractAudit() : inspection(); },
       quoteInspector: async args => { calls.push({ type: "quote", args }); return quote(); },
       settlerVerifier: async target => { calls.push({ type: "settler", target }); return { status: "VERIFIED", verified: true, target: SETTLER }; },
       clientIp: "203.0.113.7"
@@ -76,12 +84,14 @@ test("sell quote preparation fixes Base Mainnet and maps exact stock units to US
   assert.equal(calls[0].args.operation, "inspect");
   assert.equal(calls[0].args.address, STOCK.toLowerCase());
   assert.equal(calls[0].args.clientIp, "203.0.113.7");
-  assert.equal(calls[1].args.chainId, "8453");
-  assert.equal(calls[1].args.sellToken, STOCK.toLowerCase());
-  assert.equal(calls[1].args.buyToken, USDC);
-  assert.equal(calls[1].args.sellAmount, "125000000");
-  assert.equal(calls[1].args.taker, WALLET.toLowerCase());
-  assert.equal(calls[2].target, SETTLER);
+  assert.equal(calls[1].args.operation, "contractSecurity");
+  assert.equal(calls[1].args.address, STOCK.toLowerCase());
+  assert.equal(calls[2].args.chainId, "8453");
+  assert.equal(calls[2].args.sellToken, STOCK.toLowerCase());
+  assert.equal(calls[2].args.buyToken, USDC);
+  assert.equal(calls[2].args.sellAmount, "125000000");
+  assert.equal(calls[2].args.taker, WALLET.toLowerCase());
+  assert.equal(calls[3].target, SETTLER);
   assert.equal(result.body.quoteReady, true);
   assert.equal(result.body.decision, "QUOTE_READY_FOR_SEPARATE_WALLET_REVIEW");
   assert.equal(result.body.stock.symbol, "AAPLc");
@@ -103,32 +113,48 @@ test("sell quote preparation blocks unverified identity before calling 0x", asyn
   const result = await prepareStockSellQuote(
     { stockAddress: STOCK, taker: WALLET, stockAmount: "1" },
     {
-      proxy: async () => inspection("UNVERIFIED"),
+      proxy: async args => args.operation === "contractSecurity" ? contractAudit() : inspection("UNVERIFIED"),
       quoteInspector: async () => { quoteCalled = true; return quote(); },
       settlerVerifier: async () => ({ status: "VERIFIED" })
     }
   );
   assert.equal(result.body.quoteReady, false);
   assert.equal(result.body.transaction, null);
-  assert.ok(result.body.blockedBy.includes("STOCK_IDENTITY_NOT_VERIFIED"));
+  assert.ok(result.body.blockedBy.includes("stock_identity"));
   assert.equal(quoteCalled, false);
 });
 
-test("sell quote preparation rejects unknown market evidence and missing balances", async () => {
+test("sell quote preparation blocks unknown market evidence before requesting a 0x quote", async () => {
+  let quoteCalled = false;
   const result = await prepareStockSellQuote(
     { stockAddress: STOCK, taker: WALLET, stockAmount: "1" },
     {
-      proxy: async () => {
+      proxy: async args => {
+        if (args.operation === "contractSecurity") return contractAudit();
         const response = inspection();
         response.body.evidence.liquidity.status = "UNAVAILABLE";
         return response;
       },
-      quoteInspector: async () => quote({ issues: { present: true, balance: "INSUFFICIENT", simulationIncomplete: false, allowance: null } }),
+      quoteInspector: async () => { quoteCalled = true; return quote(); },
       settlerVerifier: async target => ({ status: "VERIFIED", target })
     }
   );
   assert.equal(result.body.quoteReady, false);
   assert.ok(result.body.blockedBy.includes("stock_liquidity"));
+  assert.equal(result.body.transaction, null);
+  assert.equal(quoteCalled, false);
+});
+
+test("sell quote preparation blocks an insufficient stock-token balance after clean security", async () => {
+  const result = await prepareStockSellQuote(
+    { stockAddress: STOCK, taker: WALLET, stockAmount: "1" },
+    {
+      proxy: async args => args.operation === "contractSecurity" ? contractAudit() : inspection(),
+      quoteInspector: async () => quote({ issues: { present: true, balance: "INSUFFICIENT", simulationIncomplete: false, allowance: null } }),
+      settlerVerifier: async target => ({ status: "VERIFIED", target: SETTLER })
+    }
+  );
+  assert.equal(result.body.quoteReady, false);
   assert.ok(result.body.blockedBy.includes("taker_balance"));
   assert.equal(result.body.transaction, null);
 });
@@ -138,7 +164,7 @@ test("sell quote preparation enforces the 1000 USDC output notional cap", async 
   const result = await prepareStockSellQuote(
     { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25" },
     {
-      proxy: async () => inspection(),
+      proxy: async args => args.operation === "contractSecurity" ? contractAudit() : inspection(),
       quoteInspector: async () => quote({ buyAmount: "1000000001", minBuyAmount: "990000000" }),
       settlerVerifier: async target => ({ status: "VERIFIED", target })
     }
@@ -174,7 +200,7 @@ test("sell quote accepts actual FastAPI clean evidence statuses", async () => {
   const result = await prepareStockSellQuote(
     { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25" },
     {
-      proxy: async () => inspection(),
+      proxy: async args => args.operation === "contractSecurity" ? contractAudit() : inspection(),
       quoteInspector: async () => quote(),
       settlerVerifier: async target => ({ status: "VERIFIED", verified: true, target: SETTLER })
     }
@@ -194,7 +220,8 @@ test("sell quote blocks actual FastAPI stale, risk and unavailable statuses", as
     const result = await prepareStockSellQuote(
       { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25" },
       {
-        proxy: async () => {
+        proxy: async args => {
+          if (args.operation === "contractSecurity") return contractAudit();
           const response = inspection();
           response.body.evidence[key].status = status;
           return response;

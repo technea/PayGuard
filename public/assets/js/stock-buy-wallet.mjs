@@ -144,6 +144,50 @@ export async function simulateBaseBuyTransaction(provider, transaction) {
   };
 }
 
+
+/**
+ * Simulate the exact USDC approval before asking the wallet to sign it.
+ * Only canonical Base USDC -> canonical 0x AllowanceHolder exact-amount
+ * approve calldata is accepted. A successful ERC-20 bool return is required.
+ */
+export async function simulateExactUsdcApproval(provider, transaction) {
+  if (!provider || typeof provider.request !== "function") {
+    throw new Error("A connected wallet RPC provider is required for USDC approval simulation.");
+  }
+  const from = String(transaction?.from || "").toLowerCase();
+  const to = String(transaction?.to || "").toLowerCase();
+  const data = transaction?.data;
+  if (!ADDRESS_RE.test(from) || to !== BASE_USDC_ADDRESS ||
+      typeof data !== "string" || !/^0x095ea7b3[0-9a-f]{128}$/i.test(data) ||
+      !isZeroValue(transaction?.value ?? "0x0")) {
+    throw new Error("USDC approval simulation refused an invalid sender, token, selector, spender or value.");
+  }
+  const spender = "0x" + data.slice(10, 74).slice(24);
+  if (spender.toLowerCase() !== ZEROEX_ALLOWANCE_HOLDER_BASE) {
+    throw new Error("USDC approval simulation refused a non-canonical spender.");
+  }
+  const amount = BigInt("0x" + data.slice(74));
+  if (amount <= 0n) throw new Error("USDC approval simulation requires a positive exact amount.");
+  const chainId = await provider.request({ method: "eth_chainId" });
+  if (String(chainId).toLowerCase() !== BASE_CHAIN_ID_HEX && String(chainId) !== "8453") {
+    throw new Error("USDC approval simulation requires Base Mainnet (chain ID 8453).");
+  }
+  let returnData;
+  try {
+    returnData = await provider.request({
+      method: "eth_call",
+      params: [{ from, to, data, value: "0x0" }, "latest"]
+    });
+  } catch (error) {
+    const detail = String(error?.message || "RPC rejected the call").slice(0, 180);
+    throw new Error("USDC approval eth_call simulation failed or reverted: " + detail);
+  }
+  if (typeof returnData !== "string" || !/^0x[0-9a-f]{64}$/i.test(returnData) || BigInt(returnData) !== 1n) {
+    throw new Error("USDC approval simulation did not return true; approval blocked.");
+  }
+  return { status: "SIMULATED", chainId: 8453, blockTag: "latest", amount: amount.toString(), spender: ZEROEX_ALLOWANCE_HOLDER_BASE };
+}
+
 export function createWalletTransactionRecord({ hash, walletAddress, kind, stockAddress, symbol, stockDecimals, usdcAmount, outputAmount, minOutputAmount, status = "PENDING", timestamp = new Date().toISOString() }) {
   if (!HASH_RE.test(String(hash || ""))) throw new Error("Wallet returned an invalid transaction hash.");
   if (!ADDRESS_RE.test(String(walletAddress || ""))) throw new Error("Transaction history requires the signing wallet address.");

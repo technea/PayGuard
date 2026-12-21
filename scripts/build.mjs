@@ -11,6 +11,7 @@ const srcNearSecurityFile = new URL('../src/near-security.mjs', import.meta.url)
 const srcZeroExDecoderFile = new URL('../src/zeroex-decoder.mjs', import.meta.url);
 const srcZeroExSwapFile = new URL('../src/zeroex-swap.mjs', import.meta.url);
 const srcZeroExSettlerAbiFile = new URL('../src/zeroex-settler-abi.mjs', import.meta.url);
+const srcStockShieldSecurityGateFile = new URL('../src/stockshield-security-gate.mjs', import.meta.url);
 const srcUrlhausFile = new URL('../src/urlhaus-reputation.mjs', import.meta.url);
 const srcNearDir = new URL('../src/near/', import.meta.url);
 const destNearDir = new URL('../dist/near/', import.meta.url);
@@ -40,6 +41,8 @@ const destZeroExSwapMjs = new URL('../dist/zeroex-swap.mjs', import.meta.url);
 const destZeroExSwapCjs = new URL('../dist/zeroex-swap.cjs', import.meta.url);
 const destZeroExSettlerAbiMjs = new URL('../dist/zeroex-settler-abi.mjs', import.meta.url);
 const destZeroExSettlerAbiCjs = new URL('../dist/zeroex-settler-abi.cjs', import.meta.url);
+const destStockShieldSecurityGateMjs = new URL('../dist/stockshield-security-gate.mjs', import.meta.url);
+const destStockShieldSecurityGateCjs = new URL('../dist/stockshield-security-gate.cjs', import.meta.url);
 const destUrlhausMjs = new URL('../dist/urlhaus-reputation.mjs', import.meta.url);
 const destUrlhausCjs = new URL('../dist/urlhaus-reputation.cjs', import.meta.url);
 const destDts = new URL('../dist/index.d.ts', import.meta.url);
@@ -58,6 +61,7 @@ const nearSecurityContent = await readFile(srcNearSecurityFile, 'utf8');
 const zeroExDecoderContent = await readFile(srcZeroExDecoderFile, 'utf8');
 const zeroExSwapContent = await readFile(srcZeroExSwapFile, 'utf8');
 const zeroExSettlerAbiContent = await readFile(srcZeroExSettlerAbiFile, 'utf8');
+const stockShieldSecurityGateContent = await readFile(srcStockShieldSecurityGateFile, 'utf8');
 const urlhausContent = await readFile(srcUrlhausFile, 'utf8');
 
 // Verify that the source is self-contained with no external npm imports
@@ -83,6 +87,7 @@ await writeFile(destNearSecurityMjs, nearSecurityContent, 'utf8');
 await writeFile(destZeroExDecoderMjs, zeroExDecoderContent, 'utf8');
 await writeFile(destZeroExSwapMjs, zeroExSwapContent, 'utf8');
 await writeFile(destZeroExSettlerAbiMjs, zeroExSettlerAbiContent, 'utf8');
+await writeFile(destStockShieldSecurityGateMjs, stockShieldSecurityGateContent, 'utf8');
 await writeFile(destUrlhausMjs, urlhausContent, 'utf8');
 await cp(srcNearDir, destNearDir, { recursive: true });
 await cp(srcCoreDir, destCoreDir, { recursive: true });
@@ -280,15 +285,24 @@ function toZeroExSettlerAbiCJS(esmCode) {
   return cjs;
 }
 
+function toStockShieldSecurityGateCJS(esmCode) {
+  let cjs = esmCode
+    .replace(/^export\s+function\s+([a-zA-Z0-9_$]+)/gm, 'function $1')
+    .replace(/^export\s+const\s+([a-zA-Z0-9_$]+)/gm, 'const $1');
+  cjs += "\nmodule.exports = { evaluateStockShieldSecurityGate };\n";
+  return cjs;
+}
+
 function toZeroExSwapCJS(esmCode) {
   let cjs = esmCode
     .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/zeroex-decoder\.mjs['"];?/gm, "const { decodeZeroExTransaction, ZEROEX_ALLOWANCE_HOLDER_BASE } = require('./zeroex-decoder.cjs');")
     .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/zeroex-settler-abi\.mjs['"];?/gm, "const { decodeZeroExSettlerExecute } = require('./zeroex-settler-abi.cjs');")
+    .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/stockshield-security-gate\.mjs['"];?/gm, "const { evaluateStockShieldSecurityGate } = require('./stockshield-security-gate.cjs');")
     .replace(/^export\s+async\s+function\s+([a-zA-Z0-9_$]+)/gm, 'async function $1')
     .replace(/^export\s+function\s+([a-zA-Z0-9_$]+)/gm, 'function $1')
     .replace(/^export\s+const\s+([a-zA-Z0-9_$]+)/gm, 'const $1')
     .replace(/^export\s+default\s+\{[\s\S]*?\};?/gm, '');
-  cjs += `\nmodule.exports = { ZEROEX_API_BASE_URL, ZEROEX_API_VERSION, SUPPORTED_CHAIN_ID, DEFAULT_TIMEOUT_MS, MAX_RESPONSE_BYTES, DEFAULT_MAX_RETRIES, getZeroExConfigStatus, sanitizeZeroExSwapInput, normalizeChainId, normalizeZeroExPriceResponse, normalizeZeroExQuoteResponse, inspectZeroExPrice, inspectZeroExQuote, default: { getZeroExConfigStatus, sanitizeZeroExSwapInput, inspectZeroExPrice, inspectZeroExQuote, normalizeZeroExPriceResponse, normalizeZeroExQuoteResponse } };\n`;
+  cjs += "\nmodule.exports = { ZEROEX_API_BASE_URL, ZEROEX_API_VERSION, SUPPORTED_CHAIN_ID, DEFAULT_TIMEOUT_MS, MAX_RESPONSE_BYTES, DEFAULT_MAX_RETRIES, getZeroExConfigStatus, sanitizeZeroExSwapInput, normalizeChainId, normalizeZeroExPriceResponse, normalizeZeroExQuoteResponse, inspectZeroExPrice, inspectZeroExQuote, default: { getZeroExConfigStatus, sanitizeZeroExSwapInput, inspectZeroExPrice, inspectZeroExQuote, normalizeZeroExPriceResponse, normalizeZeroExQuoteResponse } };\n";
   return cjs;
 }
 
@@ -303,6 +317,7 @@ await writeFile(destNearSecurityCjs, toNearSecurityCJS(nearSecurityContent), 'ut
 await writeFile(destZeroExDecoderCjs, toZeroExDecoderCJS(zeroExDecoderContent), 'utf8');
 await writeFile(destZeroExSwapCjs, toZeroExSwapCJS(zeroExSwapContent), 'utf8');
 await writeFile(destZeroExSettlerAbiCjs, toZeroExSettlerAbiCJS(zeroExSettlerAbiContent), 'utf8');
+await writeFile(destStockShieldSecurityGateCjs, toStockShieldSecurityGateCJS(stockShieldSecurityGateContent), 'utf8');
 await writeFile(destUrlhausCjs, toUrlhausCJS(urlhausContent), 'utf8');
 
 // 4. Generate TypeScript declaration

@@ -13,6 +13,7 @@ import {
   BUY_MAX_SLIPPAGE_BPS
 } from "./zeroex-swap.mjs";
 import { verifyZeroExSettlerTarget } from "./zeroex-settler-registry.mjs";
+import { evaluateStockShieldSecurityGate } from "./stockshield-security-gate.mjs";
 
 export const SELL_MAX_USDC_NOTIONAL = 1000;
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
@@ -78,18 +79,32 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
     return blocked("StockShield inspection is unavailable. No sell quote was prepared.", 503);
   }
 
-  const evidence = inspected.body.evidence && typeof inspected.body.evidence === "object" ? inspected.body.evidence : {};
-  const authenticity = evidence.authenticity && typeof evidence.authenticity === "object" ? evidence.authenticity : {};
-  const registered = authenticity.registered_asset && typeof authenticity.registered_asset === "object"
-    ? authenticity.registered_asset
-    : {};
-  if (authenticity.status !== "VERIFIED" || normalizeAddress(registered.address) !== stockAddress) {
-    return blocked("The exact stock contract is not currently VERIFIED by the StockShield issuer reference. Selling is blocked.", 200,
-      ["STOCK_IDENTITY_NOT_VERIFIED"]);
+  const contractAuditArgs = { operation: "contractSecurity", address: stockAddress };
+  if (clientIp) contractAuditArgs.clientIp = clientIp;
+  let contractSecurity;
+  try {
+    contractSecurity = await proxy(contractAuditArgs);
+  } catch {
+    contractSecurity = null;
+  }
+  const stockSecurity = evaluateStockShieldSecurityGate({
+    stockAddress,
+    inspection: inspected.body,
+    contractSecurity
+  });
+  if (stockSecurity.status !== "PASS") {
+    const result = blocked(
+      "The central StockShield security gate did not pass. Missing, unavailable, or risk evidence blocks the sell quote.",
+      200,
+      stockSecurity.blockedBy
+    );
+    result.body.securityGate = stockSecurity;
+    result.body.checks = stockSecurity.checks;
+    return result;
   }
 
-  const decimals = registered.decimals;
-  const symbol = registered.symbol;
+  const decimals = stockSecurity.identity.decimals;
+  const symbol = stockSecurity.identity.symbol;
   if (typeof decimals !== "number" || !Number.isInteger(decimals) || decimals < 0 || decimals > 36 ||
       typeof symbol !== "string" || !symbol.trim()) {
     return blocked("Verified issuer metadata does not contain a usable stock symbol and token precision. Selling is blocked.", 200,
@@ -135,22 +150,7 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
   const checks = [];
   const check = (id, status, detail) => checks.push({ id, status, detail });
 
-  check("stock_identity", "PASS", "Exact Base stock contract matched the current Coinbase issuer reference.");
-  const cleanStatuses = {
-    liquidity: new Set(["VERIFIED", "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS"]),
-    oracle: new Set(["VERIFIED", "NO_DIVERGENCE_DETECTED"]),
-    market_manipulation: new Set(["VERIFIED", "NO_ABNORMAL_MARKET_SIGNAL"])
-  };
-  const riskStatuses = new Set([
-    "LOW_LIQUIDITY", "ZERO_LIQUIDITY_REPORTED", "LIQUIDITY_CONCENTRATION_RISK",
-    "PRICE_ORACLE_RISK", "ORACLE_STALE", "POSSIBLE_MANIPULATION_SIGNAL", "RISK_DETECTED"
-  ]);
-  for (const [id, label] of [["liquidity", "liquidity"], ["oracle", "NAV/price"], ["market_manipulation", "market-manipulation"]]) {
-    const status = evidence[id]?.status;
-    if (cleanStatuses[id].has(status)) check("stock_" + id, "PASS", "StockShield " + label + " evidence is clean under its backend allow-list.");
-    else if (riskStatuses.has(status)) check("stock_" + id, "FAIL", "StockShield detected risk in " + label + " evidence: " + status + ".");
-    else check("stock_" + id, "UNKNOWN", "StockShield " + label + " evidence is " + (status || "missing") + ". Unknown evidence blocks selling.");
-  }
+  checks.push(...stockSecurity.checks);
 
   check("quote_data", quote?.dataStatus === "AVAILABLE" && quote?.provider === "0x-v2" ? "PASS" : "FAIL",
     "A complete 0x Base Mainnet quote is required.");
@@ -212,6 +212,7 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
       decision: quoteReady ? "QUOTE_READY_FOR_SEPARATE_WALLET_REVIEW" : "BLOCKED",
       quoteReady,
       blockedBy: [...failed, ...unknown].map(item => item.id),
+      securityGate: stockSecurity,
       checks,
       stock: { address: stockAddress, symbol: symbol.trim(), decimals, quantity: String(input.stockAmount).trim() },
       quote: quoteReady ? {
