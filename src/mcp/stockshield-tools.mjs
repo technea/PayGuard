@@ -1179,7 +1179,6 @@ function preTransactionCalculatorTools(now, {
       }
 
       const tokenSecurityRisk = securityResults.some(item => item?.verdict === "BLOCK" || ["HIGH", "CRITICAL"].includes(String(item?.riskLevel || "").toUpperCase()));
-      const tokenSecurityWarnings = tokenSecurityRisk ? ["TOKEN_SECURITY_RISK_DETECTED"] : [];
       const result = calculatePreTransactionSafety(calcInput);
       if (!result.valid) return envelope("calculate_pre_transaction_safety", now, {
         status: "INVALID_INPUT", errors: result.errors,
@@ -1187,6 +1186,10 @@ function preTransactionCalculatorTools(now, {
         limitations: ["No transaction was executed."]
       });
       const { status, ...data } = result;
+      if (tokenSecurityRisk && isObject(data.security)) {
+        data.security.warnings = [...(Array.isArray(data.security.warnings) ? data.security.warnings : []), "TOKEN_SECURITY_RISK_DETECTED"];
+        data.security.assessment = "REVIEW";
+      }
       return envelope("calculate_pre_transaction_safety", now, {
         status,
         data,
@@ -1201,8 +1204,8 @@ function preTransactionCalculatorTools(now, {
           "Wallet balances and allowances are queried only when a wallet address is voluntarily supplied."
         ],
         extra: {
-          warnings: [...result.security.warnings, ...tokenSecurityWarnings],
-          safety_assessment: tokenSecurityRisk ? "REVIEW" : result.security.assessment,
+          warnings: data.security.warnings,
+          safety_assessment: data.security.assessment,
           execution_performed: false,
           live_observations: liveObservations
         }
