@@ -334,8 +334,15 @@ function preTransactionSafetyReading(data) {
     if (data.swap.price_impact_pct !== null && data.swap.price_impact_pct !== undefined) r.observed.push(`Estimated price impact: ${data.swap.price_impact_pct}% using ${data.swap.price_impact_method || "a caller-supplied observation"} (illustrative exposure ${usd(data.swap.illustrative_price_impact_usd)}).`);
     else r.not_confirmed.push("No comparable smaller-size reference quote was available; route-size impact remains unknown.");
   }
-  if (data?.approval?.unlimited) r.not_confirmed.push("The approval is unlimited; its potential exposure has no finite USD estimate.");
-  else if (data?.approval?.estimated_approval_exposure_usd !== null && data?.approval?.estimated_approval_exposure_usd !== undefined) r.observed.push(`Estimated approval exposure: ${usd(data.approval.estimated_approval_exposure_usd)}.`);
+  if (data?.approval?.unlimited) {
+    r.not_confirmed.push(data.approval.source === "Base RPC current allowance(owner, spender)"
+      ? "The wallet currently has an unlimited allowance for the reported spender; its potential exposure has no finite USD estimate."
+      : "The supplied approval is unlimited; its potential exposure has no finite USD estimate.");
+  } else if (data?.approval?.estimated_approval_exposure_usd !== null && data?.approval?.estimated_approval_exposure_usd !== undefined) {
+    r.observed.push(data.approval.source === "Base RPC current allowance(owner, spender)"
+      ? `Observed existing allowance exposure: ${usd(data.approval.estimated_approval_exposure_usd)}.`
+      : `Estimated approval exposure: ${usd(data.approval.estimated_approval_exposure_usd)}.`);
+  }
   for (const warning of list(security.warnings)) r.not_confirmed.push(`Warning: ${warning}.`);
   r.meaning.push("This is a deterministic calculation over the provider and caller observations listed in sources; it is not a transaction simulation or execution guarantee. No transaction was signed, approved, submitted or broadcast.");
   return r;
