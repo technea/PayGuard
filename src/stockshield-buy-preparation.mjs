@@ -14,6 +14,7 @@ import {
   BUY_MAX_SLIPPAGE_BPS
 } from "./zeroex-swap.mjs";
 import { verifyZeroExSettlerTarget } from "./zeroex-settler-registry.mjs";
+import { evaluateStockShieldSecurityGate } from "./stockshield-security-gate.mjs";
 import {
   getStockShieldFeatureFlags,
   gateBuyExecutionByFeatureFlag
@@ -35,6 +36,33 @@ function invalid(message, statusCode = 400) {
       approval: { required: false },
       readOnly: true,
       error: message
+    }
+  };
+}
+
+function blockedBySecurityGate(securityGate, featureFlags) {
+  return {
+    statusCode: 200,
+    body: {
+      service: "payguard-buy-gate",
+      phase: "security-preflight",
+      chainId: 8453,
+      decision: "BLOCKED",
+      executable: false,
+      blockedBy: securityGate.blockedBy,
+      securityGate,
+      checks: securityGate.checks,
+      quote: null,
+      transaction: null,
+      approval: { required: false },
+      requiredAcknowledgements: [],
+      executionEnabled: featureFlags?.buyExecutionEnabled === true,
+      signingEnabled: false,
+      approvalGranted: false,
+      transactionBroadcast: false,
+      readOnly: true,
+      safetyProof: false,
+      error: "The central StockShield security gate did not pass. No 0x quote or transaction was prepared."
     }
   };
 }
@@ -78,8 +106,21 @@ export async function prepareStockBuyQuote(input = {}, options = {}) {
   }
 
   const inspectArgs = { operation: "inspect", address: stockAddress };
-  if (clientIp) inspectArgs.clientIp = clientIp;
-  const inspected = await proxy(inspectArgs);
+  const contractAuditArgs = { operation: "contractSecurity", address: stockAddress };
+  if (clientIp) {
+    inspectArgs.clientIp = clientIp;
+    contractAuditArgs.clientIp = clientIp;
+  }
+  const [inspected, contractSecurity] = await Promise.all([
+    Promise.resolve().then(() => proxy(inspectArgs)).catch(() => null),
+    Promise.resolve().then(() => proxy(contractAuditArgs)).catch(() => null)
+  ]);
+  const inspection = inspected?.status === 200 ? inspected.body : null;
+  const stockSecurity = evaluateStockShieldSecurityGate({ stockAddress, inspection, contractSecurity });
+  if (stockSecurity.status !== "PASS") {
+    return blockedBySecurityGate(stockSecurity, featureFlags);
+  }
+
   const quote = await quoteInspector({
     chainId: "8453",
     sellToken: BASE_USDC_ADDRESS,
@@ -95,7 +136,8 @@ export async function prepareStockBuyQuote(input = {}, options = {}) {
     sellAmount,
     taker,
     slippageBps,
-    inspection: inspected?.status === 200 ? inspected.body : null,
+    inspection,
+    contractSecurity,
     quote,
     settlerRegistry
   });
