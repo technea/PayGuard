@@ -997,6 +997,163 @@ export async function scanBaseWalletTokens(input = {}, options = {}) {
   return scanReport;
 }
 
+
+/**
+ * Read-only Base pre-transaction observations using the same Base RPC already
+ * used by the wallet scanner. Every field retains an explicit status; RPC
+ * failures never become zero balances or a clean spender result.
+ */
+export async function readBasePreTransactionState({
+  walletAddress,
+  tokenAddress,
+  spenderAddress
+} = {}, options = {}) {
+  const fetchImpl = options.fetchImpl || globalThis.fetch;
+  const rpcUrl = options.rpcUrl || process.env.BASE_RPC_URL || process.env.STOCKSHIELD_BASE_RPC_URL || BASE_RPC_URL;
+  const timeoutMs = Number.isInteger(options.timeoutMs) && options.timeoutMs > 0 ? options.timeoutMs : 5000;
+  const validWallet = walletAddress === undefined || walletAddress === null || walletAddress === ""
+    ? null
+    : (isValidEvmAddress(walletAddress) ? walletAddress.toLowerCase() : false);
+  const validToken = tokenAddress === undefined || tokenAddress === null || tokenAddress === ""
+    ? null
+    : (isValidEvmAddress(tokenAddress) ? tokenAddress.toLowerCase() : false);
+  const validSpender = spenderAddress === undefined || spenderAddress === null || spenderAddress === ""
+    ? null
+    : (isValidEvmAddress(spenderAddress) ? spenderAddress.toLowerCase() : false);
+  const invalid = [];
+  if (validWallet === false) invalid.push("walletAddress is not a valid EVM address.");
+  if (validToken === false) invalid.push("tokenAddress is not a valid EVM address.");
+  if (validSpender === false) invalid.push("spenderAddress is not a valid EVM address.");
+  if (invalid.length) return { status: "INVALID_INPUT", errors: invalid, chainId: null, observedAt: new Date().toISOString() };
+  if (typeof fetchImpl !== "function") {
+    return { status: "UNAVAILABLE", errors: ["No Base RPC fetch implementation is available."], chainId: null, observedAt: new Date().toISOString() };
+  }
+
+  const rpc = async (method, params) => {
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timeout = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    try {
+      const response = await fetchImpl(rpcUrl, {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+        signal: controller?.signal
+      });
+      if (!response.ok) throw new Error("Base RPC HTTP " + response.status);
+      const payload = await response.json();
+      if (payload?.error || payload?.result === undefined) throw new Error(payload?.error?.message || "Base RPC omitted the result.");
+      return payload.result;
+    } finally {
+      if (timeout) clearTimeout(timeout);
+    }
+  };
+  const observedAt = new Date().toISOString();
+  let chainId;
+  try {
+    chainId = await rpc("eth_chainId", []);
+  } catch (error) {
+    return { status: "UNAVAILABLE", errors: [error?.message || "Base RPC chain check failed."], chainId: null, observedAt };
+  }
+  if (String(chainId).toLowerCase() !== "0x2105") {
+    return { status: "UNAVAILABLE", errors: ["Configured RPC is not Base Mainnet (chain ID 8453)."], chainId, observedAt };
+  }
+
+  const settled = async (fn) => {
+    try { return { ok: true, value: await fn() }; }
+    catch (error) { return { ok: false, error: error?.message || "RPC observation failed." }; }
+  };
+  const word = address => address.slice(2).toLowerCase().padStart(64, "0");
+  const tasks = {
+    gasPrice: settled(() => rpc("eth_gasPrice", [])),
+    nativeBalance: validWallet ? settled(() => rpc("eth_getBalance", [validWallet, "latest"])) : Promise.resolve(null),
+    tokenDecimals: validToken ? settled(() => rpc("eth_call", [{ to: validToken, data: "0x313ce567" }, "latest"])) : Promise.resolve(null),
+    tokenBalance: validWallet && validToken
+      ? settled(() => rpc("eth_call", [{ to: validToken, data: "0x70a08231" + word(validWallet) }, "latest"]))
+      : Promise.resolve(null),
+    allowance: validWallet && validToken && validSpender
+      ? settled(() => rpc("eth_call", [{ to: validToken, data: "0xdd62ed3e" + word(validWallet) + word(validSpender) }, "latest"]))
+      : Promise.resolve(null),
+    spenderCode: validSpender ? settled(() => rpc("eth_getCode", [validSpender, "latest"])) : Promise.resolve(null)
+  };
+  const [gasPrice, nativeBalance, tokenDecimals, tokenBalance, allowance, spenderCode] = await Promise.all([
+    tasks.gasPrice, tasks.nativeBalance, tasks.tokenDecimals, tasks.tokenBalance, tasks.allowance, tasks.spenderCode
+  ]);
+  const errors = [];
+  const numberFromHex = result => {
+    if (!result?.ok || typeof result.value !== "string" || !/^0x[0-9a-f]+$/i.test(result.value)) return null;
+    const n = Number(BigInt(result.value));
+    return Number.isFinite(n) ? n : null;
+  };
+  const amountFromUnits = (raw, decimals) => {
+    if (raw === null || decimals === null) return null;
+    const n = Number(formatTokenUnits(raw, decimals));
+    return Number.isFinite(n) ? n : null;
+  };
+  const decimals = tokenDecimals?.ok && typeof tokenDecimals.value === "string" && /^0x[0-9a-f]+$/i.test(tokenDecimals.value)
+    ? Number(BigInt(tokenDecimals.value)) : null;
+  const safeDecimals = Number.isInteger(decimals) && decimals >= 0 && decimals <= 36 ? decimals : null;
+  if (gasPrice && !gasPrice.ok) errors.push("Gas price unavailable: " + gasPrice.error);
+  if (validWallet && nativeBalance && !nativeBalance.ok) errors.push("Native wallet balance unavailable: " + nativeBalance.error);
+  if (validToken && tokenDecimals && !tokenDecimals.ok) errors.push("Token decimals unavailable: " + tokenDecimals.error);
+  if (validToken && tokenBalance && !tokenBalance.ok) errors.push("Input-token balance unavailable: " + tokenBalance.error);
+  if (validWallet && validToken && validSpender && allowance && !allowance.ok) errors.push("Token allowance unavailable: " + allowance.error);
+  if (validSpender && spenderCode && !spenderCode.ok) errors.push("Spender contract code unavailable: " + spenderCode.error);
+
+  let nativeWei = null;
+  if (nativeBalance?.ok && typeof nativeBalance.value === "string" && /^0x[0-9a-f]+$/i.test(nativeBalance.value)) nativeWei = BigInt(nativeBalance.value).toString();
+  let tokenUnits = null;
+  if (tokenBalance?.ok && typeof tokenBalance.value === "string" && /^0x[0-9a-f]+$/i.test(tokenBalance.value)) tokenUnits = BigInt(tokenBalance.value).toString();
+  let allowanceUnits = null;
+  if (allowance?.ok && typeof allowance.value === "string" && /^0x[0-9a-f]+$/i.test(allowance.value)) allowanceUnits = BigInt(allowance.value).toString();
+  const allowanceBigInt = allowanceUnits === null ? null : BigInt(allowanceUnits);
+  const maxUint256 = (1n << 256n) - 1n;
+  const gasPriceWei = gasPrice?.ok && typeof gasPrice.value === "string" && /^0x[0-9a-f]+$/i.test(gasPrice.value)
+    ? BigInt(gasPrice.value).toString() : null;
+  const code = spenderCode?.ok && typeof spenderCode.value === "string" && /^0x[0-9a-f]*$/i.test(spenderCode.value)
+    ? spenderCode.value : null;
+  const fieldsAvailable = [gasPriceWei !== null, !validWallet || nativeWei !== null, !validToken || safeDecimals !== null && tokenUnits !== null,
+    !(validWallet && validToken && validSpender) || allowanceUnits !== null, !validSpender || code !== null];
+  return {
+    status: errors.length ? (fieldsAvailable.some(Boolean) ? "PARTIAL" : "UNAVAILABLE") : "OBSERVED",
+    chainId: 8453,
+    network: "Base Mainnet",
+    observedAt,
+    walletAddress: validWallet,
+    inputTokenAddress: validToken,
+    nativeBalance: validWallet ? {
+      rawWei: nativeWei,
+      amount: nativeWei === null ? null : Number(formatTokenUnits(nativeWei, 18)),
+      symbol: "ETH",
+      status: nativeWei === null ? "UNAVAILABLE" : "OBSERVED"
+    } : null,
+    inputTokenBalance: validWallet && validToken ? {
+      rawUnits: tokenUnits,
+      decimals: safeDecimals,
+      amount: amountFromUnits(tokenUnits, safeDecimals),
+      status: tokenUnits === null || safeDecimals === null ? "UNAVAILABLE" : "OBSERVED"
+    } : null,
+    allowance: validWallet && validToken && validSpender ? {
+      rawUnits: allowanceUnits,
+      amount: amountFromUnits(allowanceUnits, safeDecimals),
+      decimals: safeDecimals,
+      spenderAddress: validSpender,
+      unlimited: allowanceBigInt === null ? null : allowanceBigInt >= maxUint256 / 2n,
+      status: allowanceUnits === null || safeDecimals === null ? "UNAVAILABLE" : "OBSERVED"
+    } : null,
+    gasPrice: {
+      rawWei: gasPriceWei,
+      gwei: gasPriceWei === null ? null : Number(gasPriceWei) / 1e9,
+      status: gasPriceWei === null ? "UNAVAILABLE" : "OBSERVED"
+    },
+    spender: validSpender ? {
+      address: validSpender,
+      hasCode: code === null ? null : code !== "0x" && code !== "0x0",
+      status: code === null ? "UNAVAILABLE" : code !== "0x" && code !== "0x0" ? "OBSERVED" : "NO_CONTRACT_CODE"
+    } : null,
+    errors
+  };
+}
+
 /**
  * Fast balance lookup tool for a single token (or native ETH)
  */
