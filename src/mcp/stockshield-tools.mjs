@@ -640,6 +640,231 @@ export function createStockShieldTools({
       }
     }),
     backendTool({
+      name: "calculate_stock_position_with_historical_risk",
+      title: "Historical VaR/CVaR-based StockShield position sizing",
+      description: "Calculate a long position from a selected historical Base-pool loss horizon. PayGuard resolves a Coinbase tokenized-stock ticker, loads the existing real hourly Base/USDC history, selects the requested 1h/6h/24h/7d empirical VaR or CVaR threshold, converts that observed loss percentage into an illustrative stop distance, and delegates stop-risk sizing plus optional gap/equity/notional/cash caps to the existing calculate_position engine. Defaults to 95% CVaR. This is historical sizing evidence, not a forecast, stop order, execution guarantee or investment recommendation.",
+      schema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["symbol", "entryPrice", "horizon"],
+        properties: {
+          symbol: { type: "string", pattern: "^[A-Za-z0-9.-]{1,16}$", description: "Coinbase tokenized-stock ticker, for example NVDAc." },
+          entryPrice: { type: "number", exclusiveMinimum: 0, description: "Caller-supplied assumed entry price in USD." },
+          horizon: { type: "string", enum: ["1h", "6h", "24h", "7d"], description: "Historical loss window. Multi-hour windows are rolling and overlapping." },
+          confidenceLevel: { type: "integer", enum: [95, 99], default: 95, description: "Historical confidence level. 99% usually remains unavailable with approximately 30 days of hourly history." },
+          riskMeasure: { type: "string", enum: ["VAR", "CVAR"], default: "CVAR", description: "Use VAR (loss quantile) or CVAR (average loss in the worst tail). Defaults to the more conservative CVAR / Expected Shortfall." },
+          equity: { type: "number", exclusiveMinimum: 0, description: "Account equity in USD. Required with riskPct and for the equity exposure cap." },
+          riskPct: { type: "number", exclusiveMinimum: 0, maximum: 100, description: "Risk budget as a percentage of equity; supply this or fixedRisk." },
+          fixedRisk: { type: "number", exclusiveMinimum: 0, description: "Fixed USD risk budget instead of riskPct." },
+          currentPrice: { type: "number", exclusiveMinimum: 0, description: "Optional caller-supplied current price for exposure context; otherwise entryPrice is used." },
+          adverseExitGapPct: { type: "number", minimum: 0, exclusiveMaximum: 100, description: "Optional caller-defined percentage below the historical-risk-derived stop for a gap-through-stop stress scenario." },
+          maxPositionPctOfEquity: { type: "number", exclusiveMinimum: 0, maximum: 100, description: "Optional maximum position market value as a percentage of equity." },
+          maxPositionNotionalUsd: { type: "number", exclusiveMinimum: 0, description: "Optional maximum gross entry notional in USD." },
+          availableCapitalUsd: { type: "number", exclusiveMinimum: 0, description: "Optional purchase capital available in USD, including configured buy costs in the affordability cap." },
+          ...COST_PROPERTIES
+        }
+      },
+      async run(input) {
+        const symbol = typeof input?.symbol === "string" ? input.symbol.trim() : "";
+        if (!/^[A-Za-z0-9.-]{1,16}$/.test(symbol)) {
+          return envelope("calculate_stock_position_with_historical_risk", now, {
+            status: "INVALID_INPUT",
+            errors: ["symbol must be a valid Coinbase tokenized-stock ticker."]
+          });
+        }
+        if (typeof input?.entryPrice !== "number" || !Number.isFinite(input.entryPrice) || input.entryPrice <= 0) {
+          return envelope("calculate_stock_position_with_historical_risk", now, {
+            status: "INVALID_INPUT",
+            errors: ["entryPrice must be a finite USD amount greater than zero."]
+          });
+        }
+        const riskPctProvided = input?.riskPct !== undefined;
+        const fixedRiskProvided = input?.fixedRisk !== undefined;
+        if (riskPctProvided === fixedRiskProvided) {
+          return envelope("calculate_stock_position_with_historical_risk", now, {
+            status: "INVALID_INPUT",
+            errors: ["Provide exactly one risk budget: riskPct or fixedRisk."]
+          });
+        }
+        if (riskPctProvided && !(typeof input?.equity === "number" && Number.isFinite(input.equity) && input.equity > 0)) {
+          return envelope("calculate_stock_position_with_historical_risk", now, {
+            status: "INVALID_INPUT",
+            errors: ["A finite positive equity value is required when riskPct is used."]
+          });
+        }
+        const horizon = ["1h", "6h", "24h", "7d"].includes(input?.horizon) ? input.horizon : null;
+        if (!horizon) {
+          return envelope("calculate_stock_position_with_historical_risk", now, {
+            status: "INVALID_INPUT",
+            errors: ["horizon must be one of 1h, 6h, 24h or 7d."]
+          });
+        }
+        const confidenceLevel = input?.confidenceLevel ?? 95;
+        if (![95, 99].includes(confidenceLevel)) {
+          return envelope("calculate_stock_position_with_historical_risk", now, {
+            status: "INVALID_INPUT",
+            errors: ["confidenceLevel must be 95 or 99."]
+          });
+        }
+        const riskMeasure = input?.riskMeasure ?? "CVAR";
+        if (!["VAR", "CVAR"].includes(riskMeasure)) {
+          return envelope("calculate_stock_position_with_historical_risk", now, {
+            status: "INVALID_INPUT",
+            errors: ["riskMeasure must be VAR or CVAR."]
+          });
+        }
+
+        let history;
+        try {
+          history = await historyFetcher({ symbol });
+        } catch (error) {
+          const message = error instanceof StockShieldHistoryError
+            ? error.message
+            : "StockShield hourly market history is unavailable.";
+          return envelope("calculate_stock_position_with_historical_risk", now, {
+            status: "UNAVAILABLE",
+            errors: [message],
+            sources: [{ operation: "stockshield_hourly_ohlcv", state: "UNAVAILABLE", provider: "GeckoTerminal Base pool OHLCV" }],
+            limitations: ["No historical-risk-based position size is calculated without real hourly market history."]
+          });
+        }
+
+        const historical = analyzeHistoricalStockRisk(history);
+        const selected = historical?.historical_loss_risk?.horizons?.[horizon]?.[`confidence_${confidenceLevel}`] ?? null;
+        const lossPct = selected?.status === "AVAILABLE"
+          ? (riskMeasure === "VAR" ? selected.var_loss_pct : selected.cvar_loss_pct)
+          : null;
+        const metricBase = {
+          symbol: historical?.symbol ?? symbol,
+          horizon,
+          confidence_pct: confidenceLevel,
+          risk_measure: riskMeasure,
+          metric_status: selected?.status ?? "NOT_AVAILABLE",
+          sample_count: selected?.sample_count ?? null,
+          required_sample_count: selected?.required_sample_count ?? null,
+          tail_sample_count: selected?.tail_sample_count ?? null,
+          required_tail_sample_count: selected?.required_tail_sample_count ?? null,
+          historical_loss_pct: Number.isFinite(lossPct) ? lossPct : null,
+          latest_base_pool_close_usd: historical?.latest_base_pool_close_usd ?? null,
+          history_source: historical?.history_source ?? history?.source ?? "GeckoTerminal Base pool OHLCV",
+          history_checked_at: historical?.checked_at ?? history?.checked_at ?? null
+        };
+        if (history?.status !== "AVAILABLE" || selected?.status !== "AVAILABLE" || !Number.isFinite(lossPct)) {
+          const reason = selected?.status === "INSUFFICIENT_DATA" || selected?.status === "INSUFFICIENT_TAIL_SAMPLES"
+            ? `The selected ${horizon} ${confidenceLevel}% ${riskMeasure} statistic is ${selected.status.toLowerCase().replaceAll("_", " ")}.`
+            : historical?.reason ?? "The selected historical loss statistic is unavailable.";
+          return envelope("calculate_stock_position_with_historical_risk", now, {
+            status: "PARTIAL",
+            data: { historical_risk_sizing: { ...metricBase, reason } },
+            sources: [{
+              operation: "stockshield_hourly_ohlcv",
+              state: history?.status === "AVAILABLE" ? "OBSERVED_BUT_RISK_SAMPLE_INSUFFICIENT" : history?.status ?? "UNAVAILABLE",
+              provider: metricBase.history_source,
+              checked_at: metricBase.history_checked_at,
+              contract_address: historical?.contract_address ?? history?.contract_address ?? null
+            }],
+            limitations: ["Position sizing is withheld when the requested historical horizon/confidence sample is unavailable. Missing tail-risk evidence is never treated as zero."]
+          });
+        }
+        if (!(lossPct > 0)) {
+          return envelope("calculate_stock_position_with_historical_risk", now, {
+            status: "PARTIAL",
+            data: {
+              historical_risk_sizing: {
+                ...metricBase,
+                reason: "The selected historical tail contains no positive loss estimate. PayGuard will not treat that as zero risk or manufacture a position size."
+              }
+            },
+            sources: [{ operation: "stockshield_hourly_ohlcv", state: "OBSERVED", provider: metricBase.history_source, checked_at: metricBase.history_checked_at }],
+            limitations: ["A non-positive historical tail loss is not evidence of zero future risk; no position size is calculated from it."]
+          });
+        }
+        if (lossPct >= 100) {
+          return envelope("calculate_stock_position_with_historical_risk", now, {
+            status: "PARTIAL",
+            data: { historical_risk_sizing: { ...metricBase, reason: "The selected historical tail loss is at least 100% of entry value; no positive synthetic stop price can be derived." } },
+            sources: [{ operation: "stockshield_hourly_ohlcv", state: "OBSERVED", provider: metricBase.history_source, checked_at: metricBase.history_checked_at }],
+            limitations: ["A non-positive synthetic stop price is not passed to the position calculator."]
+          });
+        }
+
+        const stopDistanceUsd = input.entryPrice * lossPct / 100;
+        const historicalStopPrice = input.entryPrice - stopDistanceUsd;
+        const positionTool = calculatorTools(now).find(tool => tool.name === "calculate_position");
+        if (!positionTool) {
+          return envelope("calculate_stock_position_with_historical_risk", now, {
+            status: "UNAVAILABLE",
+            errors: ["The existing position-sizing calculator is unavailable."]
+          });
+        }
+        const sizingInput = { ...input, stopLoss: historicalStopPrice, currentPrice: input.currentPrice ?? input.entryPrice };
+        delete sizingInput.symbol;
+        delete sizingInput.horizon;
+        delete sizingInput.confidenceLevel;
+        delete sizingInput.riskMeasure;
+        const sizing = await positionTool.run(sizingInput);
+        if (sizing?.status !== "OK") {
+          return envelope("calculate_stock_position_with_historical_risk", now, {
+            status: sizing?.status ?? "UNAVAILABLE",
+            data: sizing?.data ?? null,
+            errors: sizing?.errors ?? [],
+            sources: sizing?.sources ?? [],
+            limitations: sizing?.limitations ?? [],
+            extra: { warnings: sizing?.warnings ?? [], assumptions: sizing?.assumptions ?? {} }
+          });
+        }
+
+        const latestClose = Number.isFinite(historical.latest_base_pool_close_usd) ? historical.latest_base_pool_close_usd : null;
+        const entryDeviationPct = latestClose !== null && latestClose > 0
+          ? (input.entryPrice / latestClose - 1) * 100
+          : null;
+        const data = {
+          ...sizing.data,
+          historical_risk_sizing: {
+            ...metricBase,
+            entry_price_usd: input.entryPrice,
+            historical_loss_usd_per_unit: stopDistanceUsd,
+            synthetic_stop_price_usd: historicalStopPrice,
+            entry_price_vs_latest_base_close_pct: entryDeviationPct,
+            interpretation: "Historical VaR/CVaR converted into an illustrative stop-distance input for the existing deterministic position calculator; this is not an order or forecast."
+          },
+          sizing_method: "existing calculate_position engine using an empirical historical loss threshold as the stop-distance assumption"
+        };
+        const extraWarnings = [...(sizing.warnings ?? [])];
+        if (entryDeviationPct !== null && Math.abs(entryDeviationPct) > 5) {
+          extraWarnings.push({
+            code: "ENTRY_PRICE_DIFFERS_FROM_HISTORY",
+            message: "The caller-supplied entry price differs from the latest Base-pool hourly close by more than 5%; review the historical risk reference and entry assumption."
+          });
+        }
+        return envelope("calculate_stock_position_with_historical_risk", now, {
+          status: "OK",
+          data,
+          sources: [
+            ...(sizing.sources ?? []),
+            {
+              operation: "stockshield_hourly_ohlcv",
+              state: "OBSERVED",
+              provider: metricBase.history_source,
+              checked_at: metricBase.history_checked_at,
+              contract_address: historical.contract_address ?? history.contract_address ?? null
+            }
+          ],
+          limitations: [
+            "VaR/CVaR are historical Base DEX pool loss statistics, not forecasts or official underlying-stock exchange loss distributions.",
+            "The derived synthetic stop is used only for deterministic sizing. It is not placed, monitored or guaranteed to fill.",
+            "The 6h, 24h and 7d samples are overlapping rolling windows and are statistically dependent.",
+            "The entry price and risk budget are caller-supplied. Actual market impact, executable exit depth and non-fill risk are not modeled.",
+            "The central StockShield security gate, live quote, liquidity and balance checks remain separate and mandatory before any transaction decision."
+          ],
+          extra: {
+            warnings: extraWarnings,
+            assumptions: sizing.assumptions ?? {}
+          }
+        });
+      }
+    }),
+    backendTool({
       name: "prepare_stock_buy_intent",
       title: "Prepare a Base stock buy quote",
       description: "Prepare a Base Mainnet USDC-to-tokenized-stock quote using the existing StockShield inspection, 0x Swap API quote, Settler registry verification and fail-closed buy gate. This is quote preparation only: it never signs, approves, submits or broadcasts. A blocked result is normal when evidence is missing or server execution is disabled. Use for: preparing a user's requested stock purchase for separate wallet review.",
@@ -1747,5 +1972,5 @@ function freezeTool(def) {
 export const STOCKSHIELD_TOOL_NAMES = Object.freeze([
   "search_stocks", "get_stock_details", "get_stock_price", "get_stock_liquidity", "get_stock_market_overview",
   "compare_stock_markets", "verify_stock_contract", "get_stock_nav", "get_stock_risk_report", "analyze_stock_quantitative_risk", "analyze_stock_portfolio_risk", "calculate_position", "calculate_risk",
-  "prepare_stock_buy_intent", "prepare_stock_sell_quote", "calculate_pre_transaction_safety", "calculate_stock_position_with_atr"
+  "prepare_stock_buy_intent", "prepare_stock_sell_quote", "calculate_pre_transaction_safety", "calculate_stock_position_with_atr", "calculate_stock_position_with_historical_risk"
 ]);

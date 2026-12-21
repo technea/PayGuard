@@ -336,6 +336,108 @@ test("quantitative risk tool calculates historical Base-pool risk and withholds 
   assert.ok(r.interpretation.meaning.some(line => /overlapping rolling windows/.test(line)));
 });
 
+test("historical-risk sizing converts 7d 95% CVaR into a constrained position using fixed USD risk", async () => {
+  const base = testHistory("AAPLc");
+  const downsideRows = [];
+  let close = 100;
+  for (let index = 0; index < 720; index += 1) {
+    const open = close;
+    close = open * (index % 9 === 0 ? 0.98 : index % 5 === 0 ? 1.002 : 1.0003);
+    downsideRows.push({
+      timestamp: base.intervals["1m"][index].timestamp,
+      open,
+      high: Math.max(open, close) * 1.002,
+      low: Math.min(open, close) * 0.998,
+      close,
+      volume_usd: 1000
+    });
+  }
+  const list = createStockShieldTools({
+    now: NOW,
+    historyFetcher: async () => ({
+      ...base,
+      intervals: { "24h": downsideRows.slice(-24), "7d": downsideRows.slice(-168), "1m": downsideRows }
+    })
+  });
+  const tool = list.find(item => item.name === "calculate_stock_position_with_historical_risk");
+  const r = await tool.run({
+    symbol: "AAPLc",
+    entryPrice: 100,
+    horizon: "7d",
+    confidenceLevel: 95,
+    riskMeasure: "CVAR",
+    fixedRisk: 500,
+    maxPositionNotionalUsd: 500
+  });
+  assert.equal(r.status, "OK");
+  assert.equal(r.data.historical_risk_sizing.horizon, "7d");
+  assert.equal(r.data.historical_risk_sizing.confidence_pct, 95);
+  assert.equal(r.data.historical_risk_sizing.risk_measure, "CVAR");
+  assert.ok(r.data.historical_risk_sizing.historical_loss_pct > 0);
+  assert.ok(r.data.historical_risk_sizing.synthetic_stop_price_usd < 100);
+  assert.ok(r.data.risk_sized_quantity > 0);
+  assert.equal(r.data.recommended_position.binding_constraints.includes("max_position_notional_usd"), true);
+  assert.equal(r.data.recommended_position.exposure_pct_of_equity, null);
+  assert.ok(r.interpretation.headline.includes("7d"));
+  assert.ok(r.interpretation.meaning.some(line => /not a forecast/.test(line)));
+});
+
+test("historical-risk sizing withholds position when 99% weekly tail is under-sampled", async () => {
+  const call = tools({});
+  const r = await call("calculate_stock_position_with_historical_risk", {
+    symbol: "AAPLc",
+    entryPrice: 100,
+    horizon: "7d",
+    confidenceLevel: 99,
+    riskMeasure: "CVAR",
+    equity: 10000,
+    riskPct: 1
+  });
+  assert.equal(r.status, "PARTIAL");
+  assert.equal(r.data.historical_risk_sizing.metric_status, "INSUFFICIENT_DATA");
+  assert.equal(r.data.historical_risk_sizing.historical_loss_pct, null);
+  assert.match(r.data.historical_risk_sizing.reason, /insufficient data/);
+});
+
+test("historical-risk sizing does not size from a sample with no positive loss tail", async () => {
+  const base = testHistory("AAPLc");
+  const increasingRows = base.intervals["1m"].map((row, index) => {
+    const close = 100 + index * 0.1;
+    return { ...row, open: close, high: close + 0.05, low: close - 0.05, close };
+  });
+  const list = createStockShieldTools({
+    now: NOW,
+    historyFetcher: async () => ({
+      ...base,
+      intervals: { "24h": increasingRows.slice(-24), "7d": increasingRows.slice(-168), "1m": increasingRows }
+    })
+  });
+  const tool = list.find(item => item.name === "calculate_stock_position_with_historical_risk");
+  const r = await tool.run({
+    symbol: "AAPLc", entryPrice: 100, horizon: "7d",
+    confidenceLevel: 95, riskMeasure: "CVAR",
+    equity: 10000, riskPct: 1
+  });
+  assert.equal(r.status, "PARTIAL");
+  assert.ok(r.data.historical_risk_sizing.historical_loss_pct <= 0);
+  assert.match(r.data.historical_risk_sizing.reason, /no positive loss estimate/);
+});
+
+test("historical-risk sizing rejects an invalid horizon before history lookup", async () => {
+  let calls = 0;
+  const list = createStockShieldTools({
+    now: NOW,
+    historyFetcher: async () => { calls += 1; return testHistory("AAPLc"); }
+  });
+  const tool = list.find(item => item.name === "calculate_stock_position_with_historical_risk");
+  const r = await tool.run({
+    symbol: "AAPLc", entryPrice: 100, horizon: "30d",
+    fixedRisk: 100
+  });
+  assert.equal(r.status, "INVALID_INPUT");
+  assert.equal(calls, 0);
+});
+
 test("ATR position sizing derives a stop from real hourly history and reuses the position calculator", async () => {
   const call = tools({});
   const r = await call("calculate_stock_position_with_atr", {
@@ -492,6 +594,7 @@ test("every tool result carries an interpretation and keeps read-only/advisory f
     get_stock_risk_report: { address: ADDR }, analyze_stock_quantitative_risk: { symbol: "AAPLc" },
     analyze_stock_portfolio_risk: { equityUsd: 10000, positions: [{ symbol: "AAPLc", marketValueUsd: 5000 }, { symbol: "NVDAc", marketValueUsd: 5000 }] },
     calculate_stock_position_with_atr: { symbol: "AAPLc", equity: 10000, riskPct: 1, entryPrice: 100, atrMultiplier: 2 },
+    calculate_stock_position_with_historical_risk: { symbol: "AAPLc", entryPrice: 100, horizon: "7d", fixedRisk: 100 },
     calculate_position: { equity: 1000, riskPct: 1, entryPrice: 10, stopLoss: 9 }, calculate_risk: { quantity: 1, entryPrice: 10, currentPrice: 10 },
     prepare_stock_buy_intent: { stockAddress: ADDR, taker: ADDR, usdcAmount: "0.01" },
     prepare_stock_sell_quote: { stockAddress: ADDR, taker: ADDR, stockAmount: "1" },

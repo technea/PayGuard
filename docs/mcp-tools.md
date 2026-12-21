@@ -438,6 +438,18 @@ The tool requires 14 consecutive hourly true-range observations. If real history
 
 **Important:** This calculates a stop input for sizing; it does not place or monitor a stop order, guarantee an exit, or estimate the chance of a stop-limit non-fill. ATR is computed from Base DEX pool prices, not official underlying-stock exchange prices. Fees and slippage remain the existing calculator's caller assumptions/defaults, not live quotes. The central security gate, liquidity checks, live quote and balance checks remain separate prerequisites for any transaction decision.
 
+## Historical VaR/CVaR-based StockShield position sizing (read-only MCP)
+
+### `calculate_stock_position_with_historical_risk`
+
+Accepts a Coinbase tokenized-stock ticker, caller entry price, one historical horizon (`1h`, `6h`, `24h`, `7d`), exactly one risk budget (`riskPct` plus equity or `fixedRisk`), and an optional confidence level (95% default) and loss measure (`CVAR` default; `VAR` optional). It reuses the Coinbase stock directory and existing `getStockShieldHistory` service.
+
+The tool selects the requested empirical historical loss threshold, converts a positive loss percentage into an illustrative stop distance from the caller entry price, then passes that stop input through the existing `calculate_position` engine. The returned position therefore still respects the existing stop-risk, optional gap-stress, equity-exposure, gross-notional and available-capital limits.
+
+**Fail-closed sizing rules:** If the requested horizon/confidence does not meet the historical sample/tail thresholds, if the selected statistic is non-positive, or if it implies a non-positive synthetic stop price, PayGuard withholds the size. It never converts missing historical loss into zero. The result reports the selected measure, horizon, confidence, sample counts, tail sample count, history timestamp and caller-entry deviation from the latest Base-pool close.
+
+This is historical sizing evidence, not a forecast, a guarantee of future loss, or a placed/monitored stop. The statistics use Base DEX pool observations, not official underlying-stock exchange data. Multi-hour windows overlap and are statistically dependent. Actual executable exit depth, market impact and non-fill are not modeled; the central security gate and fresh liquidity/quote/balance checks remain separate.
+
 ## Historical StockShield portfolio risk (read-only MCP)
 
 ### `analyze_stock_portfolio_risk`
