@@ -394,6 +394,17 @@ export function analyzeHistoricalStockPortfolioRisk({ equityUsd, positions } = {
   const portfolioVolatility = portfolioHourlyVolatility !== null
     ? portfolioHourlyVolatility * Math.sqrt(HOURS_PER_YEAR_24_7) * 100
     : null;
+  const weightedStandaloneHourlyVolatility = weights.reduce((sum, weight, index) => sum + weight * standardDeviations[index], 0);
+  const diversificationRatio = portfolioHourlyVolatility > 0
+    ? weightedStandaloneHourlyVolatility / portfolioHourlyVolatility
+    : null;
+  const pairwiseCorrelations = [];
+  for (let i = 0; i < correlation.length; i += 1) {
+    for (let j = i + 1; j < correlation.length; j += 1) {
+      if (correlation[i][j] !== null) pairwiseCorrelations.push(correlation[i][j]);
+    }
+  }
+  const averagePairwiseCorrelation = pairwiseCorrelations.length ? mean(pairwiseCorrelations) : null;
   const portfolioVaR95 = historicalTailRisk(
     portfolioReturns.map(value => ({ simple_return_pct: value * 100 })),
     95, MIN_PORTFOLIO_RETURNS, MIN_VAR95_TAIL
@@ -445,6 +456,8 @@ export function analyzeHistoricalStockPortfolioRisk({ equityUsd, positions } = {
     portfolio_statistics: {
       realized_volatility_annualized_pct: portfolioVolatility,
       observed_hourly_volatility_pct: observedPortfolioVolatility * 100,
+      diversification_ratio: diversificationRatio,
+      average_pairwise_correlation: averagePairwiseCorrelation,
       empirical_historical_loss_risk: {
         confidence_95: portfolioVaR95,
         confidence_99: portfolioVaR99
