@@ -19,6 +19,17 @@
   const $buy = $("executeBuyBtn");
   const $buyBadge = $("buy-badge");
   const $buyExplorer = $("buyExplorerLink");
+  const $sellAmount = $("sellStockAmount");
+  const $sellQuote = $("getSellQuoteBtn");
+  const $sell = $("executeSellBtn");
+  const $sellBadge = $("sell-badge");
+  const $sellStatus = $("sellQuoteStatus");
+  const $sellResult = $("sellQuoteResult");
+  const $sellExplorer = $("sellExplorerLink");
+  const $x402Button = $("getX402QuoteBtn");
+  const $x402Badge = $("x402-badge");
+  const $x402Status = $("x402PaymentStatus");
+  const $x402Result = $("x402PaymentResult");
   const $dashboardStatus = $("walletDashboardStatus");
   const $portfolioBadge = $("portfolio-badge");
   const $portfolioTotals = $("portfolioTotals");
@@ -37,6 +48,8 @@
   let stockBuyFeatureFlags = {
     buyQuoteEnabled: false,
     buyExecutionEnabled: false,
+    sellExecutionEnabled: false,
+    zeroExX402Enabled: false,
     walletDashboardEnabled: false,
     productionReady: false
   };
@@ -49,7 +62,10 @@
   let walletPortfolioComplete = false;
   let walletLivePrices = new Map();
   let latestBuyContext = null;
+  let latestSellContext = null;
   let buyInProgress = false;
+  let sellInProgress = false;
+  let x402InProgress = false;
 
   let helperModulePromise;
   function getWalletHelpers() {
@@ -142,6 +158,8 @@
       stockBuyFeatureFlags = {
         buyQuoteEnabled: flags.buyQuoteEnabled === true,
         buyExecutionEnabled: flags.buyExecutionEnabled === true,
+        sellExecutionEnabled: flags.sellExecutionEnabled === true,
+        zeroExX402Enabled: flags.zeroExX402Enabled === true,
         walletDashboardEnabled: flags.walletDashboardEnabled === true,
         productionReady: false
       };
@@ -149,6 +167,8 @@
       stockBuyFeatureFlags = {
         buyQuoteEnabled: false,
         buyExecutionEnabled: false,
+        sellExecutionEnabled: false,
+        zeroExX402Enabled: false,
         walletDashboardEnabled: false,
         productionReady: false
       };
@@ -160,7 +180,20 @@
   function updateControlAvailability() {
     const connected = Boolean(connectedWalletAddress);
     $quote.disabled = !connected || !$stock.value || !stockBuyFeatureFlags.buyQuoteEnabled || buyInProgress;
+    $sellQuote.disabled = !connected || !$stock.value || !stockBuyFeatureFlags.buyQuoteEnabled || sellInProgress;
+    $sell.disabled = sellInProgress || !latestSellContext || !stockBuyFeatureFlags.sellExecutionEnabled;
+    $x402Button.disabled = !connected || !$stock.value || !stockBuyFeatureFlags.zeroExX402Enabled || x402InProgress;
     $refresh.disabled = !connected || !stockBuyFeatureFlags.walletDashboardEnabled;
+    $("sell-stock-symbol").textContent = selectedStock()?.symbol || "selected stock";
+    if (!stockBuyFeatureFlags.sellExecutionEnabled) {
+      $sellBadge.textContent = "EXECUTION DISABLED";
+      $sellBadge.className = "status warn";
+    }
+    if (!stockBuyFeatureFlags.zeroExX402Enabled) {
+      $x402Badge.textContent = "PAYMENTS DISABLED";
+      $x402Badge.className = "status warn";
+      $x402Button.textContent = "Pay $0.02 · Get price + quote";
+    }
     $connect.textContent = connected ? "Wallet connected" : "Connect wallet";
     $walletBadge.textContent = connected ? "CONNECTED · BASE" : "DISCONNECTED";
     $walletBadge.className = "status " + (connected ? "ok" : "warn");
