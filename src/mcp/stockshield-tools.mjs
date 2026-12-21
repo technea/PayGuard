@@ -17,6 +17,8 @@ import { proxyStockShieldRequest } from "../stockshield-proxy.mjs";
 import { prepareStockBuyQuote } from "../stockshield-buy-preparation.mjs";
 import { prepareStockSellQuote } from "../stockshield-sell-preparation.mjs";
 import { calculateTrade } from "../../public/assets/js/calculators-core.js";
+import { getStockShieldHistory } from "../stockshield-history.mjs";
+import { analyzeHistoricalStockRisk } from "./stockshield-quantitative-risk.mjs";
 import { interpretResult } from "./stockshield-interpret.mjs";
 import { currentClientIp } from "./request-context.mjs";
 import { calculatePreTransactionSafety } from "./pre-transaction-calculator.mjs";
@@ -123,7 +125,8 @@ export function createStockShieldTools({
   priceInspector = inspectZeroExPrice,
   walletStateReader = readBasePreTransactionState,
   tokenSecurityInspector = checkTokenSecurity,
-  spotPriceFetcher = symbol => fetchCoinbaseSpotPrice(symbol)
+  spotPriceFetcher = symbol => fetchCoinbaseSpotPrice(symbol),
+  historyFetcher = getStockShieldHistory
 } = {}) {
   const defs = [
     backendTool({
@@ -307,6 +310,56 @@ export function createStockShieldTools({
         return envelope("get_stock_risk_report", now, {
           status: r.ok ? "OK" : "UNAVAILABLE", data: r.body, sources: [r.source],
           limitations: ["Results are observations, not an audit or investment advice."]
+        });
+      }
+    }),
+    backendTool({
+      name: "analyze_stock_quantitative_risk",
+      title: "Historical StockShield quantitative risk",
+      description: "Analyze real hourly Base/USDC pool OHLCV for a Coinbase tokenized-stock symbol. Returns historical realized volatility, drawdown, ATR and sample-qualified one-hour VaR/CVaR, plus NAV premium/discount when fresh NAV is available. Uses the existing StockShield history service; no prices are fabricated. This is historical risk analysis, not a forecast or trade recommendation.",
+      schema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["symbol"],
+        properties: {
+          symbol: { type: "string", pattern: "^[A-Za-z0-9.-]{1,16}$", description: "Coinbase tokenized-stock ticker, for example NVDAc. Must be present in the Coinbase tokenized-stock directory." }
+        }
+      },
+      async run(input) {
+        const symbol = typeof input?.symbol === "string" ? input.symbol.trim() : "";
+        if (!/^[A-Za-z0-9.-]{1,16}$/.test(symbol)) {
+          return envelope("analyze_stock_quantitative_risk", now, {
+            status: "INVALID_INPUT",
+            errors: ["symbol must be a valid Coinbase tokenized-stock ticker (1 to 16 letters, digits, dot or hyphen)."]
+          });
+        }
+        let history;
+        try {
+          history = await historyFetcher({ symbol });
+        } catch (error) {
+          const unavailableMessage = typeof error?.message === "string" && error.message.length <= 240
+            ? error.message
+            : "StockShield hourly market history is unavailable.";
+          return envelope("analyze_stock_quantitative_risk", now, {
+            status: "UNAVAILABLE",
+            errors: [unavailableMessage],
+            sources: [{ operation: "stockshield_hourly_ohlcv", state: "UNAVAILABLE", provider: "GeckoTerminal Base pool OHLCV" }],
+            limitations: ["No historical risk conclusion is produced when the market-history provider fails."]
+          });
+        }
+        const data = analyzeHistoricalStockRisk(history);
+        const hasRealHistory = data.status === "AVAILABLE";
+        return envelope("analyze_stock_quantitative_risk", now, {
+          status: hasRealHistory ? "OK" : "PARTIAL",
+          data,
+          sources: [{
+            operation: "stockshield_hourly_ohlcv",
+            state: hasRealHistory ? "OBSERVED" : "NO_REAL_DATA",
+            provider: data.history_source ?? "GeckoTerminal Base pool OHLCV",
+            checked_at: data.checked_at ?? null,
+            contract_address: data.contract_address ?? null
+          }],
+          limitations: data.limitations ?? ["No real hourly OHLCV history was available; statistical risk metrics were not calculated."]
         });
       }
     }),
@@ -1411,6 +1464,6 @@ function freezeTool(def) {
 
 export const STOCKSHIELD_TOOL_NAMES = Object.freeze([
   "search_stocks", "get_stock_details", "get_stock_price", "get_stock_liquidity", "get_stock_market_overview",
-  "compare_stock_markets", "verify_stock_contract", "get_stock_nav", "get_stock_risk_report", "calculate_position", "calculate_risk",
+  "compare_stock_markets", "verify_stock_contract", "get_stock_nav", "get_stock_risk_report", "analyze_stock_quantitative_risk", "calculate_position", "calculate_risk",
   "prepare_stock_buy_intent", "prepare_stock_sell_quote", "calculate_pre_transaction_safety"
 ]);
