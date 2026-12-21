@@ -294,7 +294,9 @@ export function extractVerifiedSellFill(record, receipt) {
   const proceeds = usdcIn - usdcOut;
   const expectedSold = BigInt(record.stockAmountAtomic);
   const minProceeds = BigInt(record.minUsdcOutputAtomic);
-  if (sold !== expectedSold || proceeds < minProceeds) {
+  // Do not allow offsetting inbound stock transfers in the same receipt to
+  // disguise a larger gross disposal as the requested net sell quantity.
+  if (stockOut !== expectedSold || stockIn !== 0n || sold !== expectedSold || proceeds < minProceeds) {
     return unavailable("Receipt does not prove the exact stock amount sold and at least the quoted minimum Base USDC proceeds.");
   }
   const gasUsed = receipt.gasUsed === undefined || receipt.gasUsed === null ? null : BigInt(receipt.gasUsed);
