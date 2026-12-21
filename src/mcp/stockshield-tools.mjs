@@ -465,6 +465,181 @@ export function createStockShieldTools({
       }
     }),
     backendTool({
+      name: "calculate_stock_position_with_atr",
+      title: "ATR-based StockShield position sizing",
+      description: "Calculate a risk-budgeted long position using a stop level derived from real historical Base/USDC hourly ATR. PayGuard resolves the ticker through Coinbase and reuses StockShield's existing OHLCV history, then delegates all stop-risk, gap-stress and optional equity/notional/cash caps to the existing calculate_position engine. The entry price, ATR multiple, risk budget and optional caps are explicit inputs. This estimates a stop level; it does not place a stop order or guarantee exit execution.",
+      schema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["symbol", "entryPrice", "atrMultiplier"],
+        properties: {
+          symbol: { type: "string", pattern: "^[A-Za-z0-9.-]{1,16}$", description: "Coinbase tokenized-stock ticker, for example NVDAc." },
+          equity: { type: "number", exclusiveMinimum: 0, description: "Account equity in USD. Required when riskPct is used or when the equity exposure cap is supplied." },
+          riskPct: { type: "number", exclusiveMinimum: 0, maximum: 100, description: "Risk budget as a percentage of account equity. Supply this or fixedRisk." },
+          fixedRisk: { type: "number", exclusiveMinimum: 0, description: "Fixed USD risk budget instead of riskPct." },
+          entryPrice: { type: "number", exclusiveMinimum: 0, description: "Caller-supplied assumed entry price in USD. ATR is sourced from the Base DEX pool history." },
+          atrMultiplier: { type: "number", exclusiveMinimum: 0, maximum: 10, description: "Positive multiplier applied to the 14-hour ATR to calculate the illustrative stop distance." },
+          currentPrice: { type: "number", exclusiveMinimum: 0, description: "Optional caller-supplied current price for the calculator's exposure and P&L context; otherwise entryPrice is used." },
+          adverseExitGapPct: { type: "number", minimum: 0, exclusiveMaximum: 100, description: "Optional caller-defined percentage below the ATR-derived stop for a gap-through-stop stress scenario; not a forecast." },
+          maxPositionPctOfEquity: { type: "number", exclusiveMinimum: 0, maximum: 100, description: "Optional maximum position market value as a percentage of equity." },
+          maxPositionNotionalUsd: { type: "number", exclusiveMinimum: 0, description: "Optional maximum gross entry notional in USD." },
+          availableCapitalUsd: { type: "number", exclusiveMinimum: 0, description: "Optional purchase capital available in USD, including configured buy costs in the affordability cap." },
+          ...COST_PROPERTIES
+        }
+      },
+      async run(input) {
+        const symbol = typeof input?.symbol === "string" ? input.symbol.trim() : "";
+        if (!/^[A-Za-z0-9.-]{1,16}$/.test(symbol)) {
+          return envelope("calculate_stock_position_with_atr", now, {
+            status: "INVALID_INPUT",
+            errors: ["symbol must be a valid Coinbase tokenized-stock ticker."]
+          });
+        }
+        if (typeof input?.entryPrice !== "number" || !Number.isFinite(input.entryPrice) || input.entryPrice <= 0) {
+          return envelope("calculate_stock_position_with_atr", now, {
+            status: "INVALID_INPUT",
+            errors: ["entryPrice must be a finite USD amount greater than zero."]
+          });
+        }
+        if (typeof input?.atrMultiplier !== "number" || !Number.isFinite(input.atrMultiplier) || input.atrMultiplier <= 0 || input.atrMultiplier > 10) {
+          return envelope("calculate_stock_position_with_atr", now, {
+            status: "INVALID_INPUT",
+            errors: ["atrMultiplier must be greater than zero and no more than 10."]
+          });
+        }
+        if ((input?.riskPct === undefined) === (input?.fixedRisk === undefined)) {
+          return envelope("calculate_stock_position_with_atr", now, {
+            status: "INVALID_INPUT",
+            errors: ["Provide exactly one risk budget: riskPct or fixedRisk."]
+          });
+        }
+        let history;
+        try {
+          history = await historyFetcher({ symbol });
+        } catch (error) {
+          const message = error instanceof StockShieldHistoryError
+            ? error.message
+            : "StockShield hourly market history is unavailable.";
+          return envelope("calculate_stock_position_with_atr", now, {
+            status: "UNAVAILABLE",
+            errors: [message],
+            sources: [{ operation: "stockshield_hourly_ohlcv", state: "UNAVAILABLE", provider: "GeckoTerminal Base pool OHLCV" }],
+            limitations: ["No ATR-based position size is calculated without the existing real hourly market-history service."]
+          });
+        }
+        const risk = analyzeHistoricalStockRisk(history);
+        const month = risk?.period_metrics?.["1m"] ?? {};
+        const atrUsd = month.atr_14_usd;
+        const atrSampleCount = month.atr_sample_count;
+        if (history?.status !== "AVAILABLE" || !(Number.isFinite(atrUsd) && atrUsd > 0) || atrSampleCount !== 14) {
+          return envelope("calculate_stock_position_with_atr", now, {
+            status: "PARTIAL",
+            data: {
+              symbol: risk?.symbol ?? symbol,
+              history_status: risk?.status ?? "UNAVAILABLE",
+              atr_14_usd: Number.isFinite(atrUsd) ? atrUsd : null,
+              atr_sample_count: Number.isFinite(atrSampleCount) ? atrSampleCount : null,
+              latest_base_pool_close_usd: month.latest_close_usd ?? null,
+              reason: risk?.reason ?? "Fourteen consecutive hourly ranges are required for an ATR-based stop."
+            },
+            sources: [{
+              operation: "stockshield_hourly_ohlcv",
+              state: history?.status === "AVAILABLE" ? "OBSERVED_BUT_ATR_INSUFFICIENT" : history?.status ?? "UNAVAILABLE",
+              provider: history?.source ?? "GeckoTerminal Base pool OHLCV",
+              checked_at: history?.checked_at ?? null,
+              contract_address: history?.contract_address ?? null
+            }],
+            limitations: ["ATR-based sizing is withheld when there is no real history or fewer than 14 consecutive hourly ranges. Missing data is never converted to zero."]
+          });
+        }
+        const stopDistanceUsd = atrUsd * input.atrMultiplier;
+        const atrStopPrice = input.entryPrice - stopDistanceUsd;
+        if (!(Number.isFinite(atrStopPrice) && atrStopPrice > 0 && atrStopPrice < input.entryPrice)) {
+          return envelope("calculate_stock_position_with_atr", now, {
+            status: "INVALID_INPUT",
+            errors: ["The selected ATR multiplier produces a non-positive stop price. Reduce the multiplier or review the entry price."]
+          });
+        }
+
+        const positionTool = calculatorTools(now).find(tool => tool.name === "calculate_position");
+        if (!positionTool) {
+          return envelope("calculate_stock_position_with_atr", now, {
+            status: "UNAVAILABLE",
+            errors: ["The existing position-sizing calculator is unavailable."]
+          });
+        }
+        const sizing = await positionTool.run({
+          ...input,
+          stopLoss: atrStopPrice,
+          currentPrice: input.currentPrice ?? input.entryPrice
+        });
+        if (sizing?.status !== "OK") {
+          return envelope("calculate_stock_position_with_atr", now, {
+            status: sizing?.status ?? "UNAVAILABLE",
+            data: sizing?.data ?? null,
+            errors: sizing?.errors ?? [],
+            sources: sizing?.sources ?? [],
+            limitations: sizing?.limitations ?? [],
+            extra: { warnings: sizing?.warnings ?? [], assumptions: sizing?.assumptions ?? {} }
+          });
+        }
+
+        const latestClose = Number.isFinite(month.latest_close_usd) ? month.latest_close_usd : null;
+        const entryDeviationPct = latestClose !== null && latestClose > 0
+          ? (input.entryPrice / latestClose - 1) * 100
+          : null;
+        const data = {
+          ...sizing.data,
+          atr_stop: {
+            symbol: risk.symbol ?? symbol,
+            atr_14_usd: atrUsd,
+            atr_14_pct_of_latest_close: month.atr_14_pct ?? null,
+            atr_sample_count: atrSampleCount,
+            atr_multiplier: input.atrMultiplier,
+            entry_price_usd: input.entryPrice,
+            stop_distance_usd: stopDistanceUsd,
+            stop_price_usd: atrStopPrice,
+            latest_base_pool_close_usd: latestClose,
+            entry_price_vs_latest_base_close_pct: entryDeviationPct,
+            history_source: risk.history_source ?? history.source ?? "GeckoTerminal Base pool OHLCV",
+            history_checked_at: risk.checked_at ?? history.checked_at ?? null
+          },
+          sizing_method: "existing calculate_position engine using an ATR-derived stop; all optional caps remain separate hard constraints"
+        };
+        const extraWarnings = [...(sizing.warnings ?? [])];
+        if (entryDeviationPct !== null && Math.abs(entryDeviationPct) > 5) {
+          extraWarnings.push({
+            code: "ENTRY_PRICE_DIFFERS_FROM_HISTORY",
+            message: "The caller-supplied entry price differs from the latest Base-pool hourly close by more than 5%; review the ATR reference and entry assumption."
+          });
+        }
+        return envelope("calculate_stock_position_with_atr", now, {
+          status: "OK",
+          data,
+          sources: [
+            ...(sizing.sources ?? []),
+            {
+              operation: "stockshield_hourly_ohlcv",
+              state: "OBSERVED",
+              provider: risk.history_source ?? history.source ?? "GeckoTerminal Base pool OHLCV",
+              checked_at: risk.checked_at ?? history.checked_at ?? null,
+              contract_address: risk.contract_address ?? history.contract_address ?? null
+            }
+          ],
+          limitations: [
+            "The stop price is an illustrative ATR-based calculation, not a stop order or guarantee of execution.",
+            "ATR is calculated from Base DEX pool hourly observations, not official underlying-stock exchange prices.",
+            "The entry price and risk budget are caller-supplied. Market impact, executable exit depth and stop non-fill are not modeled.",
+            "The central StockShield security gate, live quote, liquidity and balance checks remain separate and mandatory before any transaction decision."
+          ],
+          extra: {
+            warnings: extraWarnings,
+            assumptions: sizing.assumptions ?? {}
+          }
+        });
+      }
+    }),
+    backendTool({
       name: "prepare_stock_buy_intent",
       title: "Prepare a Base stock buy quote",
       description: "Prepare a Base Mainnet USDC-to-tokenized-stock quote using the existing StockShield inspection, 0x Swap API quote, Settler registry verification and fail-closed buy gate. This is quote preparation only: it never signs, approves, submits or broadcasts. A blocked result is normal when evidence is missing or server execution is disabled. Use for: preparing a user's requested stock purchase for separate wallet review.",
