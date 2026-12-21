@@ -336,6 +336,17 @@ test("calculate_position chooses the strictest combined gap, notional and availa
   assert.ok(Math.abs(r.data.recommended_position.estimated_gap_loss_usd - ((102 - 85.5) * (1000 / 102))) < 1e-8);
 });
 
+test("calculate_position supports fixed USD risk without requiring account equity", async () => {
+  const r = await callTool("calculate_position", {
+    fixedRisk: 100, entryPrice: 50, stopLoss: 45
+  });
+  assert.equal(r.status, "OK");
+  assert.equal(r.data.risk_budget_usd, 100);
+  assert.equal(r.data.risk_sized_quantity, 20);
+  assert.equal(r.data.recommended_position.quantity, 20);
+  assert.equal(r.data.recommended_position.exposure_pct_of_equity, null);
+});
+
 test("calculate_position validates optional hard-cap inputs", async () => {
   const tooHigh = await callTool("calculate_position", {
     equity: 10000, riskPct: 1, entryPrice: 100, stopLoss: 90,
