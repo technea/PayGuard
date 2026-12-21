@@ -44,7 +44,7 @@ const verifiedInspection = (over = {}) => ({
   status: "VERIFIED",
   evidence: {
     authenticity: { status: "VERIFIED", registered_asset: { address: STOCK, symbol: "TEST" } },
-    liquidity: { status: "VERIFIED" }, oracle: { status: "VERIFIED" }, market_manipulation: { status: "VERIFIED" },
+    liquidity: { status: "VERIFIED" }, oracle: { status: "VERIFIED" }, market_manipulation: { status: "VERIFIED" }, contract_security: { status: "NO_CONTRACT_RISK_SIGNAL_DETECTED" },
     ...over
   }
 });
