@@ -412,11 +412,11 @@ The quantitative layer reports:
 - Annualized realized volatility from contiguous hourly log returns, using an explicit 24/7 annualization factor of 8,760 hours.
 - Maximum drawdown over each returned 24h, 7d and approximately 30d window.
 - 14-hour ATR in USD and as a percentage of the latest close, when at least 14 contiguous hourly ranges are present.
-- Empirical historical VaR and CVaR / Expected Shortfall at 95% for 1h, 6h and 24h horizons, using at least 400 consecutive hourly/rolling-window observations and at least 20 observations in the tail.
+- Empirical historical VaR and CVaR / Expected Shortfall at 95% for 1h, 6h, 24h and 7d horizons, using at least 400 consecutive hourly/rolling-window observations and at least 20 observations in the tail.
 - Empirical historical VaR and CVaR at 99% for each horizon, only with at least 2,000 observations and at least 20 tail observations. The current approximately 30-day source window normally cannot satisfy this requirement, so 99% values remain unavailable.
 - Latest Base-pool close versus fresh effective NAV premium/discount, only when both prices are available.
 
-**Data-quality rules:** Returns spanning missing hourly candles are excluded from all horizon calculations. Six-hour and 24-hour returns are built only when every intervening hourly candle is present. These are overlapping rolling windows, so their observations are dependent and are not independent samples or forward probabilities. Sparse candles, invalid OHLC rows, stale or missing NAV, short samples and unavailable provider responses remain explicitly incomplete. VaR/CVaR are empirical historical horizon-loss statistics; they are not forecasts, do not represent maximum possible loss and do not predict future returns.
+**Data-quality rules:** Returns spanning missing hourly candles are excluded from all horizon calculations. Six-hour, 24-hour and 7-day returns are built only when every intervening hourly candle is present. These are overlapping rolling windows, so their observations are dependent and are not independent samples or forward probabilities. Sparse candles, invalid OHLC rows, stale or missing NAV, short samples and unavailable provider responses remain explicitly incomplete. VaR/CVaR are empirical historical horizon-loss statistics; they are not forecasts, do not represent maximum possible loss and do not predict future returns.
 
 The observations are Base DEX pool prices, not official underlying-stock exchange prices. Annualized volatility assumes 24/7 trading and can be affected by sparse trading, pool composition and DEX-specific behaviour. These metrics are advisory and never override the central security gate.
 
