@@ -120,15 +120,15 @@ async function callTool(name, args) {
   return JSON.parse(json.result.content[0].text);
 }
 
-test("server exposes all 17 StockShield tools next to the 19 core tools, versions the catalogue per deployment, and exposes no write-capable tool", async () => {
+test("server exposes all 18 StockShield tools next to the 19 core tools, versions the catalogue per deployment, and exposes no write-capable tool", async () => {
   const { status, json } = await rpc("tools/list");
   assert.equal(status, 200);
   const names = json.result.tools.map(t => t.name);
-  assert.equal(STOCKSHIELD_TOOL_NAMES.length, 17);
+  assert.equal(STOCKSHIELD_TOOL_NAMES.length, 18);
   assert.equal(names.length, plugin.tools.length + STOCKSHIELD_TOOL_NAMES.length);
-  assert.equal(names.length, 36);
+  assert.equal(names.length, 37);
   const initialized = await rpc("initialize", { protocolVersion: "2025-11-25" });
-  assert.match(initialized.json.result.serverInfo.version, /^\d+\.\d+\.\d+\+(?:[a-f0-9]{7,12}|stockshield17)$/i);
+  assert.match(initialized.json.result.serverInfo.version, /^\d+\.\d+\.\d+\+(?:[a-f0-9]{7,12}|stockshield18)$/i);
   for (const name of STOCKSHIELD_TOOL_NAMES) assert.ok(names.includes(name), name);
   for (const tool of json.result.tools.filter(t => STOCKSHIELD_TOOL_NAMES.includes(t.name))) {
     assert.ok(tool.description.length > 40 && tool.inputSchema?.type === "object", tool.name);
