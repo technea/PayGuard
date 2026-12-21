@@ -374,6 +374,42 @@ function portfolioRiskReading(data) {
   return r;
 }
 
+function historicalRiskPositionReading(data) {
+  const r = blank();
+  const historical = isObject(data?.historical_risk_sizing) ? data.historical_risk_sizing : null;
+  if (!historical?.synthetic_stop_price_usd) {
+    r.headline = "Historical-risk-based position sizing is unavailable or incomplete for the selected window.";
+    if (historical) {
+      r.observed.push(`Selected measure: ${historical.confidence_pct ?? "not reported"}% ${text(historical.risk_measure) ?? "risk measure"} over ${text(historical.horizon) ?? "unreported horizon"}.`);
+      if (finite(historical.historical_loss_pct) !== null) r.observed.push(`Observed historical loss threshold: ${pct(historical.historical_loss_pct)}.`);
+      if (finite(historical.sample_count) !== null) r.observed.push(`Historical sample count: ${historical.sample_count}; required: ${historical.required_sample_count ?? "not reported"}.`);
+      if (historical.reason) r.not_confirmed.push(historical.reason);
+    }
+    r.meaning.push("PayGuard withholds position sizing when the selected historical loss statistic is unavailable, non-positive or unsuitable. Missing historical tail risk is never interpreted as zero risk.");
+    return r;
+  }
+  const quantity = finite(data?.recommended_position?.quantity);
+  const symbol = text(historical.symbol) || "The selected stock";
+  const horizon = text(historical.horizon) || "unreported horizon";
+  const confidence = finite(historical.confidence_pct);
+  const measure = text(historical.risk_measure) || "historical risk";
+  r.headline = `${symbol}: ${confidence ?? "unreported"}% ${measure} over ${horizon} implies an illustrative loss threshold of ${pct(historical.historical_loss_pct)}; constrained recommended size is ${quantity ?? "not reported"} units.`;
+  r.observed.push(`Historical loss per unit: ${usd(historical.historical_loss_usd_per_unit)}; derived synthetic stop: ${usd(historical.synthetic_stop_price_usd)}.`);
+  r.observed.push(`Sample count: ${historical.sample_count}; tail observations: ${historical.tail_sample_count}.`);
+  r.observed.push(`Caller entry: ${usd(historical.entry_price_usd)}; latest Base-pool close: ${usd(historical.latest_base_pool_close_usd)}.`);
+  if (finite(historical.entry_price_vs_latest_base_close_pct) !== null) {
+    r.observed.push(`Caller entry differs from latest Base-pool close by ${pct(historical.entry_price_vs_latest_base_close_pct)}.`);
+  }
+  const binding = list(data?.recommended_position?.binding_constraints);
+  if (binding.length) r.observed.push(`Binding size constraint(s): ${binding.join(", ")}.`);
+  r.meaning.push("The historical loss threshold is converted into a synthetic stop-distance input for the existing deterministic sizing calculator. It is not a forecast, an actual stop order, a maximum loss guarantee or an executable exit price.");
+  if (["6h", "24h", "7d"].includes(horizon)) {
+    r.meaning.push("The selected multi-hour historical windows overlap and are statistically dependent; their sample count is not an independent observation count.");
+  }
+  r.meaning.push("The source is Base DEX-pool history, not the official underlying-stock exchange.");
+  return r;
+}
+
 function atrPositionReading(data) {
   const r = blank();
   const atr = isObject(data?.atr_stop) ? data.atr_stop : null;
@@ -503,6 +539,7 @@ const READERS = {
   analyze_stock_quantitative_risk: (data) => quantitativeRiskReading(data),
   analyze_stock_portfolio_risk: (data) => portfolioRiskReading(data),
   calculate_stock_position_with_atr: (data) => atrPositionReading(data),
+  calculate_stock_position_with_historical_risk: (data) => historicalRiskPositionReading(data),
   calculate_position: (data) => positionReading(data),
   calculate_risk: (data) => riskCalcReading(data),
   calculate_pre_transaction_safety: (data) => preTransactionSafetyReading(data)
@@ -598,6 +635,7 @@ export const SERVER_INSTRUCTIONS = [
   "- Historical quantitative risk (realized volatility, drawdown, ATR, sample-qualified one-hour VaR/CVaR) -> analyze_stock_quantitative_risk with the Coinbase tokenized-stock ticker.",
   "- Portfolio concentration, covariance, correlation and per-position risk contribution -> analyze_stock_portfolio_risk with caller-supplied equity and current USD market values for 2 to 6 Coinbase tokenized-stock holdings.",
   "- Volatility-based position sizing -> calculate_stock_position_with_atr with a Coinbase tokenized-stock ticker, caller entry price, risk budget and explicit ATR multiplier. It derives a stop input from real 14-hour Base-pool ATR and then reuses calculate_position.",
+  "- Historical-tail-risk-based sizing -> calculate_stock_position_with_historical_risk with a Coinbase ticker, entry price, risk budget, horizon (1h/6h/24h/7d), and 95% or 99% VaR/CVaR. It refuses unavailable or non-positive tail-loss samples and reuses calculate_position for the final constrained size.",
   "- Complete assessment -> search_stocks if only a ticker is known, then the identity, price, liquidity, NAV and risk tools.",
   "- Position size -> calculate_position; use its recommended_position when optional exposure, notional or available-capital caps are supplied. Risk of an existing position -> calculate_risk.",
   "- Before a user decides whether to make a swap, transfer or approval -> gather fresh quote, gas, balance and security observations with the existing tools, then call calculate_pre_transaction_safety. This only calculates and explains; it never executes anything.",
