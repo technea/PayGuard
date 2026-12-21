@@ -9,7 +9,8 @@ const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 const CLEAN = Object.freeze({
   liquidity: new Set(["VERIFIED", "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS"]),
   oracle: new Set(["VERIFIED", "NO_DIVERGENCE_DETECTED"]),
-  market_manipulation: new Set(["VERIFIED", "NO_ABNORMAL_MARKET_SIGNAL"])
+  market_manipulation: new Set(["VERIFIED", "NO_ABNORMAL_MARKET_SIGNAL"]),
+  contract_security: new Set(["VERIFIED", "NO_CONTRACT_RISK_SIGNAL_DETECTED"])
 });
 const RISK = new Set([
   "RISK_DETECTED",
@@ -18,7 +19,9 @@ const RISK = new Set([
   "LIQUIDITY_CONCENTRATION_RISK",
   "PRICE_ORACLE_RISK",
   "ORACLE_STALE",
-  "POSSIBLE_MANIPULATION_SIGNAL"
+  "POSSIBLE_MANIPULATION_SIGNAL",
+  "CONTRACT_SECURITY_RISK",
+  "CONTRACT_SECURITY_CAUTION"
 ]);
 
 function address(value) {
@@ -45,7 +48,8 @@ export function evaluateStockShieldSecurityGate({ stockAddress, inspection } = {
   for (const [key, label] of [
     ["liquidity", "liquidity"],
     ["oracle", "NAV/oracle"],
-    ["market_manipulation", "market-manipulation"]
+    ["market_manipulation", "market-manipulation"],
+    ["contract_security", "contract-security"]
   ]) {
     const status = typeof evidence[key]?.status === "string" ? evidence[key].status : "NOT_CHECKED";
     if (CLEAN[key].has(status)) add("stock_" + key, "PASS", "StockShield " + label + " status is " + status + ".");
