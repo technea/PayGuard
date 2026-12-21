@@ -83,6 +83,7 @@ export function calculatePreTransactionSafety(input = {}) {
   if (protocolFeeUsd === null) warnings.push("PROTOCOL_FEE_NOT_PROVIDED");
   if (input.transactionType === "swap" && input.quotedOutputAmount === undefined) warnings.push("OUTPUT_QUOTE_NOT_PROVIDED");
   if (input.transactionType === "swap" && input.quotedOutputAmount !== undefined && quotedOutputValueUsd === null) warnings.push("OUTPUT_ASSET_PRICE_NOT_PROVIDED");
+  if (input.transactionType === "swap" && input.priceImpactPct === undefined) warnings.push("PRICE_IMPACT_NOT_PROVIDED");
 
   const securityEvidenceComplete = ["tokenIdentityStatus", "contractAuditStatus", "spenderStatus"].every(key => input[key] === "VERIFIED");
   const safetyStatus = warnings.length ? "REVIEW" : securityEvidenceComplete ? "PASS" : "INSUFFICIENT_DATA";
