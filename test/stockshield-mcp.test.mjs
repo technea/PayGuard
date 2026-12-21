@@ -318,6 +318,66 @@ test("calculate_risk compares stop and adverse gap loss with equity and risk bud
   assert.equal(r.data.risk_context.adverse_exit_vs_risk_budget, "EXCEEDS");
 });
 
+test("calculate_pre_transaction_safety estimates costs, output, balances and approval exposure without execution", async () => {
+  const r = await callTool("calculate_pre_transaction_safety", {
+    transactionType: "swap", chainId: 8453,
+    inputAmount: 500, inputAssetSymbol: "USDC", inputAssetPriceUsd: 1,
+    outputAssetSymbol: "TOKEN", quotedOutputAmount: 2, outputAssetPriceUsd: 250,
+    gasUnits: 150000, gasPriceGwei: 0.01, nativeTokenPriceUsd: 3000,
+    protocolFeeUsd: 1.25, slippageBps: 100, priceImpactPct: 0.8,
+    inputWalletBalance: 750, nativeWalletBalance: 0.01,
+    approvalAmount: 500, approvalTokenPriceUsd: 1,
+    tokenIdentityStatus: "VERIFIED", contractAuditStatus: "UNVERIFIED", spenderStatus: "VERIFIED"
+  });
+  assert.equal(r.status, "PARTIAL");
+  assert.equal(r.data.read_only, true);
+  assert.equal(r.data.execution_performed, false);
+  assert.equal(r.data.cost.input_value_usd, 500);
+  assert.equal(r.data.cost.estimated_gas_native, 0.000015);
+  assert.equal(r.data.cost.estimated_gas_usd, 0.045);
+  assert.equal(r.data.cost.estimated_network_and_protocol_cost_usd, 1.295);
+  assert.equal(r.data.swap.minimum_output_amount_at_slippage_limit, 1.98);
+  assert.equal(r.data.swap.slippage_exposure_usd, 5);
+  assert.equal(r.data.swap.illustrative_price_impact_usd, 4);
+  assert.equal(r.data.balances.input_asset_balance_after, 250);
+  assert.equal(r.data.approval.estimated_approval_exposure_usd, 500);
+  assert.equal(r.data.security.assessment, "REVIEW");
+  assert.ok(r.data.security.warnings.includes("CONTRACT_AUDIT_NOT_VERIFIED"));
+  assert.equal(seen.length, 0, "the calculator uses supplied observations and does not call the backend");
+
+  const missing = await callTool("calculate_pre_transaction_safety", {
+    transactionType: "swap", chainId: 8453,
+    inputAmount: 10, inputAssetSymbol: "USDC", inputAssetPriceUsd: 1
+  });
+  assert.equal(missing.status, "PARTIAL");
+  assert.equal(missing.data.cost.estimated_gas_usd, null);
+  assert.equal(missing.data.swap.quoted_output_value_usd, null);
+  assert.ok(missing.data.security.warnings.includes("GAS_COST_NOT_PROVIDED"));
+  assert.ok(missing.data.security.warnings.includes("OUTPUT_QUOTE_NOT_PROVIDED"));
+  assert.equal(missing.data.execution_performed, false);
+
+  const bad = await callTool("calculate_pre_transaction_safety", {
+    transactionType: "swap", chainId: 8453,
+    inputAmount: -1, inputAssetSymbol: "USDC", inputAssetPriceUsd: 1
+  });
+  assert.equal(bad.status, "INVALID_INPUT");
+});
+
+test("calculate_pre_transaction_safety flags unlimited approvals and insufficient native gas balance", async () => {
+  const r = await callTool("calculate_pre_transaction_safety", {
+    transactionType: "approval", chainId: 8453,
+    inputAmount: 1, inputAssetSymbol: "USDC", inputAssetPriceUsd: 1,
+    gasUnits: 100000, gasPriceGwei: 1, nativeTokenPriceUsd: 3000,
+    nativeWalletBalance: 0.000001, unlimitedApproval: true,
+    tokenIdentityStatus: "NOT_CHECKED", contractAuditStatus: "NOT_CHECKED", spenderStatus: "UNVERIFIED"
+  });
+  assert.equal(r.data.approval.approval_amount, "UNLIMITED");
+  assert.equal(r.data.approval.estimated_approval_exposure_usd, null);
+  assert.ok(r.data.security.warnings.includes("UNLIMITED_APPROVAL_EXPOSURE"));
+  assert.ok(r.data.security.warnings.includes("INSUFFICIENT_NATIVE_TOKEN_FOR_GAS"));
+  assert.equal(r.data.execution_performed, false);
+});
+
 test("invalid addresses are refused before any backend call", async () => {
   for (const name of ["get_stock_details", "get_stock_price", "get_stock_liquidity", "verify_stock_contract", "get_stock_nav", "get_stock_risk_report"]) {
     for (const address of ["AAPLc", "0x123", "", undefined]) {
