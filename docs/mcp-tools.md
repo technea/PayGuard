@@ -402,6 +402,24 @@ For non-Base transactions or when token addresses are omitted, the tool remains 
 The tool is read-only and advisory. It does not connect to a wallet, sign, approve, submit, broadcast or execute a transaction. Gas and output can change before a user independently submits anything. Slippage tolerance and estimated route-size impact are separate exposures, not additive guaranteed costs. A known gas/fee subtotal is shown separately; the total network/protocol cost remains `null` unless both gas cost and protocol/integrator fee observations are available. Missing fees are never treated as zero.
 
 
+## Historical StockShield quantitative risk (read-only MCP)
+
+### `analyze_stock_quantitative_risk`
+
+Accepts a Coinbase tokenized-stock ticker (for example `NVDAc`) and reuses the existing `getStockShieldHistory` service. That service resolves the ticker through the Coinbase tokenized-stock directory, selects an observed Base/USDC pool, and retrieves real hourly OHLCV candles from GeckoTerminal. It does not fabricate missing prices or candles.
+
+The quantitative layer reports:
+- Annualized realized volatility from contiguous hourly log returns, using an explicit 24/7 annualization factor of 8,760 hours.
+- Maximum drawdown over each returned 24h, 7d and approximately 30d window.
+- 14-hour ATR in USD and as a percentage of the latest close, when at least 14 contiguous hourly ranges are present.
+- Empirical one-hour historical VaR and CVaR / Expected Shortfall at 95%, only with at least 100 consecutive hourly returns and at least 5 observations in the tail.
+- Empirical one-hour historical VaR and CVaR at 99%, only with at least 2,000 returns and at least 20 tail observations. The current approximately 30-day source window normally cannot satisfy this requirement, so 99% values remain unavailable.
+- Latest Base-pool close versus fresh effective NAV premium/discount, only when both prices are available.
+
+**Data-quality rules:** Returns spanning missing hourly candles are excluded from hourly volatility and VaR/CVaR. Sparse candles, invalid OHLC rows, stale or missing NAV, short samples and unavailable provider responses remain explicitly incomplete. VaR/CVaR are one-hour historical loss statistics; they are not scaled into daily forecasts, do not represent maximum possible loss and do not predict future returns.
+
+The observations are Base DEX pool prices, not official underlying-stock exchange prices. Annualized volatility assumes 24/7 trading and can be affected by sparse trading, pool composition and DEX-specific behaviour. These metrics are advisory and never override the central security gate.
+
 ## StockShield gap-risk scenario (read-only MCP calculators)
 
 The existing `calculate_position` and `calculate_risk` tools optionally accept `adverseExitGapPct`. When supplied with a stop-loss, the response keeps `maximum_loss_at_stop_usd` (or `outputs.maximumLossAtStop`) separate and adds `adverse_exit_scenario`: caller-assumed exit price, illustrative stressed loss, and additional loss versus the stop.
