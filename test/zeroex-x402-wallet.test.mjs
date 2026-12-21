@@ -8,6 +8,7 @@ import {
   buildZeroExX402Urls,
   validateZeroExX402Challenge,
   decodeZeroExX402Settlement,
+  verifyZeroExX402SettlementReceipt,
   createInjectedWalletEvmSigner,
   zeroExX402AttemptKey,
   readZeroExX402Attempt,
@@ -175,5 +176,64 @@ test("x402 payment guard blocks duplicate unresolved pairs and requires wallet-h
   assert.equal(readZeroExX402Attempt(storage, key).state, "UNCERTAIN");
   assert.throws(() => zeroExX402AttemptKey({
     walletAddress: "bad", sellToken: STOCK, buyToken: ZEROEX_X402_USDC, sellAmount: "1"
+  }));
+});
+
+
+test("x402 PAYMENT-RESPONSE transaction must independently prove exact Base USDC Transfer logs", async () => {
+  const encoded = value => Buffer.from(JSON.stringify(value)).toString("base64");
+  const settlement = decodeZeroExX402Settlement(encoded({
+    success: true, network: ZEROEX_X402_NETWORK, payer: WALLET, transaction: TX_HASH
+  }), WALLET);
+  const addressTopic = value => "0x" + value.slice(2).toLowerCase().padStart(64, "0");
+  const receipt = {
+    status: "0x1",
+    transactionHash: TX_HASH,
+    to: ZEROEX_X402_USDC,
+    blockNumber: "0x123",
+    logs: [{
+      address: ZEROEX_X402_USDC,
+      topics: [
+        "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+        addressTopic(WALLET),
+        addressTopic(RECIPIENT)
+      ],
+      data: "0x" + BigInt(ZEROEX_X402_AMOUNT).toString(16).padStart(64, "0")
+    }]
+  };
+  const provider = { request: async request => {
+    if (request.method === "eth_chainId") return "0x2105";
+    if (request.method === "eth_getTransactionReceipt") return receipt;
+    throw new Error("unexpected request");
+  }};
+  const verified = await verifyZeroExX402SettlementReceipt(provider, settlement, {
+    walletAddress: WALLET, payTo: RECIPIENT
+  });
+  assert.equal(verified.verified, true);
+  assert.equal(verified.amountAtomic, "10000");
+  assert.equal(verified.asset, ZEROEX_X402_USDC);
+  assert.equal(verified.blockNumber, "0x123");
+
+  for (const badReceipt of [
+    { ...receipt, status: "0x0" },
+    { ...receipt, to: STOCK },
+    { ...receipt, logs: [] },
+    { ...receipt, logs: [{ ...receipt.logs[0], data: "0x" + "0".repeat(63) + "1" }] },
+    { ...receipt, logs: [{ ...receipt.logs[0], topics: [
+      receipt.logs[0].topics[0], addressTopic(STOCK), addressTopic(RECIPIENT)
+    ] }] }
+  ]) {
+    const badProvider = { request: async request =>
+      request.method === "eth_chainId" ? "0x2105" : badReceipt
+    };
+    await assert.rejects(() => verifyZeroExX402SettlementReceipt(badProvider, settlement, {
+      walletAddress: WALLET, payTo: RECIPIENT
+    }));
+  }
+  const wrongChain = { request: async request =>
+    request.method === "eth_chainId" ? "0x1" : receipt
+  };
+  await assert.rejects(() => verifyZeroExX402SettlementReceipt(wrongChain, settlement, {
+    walletAddress: WALLET, payTo: RECIPIENT
   }));
 });
