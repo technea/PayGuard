@@ -332,6 +332,61 @@ test("quantitative risk tool calculates historical Base-pool risk and withholds 
   assert.ok(r.interpretation.not_confirmed.some(line => /99% VaR\/CVaR unavailable/.test(line)));
 });
 
+test("ATR position sizing derives a stop from real hourly history and reuses the position calculator", async () => {
+  const call = tools({});
+  const r = await call("calculate_stock_position_with_atr", {
+    symbol: "AAPLc", equity: 10000, riskPct: 1,
+    entryPrice: 100, atrMultiplier: 2,
+    maxPositionNotionalUsd: 2000
+  });
+  assert.equal(r.status, "OK");
+  assert.equal(r.data.atr_stop.atr_sample_count, 14);
+  assert.equal(r.data.atr_stop.atr_multiplier, 2);
+  assert.ok(r.data.atr_stop.atr_14_usd > 0);
+  assert.ok(r.data.atr_stop.stop_price_usd < 100);
+  assert.ok(Math.abs(r.data.atr_stop.stop_price_usd - (100 - 2 * r.data.atr_stop.atr_14_usd)) < 1e-10);
+  assert.equal(r.data.recommended_position.binding_constraints.includes("max_position_notional_usd"), true);
+  assert.ok(r.interpretation.headline.includes("AAPLc"));
+  assert.ok(r.interpretation.observed.some(line => /14-hour ATR/.test(line)));
+  assert.ok(r.interpretation.meaning.some(line => /not a stop order/.test(line)));
+});
+
+test("ATR position sizing withholds size when fewer than 14 consecutive hourly ranges exist", async () => {
+  const shortHistory = testHistory("AAPLc");
+  const shortRows = shortHistory.intervals["1m"].slice(-8);
+  const list = createStockShieldTools({
+    now: NOW,
+    historyFetcher: async () => ({
+      ...shortHistory,
+      intervals: { "24h": shortRows, "7d": shortRows, "1m": shortRows }
+    })
+  });
+  const tool = list.find(item => item.name === "calculate_stock_position_with_atr");
+  const result = await tool.run({
+    symbol: "AAPLc", equity: 10000, riskPct: 1,
+    entryPrice: 100, atrMultiplier: 2
+  });
+  assert.equal(result.status, "PARTIAL");
+  assert.equal(result.data.atr_14_usd, null);
+  assert.equal(result.data.atr_sample_count, 7);
+  assert.match(result.data.reason, /14 consecutive hourly ranges/);
+});
+
+test("ATR position sizing rejects an invalid multiplier without querying history", async () => {
+  let calls = 0;
+  const list = createStockShieldTools({
+    now: NOW,
+    historyFetcher: async () => { calls += 1; return testHistory("AAPLc"); }
+  });
+  const tool = list.find(item => item.name === "calculate_stock_position_with_atr");
+  const result = await tool.run({
+    symbol: "AAPLc", equity: 10000, riskPct: 1,
+    entryPrice: 100, atrMultiplier: 0
+  });
+  assert.equal(result.status, "INVALID_INPUT");
+  assert.equal(calls, 0);
+});
+
 test("portfolio risk tool calculates matched-sample covariance, correlation and concentration", async () => {
   const call = tools({});
   const r = await call("analyze_stock_portfolio_risk", {
@@ -432,6 +487,7 @@ test("every tool result carries an interpretation and keeps read-only/advisory f
     get_stock_market_overview: {}, compare_stock_markets: { tokens: ["a", "b"] }, verify_stock_contract: { address: ADDR }, get_stock_nav: { address: ADDR },
     get_stock_risk_report: { address: ADDR }, analyze_stock_quantitative_risk: { symbol: "AAPLc" },
     analyze_stock_portfolio_risk: { equityUsd: 10000, positions: [{ symbol: "AAPLc", marketValueUsd: 5000 }, { symbol: "NVDAc", marketValueUsd: 5000 }] },
+    calculate_stock_position_with_atr: { symbol: "AAPLc", equity: 10000, riskPct: 1, entryPrice: 100, atrMultiplier: 2 },
     calculate_position: { equity: 1000, riskPct: 1, entryPrice: 10, stopLoss: 9 }, calculate_risk: { quantity: 1, entryPrice: 10, currentPrice: 10 },
     prepare_stock_buy_intent: { stockAddress: ADDR, taker: ADDR, usdcAmount: "0.01" },
     prepare_stock_sell_quote: { stockAddress: ADDR, taker: ADDR, stockAmount: "1" },
