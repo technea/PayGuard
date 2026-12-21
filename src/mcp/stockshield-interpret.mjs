@@ -298,9 +298,51 @@ function positionReading(data) {
   const exposure = finite(data?.exposure_pct_of_equity);
   r.headline = `A risk budget of ${budget ?? "an unreported amount"} sizes the position at ${qty ?? "an unreported number of"} units (${notional ?? "notional not reported"}); the maximum loss at the stop is ${loss ?? "not reported"}.`;
   if (exposure !== null) r.observed.push(`Exposure is ${exposure.toFixed(2)}% of equity.`);
+  const recommended = finite(data?.recommended_position?.quantity);
+  if (recommended !== null) {
+    r.observed.push(`Recommended quantity after optional hard caps: ${recommended} units.`);
+    const binding = list(data?.recommended_position?.binding_constraints);
+    if (binding.length) r.observed.push(`Binding sizing constraint(s): ${binding.join(", ")}.`);
+  }
   if (finite(data?.risk_reward) !== null) r.observed.push(`Risk/reward: ${finite(data.risk_reward).toFixed(2)}.`);
   if (finite(data?.break_even_price) !== null) r.observed.push(`Break-even price: ${usd(data.break_even_price)}.`);
   r.meaning.push("This is arithmetic on the numbers supplied. Fees and slippage are the caller's assumptions or defaults (see assumptions), not quotes, and price impact is not modeled.");
+  return r;
+}
+
+function quantitativeRiskReading(data) {
+  const r = blank();
+  const month = isObject(data?.period_metrics?.["1m"]) ? data.period_metrics["1m"] : {};
+  const lossRisk = isObject(data?.historical_loss_risk) ? data.historical_loss_risk : {};
+  const confidence95 = isObject(lossRisk.confidence_95) ? lossRisk.confidence_95 : {};
+  const confidence99 = isObject(lossRisk.confidence_99) ? lossRisk.confidence_99 : {};
+  const symbol = text(data?.symbol) || "The selected stock";
+  const returns = finite(month.contiguous_hourly_return_count);
+  const volatility = finite(month.realized_volatility_annualized_pct);
+  if (data?.status === "AVAILABLE") {
+    r.headline = `${symbol} has ${returns ?? "an unreported number of"} consecutive hourly Base-pool returns in the 30-day window; annualized realized volatility is ${volatility === null ? "not calculated" : pct(volatility)}.`;
+  } else {
+    r.headline = `Historical quantitative risk for ${symbol} is incomplete because real hourly Base-pool history is unavailable or insufficient.`;
+  }
+  if (finite(month.max_drawdown_pct) !== null) r.observed.push(`Observed 30-day maximum drawdown: ${pct(month.max_drawdown_pct)}.`);
+  if (finite(month.atr_14_usd) !== null) r.observed.push(`14-hour ATR: ${usd(month.atr_14_usd)} (${pct(month.atr_14_pct)} of latest close).`);
+  if (confidence95.status === "AVAILABLE") {
+    r.observed.push(`Empirical one-hour 95% VaR loss: ${pct(confidence95.var_loss_pct)}; CVaR / expected shortfall: ${pct(confidence95.cvar_loss_pct)}.`);
+  } else {
+    r.not_confirmed.push(`One-hour 95% VaR/CVaR unavailable: ${confidence95.status ?? "NOT_CHECKED"}; ${confidence95.sample_count ?? 0} returns observed, ${confidence95.required_sample_count ?? "unknown"} required.`);
+  }
+  if (confidence99.status === "AVAILABLE") {
+    r.observed.push(`Empirical one-hour 99% VaR loss: ${pct(confidence99.var_loss_pct)}; CVaR / expected shortfall: ${pct(confidence99.cvar_loss_pct)}.`);
+  } else {
+    r.not_confirmed.push(`One-hour 99% VaR/CVaR unavailable: ${confidence99.status ?? "NOT_CHECKED"}; ${confidence99.sample_count ?? 0} returns observed, ${confidence99.required_sample_count ?? "unknown"} required.`);
+  }
+  if (finite(data?.nav_premium_discount_pct) !== null) r.observed.push(`Latest Base-pool close versus effective NAV: ${pct(data.nav_premium_discount_pct)}.`);
+  else r.not_confirmed.push("A fresh effective NAV and latest Base-pool close were not both available for a premium/discount calculation.");
+  if (finite(month.contiguous_hour_coverage_pct) !== null) r.observed.push(`Consecutive-hour candle coverage: ${pct(month.contiguous_hour_coverage_pct)}.`);
+  r.meaning.push("These are historical Base DEX-pool statistics, not forecasts or official underlying-stock exchange volatility. VaR/CVaR measure one-hour historical losses, not daily or maximum possible loss.");
+  if (data?.methodology?.annualization_assumption) r.meaning.push(data.methodology.annualization_assumption);
+  if (Array.isArray(data?.limitations)) r.not_confirmed.push(...data.limitations);
+  if (data?.reason) r.not_confirmed.push(data.reason);
   return r;
 }
 
@@ -358,6 +400,7 @@ const READERS = {
   verify_stock_contract: (data) => verifyReading(data),
   get_stock_nav: (data) => navReading(data),
   get_stock_risk_report: (data) => riskReading(data),
+  analyze_stock_quantitative_risk: (data) => quantitativeRiskReading(data),
   calculate_position: (data) => positionReading(data),
   calculate_risk: (data) => riskCalcReading(data),
   calculate_pre_transaction_safety: (data) => preTransactionSafetyReading(data)
@@ -450,8 +493,9 @@ export const SERVER_INSTRUCTIONS = [
   "- Current price -> get_stock_price. Liquidity -> get_stock_liquidity. Issuer/NAV reference -> get_stock_nav.",
   "- Compare tokens -> compare_stock_markets. Whole-market view -> get_stock_market_overview.",
   "- Is it risky? -> verify_stock_contract + get_stock_risk_report.",
+  "- Historical quantitative risk (realized volatility, drawdown, ATR, sample-qualified one-hour VaR/CVaR) -> analyze_stock_quantitative_risk with the Coinbase tokenized-stock ticker.",
   "- Complete assessment -> search_stocks if only a ticker is known, then the identity, price, liquidity, NAV and risk tools.",
-  "- Position size -> calculate_position. Risk of an existing position -> calculate_risk.",
+  "- Position size -> calculate_position; use its recommended_position when optional exposure, notional or available-capital caps are supplied. Risk of an existing position -> calculate_risk.",
   "- Before a user decides whether to make a swap, transfer or approval -> gather fresh quote, gas, balance and security observations with the existing tools, then call calculate_pre_transaction_safety. This only calculates and explains; it never executes anything.",
   "- The user explicitly asks to prepare a stock purchase -> resolve the exact contract, run verify_stock_contract, then prepare_stock_buy_intent with the user's wallet address and requested USDC amount. This only prepares and risk-checks a quote; it never executes the purchase.",
   "- For a requested sell quote, resolve the exact contract, run verify_stock_contract, then call prepare_stock_sell_quote with the wallet address and stock-token quantity. This returns quote/preflight evidence only, returns no transaction calldata, and cannot sell.",
