@@ -70,6 +70,29 @@ function contiguousHourlyReturns(candles) {
   return returns;
 }
 
+function rollingHorizonReturns(candles, horizonHours) {
+  if (!Number.isInteger(horizonHours) || horizonHours < 1) return [];
+  const returns = [];
+  for (let endIndex = horizonHours; endIndex < candles.length; endIndex += 1) {
+    let contiguous = true;
+    for (let index = endIndex - horizonHours + 1; index <= endIndex; index += 1) {
+      const elapsed = candles[index].timestamp - candles[index - 1].timestamp;
+      if (Math.abs(elapsed - HOUR_MS) > 60_000) {
+        contiguous = false;
+        break;
+      }
+    }
+    if (!contiguous) continue;
+    const start = candles[endIndex - horizonHours];
+    const end = candles[endIndex];
+    const simpleReturnPct = (end.close / start.close - 1) * 100;
+    if (Number.isFinite(simpleReturnPct)) {
+      returns.push({ timestamp: end.timestamp, simple_return_pct: simpleReturnPct });
+    }
+  }
+  return returns;
+}
+
 function maxDrawdownPct(candles) {
   if (candles.length < 2) return null;
   let peak = candles[0].close;
@@ -137,14 +160,14 @@ function summarizePeriod(rows) {
   };
 }
 
-function historicalTailRisk(returns, confidencePct, minimumReturns, minimumTailSamples) {
+function historicalTailRisk(returns, confidencePct, minimumReturns, minimumTailSamples, horizon = "1h") {
   const sampleCount = returns.length;
   const tailCount = Math.ceil(sampleCount * (1 - confidencePct / 100));
   if (sampleCount < minimumReturns) {
     return {
       status: "INSUFFICIENT_DATA",
       confidence_pct: confidencePct,
-      horizon: "1h",
+      horizon,
       sample_count: sampleCount,
       required_sample_count: minimumReturns,
       tail_sample_count: tailCount,
@@ -157,7 +180,7 @@ function historicalTailRisk(returns, confidencePct, minimumReturns, minimumTailS
     return {
       status: "INSUFFICIENT_TAIL_SAMPLES",
       confidence_pct: confidencePct,
-      horizon: "1h",
+      horizon,
       sample_count: sampleCount,
       required_sample_count: minimumReturns,
       tail_sample_count: tailCount,
@@ -171,7 +194,7 @@ function historicalTailRisk(returns, confidencePct, minimumReturns, minimumTailS
   return {
     status: "AVAILABLE",
     confidence_pct: confidencePct,
-    horizon: "1h",
+    horizon,
     sample_count: sampleCount,
     required_sample_count: minimumReturns,
     tail_sample_count: tail.length,
@@ -195,7 +218,12 @@ export function analyzeHistoricalStockRisk(history) {
       period_metrics: {},
       historical_loss_risk: {
         confidence_95: null,
-        confidence_99: null
+        confidence_99: null,
+        horizons: {
+          "1h": { confidence_95: null, confidence_99: null },
+          "6h": { confidence_95: null, confidence_99: null },
+          "24h": { confidence_95: null, confidence_99: null }
+        }
       },
       nav_premium_discount_pct: null
     };
@@ -208,9 +236,20 @@ export function analyzeHistoricalStockRisk(history) {
     "1m": summarizePeriod(intervals["1m"])
   };
   const oneMonth = normalizeCandles(intervals["1m"]).candles;
-  const oneHourReturns = contiguousHourlyReturns(oneMonth);
-  const var95 = historicalTailRisk(oneHourReturns, 95, MIN_VAR95_RETURNS, MIN_VAR95_TAIL);
-  const var99 = historicalTailRisk(oneHourReturns, 99, MIN_VAR99_RETURNS, MIN_VAR99_TAIL);
+  const returnsByHorizon = {
+    "1h": contiguousHourlyReturns(oneMonth),
+    "6h": rollingHorizonReturns(oneMonth, 6),
+    "24h": rollingHorizonReturns(oneMonth, 24)
+  };
+  const horizonRisk = Object.fromEntries(Object.entries(returnsByHorizon).map(([horizon, returns]) => [
+    horizon,
+    {
+      confidence_95: historicalTailRisk(returns, 95, MIN_VAR95_RETURNS, MIN_VAR95_TAIL, horizon),
+      confidence_99: historicalTailRisk(returns, 99, MIN_VAR99_RETURNS, MIN_VAR99_TAIL, horizon)
+    }
+  ]));
+  const var95 = horizonRisk["1h"].confidence_95;
+  const var99 = horizonRisk["1h"].confidence_99;
   const latestPrice = periodMetrics["1m"].latest_close_usd;
   const navReference = finite(history?.reference?.effective_nav_usd);
   const navPremiumDiscount = latestPrice !== null && navReference !== null && navReference > 0
@@ -228,7 +267,8 @@ export function analyzeHistoricalStockRisk(history) {
     period_metrics: periodMetrics,
     historical_loss_risk: {
       confidence_95: var95,
-      confidence_99: var99
+      confidence_99: var99,
+      horizons: horizonRisk
     },
     nav_reference_status: history?.reference?.nav_status ?? "UNAVAILABLE",
     nav_effective_reference_usd: navReference,
@@ -238,7 +278,8 @@ export function analyzeHistoricalStockRisk(history) {
       candle_interval: "1h",
       annualization_factor_hours: HOURS_PER_YEAR_24_7,
       annualization_assumption: "Base pool trades continuously (24 hours × 365 days); this annualizes observed consecutive hourly log-return volatility.",
-      var_cvar_method: "Empirical historical one-hour simple-return loss distribution; no normal-distribution assumption and no horizon scaling.",
+      var_cvar_method: "Empirical historical 1h, 6h and 24h simple-return loss distributions from rolling consecutive hourly windows; no normal-distribution assumption or horizon scaling.",
+      var_cvar_window_method: "The 6h and 24h horizons use overlapping rolling windows. Their samples are dependent and should not be interpreted as independent observations or forward probabilities.",
       max_drawdown_method: "Peak-to-trough drawdown from observed hourly closes; intrahour extremes are not used.",
       atr_14_method: "Simple average true range over the latest 14 consecutive hourly ranges; a missing hour resets the window.",
       var95_minimum_returns: MIN_VAR95_RETURNS,
@@ -251,7 +292,7 @@ export function analyzeHistoricalStockRisk(history) {
       "These are historical Base DEX pool observations, not official underlying-stock exchange prices or forecasts.",
       "The source currently supplies at most approximately 30 days of hourly candles; 99% VaR/CVaR remain unavailable until the minimum sample and tail counts are met.",
       "Annualized volatility assumes continuous 24/7 observations and can be affected by sparse trading, pool composition and token-specific DEX behaviour.",
-      "VaR/CVaR are one-hour historical loss statistics; they are not daily loss limits, maximum possible losses or guarantees."
+      "VaR/CVaR are empirical historical rolling-window loss statistics, not forecasts, maximum possible losses or guarantees. Multi-hour windows overlap and are not independent samples."
     ]
   };
 }
