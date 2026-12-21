@@ -333,6 +333,12 @@ function portfolioRiskReading(data) {
   if (finite(concentration.largest_position_pct_of_invested_capital) !== null) {
     r.observed.push(`Largest holding: ${text(concentration.largest_position_symbol) ?? "symbol not reported"} at ${pct(concentration.largest_position_pct_of_invested_capital)} of invested capital.`);
   }
+  if (finite(statistics.diversification_ratio) !== null) {
+    r.observed.push(`Historical diversification ratio: ${statistics.diversification_ratio.toFixed(2)}.`);
+  }
+  if (finite(statistics.average_pairwise_correlation) !== null) {
+    r.observed.push(`Average pairwise historical correlation: ${statistics.average_pairwise_correlation.toFixed(2)}.`);
+  }
   if (statistics.empirical_historical_loss_risk) {
     const var95 = statistics.empirical_historical_loss_risk.confidence_95;
     const var99 = statistics.empirical_historical_loss_risk.confidence_99;
