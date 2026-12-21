@@ -420,6 +420,24 @@ The quantitative layer reports:
 
 The observations are Base DEX pool prices, not official underlying-stock exchange prices. Annualized volatility assumes 24/7 trading and can be affected by sparse trading, pool composition and DEX-specific behaviour. These metrics are advisory and never override the central security gate.
 
+## ATR-based StockShield position sizing (read-only MCP)
+
+### `calculate_stock_position_with_atr`
+
+Accepts a Coinbase tokenized-stock ticker, caller-supplied entry price, an explicit positive ATR multiplier, and exactly one risk budget (`riskPct` with equity or fixed USD risk). It reuses the existing Coinbase identity directory and `getStockShieldHistory` service to retrieve real hourly Base/USDC OHLCV, then reads the 14-hour ATR from the historical-risk engine.
+
+The tool calculates:
+
+- An illustrative ATR stop distance: `ATR(14 hours) × atrMultiplier`.
+- An illustrative long stop price: `entryPrice − stop distance`.
+- A risk-sized position by passing that stop into the existing `calculate_position` calculator.
+- The existing separate optional constraints: caller-defined gap stress, maximum equity exposure, gross notional and available purchase capital.
+- The binding constraint, stop-loss exposure, estimated entry costs and gap-loss scenario when the user supplies one.
+
+The tool requires 14 consecutive hourly true-range observations. If real history or the ATR window is unavailable, it returns a partial result and withholds the size. It reports the latest Base-pool close and the percentage difference from the caller's entry price so the user can review stale or inconsistent entry assumptions.
+
+**Important:** This calculates a stop input for sizing; it does not place or monitor a stop order, guarantee an exit, or estimate the chance of a stop-limit non-fill. ATR is computed from Base DEX pool prices, not official underlying-stock exchange prices. Fees and slippage remain the existing calculator's caller assumptions/defaults, not live quotes. The central security gate, liquidity checks, live quote and balance checks remain separate prerequisites for any transaction decision.
+
 ## Historical StockShield portfolio risk (read-only MCP)
 
 ### `analyze_stock_portfolio_risk`
