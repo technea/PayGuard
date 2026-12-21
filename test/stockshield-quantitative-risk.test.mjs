@@ -5,7 +5,7 @@ import { analyzeHistoricalStockRisk } from "../src/mcp/stockshield-quantitative-
 const HOUR = 60 * 60 * 1000;
 const START = Date.parse("2026-11-01T00:00:00.000Z");
 
-function candles(count = 240, { gapEvery = 0 } = {}) {
+function candles(count = 520, { gapEvery = 0 } = {}) {
   const rows = [];
   let close = 100;
   for (let index = 0; index < count; index += 1) {
@@ -45,13 +45,14 @@ test("historical risk computes volatility, drawdown, ATR and empirical one-hour 
   assert.equal(result.status, "AVAILABLE");
   assert.equal(result.symbol, "NVDAc");
   assert.equal(result.history_source, "GeckoTerminal Base pool OHLCV");
-  assert.equal(result.period_metrics["1m"].candle_count, 240);
-  assert.equal(result.period_metrics["1m"].contiguous_hourly_return_count, 239);
+  assert.equal(result.period_metrics["1m"].candle_count, 520);
+  assert.equal(result.period_metrics["1m"].contiguous_hourly_return_count, 519);
   assert.equal(result.period_metrics["1m"].volatility_status, "OBSERVED");
   assert.ok(result.period_metrics["1m"].realized_volatility_annualized_pct > 0);
   assert.ok(result.period_metrics["1m"].max_drawdown_pct < 0);
   assert.ok(result.period_metrics["1m"].atr_14_usd > 0);
   assert.equal(result.historical_loss_risk.confidence_95.status, "AVAILABLE");
+  assert.equal(result.historical_loss_risk.confidence_95.tail_sample_count, 26);
   assert.ok(result.historical_loss_risk.confidence_95.var_loss_pct > 0);
   assert.ok(result.historical_loss_risk.confidence_95.cvar_loss_pct >= result.historical_loss_risk.confidence_95.var_loss_pct);
   assert.equal(result.historical_loss_risk.confidence_99.status, "INSUFFICIENT_DATA");
