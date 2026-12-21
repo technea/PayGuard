@@ -10,7 +10,7 @@ const NOW = () => new Date("2026-12-16T10:00:00Z");
 function testHistory(symbol) {
   const rows = [];
   let close = 100;
-  const start = Date.parse("2026-11-01T00:00:00.000Z");
+  const start = Date.parse("2026-12-09T00:00:00.000Z");
   for (let index = 0; index < 160; index += 1) {
     const open = close;
     const movement = index % 9 === 0 ? -0.01 : index % 5 === 0 ? 0.004 : 0.001;
