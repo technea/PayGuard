@@ -3,7 +3,7 @@
  * The base PayGuard plugin plus the read-only StockShield tools.
  *
  * Opt-in: /mcp serves these tools only when MCP_ENABLE_STOCKSHIELD_TOOLS=true,
- * so existing deployments and the base plugin's 15-tool contract are unchanged.
+ * so existing deployments and the base plugin's 19-tool contract are unchanged.
  * The base plugin object is not modified.
  */
 import basePlugin from "../plugin.mjs";
@@ -14,6 +14,15 @@ import { SERVER_INSTRUCTIONS } from "./stockshield-interpret.mjs";
 export function stockShieldToolsEnabled(env = process.env) {
   return String(env.MCP_ENABLE_STOCKSHIELD_TOOLS || "").trim().toLowerCase() === "true";
 }
+
+// MCP clients may cache tools by server identity/version. Include the immutable
+// deployment commit in serverInfo.version so a new deployment invalidates stale
+// tool catalogues (the tool inventory itself is static within each process).
+const buildSha = [process.env.VERCEL_GIT_COMMIT_SHA, process.env.GIT_COMMIT_SHA, process.env.SOURCE_VERSION]
+  .find(value => typeof value === "string" && /^[a-f0-9]{7,40}$/i.test(value));
+const STOCKSHIELD_MCP_SERVER_VERSION = buildSha
+  ? `${basePlugin.version}+${buildSha.slice(0, 12).toLowerCase()}`
+  : `${basePlugin.version}+stockshield14`;
 
 export function createStockShieldPlugin(options = {}) {
   const stockTools = createStockShieldTools(options);
