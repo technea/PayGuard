@@ -8,6 +8,7 @@ export function getStockShieldFeatureFlags(env = process.env) {
     buyQuoteEnabled: true,
     buyExecutionEnabled: env?.STOCKSHIELD_BUY_EXECUTION_ENABLED === "true",
     sellExecutionEnabled: env?.STOCKSHIELD_SELL_EXECUTION_ENABLED === "true",
+    zeroExX402Enabled: env?.PAYGUARD_ZEROEX_X402_CLIENT_ENABLED === "true",
     walletDashboardEnabled: env?.STOCKSHIELD_WALLET_DASHBOARD_ENABLED === "true",
     productionReady: false
   };
