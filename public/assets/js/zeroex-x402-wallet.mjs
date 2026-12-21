@@ -156,7 +156,7 @@ function toJsonSafe(value) {
   return value;
 }
 
-export function createInjectedWalletEvmSigner(provider, walletAddress, getActiveChallenge) {
+export function createInjectedWalletEvmSigner(provider, walletAddress, getActiveChallenge, onSigned = () => {}) {
   const wallet = normalizeAddress(walletAddress);
   if (!wallet || !provider || typeof provider.request !== "function") {
     throw new Error("A connected EIP-1193 Base wallet provider is required.");
@@ -199,6 +199,7 @@ export function createInjectedWalletEvmSigner(provider, walletAddress, getActive
       if (typeof signature !== "string" || !/^0x[0-9a-f]{130}$/i.test(signature)) {
         throw new Error("Wallet returned an invalid EIP-712 signature.");
       }
+      onSigned(challenge.expectedKind);
       return signature;
     }
   };
@@ -230,6 +231,38 @@ async function loadX402Sdk() {
  * Each request is exactly 0.01 Base USDC; maximum pair charge is 0.02 USDC.
  * Never retries an uncertain request at the application layer.
  */
+export function zeroExX402AttemptKey({ walletAddress, sellToken, buyToken, sellAmount } = {}) {
+  const wallet = normalizeAddress(walletAddress);
+  const sell = normalizeAddress(sellToken);
+  const buy = normalizeAddress(buyToken);
+  const amount = normalizePositiveAtomic(sellAmount, "Sell amount");
+  if (!wallet || !sell || !buy || sell === buy) throw new Error("Invalid wallet and Base swap intent for x402 payment guard.");
+  return "payguard:x402-attempt:v1:" + [wallet, sell, buy, amount].join(":");
+}
+
+export function readZeroExX402Attempt(storage, key) {
+  if (!storage || typeof storage.getItem !== "function") throw new Error("Persistent browser storage is required to prevent duplicate x402 payments.");
+  const raw = storage.getItem(key);
+  if (!raw) return null;
+  try {
+    const value = JSON.parse(raw);
+    return value && typeof value === "object" && ["IN_PROGRESS", "UNCERTAIN", "SETTLED"].includes(value.state)
+      ? value
+      : { state: "UNCERTAIN", startedAt: 0, reason: "Stored payment state is malformed; manual wallet review is required." };
+  } catch {
+    return { state: "UNCERTAIN", startedAt: 0, reason: "Stored payment state is malformed; manual wallet review is required." };
+  }
+}
+
+export function clearZeroExX402Attempt(storage, key, { walletHistoryChecked = false } = {}) {
+  if (walletHistoryChecked !== true) {
+    throw new Error("A pending x402 payment lock can only be cleared after the user confirms Base wallet history was checked.");
+  }
+  if (!storage || typeof storage.removeItem !== "function") throw new Error("Persistent browser storage is unavailable.");
+  storage.removeItem(key);
+  return true;
+}
+
 export async function requestZeroExX402PriceAndQuote({
   provider,
   walletAddress,
@@ -237,7 +270,8 @@ export async function requestZeroExX402PriceAndQuote({
   buyToken,
   sellAmount,
   confirmPayment,
-  fetchImpl = globalThis.fetch
+  fetchImpl = globalThis.fetch,
+  storage = globalThis.localStorage
 } = {}) {
   const wallet = normalizeAddress(walletAddress);
   if (!wallet || !provider || typeof provider.request !== "function" ||
@@ -251,6 +285,11 @@ export async function requestZeroExX402PriceAndQuote({
     throw new Error("Reconnect the same wallet on Base Mainnet before paying for a 0x quote.");
   }
   const urls = buildZeroExX402Urls({ sellToken, buyToken, sellAmount, taker: wallet });
+  const attemptKey = zeroExX402AttemptKey({ walletAddress: wallet, sellToken, buyToken, sellAmount });
+  const previousAttempt = readZeroExX402Attempt(storage, attemptKey);
+  if (previousAttempt && ["IN_PROGRESS", "UNCERTAIN"].includes(previousAttempt.state)) {
+    throw new Error("A previous 0x x402 payment attempt for this exact wallet and swap is unresolved. Check Base wallet activity and the recorded settlement transaction(s) before explicitly clearing its payment lock. No second charge was sent.");
+  }
   const accepted = await confirmPayment({
     totalUsd: "0.02",
     perRequestUsd: "0.01",
@@ -265,9 +304,27 @@ export async function requestZeroExX402PriceAndQuote({
   let activeChallenge = null;
   let expectedPayTo = null;
   const chargedKinds = new Set();
+  const signedKinds = new Set();
+  storage.setItem(attemptKey, JSON.stringify({
+    state: "IN_PROGRESS",
+    startedAt: Date.now(),
+    wallet,
+    requests: ["price", "quote"],
+    signedKinds: []
+  }));
   const client = new sdk.x402Client();
   client.register(ZEROEX_X402_NETWORK, new sdk.ExactEvmScheme(
-    createInjectedWalletEvmSigner(provider, wallet, () => activeChallenge)
+    createInjectedWalletEvmSigner(provider, wallet, () => activeChallenge, kind => {
+      signedKinds.add(kind);
+      storage.setItem(attemptKey, JSON.stringify({
+        state: "UNCERTAIN",
+        startedAt: Date.now(),
+        wallet,
+        requests: ["price", "quote"],
+        signedKinds: [...signedKinds],
+        reason: "An EIP-3009 authorization was signed; settlement must be verified before another request."
+      }));
+    })
   ));
   client.registerPolicy((_version, requirements) => requirements.filter(item =>
     item?.scheme === "exact" &&
@@ -319,24 +376,51 @@ export async function requestZeroExX402PriceAndQuote({
     return { body, settlement };
   }
 
-  const price = await requestPaid(urls.priceUrl, "price");
-  if (!chargedKinds.has("price")) throw new Error("0x price endpoint did not present the expected $0.01 x402 challenge.");
-  const quote = await requestPaid(urls.quoteUrl, "quote");
-  if (!chargedKinds.has("quote")) throw new Error("0x quote endpoint did not present the expected $0.01 x402 challenge.");
-  return {
-    service: "0x-x402-price-and-quote",
-    paymentNetwork: ZEROEX_X402_NETWORK,
-    paymentAsset: ZEROEX_X402_USDC,
-    totalPaidAtomic: ZEROEX_X402_MAX_PAIR_AMOUNT,
-    totalPaidUsdc: "0.02",
-    wallet,
-    price: price.body,
-    quote: quote.body,
-    settlements: {
-      price: price.settlement,
-      quote: quote.settlement
-    },
-    noTradeExecuted: true,
-    note: "These are paid 0x API responses only. They do not authorize or execute a stock transaction."
-  };
+  try {
+    const price = await requestPaid(urls.priceUrl, "price");
+    if (!chargedKinds.has("price") || !signedKinds.has("price")) {
+      throw new Error("0x price endpoint did not complete the expected signed $0.01 x402 payment.");
+    }
+    const quote = await requestPaid(urls.quoteUrl, "quote");
+    if (!chargedKinds.has("quote") || !signedKinds.has("quote")) {
+      throw new Error("0x quote endpoint did not complete the expected signed $0.01 x402 payment.");
+    }
+    const result = {
+      service: "0x-x402-price-and-quote",
+      paymentNetwork: ZEROEX_X402_NETWORK,
+      paymentAsset: ZEROEX_X402_USDC,
+      totalPaidAtomic: ZEROEX_X402_MAX_PAIR_AMOUNT,
+      totalPaidUsdc: "0.02",
+      wallet,
+      price: price.body,
+      quote: quote.body,
+      settlements: {
+        price: price.settlement,
+        quote: quote.settlement
+      },
+      noTradeExecuted: true,
+      note: "These are paid 0x API responses only. They do not authorize or execute a stock transaction."
+    };
+    storage.setItem(attemptKey, JSON.stringify({
+      state: "SETTLED",
+      startedAt: Date.now(),
+      wallet,
+      signedKinds: [...signedKinds],
+      settlementTransactions: [price.settlement.transaction, quote.settlement.transaction]
+    }));
+    return result;
+  } catch (error) {
+    if (signedKinds.size > 0) {
+      storage.setItem(attemptKey, JSON.stringify({
+        state: "UNCERTAIN",
+        startedAt: Date.now(),
+        wallet,
+        signedKinds: [...signedKinds],
+        reason: String(error?.message || "Payment settlement is uncertain").slice(0, 240)
+      }));
+    } else {
+      storage.removeItem(attemptKey);
+    }
+    throw error;
+  }
 }
