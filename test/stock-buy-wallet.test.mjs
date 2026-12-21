@@ -8,6 +8,7 @@ import {
   buildExactUsdcApprovalTransaction,
   buildBuyTransaction,
   simulateBaseBuyTransaction,
+  simulateExactUsdcApproval,
   createWalletTransactionRecord,
   extractVerifiedBuyFill,
   calculateReconciledStockPnl
@@ -50,6 +51,49 @@ test("builds exact USDC approval for canonical AllowanceHolder only", () => {
   assert.equal(tx.value, "0x0");
   assert.throws(() => buildExactUsdcApprovalTransaction({ from: WALLET, tokenAddress: STOCK, spender: ZEROEX_ALLOWANCE_HOLDER_BASE, amount: AMOUNT }), /Only exact USDC/);
   assert.throws(() => buildExactUsdcApprovalTransaction({ from: WALLET, tokenAddress: BASE_USDC_ADDRESS, spender: "0x3333333333333333333333333333333333333333", amount: AMOUNT }), /Only exact USDC/);
+});
+
+
+test("simulates only exact canonical Base USDC approval before wallet authorization", async () => {
+  const tx = buildExactUsdcApprovalTransaction({
+    from: WALLET, tokenAddress: BASE_USDC_ADDRESS,
+    spender: ZEROEX_ALLOWANCE_HOLDER_BASE, amount: AMOUNT
+  });
+  const calls = [];
+  const provider = {
+    request: async request => {
+      calls.push(request);
+      if (request.method === "eth_chainId") return "0x2105";
+      if (request.method === "eth_call") return "0x" + "0".repeat(63) + "1";
+      throw new Error("Unexpected wallet RPC method: " + request.method);
+    }
+  };
+  const result = await simulateExactUsdcApproval(provider, tx);
+  assert.deepEqual(result, {
+    status: "SIMULATED", chainId: 8453, blockTag: "latest",
+    amount: AMOUNT, spender: ZEROEX_ALLOWANCE_HOLDER_BASE
+  });
+  assert.equal(calls[0].method, "eth_chainId");
+  assert.equal(calls[1].method, "eth_call");
+  assert.deepEqual(calls[1].params[0], { from: WALLET, to: BASE_USDC_ADDRESS, data: tx.data, value: "0x0" });
+  assert.equal(calls.some(call => call.method === "eth_sendTransaction"), false);
+  await assert.rejects(() => simulateExactUsdcApproval(provider, { ...tx, to: STOCK }), /invalid sender, token/);
+  const wrongSpender = { ...tx, data: "0x095ea7b3" + STOCK.slice(2).padStart(64, "0") + BigInt(AMOUNT).toString(16).padStart(64, "0") };
+  await assert.rejects(() => simulateExactUsdcApproval(provider, wrongSpender), /non-canonical spender/);
+});
+
+test("blocks USDC approval when Base eth_call reverts or does not return true", async () => {
+  const tx = buildExactUsdcApprovalTransaction({
+    from: WALLET, tokenAddress: BASE_USDC_ADDRESS,
+    spender: ZEROEX_ALLOWANCE_HOLDER_BASE, amount: AMOUNT
+  });
+  const reverting = { request: async ({ method }) => {
+    if (method === "eth_chainId") return "0x2105";
+    throw new Error("execution reverted");
+  }};
+  await assert.rejects(() => simulateExactUsdcApproval(reverting, tx), /failed or reverted/);
+  const falseReturn = { request: async ({ method }) => method === "eth_chainId" ? "0x2105" : "0x" + "0".repeat(64) };
+  await assert.rejects(() => simulateExactUsdcApproval(falseReturn, tx), /did not return true/);
 });
 
 test("builds buy transaction only for Base and expected sender", () => {
