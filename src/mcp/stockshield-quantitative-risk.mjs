@@ -306,8 +306,12 @@ function portfolioExposureSummary(equityUsd, positions) {
  * wallet-reconciled performance series or an optimizer.
  */
 export function analyzeHistoricalStockPortfolioRisk({ equityUsd, positions } = {}) {
-  const exposure = portfolioExposureSummary(equityUsd, positions);
-  const assets = positions.map(position => {
+  const canonicalPositions = positions.map(position => ({
+    ...position,
+    symbol: typeof position.history?.symbol === "string" ? position.history.symbol : position.symbol
+  }));
+  const exposure = portfolioExposureSummary(equityUsd, canonicalPositions);
+  const assets = canonicalPositions.map(position => {
     const candles = normalizeCandles(position.history?.intervals?.["1m"]).candles;
     const returns = contiguousHourlyReturns(candles);
     return {
@@ -321,7 +325,7 @@ export function analyzeHistoricalStockPortfolioRisk({ equityUsd, positions } = {
   });
 
   const unavailable = assets.filter(asset => asset.return_by_timestamp.size === 0
-    || positions.find(item => item.symbol === asset.symbol)?.history?.status !== "AVAILABLE");
+    || canonicalPositions.find(item => item.symbol === asset.symbol)?.history?.status !== "AVAILABLE");
   const perAssetSamples = assets.map(asset => ({
     symbol: asset.symbol,
     available_hourly_returns: asset.return_by_timestamp.size,
