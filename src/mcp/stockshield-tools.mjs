@@ -881,7 +881,8 @@ function preTransactionCalculatorTools(now, {
             });
             const n = normalizedPrice(mainQuote);
             const liveQuoteReady = mainQuote?.provider === "0x-v2" && mainQuote?.dataStatus === "AVAILABLE" &&
-              n.liquidityAvailable === true && positiveNumber(n.buyAmount) !== null;
+              n.liquidityAvailable === true && n.sellToken === inputAddress && n.buyToken === outputAddress &&
+              String(n.sellAmount) === String(sellAmountBaseUnits) && positiveNumber(n.buyAmount) !== null;
             sources.push({
               operation: "zeroex_live_price",
               state: liveQuoteReady ? "OBSERVED" : (mainQuote?.dataStatus || "UNAVAILABLE"),
@@ -898,6 +899,7 @@ function preTransactionCalculatorTools(now, {
             const gas = quoteGas(mainQuote);
             if (gas.gasUnits !== null) calcInput.gasUnits = gas.gasUnits;
             if (gas.gasPriceGwei !== null) calcInput.gasPriceGwei = gas.gasPriceGwei;
+            else if (positiveNumber(initialRpc?.gasPrice?.gwei) !== null) calcInput.gasPriceGwei = initialRpc.gasPrice.gwei;
             spenderEvidence = quoteSpender(mainQuote);
 
             const targetUnits = BigInt(sellAmountBaseUnits);
@@ -912,13 +914,15 @@ function preTransactionCalculatorTools(now, {
                   ...(walletAddress ? { taker: walletAddress } : {}),
                   slippageBps: String(input.slippageBps ?? 100)
                 });
+                const referenceNormalized = normalizedPrice(referenceQuote);
                 const referenceReady = referenceQuote?.provider === "0x-v2" && referenceQuote?.dataStatus === "AVAILABLE" &&
-                  normalizedPrice(referenceQuote).liquidityAvailable === true &&
-                  positiveNumber(normalizedPrice(referenceQuote).buyAmount) !== null;
+                  referenceNormalized.liquidityAvailable === true && referenceNormalized.sellToken === inputAddress &&
+                  referenceNormalized.buyToken === outputAddress && String(referenceNormalized.sellAmount) === referenceUnits.toString() &&
+                  positiveNumber(referenceNormalized.buyAmount) !== null;
                 const impact = referenceReady ? estimateSizeImpactPct(mainQuote, referenceQuote) : null;
                 if (impact !== null) {
                   calcInput.priceImpactPct = impact;
-                  calcInput.priceImpactMethod = "0x requested-size execution rate compared with a same-pair 10%-size reference quote";
+                  calcInput.priceImpactMethod = "0x requested-size indicative rate compared with a same-pair 10%-size reference quote";
                   liveObservations.priceImpact = {
                     status: "ESTIMATED",
                     valuePct: impact,
@@ -965,7 +969,7 @@ function preTransactionCalculatorTools(now, {
         ]) {
           sources.push({
             operation,
-            state: observation?.status || (observation?.priceUsd ? "OBSERVED" : "UNAVAILABLE"),
+            state: observation?.status || observation?.dataStatus || (observation?.priceUsd ? "OBSERVED" : "UNAVAILABLE"),
             provider: observation?.provider || observation?.source?.operation || null,
             observed_at: observation?.observedAt || observation?.checkedAt || nowIso(),
             ...(observation?.error ? { error: observation.error } : {})
@@ -1041,6 +1045,9 @@ function preTransactionCalculatorTools(now, {
         if (finalRpc?.nativeBalance?.status === "OBSERVED" && Number.isFinite(finalRpc.nativeBalance.amount)) {
           calcInput.nativeWalletBalance = finalRpc.nativeBalance.amount;
         }
+        if (calcInput.gasPriceGwei === undefined && positiveNumber(finalRpc?.gasPrice?.gwei) !== null) {
+          calcInput.gasPriceGwei = finalRpc.gasPrice.gwei;
+        }
         if (finalRpc?.allowance?.status === "OBSERVED") {
           calcInput.unlimitedApproval = finalRpc.allowance.unlimited === true;
           if (Number.isFinite(finalRpc.allowance.amount)) calcInput.approvalAmount = finalRpc.allowance.amount;
@@ -1093,6 +1100,8 @@ function preTransactionCalculatorTools(now, {
         }
       }
 
+      const tokenSecurityRisk = securityResults.some(item => item?.verdict === "BLOCK" || ["HIGH", "CRITICAL"].includes(String(item?.riskLevel || "").toUpperCase()));
+      const tokenSecurityWarnings = tokenSecurityRisk ? ["TOKEN_SECURITY_RISK_DETECTED"] : [];
       const result = calculatePreTransactionSafety(calcInput);
       if (!result.valid) return envelope("calculate_pre_transaction_safety", now, {
         status: "INVALID_INPUT", errors: result.errors,
@@ -1114,8 +1123,8 @@ function preTransactionCalculatorTools(now, {
           "Wallet balances and allowances are queried only when a wallet address is voluntarily supplied."
         ],
         extra: {
-          warnings: result.security.warnings,
-          safety_assessment: result.security.assessment,
+          warnings: [...result.security.warnings, ...tokenSecurityWarnings],
+          safety_assessment: tokenSecurityRisk ? "REVIEW" : result.security.assessment,
           execution_performed: false,
           live_observations: liveObservations
         }
