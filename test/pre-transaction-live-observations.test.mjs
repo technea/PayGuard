@@ -99,6 +99,7 @@ test("pre-transaction workflow obtains independent prices, 0x quote, route-size 
   assert.ok(result.data.swap.price_impact_pct > 0);
   assert.equal(result.data.balances.input_asset_balance_after, 100);
   assert.equal(result.data.approval.estimated_approval_exposure_usd, 200.02);
+  assert.equal(result.data.approval.source, "Base RPC current allowance(owner, spender)");
   assert.equal(result.data.security.token_identity_status, "VERIFIED");
   assert.equal(result.data.security.spender_status, "VERIFIED");
   assert.equal(result.data.security.contract_audit_status, "NOT_CHECKED");
