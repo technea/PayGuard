@@ -10,8 +10,8 @@ const NOW = () => new Date("2026-12-16T10:00:00Z");
 function testHistory(symbol) {
   const rows = [];
   let close = 100;
-  const start = Date.parse("2026-11-24T00:00:00.000Z");
-  for (let index = 0; index < 520; index += 1) {
+  const start = Date.parse("2026-11-16T00:00:00.000Z");
+  for (let index = 0; index < 720; index += 1) {
     const open = close;
     const movement = index % 9 === 0 ? -0.01 : index % 5 === 0 ? 0.004 : 0.001;
     close = open * (1 + movement);
@@ -332,6 +332,7 @@ test("quantitative risk tool calculates historical Base-pool risk and withholds 
   assert.ok(r.interpretation.not_confirmed.some(line => /99% VaR\/CVaR unavailable/.test(line)));
   assert.ok(r.interpretation.observed.some(line => /rolling 6h 95% VaR loss/.test(line)));
   assert.ok(r.interpretation.observed.some(line => /rolling 24h 95% VaR loss/.test(line)));
+  assert.ok(r.interpretation.observed.some(line => /rolling 7d 95% VaR loss/.test(line)));
   assert.ok(r.interpretation.meaning.some(line => /overlapping rolling windows/.test(line)));
 });
 
