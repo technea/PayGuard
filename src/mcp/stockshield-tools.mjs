@@ -503,9 +503,9 @@ function calculatorTools(now) {
           takeProfit: { type: "number", exclusiveMinimum: 0 },
           currentPrice: { type: "number", exclusiveMinimum: 0, description: "Defaults to entryPrice." },
           adverseExitGapPct: { type: "number", minimum: 0, exclusiveMaximum: 100, description: "Caller-defined percentage below stop price for a gap-through-stop scenario; not a forecast or liquidity estimate." },
-          maxPositionPctOfEquity: { type: "number", exclusiveMinimum: true, maximum: 100, description: "Optional hard cap on the proposed position's value as a percentage of account equity. Requires equity." },
-          maxPositionNotionalUsd: { type: "number", exclusiveMinimum: true, description: "Optional maximum gross entry notional in USD, excluding entry costs." },
-          availableCapitalUsd: { type: "number", exclusiveMinimum: true, description: "Optional USD capital available for this purchase; includes configured buy fee and slippage assumptions in the affordability cap." },
+          maxPositionPctOfEquity: { type: "number", exclusiveMinimum: 0, maximum: 100, description: "Optional hard cap on the proposed position's value as a percentage of account equity. Requires equity." },
+          maxPositionNotionalUsd: { type: "number", exclusiveMinimum: 0, description: "Optional maximum gross entry notional in USD, excluding entry costs." },
+          availableCapitalUsd: { type: "number", exclusiveMinimum: 0, description: "Optional USD capital available for this purchase; includes configured buy fee and slippage assumptions in the affordability cap." },
           ...COST_PROPERTIES
         }
       },
