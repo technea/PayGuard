@@ -449,6 +449,30 @@ function adverseExitScenario(input, quantity, result, assumptions) {
   return { scenario: "caller_defined_adverse_exit_gap", adverse_exit_gap_pct: pct, assumed_exit_price_usd: exitPrice, estimated_loss_usd: stressedLoss, additional_loss_vs_stop_usd: stressedLoss - result.outputs.maximumLossAtStop, warning: "Illustrative scenario only. Actual loss may differ; order-book depth, market impact and execution certainty are not modeled." };
 }
 
+function riskContext(input, result, scenario) {
+  const equity = finite(input?.equity);
+  const riskBudget = finite(result?.outputs?.riskBudget);
+  const stopLoss = finite(result?.outputs?.maximumLossAtStop);
+  const gapLoss = finite(scenario?.estimated_loss_usd);
+  const pctOfEquity = amount => equity !== null && Number.isFinite(amount) ? Math.max(0, amount) / equity * 100 : null;
+  const budgetStatus = amount => {
+    if (amount === null) return "NOT_CALCULATED";
+    if (riskBudget === null) return "NOT_PROVIDED";
+    return Math.max(0, amount) > riskBudget ? "EXCEEDS" : "WITHIN";
+  };
+  return {
+    account_equity_usd: equity,
+    risk_budget_usd: riskBudget,
+    position_exposure_pct_of_equity: finite(result?.outputs?.exposurePct),
+    stop_loss_pct_of_equity: pctOfEquity(stopLoss),
+    stop_loss_vs_risk_budget: budgetStatus(stopLoss),
+    ...(scenario ? {
+      adverse_exit_loss_pct_of_equity: pctOfEquity(gapLoss),
+      adverse_exit_vs_risk_budget: budgetStatus(gapLoss)
+    } : {})
+  };
+}
+
 function calculatorTools(now) {
   return [
     backendTool({
@@ -505,6 +529,7 @@ function calculatorTools(now) {
           break_even_price: r.outputs.breakEvenPrice,
           remaining_risk_budget_usd: r.outputs.remainingRiskBudget,
           risk_summary: r.riskSummary,
+          risk_context: riskContext(input, r, scenario),
           ...(scenario ? { adverse_exit_scenario: scenario } : {})
         }));
       }
@@ -539,7 +564,12 @@ function calculatorTools(now) {
         if (!result.valid) return calculatorResult("calculate_risk", now, input, result, assumptions, r => ({ outputs: r.outputs, risk_summary: r.riskSummary }));
         const scenario = adverseExitScenario(input, input?.quantity, result, assumptions);
         if (scenario?.error) return envelope("calculate_risk", now, { status: "INVALID_INPUT", errors: [scenario.error] });
-        return calculatorResult("calculate_risk", now, input, result, assumptions, r => ({ outputs: r.outputs, risk_summary: r.riskSummary, ...(scenario ? { adverse_exit_scenario: scenario } : {}) }));
+        return calculatorResult("calculate_risk", now, input, result, assumptions, r => ({
+          outputs: r.outputs,
+          risk_summary: r.riskSummary,
+          risk_context: riskContext(input, r, scenario),
+          ...(scenario ? { adverse_exit_scenario: scenario } : {})
+        }));
       }
     })
   ];
