@@ -387,7 +387,7 @@ Input limits: `payguard_analyze_stock_url` url ≤ 2048 chars; snapshot `html` �
 
 ### `calculate_pre_transaction_safety`
 
-Builds a read-only preflight report for a user-described swap, transfer or token approval. For Base swaps, supply `inputTokenAddress` and `outputTokenAddress` to let the existing MCP tool orchestrate live observations through PayGuard's current services:
+Builds a read-only preflight report for a user-described swap, transfer or token approval. For Base swaps, supply the input/output asset names or symbols (for example, `USDC` and `WETH`). PayGuard automatically resolves each through the existing Base asset directory and verifies an exact, unique match before using the resolved contract addresses internally. Do not ask the user for contract addresses. Optional address fields remain only for backwards compatibility. Ambiguous, unknown or unavailable resolutions block live quote/security checks and are reported explicitly; PayGuard never guesses a contract. The existing MCP tool then orchestrates live observations through PayGuard's current services:
 
 - 0x Swap API v2 price inspection for the requested size, output, gas, fee and allowance target. When 0x returns `totalNetworkFee`, PayGuard uses that provider-reported native-token cost (rather than recomputing only `gas × gasPrice`); the latter is the fallback when the total is omitted.
 - A second 0x price inspection at 10% of the requested input size. The difference in indicative exchange rates is reported as an estimated route-size impact; it is not a provider-returned price-impact field. Fees, token taxes and route changes may contribute.
