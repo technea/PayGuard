@@ -290,6 +290,19 @@ test("calculate_risk separates stop loss from a caller-defined adverse gap scena
   assert.equal(invalid.status, "INVALID_INPUT");
 });
 
+test("calculate_position adds separate gap-risk sizing without changing stop-based sizing", async () => {
+  const r = await callTool("calculate_position", {
+    equity: 10000, riskPct: 0.5, entryPrice: 100, stopLoss: 95, adverseExitGapPct: 5
+  });
+  assert.equal(r.status, "OK");
+  assert.equal(r.data.risk_sized_quantity, 10);
+  assert.equal(r.data.risk_sized_notional_usd, 1000);
+  assert.ok(Math.abs(r.data.gap_risk_sized_position.quantity - (50 / 9.75)) < 1e-10);
+  assert.ok(Math.abs(r.data.gap_risk_sized_position.notional_usd - (100 * 50 / 9.75)) < 1e-8);
+  assert.ok(Math.abs(r.data.gap_risk_sized_position.estimated_gap_loss_usd - 50) < 1e-8);
+  assert.equal(r.data.adverse_exit_scenario.estimated_loss_usd, 97.5);
+});
+
 test("calculate_risk compares stop and adverse gap loss with equity and risk budget", async () => {
   const r = await callTool("calculate_risk", {
     quantity: 10, entryPrice: 100, currentPrice: 100, stopLoss: 95,

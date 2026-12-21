@@ -391,6 +391,9 @@ This is a user-defined stress assumption, not a forecast. It does not estimate o
 
 Both calculators also return a `risk_context` block. When account equity is supplied it reports position exposure and stop/gap loss as percentages of equity. When a risk budget is supplied (percentage of equity or fixed USD amount), it separately labels stop-loss and adverse-gap outcomes as `WITHIN`, `EXCEEDS`, `NOT_PROVIDED`, or `NOT_CALCULATED`. Missing equity or budget remains unavailable; it is never assumed.
 
+The `calculate_position` tool additionally returns `gap_risk_sized_position` when `adverseExitGapPct` is supplied and a positive risk budget is available. This is a separate maximum quantity/notional sized against the illustrative gap-loss assumption; the existing stop-based `risk_sized_quantity` is unchanged. It is not a guaranteed fill size or an execution limit.
+
+
 ## StockShield order preparation
 
 ### `prepare_stock_buy_intent`

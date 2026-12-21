@@ -518,6 +518,29 @@ function calculatorTools(now) {
         if (!sized.valid) return calculatorResult("calculate_position", now, input, sized, assumptions, () => null);
         const scenario = adverseExitScenario(input, sizedQty, sized, assumptions);
         if (scenario?.error) return envelope("calculate_position", now, { status: "INVALID_INPUT", errors: [scenario.error] });
+
+        // Separately size against the caller-defined gap exit, without changing
+        // the existing stop-based quantity or the shared calculator's outputs.
+        let gapRiskSizedPosition = null;
+        if (scenario) {
+          const unitScenario = adverseExitScenario(input, 1, probe, {});
+          const unitGapLoss = unitScenario?.estimated_loss_usd;
+          const budget = finite(probe.outputs.riskBudget);
+          if (Number.isFinite(unitGapLoss) && unitGapLoss > 0 && budget !== null && budget > 0) {
+            const gapQty = budget / unitGapLoss;
+            const gapSized = calculateTrade({ ...base, lots: [{ quantity: gapQty, entryPrice: input.entryPrice }] });
+            if (gapSized.valid) {
+              const gapScenario = adverseExitScenario(input, gapQty, gapSized, {});
+              gapRiskSizedPosition = {
+                quantity: gapQty,
+                notional_usd: gapQty * input.entryPrice,
+                estimated_gap_loss_usd: gapScenario?.estimated_loss_usd ?? null,
+                risk_budget_usd: budget,
+                sizing_basis: "caller-defined adverse gap loss; excludes unmodeled market impact and execution uncertainty"
+              };
+            }
+          }
+        }
         return calculatorResult("calculate_position", now, input, sized, assumptions, r => ({
           risk_budget_usd: r.outputs.riskBudget,
           risk_sized_quantity: sizedQty,
@@ -530,7 +553,7 @@ function calculatorTools(now) {
           remaining_risk_budget_usd: r.outputs.remainingRiskBudget,
           risk_summary: r.riskSummary,
           risk_context: riskContext(input, r, scenario),
-          ...(scenario ? { adverse_exit_scenario: scenario } : {})
+          ...(scenario ? { adverse_exit_scenario: scenario, gap_risk_sized_position: gapRiskSizedPosition } : {})
         }));
       }
     }),
