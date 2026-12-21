@@ -20,6 +20,12 @@ import { calculateTrade } from "../../public/assets/js/calculators-core.js";
 import { interpretResult } from "./stockshield-interpret.mjs";
 import { currentClientIp } from "./request-context.mjs";
 import { calculatePreTransactionSafety } from "./pre-transaction-calculator.mjs";
+import { inspectZeroExPrice, parseDecimalAmount } from "../zeroex-swap.mjs";
+import { ZEROEX_ALLOWANCE_HOLDER_BASE } from "../zeroex-decoder.mjs";
+import { checkTokenSecurity } from "../token-security.mjs";
+import {
+  OFFICIAL_BASE_TOKENS, formatTokenUnits, readBasePreTransactionState
+} from "../wallet-token-scanner.mjs";
 
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 const SOURCE = "PayGuard StockShield backend";
@@ -113,7 +119,11 @@ export function createStockShieldTools({
   proxy = proxyStockShieldRequest,
   now = () => new Date(),
   quotePreparer = prepareStockBuyQuote,
-  sellQuotePreparer = prepareStockSellQuote
+  sellQuotePreparer = prepareStockSellQuote,
+  priceInspector = inspectZeroExPrice,
+  walletStateReader = readBasePreTransactionState,
+  tokenSecurityInspector = checkTokenSecurity,
+  spotPriceFetcher = symbol => fetchCoinbaseSpotPrice(symbol)
 } = {}) {
   const defs = [
     backendTool({
@@ -410,7 +420,9 @@ export function createStockShieldTools({
       }
     })
   ];
-  return [...defs, ...calculatorTools(now), ...preTransactionCalculatorTools(now)].map(freezeTool);
+  return [...defs, ...calculatorTools(now), ...preTransactionCalculatorTools(now, {
+    proxy, priceInspector, walletStateReader, tokenSecurityInspector, spotPriceFetcher
+  })].map(freezeTool);
 }
 
 function calculatorResult(tool, now, input, result, assumptions, pick) {
@@ -599,29 +611,211 @@ function calculatorTools(now) {
   ];
 }
 
-function preTransactionCalculatorTools(now) {
+
+const COINBASE_SPOT_PRODUCTS = Object.freeze({
+  USDC: "USDC-USD",
+  ETH: "ETH-USD",
+  WETH: "ETH-USD"
+});
+
+async function fetchCoinbaseSpotPrice(symbol, { fetchImpl = globalThis.fetch, timeoutMs = 3500 } = {}) {
+  const product = COINBASE_SPOT_PRODUCTS[String(symbol || "").trim().toUpperCase()];
+  if (!product || typeof fetchImpl !== "function") return null;
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    const response = await fetchImpl("https://api.coinbase.com/v2/prices/" + product + "/spot", {
+      headers: { accept: "application/json" },
+      signal: controller?.signal
+    });
+    if (!response.ok) return { status: "UNAVAILABLE", provider: "Coinbase public spot", error: "Coinbase spot HTTP " + response.status };
+    const payload = await response.json();
+    const priceUsd = Number(payload?.data?.amount);
+    if (!Number.isFinite(priceUsd) || priceUsd <= 0 || payload?.data?.currency !== "USD") {
+      return { status: "UNAVAILABLE", provider: "Coinbase public spot", error: "Coinbase returned no valid USD spot price." };
+    }
+    return {
+      status: "OBSERVED",
+      provider: "Coinbase public spot",
+      product,
+      priceUsd,
+      observedAt: new Date().toISOString(),
+      note: product === "ETH-USD" && String(symbol).toUpperCase() === "WETH"
+        ? "ETH-USD is used as the USD reference for wrapped Base ETH; wrapper deviation is not measured."
+        : "Public spot reference; not an executable DEX price."
+    };
+  } catch (error) {
+    return { status: "UNAVAILABLE", provider: "Coinbase public spot", error: error?.message || "Coinbase price request failed." };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+function positiveNumber(value) {
+  const number = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(number) && number > 0 ? number : null;
+}
+
+function atomicAmountToNumber(rawAmount, decimals) {
+  if ((typeof rawAmount !== "string" && typeof rawAmount !== "number") || !Number.isInteger(decimals) || decimals < 0 || decimals > 36) return null;
+  const raw = String(rawAmount);
+  if (!/^\d+$/.test(raw)) return null;
+  const value = Number(formatTokenUnits(raw, decimals));
+  return Number.isFinite(value) ? value : null;
+}
+
+async function readMarketUsdPrice(proxy, address, now) {
+  const result = await call(proxy, { operation: "market", address }, now);
+  if (!result.ok) return { status: "UNAVAILABLE", source: result.source, priceUsd: null };
+  const market = isObject(result.body?.market) ? result.body.market : result.body;
+  const priceUsd = positiveNumber(market?.price_usd ?? market?.priceUsd ?? market?.last_price_usd);
+  return {
+    status: priceUsd === null ? "UNAVAILABLE" : "OBSERVED",
+    provider: market?.price_source || market?.market_source || "StockShield market observation",
+    priceUsd,
+    checkedAt: market?.checked_at || market?.fetched_at || null,
+    source: result.source,
+    note: priceUsd === null ? "The existing StockShield market provider did not return a usable USD price." : "Market observation; not an executable quote."
+  };
+}
+
+async function observeAssetUsdPrice({ address, symbol, proxy, now, spotPriceFetcher }) {
+  const normalizedAddress = String(address || "").toLowerCase();
+  // Only use Coinbase's USDC/ETH reference when the contract address is the
+  // canonical Base asset. Never trust a caller-supplied symbol to price a
+  // different token contract (symbol spoofing must not contaminate valuation).
+  const canonicalSpotSymbol = normalizedAddress === "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
+    ? "USDC"
+    : normalizedAddress === "0x4200000000000000000000000000000000000006" ? "WETH" : null;
+  const coinbase = canonicalSpotSymbol ? await spotPriceFetcher(canonicalSpotSymbol) : null;
+  if (coinbase?.status === "OBSERVED" && positiveNumber(coinbase.priceUsd) !== null) {
+    return { ...coinbase, address, sourceType: "independent_exchange_spot" };
+  }
+  const market = await readMarketUsdPrice(proxy, address, now);
+  if (market.status === "OBSERVED") return { ...market, address, fallbackAfter: coinbase?.error || null, sourceType: "independent_base_market" };
+  return {
+    status: "UNAVAILABLE",
+    address,
+    priceUsd: null,
+    source: market.source,
+    fallbackAfter: coinbase?.error || null,
+    error: market.note || coinbase?.error || "No independent USD price observation was available."
+  };
+}
+
+function tokenIdentityObservation(address, proxy, now) {
+  const normalized = String(address || "").toLowerCase();
+  const official = OFFICIAL_BASE_TOKENS[normalized];
+  if (official) {
+    return Promise.resolve({
+      status: "VERIFIED",
+      source: "PayGuard canonical Base asset registry",
+      symbol: official.symbol,
+      address: official.address
+    });
+  }
+  return call(proxy, { operation: "authenticity", address }, now).then(result => {
+    const raw = result.ok ? result.body : null;
+    let status = ["VERIFIED", "UNVERIFIED", "NOT_CHECKED", "PARTIAL", "UNKNOWN"].includes(raw?.status)
+      ? raw.status : "NOT_CHECKED";
+    if (status === "VERIFIED") {
+      const registryAddress = String(raw?.registered_asset?.address || "").toLowerCase();
+      const returnedAddress = String(raw?.token_address || "").toLowerCase();
+      if (raw?.chain_id !== 8453 || registryAddress !== normalized || returnedAddress !== normalized) {
+        status = "UNVERIFIED";
+      }
+    }
+    return {
+      status,
+      source: result.source,
+      ...(raw ? { issuer: raw.issuer || raw.verified_issuer || null, evidence: raw.evidence || [] } : {})
+    };
+  });
+}
+
+function quoteRaw(price) {
+  return isObject(price?.rawResponse) ? price.rawResponse : {};
+}
+
+function normalizedPrice(price) {
+  return isObject(price?.normalized) ? price.normalized : {};
+}
+
+function quoteGas(price) {
+  const raw = quoteRaw(price);
+  const gas = positiveNumber(raw.gas);
+  const gasPriceWei = positiveNumber(raw.gasPrice);
+  const totalNetworkFeeNative = typeof raw.totalNetworkFee === "string" && /^\d+$/.test(raw.totalNetworkFee)
+    ? atomicAmountToNumber(raw.totalNetworkFee, 18) : null;
+  return {
+    gasUnits: gas,
+    gasPriceGwei: gasPriceWei === null ? null : gasPriceWei / 1e9,
+    totalNetworkFeeNative
+  };
+}
+
+function quoteSpender(price) {
+  const normalized = normalizedPrice(price);
+  const raw = quoteRaw(price);
+  const allowanceTarget = String(normalized.allowanceTarget || raw.allowanceTarget || "").toLowerCase();
+  const issueSpender = String(normalized.allowanceIssueSpender || raw.issues?.allowance?.spender || "").toLowerCase();
+  return {
+    address: allowanceTarget || issueSpender || null,
+    allowanceTarget: allowanceTarget || null,
+    issueSpender: issueSpender || null,
+    matches: Boolean(allowanceTarget && issueSpender && allowanceTarget === issueSpender)
+  };
+}
+
+function estimateSizeImpactPct(targetPrice, referencePrice) {
+  const target = normalizedPrice(targetPrice);
+  const reference = normalizedPrice(referencePrice);
+  const targetSell = positiveNumber(target.sellAmount);
+  const targetBuy = positiveNumber(target.buyAmount);
+  const referenceSell = positiveNumber(reference.sellAmount);
+  const referenceBuy = positiveNumber(reference.buyAmount);
+  if (![targetSell, targetBuy, referenceSell, referenceBuy].every(Number.isFinite)) return null;
+  const targetRate = targetBuy / targetSell;
+  const referenceRate = referenceBuy / referenceSell;
+  if (!Number.isFinite(targetRate) || !Number.isFinite(referenceRate) || targetRate <= 0 || referenceRate <= 0) return null;
+  // This is route-size degradation against a smaller 0x reference order, not
+  // a provider-supplied impact field and not a guarantee of execution outcome.
+  return Math.max(0, (referenceRate - targetRate) / referenceRate * 100);
+}
+
+function preTransactionCalculatorTools(now, {
+  proxy,
+  priceInspector,
+  walletStateReader,
+  tokenSecurityInspector,
+  spotPriceFetcher
+}) {
   return [backendTool({
     name: "calculate_pre_transaction_safety",
     title: "Pre-transaction safety and cost calculator (read-only)",
-    description: "Calculate estimated transaction costs, swap output after a caller-defined slippage limit, price-impact exposure, wallet balances after input/gas, and token approval exposure before the user decides whether to proceed. Supply fresh values from existing quote, balance and security tools. Missing values remain null; this tool does not fetch quotes or execute transactions. Never signs, approves, submits or broadcasts.",
+    description: "Build a read-only preflight report using the existing Base market, 0x price, GoPlus token-security and Base RPC services. For swaps, provide token addresses to retrieve independent USD reference prices, a live 0x output/gas/fee observation, a route-size impact estimate, and optional wallet balance/allowance evidence. A wallet address is optional. Missing provider observations remain null. Never signs, approves, submits, broadcasts or executes.",
     schema: {
       type: "object", additionalProperties: false,
-      required: ["transactionType", "chainId", "inputAmount", "inputAssetSymbol", "inputAssetPriceUsd"],
+      required: ["transactionType", "chainId", "inputAmount", "inputAssetSymbol"],
       properties: {
         transactionType: { type: "string", enum: ["swap", "transfer", "approval"] },
         chainId: { type: "integer", minimum: 1 },
         inputAmount: { type: "number", exclusiveMinimum: 0 },
         inputAssetSymbol: { type: "string", minLength: 1, maxLength: 20 },
         inputAssetPriceUsd: { type: "number", exclusiveMinimum: 0 },
+        inputTokenAddress: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "Base Mainnet sell/input token address. Enables live price and quote observations." },
         outputAssetSymbol: { type: "string", minLength: 1, maxLength: 20 },
-        quotedOutputAmount: { type: "number", minimum: 0 },
         outputAssetPriceUsd: { type: "number", exclusiveMinimum: 0 },
-        gasUnits: { type: "number", minimum: 0, description: "Fresh gas estimate in units." },
-        gasPriceGwei: { type: "number", minimum: 0, description: "Fresh gas price in gwei." },
-        nativeTokenPriceUsd: { type: "number", exclusiveMinimum: 0, description: "USD price of the chain's native gas token." },
-        protocolFeeUsd: { type: "number", minimum: 0 },
-        slippageBps: { type: "integer", minimum: 0, maximum: 10000 },
-        priceImpactPct: { type: "number", minimum: 0, maximum: 100 },
+        quotedOutputAmount: { type: "number", minimum: 0 },
+        outputTokenAddress: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "Base Mainnet buy/output token address." },
+        taker: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "Optional Base wallet address. Used only for read-only balance and allowance observations; no wallet connection or authorization." },
+        walletAddress: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "Optional alias for taker." },
+        gasUnits: { type: "number", minimum: 0, description: "Fallback gas estimate when no live quote gas estimate is available." },
+        gasPriceGwei: { type: "number", minimum: 0, description: "Fallback gas price when the Base RPC gas-price observation is unavailable." },
+        nativeTokenPriceUsd: { type: "number", exclusiveMinimum: 0, description: "Fallback native-token USD price when the independent spot reference is unavailable." },
+        protocolFeeUsd: { type: "number", minimum: 0, description: "Fallback caller-observed protocol fee." },
+        slippageBps: { type: "integer", minimum: 0, maximum: 10000, default: 100 },
+        priceImpactPct: { type: "number", minimum: 0, maximum: 100, description: "Fallback caller-observed price impact if a route-size comparison cannot be produced." },
         inputWalletBalance: { type: "number", minimum: 0 },
         nativeWalletBalance: { type: "number", minimum: 0 },
         unlimitedApproval: { type: "boolean" },
@@ -633,22 +827,418 @@ function preTransactionCalculatorTools(now) {
       }
     },
     async run(input) {
-      const result = calculatePreTransactionSafety(input);
+      const calcInput = { ...input };
+      const liveObservedFields = new Set();
+      const sources = [];
+      const liveObservations = {};
+      const nowIso = () => now().toISOString();
+      const inputAddress = typeof input.inputTokenAddress === "string" ? input.inputTokenAddress.toLowerCase() : null;
+      const outputAddress = typeof input.outputTokenAddress === "string" ? input.outputTokenAddress.toLowerCase() : null;
+      const walletAddress = typeof input.taker === "string" ? input.taker : (typeof input.walletAddress === "string" ? input.walletAddress : null);
+      const canObserveSwap = input.transactionType === "swap" && input.chainId === 8453 &&
+        ADDRESS_RE.test(inputAddress || "") && ADDRESS_RE.test(outputAddress || "");
+
+      let initialRpc = null;
+      let inputPrice = null;
+      let outputPrice = null;
+      let nativePrice = null;
+      let mainQuote = null;
+      let referenceQuote = null;
+      let quoteDecimals = { input: null, output: null };
+      let identityResults = [];
+      let securityResults = [];
+      let spenderEvidence = null;
+      let finalRpc = null;
+
+      if (canObserveSwap) {
+        try {
+          initialRpc = await walletStateReader({
+            tokenAddress: inputAddress,
+            outputTokenAddress: outputAddress
+          });
+          sources.push({
+            operation: "base_rpc_chain_gas_and_token_decimals",
+            state: initialRpc?.status || "UNAVAILABLE",
+            chain_id: 8453,
+            observed_at: initialRpc?.observedAt || nowIso(),
+            ...(initialRpc?.errors?.length ? { errors: initialRpc.errors } : {})
+          });
+          quoteDecimals = {
+            input: initialRpc?.inputTokenDecimals,
+            output: initialRpc?.outputTokenDecimals
+          };
+        } catch (error) {
+          sources.push({ operation: "base_rpc_chain_gas_and_token_decimals", state: "UNAVAILABLE", chain_id: 8453, error: error?.message || "Base RPC observation failed." });
+        }
+
+        const inputDecimals = Number.isInteger(quoteDecimals.input) ? quoteDecimals.input : null;
+        const outputDecimals = Number.isInteger(quoteDecimals.output) ? quoteDecimals.output : null;
+        let sellAmountBaseUnits = null;
+        if (inputDecimals !== null) {
+          try { sellAmountBaseUnits = parseDecimalAmount(String(input.inputAmount), inputDecimals); }
+          catch (error) {
+            sources.push({ operation: "zeroex_price_quote", state: "NOT_CHECKED", reason: error?.message || "Input amount could not be represented in token base units." });
+          }
+        } else {
+          sources.push({ operation: "zeroex_price_quote", state: "NOT_CHECKED", reason: "Input token decimals were not verified on Base RPC." });
+        }
+
+        if (sellAmountBaseUnits) {
+          try {
+            mainQuote = await priceInspector({
+              chainId: "8453",
+              sellToken: inputAddress,
+              buyToken: outputAddress,
+              sellAmount: sellAmountBaseUnits,
+              ...(walletAddress ? { taker: walletAddress } : {}),
+              slippageBps: String(input.slippageBps ?? 100)
+            });
+            const n = normalizedPrice(mainQuote);
+            const liveQuoteReady = mainQuote?.provider === "0x-v2" && mainQuote?.dataStatus === "AVAILABLE" &&
+              n.liquidityAvailable === true && n.sellToken === inputAddress && n.buyToken === outputAddress &&
+              String(n.sellAmount) === String(sellAmountBaseUnits) && positiveNumber(n.buyAmount) !== null;
+            sources.push({
+              operation: "zeroex_live_price",
+              state: liveQuoteReady ? "OBSERVED" : (mainQuote?.dataStatus || "UNAVAILABLE"),
+              chain_id: 8453,
+              provider: mainQuote?.provider || "0x-v2",
+              endpoint: mainQuote?.endpoint || "/swap/allowance-holder/price",
+              ...(mainQuote?.reasonCodes?.length ? { reason_codes: mainQuote.reasonCodes } : {})
+            });
+            if (liveQuoteReady && outputDecimals !== null) {
+              const quotedAmount = atomicAmountToNumber(n.buyAmount, outputDecimals);
+              const providerMinimumAmount = atomicAmountToNumber(n.minBuyAmount, outputDecimals);
+              if (quotedAmount !== null) { calcInput.quotedOutputAmount = quotedAmount; liveObservedFields.add("quotedOutputAmount"); }
+              if (providerMinimumAmount !== null) {
+                calcInput.providerMinimumOutputAmount = providerMinimumAmount;
+                calcInput.minimumOutputSource = "0x Swap API v2 minBuyAmount";
+              }
+              calcInput.slippageBps = Number.isInteger(input.slippageBps) ? input.slippageBps : 100;
+            }
+            const gas = quoteGas(mainQuote);
+            if (gas.gasUnits !== null) { calcInput.gasUnits = gas.gasUnits; liveObservedFields.add("gasUnits"); }
+            if (gas.gasPriceGwei !== null) { calcInput.gasPriceGwei = gas.gasPriceGwei; liveObservedFields.add("gasPriceGwei"); }
+            else if (positiveNumber(initialRpc?.gasPrice?.gwei) !== null) { calcInput.gasPriceGwei = initialRpc.gasPrice.gwei; liveObservedFields.add("gasPriceGwei"); }
+            if (gas.totalNetworkFeeNative !== null) {
+              calcInput.providerNetworkFeeNative = gas.totalNetworkFeeNative;
+              calcInput.gasCostSource = "0x Swap API v2 totalNetworkFee (native token units)";
+              liveObservedFields.add("providerNetworkFeeNative");
+            }
+            spenderEvidence = quoteSpender(mainQuote);
+
+            const targetUnits = BigInt(sellAmountBaseUnits);
+            const referenceUnits = targetUnits / 10n;
+            if (liveQuoteReady && referenceUnits > 0n && referenceUnits < targetUnits) {
+              try {
+                referenceQuote = await priceInspector({
+                  chainId: "8453",
+                  sellToken: inputAddress,
+                  buyToken: outputAddress,
+                  sellAmount: referenceUnits.toString(),
+                  ...(walletAddress ? { taker: walletAddress } : {}),
+                  slippageBps: String(input.slippageBps ?? 100)
+                });
+                const referenceNormalized = normalizedPrice(referenceQuote);
+                const referenceReady = referenceQuote?.provider === "0x-v2" && referenceQuote?.dataStatus === "AVAILABLE" &&
+                  referenceNormalized.liquidityAvailable === true && referenceNormalized.sellToken === inputAddress &&
+                  referenceNormalized.buyToken === outputAddress && String(referenceNormalized.sellAmount) === referenceUnits.toString() &&
+                  positiveNumber(referenceNormalized.buyAmount) !== null;
+                const impact = referenceReady ? estimateSizeImpactPct(mainQuote, referenceQuote) : null;
+                if (impact !== null) {
+                  calcInput.priceImpactPct = impact;
+                  liveObservedFields.add("priceImpactPct");
+                  calcInput.priceImpactMethod = "0x requested-size indicative rate compared with a same-pair 10%-size reference quote";
+                  liveObservations.priceImpact = {
+                    status: "ESTIMATED",
+                    valuePct: impact,
+                    method: "0x requested-size indicative rate compared with a same-pair 10%-size reference quote",
+                    referenceSellAmountBaseUnits: referenceUnits.toString(),
+                    limitations: ["This is a route-size degradation estimate, not a provider-supplied priceImpact field. Fee/tax and route-composition differences may contribute."]
+                  };
+                  sources.push({ operation: "zeroex_reference_size_quote", state: "OBSERVED", chain_id: 8453, reference_size_pct: 10 });
+                } else {
+                  sources.push({ operation: "zeroex_reference_size_quote", state: referenceQuote?.dataStatus || "UNAVAILABLE", chain_id: 8453, reason: "A comparable smaller-size quote was not available." });
+                }
+              } catch (error) {
+                sources.push({ operation: "zeroex_reference_size_quote", state: "UNAVAILABLE", chain_id: 8453, error: error?.message || "Reference quote failed." });
+              }
+            }
+          } catch (error) {
+            sources.push({ operation: "zeroex_live_price", state: "UNAVAILABLE", chain_id: 8453, error: error?.message || "0x price lookup failed." });
+          }
+        }
+
+        const priceJobs = await Promise.all([
+          observeAssetUsdPrice({ address: inputAddress, symbol: input.inputAssetSymbol, proxy, now, spotPriceFetcher }),
+          observeAssetUsdPrice({ address: outputAddress, symbol: input.outputAssetSymbol || "", proxy, now, spotPriceFetcher }),
+          observeAssetUsdPrice({
+            address: "0x4200000000000000000000000000000000000006",
+            symbol: "ETH", proxy, now, spotPriceFetcher
+          }),
+          tokenIdentityObservation(inputAddress, proxy, now),
+          tokenIdentityObservation(outputAddress, proxy, now),
+          Promise.resolve().then(() => tokenSecurityInspector({ chainId: "8453", contractAddress: inputAddress })),
+          Promise.resolve().then(() => tokenSecurityInspector({ chainId: "8453", contractAddress: outputAddress }))
+        ].map(p => Promise.resolve(p).catch(error => ({ status: "UNAVAILABLE", error: error?.message || "Provider lookup failed." }))));
+        [inputPrice, outputPrice, nativePrice] = priceJobs.slice(0, 3);
+        identityResults = priceJobs.slice(3, 5);
+        securityResults = priceJobs.slice(5, 7);
+        for (const [operation, observation] of [
+          ["input_asset_usd_price", inputPrice],
+          ["output_asset_usd_price", outputPrice],
+          ["native_asset_usd_price", nativePrice],
+          ["input_token_identity", identityResults[0]],
+          ["output_token_identity", identityResults[1]],
+          ["input_token_security", securityResults[0]],
+          ["output_token_security", securityResults[1]]
+        ]) {
+          const isPrice = operation.endsWith("_usd_price");
+          const isIdentity = operation.endsWith("_token_identity");
+          const unavailable = observation?.status === "UNAVAILABLE" ||
+            observation?.source?.state === "UNAVAILABLE" ||
+            ["UNAVAILABLE", "ERROR", "NOT_CONFIGURED", "RATE_LIMITED"].includes(String(observation?.dataStatus || "").toUpperCase());
+          sources.push({
+            operation,
+            state: unavailable || (isPrice && positiveNumber(observation?.priceUsd) === null) ? "UNAVAILABLE" : "OBSERVED",
+            provider: observation?.provider || (typeof observation?.source === "string" ? observation.source : observation?.source?.operation) || null,
+            ...(observation?.status ? { evidence_status: observation.status } : {}),
+            ...(isIdentity ? { identity_status: observation?.status || "NOT_CHECKED" } : {}),
+            ...(operation.endsWith("_token_security") && observation?.verdict ? { verdict: observation.verdict, risk_level: observation.riskLevel || "UNKNOWN" } : {}),
+            observed_at: observation?.observedAt || observation?.checkedAt || nowIso(),
+            ...(observation?.error ? { error: observation.error } : {})
+          });
+        }
+
+        if (positiveNumber(inputPrice?.priceUsd) !== null) { calcInput.inputAssetPriceUsd = inputPrice.priceUsd; calcInput.inputAssetPriceSource = inputPrice.provider || "StockShield market"; liveObservedFields.add("inputAssetPriceUsd"); }
+        else if (positiveNumber(input.inputAssetPriceUsd) === null) delete calcInput.inputAssetPriceUsd;
+        if (positiveNumber(outputPrice?.priceUsd) !== null) { calcInput.outputAssetPriceUsd = outputPrice.priceUsd; calcInput.outputAssetPriceSource = outputPrice.provider || "StockShield market"; liveObservedFields.add("outputAssetPriceUsd"); }
+        else if (positiveNumber(input.outputAssetPriceUsd) === null) delete calcInput.outputAssetPriceUsd;
+        if (positiveNumber(nativePrice?.priceUsd) !== null) { calcInput.nativeTokenPriceUsd = nativePrice.priceUsd; calcInput.nativeTokenPriceSource = nativePrice.provider || "StockShield market"; liveObservedFields.add("nativeTokenPriceUsd"); }
+        else if (positiveNumber(input.nativeTokenPriceUsd) === null) delete calcInput.nativeTokenPriceUsd;
+
+        const raw = quoteRaw(mainQuote);
+        const feeComponents = [raw?.fees?.zeroExFee, raw?.fees?.integratorFee].filter(isObject);
+        let totalProtocolFeeUsd = 0;
+        let pricedFeeComponents = 0;
+        for (let index = 0; index < feeComponents.length; index++) {
+          const fee = feeComponents[index];
+          if (typeof fee.token !== "string" || !ADDRESS_RE.test(fee.token) || !/^\d+$/.test(String(fee.amount ?? ""))) continue;
+          if (BigInt(String(fee.amount)) === 0n) { pricedFeeComponents++; continue; }
+          const feeToken = fee.token.toLowerCase();
+          let resolvedDecimals = feeToken === inputAddress ? quoteDecimals.input : feeToken === outputAddress ? quoteDecimals.output : null;
+          let feePrice = feeToken === inputAddress ? inputPrice?.priceUsd : feeToken === outputAddress ? outputPrice?.priceUsd : null;
+          if (resolvedDecimals === null) {
+            try {
+              const metadataObservation = await walletStateReader({ tokenAddress: feeToken });
+              if (Number.isInteger(metadataObservation?.inputTokenDecimals) &&
+                  metadataObservation.inputTokenDecimals >= 0 && metadataObservation.inputTokenDecimals <= 36) {
+                resolvedDecimals = metadataObservation.inputTokenDecimals;
+              }
+              sources.push({
+                operation: "base_rpc_protocol_fee_token_decimals",
+                state: resolvedDecimals === null ? (metadataObservation?.status || "UNAVAILABLE") : "OBSERVED",
+                chain_id: 8453,
+                token_address: feeToken,
+                ...(metadataObservation?.errors?.length ? { errors: metadataObservation.errors } : {})
+              });
+            } catch (error) {
+              sources.push({ operation: "base_rpc_protocol_fee_token_decimals", state: "UNAVAILABLE", chain_id: 8453, token_address: feeToken, error: error?.message || "Fee token decimals unavailable." });
+            }
+          }
+          if (positiveNumber(feePrice) === null) {
+            const observed = await readMarketUsdPrice(proxy, feeToken, now);
+            feePrice = observed.priceUsd;
+            sources.push({
+              operation: "protocol_fee_token_usd_price",
+              state: observed.status,
+              provider: observed.provider || null,
+              observed_at: observed.checkedAt || nowIso(),
+              token_address: feeToken
+            });
+          }
+          const feeAmount = atomicAmountToNumber(String(fee.amount), resolvedDecimals);
+          if (feeAmount !== null && positiveNumber(feePrice) !== null) {
+            totalProtocolFeeUsd += feeAmount * feePrice;
+            pricedFeeComponents++;
+          }
+        }
+        if (pricedFeeComponents === feeComponents.length && pricedFeeComponents > 0) { calcInput.protocolFeeUsd = totalProtocolFeeUsd; liveObservedFields.add("protocolFeeUsd"); }
+
+
+        const spenderAddress = spenderEvidence?.address || null;
+        try {
+          finalRpc = await walletStateReader({
+            ...(walletAddress ? { walletAddress } : {}),
+            tokenAddress: inputAddress,
+            outputTokenAddress: outputAddress,
+            ...(spenderAddress ? { spenderAddress } : {})
+          });
+          sources.push({
+            operation: "base_rpc_wallet_balance_allowance_and_spender_code",
+            state: finalRpc?.status || "UNAVAILABLE",
+            chain_id: 8453,
+            observed_at: finalRpc?.observedAt || nowIso(),
+            ...(finalRpc?.errors?.length ? { errors: finalRpc.errors } : {})
+          });
+        } catch (error) {
+          sources.push({ operation: "base_rpc_wallet_balance_allowance_and_spender_code", state: "UNAVAILABLE", chain_id: 8453, error: error?.message || "Base RPC wallet observations failed." });
+        }
+
+        const inputIdentity = identityResults[0]?.status || "NOT_CHECKED";
+        const outputIdentity = identityResults[1]?.status || "NOT_CHECKED";
+        const identityWasObserved = identityResults.some(item => typeof item?.source === "string" || item?.source?.state === "OBSERVED");
+        if (identityWasObserved) {
+          calcInput.tokenIdentityStatus = inputIdentity === "VERIFIED" && outputIdentity === "VERIFIED"
+            ? "VERIFIED"
+            : [inputIdentity, outputIdentity].includes("UNVERIFIED") ? "UNVERIFIED"
+              : [inputIdentity, outputIdentity].some(status => status === "PARTIAL" || status === "VERIFIED") ? "PARTIAL" : "NOT_CHECKED";
+          liveObservedFields.add("tokenIdentityStatus");
+        } else if (input.tokenIdentityStatus === undefined) calcInput.tokenIdentityStatus = "NOT_CHECKED";
+        // GoPlus token-risk findings do not establish source-code audit status.
+        // Preserve a caller-supplied audit observation; otherwise remain NOT_CHECKED.
+        calcInput.contractAuditStatus = input.contractAuditStatus ?? "NOT_CHECKED";
+        const spenderCodeVerified = finalRpc?.spender?.status === "OBSERVED" && finalRpc?.spender?.hasCode === true;
+        const canonicalSpender = spenderEvidence?.allowanceTarget === ZEROEX_ALLOWANCE_HOLDER_BASE.toLowerCase();
+        const spenderReportedConsistently = !spenderEvidence?.issueSpender || spenderEvidence.issueSpender === ZEROEX_ALLOWANCE_HOLDER_BASE.toLowerCase();
+        if (spenderEvidence?.address) {
+          calcInput.spenderStatus = canonicalSpender && spenderCodeVerified && spenderReportedConsistently ? "VERIFIED" : "UNVERIFIED";
+          liveObservedFields.add("spenderStatus");
+        } else if (input.spenderStatus === undefined) calcInput.spenderStatus = "NOT_CHECKED";
+
+        if (finalRpc?.inputTokenBalance?.status === "OBSERVED" && Number.isFinite(finalRpc.inputTokenBalance.amount)) {
+          calcInput.inputWalletBalance = finalRpc.inputTokenBalance.amount;
+          liveObservedFields.add("inputWalletBalance");
+        }
+        if (finalRpc?.nativeBalance?.status === "OBSERVED" && Number.isFinite(finalRpc.nativeBalance.amount)) {
+          calcInput.nativeWalletBalance = finalRpc.nativeBalance.amount;
+          liveObservedFields.add("nativeWalletBalance");
+        }
+        if (calcInput.gasPriceGwei === undefined && positiveNumber(finalRpc?.gasPrice?.gwei) !== null) {
+          calcInput.gasPriceGwei = finalRpc.gasPrice.gwei;
+          liveObservedFields.add("gasPriceGwei");
+        }
+        if (finalRpc?.allowance?.status === "OBSERVED") {
+          calcInput.unlimitedApproval = finalRpc.allowance.unlimited === true;
+          calcInput.approvalExposureSource = "Base RPC current allowance(owner, spender)";
+          liveObservedFields.add("unlimitedApproval");
+          if (Number.isFinite(finalRpc.allowance.amount)) { calcInput.approvalAmount = finalRpc.allowance.amount; liveObservedFields.add("approvalAmount"); }
+          else if (input.approvalAmount === undefined) delete calcInput.approvalAmount;
+          if (input.approvalTokenPriceUsd === undefined && positiveNumber(calcInput.inputAssetPriceUsd) !== null) {
+            calcInput.approvalTokenPriceUsd = calcInput.inputAssetPriceUsd;
+            sources.push({ operation: "approval_token_usd_price", state: "DERIVED", from: liveObservedFields.has("inputAssetPriceUsd") ? "independent asset USD price" : "caller-supplied input asset USD price" });
+          }
+        }
+        liveObservations.usdPrices = { input: inputPrice, output: outputPrice, nativeGasToken: nativePrice };
+        liveObservations.zeroExPrice = mainQuote ? {
+          provider: mainQuote.provider,
+          dataStatus: mainQuote.dataStatus,
+          verdict: mainQuote.verdict,
+          sellAmount: normalizedPrice(mainQuote).sellAmount,
+          buyAmount: normalizedPrice(mainQuote).buyAmount,
+          minBuyAmount: normalizedPrice(mainQuote).minBuyAmount,
+          liquidityAvailable: normalizedPrice(mainQuote).liquidityAvailable,
+          fees: normalizedPrice(mainQuote).fees,
+          gas: quoteRaw(mainQuote).gas ?? null,
+          gasPriceWei: quoteRaw(mainQuote).gasPrice ?? null,
+          totalNetworkFeeWei: quoteRaw(mainQuote).totalNetworkFee ?? null
+        } : null;
+        liveObservations.wallet = walletAddress ? {
+          nativeBalance: finalRpc?.nativeBalance || null,
+          inputTokenBalance: finalRpc?.inputTokenBalance || null,
+          allowance: finalRpc?.allowance || null
+        } : { status: "NOT_REQUESTED", reason: "A wallet address was not supplied; wallet-specific checks remain NOT_CHECKED." };
+        liveObservations.spender = {
+          reported: spenderEvidence,
+          onchain: finalRpc?.spender || null,
+          status: calcInput.spenderStatus
+        };
+        liveObservations.tokenSecurity = securityResults.map((item, index) => ({
+          tokenAddress: index === 0 ? inputAddress : outputAddress,
+          verdict: item?.verdict || "UNVERIFIED",
+          riskLevel: item?.riskLevel || "UNKNOWN",
+          dataStatus: item?.dataStatus || item?.status || "UNAVAILABLE",
+          findings: Array.isArray(item?.findings) ? item.findings : []
+        }));
+        liveObservations.tokenIdentity = [
+          { tokenAddress: inputAddress, ...identityResults[0] },
+          { tokenAddress: outputAddress, ...identityResults[1] }
+        ];
+      }
+
+      const callerSourceFields = [
+        ["inputAmount", "input_amount"],
+        ["inputAssetPriceUsd", "input_asset_usd_price"],
+        ["quotedOutputAmount", "quoted_output_amount"],
+        ["outputAssetPriceUsd", "output_asset_usd_price"],
+        ["gasUnits", "gas_units"],
+        ["gasPriceGwei", "gas_price"],
+        ["nativeTokenPriceUsd", "native_asset_usd_price"],
+        ["protocolFeeUsd", "protocol_fee"],
+        ["slippageBps", "slippage_tolerance"],
+        ["priceImpactPct", "price_impact"],
+        ["inputWalletBalance", "input_token_balance"],
+        ["nativeWalletBalance", "native_token_balance"],
+        ["unlimitedApproval", "approval_allowance"],
+        ["approvalAmount", "approval_amount"],
+        ["approvalTokenPriceUsd", "approval_token_usd_price"],
+        ["tokenIdentityStatus", "token_identity"],
+        ["contractAuditStatus", "contract_audit"],
+        ["spenderStatus", "spender_status"]
+      ];
+      for (const [field, operation] of callerSourceFields) {
+        if (input[field] !== undefined && !liveObservedFields.has(field)) {
+          sources.push({ operation, state: "CALLER_SUPPLIED", field, observed_at: nowIso() });
+        }
+      }
+      if (canObserveSwap && input.slippageBps === undefined && mainQuote?.provider === "0x-v2") {
+        sources.push({ operation: "slippage_tolerance", state: "DEFAULTED", value_bps: 100, note: "Default 1% tolerance used for the indicative 0x price query." });
+      }
+      if (input.transactionType === "swap" && input.priceImpactPct === undefined && !liveObservedFields.has("priceImpactPct")) {
+        sources.push({ operation: "route_size_price_impact", state: "UNAVAILABLE", note: "A same-pair smaller-size reference quote was not available; no impact was inferred from pool liquidity." });
+      }
+
+      const tokenSecurityRisk = securityResults.some(item =>
+        item?.verdict === "BLOCK" || item?.verdict === "REVIEW" ||
+        ["HIGH", "CRITICAL"].includes(String(item?.riskLevel || "").toUpperCase())
+      );
+      const tokenSecurityIncomplete = canObserveSwap && (securityResults.length !== 2 || securityResults.some(item =>
+        item?.verdict !== "PASS" || String(item?.dataStatus || "").toUpperCase() !== "AVAILABLE"
+      ));
+      const result = calculatePreTransactionSafety(calcInput);
       if (!result.valid) return envelope("calculate_pre_transaction_safety", now, {
         status: "INVALID_INPUT", errors: result.errors,
+        sources,
         limitations: ["No transaction was executed."]
       });
       const { status, ...data } = result;
+      if (isObject(data.security)) {
+        if (tokenSecurityRisk) data.security.warnings = [...data.security.warnings, "TOKEN_SECURITY_RISK_DETECTED"];
+        else if (tokenSecurityIncomplete) data.security.warnings = [...data.security.warnings, "TOKEN_SECURITY_EVIDENCE_INCOMPLETE"];
+        if (tokenSecurityRisk || tokenSecurityIncomplete) data.security.assessment = "REVIEW";
+      }
       return envelope("calculate_pre_transaction_safety", now, {
-        status, data,
-        sources: [{ operation: "caller_supplied_quote_balance_and_security_observations", state: "INPUT" }, { operation: "deterministic_pre_transaction_calculation", state: "COMPUTED" }],
-        limitations: result.limitations,
-        extra: { warnings: result.security.warnings, safety_assessment: result.security.assessment, execution_performed: false }
+        status,
+        data,
+        sources: [
+          ...sources,
+          { operation: "deterministic_pre_transaction_calculation", state: "COMPUTED" }
+        ],
+        limitations: [
+          ...result.limitations,
+          ...(liveObservations.priceImpact ? liveObservations.priceImpact.limitations : []),
+          "Independent Coinbase spot and StockShield market prices are USD references, not executable swap prices.",
+          "Wallet balances and allowances are queried only when a wallet address is voluntarily supplied."
+        ],
+        extra: {
+          warnings: data.security.warnings,
+          safety_assessment: data.security.assessment,
+          execution_performed: false,
+          live_observations: liveObservations
+        }
       });
     }
   })];
 }
-
 function freezeTool(def) {
   const run = async input => def.run(isObject(input) ? input : {});
   return Object.freeze({

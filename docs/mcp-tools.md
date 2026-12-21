@@ -387,11 +387,19 @@ Input limits: `payguard_analyze_stock_url` url ≤ 2048 chars; snapshot `html` �
 
 ### `calculate_pre_transaction_safety`
 
-Calculates an advisory preflight report for a user-described swap, transfer or token approval. It reports the USD value of the input, estimated gas cost when gas units + gas price + native-token USD price are supplied, protocol fees, estimated total debit, quoted output and minimum output at the caller's slippage limit, separate slippage and price-impact exposures, estimated wallet balances after input/gas, and finite approval exposure where possible.
+Builds a read-only preflight report for a user-described swap, transfer or token approval. For Base swaps, supply `inputTokenAddress` and `outputTokenAddress` to let the existing MCP tool orchestrate live observations through PayGuard's current services:
 
-The caller must supply fresh observations from the existing quote, market, balance and security tools. This calculator does not fetch live quotes or infer price impact from aggregate liquidity. Missing values remain `null`; it never substitutes zero or claims a quote was obtained. Token identity, contract audit and spender statuses are carried into a conservative `PASS`, `REVIEW` or `INSUFFICIENT_DATA` assessment. Unlimited approval is explicitly reported as unbounded rather than assigned a fabricated USD value.
+- 0x Swap API v2 price inspection for the requested size, output, gas, fee and allowance target. When 0x returns `totalNetworkFee`, PayGuard uses that provider-reported native-token cost (rather than recomputing only `gas × gasPrice`); the latter is the fallback when the total is omitted.
+- A second 0x price inspection at 10% of the requested input size. The difference in indicative exchange rates is reported as an estimated route-size impact; it is not a provider-returned price-impact field. Fees, token taxes and route changes may contribute.
+- Independent USD references from Coinbase public spot for USDC/ETH where supported, with the existing StockShield market endpoint used for other Base tokens and as a fallback. These are reference prices, not executable quotes.
+- Existing Base RPC for chain verification, gas-price fallback, token decimals, optional wallet balances, optional allowance, and spender contract-code presence.
+- Existing GoPlus token-security checks and the canonical Base asset registry. GoPlus risk data is not represented as an independent source-code audit.
 
-The calculator is deterministic and read-only. It does not connect to a wallet, sign, approve, submit, broadcast or execute a transaction. Gas and output can change before a user independently submits anything. Slippage tolerance and price impact are separate exposures, not additive guaranteed costs.
+A wallet address is optional. When supplied as `taker` (or `walletAddress`), the tool reads only balances and allowances; it never requests wallet authorization. Any allowance exposure in a swap report is the wallet's existing on-chain allowance for the reported spender, not a new approval request. When no wallet address is supplied, wallet-specific fields remain `null`/not checked. Missing or failed observations remain `null`; no missing balance or price is converted to zero. The canonical 0x AllowanceHolder spender is only marked verified when the reported target matches the expected Base address and Base RPC confirms contract code.
+
+For non-Base transactions or when token addresses are omitted, the tool remains a deterministic calculator over explicitly supplied observations. Token identity, contract audit and spender statuses remain conservative. Unlimited approval is reported as unbounded rather than assigned a fabricated USD value.
+
+The tool is read-only and advisory. It does not connect to a wallet, sign, approve, submit, broadcast or execute a transaction. Gas and output can change before a user independently submits anything. Slippage tolerance and estimated route-size impact are separate exposures, not additive guaranteed costs. A known gas/fee subtotal is shown separately; the total network/protocol cost remains `null` unless both gas cost and protocol/integrator fee observations are available. Missing fees are never treated as zero.
 
 
 ## StockShield gap-risk scenario (read-only MCP calculators)

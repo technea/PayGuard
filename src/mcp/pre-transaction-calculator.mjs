@@ -12,42 +12,59 @@ export function calculatePreTransactionSafety(input = {}) {
   if (!["swap", "transfer", "approval"].includes(input.transactionType)) errors.push("transactionType must be swap, transfer or approval.");
   if (!positive(input.inputAmount)) errors.push("inputAmount must be greater than zero.");
   if (typeof input.inputAssetSymbol !== "string" || !input.inputAssetSymbol.trim()) errors.push("inputAssetSymbol is required.");
-  if (!positive(input.inputAssetPriceUsd)) errors.push("inputAssetPriceUsd must be greater than zero.");
+  if (input.inputAssetPriceUsd !== undefined && !positive(input.inputAssetPriceUsd)) errors.push("inputAssetPriceUsd must be greater than zero when provided.");
   if (!Number.isInteger(input.chainId) || input.chainId <= 0) errors.push("chainId must be a positive integer.");
   if (input.gasUnits !== undefined && !nonNegative(input.gasUnits)) errors.push("gasUnits must be zero or greater.");
   if (input.gasPriceGwei !== undefined && !nonNegative(input.gasPriceGwei)) errors.push("gasPriceGwei must be zero or greater.");
+  if (input.providerNetworkFeeNative !== undefined && !nonNegative(input.providerNetworkFeeNative)) errors.push("providerNetworkFeeNative must be zero or greater.");
+  if (input.gasCostSource !== undefined && (typeof input.gasCostSource !== "string" || input.gasCostSource.length > 240)) errors.push("gasCostSource must be a string of at most 240 characters.");
   if (input.nativeTokenPriceUsd !== undefined && !positive(input.nativeTokenPriceUsd)) errors.push("nativeTokenPriceUsd must be greater than zero.");
   if (input.protocolFeeUsd !== undefined && !nonNegative(input.protocolFeeUsd)) errors.push("protocolFeeUsd must be zero or greater.");
   if (input.slippageBps !== undefined && (!Number.isInteger(input.slippageBps) || input.slippageBps < 0 || input.slippageBps > 10000)) errors.push("slippageBps must be an integer from 0 to 10000.");
   if (input.priceImpactPct !== undefined && (!nonNegative(input.priceImpactPct) || input.priceImpactPct > 100)) errors.push("priceImpactPct must be between 0 and 100.");
   if (input.quotedOutputAmount !== undefined && !nonNegative(input.quotedOutputAmount)) errors.push("quotedOutputAmount must be zero or greater.");
+  if (input.providerMinimumOutputAmount !== undefined && !nonNegative(input.providerMinimumOutputAmount)) errors.push("providerMinimumOutputAmount must be zero or greater.");
+  if (input.minimumOutputSource !== undefined && (typeof input.minimumOutputSource !== "string" || input.minimumOutputSource.length > 240)) errors.push("minimumOutputSource must be a string of at most 240 characters.");
   if (input.outputAssetPriceUsd !== undefined && !positive(input.outputAssetPriceUsd)) errors.push("outputAssetPriceUsd must be greater than zero.");
   if (input.inputWalletBalance !== undefined && !nonNegative(input.inputWalletBalance)) errors.push("inputWalletBalance must be zero or greater.");
   if (input.nativeWalletBalance !== undefined && !nonNegative(input.nativeWalletBalance)) errors.push("nativeWalletBalance must be zero or greater.");
   if (input.approvalAmount !== undefined && !nonNegative(input.approvalAmount)) errors.push("approvalAmount must be zero or greater.");
   if (input.approvalTokenPriceUsd !== undefined && !positive(input.approvalTokenPriceUsd)) errors.push("approvalTokenPriceUsd must be greater than zero.");
+  if (input.approvalExposureSource !== undefined && (typeof input.approvalExposureSource !== "string" || input.approvalExposureSource.length > 240)) errors.push("approvalExposureSource must be a string of at most 240 characters.");
+  for (const key of ["inputAssetPriceSource", "outputAssetPriceSource", "nativeTokenPriceSource", "priceImpactMethod"]) {
+    if (input[key] !== undefined && (typeof input[key] !== "string" || input[key].length > 240)) errors.push(key + " must be a string of at most 240 characters.");
+  }
   const statuses = ["VERIFIED", "UNVERIFIED", "NOT_CHECKED", "PARTIAL", "UNKNOWN"];
   for (const key of ["tokenIdentityStatus", "contractAuditStatus", "spenderStatus"]) {
     if (input[key] !== undefined && !statuses.includes(input[key])) errors.push(`${key} must be one of ${statuses.join(", ")}.`);
   }
   if (errors.length) return { valid: false, errors };
 
-  const inputValueUsd = input.inputAmount * input.inputAssetPriceUsd;
-  const gasInputsPresent = input.gasUnits !== undefined && input.gasPriceGwei !== undefined && positive(input.nativeTokenPriceUsd);
-  const estimatedGasNative = gasInputsPresent ? input.gasUnits * input.gasPriceGwei / 1e9 : null;
-  const estimatedGasUsd = gasInputsPresent ? estimatedGasNative * input.nativeTokenPriceUsd : null;
+  const inputValueUsd = positive(input.inputAssetPriceUsd) ? input.inputAmount * input.inputAssetPriceUsd : null;
+  const gasInputsPresent = input.gasUnits !== undefined && input.gasPriceGwei !== undefined;
+  const providerNetworkFeePresent = input.providerNetworkFeeNative !== undefined;
+  const estimatedGasNative = providerNetworkFeePresent
+    ? input.providerNetworkFeeNative
+    : gasInputsPresent ? input.gasUnits * input.gasPriceGwei / 1e9 : null;
+  const estimatedGasUsd = estimatedGasNative !== null && positive(input.nativeTokenPriceUsd)
+    ? estimatedGasNative * input.nativeTokenPriceUsd : null;
   const protocolFeeUsd = input.protocolFeeUsd ?? null;
-  const estimatedTotalNetworkAndProtocolCostUsd = estimatedGasUsd === null && protocolFeeUsd === null
-    ? null : (estimatedGasUsd ?? 0) + (protocolFeeUsd ?? 0);
+  const knownCostComponents = [estimatedGasUsd, protocolFeeUsd].filter(value => value !== null);
+  const knownNetworkAndProtocolCostSubtotalUsd = knownCostComponents.length
+    ? knownCostComponents.reduce((sum, value) => sum + value, 0) : null;
+  const estimatedTotalNetworkAndProtocolCostUsd = estimatedGasUsd === null || protocolFeeUsd === null
+    ? null : knownNetworkAndProtocolCostSubtotalUsd;
   const quotedOutputValueUsd = nonNegative(input.quotedOutputAmount) && positive(input.outputAssetPriceUsd)
     ? input.quotedOutputAmount * input.outputAssetPriceUsd : null;
-  const minimumOutputAmount = nonNegative(input.quotedOutputAmount) && input.slippageBps !== undefined
-    ? input.quotedOutputAmount * (1 - input.slippageBps / 10000) : null;
+  const minimumOutputAmount = input.providerMinimumOutputAmount !== undefined
+    ? input.providerMinimumOutputAmount
+    : nonNegative(input.quotedOutputAmount) && input.slippageBps !== undefined
+      ? input.quotedOutputAmount * (1 - input.slippageBps / 10000) : null;
   const minimumOutputValueUsd = minimumOutputAmount !== null && positive(input.outputAssetPriceUsd)
     ? minimumOutputAmount * input.outputAssetPriceUsd : null;
   const slippageExposureUsd = quotedOutputValueUsd !== null && input.slippageBps !== undefined
     ? quotedOutputValueUsd * input.slippageBps / 10000 : null;
-  const priceImpactExposureUsd = input.priceImpactPct !== undefined
+  const priceImpactExposureUsd = input.priceImpactPct !== undefined && inputValueUsd !== null
     ? inputValueUsd * input.priceImpactPct / 100 : null;
   const inputBalanceAfterTransaction = input.inputWalletBalance === undefined
     ? null : input.inputWalletBalance - input.inputAmount;
@@ -55,7 +72,7 @@ export function calculatePreTransactionSafety(input = {}) {
     ? null : input.nativeWalletBalance - estimatedGasNative;
   const approvalExposureUsd = input.unlimitedApproval === true
     ? null
-    : positive(input.approvalAmount) && positive(input.approvalTokenPriceUsd)
+    : nonNegative(input.approvalAmount) && positive(input.approvalTokenPriceUsd)
       ? input.approvalAmount * input.approvalTokenPriceUsd : null;
 
   const warnings = [];
@@ -68,8 +85,12 @@ export function calculatePreTransactionSafety(input = {}) {
   for (const [key, code] of [["tokenIdentityStatus", "TOKEN_IDENTITY_NOT_VERIFIED"], ["contractAuditStatus", "CONTRACT_AUDIT_NOT_VERIFIED"], ["spenderStatus", "SPENDER_NOT_VERIFIED"]]) {
     if (input[key] !== "VERIFIED") warnings.push(code);
   }
+  if (inputValueUsd === null) warnings.push("INPUT_ASSET_PRICE_NOT_PROVIDED");
   if (estimatedGasUsd === null) warnings.push("GAS_COST_NOT_PROVIDED");
-  if (quotedOutputValueUsd === null && input.transactionType === "swap") warnings.push("OUTPUT_QUOTE_NOT_PROVIDED");
+  if (protocolFeeUsd === null) warnings.push("PROTOCOL_FEE_NOT_PROVIDED");
+  if (input.transactionType === "swap" && input.quotedOutputAmount === undefined) warnings.push("OUTPUT_QUOTE_NOT_PROVIDED");
+  if (input.transactionType === "swap" && input.quotedOutputAmount !== undefined && quotedOutputValueUsd === null) warnings.push("OUTPUT_ASSET_PRICE_NOT_PROVIDED");
+  if (input.transactionType === "swap" && input.priceImpactPct === undefined) warnings.push("PRICE_IMPACT_NOT_PROVIDED");
 
   const securityEvidenceComplete = ["tokenIdentityStatus", "contractAuditStatus", "spenderStatus"].every(key => input[key] === "VERIFIED");
   const safetyStatus = warnings.length ? "REVIEW" : securityEvidenceComplete ? "PASS" : "INSUFFICIENT_DATA";
@@ -82,14 +103,21 @@ export function calculatePreTransactionSafety(input = {}) {
     execution_performed: false,
     chain_id: input.chainId,
     transaction_type: input.transactionType,
-    data_provenance: "All quote, gas, price, balance and security values are caller-supplied observations; calculated fields are deterministic estimates.",
+    data_provenance: "Each observed value is attributed in the MCP sources. Provider observations and caller-supplied fallbacks remain distinct; calculated fields are deterministic estimates.",
+    price_observations: {
+      input_asset_price_source: input.inputAssetPriceSource ?? (input.inputAssetPriceUsd !== undefined ? "caller-supplied" : null),
+      output_asset_price_source: input.outputAssetPriceSource ?? (input.outputAssetPriceUsd !== undefined ? "caller-supplied" : null),
+      native_token_price_source: input.nativeTokenPriceSource ?? (input.nativeTokenPriceUsd !== undefined ? "caller-supplied" : null)
+    },
     cost: {
       input_value_usd: inputValueUsd,
       estimated_gas_native: estimatedGasNative,
       estimated_gas_usd: estimatedGasUsd,
+      gas_cost_source: input.gasCostSource ?? (providerNetworkFeePresent ? "provider-observed" : gasInputsPresent ? "gasUnits × gasPriceGwei" : null),
       protocol_fee_usd: protocolFeeUsd,
+      known_network_and_protocol_cost_subtotal_usd: knownNetworkAndProtocolCostSubtotalUsd,
       estimated_network_and_protocol_cost_usd: estimatedTotalNetworkAndProtocolCostUsd,
-      estimated_total_debit_usd: estimatedTotalNetworkAndProtocolCostUsd === null ? null : inputValueUsd + estimatedTotalNetworkAndProtocolCostUsd
+      estimated_total_debit_usd: estimatedTotalNetworkAndProtocolCostUsd === null || inputValueUsd === null ? null : inputValueUsd + estimatedTotalNetworkAndProtocolCostUsd
     },
     swap: input.transactionType === "swap" ? {
       quoted_output_amount: input.quotedOutputAmount ?? null,
@@ -97,9 +125,11 @@ export function calculatePreTransactionSafety(input = {}) {
       quoted_output_value_usd: quotedOutputValueUsd,
       slippage_tolerance_bps: input.slippageBps ?? null,
       minimum_output_amount_at_slippage_limit: minimumOutputAmount,
+      minimum_output_source: input.minimumOutputSource ?? (input.providerMinimumOutputAmount !== undefined ? "provider-observed" : input.slippageBps !== undefined ? "calculated-from-slippage-limit" : null),
       minimum_output_value_usd: minimumOutputValueUsd,
       slippage_exposure_usd: slippageExposureUsd,
       price_impact_pct: input.priceImpactPct ?? null,
+      price_impact_method: input.priceImpactMethod ?? (input.priceImpactPct !== undefined ? "caller-supplied observation" : null),
       illustrative_price_impact_usd: priceImpactExposureUsd
     } : null,
     balances: {
@@ -112,6 +142,7 @@ export function calculatePreTransactionSafety(input = {}) {
       unlimited: input.unlimitedApproval === true,
       approval_amount: input.unlimitedApproval === true ? "UNLIMITED" : input.approvalAmount ?? null,
       token_price_usd: input.approvalTokenPriceUsd ?? null,
+      source: input.approvalExposureSource ?? (input.approvalAmount !== undefined || input.unlimitedApproval !== undefined ? "caller-supplied approval observation" : null),
       estimated_approval_exposure_usd: approvalExposureUsd
     } : null,
     security: {

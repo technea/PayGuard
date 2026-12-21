@@ -40,10 +40,10 @@ Served on `/mcp` **only when `MCP_ENABLE_STOCKSHIELD_TOOLS=true`**; otherwise `/
 | `get_stock_risk_report` | `GET /stockshield/agent/inspect/{addr}` |
 | `calculate_position`, `calculate_risk` | `calculateTrade` in `public/assets/js/calculators-core.js` (the website's calculator) |
 
-Backend calls go through `proxyStockShieldRequest` (existing `X-API-Key`, timeouts and strict response validators). The tools add no market, liquidity or verification logic.
+StockShield asset observations go through `proxyStockShieldRequest` (existing `X-API-Key`, timeouts and strict response validators). The pre-transaction composite additionally reuses the existing 0x price inspector, GoPlus token-security service, canonical Base asset registry and Base RPC read path in `wallet-token-scanner.mjs`; it does not introduce another backend.
 
 ### Response contract
-Every result: `tool`, `status` (`OK` / `PARTIAL` / `UNAVAILABLE` / `INVALID_INPUT`), `read_only: true`, `observed_at`, `sources[]` (operation, HTTP status, request time, `OBSERVED` or `UNAVAILABLE`), `data` (backend body verbatim), `limitations[]`, `errors[]`. Backend statuses (VERIFIED, UNVERIFIED, NOT_CHECKED, PARTIAL...) are never upgraded. A missing value stays `null`. A failed lookup is `UNAVAILABLE`, never zero or clean. Upstream error bodies and keys are never echoed. NAV is labelled a reference, not an executable price, and price impact is never inferred from aggregate liquidity.
+Every result: `tool`, `status` (`OK` / `PARTIAL` / `UNAVAILABLE` / `INVALID_INPUT`), `read_only: true`, `observed_at`, `sources[]` (operation, HTTP status, request time, `OBSERVED` or `UNAVAILABLE`), `data` (backend body verbatim), `limitations[]`, `errors[]`. Backend statuses (VERIFIED, UNVERIFIED, NOT_CHECKED, PARTIAL...) are never upgraded. A missing value stays `null`. A failed lookup is `UNAVAILABLE`, never zero or clean. Upstream error bodies and keys are never echoed. NAV is labelled a reference, not an executable price. General StockShield liquidity tools never infer impact from aggregate depth. The pre-transaction calculator's impact estimate is separately derived from a 0x requested-size price and a same-pair 10%-size reference quote; it is labelled as a route-size estimate, not a 0x-returned impact field.
 
 ## Environment variables (names only)
 - `MCP_ENABLE_STOCKSHIELD_TOOLS` (set to `true` to expose the tools)
@@ -51,7 +51,7 @@ Every result: `tool`, `status` (`OK` / `PARTIAL` / `UNAVAILABLE` / `INVALID_INPU
 - `STOCKSHIELD_BACKEND_URL`, `STOCKSHIELD_API_KEY` (existing, same as the website proxy)
 
 ## Limitations
-- The backend still has no historical-series or price-impact endpoint on `main`; none is claimed.
+- The backend still has no historical-series or dedicated price-impact endpoint on `main`. The pre-transaction route-size estimate uses two 0x price observations and must not be described as an authoritative provider impact field.
 - `get_stock_market_overview` reads the discovery snapshot, which the proxy limits to 500 rows.
 - The Base docs MCP endpoint and auth are undocumented on the pages checked.
 
