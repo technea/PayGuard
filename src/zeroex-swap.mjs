@@ -1092,6 +1092,7 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
     executable,
     decision: executable ? "READY_FOR_USER_SIGNATURE" : "BLOCKED",
     blockedBy: failed.map(c => c.id).concat(unknown.map(c => c.id)),
+    securityGate: stockSecurity,
     checks,
     requiredAcknowledgements: [],
     approval,
