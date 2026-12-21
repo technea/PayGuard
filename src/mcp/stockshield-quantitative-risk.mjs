@@ -83,19 +83,23 @@ function maxDrawdownPct(candles) {
 }
 
 function atr14(candles) {
-  const ranges = [];
+  let trailingRanges = [];
   for (let i = 1; i < candles.length; i += 1) {
     const previous = candles[i - 1];
     const current = candles[i];
-    if (Math.abs((current.timestamp - previous.timestamp) - HOUR_MS) > 60_000) continue;
-    ranges.push(Math.max(
+    if (Math.abs((current.timestamp - previous.timestamp) - HOUR_MS) > 60_000) {
+      trailingRanges = [];
+      continue;
+    }
+    trailingRanges.push(Math.max(
       current.high - current.low,
       Math.abs(current.high - previous.close),
       Math.abs(current.low - previous.close)
     ));
+    if (trailingRanges.length > 14) trailingRanges.shift();
   }
-  if (ranges.length < 14) return { atr_14_usd: null, atr_14_pct: null, sample_count: ranges.length };
-  const value = mean(ranges.slice(-14));
+  if (trailingRanges.length < 14) return { atr_14_usd: null, atr_14_pct: null, sample_count: trailingRanges.length };
+  const value = mean(trailingRanges);
   const latest = candles.at(-1)?.close;
   return {
     atr_14_usd: value,
