@@ -12,17 +12,33 @@ function inspection(overrides = {}) {
       liquidity: { status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS" },
       oracle: { status: "NO_DIVERGENCE_DETECTED" },
       market_manipulation: { status: "NO_ABNORMAL_MARKET_SIGNAL" },
-      contract_security: { status: "NO_CONTRACT_RISK_SIGNAL_DETECTED" },
       ...overrides
     }
   };
 }
 
-test("central StockShield gate passes only exact identity and all three clean evidence channels", () => {
-  const result = evaluateStockShieldSecurityGate({ stockAddress: STOCK, inspection: inspection() });
+function contractAudit(status = "NO_CONTRACT_RISK_SIGNAL_DETECTED", tokenAddress = STOCK, chainId = 8453) {
+  return {
+    status: 200,
+    body: {
+      status,
+      token_address: tokenAddress,
+      chain_id: chainId,
+      evidence: ["TEST_CONTRACT_AUDIT_EVIDENCE"]
+    }
+  };
+}
+
+test("central StockShield gate passes only exact identity and every clean evidence channel", () => {
+  const result = evaluateStockShieldSecurityGate({
+    stockAddress: STOCK,
+    inspection: inspection(),
+    contractSecurity: contractAudit()
+  });
   assert.equal(result.status, "PASS");
   assert.deepEqual(result.blockedBy, []);
   assert.deepEqual(result.checks.map(item => item.status), ["PASS", "PASS", "PASS", "PASS", "PASS"]);
+  assert.equal(result.contractSecurity.status, "NO_CONTRACT_RISK_SIGNAL_DETECTED");
   assert.equal(result.readOnly, true);
   assert.equal(result.safetyProof, false);
 });
@@ -32,31 +48,74 @@ test("central StockShield gate blocks an unverified or mismatched issuer identit
     [STOCK, inspection({ authenticity: { status: "UNVERIFIED", registered_asset: { address: STOCK } } })],
     [OTHER, inspection()]
   ]) {
-    const result = evaluateStockShieldSecurityGate({ stockAddress: address, inspection: body });
+    const result = evaluateStockShieldSecurityGate({
+      stockAddress: address,
+      inspection: body,
+      contractSecurity: contractAudit()
+    });
     assert.equal(result.status, "BLOCKED");
     assert.ok(result.blockedBy.includes("stock_identity"));
   }
 });
 
-test("central StockShield gate blocks known liquidity, oracle and manipulation risks", () => {
+test("central StockShield gate blocks liquidity, oracle and market-manipulation risks", () => {
   for (const [key, status] of [
     ["liquidity", "ZERO_LIQUIDITY_REPORTED"],
     ["oracle", "ORACLE_STALE"],
-    ["market_manipulation", "POSSIBLE_MANIPULATION_SIGNAL"],
-    ["contract_security", "CONTRACT_SECURITY_RISK"]
+    ["market_manipulation", "POSSIBLE_MANIPULATION_SIGNAL"]
   ]) {
-    const result = evaluateStockShieldSecurityGate({ stockAddress: STOCK, inspection: inspection({ [key]: { status } }) });
+    const result = evaluateStockShieldSecurityGate({
+      stockAddress: STOCK,
+      inspection: inspection({ [key]: { status } }),
+      contractSecurity: contractAudit()
+    });
     assert.equal(result.status, "BLOCKED");
     assert.ok(result.blockedBy.includes("stock_" + key));
   }
 });
 
-test("central StockShield gate keeps missing and unknown evidence as UNKNOWN, never PASS", () => {
+test("central StockShield gate blocks contract audit risk and caution statuses", () => {
+  for (const status of ["CONTRACT_SECURITY_RISK", "CONTRACT_SECURITY_CAUTION"]) {
+    const result = evaluateStockShieldSecurityGate({
+      stockAddress: STOCK,
+      inspection: inspection(),
+      contractSecurity: contractAudit(status)
+    });
+    assert.equal(result.status, "BLOCKED");
+    assert.ok(result.blockedBy.includes("stock_contract_security"));
+  }
+});
+
+test("missing, unknown, wrong-address and wrong-chain contract audits never pass", () => {
+  for (const contractSecurity of [
+    null,
+    contractAudit("UNVERIFIED"),
+    contractAudit("NO_CONTRACT_RISK_SIGNAL_DETECTED", OTHER, 8453),
+    contractAudit("NO_CONTRACT_RISK_SIGNAL_DETECTED", STOCK, 84532),
+    { status: 503, body: null }
+  ]) {
+    const result = evaluateStockShieldSecurityGate({
+      stockAddress: STOCK,
+      inspection: inspection(),
+      contractSecurity
+    });
+    assert.equal(result.status, "BLOCKED");
+    assert.ok(result.blockedBy.includes("stock_contract_security"));
+    assert.equal(result.checks.find(item => item.id === "stock_contract_security").status, "UNKNOWN");
+  }
+});
+
+test("missing and unknown inspection evidence remains UNKNOWN, never PASS", () => {
   const result = evaluateStockShieldSecurityGate({
     stockAddress: STOCK,
-    inspection: inspection({ liquidity: { status: "NOT_CHECKED" }, oracle: null, market_manipulation: { status: "UNAVAILABLE" }, contract_security: null })
+    inspection: inspection({
+      liquidity: { status: "NOT_CHECKED" },
+      oracle: null,
+      market_manipulation: { status: "UNAVAILABLE" }
+    }),
+    contractSecurity: contractAudit()
   });
   assert.equal(result.status, "BLOCKED");
-  assert.deepEqual(result.blockedBy, ["stock_liquidity", "stock_oracle", "stock_market_manipulation", "stock_contract_security"]);
+  assert.deepEqual(result.blockedBy, ["stock_liquidity", "stock_oracle", "stock_market_manipulation"]);
   assert.ok(result.checks.filter(item => item.status === "UNKNOWN").every(item => item.detail.includes("unknown evidence blocks")));
 });
