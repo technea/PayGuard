@@ -21,6 +21,8 @@ export function calculatePreTransactionSafety(input = {}) {
   if (input.slippageBps !== undefined && (!Number.isInteger(input.slippageBps) || input.slippageBps < 0 || input.slippageBps > 10000)) errors.push("slippageBps must be an integer from 0 to 10000.");
   if (input.priceImpactPct !== undefined && (!nonNegative(input.priceImpactPct) || input.priceImpactPct > 100)) errors.push("priceImpactPct must be between 0 and 100.");
   if (input.quotedOutputAmount !== undefined && !nonNegative(input.quotedOutputAmount)) errors.push("quotedOutputAmount must be zero or greater.");
+  if (input.providerMinimumOutputAmount !== undefined && !nonNegative(input.providerMinimumOutputAmount)) errors.push("providerMinimumOutputAmount must be zero or greater.");
+  if (input.minimumOutputSource !== undefined && (typeof input.minimumOutputSource !== "string" || input.minimumOutputSource.length > 240)) errors.push("minimumOutputSource must be a string of at most 240 characters.");
   if (input.outputAssetPriceUsd !== undefined && !positive(input.outputAssetPriceUsd)) errors.push("outputAssetPriceUsd must be greater than zero.");
   if (input.inputWalletBalance !== undefined && !nonNegative(input.inputWalletBalance)) errors.push("inputWalletBalance must be zero or greater.");
   if (input.nativeWalletBalance !== undefined && !nonNegative(input.nativeWalletBalance)) errors.push("nativeWalletBalance must be zero or greater.");
@@ -44,8 +46,10 @@ export function calculatePreTransactionSafety(input = {}) {
     ? null : (estimatedGasUsd ?? 0) + (protocolFeeUsd ?? 0);
   const quotedOutputValueUsd = nonNegative(input.quotedOutputAmount) && positive(input.outputAssetPriceUsd)
     ? input.quotedOutputAmount * input.outputAssetPriceUsd : null;
-  const minimumOutputAmount = nonNegative(input.quotedOutputAmount) && input.slippageBps !== undefined
-    ? input.quotedOutputAmount * (1 - input.slippageBps / 10000) : null;
+  const minimumOutputAmount = input.providerMinimumOutputAmount !== undefined
+    ? input.providerMinimumOutputAmount
+    : nonNegative(input.quotedOutputAmount) && input.slippageBps !== undefined
+      ? input.quotedOutputAmount * (1 - input.slippageBps / 10000) : null;
   const minimumOutputValueUsd = minimumOutputAmount !== null && positive(input.outputAssetPriceUsd)
     ? minimumOutputAmount * input.outputAssetPriceUsd : null;
   const slippageExposureUsd = quotedOutputValueUsd !== null && input.slippageBps !== undefined
@@ -107,6 +111,7 @@ export function calculatePreTransactionSafety(input = {}) {
       quoted_output_value_usd: quotedOutputValueUsd,
       slippage_tolerance_bps: input.slippageBps ?? null,
       minimum_output_amount_at_slippage_limit: minimumOutputAmount,
+      minimum_output_source: input.minimumOutputSource ?? (input.providerMinimumOutputAmount !== undefined ? "provider-observed" : input.slippageBps !== undefined ? "calculated-from-slippage-limit" : null),
       minimum_output_value_usd: minimumOutputValueUsd,
       slippage_exposure_usd: slippageExposureUsd,
       price_impact_pct: input.priceImpactPct ?? null,
