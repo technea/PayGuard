@@ -30,6 +30,7 @@ export function calculatePreTransactionSafety(input = {}) {
   if (input.nativeWalletBalance !== undefined && !nonNegative(input.nativeWalletBalance)) errors.push("nativeWalletBalance must be zero or greater.");
   if (input.approvalAmount !== undefined && !nonNegative(input.approvalAmount)) errors.push("approvalAmount must be zero or greater.");
   if (input.approvalTokenPriceUsd !== undefined && !positive(input.approvalTokenPriceUsd)) errors.push("approvalTokenPriceUsd must be greater than zero.");
+  if (input.approvalExposureSource !== undefined && (typeof input.approvalExposureSource !== "string" || input.approvalExposureSource.length > 240)) errors.push("approvalExposureSource must be a string of at most 240 characters.");
   for (const key of ["inputAssetPriceSource", "outputAssetPriceSource", "nativeTokenPriceSource", "priceImpactMethod"]) {
     if (input[key] !== undefined && (typeof input[key] !== "string" || input[key].length > 240)) errors.push(key + " must be a string of at most 240 characters.");
   }
@@ -141,6 +142,7 @@ export function calculatePreTransactionSafety(input = {}) {
       unlimited: input.unlimitedApproval === true,
       approval_amount: input.unlimitedApproval === true ? "UNLIMITED" : input.approvalAmount ?? null,
       token_price_usd: input.approvalTokenPriceUsd ?? null,
+      source: input.approvalExposureSource ?? (input.approvalAmount !== undefined || input.unlimitedApproval !== undefined ? "caller-supplied approval observation" : null),
       estimated_approval_exposure_usd: approvalExposureUsd
     } : null,
     security: {
