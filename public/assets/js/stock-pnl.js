@@ -185,6 +185,7 @@
     $sell.disabled = sellInProgress || !latestSellContext || !stockBuyFeatureFlags.sellExecutionEnabled;
     $x402Button.disabled = !connected || !$stock.value || !stockBuyFeatureFlags.zeroExX402Enabled || x402InProgress;
     $refresh.disabled = !connected || !stockBuyFeatureFlags.walletDashboardEnabled;
+    if (!connected) $x402ClearGuard.classList.add("hidden");
     $("sell-stock-symbol").textContent = selectedStock()?.symbol || "selected stock";
     if (!stockBuyFeatureFlags.sellExecutionEnabled) {
       $sellBadge.textContent = "EXECUTION DISABLED";
@@ -1347,6 +1348,7 @@
     $x402Badge.textContent = "CHECKING";
     $x402Badge.className = "status warn";
     $x402Result.textContent = "";
+    $x402ClearGuard.classList.add("hidden");
     try {
       await loadFeatureFlags();
       if (!stockBuyFeatureFlags.zeroExX402Enabled) {
@@ -1502,6 +1504,7 @@
     $sellBadge.textContent = "CHECK STOCK";
     $sellResult.textContent = "";
     $x402Result.textContent = "";
+    $x402ClearGuard.classList.add("hidden");
     updateControlAvailability();
   });
   $moreActivity.addEventListener("click", loadMoreWalletActivity);
