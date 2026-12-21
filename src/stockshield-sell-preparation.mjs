@@ -259,9 +259,9 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
       advisoryOnly: true,
       settlerRegistry,
       limitations: [
-        "This is quote and risk preflight only. PayGuard MCP never connects to a wallet, signs, approves, submits or broadcasts.",
-        "No executable transaction calldata is returned by this sell-quote tool.",
-        "Any stock-token approval must be separately prepared by a future user-controlled sell workflow and limited to the exact amount.",
+        "MCP callers remain read-only and never receive transaction calldata; only the browser-only sell route can expose an unsigned transaction when STOCKSHIELD_SELL_EXECUTION_ENABLED is explicitly true.",
+        "PayGuard never holds keys or signs, approves, submits or broadcasts on behalf of a wallet; the connected user's EIP-1193 wallet handles every signature and transaction.",
+        "No approval transaction is returned by the API. The browser prepares a separate exact-amount stock-token approval only after explicit user review.",
         "The 0x Settler inner DEX action payload is not fully decoded; safetyProof remains false.",
         "External holdings, transfers, tax basis and realized P&L are not reconciled by this quote."
       ]
