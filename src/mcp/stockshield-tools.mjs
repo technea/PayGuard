@@ -436,6 +436,19 @@ function costInputs(input) {
   return { values: out, assumptions };
 }
 
+
+function adverseExitScenario(input, quantity, result, assumptions) {
+  if (input?.adverseExitGapPct === undefined) return null;
+  const pct = input.adverseExitGapPct;
+  if (typeof pct !== "number" || !Number.isFinite(pct) || pct < 0 || pct >= 100) return { error: "adverseExitGapPct must be from 0 up to (but not including) 100." };
+  if (!(Number.isFinite(input?.stopLoss) && input.stopLoss > 0)) return { error: "A stopLoss is required for an adverse gap scenario." };
+  const exitPrice = input.stopLoss * (1 - pct / 100);
+  const sellCostRate = (Number(input.sellFeePct ?? 0) + Number(input.sellSlippagePct ?? 0)) / 100;
+  const stressedLoss = result.outputs.investedCapital - quantity * exitPrice * (1 - sellCostRate);
+  assumptions.adverseExitGapPct = { value: pct, source: "caller-defined stress assumption; not a forecast" };
+  return { scenario: "caller_defined_adverse_exit_gap", adverse_exit_gap_pct: pct, assumed_exit_price_usd: exitPrice, estimated_loss_usd: stressedLoss, additional_loss_vs_stop_usd: stressedLoss - result.outputs.maximumLossAtStop, warning: "Illustrative scenario only. Actual loss may differ; order-book depth, market impact and execution certainty are not modeled." };
+}
+
 function calculatorTools(now) {
   return [
     backendTool({
@@ -452,6 +465,7 @@ function calculatorTools(now) {
           stopLoss: { type: "number", exclusiveMinimum: 0, description: "Must be below entryPrice (long only)." },
           takeProfit: { type: "number", exclusiveMinimum: 0 },
           currentPrice: { type: "number", exclusiveMinimum: 0, description: "Defaults to entryPrice." },
+          adverseExitGapPct: { type: "number", minimum: 0, exclusiveMaximum: 100, description: "Caller-defined percentage below stop price for a gap-through-stop scenario; not a forecast or liquidity estimate." },
           ...COST_PROPERTIES
         }
       },
@@ -477,6 +491,9 @@ function calculatorTools(now) {
         }
         // Pass 2: the same calculator evaluates the sized position (exposure, loss at stop, warnings).
         const sized = calculateTrade({ ...base, lots: [{ quantity: sizedQty, entryPrice: input.entryPrice }] });
+        if (!sized.valid) return calculatorResult("calculate_position", now, input, sized, assumptions, () => null);
+        const scenario = adverseExitScenario(input, sizedQty, sized, assumptions);
+        if (scenario?.error) return envelope("calculate_position", now, { status: "INVALID_INPUT", errors: [scenario.error] });
         return calculatorResult("calculate_position", now, input, sized, assumptions, r => ({
           risk_budget_usd: r.outputs.riskBudget,
           risk_sized_quantity: sizedQty,
@@ -487,7 +504,8 @@ function calculatorTools(now) {
           risk_reward: r.outputs.riskReward,
           break_even_price: r.outputs.breakEvenPrice,
           remaining_risk_budget_usd: r.outputs.remainingRiskBudget,
-          risk_summary: r.riskSummary
+          risk_summary: r.riskSummary,
+          ...(scenario ? { adverse_exit_scenario: scenario } : {})
         }));
       }
     }),
@@ -506,6 +524,7 @@ function calculatorTools(now) {
           equity: { type: "number", exclusiveMinimum: 0 },
           riskPct: { type: "number", exclusiveMinimum: 0, maximum: 100 },
           fixedRisk: { type: "number", exclusiveMinimum: 0 },
+          adverseExitGapPct: { type: "number", minimum: 0, exclusiveMaximum: 100, description: "Caller-defined percentage below stop price for a gap-through-stop scenario; not a forecast or liquidity estimate." },
           ...COST_PROPERTIES
         }
       },
@@ -517,7 +536,10 @@ function calculatorTools(now) {
           riskMode: input?.fixedRisk !== undefined ? "fixed" : "percent",
           lots: [{ quantity: input?.quantity, entryPrice: input?.entryPrice }]
         });
-        return calculatorResult("calculate_risk", now, input, result, assumptions, r => ({ outputs: r.outputs, risk_summary: r.riskSummary }));
+        if (!result.valid) return calculatorResult("calculate_risk", now, input, result, assumptions, r => ({ outputs: r.outputs, risk_summary: r.riskSummary }));
+        const scenario = adverseExitScenario(input, input?.quantity, result, assumptions);
+        if (scenario?.error) return envelope("calculate_risk", now, { status: "INVALID_INPUT", errors: [scenario.error] });
+        return calculatorResult("calculate_risk", now, input, result, assumptions, r => ({ outputs: r.outputs, risk_summary: r.riskSummary, ...(scenario ? { adverse_exit_scenario: scenario } : {}) }));
       }
     })
   ];
