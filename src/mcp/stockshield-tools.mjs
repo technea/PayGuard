@@ -906,7 +906,7 @@ function preTransactionCalculatorTools(now, {
               const quotedAmount = atomicAmountToNumber(n.buyAmount, outputDecimals);
               const providerMinimumAmount = atomicAmountToNumber(n.minBuyAmount, outputDecimals);
               if (quotedAmount !== null) { calcInput.quotedOutputAmount = quotedAmount; liveObservedFields.add("quotedOutputAmount"); }
-              if (positiveNumber(providerMinimumAmount) !== null) {
+              if (providerMinimumAmount !== null) {
                 calcInput.providerMinimumOutputAmount = providerMinimumAmount;
                 calcInput.minimumOutputSource = "0x Swap API v2 minBuyAmount";
               }
@@ -943,7 +943,7 @@ function preTransactionCalculatorTools(now, {
                   liveObservations.priceImpact = {
                     status: "ESTIMATED",
                     valuePct: impact,
-                    method: "0x requested-size execution rate compared with a same-pair 10%-size reference quote",
+                    method: "0x requested-size indicative rate compared with a same-pair 10%-size reference quote",
                     referenceSellAmountBaseUnits: referenceUnits.toString(),
                     limitations: ["This is a route-size degradation estimate, not a provider-supplied priceImpact field. Fee/tax and route-composition differences may contribute."]
                   };
@@ -1189,9 +1189,9 @@ function preTransactionCalculatorTools(now, {
         item?.verdict === "BLOCK" || item?.verdict === "REVIEW" ||
         ["HIGH", "CRITICAL"].includes(String(item?.riskLevel || "").toUpperCase())
       );
-      const tokenSecurityIncomplete = securityResults.length !== 2 || securityResults.some(item =>
-        item?.verdict !== "PASS" || !["OK", "AVAILABLE"].includes(String(item?.dataStatus || "").toUpperCase())
-      );
+      const tokenSecurityIncomplete = canObserveSwap && (securityResults.length !== 2 || securityResults.some(item =>
+        item?.verdict !== "PASS" || String(item?.dataStatus || "").toUpperCase() !== "AVAILABLE"
+      ));
       const result = calculatePreTransactionSafety(calcInput);
       if (!result.valid) return envelope("calculate_pre_transaction_safety", now, {
         status: "INVALID_INPUT", errors: result.errors,
