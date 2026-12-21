@@ -863,7 +863,7 @@ function preTransactionCalculatorTools(now, {
               requested, address: null, candidates: matches.slice(0, 5).map(match => ({
                 symbol: match?.symbol || null, name: match?.name || null, chainId: match?.chain_id ?? match?.chainId ?? 8453
               })) };
-        sources.push({ operation: side + "_asset_name_resolution", state: result.status, provider: "Existing PayGuard Base asset directory", requested, ...searched.source });
+        sources.push({ ...searched.source, operation: side + "_asset_name_resolution", state: result.status, provider: "Existing PayGuard Base asset directory", requested });
         return result;
       };
 
