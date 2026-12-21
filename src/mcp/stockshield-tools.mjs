@@ -867,7 +867,13 @@ function preTransactionCalculatorTools(now, {
         return result;
       };
 
-      if (input.transactionType === "swap" && input.chainId === 8453) {
+      const callerSuppliedCompleteQuote = input.transactionType === "swap" &&
+        positiveNumber(input.inputAssetPriceUsd) !== null &&
+        positiveNumber(input.outputAssetPriceUsd) !== null &&
+        positiveNumber(input.quotedOutputAmount) !== null &&
+        positiveNumber(input.gasUnits) !== null &&
+        positiveNumber(input.gasPriceGwei) !== null;
+      if (input.transactionType === "swap" && input.chainId === 8453 && !callerSuppliedCompleteQuote) {
         if (!inputAddress) {
           tokenResolution.input = await resolveBaseAsset(inputQuery, null, "input");
           inputAddress = tokenResolution.input.address;
