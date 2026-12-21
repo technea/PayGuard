@@ -65,7 +65,7 @@ export function calculatePreTransactionSafety(input = {}) {
     ? null : input.nativeWalletBalance - estimatedGasNative;
   const approvalExposureUsd = input.unlimitedApproval === true
     ? null
-    : positive(input.approvalAmount) && positive(input.approvalTokenPriceUsd)
+    : nonNegative(input.approvalAmount) && positive(input.approvalTokenPriceUsd)
       ? input.approvalAmount * input.approvalTokenPriceUsd : null;
 
   const warnings = [];
