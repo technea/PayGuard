@@ -255,3 +255,236 @@ export function analyzeHistoricalStockRisk(history) {
     ]
   };
 }
+
+
+const MIN_PORTFOLIO_RETURNS = MIN_VAR95_RETURNS;
+
+function sampleCovariance(left, right) {
+  if (left.length !== right.length || left.length < 2) return null;
+  const leftMean = mean(left);
+  const rightMean = mean(right);
+  let total = 0;
+  for (let i = 0; i < left.length; i += 1) {
+    total += (left[i] - leftMean) * (right[i] - rightMean);
+  }
+  return total / (left.length - 1);
+}
+
+function portfolioExposureSummary(equityUsd, positions) {
+  const totalInvestedUsd = positions.reduce((sum, item) => sum + item.marketValueUsd, 0);
+  const uninvestedCashUsd = Math.max(0, equityUsd - totalInvestedUsd);
+  const allocation = positions.map(item => ({
+    symbol: item.symbol,
+    market_value_usd: item.marketValueUsd,
+    weight_pct_of_equity: item.marketValueUsd / equityUsd * 100,
+    share_of_invested_capital_pct: totalInvestedUsd > 0 ? item.marketValueUsd / totalInvestedUsd * 100 : null,
+    source: "caller-supplied market value"
+  }));
+  const allocationShares = allocation.map(item => item.share_of_invested_capital_pct / 100);
+  const hhi = allocationShares.reduce((sum, weight) => sum + weight * weight, 0);
+  const largest = [...allocation].sort((a, b) => b.market_value_usd - a.market_value_usd)[0] ?? null;
+  return {
+    equity_usd: equityUsd,
+    invested_market_value_usd: totalInvestedUsd,
+    uninvested_cash_usd: uninvestedCashUsd,
+    invested_weight_pct_of_equity: totalInvestedUsd / equityUsd * 100,
+    cash_weight_pct_of_equity: uninvestedCashUsd / equityUsd * 100,
+    positions: allocation,
+    concentration: {
+      largest_position_symbol: largest?.symbol ?? null,
+      largest_position_pct_of_invested_capital: largest && totalInvestedUsd > 0 ? largest.market_value_usd / totalInvestedUsd * 100 : null,
+      hhi: hhi > 0 ? hhi : null,
+      effective_number_of_positions: hhi > 0 ? 1 / hhi : null
+    }
+  };
+}
+
+/**
+ * Cross-asset risk using timestamp-aligned, contiguous hourly returns.
+ * Weights are current caller-supplied market values divided by equity and are
+ * held constant for each historical hour. Uninvested cash is assumed to have
+ * zero return. This is a historical constant-weight portfolio model, not a
+ * wallet-reconciled performance series or an optimizer.
+ */
+export function analyzeHistoricalStockPortfolioRisk({ equityUsd, positions } = {}) {
+  const canonicalPositions = positions.map(position => ({
+    ...position,
+    symbol: typeof position.history?.symbol === "string" ? position.history.symbol : position.symbol
+  }));
+  const exposure = portfolioExposureSummary(equityUsd, canonicalPositions);
+  const assets = canonicalPositions.map(position => {
+    const candles = normalizeCandles(position.history?.intervals?.["1m"]).candles;
+    const returns = contiguousHourlyReturns(candles);
+    return {
+      symbol: position.symbol,
+      market_value_usd: position.marketValueUsd,
+      weight: position.marketValueUsd / equityUsd,
+      latest_close_usd: candles.at(-1)?.close ?? null,
+      returns,
+      return_by_timestamp: new Map(returns.map(item => [item.timestamp, item.simple_return_pct / 100]))
+    };
+  });
+
+  const unavailable = assets.filter(asset => asset.return_by_timestamp.size === 0
+    || canonicalPositions.find(item => item.symbol === asset.symbol)?.history?.status !== "AVAILABLE");
+  const perAssetSamples = assets.map(asset => ({
+    symbol: asset.symbol,
+    available_hourly_returns: asset.return_by_timestamp.size,
+    latest_base_pool_close_usd: asset.latest_close_usd
+  }));
+
+  if (unavailable.length) {
+    return {
+      status: "INCOMPLETE_HISTORY",
+      ...exposure,
+      data_quality: {
+        matched_hourly_return_count: 0,
+        required_matched_return_count: MIN_PORTFOLIO_RETURNS,
+        per_asset_samples: perAssetSamples,
+        unavailable_symbols: unavailable.map(asset => asset.symbol)
+      },
+      portfolio_statistics: null,
+      covariance_matrix_hourly_pct2: null,
+      correlation_matrix: null,
+      risk_contributions: null,
+      reason: "Every position needs real hourly Base/USDC OHLCV history before complete portfolio covariance and risk can be calculated."
+    };
+  }
+
+  const commonTimestamps = [...assets[0].return_by_timestamp.keys()]
+    .filter(timestamp => assets.every(asset => asset.return_by_timestamp.has(timestamp)))
+    .sort((a, b) => a - b);
+  const matchedReturns = commonTimestamps.map(timestamp => assets.map(asset => asset.return_by_timestamp.get(timestamp)));
+  const matchedCount = matchedReturns.length;
+  const minimumAssetSamples = Math.min(...assets.map(asset => asset.return_by_timestamp.size));
+  const coveragePct = minimumAssetSamples > 0 ? matchedCount / minimumAssetSamples * 100 : null;
+
+  if (matchedCount < MIN_PORTFOLIO_RETURNS) {
+    return {
+      status: "INSUFFICIENT_DATA",
+      ...exposure,
+      data_quality: {
+        matched_hourly_return_count: matchedCount,
+        required_matched_return_count: MIN_PORTFOLIO_RETURNS,
+        timestamp_alignment_coverage_pct: coveragePct,
+        per_asset_samples: perAssetSamples,
+        unavailable_symbols: []
+      },
+      portfolio_statistics: null,
+      covariance_matrix_hourly_pct2: null,
+      correlation_matrix: null,
+      risk_contributions: null,
+      reason: "Insufficient timestamp-aligned consecutive hourly returns for portfolio covariance and historical tail-risk statistics."
+    };
+  }
+
+  const assetSeries = assets.map((asset, index) => matchedReturns.map(row => row[index]));
+  const covariance = assetSeries.map(left => assetSeries.map(right => sampleCovariance(left, right)));
+  const standardDeviations = assetSeries.map(series => sampleStdDev(series));
+  const correlation = covariance.map((row, i) => row.map((value, j) => {
+    const denominator = standardDeviations[i] * standardDeviations[j];
+    if (!(denominator > 0) || value === null) return null;
+    return Math.max(-1, Math.min(1, value / denominator));
+  }));
+  const weights = assets.map(asset => asset.weight);
+  const portfolioVarianceHourly = weights.reduce((total, leftWeight, i) => total
+    + weights.reduce((rowTotal, rightWeight, j) => rowTotal + leftWeight * covariance[i][j] * rightWeight, 0), 0);
+  const portfolioHourlyVolatility = portfolioVarianceHourly >= 0 ? Math.sqrt(portfolioVarianceHourly) : null;
+  const portfolioReturns = matchedReturns.map(row => row.reduce((sum, assetReturn, i) => sum + weights[i] * assetReturn, 0));
+  const observedPortfolioVolatility = sampleStdDev(portfolioReturns);
+  const portfolioVolatility = portfolioHourlyVolatility !== null
+    ? portfolioHourlyVolatility * Math.sqrt(HOURS_PER_YEAR_24_7) * 100
+    : null;
+  const weightedStandaloneHourlyVolatility = weights.reduce((sum, weight, index) => sum + weight * standardDeviations[index], 0);
+  const diversificationRatio = portfolioHourlyVolatility > 0
+    ? weightedStandaloneHourlyVolatility / portfolioHourlyVolatility
+    : null;
+  const pairwiseCorrelations = [];
+  for (let i = 0; i < correlation.length; i += 1) {
+    for (let j = i + 1; j < correlation.length; j += 1) {
+      if (correlation[i][j] !== null) pairwiseCorrelations.push(correlation[i][j]);
+    }
+  }
+  const averagePairwiseCorrelation = pairwiseCorrelations.length ? mean(pairwiseCorrelations) : null;
+  const portfolioVaR95 = historicalTailRisk(
+    portfolioReturns.map(value => ({ simple_return_pct: value * 100 })),
+    95, MIN_PORTFOLIO_RETURNS, MIN_VAR95_TAIL
+  );
+  const portfolioVaR99 = historicalTailRisk(
+    portfolioReturns.map(value => ({ simple_return_pct: value * 100 })),
+    99, MIN_VAR99_RETURNS, MIN_VAR99_TAIL
+  );
+  const symbolKeys = assets.map(asset => asset.symbol);
+  const covarianceMatrix = Object.fromEntries(symbolKeys.map((symbol, i) => [
+    symbol,
+    Object.fromEntries(symbolKeys.map((other, j) => [other, covariance[i][j] * 10000]))
+  ]));
+  const correlationMatrix = Object.fromEntries(symbolKeys.map((symbol, i) => [
+    symbol,
+    Object.fromEntries(symbolKeys.map((other, j) => [other, correlation[i][j]]))
+  ]));
+  const riskContributions = assets.map((asset, i) => {
+    const covarianceWithPortfolio = covariance[i].reduce((sum, value, j) => sum + value * weights[j], 0);
+    const componentVariance = weights[i] * covarianceWithPortfolio;
+    return {
+      symbol: asset.symbol,
+      weight_pct_of_equity: asset.weight * 100,
+      component_variance_hourly_pct2: componentVariance * 10000,
+      contribution_to_portfolio_variance_pct: portfolioVarianceHourly > 0
+        ? componentVariance / portfolioVarianceHourly * 100
+        : null,
+      annualized_volatility_contribution_pct_points: portfolioHourlyVolatility > 0
+        ? componentVariance / portfolioHourlyVolatility * Math.sqrt(HOURS_PER_YEAR_24_7) * 100
+        : null
+    };
+  });
+  const individualVolatility = assets.map((asset, i) => ({
+    symbol: asset.symbol,
+    weight_pct_of_equity: asset.weight * 100,
+    realized_volatility_annualized_pct: standardDeviations[i] * Math.sqrt(HOURS_PER_YEAR_24_7) * 100
+  }));
+
+  return {
+    status: "AVAILABLE",
+    ...exposure,
+    data_quality: {
+      matched_hourly_return_count: matchedCount,
+      required_matched_return_count: MIN_PORTFOLIO_RETURNS,
+      timestamp_alignment_coverage_pct: coveragePct,
+      per_asset_samples: perAssetSamples,
+      unavailable_symbols: []
+    },
+    portfolio_statistics: {
+      realized_volatility_annualized_pct: portfolioVolatility,
+      observed_hourly_volatility_pct: observedPortfolioVolatility * 100,
+      diversification_ratio: diversificationRatio,
+      average_pairwise_correlation: averagePairwiseCorrelation,
+      empirical_historical_loss_risk: {
+        confidence_95: portfolioVaR95,
+        confidence_99: portfolioVaR99
+      },
+      individual_position_volatility: individualVolatility
+    },
+    covariance_matrix_hourly_pct2: covarianceMatrix,
+    correlation_matrix: correlationMatrix,
+    risk_contributions: riskContributions,
+    methodology: {
+      return_interval: "1h",
+      annualization_factor_hours: HOURS_PER_YEAR_24_7,
+      annualization_assumption: "Base pools trade continuously (24 hours × 365 days).",
+      alignment: "Only timestamps with a valid consecutive one-hour return for every position are included.",
+      weights: "Caller-supplied marketValueUsd / equityUsd, held constant across the historical sample.",
+      cash: "Uninvested cash is assumed to have zero return.",
+      covariance_units: "Hourly percentage-return squared (percentage points squared).",
+      risk_contribution: "Component variance contribution is weight_i × (covariance row_i · portfolio weights); contributions can be negative for assets that historically hedged the portfolio.",
+      vaR_cvar: "Empirical historical one-hour portfolio loss distribution; no normal-distribution assumption and no horizon scaling."
+    },
+    limitations: [
+      "Positions and market values are supplied by the caller; this tool does not connect to a wallet or reconcile on-chain holdings.",
+      "Portfolio weights are held constant in the historical calculation; this is not the realized historical performance of a wallet portfolio.",
+      "Covariance and correlation are estimated from historical Base DEX pool returns and may change materially.",
+      "Only timestamp-aligned Base/USDC pool observations are used. This may reduce the effective sample substantially.",
+      "This analysis does not model borrowing, short positions, leverage, transaction costs, exit liquidity, market impact, or portfolio rebalancing costs."
+    ]
+  };
+}

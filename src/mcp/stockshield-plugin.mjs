@@ -22,7 +22,7 @@ const buildSha = [process.env.VERCEL_GIT_COMMIT_SHA, process.env.GIT_COMMIT_SHA,
   .find(value => typeof value === "string" && /^[a-f0-9]{7,40}$/i.test(value));
 const STOCKSHIELD_MCP_SERVER_VERSION = buildSha
   ? `${basePlugin.version}+${buildSha.slice(0, 12).toLowerCase()}`
-  : `${basePlugin.version}+stockshield15`;
+  : `${basePlugin.version}+stockshield16`;
 
 export function createStockShieldPlugin(options = {}) {
   const stockTools = createStockShieldTools(options);

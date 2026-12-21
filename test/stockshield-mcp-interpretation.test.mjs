@@ -332,6 +332,73 @@ test("quantitative risk tool calculates historical Base-pool risk and withholds 
   assert.ok(r.interpretation.not_confirmed.some(line => /99% VaR\/CVaR unavailable/.test(line)));
 });
 
+test("portfolio risk tool calculates matched-sample covariance, correlation and concentration", async () => {
+  const call = tools({});
+  const r = await call("analyze_stock_portfolio_risk", {
+    equityUsd: 10000,
+    positions: [
+      { symbol: "AAPLc", marketValueUsd: 5000 },
+      { symbol: "NVDAc", marketValueUsd: 5000 }
+    ]
+  });
+  assert.equal(r.status, "OK");
+  assert.equal(r.data.status, "AVAILABLE");
+  assert.equal(r.data.data_quality.matched_hourly_return_count, 519);
+  assert.equal(r.data.concentration.hhi, 0.5);
+  assert.equal(r.data.correlation_matrix.AAPLc.NVDAc, 1);
+  assert.ok(r.data.portfolio_statistics.realized_volatility_annualized_pct > 0);
+  assert.ok(r.interpretation.headline.includes("2 positions"));
+  assert.ok(r.interpretation.observed.some(line => /HHI/.test(line)));
+  assert.ok(r.interpretation.meaning.some(line => /constant/.test(line)));
+});
+
+test("portfolio risk rejects invalid weights and duplicate stock tickers before history lookup", async () => {
+  let calls = 0;
+  const list = createStockShieldTools({
+    now: NOW,
+    historyFetcher: async ({ symbol }) => { calls += 1; return testHistory(symbol); }
+  });
+  const tool = list.find(item => item.name === "analyze_stock_portfolio_risk");
+  const overEquity = await tool.run({
+    equityUsd: 1000,
+    positions: [
+      { symbol: "AAPLc", marketValueUsd: 700 },
+      { symbol: "NVDAc", marketValueUsd: 400 }
+    ]
+  });
+  assert.equal(overEquity.status, "INVALID_INPUT");
+  const duplicate = await tool.run({
+    equityUsd: 1000,
+    positions: [
+      { symbol: "AAPLc", marketValueUsd: 200 },
+      { symbol: "aaplc", marketValueUsd: 300 }
+    ]
+  });
+  assert.equal(duplicate.status, "INVALID_INPUT");
+  assert.equal(calls, 0);
+});
+
+test("portfolio risk is partial when one position has no real OHLCV history", async () => {
+  const list = createStockShieldTools({
+    now: NOW,
+    historyFetcher: async ({ symbol }) => symbol.toUpperCase() === "AAPLc".toUpperCase()
+      ? testHistory("AAPLc")
+      : { status: "NO_REAL_DATA", symbol, reason: "No Base/USDC pool." }
+  });
+  const tool = list.find(item => item.name === "analyze_stock_portfolio_risk");
+  const result = await tool.run({
+    equityUsd: 10000,
+    positions: [
+      { symbol: "AAPLc", marketValueUsd: 5000 },
+      { symbol: "NVDAc", marketValueUsd: 5000 }
+    ]
+  });
+  assert.equal(result.status, "PARTIAL");
+  assert.equal(result.data.status, "INCOMPLETE_HISTORY");
+  assert.equal(result.data.portfolio_statistics, null);
+  assert.deepEqual(result.data.data_quality.unavailable_symbols, ["NVDAc"]);
+});
+
 test("quantitative risk rejects invalid symbols without invoking the history provider", async () => {
   let calls = 0;
   const list = createStockShieldTools({
@@ -364,6 +431,7 @@ test("every tool result carries an interpretation and keeps read-only/advisory f
     search_stocks: { query: "x" }, get_stock_details: { address: ADDR }, get_stock_price: { address: ADDR }, get_stock_liquidity: { address: ADDR },
     get_stock_market_overview: {}, compare_stock_markets: { tokens: ["a", "b"] }, verify_stock_contract: { address: ADDR }, get_stock_nav: { address: ADDR },
     get_stock_risk_report: { address: ADDR }, analyze_stock_quantitative_risk: { symbol: "AAPLc" },
+    analyze_stock_portfolio_risk: { equityUsd: 10000, positions: [{ symbol: "AAPLc", marketValueUsd: 5000 }, { symbol: "NVDAc", marketValueUsd: 5000 }] },
     calculate_position: { equity: 1000, riskPct: 1, entryPrice: 10, stopLoss: 9 }, calculate_risk: { quantity: 1, entryPrice: 10, currentPrice: 10 },
     prepare_stock_buy_intent: { stockAddress: ADDR, taker: ADDR, usdcAmount: "0.01" },
     prepare_stock_sell_quote: { stockAddress: ADDR, taker: ADDR, stockAmount: "1" },

@@ -20,7 +20,7 @@ import { prepareStockBuyQuote } from "../stockshield-buy-preparation.mjs";
 import { prepareStockSellQuote } from "../stockshield-sell-preparation.mjs";
 import { calculateTrade } from "../../public/assets/js/calculators-core.js";
 import { getStockShieldHistory, StockShieldHistoryError } from "../stockshield-history.mjs";
-import { analyzeHistoricalStockRisk } from "./stockshield-quantitative-risk.mjs";
+import { analyzeHistoricalStockRisk, analyzeHistoricalStockPortfolioRisk } from "./stockshield-quantitative-risk.mjs";
 import { interpretResult } from "./stockshield-interpret.mjs";
 import { currentClientIp } from "./request-context.mjs";
 import { calculatePreTransactionSafety } from "./pre-transaction-calculator.mjs";
@@ -362,6 +362,105 @@ export function createStockShieldTools({
             contract_address: data.contract_address ?? null
           }],
           limitations: data.limitations ?? ["No real hourly OHLCV history was available; statistical risk metrics were not calculated."]
+        });
+      }
+    }),
+    backendTool({
+      name: "analyze_stock_portfolio_risk",
+      title: "Historical StockShield portfolio risk",
+      description: "Calculate historical portfolio volatility, covariance, correlation, concentration and per-position risk contributions for a long-only Coinbase tokenized-stock portfolio. Supply account equity and each position's current USD market value. PayGuard resolves each ticker through the Coinbase stock directory and reuses real hourly Base/USDC OHLCV history. All positions need at least 400 timestamp-aligned consecutive hourly returns for complete covariance and 95% VaR/CVaR. This is a constant-weight historical model, not wallet reconciliation or a forecast.",
+      schema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["equityUsd", "positions"],
+        properties: {
+          equityUsd: { type: "number", exclusiveMinimum: 0, description: "Total account equity in USD. This is caller-supplied and is the denominator for position weights." },
+          positions: {
+            type: "array",
+            minItems: 2,
+            maxItems: 6,
+            items: {
+              type: "object",
+              additionalProperties: false,
+              required: ["symbol", "marketValueUsd"],
+              properties: {
+                symbol: { type: "string", pattern: "^[A-Za-z0-9.-]{1,16}$", description: "Coinbase tokenized-stock ticker, for example AAPLc." },
+                marketValueUsd: { type: "number", exclusiveMinimum: 0, description: "Current USD market value of this holding, supplied by the caller." }
+              }
+            }
+          }
+        }
+      },
+      async run(input) {
+        const errors = [];
+        const equityUsd = input?.equityUsd;
+        const rawPositions = input?.positions;
+        if (typeof equityUsd !== "number" || !Number.isFinite(equityUsd) || equityUsd <= 0) {
+          errors.push("equityUsd must be a finite USD amount greater than zero.");
+        }
+        if (!Array.isArray(rawPositions) || rawPositions.length < 2 || rawPositions.length > 6) {
+          errors.push("Provide between 2 and 6 portfolio positions.");
+        }
+        const positions = Array.isArray(rawPositions) ? rawPositions.map((item, index) => {
+          const symbol = typeof item?.symbol === "string" ? item.symbol.trim() : "";
+          const marketValueUsd = item?.marketValueUsd;
+          if (!/^[A-Za-z0-9.-]{1,16}$/.test(symbol)) errors.push(`positions[${index}].symbol must be a valid Coinbase tokenized-stock ticker.`);
+          if (typeof marketValueUsd !== "number" || !Number.isFinite(marketValueUsd) || marketValueUsd <= 0) {
+            errors.push(`positions[${index}].marketValueUsd must be a finite amount greater than zero.`);
+          }
+          return { symbol, marketValueUsd };
+        }) : [];
+        const uniqueSymbols = positions.map(item => item.symbol.toUpperCase());
+        if (new Set(uniqueSymbols).size !== uniqueSymbols.length) errors.push("Each stock ticker may appear only once in a portfolio request.");
+        const totalMarketValue = positions.reduce((sum, item) => sum + (Number.isFinite(item.marketValueUsd) && item.marketValueUsd > 0 ? item.marketValueUsd : 0), 0);
+        if (Number.isFinite(equityUsd) && equityUsd > 0 && totalMarketValue > equityUsd + Math.max(1e-8, equityUsd * 1e-9)) {
+          errors.push("Total long-position market value cannot exceed equity; leveraged and short portfolios are not supported by this calculator.");
+        }
+        if (errors.length) return envelope("analyze_stock_portfolio_risk", now, { status: "INVALID_INPUT", errors });
+
+        const histories = new Array(positions.length);
+        let nextIndex = 0;
+        const worker = async () => {
+          while (true) {
+            const index = nextIndex;
+            nextIndex += 1;
+            if (index >= positions.length) return;
+            try {
+              histories[index] = await historyFetcher({ symbol: positions[index].symbol });
+            } catch (error) {
+              histories[index] = {
+                status: "UNAVAILABLE",
+                symbol: positions[index].symbol,
+                reason: error instanceof StockShieldHistoryError
+                  ? error.message
+                  : "StockShield hourly market history is unavailable."
+              };
+            }
+          }
+        };
+        await Promise.all(Array.from({ length: Math.min(2, positions.length) }, () => worker()));
+        const data = analyzeHistoricalStockPortfolioRisk({
+          equityUsd,
+          positions: positions.map((position, index) => ({ ...position, history: histories[index] }))
+        });
+        const hasCompleteRisk = data.status === "AVAILABLE";
+        return envelope("analyze_stock_portfolio_risk", now, {
+          status: hasCompleteRisk ? "OK" : "PARTIAL",
+          data,
+          sources: histories.map(history => ({
+            operation: "stockshield_hourly_ohlcv",
+            state: history?.status === "AVAILABLE" ? "OBSERVED" : history?.status ?? "UNAVAILABLE",
+            provider: history?.source ?? "GeckoTerminal Base pool OHLCV",
+            symbol: history?.symbol ?? null,
+            checked_at: history?.checked_at ?? null,
+            contract_address: history?.contract_address ?? null
+          })),
+          limitations: [
+            "Position market values and total equity are caller-supplied; PayGuard does not fetch or reconcile wallet holdings.",
+            "Portfolio statistics use current weights held constant over timestamp-aligned historical hourly returns; cash is assumed to have zero return.",
+            "Complete covariance and portfolio VaR/CVaR are withheld if any position lacks sufficient aligned history.",
+            "Historical Base DEX-pool correlations can change and are not forecasts."
+          ]
         });
       }
     }),
@@ -1472,6 +1571,6 @@ function freezeTool(def) {
 
 export const STOCKSHIELD_TOOL_NAMES = Object.freeze([
   "search_stocks", "get_stock_details", "get_stock_price", "get_stock_liquidity", "get_stock_market_overview",
-  "compare_stock_markets", "verify_stock_contract", "get_stock_nav", "get_stock_risk_report", "analyze_stock_quantitative_risk", "calculate_position", "calculate_risk",
+  "compare_stock_markets", "verify_stock_contract", "get_stock_nav", "get_stock_risk_report", "analyze_stock_quantitative_risk", "analyze_stock_portfolio_risk", "calculate_position", "calculate_risk",
   "prepare_stock_buy_intent", "prepare_stock_sell_quote", "calculate_pre_transaction_safety"
 ]);

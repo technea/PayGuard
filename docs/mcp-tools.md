@@ -420,6 +420,23 @@ The quantitative layer reports:
 
 The observations are Base DEX pool prices, not official underlying-stock exchange prices. Annualized volatility assumes 24/7 trading and can be affected by sparse trading, pool composition and DEX-specific behaviour. These metrics are advisory and never override the central security gate.
 
+## Historical StockShield portfolio risk (read-only MCP)
+
+### `analyze_stock_portfolio_risk`
+
+Accepts caller-supplied account equity and 2–6 Coinbase tokenized-stock positions with their current USD market values. It resolves each ticker through the existing Coinbase directory and reuses the existing `getStockShieldHistory` service for real hourly Base/USDC OHLCV. It makes no wallet connection and does not infer positions from an address.
+
+The tool calculates:
+- Position weights against total equity, uninvested cash weight, largest holding, Herfindahl–Hirschman concentration index (HHI), and effective number of holdings.
+- A timestamp-aligned hourly covariance matrix and correlation matrix across all supplied positions.
+- Annualized portfolio volatility using current market-value weights held constant across the historical sample, plus a diversification ratio and average pairwise historical correlation.
+- Each position's component contribution to portfolio variance and its annualized volatility contribution (which can be negative for a historical hedge).
+- Empirical one-hour 95% portfolio VaR/CVaR when at least 400 common hourly returns and 20 tail observations exist. The 99% result remains unavailable until at least 2,000 common hourly returns and 20 tail observations exist.
+
+**Data-quality and model rules:** Every holding must have real history. Returns are aligned by exact hourly timestamp and only contiguous one-hour observations for every asset are used. If a holding has no real history or the aligned sample is too small, the tool returns exposure/concentration only and withholds the complete covariance, correlation and portfolio tail-risk result. Leveraged and short portfolios are rejected. Uninvested cash is assumed to have zero return.
+
+This is a constant-weight historical portfolio model, not actual wallet performance or a forecast. Caller-supplied market values are not on-chain reconciled. Historical Base DEX correlations can change materially; the result does not model fees, borrowing, rebalancing costs, exit liquidity or market impact.
+
 ## StockShield gap-risk scenario (read-only MCP calculators)
 
 The existing `calculate_position` and `calculate_risk` tools optionally accept `adverseExitGapPct`. When supplied with a stop-loss, the response keeps `maximum_loss_at_stop_usd` (or `outputs.maximumLossAtStop`) separate and adds `adverse_exit_scenario`: caller-assumed exit price, illustrative stressed loss, and additional loss versus the stop.
