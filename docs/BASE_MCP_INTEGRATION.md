@@ -25,7 +25,7 @@ claude mcp add --transport http payguard https://<your-payguard-host>/mcp --head
 ```
 
 ## StockShield tools (read-only)
-Served on `/mcp` **only when `MCP_ENABLE_STOCKSHIELD_TOOLS=true`**; otherwise `/mcp` serves the 19 core tools (the original 15 plus `payguard_analyze_stock_url`, `payguard_scan_website_snapshot`, `payguard_check_threat_intelligence_address` and `payguard_get_threat_intelligence_status`). With StockShield enabled the total is 19 + 11 = 30.
+Served on `/mcp` **only when `MCP_ENABLE_STOCKSHIELD_TOOLS=true`**; otherwise `/mcp` serves the 19 core tools (the original 15 plus `payguard_analyze_stock_url`, `payguard_scan_website_snapshot`, `payguard_check_threat_intelligence_address` and `payguard_get_threat_intelligence_status`). With StockShield enabled the current total is 19 core + 14 StockShield = 33 tools. The StockShield-enabled MCP server includes its deployment commit in `serverInfo.version`, so clients can detect a newly deployed tool catalogue.
 
 | Tool | Backed by (existing) |
 |---|---|
