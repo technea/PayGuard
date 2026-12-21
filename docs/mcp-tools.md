@@ -399,7 +399,7 @@ A wallet address is optional. When supplied as `taker` (or `walletAddress`), the
 
 For non-Base transactions or when token addresses are omitted, the tool remains a deterministic calculator over explicitly supplied observations. Token identity, contract audit and spender statuses remain conservative. Unlimited approval is reported as unbounded rather than assigned a fabricated USD value.
 
-The tool is read-only and advisory. It does not connect to a wallet, sign, approve, submit, broadcast or execute a transaction. Gas and output can change before a user independently submits anything. Slippage tolerance and estimated route-size impact are separate exposures, not additive guaranteed costs.
+The tool is read-only and advisory. It does not connect to a wallet, sign, approve, submit, broadcast or execute a transaction. Gas and output can change before a user independently submits anything. Slippage tolerance and estimated route-size impact are separate exposures, not additive guaranteed costs. A known gas/fee subtotal is shown separately; the total network/protocol cost remains `null` unless both gas cost and protocol/integrator fee observations are available. Missing fees are never treated as zero.
 
 
 ## StockShield gap-risk scenario (read-only MCP calculators)
