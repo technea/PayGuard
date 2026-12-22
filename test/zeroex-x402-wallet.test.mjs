@@ -55,6 +55,12 @@ test("0x x402 URL builder creates only the official Base price and firm-quote en
   assert.equal(quote.searchParams.get("taker"), WALLET);
   assert.equal(urls.perRequestAtomic, "10000");
   assert.equal(urls.pairMaximumAtomic, "20000");
+  const buyUrls = buildZeroExX402Urls({
+    sellToken: ZEROEX_X402_USDC, buyToken: STOCK, sellAmount: "1000000", taker: WALLET
+  });
+  assert.equal(new URL(buyUrls.priceUrl).searchParams.get("sellToken"), ZEROEX_X402_USDC);
+  assert.equal(new URL(buyUrls.priceUrl).searchParams.get("buyToken"), STOCK);
+  assert.equal(new URL(buyUrls.quoteUrl).searchParams.get("taker"), WALLET);
   assert.equal(ZEROEX_X402_MAX_PAIR_AMOUNT, "20000");
   assert.throws(() => buildZeroExX402Urls({
     sellToken: STOCK, buyToken: STOCK, sellAmount: "1", taker: WALLET

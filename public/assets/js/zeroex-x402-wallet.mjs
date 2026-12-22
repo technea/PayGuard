@@ -215,8 +215,8 @@ export function validateZeroExX402QuoteIntent(quote, { sellToken, buyToken, sell
       normalizeAddress(quote.buyToken) !== expectedBuy ||
       String(quote.sellAmount || "") !== expectedAmount ||
       normalizeAddress(quote.taker) !== expectedTaker ||
-      !/^\\d+$/.test(String(quote.buyAmount || "")) ||
-      !/^\\d+$/.test(String(quote.minBuyAmount || "")) ||
+      !/^\d+$/.test(String(quote.buyAmount || "")) ||
+      !/^\d+$/.test(String(quote.minBuyAmount || "")) ||
       BigInt(quote.minBuyAmount) <= 0n || BigInt(quote.buyAmount) < BigInt(quote.minBuyAmount)) {
     throw new Error("The paid 0x firm quote does not match the exact wallet, token pair, sell amount or minimum-output fields.");
   }

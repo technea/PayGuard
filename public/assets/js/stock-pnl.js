@@ -1411,14 +1411,8 @@
       });
       const price = result.price || {};
       const quote = result.quote || {};
-      const norm = value => String(value || "").toLowerCase();
-      if (norm(quote.sellToken) !== norm(sellToken) || norm(quote.buyToken) !== norm(buyToken) ||
-          String(quote.sellAmount || "") !== String(sellAmountAtomic) ||
-          (quote.taker && norm(quote.taker) !== norm(walletAddress)) ||
-          !/^\d+$/.test(String(quote.buyAmount || "")) ||
-          !/^\d+$/.test(String(quote.minBuyAmount || "")) ||
-          BigInt(quote.minBuyAmount) <= 0n || BigInt(quote.buyAmount) < BigInt(quote.minBuyAmount)) {
-        throw new Error("The paid 0x firm quote does not match the exact wallet, token pair, sell amount or minimum-output fields. Payment state is retained; do not retry until reviewed.");
+      if (result.quoteIntentVerified !== true) {
+        throw new Error("The paid 0x firm quote intent was not verified. Payment state must be reviewed before any retry.");
       }
       latestX402PaidContext = {
         direction: kind, walletAddress, stockAddress: stock.contract_address, amount,
