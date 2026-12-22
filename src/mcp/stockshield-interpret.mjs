@@ -296,11 +296,196 @@ function positionReading(data) {
   const notional = usd(data?.risk_sized_notional_usd);
   const loss = usd(data?.maximum_loss_at_stop_usd);
   const exposure = finite(data?.exposure_pct_of_equity);
-  r.headline = `A risk budget of ${budget ?? "an unreported amount"} sizes the position at ${qty ?? "an unreported number of"} units (${notional ?? "notional not reported"}); the maximum loss at the stop is ${loss ?? "not reported"}.`;
+  const recommended = finite(data?.recommended_position?.quantity);
+  r.headline = recommended !== null
+    ? `The constrained recommended position is ${recommended} units; the stop-risk-only size is ${qty ?? "not reported"} units and the maximum stop loss at that size is ${loss ?? "not reported"}.`
+    : `A risk budget of ${budget ?? "an unreported amount"} sizes the position at ${qty ?? "an unreported number of"} units (${notional ?? "notional not reported"}); the maximum loss at the stop is ${loss ?? "not reported"}.`;
   if (exposure !== null) r.observed.push(`Exposure is ${exposure.toFixed(2)}% of equity.`);
+  if (recommended !== null) {
+    r.observed.push(`Recommended quantity after optional hard caps: ${recommended} units.`);
+    const binding = list(data?.recommended_position?.binding_constraints);
+    if (binding.length) r.observed.push(`Binding sizing constraint(s): ${binding.join(", ")}.`);
+  }
   if (finite(data?.risk_reward) !== null) r.observed.push(`Risk/reward: ${finite(data.risk_reward).toFixed(2)}.`);
   if (finite(data?.break_even_price) !== null) r.observed.push(`Break-even price: ${usd(data.break_even_price)}.`);
   r.meaning.push("This is arithmetic on the numbers supplied. Fees and slippage are the caller's assumptions or defaults (see assumptions), not quotes, and price impact is not modeled.");
+  return r;
+}
+
+function portfolioRiskReading(data) {
+  const r = blank();
+  const positions = list(data?.positions);
+  const statistics = isObject(data?.portfolio_statistics) ? data.portfolio_statistics : {};
+  const quality = isObject(data?.data_quality) ? data.data_quality : {};
+  const exposures = positions.map(item => item.symbol).filter(value => typeof value === "string");
+  if (data?.status === "AVAILABLE") {
+    r.headline = `Historical portfolio risk is available for ${exposures.length} positions across ${finite(quality.matched_hourly_return_count) ?? "an unreported number of"} timestamp-aligned hourly returns; annualized portfolio volatility is ${pct(statistics.realized_volatility_annualized_pct)}.`;
+  } else {
+    r.headline = `Complete portfolio risk is unavailable because one or more holdings have insufficient aligned hourly history.`;
+  }
+  if (finite(data?.invested_weight_pct_of_equity) !== null) {
+    r.observed.push(`Invested exposure: ${pct(data.invested_weight_pct_of_equity)} of equity; uninvested cash: ${usd(data.uninvested_cash_usd)}.`);
+  }
+  const concentration = isObject(data?.concentration) ? data.concentration : {};
+  if (finite(concentration.hhi) !== null) {
+    r.observed.push(`Invested-capital HHI: ${concentration.hhi.toFixed(4)}; effective number of positions: ${finite(concentration.effective_number_of_positions)?.toFixed(2) ?? "not calculated"}.`);
+  }
+  if (finite(concentration.largest_position_pct_of_invested_capital) !== null) {
+    r.observed.push(`Largest holding: ${text(concentration.largest_position_symbol) ?? "symbol not reported"} at ${pct(concentration.largest_position_pct_of_invested_capital)} of invested capital.`);
+  }
+  if (finite(statistics.diversification_ratio) !== null) {
+    r.observed.push(`Historical diversification ratio: ${statistics.diversification_ratio.toFixed(2)}.`);
+  }
+  if (finite(statistics.average_pairwise_correlation) !== null) {
+    r.observed.push(`Average pairwise historical correlation: ${statistics.average_pairwise_correlation.toFixed(2)}.`);
+  }
+  if (statistics.empirical_historical_loss_risk) {
+    const var95 = statistics.empirical_historical_loss_risk.confidence_95;
+    const var99 = statistics.empirical_historical_loss_risk.confidence_99;
+    if (var95?.status === "AVAILABLE") {
+      r.observed.push(`Portfolio one-hour 95% VaR loss: ${pct(var95.var_loss_pct)}; CVaR / expected shortfall: ${pct(var95.cvar_loss_pct)}.`);
+    } else {
+      r.not_confirmed.push(`Portfolio one-hour 95% VaR/CVaR unavailable: ${var95?.status ?? "NOT_CHECKED"}.`);
+    }
+    if (var99?.status === "AVAILABLE") {
+      r.observed.push(`Portfolio one-hour 99% VaR loss: ${pct(var99.var_loss_pct)}; CVaR / expected shortfall: ${pct(var99.cvar_loss_pct)}.`);
+    } else {
+      r.not_confirmed.push(`Portfolio one-hour 99% VaR/CVaR unavailable: ${var99?.status ?? "NOT_CHECKED"}.`);
+    }
+  }
+  if (finite(quality.matched_hourly_return_count) !== null) {
+    r.observed.push(`Common hourly return samples: ${quality.matched_hourly_return_count}; timestamp alignment coverage: ${pct(quality.timestamp_alignment_coverage_pct)}.`);
+  }
+  for (const item of list(data?.risk_contributions)) {
+    if (finite(item?.contribution_to_portfolio_variance_pct) !== null) {
+      r.observed.push(`${text(item.symbol) ?? "A holding"} contributed ${pct(item.contribution_to_portfolio_variance_pct)} of historical portfolio variance.`);
+    }
+  }
+  if (Array.isArray(quality.unavailable_symbols) && quality.unavailable_symbols.length) {
+    r.not_confirmed.push(`History unavailable for: ${quality.unavailable_symbols.join(", ")}.`);
+  }
+  if (finite(data?.invested_market_value_usd) !== null) {
+    r.observed.push(`Caller-supplied invested market value: ${usd(data.invested_market_value_usd)} across ${exposures.join(", ")}.`);
+  }
+  r.meaning.push("Covariance, correlation and risk contributions use matched historical Base DEX hourly returns. Position weights are held constant and cash is assumed to have zero return; this is not a wallet-reconciled historical performance series.");
+  r.meaning.push("Historical correlations and volatility can change materially. One-hour VaR/CVaR are not forecasts, maximum losses or daily loss limits.");
+  if (data?.reason) r.not_confirmed.push(data.reason);
+  if (Array.isArray(data?.limitations)) r.not_confirmed.push(...data.limitations);
+  return r;
+}
+
+function historicalRiskPositionReading(data) {
+  const r = blank();
+  const historical = isObject(data?.historical_risk_sizing) ? data.historical_risk_sizing : null;
+  if (!historical?.synthetic_stop_price_usd) {
+    r.headline = "Historical-risk-based position sizing is unavailable or incomplete for the selected window.";
+    if (historical) {
+      r.observed.push(`Selected measure: ${historical.confidence_pct ?? "not reported"}% ${text(historical.risk_measure) ?? "risk measure"} over ${text(historical.horizon) ?? "unreported horizon"}.`);
+      if (finite(historical.historical_loss_pct) !== null) {
+        if (historical.historical_loss_pct > 0) {
+          r.observed.push(`Observed historical loss threshold: ${historical.historical_loss_pct.toFixed(2)}%.`);
+        } else {
+          r.observed.push(`Selected historical tail-return metric: ${pct(historical.historical_loss_pct)}; it does not produce a positive loss magnitude.`);
+        }
+      }
+      if (finite(historical.sample_count) !== null) r.observed.push(`Historical sample count: ${historical.sample_count}; required: ${historical.required_sample_count ?? "not reported"}.`);
+      if (historical.reason) r.not_confirmed.push(historical.reason);
+    }
+    r.meaning.push("PayGuard withholds position sizing when the selected historical loss statistic is unavailable, non-positive or unsuitable. Missing historical tail risk is never interpreted as zero risk.");
+    return r;
+  }
+  const quantity = finite(data?.recommended_position?.quantity);
+  const symbol = text(historical.symbol) || "The selected stock";
+  const horizon = text(historical.horizon) || "unreported horizon";
+  const confidence = finite(historical.confidence_pct);
+  const measure = text(historical.risk_measure) || "historical risk";
+  const lossMagnitude = finite(historical.historical_loss_pct);
+  r.headline = `${symbol}: ${confidence ?? "unreported"}% ${measure} over ${horizon} implies an illustrative historical loss threshold of ${lossMagnitude === null ? "not reported" : lossMagnitude.toFixed(2) + "%"}; constrained recommended size is ${quantity ?? "not reported"} units.`;
+  r.observed.push(`Historical loss per unit: ${usd(historical.historical_loss_usd_per_unit)}; derived synthetic stop: ${usd(historical.synthetic_stop_price_usd)}.`);
+  r.observed.push(`Sample count: ${historical.sample_count}; tail observations: ${historical.tail_sample_count}.`);
+  r.observed.push(`Caller entry: ${usd(historical.entry_price_usd)}; latest Base-pool close: ${usd(historical.latest_base_pool_close_usd)}.`);
+  if (finite(historical.entry_price_vs_latest_base_close_pct) !== null) {
+    r.observed.push(`Caller entry differs from latest Base-pool close by ${pct(historical.entry_price_vs_latest_base_close_pct)}.`);
+  }
+  const binding = list(data?.recommended_position?.binding_constraints);
+  if (binding.length) r.observed.push(`Binding size constraint(s): ${binding.join(", ")}.`);
+  r.meaning.push("The historical loss threshold is converted into a synthetic stop-distance input for the existing deterministic sizing calculator. It is not a forecast, an actual stop order, a maximum loss guarantee or an executable exit price.");
+  if (["6h", "24h", "7d"].includes(horizon)) {
+    r.meaning.push("The selected multi-hour historical windows overlap and are statistically dependent; their sample count is not an independent observation count.");
+  }
+  r.meaning.push("The source is Base DEX-pool history, not the official underlying-stock exchange.");
+  return r;
+}
+
+function atrPositionReading(data) {
+  const r = blank();
+  const atr = isObject(data?.atr_stop) ? data.atr_stop : null;
+  if (!atr) {
+    r.headline = "An ATR-based position size could not be calculated from the available hourly Base-pool history.";
+    if (data?.reason) r.not_confirmed.push(data.reason);
+    if (finite(data?.atr_14_usd) !== null) r.observed.push(`Observed 14-hour ATR: ${usd(data.atr_14_usd)}.`);
+    r.meaning.push("PayGuard withholds the stop and position size when real consecutive hourly ATR data is unavailable.");
+    return r;
+  }
+  const quantity = finite(data?.recommended_position?.quantity);
+  const symbol = text(atr.symbol) || "The selected stock";
+  r.headline = `${symbol}: a ${finite(atr.atr_multiplier)?.toFixed(2) ?? "unreported"}× 14-hour ATR stop is ${usd(atr.stop_price_usd)}, giving a constrained recommended position of ${quantity ?? "not reported"} units.`;
+  r.observed.push(`14-hour ATR: ${usd(atr.atr_14_usd)}; stop distance: ${usd(atr.stop_distance_usd)}.`);
+  r.observed.push(`Caller entry: ${usd(atr.entry_price_usd)}; latest Base-pool hourly close: ${usd(atr.latest_base_pool_close_usd)}.`);
+  if (finite(atr.entry_price_vs_latest_base_close_pct) !== null) {
+    r.observed.push(`Caller entry differs from latest Base-pool close by ${pct(atr.entry_price_vs_latest_base_close_pct)}.`);
+  }
+  const binding = list(data?.recommended_position?.binding_constraints);
+  if (binding.length) r.observed.push(`Binding size constraint(s): ${binding.join(", ")}.`);
+  r.meaning.push("The ATR-derived stop is an input to the existing deterministic position calculator. It is not a stop order, guaranteed exit price or prediction; actual liquidity, market impact and non-fill risk are not modeled.");
+  r.meaning.push("The ATR comes from historical Base DEX pool hourly candles, not the official underlying-stock exchange.");
+  return r;
+}
+
+function quantitativeRiskReading(data) {
+  const r = blank();
+  const month = isObject(data?.period_metrics?.["1m"]) ? data.period_metrics["1m"] : {};
+  const lossRisk = isObject(data?.historical_loss_risk) ? data.historical_loss_risk : {};
+  const confidence95 = isObject(lossRisk.confidence_95) ? lossRisk.confidence_95 : {};
+  const confidence99 = isObject(lossRisk.confidence_99) ? lossRisk.confidence_99 : {};
+  const symbol = text(data?.symbol) || "The selected stock";
+  const returns = finite(month.contiguous_hourly_return_count);
+  const volatility = finite(month.realized_volatility_annualized_pct);
+  if (data?.status === "AVAILABLE") {
+    r.headline = `${symbol} has ${returns ?? "an unreported number of"} consecutive hourly Base-pool returns in the 30-day window; annualized realized volatility is ${volatility === null ? "not calculated" : pct(volatility)}.`;
+  } else {
+    r.headline = `Historical quantitative risk for ${symbol} is incomplete because real hourly Base-pool history is unavailable or insufficient.`;
+  }
+  if (finite(month.max_drawdown_pct) !== null) r.observed.push(`Observed 30-day maximum drawdown: ${pct(month.max_drawdown_pct)}.`);
+  if (finite(month.atr_14_usd) !== null) r.observed.push(`14-hour ATR: ${usd(month.atr_14_usd)} (${pct(month.atr_14_pct)} of latest close).`);
+  if (confidence95.status === "AVAILABLE") {
+    r.observed.push(`Empirical one-hour 95% VaR loss: ${pct(confidence95.var_loss_pct)}; CVaR / expected shortfall: ${pct(confidence95.cvar_loss_pct)}.`);
+  } else {
+    r.not_confirmed.push(`One-hour 95% VaR/CVaR unavailable: ${confidence95.status ?? "NOT_CHECKED"}; ${confidence95.sample_count ?? 0} returns observed, ${confidence95.required_sample_count ?? "unknown"} required.`);
+  }
+  if (confidence99.status === "AVAILABLE") {
+    r.observed.push(`Empirical one-hour 99% VaR loss: ${pct(confidence99.var_loss_pct)}; CVaR / expected shortfall: ${pct(confidence99.cvar_loss_pct)}.`);
+  } else {
+    r.not_confirmed.push(`One-hour 99% VaR/CVaR unavailable: ${confidence99.status ?? "NOT_CHECKED"}; ${confidence99.sample_count ?? 0} returns observed, ${confidence99.required_sample_count ?? "unknown"} required.`);
+  }
+  const horizons = isObject(lossRisk.horizons) ? lossRisk.horizons : {};
+  for (const horizon of ["6h", "24h", "7d"]) {
+    const stats = isObject(horizons[horizon]) ? horizons[horizon] : {};
+    const tail95 = isObject(stats.confidence_95) ? stats.confidence_95 : {};
+    if (tail95.status === "AVAILABLE") {
+      r.observed.push(`Empirical rolling ${horizon} 95% VaR loss: ${pct(tail95.var_loss_pct)}; CVaR / expected shortfall: ${pct(tail95.cvar_loss_pct)} (${tail95.sample_count} overlapping windows).`);
+    } else {
+      r.not_confirmed.push(`Rolling ${horizon} 95% VaR/CVaR unavailable: ${tail95.status ?? "NOT_CHECKED"}; ${tail95.sample_count ?? 0} windows observed, ${tail95.required_sample_count ?? "unknown"} required.`);
+    }
+  }
+  if (finite(data?.nav_premium_discount_pct) !== null) r.observed.push(`Latest Base-pool close versus effective NAV: ${pct(data.nav_premium_discount_pct)}.`);
+  else r.not_confirmed.push("A fresh effective NAV and latest Base-pool close were not both available for a premium/discount calculation.");
+  if (finite(month.contiguous_hour_coverage_pct) !== null) r.observed.push(`Consecutive-hour candle coverage: ${pct(month.contiguous_hour_coverage_pct)}.`);
+  r.meaning.push("These are historical Base DEX-pool statistics, not forecasts or official underlying-stock exchange volatility. VaR/CVaR measure historical 1h, 6h and 24h losses, not maximum possible loss.");
+  if (data?.methodology?.var_cvar_window_method) r.meaning.push(data.methodology.var_cvar_window_method);
+  if (data?.methodology?.annualization_assumption) r.meaning.push(data.methodology.annualization_assumption);
+  if (Array.isArray(data?.limitations)) r.not_confirmed.push(...data.limitations);
+  if (data?.reason) r.not_confirmed.push(data.reason);
   return r;
 }
 
@@ -358,6 +543,10 @@ const READERS = {
   verify_stock_contract: (data) => verifyReading(data),
   get_stock_nav: (data) => navReading(data),
   get_stock_risk_report: (data) => riskReading(data),
+  analyze_stock_quantitative_risk: (data) => quantitativeRiskReading(data),
+  analyze_stock_portfolio_risk: (data) => portfolioRiskReading(data),
+  calculate_stock_position_with_atr: (data) => atrPositionReading(data),
+  calculate_stock_position_with_historical_risk: (data) => historicalRiskPositionReading(data),
   calculate_position: (data) => positionReading(data),
   calculate_risk: (data) => riskCalcReading(data),
   calculate_pre_transaction_safety: (data) => preTransactionSafetyReading(data)
@@ -450,8 +639,12 @@ export const SERVER_INSTRUCTIONS = [
   "- Current price -> get_stock_price. Liquidity -> get_stock_liquidity. Issuer/NAV reference -> get_stock_nav.",
   "- Compare tokens -> compare_stock_markets. Whole-market view -> get_stock_market_overview.",
   "- Is it risky? -> verify_stock_contract + get_stock_risk_report.",
+  "- Historical quantitative risk (realized volatility, drawdown, ATR, sample-qualified one-hour VaR/CVaR) -> analyze_stock_quantitative_risk with the Coinbase tokenized-stock ticker.",
+  "- Portfolio concentration, covariance, correlation and per-position risk contribution -> analyze_stock_portfolio_risk with caller-supplied equity and current USD market values for 2 to 6 Coinbase tokenized-stock holdings.",
+  "- Volatility-based position sizing -> calculate_stock_position_with_atr with a Coinbase tokenized-stock ticker, caller entry price, risk budget and explicit ATR multiplier. It derives a stop input from real 14-hour Base-pool ATR and then reuses calculate_position.",
+  "- Historical-tail-risk-based sizing -> calculate_stock_position_with_historical_risk with a Coinbase ticker, entry price, risk budget, horizon (1h/6h/24h/7d), and 95% or 99% VaR/CVaR. It refuses unavailable or non-positive tail-loss samples and reuses calculate_position for the final constrained size.",
   "- Complete assessment -> search_stocks if only a ticker is known, then the identity, price, liquidity, NAV and risk tools.",
-  "- Position size -> calculate_position. Risk of an existing position -> calculate_risk.",
+  "- Position size -> calculate_position; use its recommended_position when optional exposure, notional or available-capital caps are supplied. Risk of an existing position -> calculate_risk.",
   "- Before a user decides whether to make a swap, transfer or approval -> gather fresh quote, gas, balance and security observations with the existing tools, then call calculate_pre_transaction_safety. This only calculates and explains; it never executes anything.",
   "- The user explicitly asks to prepare a stock purchase -> resolve the exact contract, run verify_stock_contract, then prepare_stock_buy_intent with the user's wallet address and requested USDC amount. This only prepares and risk-checks a quote; it never executes the purchase.",
   "- For a requested sell quote, resolve the exact contract, run verify_stock_contract, then call prepare_stock_sell_quote with the wallet address and stock-token quantity. This returns quote/preflight evidence only, returns no transaction calldata, and cannot sell.",

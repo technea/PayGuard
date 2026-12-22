@@ -402,6 +402,71 @@ For non-Base transactions or when token addresses are omitted, the tool remains 
 The tool is read-only and advisory. It does not connect to a wallet, sign, approve, submit, broadcast or execute a transaction. Gas and output can change before a user independently submits anything. Slippage tolerance and estimated route-size impact are separate exposures, not additive guaranteed costs. A known gas/fee subtotal is shown separately; the total network/protocol cost remains `null` unless both gas cost and protocol/integrator fee observations are available. Missing fees are never treated as zero.
 
 
+## Historical StockShield quantitative risk (read-only MCP)
+
+### `analyze_stock_quantitative_risk`
+
+Accepts a Coinbase tokenized-stock ticker (for example `NVDAc`) and reuses the existing `getStockShieldHistory` service. That service resolves the ticker through the Coinbase tokenized-stock directory, selects an observed Base/USDC pool, and retrieves real hourly OHLCV candles from GeckoTerminal. It does not fabricate missing prices or candles.
+
+The quantitative layer reports:
+- Annualized realized volatility from contiguous hourly log returns, using an explicit 24/7 annualization factor of 8,760 hours.
+- Maximum drawdown over each returned 24h, 7d and approximately 30d window.
+- 14-hour ATR in USD and as a percentage of the latest close, when at least 14 contiguous hourly ranges are present.
+- Empirical historical VaR and CVaR / Expected Shortfall at 95% for 1h, 6h, 24h and 7d horizons, using at least 400 consecutive hourly/rolling-window observations and at least 20 observations in the tail.
+- Empirical historical VaR and CVaR at 99% for each horizon, only with at least 2,000 observations and at least 20 tail observations. The current approximately 30-day source window normally cannot satisfy this requirement, so 99% values remain unavailable.
+- Latest Base-pool close versus fresh effective NAV premium/discount, only when both prices are available.
+
+**Data-quality rules:** Returns spanning missing hourly candles are excluded from all horizon calculations. Six-hour, 24-hour and 7-day returns are built only when every intervening hourly candle is present. These are overlapping rolling windows, so their observations are dependent and are not independent samples or forward probabilities. Sparse candles, invalid OHLC rows, stale or missing NAV, short samples and unavailable provider responses remain explicitly incomplete. VaR/CVaR are empirical historical horizon-loss statistics; they are not forecasts, do not represent maximum possible loss and do not predict future returns.
+
+The observations are Base DEX pool prices, not official underlying-stock exchange prices. Annualized volatility assumes 24/7 trading and can be affected by sparse trading, pool composition and DEX-specific behaviour. These metrics are advisory and never override the central security gate.
+
+## ATR-based StockShield position sizing (read-only MCP)
+
+### `calculate_stock_position_with_atr`
+
+Accepts a Coinbase tokenized-stock ticker, caller-supplied entry price, an explicit positive ATR multiplier, and exactly one risk budget (`riskPct` with equity or fixed USD risk). It reuses the existing Coinbase identity directory and `getStockShieldHistory` service to retrieve real hourly Base/USDC OHLCV, then reads the 14-hour ATR from the historical-risk engine.
+
+The tool calculates:
+
+- An illustrative ATR stop distance: `ATR(14 hours) × atrMultiplier`.
+- An illustrative long stop price: `entryPrice − stop distance`.
+- A risk-sized position by passing that stop into the existing `calculate_position` calculator.
+- The existing separate optional constraints: caller-defined gap stress, maximum equity exposure, gross notional and available purchase capital.
+- The binding constraint, stop-loss exposure, estimated entry costs and gap-loss scenario when the user supplies one.
+
+The tool requires 14 consecutive hourly true-range observations. If real history or the ATR window is unavailable, it returns a partial result and withholds the size. It reports the latest Base-pool close and the percentage difference from the caller's entry price so the user can review stale or inconsistent entry assumptions.
+
+**Important:** This calculates a stop input for sizing; it does not place or monitor a stop order, guarantee an exit, or estimate the chance of a stop-limit non-fill. ATR is computed from Base DEX pool prices, not official underlying-stock exchange prices. Fees and slippage remain the existing calculator's caller assumptions/defaults, not live quotes. The central security gate, liquidity checks, live quote and balance checks remain separate prerequisites for any transaction decision.
+
+## Historical VaR/CVaR-based StockShield position sizing (read-only MCP)
+
+### `calculate_stock_position_with_historical_risk`
+
+Accepts a Coinbase tokenized-stock ticker, caller entry price, one historical horizon (`1h`, `6h`, `24h`, `7d`), exactly one risk budget (`riskPct` plus equity or `fixedRisk`), and an optional confidence level (95% default) and loss measure (`CVAR` default; `VAR` optional). It reuses the Coinbase stock directory and existing `getStockShieldHistory` service.
+
+The tool selects the requested empirical historical loss threshold, converts a positive loss percentage into an illustrative stop distance from the caller entry price, then passes that stop input through the existing `calculate_position` engine. The returned position therefore still respects the existing stop-risk, optional gap-stress, equity-exposure, gross-notional and available-capital limits.
+
+**Fail-closed sizing rules:** If the requested horizon/confidence does not meet the historical sample/tail thresholds, if the selected statistic is non-positive, or if it implies a non-positive synthetic stop price, PayGuard withholds the size. It never converts missing historical loss into zero. The result reports the selected measure, horizon, confidence, sample counts, tail sample count, history timestamp and caller-entry deviation from the latest Base-pool close.
+
+This is historical sizing evidence, not a forecast, a guarantee of future loss, or a placed/monitored stop. The statistics use Base DEX pool observations, not official underlying-stock exchange data. Multi-hour windows overlap and are statistically dependent. Actual executable exit depth, market impact and non-fill are not modeled; the central security gate and fresh liquidity/quote/balance checks remain separate.
+
+## Historical StockShield portfolio risk (read-only MCP)
+
+### `analyze_stock_portfolio_risk`
+
+Accepts caller-supplied account equity and 2–6 Coinbase tokenized-stock positions with their current USD market values. It resolves each ticker through the existing Coinbase directory and reuses the existing `getStockShieldHistory` service for real hourly Base/USDC OHLCV. It makes no wallet connection and does not infer positions from an address.
+
+The tool calculates:
+- Position weights against total equity, uninvested cash weight, largest holding, Herfindahl–Hirschman concentration index (HHI), and effective number of holdings.
+- A timestamp-aligned hourly covariance matrix and correlation matrix across all supplied positions.
+- Annualized portfolio volatility using current market-value weights held constant across the historical sample, plus a diversification ratio and average pairwise historical correlation.
+- Each position's component contribution to portfolio variance and its annualized volatility contribution (which can be negative for a historical hedge).
+- Empirical one-hour 95% portfolio VaR/CVaR when at least 400 common hourly returns and 20 tail observations exist. The 99% result remains unavailable until at least 2,000 common hourly returns and 20 tail observations exist.
+
+**Data-quality and model rules:** Every holding must have real history. Returns are aligned by exact hourly timestamp and only contiguous one-hour observations for every asset are used. If a holding has no real history or the aligned sample is too small, the tool returns exposure/concentration only and withholds the complete covariance, correlation and portfolio tail-risk result. Leveraged and short portfolios are rejected. Uninvested cash is assumed to have zero return.
+
+This is a constant-weight historical portfolio model, not actual wallet performance or a forecast. Caller-supplied market values are not on-chain reconciled. Historical Base DEX correlations can change materially; the result does not model fees, borrowing, rebalancing costs, exit liquidity or market impact.
+
 ## StockShield gap-risk scenario (read-only MCP calculators)
 
 The existing `calculate_position` and `calculate_risk` tools optionally accept `adverseExitGapPct`. When supplied with a stop-loss, the response keeps `maximum_loss_at_stop_usd` (or `outputs.maximumLossAtStop`) separate and adds `adverse_exit_scenario`: caller-assumed exit price, illustrative stressed loss, and additional loss versus the stop.
@@ -412,6 +477,17 @@ Both calculators also return a `risk_context` block. When account equity is supp
 
 The `calculate_position` tool additionally returns `gap_risk_sized_position` when `adverseExitGapPct` is supplied and a positive risk budget is available. This is a separate maximum quantity/notional sized against the illustrative gap-loss assumption; the existing stop-based `risk_sized_quantity` is unchanged. It is not a guaranteed fill size or an execution limit.
 
+### Optional hard caps and recommended position
+
+The tool now also returns `recommended_position`. The original `risk_sized_quantity` and `gap_risk_sized_position` remain available and retain their existing meanings. The recommended quantity is the minimum of stop-risk sizing and any additional hard caps explicitly supplied:
+
+- `maxPositionPctOfEquity`: caps position market value against account equity, using `currentPrice` (or `entryPrice` when current price is omitted).
+- `maxPositionNotionalUsd`: caps gross entry notional, excluding transaction costs.
+- `availableCapitalUsd`: caps purchase quantity using entry price plus the configured buy fee and buy slippage assumptions.
+
+The response identifies the binding constraint(s), each maximum quantity, gross entry notional, estimated buy costs, total entry capital, stop-loss estimate and (when supplied) gap-loss estimate. The additional caps are opt-in; existing callers that do not supply them retain their prior stop-risk sizing behavior.
+
+These are deterministic arithmetic caps, not a full portfolio optimizer. They do not infer available cash, current holdings, token precision, order-book depth, DEX pool exit capacity, or market impact. Those values must be observed and supplied by the relevant wallet/market services before a live execution decision. A mathematical quantity must still pass the security gate, live quote, balance and route checks.
 
 ## StockShield order preparation
 

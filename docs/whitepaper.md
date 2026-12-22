@@ -51,7 +51,7 @@ PayGuard is **read-only and advisory**. It does not custody assets, request a wa
 
 The production codebase is primarily **JavaScript running on Node.js with native ES modules**. The HTTP server uses Node's built-in APIs rather than Express or Fastify. Browser experiences are built with HTML, CSS, and browser JavaScript. Technical documents, including this paper, are authored in Markdown and rendered by the application.
 
-The remote MCP service exposes 19 core PayGuard tools. When `MCP_ENABLE_STOCKSHIELD_TOOLS=true` and StockShield backend configuration is available, an additional 14 StockShield tools can be registered. The remote MCP endpoint uses Bearer-token authentication. The general REST API does not yet have built-in API-key or JWT authentication.
+The remote MCP service exposes 19 core PayGuard tools. When `MCP_ENABLE_STOCKSHIELD_TOOLS=true` and StockShield backend configuration is available, an additional 18 StockShield tools can be registered. The remote MCP endpoint uses Bearer-token authentication. The general REST API does not yet have built-in API-key or JWT authentication.
 
 **Implementation boundary.** The StockShield Agent is a read-only policy and explanation surface. A deterministic evidence and orchestration library is present in the repository, but it is not an autonomous LLM planner. Composite MCP registration and a repeatable evaluation benchmark remain separate integration work.
 
@@ -288,16 +288,16 @@ PayGuard exposes its existing security capabilities to MCP-compatible clients. T
 https://pay-guard-orcin.vercel.app/mcp
 ```
 
-It uses the MCP **Streamable HTTP** transport (JSON-RPC 2.0), with session handling and protocol-version negotiation. Local stdio integration remains available for developers running the repository themselves. When `MCP_ENABLE_STOCKSHIELD_TOOLS=true` and StockShield backend configuration is available, the server can register **19 core PayGuard tools plus 14 StockShield tools (33 total)**. This is a configuration-dependent tool inventory, not a guarantee that every upstream data provider is available. Tool discovery, authentication, and live data availability must be verified in the target client and deployment.
+It uses the MCP **Streamable HTTP** transport (JSON-RPC 2.0), with session handling and protocol-version negotiation. Local stdio integration remains available for developers running the repository themselves. When `MCP_ENABLE_STOCKSHIELD_TOOLS=true` and StockShield backend configuration is available, the server can register **19 core PayGuard tools plus 18 StockShield tools (37 total)**. This is a configuration-dependent tool inventory, not a guarantee that every upstream data provider is available. Tool discovery, authentication, and live data availability must be verified in the target client and deployment.
 
 ### 11.1 Tool groups
 
 | Group | Coverage |
 | :--- | :--- |
 | Core PayGuard tools (15) | URL/domain analysis, threat-report drafting, token/address and wallet screening, calldata inspection, payment-policy checks, and read-only exchange inspection/decoding |
-| StockShield tools (11) | Stock directory search/details, price and liquidity observations, market overview and comparison, contract verification, issuer NAV, risk report, and position/risk calculations |
+| StockShield tools (18) | Stock directory search/details, price and liquidity observations, market overview and comparison, contract verification, issuer NAV, consolidated risk report, historical quantitative risk statistics, constrained position sizing, portfolio covariance/correlation and risk contribution, ATR-based and historical VaR/CVaR-based position sizing, and transaction preparation |
 
-The StockShield tool names are `search_stocks`, `get_stock_details`, `get_stock_price`, `get_stock_liquidity`, `get_stock_market_overview`, `compare_stock_markets`, `verify_stock_contract`, `get_stock_nav`, `get_stock_risk_report`, `calculate_position`, and `calculate_risk`.
+The StockShield tool names are `search_stocks`, `get_stock_details`, `get_stock_price`, `get_stock_liquidity`, `get_stock_market_overview`, `compare_stock_markets`, `verify_stock_contract`, `get_stock_nav`, `get_stock_risk_report`, `analyze_stock_quantitative_risk`, `analyze_stock_portfolio_risk`, `calculate_stock_position_with_atr`, `calculate_stock_position_with_historical_risk`, `calculate_position`, `calculate_risk`, `prepare_stock_buy_intent`, `prepare_stock_sell_quote`, and `calculate_pre_transaction_safety`.
 
 ### 11.2 Connect a remote MCP client
 

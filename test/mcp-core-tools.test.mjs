@@ -94,7 +94,7 @@ test("inventory: 19 core tools (15 existing + 4 new), unique names, all register
   for (const tool of plugin.tools) assert.equal(tool.inputSchema?.type, "object", tool.name);
 });
 
-test("StockShield disabled: /mcp lists 19 tools. Enabled: 19 + 14 = 33 with the added tools present once", async () => {
+test("StockShield disabled: /mcp lists 19 tools. Enabled: 19 + 18 = 37 with the added tools present once", async () => {
   process.env.MCP_ENABLE_STOCKSHIELD_TOOLS = "false";
   const off = await rpc("tools/list");
   assert.equal(off.json.result.tools.length, 19);
@@ -106,11 +106,11 @@ test("StockShield disabled: /mcp lists 19 tools. Enabled: 19 + 14 = 33 with the 
   try {
     const on = await rpc("tools/list");
     const names = on.json.result.tools.map(t => t.name);
-    assert.equal(names.length, 33);
-    assert.equal(new Set(names).size, 33);
+    assert.equal(names.length, 37);
+    assert.equal(new Set(names).size, 37);
     for (const name of [...NEW_TOOLS, ...STOCKSHIELD_TOOL_NAMES]) assert.ok(names.includes(name), name);
-    assert.equal(STOCKSHIELD_TOOL_NAMES.length, 14);
-    assert.equal(createStockShieldPlugin().tools.length, 33);
+    assert.equal(STOCKSHIELD_TOOL_NAMES.length, 18);
+    assert.equal(createStockShieldPlugin().tools.length, 37);
   } finally {
     process.env.MCP_ENABLE_STOCKSHIELD_TOOLS = "false";
   }
