@@ -5,6 +5,7 @@ import {
   BASE_USDC_ADDRESS, BUY_MAX_SLIPPAGE_BPS
 } from "../src/zeroex-swap.mjs";
 import { ZEROEX_ALLOWANCE_HOLDER_BASE, ZEROEX_SELECTORS } from "../src/zeroex-decoder.mjs";
+import { ZEROEX_SETTLER_REGISTRY_BASE, ZEROEX_SETTLER_OWNER_OF_SELECTOR, ZEROEX_SETTLER_PREV_SELECTOR } from "../src/zeroex-settler-registry.mjs";
 
 const STOCK = "0x1111111111111111111111111111111111111aaa";
 const TAKER = "0x3333333333333333333333333333333333333333";
@@ -18,13 +19,22 @@ const settlerExecute = (recipient = TAKER, buyToken = STOCK, minAmountOut = "990
   const actionArray = u256(1) + u256(32) + u256(4) + "deadbeef".padEnd(64, "0");
   return "0x1fff991f" + pad(recipient) + pad(buyToken) + u256(minAmountOut) + u256(160) + u256(0) + actionArray;
 };
-const exec = (token = BASE_USDC_ADDRESS, amount = AMOUNT, innerData = settlerExecute()) => {
+const exec = (token = BASE_USDC_ADDRESS, amount = AMOUNT, innerData = settlerExecute(), operator = SETTLER) => {
   const innerHex = innerData.slice(2);
   const innerLength = innerHex.length / 2;
-  return ZEROEX_SELECTORS.ALLOWANCE_HOLDER_EXEC + pad(TAKER) + pad(token) + u256(amount) + pad(SETTLER) +
+  return ZEROEX_SELECTORS.ALLOWANCE_HOLDER_EXEC + pad(operator) + pad(token) + u256(amount) + pad(SETTLER) +
     u256(160) + u256(innerLength) + innerHex.padEnd(Math.ceil(innerHex.length / 64) * 64, "0");
 };
 
+const verifiedRegistry = (target = SETTLER) => ({
+  status: "VERIFIED", verified: true, target,
+  registryAddress: ZEROEX_SETTLER_REGISTRY_BASE, featureId: 2, chainId: "0x2105", blockNumber: "0x1234",
+  registeredSettlerAddress: target, matchedBy: "ownerOf", deployment: "CURRENT",
+  registryChecks: {
+    ownerOf: { selector: ZEROEX_SETTLER_OWNER_OF_SELECTOR, signature: "ownerOf(uint256)", queried: true, result: target, matchesTarget: true },
+    prev: { selector: ZEROEX_SETTLER_PREV_SELECTOR, signature: "prev(uint128)", queried: false, result: null, matchesTarget: false }
+  }
+});
 function zeroExPayload(over = {}) {
   return {
     liquidityAvailable: true, sellToken: BASE_USDC_ADDRESS, buyToken: STOCK, sellAmount: AMOUNT,
@@ -52,7 +62,7 @@ const contractAudit = (status = "NO_CONTRACT_RISK_SIGNAL_DETECTED", tokenAddress
   status: 200,
   body: { status, token_address: tokenAddress, chain_id: chainId, evidence: ["TEST_CONTRACT_AUDIT_EVIDENCE"] }
 });
-async function decide({ payload = zeroExPayload(), inspection = verifiedInspection(), contractSecurity = contractAudit(), ack = false, settlerRegistry = { status: "VERIFIED", verified: true, target: SETTLER }, slippageBps = 100, amount = AMOUNT } = {}) {
+async function decide({ payload = zeroExPayload(), inspection = verifiedInspection(), contractSecurity = contractAudit(), ack = false, settlerRegistry = verifiedRegistry(), slippageBps = 100, amount = AMOUNT } = {}) {
   return evaluateBuyExecutability({ stockAddress: STOCK, sellAmount: amount, taker: TAKER, slippageBps, inspection, contractSecurity, quote: await quoteFor(payload), settlerRegistry, acknowledgeIncompleteEvidence: ack });
 }
 const status = (d, id) => d.checks.find(c => c.id === id)?.status;
@@ -76,6 +86,25 @@ test("all hard checks pass: READY_FOR_USER_SIGNATURE with exact-amount approval 
   assert.equal(status(d, "settler_registry"), "PASS");
   assert.equal(d.safetyProof, false);
   assert.ok(Date.parse(d.expiresAt) > Date.parse(d.quotedAt));
+});
+
+test("AllowanceHolder.exec operator is the verified Settler, not the taker", async () => {
+  const normal = await decide();
+  assert.equal(status(normal, "transaction_decoded"), "PASS");
+  assert.equal(normal.executable, true);
+
+  const wrongOperator = await decide({
+    payload: zeroExPayload({
+      transaction: {
+        to: ZEROEX_ALLOWANCE_HOLDER_BASE,
+        data: exec(BASE_USDC_ADDRESS, AMOUNT, settlerExecute(), TAKER),
+        value: "0",
+        gas: "250000"
+      }
+    })
+  });
+  assert.equal(status(wrongOperator, "transaction_decoded"), "FAIL");
+  assert.equal(wrongOperator.executable, false);
 });
 
 test("unverified or mismatching stock contract blocks", async () => {

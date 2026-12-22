@@ -13,6 +13,7 @@ import {
   BUY_MAX_SLIPPAGE_BPS
 } from "./zeroex-swap.mjs";
 import { verifyZeroExSettlerTarget } from "./zeroex-settler-registry.mjs";
+import { isVerifiedZeroExSettlerRegistryEvidence } from "./zeroex-swap.mjs";
 import { evaluateStockShieldSecurityGate } from "./stockshield-security-gate.mjs";
 import { getStockShieldFeatureFlags } from "./stockshield-feature-flags.mjs";
 
@@ -188,10 +189,10 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
     "The unsigned quote must target the canonical Base 0x AllowanceHolder exec envelope.");
   check("transaction_value", String(normalized.transaction?.value ?? "") === "0" ? "PASS" : "FAIL",
     "A stock-for-USDC sale must not send native ETH.");
-  check("transaction_decoded", outer?.operator === taker && outer?.token === stockAddress &&
-    String(outer?.amount) === sellAmount ? "PASS" : "FAIL",
-    "AllowanceHolder.exec operator, stock token and atomic amount must match the connected wallet and request.");
-  const registryMatches = settlerRegistry?.status === "VERIFIED" && normalizeAddress(settlerRegistry?.target) === settlerTarget;
+  check("transaction_decoded", outer?.operator === settlerTarget && outer?.target === settlerTarget &&
+    outer?.token === stockAddress && String(outer?.amount) === sellAmount ? "PASS" : "FAIL",
+    "AllowanceHolder.exec operator and target must both match the quoted Settler; stock token and atomic amount must match the request.");
+  const registryMatches = isVerifiedZeroExSettlerRegistryEvidence(settlerRegistry, settlerTarget);
   check("settler_registry", registryMatches ? "PASS" : settlerRegistry?.status === "BLOCKED" ? "FAIL" : "UNKNOWN",
     "The quoted Settler must match the current or previous Base feature-2 registry address.");
   check("settler_output", settler?.recipient === taker && settler?.buyToken === BASE_USDC_ADDRESS &&
