@@ -62,3 +62,19 @@ This client has not been used to make a real payment. Before enabling it, verify
 - Add authenticated account ownership and secure cloud synchronization before promising cross-device wallet portfolio/P&L. Do not treat a public wallet address as authentication.
 - Deploy and validate the Substreams sink before claiming global trade analytics. The current connected Supabase raw schema has no generated Substreams tables or verified trade rows.
 - No Azure deployment, backend deployment, production flag change, real wallet transaction or real x402 payment is part of this branch.
+
+## Settler inner-action verification (investigated; not provable today)
+
+Independently decoded and enforced: the AllowanceHolder `exec` envelope (operator, token, exact amount, canonical target), the Settler address against the live Base registry, the `execute` recipient and minimum-output fields, the canonical allowance spender and exact approval amount, and a successful read-only `eth_call`. NOT decoded: the inner DEX action payloads (per-venue selectors and layouts change between Settler releases and there is no versioned authority to pin for the currently deployed Base Settler from this repository). Guessing layouts is prohibited, so inner target/method, nested calls and hidden execution paths stay unverified. `safetyProof` is `false` on every buy/sell/MCP path (regression-tested, including when every check passes). To lift this, pin the deployed Settler version on-chain, import its verified ABI/action schema, and add per-action decoders with adversarial tests; until then the 0x simulation plus exact approval and minimum-output enforcement are the controls.
+
+## CORS and protocol headers
+
+Browser CORS for `agent.api.0x.org` is controlled by 0x and has NOT been verified (the host was unreachable from the development sandbox, and CORS can only be proven in a browser). Run `node scripts/x402-cors-diagnostic.mjs <origin>` for the unpaid browser test and record the result; keep `PAYGUARD_ZEROEX_X402_CLIENT_ENABLED` off until it passes. Do not add a payment-forwarding proxy.
+
+## Multi-stock readiness
+
+`node scripts/verify-stock-readiness.mjs --taker <your Base wallet> [--symbols AAPLc,...] --out report` probes every Coinbase-directory asset (or the named symbols) with the same central gate and 0x firm-quote evaluation as the buy flow and writes `report.json` / `report.md`. It needs live network access, is read-only, never prints calldata, reports symbols absent from the directory instead of resolving them, and treats any missing evidence as UNVERIFIED/BLOCKED. No live report has been generated yet.
+
+## Cross-device P&L: pending, no suitable authentication exists
+
+The repository has only a server-to-backend API key; it has no end-user authentication or session system, and a public wallet address is not authentication. Minimum safe integration (not started): use the existing Supabase project's Auth for the account, bind one or more wallets through a signed nonce challenge (SIWE / EIP-4361, verified server-side, nonce single-use and domain-bound), store verified fills in a table keyed by `auth.uid()` plus verified wallet with row-level security, and sync only receipt-verified fills (re-verified server-side against Base). Until that exists, records stay in browser storage.

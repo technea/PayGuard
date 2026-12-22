@@ -275,3 +275,20 @@ test("sell quote blocks actual FastAPI stale, risk and unavailable statuses", as
     assert.equal(result.body.transaction, null);
   }
 });
+
+test("safetyProof stays false and the inner-action limitation is disclosed even when every check passes", async () => {
+  for (const options of [{ includeExecution: true, featureFlags: { sellExecutionEnabled: true } }, {}]) {
+    const result = await prepareStockSellQuote(
+      { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25" },
+      {
+        ...options,
+        proxy: async args => args.operation === "contractSecurity" ? contractAudit() : inspection(),
+        quoteInspector: async () => quote(),
+        settlerVerifier: async target => ({ status: "VERIFIED", verified: true, target: SETTLER })
+      }
+    );
+    assert.equal(result.body.quoteReady, true);
+    assert.equal(result.body.safetyProof, false);
+    assert.ok(result.body.limitations.some(text => /inner DEX action payload is not fully decoded/.test(text)));
+  }
+});

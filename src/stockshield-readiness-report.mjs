@@ -1,0 +1,103 @@
+/**
+ * Repeatable per-asset readiness report for Coinbase tokenized stocks on Base.
+ *
+ * Read-only. Discovery is limited to the official Coinbase directory (no universal
+ * ERC-20 resolver, no ticker guessing). Each asset runs the SAME central gate and
+ * 0x quote evaluation used by the buy flow with a probe amount; nothing is signed,
+ * approved or broadcast and unsigned calldata is never copied into the report.
+ * Any missing/unavailable evidence yields UNVERIFIED or BLOCKED, never READY.
+ */
+import { listBaseTokenizedStocks } from "./tokenized-stock-directory.mjs";
+import { prepareStockBuyQuote } from "./stockshield-buy-preparation.mjs";
+
+const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
+
+export async function buildStockReadinessReport({
+  taker,
+  probeUsdc = "1",
+  symbols = null,
+  directory = listBaseTokenizedStocks,
+  prepare = prepareStockBuyQuote,
+  concurrency = 2,
+  now = () => new Date()
+} = {}) {
+  if (typeof taker !== "string" || !ADDRESS_RE.test(taker)) {
+    throw new Error("A real Base taker address is required for a firm-quote probe; none is invented.");
+  }
+  const generatedAt = now().toISOString();
+  let listing;
+  try {
+    listing = await directory();
+  } catch (error) {
+    return { status: "UNVERIFIED", generatedAt, reason: "Coinbase directory unavailable: " + String(error?.message || error).slice(0, 120), assets: [], summary: { total: 0, ready: 0, blocked: 0, unverified: 0 } };
+  }
+  const wanted = Array.isArray(symbols) && symbols.length ? new Set(symbols.map(s => String(s).toUpperCase())) : null;
+  const tokens = (listing?.tokens || []).filter(token => !wanted || wanted.has(String(token.symbol).toUpperCase()));
+  const missing = wanted ? [...wanted].filter(s => !tokens.some(token => String(token.symbol).toUpperCase() === s)) : [];
+
+  const assets = new Array(tokens.length);
+  let next = 0;
+  async function worker() {
+    while (next < tokens.length) {
+      const index = next++;
+      assets[index] = await probe(tokens[index]);
+    }
+  }
+  async function probe(token) {
+    const base = { symbol: token.symbol, name: token.name, address: String(token.contract_address).toLowerCase(), chainId: 8453, source: "Coinbase Tokenized Stocks API" };
+    try {
+      const result = await prepare(
+        { stockAddress: base.address, usdcAmount: String(probeUsdc), taker },
+        // Evidence evaluation only: the flag is injected so the execution switch is not the blocker.
+        { featureFlags: { buyExecutionEnabled: true, buyQuoteEnabled: true } }
+      );
+      const body = result?.body || {};
+      const checks = Array.isArray(body.checks) ? body.checks.map(c => ({ id: c.id, status: c.status })) : [];
+      const hasChecks = checks.length > 0;
+      const allPass = hasChecks && checks.every(c => c.status === "PASS");
+      const ready = body.executable === true && body.decision === "READY_FOR_USER_SIGNATURE" && allPass && body.settlerRegistry?.status === "VERIFIED";
+      return {
+        ...base,
+        status: ready ? "READY" : hasChecks || Array.isArray(body.blockedBy) ? "BLOCKED" : "UNVERIFIED",
+        decision: body.decision ?? null,
+        blockedBy: Array.isArray(body.blockedBy) ? body.blockedBy : [],
+        checks,
+        settlerRegistry: body.settlerRegistry?.status ?? null,
+        quoteRecipientAndTransactionConsistency: ["quote_tokens", "transaction_target", "transaction_decoded", "settler_output", "allowance_target"]
+          .map(id => ({ id, status: checks.find(c => c.id === id)?.status ?? "UNKNOWN" })),
+        safetyProof: false
+      };
+    } catch (error) {
+      return { ...base, status: "UNVERIFIED", decision: null, blockedBy: ["PROBE_ERROR"], checks: [], error: String(error?.message || error).slice(0, 120), safetyProof: false };
+    }
+  }
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(4, concurrency)) }, worker));
+
+  const summary = { total: assets.length, ready: 0, blocked: 0, unverified: 0 };
+  for (const asset of assets) summary[asset.status.toLowerCase()]++;
+  return {
+    status: assets.length ? "COMPLETE" : "EMPTY",
+    generatedAt,
+    chainId: 8453,
+    probeUsdc: String(probeUsdc),
+    directoryCheckedAt: listing?.checked_at ?? null,
+    requestedSymbolsNotInDirectory: missing,
+    assets,
+    summary,
+    notes: [
+      "READY means every gate check passed at probe time only; it is not a safety proof (Settler inner actions are not fully decoded).",
+      "Liquidity is evaluated by the central gate and the 0x quote; no value is estimated here.",
+      "Symbols absent from the Coinbase directory are reported, never resolved elsewhere."
+    ]
+  };
+}
+
+export function renderStockReadinessMarkdown(report) {
+  const lines = [`# Stock readiness (${report.generatedAt})`, "", `Status: ${report.status}` + (report.reason ? ` — ${report.reason}` : "")];
+  if (report.summary) lines.push(`Ready ${report.summary.ready} · Blocked ${report.summary.blocked} · Unverified ${report.summary.unverified} of ${report.summary.total}`);
+  if (report.requestedSymbolsNotInDirectory?.length) lines.push("Not in Coinbase directory: " + report.requestedSymbolsNotInDirectory.join(", "));
+  lines.push("", "| Symbol | Address | Status | Blocked by |", "|---|---|---|---|");
+  for (const a of report.assets) lines.push(`| ${a.symbol} | ${a.address} | ${a.status} | ${a.blockedBy.join(", ") || "—"} |`);
+  lines.push("", ...(report.notes || []).map(n => "- " + n));
+  return lines.join("\n") + "\n";
+}
