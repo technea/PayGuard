@@ -9,7 +9,7 @@ import {
 import { ZEROEX_ALLOWANCE_HOLDER_BASE, ZEROEX_SELECTORS } from '../src/zeroex-decoder.mjs';
 import { runSecurityAssessment } from '../src/agent/orchestrator.mjs';
 import { normalizeToolStatus } from '../src/agent/status.mjs';
-import { payGuardInspectZeroExPrice, payGuardInspectZeroExQuote } from '../src/plugin.mjs';
+import { payGuardInspectZeroExPrice, payGuardInspectZeroExQuote, payGuardInspectZeroExQuoteTool } from '../src/plugin.mjs';
 
 const USDC_BASE = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
 const WETH_BASE = '0x4200000000000000000000000000000000000006';
@@ -544,3 +544,77 @@ test('11. Quote parameter mismatch and provider issues (invalidSourcesPassed, ba
   assert.ok(mismatchRes.reasonCodes.includes('INSUFFICIENT_TAKER_BALANCE'));
 });
 
+
+
+test('12. Firm quote requires a valid taker locally; price inspection remains taker-optional', async () => {
+  assert.ok(payGuardInspectZeroExQuoteTool.inputSchema.required.includes('taker'));
+  assert.ok(payGuardInspectZeroExQuoteTool.input_schema.required.includes('taker'));
+
+  let quoteFetchCalls = 0;
+  const missingTaker = await inspectZeroExQuote(
+    { sellToken: USDC_BASE, buyToken: WETH_BASE, sellAmount: '1000000' },
+    {
+      enabled: true,
+      quoteEnabled: true,
+      apiKey: 'test-key',
+      fetchImpl: async () => {
+        quoteFetchCalls += 1;
+        return mockResponse(200, {});
+      }
+    }
+  );
+  assert.equal(quoteFetchCalls, 0, 'Missing taker must be rejected before any HTTP request.');
+  assert.equal(missingTaker.dataStatus, 'MALFORMED_INPUT');
+  assert.ok(missingTaker.reasonCodes.includes('TAKER_REQUIRED'));
+  assert.equal(missingTaker.safetyProof, false);
+  assert.equal(missingTaker.executionBlocked, true);
+
+  const invalidTaker = await inspectZeroExQuote(
+    { sellToken: USDC_BASE, buyToken: WETH_BASE, sellAmount: '1000000', taker: 'not-an-address' },
+    {
+      enabled: true,
+      quoteEnabled: true,
+      apiKey: 'test-key',
+      fetchImpl: async () => {
+        quoteFetchCalls += 1;
+        return mockResponse(200, {});
+      }
+    }
+  );
+  assert.equal(quoteFetchCalls, 0, 'Invalid taker must be rejected before any HTTP request.');
+  assert.ok(invalidTaker.reasonCodes.includes('INVALID_TAKER_ADDRESS'));
+
+  let capturedQuoteUrl = null;
+  const validTakerQuote = await inspectZeroExQuote(
+    { sellToken: USDC_BASE, buyToken: WETH_BASE, sellAmount: '1000000', taker: TAKER },
+    {
+      enabled: true,
+      quoteEnabled: true,
+      apiKey: 'test-key',
+      fetchImpl: async url => {
+        quoteFetchCalls += 1;
+        capturedQuoteUrl = url;
+        return mockResponse(400, { message: 'mock provider rejection after request validation' });
+      }
+    }
+  );
+  assert.equal(quoteFetchCalls, 1);
+  assert.equal(new URL(capturedQuoteUrl).searchParams.get('taker'), TAKER);
+  assert.equal(validTakerQuote.providerHttpStatus, 400);
+
+  let priceFetchCalls = 0;
+  const priceWithoutTaker = await inspectZeroExPrice(
+    { sellToken: USDC_BASE, buyToken: WETH_BASE, sellAmount: '1000000' },
+    {
+      enabled: true,
+      priceEnabled: true,
+      apiKey: 'test-key',
+      fetchImpl: async () => {
+        priceFetchCalls += 1;
+        return mockResponse(400, { message: 'mock provider rejection' });
+      }
+    }
+  );
+  assert.equal(priceFetchCalls, 1, 'Price inspection must remain taker-optional.');
+  assert.ok(!priceWithoutTaker.reasonCodes.includes('TAKER_REQUIRED'));
+});
