@@ -37,6 +37,30 @@ function buildValidExecCalldata(token = USDC_BASE, amount = '1000000') {
   );
 }
 
+function buildSettlerExecuteData({
+  recipient = TAKER,
+  buyToken = WETH_BASE,
+  minAmountOut = "495000000000000"
+} = {}) {
+  const actions = padUint256(1) + padUint256(32) + padUint256(4) + "deadbeef".padEnd(64, "0");
+  return "0x1fff991f" + padAddress(recipient) + padAddress(buyToken) +
+    padUint256(minAmountOut) + padUint256(160) + padUint256(0) + actions;
+}
+
+function buildQuoteExecCalldata({
+  operator = TAKER,
+  token = USDC_BASE,
+  amount = "1000000",
+  target = SETTLER,
+  innerData = buildSettlerExecuteData()
+} = {}) {
+  const bytes = innerData.slice(2).toLowerCase();
+  const paddedBytes = bytes.padEnd(Math.ceil(bytes.length / 64) * 64, "0");
+  return ZEROEX_SELECTORS.ALLOWANCE_HOLDER_EXEC + padAddress(operator) + padAddress(token) +
+    padUint256(amount) + padAddress(target) + padUint256(160) +
+    padUint256(bytes.length / 2) + paddedBytes;
+}
+
 function mockResponse(status, body) {
   return {
     status,
@@ -620,4 +644,238 @@ test('12. Firm quote requires a valid taker locally; price inspection remains ta
   );
   assert.equal(priceFetchCalls, 1, 'Price inspection must remain taker-optional.');
   assert.ok(!priceWithoutTaker.reasonCodes.includes('TAKER_REQUIRED'));
+});
+
+
+test("13. Explicit null allowance is no reported allowance issue; missing and malformed values remain incomplete", async () => {
+  const basePayload = {
+    liquidityAvailable: true,
+    sellToken: USDC_BASE,
+    buyToken: WETH_BASE,
+    sellAmount: "1000000",
+    buyAmount: "500000000000000",
+    minBuyAmount: "495000000000000",
+    allowanceTarget: ZEROEX_ALLOWANCE_HOLDER_BASE,
+    transaction: {
+      to: ZEROEX_ALLOWANCE_HOLDER_BASE,
+      data: buildQuoteExecCalldata(),
+      value: "0"
+    }
+  };
+  const options = {
+    enabled: true,
+    quoteEnabled: true,
+    apiKey: "test-key",
+    fetchImpl: async () => mockResponse(200, {})
+  };
+
+  const explicitNull = await inspectZeroExQuote(
+    { sellToken: USDC_BASE, buyToken: WETH_BASE, sellAmount: "1000000", taker: TAKER },
+    {
+      ...options,
+      fetchImpl: async () => mockResponse(200, {
+        ...basePayload,
+        issues: {
+          allowance: null,
+          // 0x balance issue payloads may omit token; the quote's sellToken supplies context.
+          balance: { actual: "0", expected: "1000000" },
+          simulationIncomplete: false,
+          invalidSourcesPassed: []
+        }
+      })
+    }
+  );
+  assert.equal(explicitNull.normalized.issues.allowanceStatus, "NO_ISSUE_REPORTED");
+  assert.equal(explicitNull.normalized.issues.balanceStatus, "INSUFFICIENT_BALANCE_REPORTED");
+  assert.ok(!explicitNull.reasonCodes.includes("MISSING_ALLOWANCE_ISSUE_INFO"));
+  assert.ok(explicitNull.reasonCodes.includes("INSUFFICIENT_TAKER_BALANCE"));
+  assert.equal(explicitNull.dataStatus, "AVAILABLE");
+  assert.equal(explicitNull.executionBlocked, true);
+  assert.equal(explicitNull.safetyProof, false);
+
+  const missing = await inspectZeroExQuote(
+    { sellToken: USDC_BASE, buyToken: WETH_BASE, sellAmount: "1000000", taker: TAKER },
+    {
+      ...options,
+      fetchImpl: async () => mockResponse(200, {
+        ...basePayload,
+        issues: {
+          balance: null,
+          simulationIncomplete: false,
+          invalidSourcesPassed: []
+        }
+      })
+    }
+  );
+  assert.equal(missing.normalized.issues.allowanceStatus, "MISSING");
+  assert.ok(missing.reasonCodes.includes("MISSING_ALLOWANCE_ISSUE_INFO"));
+  assert.equal(missing.dataStatus, "INCOMPLETE");
+
+  const malformed = await inspectZeroExQuote(
+    { sellToken: USDC_BASE, buyToken: WETH_BASE, sellAmount: "1000000", taker: TAKER },
+    {
+      ...options,
+      fetchImpl: async () => mockResponse(200, {
+        ...basePayload,
+        issues: {
+          allowance: "not-an-allowance-object",
+          balance: null,
+          simulationIncomplete: false,
+          invalidSourcesPassed: []
+        }
+      })
+    }
+  );
+  assert.equal(malformed.normalized.issues.allowanceStatus, "INVALID");
+  assert.ok(malformed.reasonCodes.includes("INVALID_ALLOWANCE_ISSUE_INFO"));
+  assert.equal(malformed.dataStatus, "INCOMPLETE");
+});
+
+test("14. MCP firm quotes verify the nested Settler against the Base registry and preserve read-only status", async () => {
+  let verifiedTarget = null;
+  const result = await payGuardInspectZeroExQuote(
+    { sellToken: USDC_BASE, buyToken: WETH_BASE, sellAmount: "1000000", taker: TAKER, chainId: "8453" },
+    {
+      enabled: true,
+      quoteEnabled: true,
+      apiKey: "test-key",
+      fetchImpl: async () => mockResponse(200, {
+        liquidityAvailable: true,
+        sellToken: USDC_BASE,
+        buyToken: WETH_BASE,
+        sellAmount: "1000000",
+        buyAmount: "500000000000000",
+        minBuyAmount: "495000000000000",
+        allowanceTarget: ZEROEX_ALLOWANCE_HOLDER_BASE,
+        issues: {
+          allowance: null,
+          balance: null,
+          simulationIncomplete: false,
+          invalidSourcesPassed: []
+        },
+        transaction: {
+          to: ZEROEX_ALLOWANCE_HOLDER_BASE,
+          data: buildQuoteExecCalldata(),
+          value: "0"
+        }
+      }),
+      settlerVerifier: async target => {
+        verifiedTarget = target;
+        return {
+          status: "VERIFIED",
+          verified: true,
+          target,
+          registryAddress: target,
+          deployment: "CURRENT",
+          blockNumber: "0x1234"
+        };
+      }
+    }
+  );
+
+  assert.equal(verifiedTarget, SETTLER);
+  assert.equal(result.settlerRegistry.status, "VERIFIED");
+  assert.equal(result.normalized.settlerRegistry.status, "VERIFIED");
+  assert.equal(result.decodedTransaction.decoded.settlerExecute.recipient, TAKER);
+  assert.equal(result.decodedTransaction.decoded.settlerExecute.buyToken, WETH_BASE);
+  assert.equal(result.executionBlocked, true);
+  assert.equal(result.readOnly, true);
+  assert.equal(result.safetyProof, false);
+  assert.notEqual(result.verdict, "PASS");
+});
+
+
+test("15. Quote rejects mismatched Settler recipient, output token, minimum output and AllowanceHolder operator", async () => {
+  const result = await inspectZeroExQuote(
+    { sellToken: USDC_BASE, buyToken: WETH_BASE, sellAmount: "1000000", taker: TAKER },
+    {
+      enabled: true,
+      quoteEnabled: true,
+      apiKey: "test-key",
+      fetchImpl: async () => mockResponse(200, {
+        liquidityAvailable: true,
+        sellToken: USDC_BASE,
+        buyToken: WETH_BASE,
+        sellAmount: "1000000",
+        buyAmount: "500000000000000",
+        minBuyAmount: "495000000000000",
+        allowanceTarget: ZEROEX_ALLOWANCE_HOLDER_BASE,
+        issues: {
+          allowance: null,
+          balance: null,
+          simulationIncomplete: false,
+          invalidSourcesPassed: []
+        },
+        transaction: {
+          to: ZEROEX_ALLOWANCE_HOLDER_BASE,
+          data: buildQuoteExecCalldata({
+            operator: SETTLER,
+            innerData: buildSettlerExecuteData({
+              recipient: SETTLER,
+              buyToken: USDC_BASE,
+              minAmountOut: "1"
+            })
+          }),
+          value: "0"
+        }
+      })
+    }
+  );
+
+  assert.ok(result.reasonCodes.includes("QUOTE_PARAM_MISMATCH"));
+  const mismatchMessages = result.findings
+    .filter(item => item.code === "QUOTE_PARAM_MISMATCH")
+    .map(item => item.message);
+  assert.ok(mismatchMessages.some(message => /operator.*taker/i.test(message)));
+  assert.ok(mismatchMessages.some(message => /recipient.*taker/i.test(message)));
+  assert.ok(mismatchMessages.some(message => /buy token.*buyToken/i.test(message)));
+  assert.ok(mismatchMessages.some(message => /minimum output.*minBuyAmount/i.test(message)));
+  assert.equal(result.executionBlocked, true);
+  assert.equal(result.safetyProof, false);
+});
+
+
+test("16. Registry response must affirm the exact Settler target embedded in the quote", async () => {
+  const result = await payGuardInspectZeroExQuote(
+    { sellToken: USDC_BASE, buyToken: WETH_BASE, sellAmount: "1000000", taker: TAKER, chainId: "8453" },
+    {
+      enabled: true,
+      quoteEnabled: true,
+      apiKey: "test-key",
+      fetchImpl: async () => mockResponse(200, {
+        liquidityAvailable: true,
+        sellToken: USDC_BASE,
+        buyToken: WETH_BASE,
+        sellAmount: "1000000",
+        buyAmount: "500000000000000",
+        minBuyAmount: "495000000000000",
+        allowanceTarget: ZEROEX_ALLOWANCE_HOLDER_BASE,
+        issues: {
+          allowance: null,
+          balance: null,
+          simulationIncomplete: false,
+          invalidSourcesPassed: []
+        },
+        transaction: {
+          to: ZEROEX_ALLOWANCE_HOLDER_BASE,
+          data: buildQuoteExecCalldata(),
+          value: "0"
+        }
+      }),
+      settlerVerifier: async target => ({
+        status: "VERIFIED",
+        verified: true,
+        target: "0x9999999999999999999999999999999999999999",
+        registryAddress: "0x9999999999999999999999999999999999999999",
+        deployment: "CURRENT",
+        blockNumber: "0x1234"
+      })
+    }
+  );
+
+  assert.equal(result.settlerRegistry.verified, false);
+  assert.equal(result.reasonCodes.includes("SETTLER_REGISTRY_UNVERIFIED"), true);
+  assert.equal(result.dataStatus, "INCOMPLETE");
+  assert.equal(result.executionBlocked, true);
+  assert.equal(result.safetyProof, false);
 });

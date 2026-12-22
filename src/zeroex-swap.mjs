@@ -16,6 +16,7 @@
 import { decodeZeroExTransaction, ZEROEX_ALLOWANCE_HOLDER_BASE } from "./zeroex-decoder.mjs";
 import { decodeZeroExSettlerExecute } from "./zeroex-settler-abi.mjs";
 import { evaluateStockShieldSecurityGate } from "./stockshield-security-gate.mjs";
+import { verifyZeroExSettlerTarget } from "./zeroex-settler-registry.mjs";
 
 export const ZEROEX_API_BASE_URL = "https://api.0x.org";
 export const ZEROEX_API_VERSION = "v2";
@@ -593,39 +594,65 @@ function normalizeIssues(rawIssues) {
   if (!rawIssues || typeof rawIssues !== "object" || Array.isArray(rawIssues)) {
     return {
       present: false,
+      allowancePresent: false,
+      allowanceStatus: "MISSING",
       allowance: null,
+      balancePresent: false,
+      balanceStatus: "MISSING",
       balance: null,
       simulationIncomplete: null,
       invalidSourcesPassed: []
     };
   }
 
-  const rawAllowance = rawIssues.allowance;
-  const allowance = rawAllowance && typeof rawAllowance === "object" && !Array.isArray(rawAllowance)
-    ? {
-        actual: typeof rawAllowance.actual === "string" || typeof rawAllowance.actual === "number"
-          ? String(rawAllowance.actual)
-          : null,
-        spender: normalizeAddress(rawAllowance.spender)
-      }
-    : null;
+  const toIntegerString = value => {
+    if (typeof value === "string" && /^(0|[1-9]\d*)$/.test(value.trim())) return value.trim();
+    if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) return String(value);
+    return null;
+  };
 
+  const allowancePresent = Object.prototype.hasOwnProperty.call(rawIssues, "allowance");
+  const rawAllowance = rawIssues.allowance;
+  let allowance = null;
+  let allowanceStatus = "MISSING";
+  if (allowancePresent && rawAllowance === null) {
+    // 0x uses explicit null to mean no allowance issue was reported.
+    // This does not independently attest an on-chain allowance amount.
+    allowanceStatus = "NO_ISSUE_REPORTED";
+  } else if (allowancePresent && rawAllowance && typeof rawAllowance === "object" && !Array.isArray(rawAllowance)) {
+    const actual = toIntegerString(rawAllowance.actual);
+    const spender = normalizeAddress(rawAllowance.spender);
+    allowance = { actual, spender };
+    allowanceStatus = actual !== null && spender ? "ISSUE_REPORTED" : "INVALID";
+  } else if (allowancePresent) {
+    allowanceStatus = "INVALID";
+  }
+
+  const balancePresent = Object.prototype.hasOwnProperty.call(rawIssues, "balance");
   const rawBalance = rawIssues.balance;
-  const balance = rawBalance && typeof rawBalance === "object" && !Array.isArray(rawBalance)
-    ? {
-        token: normalizeAddress(rawBalance.token),
-        actual: typeof rawBalance.actual === "string" || typeof rawBalance.actual === "number"
-          ? String(rawBalance.actual)
-          : null,
-        expected: typeof rawBalance.expected === "string" || typeof rawBalance.expected === "number"
-          ? String(rawBalance.expected)
-          : null
-      }
-    : null;
+  let balance = null;
+  let balanceStatus = "MISSING";
+  if (balancePresent && rawBalance === null) {
+    balanceStatus = "NO_ISSUE_REPORTED";
+  } else if (balancePresent && rawBalance && typeof rawBalance === "object" && !Array.isArray(rawBalance)) {
+    const token = normalizeAddress(rawBalance.token);
+    const actual = toIntegerString(rawBalance.actual);
+    const expected = toIntegerString(rawBalance.expected);
+    balance = { token, actual, expected };
+    balanceStatus = actual !== null && expected !== null && (rawBalance.token === undefined || token)
+      ? "INSUFFICIENT_BALANCE_REPORTED"
+      : "INVALID";
+  } else if (balancePresent) {
+    balanceStatus = "INVALID";
+  }
 
   return {
     present: true,
+    allowancePresent,
+    allowanceStatus,
     allowance,
+    balancePresent,
+    balanceStatus,
     balance,
     simulationIncomplete: typeof rawIssues.simulationIncomplete === "boolean"
       ? rawIssues.simulationIncomplete
@@ -737,8 +764,24 @@ export function normalizeZeroExPriceResponse(payload, requestParams = {}) {
     addFinding("INCOMPLETE_SIMULATION", "medium", "0x price simulation is incomplete or simulationIncomplete flag is missing.");
   }
 
-  if (issues.present && issues.allowance === null && liquidityAvailable === true) {
-    addFinding("MISSING_ALLOWANCE_ISSUE_INFO", "info", "0x price response did not include allowance issue details.");
+  if (issues.present && issues.allowanceStatus === "MISSING" && liquidityAvailable === true) {
+    incomplete = true;
+    addFinding("MISSING_ALLOWANCE_ISSUE_INFO", "medium", "0x price response omitted the issues.allowance property; explicit null is treated separately.");
+  } else if (issues.allowanceStatus === "INVALID") {
+    incomplete = true;
+    addFinding("INVALID_ALLOWANCE_ISSUE_INFO", "medium", "0x price response supplied malformed issues.allowance data.");
+  } else if (issues.allowanceStatus === "ISSUE_REPORTED") {
+    addFinding("INSUFFICIENT_TAKER_ALLOWANCE", "medium", "0x reports an allowance issue for the requested sell amount.");
+  }
+
+  if (issues.balanceStatus === "MISSING" && issues.present) {
+    incomplete = true;
+    addFinding("MISSING_BALANCE_ISSUE_INFO", "medium", "0x price response omitted the issues.balance property.");
+  } else if (issues.balanceStatus === "INVALID") {
+    incomplete = true;
+    addFinding("INVALID_BALANCE_ISSUE_INFO", "medium", "0x price response supplied malformed issues.balance data.");
+  } else if (issues.balanceStatus === "INSUFFICIENT_BALANCE_REPORTED") {
+    addFinding("INSUFFICIENT_TAKER_BALANCE", "medium", "0x price response indicates taker balance is insufficient for the requested sellAmount.");
   }
 
   if (issues.present && issues.invalidSourcesPassed.length > 0) {
@@ -747,14 +790,6 @@ export function normalizeZeroExPriceResponse(payload, requestParams = {}) {
       "INVALID_SOURCES_PASSED",
       "medium",
       `0x price response flagged invalidSourcesPassed: ${issues.invalidSourcesPassed.join(", ")}.`
-    );
-  }
-
-  if (issues.present && issues.balance !== null) {
-    addFinding(
-      "INSUFFICIENT_TAKER_BALANCE",
-      "medium",
-      "0x price response indicates taker balance is insufficient for the requested sellAmount."
     );
   }
 
@@ -873,9 +908,23 @@ export function normalizeZeroExQuoteResponse(payload, requestParams = {}) {
         "0x quote simulation is incomplete or unconfirmed; treated as incomplete evidence."
       );
     }
-    if (issues.allowance === null && liquidityAvailable === true) {
+    if (issues.allowanceStatus === "MISSING" && liquidityAvailable === true) {
       incomplete = true;
-      addFinding("MISSING_ALLOWANCE_ISSUE_INFO", "medium", "0x quote response omitted issues.allowance details.");
+      addFinding("MISSING_ALLOWANCE_ISSUE_INFO", "medium", "0x quote response omitted the issues.allowance property; explicit null means no allowance issue was reported.");
+    } else if (issues.allowanceStatus === "INVALID") {
+      incomplete = true;
+      addFinding("INVALID_ALLOWANCE_ISSUE_INFO", "medium", "0x quote response supplied malformed issues.allowance data.");
+    } else if (issues.allowanceStatus === "ISSUE_REPORTED") {
+      addFinding("INSUFFICIENT_TAKER_ALLOWANCE", "medium", "0x reports an allowance issue for the requested sell amount.");
+    }
+    if (issues.balanceStatus === "MISSING") {
+      incomplete = true;
+      addFinding("MISSING_BALANCE_ISSUE_INFO", "medium", "0x quote response omitted the issues.balance property.");
+    } else if (issues.balanceStatus === "INVALID") {
+      incomplete = true;
+      addFinding("INVALID_BALANCE_ISSUE_INFO", "medium", "0x quote response supplied malformed issues.balance data.");
+    } else if (issues.balanceStatus === "INSUFFICIENT_BALANCE_REPORTED") {
+      addFinding("INSUFFICIENT_TAKER_BALANCE", "medium", "0x quote response indicates taker balance is insufficient for the requested sellAmount.");
     }
     if (issues.invalidSourcesPassed.length > 0) {
       incomplete = true;
@@ -883,13 +932,6 @@ export function normalizeZeroExQuoteResponse(payload, requestParams = {}) {
         "INVALID_SOURCES_PASSED",
         "medium",
         `0x quote response flagged invalidSourcesPassed: ${issues.invalidSourcesPassed.join(", ")}.`
-      );
-    }
-    if (issues.balance !== null) {
-      addFinding(
-        "INSUFFICIENT_TAKER_BALANCE",
-        "medium",
-        "0x quote response indicates taker balance is insufficient for the requested sellAmount."
       );
     }
   }
@@ -972,6 +1014,41 @@ export function normalizeZeroExQuoteResponse(payload, requestParams = {}) {
           "high",
           `Decoded AllowanceHolder.exec amount (${decodedTransaction.decoded.amount}) does not match sellAmount (${expectedSellAmount}).`
         );
+      }
+      if (requestParams.taker && decodedTransaction.decoded.operator !== requestParams.taker) {
+        addFinding(
+          "QUOTE_PARAM_MISMATCH",
+          "high",
+          "Decoded AllowanceHolder.exec operator does not match the requested taker."
+        );
+      }
+
+      const settler = decodedTransaction.decoded.settlerExecute;
+      if (settler) {
+        if (requestParams.taker && settler.recipient !== requestParams.taker) {
+          addFinding(
+            "QUOTE_PARAM_MISMATCH",
+            "high",
+            "Decoded Settler recipient does not match the requested taker."
+          );
+        }
+        const expectedBuyToken = requestParams.buyToken || buyToken;
+        if (expectedBuyToken && settler.buyToken !== expectedBuyToken) {
+          addFinding(
+            "QUOTE_PARAM_MISMATCH",
+            "high",
+            "Decoded Settler buy token does not match the requested buyToken."
+          );
+        }
+        if (/^[1-9]\d*$/.test(String(minBuyAmount || "")) &&
+            /^[1-9]\d*$/.test(String(settler.minAmountOut || "")) &&
+            BigInt(settler.minAmountOut) < BigInt(minBuyAmount)) {
+          addFinding(
+            "QUOTE_PARAM_MISMATCH",
+            "high",
+            "Decoded Settler minimum output is lower than the 0x quote minBuyAmount."
+          );
+        }
       }
     }
   }
@@ -1065,7 +1142,65 @@ export async function inspectZeroExQuote(input = {}, trustedOptions = {}) {
     endpointEnabled: safeTrusted.quoteEnabled
   });
   if (!res.ok) return res.errorResult;
-  return normalizeZeroExQuoteResponse(res.payload, res.requestParams);
+  const result = normalizeZeroExQuoteResponse(res.payload, res.requestParams);
+  if (safeTrusted.verifySettlerRegistry !== true) return result;
+
+  const target = normalizeAddress(result.decodedTransaction?.decoded?.target);
+  const verifier = typeof safeTrusted.settlerVerifier === "function"
+    ? safeTrusted.settlerVerifier
+    : verifyZeroExSettlerTarget;
+  let registry;
+  try {
+    registry = target
+      ? await verifier(target, {
+          rpcUrl: safeTrusted.settlerRpcUrl,
+          fetchImpl: safeTrusted.settlerRpcFetchImpl,
+          timeoutMs: safeTrusted.settlerRpcTimeoutMs
+        })
+      : {
+          status: "UNKNOWN",
+          verified: false,
+          target: null,
+          reason: "The nested Settler target could not be extracted from AllowanceHolder.exec."
+        };
+  } catch (error) {
+    registry = {
+      status: "UNKNOWN",
+      verified: false,
+      target,
+      reason: sanitizeErrorMessage(error)
+    };
+  }
+
+  const registryVerified = registry?.status === "VERIFIED" &&
+    registry?.verified === true &&
+    target !== null &&
+    normalizeAddress(registry?.target) === target &&
+    normalizeAddress(registry?.registryAddress) === target;
+  result.settlerRegistry = {
+    ...registry,
+    verified: registryVerified,
+    target: normalizeAddress(registry?.target) || target
+  };
+  if (result.normalized) result.normalized.settlerRegistry = result.settlerRegistry;
+  if (!registryVerified) {
+    const blocked = registry?.status === "BLOCKED";
+    const code = blocked ? "SETTLER_REGISTRY_MISMATCH" : "SETTLER_REGISTRY_UNVERIFIED";
+    const message = registry?.reason || "The quoted Settler could not be verified against the Base registry.";
+    result.findings.push({ code, severity: "high", message });
+    if (!result.reasonCodes.includes(code)) result.reasonCodes.push(code);
+    if (blocked) {
+      result.verdict = "REVIEW";
+      result.riskLevel = "HIGH";
+    } else if (result.dataStatus === "AVAILABLE") {
+      result.dataStatus = "INCOMPLETE";
+    }
+  }
+  // Registry verification is an independent signal; quotes remain advisory and never establish safetyProof.
+  result.safetyProof = false;
+  result.executionBlocked = true;
+  result.readOnly = true;
+  return result;
 }
 
 export const BASE_USDC_ADDRESS = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";

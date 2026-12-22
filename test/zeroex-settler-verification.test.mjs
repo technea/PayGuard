@@ -16,8 +16,29 @@ const PREVIOUS = "0x4444444444444444444444444444444444444444";
 const padAddress = value => "0".repeat(24) + value.slice(2).toLowerCase();
 const word = value => BigInt(value).toString(16).padStart(64, "0");
 
-function encodeSettlerExecute({ recipient = TAKER, buyToken = STOCK, minAmountOut = "1000", actionsCount = 1 } = {}) {
-  const actions = word(actionsCount) + word(32) + word(4) + "deadbeef".padEnd(64, "0");
+function encodeSettlerExecute({
+  recipient = TAKER,
+  buyToken = STOCK,
+  minAmountOut = "1000",
+  actionsCount = 1,
+  actionSelectors
+} = {}) {
+  const selectors = Array.isArray(actionSelectors)
+    ? actionSelectors
+    : Array.from({ length: actionsCount }, () => "deadbeef");
+  const offsets = [];
+  const tails = [];
+  let nextOffset = selectors.length * 32;
+  for (const selector of selectors) {
+    if (typeof selector !== "string" || !/^[0-9a-f]{8}$/i.test(selector)) {
+      throw new TypeError("Action selectors must be exactly four bytes of hex.");
+    }
+    offsets.push(word(nextOffset));
+    const paddedSelector = selector.toLowerCase().padEnd(64, "0");
+    tails.push(word(4) + paddedSelector);
+    nextOffset += 64;
+  }
+  const actions = word(selectors.length) + offsets.join("") + tails.join("");
   return ZEROEX_SETTLER_EXECUTE_SELECTOR + padAddress(recipient) + padAddress(buyToken) +
     word(minAmountOut) + word(160) + word(0) + actions;
 }
@@ -31,7 +52,22 @@ test("decodes stable Settler AllowedSlippage envelope without interpreting unsta
   assert.equal(decoded.decoded.buyToken, STOCK);
   assert.equal(decoded.decoded.minAmountOut, "1000");
   assert.equal(decoded.decoded.actionsCount, 1);
+  assert.deepEqual(decoded.decoded.actions, [{ index: 0, selector: "0xdeadbeef", payloadLengthBytes: 4, payloadDecoded: false }]);
   assert.equal(decoded.decoded.actionPayloadsDecoded, false);
+  assert.equal(decoded.decoded.actionAnalysisStatus, "SELECTORS_ONLY_UNSTABLE_ACTION_ABI");
+});
+
+test("exposes selector metadata for each action without interpreting unstable DEX payload layouts", () => {
+  const decoded = decodeZeroExSettlerExecute(encodeSettlerExecute({
+    actionsCount: 4,
+    actionSelectors: ["deadbeef", "cafebabe", "11223344", "aabbccdd"]
+  }));
+  assert.equal(decoded.ok, true);
+  assert.equal(decoded.decoded.actionsCount, 4);
+  assert.deepEqual(decoded.decoded.actions.map(action => action.selector), [
+    "0xdeadbeef", "0xcafebabe", "0x11223344", "0xaabbccdd"
+  ]);
+  assert.ok(decoded.decoded.actions.every(action => action.payloadDecoded === false));
 });
 
 test("rejects wrong entrypoint, zero minimum output and malformed action offsets", () => {

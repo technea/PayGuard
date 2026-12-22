@@ -153,9 +153,11 @@ test("missing or unverified Settler registry evidence always blocks", async () =
   }
 });
 
-test("a quote that omits allowance details is incomplete and blocked (existing 0x normalization is kept fail-closed)", async () => {
-  const payload = zeroExPayload({ issues: { allowance: null, balance: null, simulationIncomplete: false, invalidSourcesPassed: [] } });
+test("a quote that omits the allowance property is incomplete and blocked", async () => {
+  const payload = zeroExPayload({ issues: { balance: null, simulationIncomplete: false, invalidSourcesPassed: [] } });
   const quote = await quoteFor(payload);
+  assert.equal(quote.normalized.issues.allowanceStatus, "MISSING");
+  assert.ok(quote.reasonCodes.includes("MISSING_ALLOWANCE_ISSUE_INFO"));
   assert.equal(quote.dataStatus, "INCOMPLETE");
   const d = await decide({ payload, ack: true });
   assert.equal(d.executable, false);

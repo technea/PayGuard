@@ -1541,7 +1541,11 @@ export async function payGuardInspectZeroExPrice(input, options = {}) {
 }
 
 export async function payGuardInspectZeroExQuote(input, options = {}) {
-  return inspectZeroExQuote(sanitizeZeroExSwapInput(input), options);
+  // Quote inspections always include an independent read-only Base Settler registry check.
+  return inspectZeroExQuote(sanitizeZeroExSwapInput(input), {
+    ...options,
+    verifySettlerRegistry: true
+  });
 }
 
 export function payGuardDecodeZeroExTx(tx, options = {}) {

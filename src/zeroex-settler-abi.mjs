@@ -69,6 +69,7 @@ export function decodeZeroExSettlerExecute(data) {
   }
 
   let previousEnd = headEnd;
+  const actions = [];
   for (let i = 0; i < count; i += 1) {
     const relative = uintAt(params, headStart + i * 32);
     if (relative === null || relative < BigInt(count * 32) || relative > BigInt(Number.MAX_SAFE_INTEGER)) {
@@ -92,6 +93,13 @@ export function decodeZeroExSettlerExecute(data) {
     if (!/^0*$/.test(padding)) {
       return { ok: false, code: "NON_CANONICAL_SETTLER_ACTION_PADDING", message: "Settler action ABI padding is non-zero." };
     }
+    const actionPayload = params.slice((actionStart + 32) * 2, unpaddedEnd * 2);
+    actions.push({
+      index: i,
+      selector: "0x" + actionPayload.slice(0, 8),
+      payloadLengthBytes: Number(actionLength),
+      payloadDecoded: false
+    });
     previousEnd = actionEnd;
   }
 
@@ -108,7 +116,9 @@ export function decodeZeroExSettlerExecute(data) {
       buyToken,
       minAmountOut: minAmountOut.toString(),
       actionsCount: count,
-      actionPayloadsDecoded: false
+      actions,
+      actionPayloadsDecoded: false,
+      actionAnalysisStatus: "SELECTORS_ONLY_UNSTABLE_ACTION_ABI"
     }
   };
 }

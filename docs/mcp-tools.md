@@ -366,7 +366,7 @@ Offline read-only decoder for 0x AllowanceHolder transactions (`exec(address,add
 - **Optional inputs:** `value`, `chainId`
 
 > [!NOTE]
-> **Unresolved Inner Swap Calldata Limitation:** `payguard_decode_zeroex_tx` and `payguard_inspect_zeroex_quote` strictly decode only the outer `AllowanceHolder.exec(operator, token, amount, target, data)` envelope. The nested Settler execution `data` payload (for example, `0x1fff991f` observed on live Base Mainnet quotes) is **not** decoded (`innerDataDecoded: false`, `innerSelector` surfaced only for visibility). Because inner swap routing actions and slippage/recipient enforcement inside Settler bytes are not verified by ABI decoding, decoded 0x transactions always set `safetyProof: false` and never return `PASS`.
+> **Settler inspection boundary:** `payguard_inspect_zeroex_quote` performs a read-only Base Settler registry check against the current and previous feature-2 deployment. The decoder validates the stable `AllowanceHolder.exec` and Settler `execute((recipient,buyToken,minAmountOut),bytes[],bytes32)` envelopes, and reports each action's 4-byte selector and payload length. It does **not** interpret DEX-specific action arguments: 0x documents the action names, selectors, argument layouts and chain availability as unstable. Selector metadata is observability only, not semantic verification. If registry/RPC verification is unavailable or mismatched, the quote remains unverified/reviewed and execution remains blocked. Every 0x quote continues to set `safetyProof: false`; it never returns `PASS` from quote data alone.
 
 
 ## Threat-intelligence, Stock URL and snapshot tools
