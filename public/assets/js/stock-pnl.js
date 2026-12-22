@@ -26,7 +26,8 @@
   const $sellStatus = $("sellQuoteStatus");
   const $sellResult = $("sellQuoteResult");
   const $sellExplorer = $("sellExplorerLink");
-  const $x402Button = $("getX402QuoteBtn");
+  const $x402BuyButton = $("getX402BuyQuoteBtn");
+  const $x402SellButton = $("getX402SellQuoteBtn");
   const $x402Badge = $("x402-badge");
   const $x402Status = $("x402PaymentStatus");
   const $x402Result = $("x402PaymentResult");
@@ -67,6 +68,8 @@
   let buyInProgress = false;
   let sellInProgress = false;
   let x402InProgress = false;
+  let activeX402Intent = null;
+  let latestX402PaidContext = null;
 
   let helperModulePromise;
   function getWalletHelpers() {
@@ -182,8 +185,12 @@
     const connected = Boolean(connectedWalletAddress);
     $quote.disabled = !connected || !$stock.value || !stockBuyFeatureFlags.buyQuoteEnabled || buyInProgress;
     $sellQuote.disabled = !connected || !$stock.value || !stockBuyFeatureFlags.buyQuoteEnabled || sellInProgress;
-    $sell.disabled = sellInProgress || !latestSellContext || !stockBuyFeatureFlags.sellExecutionEnabled;
-    $x402Button.disabled = !connected || !$stock.value || !stockBuyFeatureFlags.zeroExX402Enabled || x402InProgress;
+    $buy.disabled = buyInProgress || !latestBuyContext || !stockBuyFeatureFlags.buyExecutionEnabled ||
+      !x402PaidContextMatches("BUY", latestBuyContext?.stockAddress, latestBuyContext?.usdcAmount);
+    $sell.disabled = sellInProgress || !latestSellContext || !stockBuyFeatureFlags.sellExecutionEnabled ||
+      !x402PaidContextMatches("SELL", latestSellContext?.stockAddress, latestSellContext?.stockAmount);
+    $x402BuyButton.disabled = !connected || !$stock.value || !stockBuyFeatureFlags.zeroExX402Enabled || x402InProgress;
+    $x402SellButton.disabled = !connected || !$stock.value || !stockBuyFeatureFlags.zeroExX402Enabled || x402InProgress;
     $refresh.disabled = !connected || !stockBuyFeatureFlags.walletDashboardEnabled;
     if (!connected) $x402ClearGuard.classList.add("hidden");
     $("sell-stock-symbol").textContent = selectedStock()?.symbol || "selected stock";
@@ -194,7 +201,8 @@
     if (!stockBuyFeatureFlags.zeroExX402Enabled) {
       $x402Badge.textContent = "PAYMENTS DISABLED";
       $x402Badge.className = "status warn";
-      $x402Button.textContent = "Pay $0.02 · Get price + quote";
+      $x402BuyButton.textContent = "Pay $0.02 · Buy quote";
+      $x402SellButton.textContent = "Pay $0.02 · Sell quote";
     }
     $connect.textContent = connected ? "Wallet connected" : "Connect wallet";
     $walletBadge.textContent = connected ? "CONNECTED · BASE" : "DISCONNECTED";
@@ -729,6 +737,8 @@
     });
     provider.on("disconnect", () => {
       connectedWalletAddress = null;
+      latestX402PaidContext = null;
+      activeX402Intent = null;
       latestBuyContext = null;
       latestSellContext = null;
       $buy.classList.add("hidden");
@@ -772,6 +782,8 @@
       walletProvider = provider;
       bindWalletEvents(provider);
       connectedWalletAddress = accounts[0];
+      latestX402PaidContext = null;
+      activeX402Intent = null;
       $("metric-network").textContent = "Base Mainnet · 8453";
       $walletStatus.textContent = "Connected " + shortAddress(connectedWalletAddress) + " · Base Mainnet · Non-custodial wallet";
       setNotice($("walletNotice"), "Wallet connected. Balances and activity may now be read. Every token approval and stock purchase still needs your wallet confirmation.", "ok");
@@ -818,6 +830,14 @@
 
   function selectedStock() {
     return tokenizedStockDirectory.find(item => item.contract_address.toLowerCase() === String($stock.value || "").toLowerCase()) || null;
+  }
+
+  function x402PaidContextMatches(direction, stockAddress, amount) {
+    const context = latestX402PaidContext;
+    return Boolean(context && context.direction === direction &&
+      context.walletAddress?.toLowerCase() === connectedWalletAddress?.toLowerCase() &&
+      context.stockAddress?.toLowerCase() === String(stockAddress || "").toLowerCase() &&
+      String(context.amount) === String(amount) && Date.now() - context.paidAt <= 120000);
   }
 
   async function requestBuyQuote() {
@@ -872,10 +892,11 @@
           decimals: Number(stock.decimals)
         };
       }
-      const executable = gate.executable === true && stockBuyFeatureFlags.buyExecutionEnabled === true;
+      const x402Ready = x402PaidContextMatches("BUY", stock.contract_address, amount);
+      const executable = gate.executable === true && stockBuyFeatureFlags.buyExecutionEnabled === true && x402Ready;
       $buy.classList.toggle("hidden", !executable);
       $buy.disabled = !executable;
-      $buyBadge.textContent = gate.executable ? (executable ? "READY FOR WALLET REVIEW" : "ELIGIBLE · FLAG OFF") : (gate.decision || "BLOCKED");
+      $buyBadge.textContent = gate.executable ? (executable ? "READY FOR WALLET REVIEW" : !x402Ready ? "X402 REQUIRED" : "ELIGIBLE · FLAG OFF") : (gate.decision || "BLOCKED");
       $buyBadge.className = "status " + (executable ? "ok" : "warn");
       setNotice($quoteStatus, "Buy gate: " + (gate.decision || "UNKNOWN") +
         (gate.expiresAt ? " · Quote expires " + new Date(gate.expiresAt).toLocaleTimeString() : ""), executable ? "ok" : "warn");
@@ -905,6 +926,9 @@
       if (!provider) throw new Error("Wallet provider unavailable. Reconnect your Base wallet.");
       const helpers = await getWalletHelpers();
       const walletAddress = await verifyWalletContext(provider);
+      if (!x402PaidContextMatches("BUY", context.stockAddress, context.usdcAmount)) {
+        throw new Error("A matching paid Base x402 price + firm quote pair is required before any buy approval or transaction.");
+      }
       const stock = tokenizedStockDirectory.find(item => item.contract_address.toLowerCase() === context.stockAddress.toLowerCase());
       if (!stock) throw new Error("This stock is no longer present in the supported Base directory.");
       const spendAtomic = parseUnits(context.usdcAmount, 6);
@@ -1114,12 +1138,13 @@
           decimals: Number(stock.decimals)
         };
       }
+      const x402Ready = x402PaidContextMatches("SELL", stock.contract_address, amount);
       const executable = gate.quoteReady === true && gate.executionEnabled === true &&
-        stockBuyFeatureFlags.sellExecutionEnabled === true;
+        stockBuyFeatureFlags.sellExecutionEnabled === true && x402Ready;
       $sell.classList.toggle("hidden", !executable);
       $sell.disabled = !executable;
       $sellBadge.textContent = gate.quoteReady
-        ? (executable ? "READY FOR WALLET REVIEW" : "ELIGIBLE · FLAG OFF")
+        ? (executable ? "READY FOR WALLET REVIEW" : !x402Ready ? "X402 REQUIRED" : "ELIGIBLE · FLAG OFF")
         : (gate.decision || "BLOCKED");
       $sellBadge.className = "status " + (executable ? "ok" : "warn");
       setNotice($sellStatus,
@@ -1152,6 +1177,9 @@
       if (!provider) throw new Error("Wallet provider unavailable. Reconnect your Base wallet.");
       const helpers = await import("/assets/js/stockshield-sell-wallet.mjs");
       const walletAddress = await verifyWalletContext(provider);
+      if (!x402PaidContextMatches("SELL", context.stockAddress, context.stockAmount)) {
+        throw new Error("A matching paid Base x402 price + firm quote pair is required before any stock approval or sale transaction.");
+      }
       const stock = tokenizedStockDirectory.find(item =>
         item.contract_address.toLowerCase() === context.stockAddress.toLowerCase());
       if (!stock) throw new Error("This stock is no longer present in the supported Coinbase Base directory.");
@@ -1340,60 +1368,69 @@
     }
   }
 
-  async function requestX402PriceAndQuote() {
+  async function requestX402PriceAndQuote(direction) {
     if (x402InProgress) return;
-    let x402Intent = null;
+    const kind = direction === "BUY" ? "BUY" : "SELL";
+    let intent = null;
     x402InProgress = true;
-    $x402Button.disabled = true;
+    latestX402PaidContext = null;
+    $x402BuyButton.disabled = true;
+    $x402SellButton.disabled = true;
     $x402Badge.textContent = "CHECKING";
     $x402Badge.className = "status warn";
     $x402Result.textContent = "";
     $x402ClearGuard.classList.add("hidden");
     try {
       await loadFeatureFlags();
-      if (!stockBuyFeatureFlags.zeroExX402Enabled) {
-        throw new Error("The paid 0x x402 client is disabled by the server feature flag.");
-      }
+      if (!stockBuyFeatureFlags.zeroExX402Enabled) throw new Error("The paid 0x x402 client is disabled by the server feature flag.");
       const provider = getWalletProvider();
       if (!provider || !connectedWalletAddress) throw new Error("Connect your Base wallet first.");
       const walletAddress = await verifyWalletContext(provider);
       const stock = selectedStock();
       if (!stock) throw new Error("Select a supported Coinbase tokenized stock.");
-      const amount = String($sellAmount.value || "").trim();
-      const sellAmountAtomic = String(BigInt(parseUnits(amount, Number(stock.decimals))));
+      const amount = kind === "BUY" ? String($amount.value || "").trim() : String($sellAmount.value || "").trim();
+      const sellToken = kind === "BUY" ? BASE_USDC : stock.contract_address;
+      const buyToken = kind === "BUY" ? stock.contract_address : BASE_USDC;
+      const sellAmountAtomic = kind === "BUY" ? parseUnits(amount, 6) : String(BigInt(parseUnits(amount, Number(stock.decimals))));
+      intent = { walletAddress, sellToken, buyToken, sellAmount: sellAmountAtomic };
+      activeX402Intent = intent;
       const x402 = await import("/assets/js/zeroex-x402-wallet.mjs");
-      x402Intent = {
-        walletAddress,
-        sellToken: stock.contract_address,
-        buyToken: BASE_USDC,
-        sellAmount: sellAmountAtomic
-      };
-      $x402Status.textContent = "Waiting for your $0.02 confirmation before contacting the paid 0x endpoints…";
+      $x402Status.textContent = "Waiting for your explicit $0.02 confirmation before contacting the paid 0x endpoints…";
       const result = await x402.requestZeroExX402PriceAndQuote({
-        provider,
-        walletAddress,
-        sellToken: stock.contract_address,
-        buyToken: BASE_USDC,
-        sellAmount: sellAmountAtomic,
+        provider, walletAddress, sellToken, buyToken, sellAmount: sellAmountAtomic,
         confirmPayment: detail => window.confirm([
-          "Pay for a 0x price + firm quote using x402?",
-          "",
+          "Pay for a 0x price + firm quote using x402?", "",
+          "Trade direction: " + (kind === "BUY" ? "Buy " + stock.symbol + " with " + amount + " USDC" : "Sell " + amount + " " + stock.symbol + " for USDC"),
           "Total service payment: $" + detail.totalUsd + " USDC",
           "Two separate requests: $0.01 each",
           "Payment network: Base Mainnet · 8453",
           "Payment token: Base USDC",
-          "Payment method: EIP-3009 typed-data signature from your connected wallet",
-          "Swap: sell " + amount + " " + stock.symbol + " for Base USDC",
-          "",
-          "Your wallet will ask you to sign the payment authorizations. This does not approve or execute a stock trade.",
-          "Continue?"
-        ].join("\n"))
+          "Payment method: EIP-3009 typed-data signature from your connected wallet", "",
+          "Your wallet will ask you to sign two API payment authorizations. These are not stock-token approvals and do not execute a stock trade.", "Continue?"
+        ].join("\\n"))
       });
       const price = result.price || {};
       const quote = result.quote || {};
+      const norm = value => String(value || "").toLowerCase();
+      if (norm(quote.sellToken) !== norm(sellToken) || norm(quote.buyToken) !== norm(buyToken) ||
+          String(quote.sellAmount || "") !== String(sellAmountAtomic) ||
+          (quote.taker && norm(quote.taker) !== norm(walletAddress)) ||
+          !/^\\d+$/.test(String(quote.buyAmount || "")) ||
+          !/^\\d+$/.test(String(quote.minBuyAmount || "")) ||
+          BigInt(quote.minBuyAmount) <= 0n || BigInt(quote.buyAmount) < BigInt(quote.minBuyAmount)) {
+        throw new Error("The paid 0x firm quote does not match the exact wallet, token pair, sell amount or minimum-output fields. Payment state is retained; do not retry until reviewed.");
+      }
+      latestX402PaidContext = {
+        direction: kind, walletAddress, stockAddress: stock.contract_address, amount,
+        sellToken, buyToken, sellAmountAtomic, paidAt: Date.now(),
+        quoteBuyAmount: String(quote.buyAmount), quoteMinBuyAmount: String(quote.minBuyAmount)
+      };
       const pick = (obj, key) => obj[key] === undefined || obj[key] === null ? "not supplied" : String(obj[key]);
+      const outputDecimals = kind === "BUY" ? Number(stock.decimals) : 6;
+      const outputSymbol = kind === "BUY" ? stock.symbol : "USDC";
       $x402Result.textContent = [
         "0x x402 settlement and Base USDC receipts verified · total paid $" + result.totalPaidUsdc + " USDC",
+        "Trade direction: " + kind,
         "Price request tx: " + result.settlements.price.transaction,
         "Quote request tx: " + result.settlements.quote.transaction,
         "Base USDC transfer receipts: both verified · 0.01 USDC each",
@@ -1401,12 +1438,11 @@
         "  Sell amount: " + pick(price, "sellAmount"),
         "  Buy amount: " + pick(price, "buyAmount"),
         "Firm quote response:",
-        "  Expected USDC: " + (quote.buyAmount ? formatUnits(quote.buyAmount, 6) : pick(quote, "buyAmount")),
-        "  Minimum USDC: " + (quote.minBuyAmount ? formatUnits(quote.minBuyAmount, 6) : pick(quote, "minBuyAmount")),
-        "  Settler / target: " + pick(quote.transaction || {}, "to"),
-        "",
-        "This paid API quote is informational. PayGuard has not signed, approved or executed the stock sale."
-      ].join("\n");
+        "  Expected output: " + formatUnits(String(quote.buyAmount), outputDecimals) + " " + outputSymbol,
+        "  Minimum output: " + formatUnits(String(quote.minBuyAmount), outputDecimals) + " " + outputSymbol,
+        "  Settler / target: " + pick(quote.transaction || {}, "to"), "",
+        "The matching paid x402 pair is recorded for 120 seconds. The independent StockShield gate must still pass before any wallet approval or stock transaction."
+      ].join("\\n");
       $x402Badge.textContent = "SETTLED · $0.02";
       $x402Badge.className = "status ok";
       $x402Status.textContent = "Both paid API requests settled on Base for " + shortAddress(walletAddress) + ".";
@@ -1415,21 +1451,18 @@
       $x402Badge.className = "status warn";
       $x402Status.textContent = error?.message || "The x402 quote request failed. No automatic retry was attempted.";
       $x402ClearGuard.classList.add("hidden");
-      if (x402Intent) {
+      if (intent) {
         try {
           const x402 = await import("/assets/js/zeroex-x402-wallet.mjs");
-          const key = x402.zeroExX402AttemptKey(x402Intent);
+          const key = x402.zeroExX402AttemptKey(intent);
           const state = x402.readZeroExX402Attempt(window.localStorage, key);
           if (state && ["IN_PROGRESS", "UNCERTAIN"].includes(state.state)) {
             $x402ClearGuard.classList.remove("hidden");
             const paidTransactions = Array.isArray(state.settlementTransactions) ? state.settlementTransactions : [];
             if (paidTransactions.length) {
-              $x402Result.textContent = [
-                "Payment state: " + state.state,
-                "Base-verified settlement transaction(s):",
+              $x402Result.textContent = ["Payment state: " + state.state, "Base-verified settlement transaction(s):",
                 ...paidTransactions.map((hash, index) => (index + 1) + ". " + hash),
-                "The x402 pair did not finish. Do not retry until you have checked the wallet and these Base transactions."
-              ].join("\\n");
+                "The x402 pair did not finish. Do not retry until you have checked the wallet and these Base transactions."].join("\\n");
             } else if (state.signedKinds?.length) {
               $x402Result.textContent = "Wallet signature(s) were made for: " + state.signedKinds.join(", ") +
                 ". The settlement response could not be fully confirmed; inspect Base wallet activity before clearing the payment lock.";
@@ -1454,21 +1487,16 @@
   $buy.addEventListener("click", executeStockBuy);
   $sellQuote.addEventListener("click", requestSellQuote);
   $sell.addEventListener("click", executeStockSell);
-  $x402Button.addEventListener("click", requestX402PriceAndQuote);
+  $x402BuyButton.addEventListener("click", () => requestX402PriceAndQuote("BUY"));
+  $x402SellButton.addEventListener("click", () => requestX402PriceAndQuote("SELL"));
   $x402ClearGuard.addEventListener("click", async () => {
     try {
       if (!connectedWalletAddress) throw new Error("Reconnect the same Base wallet before clearing a payment lock.");
-      const stock = selectedStock();
-      if (!stock) throw new Error("Select the same stock token and sell amount used in the unresolved request.");
-      const amount = String($sellAmount.value || "").trim();
-      const sellAmountAtomic = String(BigInt(parseUnits(amount, Number(stock.decimals))));
+      const intent = activeX402Intent;
+      if (!intent || intent.walletAddress.toLowerCase() !== connectedWalletAddress.toLowerCase()) {
+        throw new Error("Repeat the same buy-quote or sell-quote request to identify its exact unresolved payment lock before clearing it.");
+      }
       const x402 = await import("/assets/js/zeroex-x402-wallet.mjs");
-      const intent = {
-        walletAddress: connectedWalletAddress,
-        sellToken: stock.contract_address,
-        buyToken: BASE_USDC,
-        sellAmount: sellAmountAtomic
-      };
       const key = x402.zeroExX402AttemptKey(intent);
       const state = x402.readZeroExX402Attempt(window.localStorage, key);
       if (!state || !["IN_PROGRESS", "UNCERTAIN"].includes(state.state)) {
@@ -1486,17 +1514,28 @@
       if (confirmed !== true) return;
       x402.clearZeroExX402Attempt(window.localStorage, key, { walletHistoryChecked: true });
       $x402ClearGuard.classList.add("hidden");
+      latestX402PaidContext = null;
+      activeX402Intent = null;
       $x402Status.textContent = "Pending payment lock cleared after your confirmation. This does not prove a previous payment failed; check the wallet history before starting another paid request.";
     } catch (error) {
       $x402Status.textContent = error?.message || "The unresolved x402 payment lock could not be cleared.";
     }
   });
+  $amount.addEventListener("input", () => {
+    latestX402PaidContext = null;
+    latestBuyContext = null;
+    $buy.classList.add("hidden");
+    updateControlAvailability();
+  });
   $sellAmount.addEventListener("input", () => {
+    latestX402PaidContext = null;
     latestSellContext = null;
     $sell.classList.add("hidden");
     updateControlAvailability();
   });
   $stock.addEventListener("change", () => {
+    latestX402PaidContext = null;
+    activeX402Intent = null;
     latestBuyContext = null;
     latestSellContext = null;
     $buy.classList.add("hidden");

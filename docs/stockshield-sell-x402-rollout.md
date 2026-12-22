@@ -2,12 +2,12 @@
 
 ## Scope and rollout
 
-This branch adds a browser-only, user-authorized Base Mainnet stock-sale workflow and an optional paid 0x x402 price/firm-quote client. It reuses the existing FastAPI StockShield inspection, central security gate, 0x quote normalizer, Base Settler registry verifier, connected EIP-1193 wallet, receipt verification endpoint, and Stock P&L workspace.
+This branch adds a browser-only, user-authorized Base Mainnet stock-sale workflow and a paid 0x x402 price/firm-quote client. It reuses the existing FastAPI StockShield inspection, central security gate, 0x quote normalizer, Base Settler registry verifier, connected EIP-1193 wallet, receipt verification endpoint, and Stock P&L workspace.
 
-Both new capabilities are disabled by default:
+Wallet execution and x402 are disabled by default:
 
 - `STOCKSHIELD_SELL_EXECUTION_ENABLED=true` is required before the browser sell route can expose the unsigned transaction.
-- `PAYGUARD_ZEROEX_X402_CLIENT_ENABLED=true` is required before the paid x402 client can be used.
+- `PAYGUARD_ZEROEX_X402_CLIENT_ENABLED=true` is required before the paid x402 client can be used. A matching paid price + firm-quote pair is mandatory before either buy or sell wallet approval/submission.
 
 Do not enable either flag as part of code review or deployment. Production readiness remains false pending a funded-wallet acceptance run, provider/CORS checks, and operational sign-off.
 
@@ -52,7 +52,7 @@ The signer is an EIP-1193 adapter around the already connected wallet. It only a
 
 A successful response must contain `PAYMENT-RESPONSE` proving settlement success, Base network, the expected payer and a transaction hash. There is no application-level retry. An in-progress or uncertain pair is persisted per wallet/token/amount in browser storage to prevent a second attempt. Clearing that lock requires a separate user confirmation after checking Base wallet activity and the settlement transaction(s).
 
-This client has not been used to make a real payment. Before enabling it, verify the 0x API's browser CORS behavior, including preflight support for `PAYMENT-SIGNATURE` and exposure of `PAYMENT-REQUIRED` and `PAYMENT-RESPONSE`. A missing or hidden protocol header causes a fail-closed error; do not proxy private wallet keys or weaken challenge verification to work around CORS.
+The client is wired to both buy (Base USDC → tokenized stock) and sell (tokenized stock → Base USDC) quote directions. A matching paid pair is bound to wallet, stock, direction and amount for two minutes; changing any of those invalidates it. Both buy and sell execution buttons remain blocked until the matching pair and the independent StockShield gate are ready. The client has not been used to make a real payment. Before enabling it, verify the 0x API's browser CORS behavior, including preflight support for `PAYMENT-SIGNATURE` and exposure of `PAYMENT-REQUIRED` and `PAYMENT-RESPONSE`. A missing or hidden protocol header causes a fail-closed error; do not proxy private wallet keys or weaken challenge verification to work around CORS.
 
 ### Owner-run browser CORS diagnostic (no payment)
 
@@ -69,7 +69,7 @@ This diagnostic verifies browser preflight and unpaid-challenge CORS only. It do
 ## Still required before production
 
 - Keep both feature flags off until independent real-wallet acceptance on Base, including exact approval, sell simulation, wallet confirmation, reverted/timeout handling, verified sale receipt and FIFO P&L reconciliation.
-- Verify 0x browser CORS and actual x402 price/quote settlement for the exact Base USDC requirements; the tests use synthetic challenges and receipts only.
+- Verify 0x browser CORS and actual x402 price/quote settlement for both buy and sell directions under the exact Base USDC requirements; the tests use synthetic challenges and receipts only.
 - Verify all 0x Settler inner action details or retain the explicit `safetyProof=false` limitation and block any policy that requires proof.
 - Add authenticated account ownership and secure cloud synchronization before promising cross-device wallet portfolio/P&L. Do not treat a public wallet address as authentication.
 - Deploy and validate the Substreams sink before claiming global trade analytics. The current connected Supabase raw schema has no generated Substreams tables or verified trade rows.

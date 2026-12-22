@@ -35,7 +35,7 @@ test("Stock P&L contains wallet, purchase, holdings, activity and verified P&L s
   for (const id of [
     "connectWalletBtn", "walletStatus", "swapStock", "swapAmount",
     "getSwapQuoteBtn", "executeBuyBtn", "getSellQuoteBtn", "executeSellBtn",
-    "getX402QuoteBtn", "walletDashboardStatus",
+    "getX402BuyQuoteBtn", "getX402SellQuoteBtn", "walletDashboardStatus",
     "portfolioHoldings", "walletActivity", "walletPnlSummary", "walletPnlRows"
   ]) assert.match(page, new RegExp('id="' + id + '"'));
   assert.match(page, /Connect your Base wallet/);
@@ -44,6 +44,8 @@ test("Stock P&L contains wallet, purchase, holdings, activity and verified P&L s
   assert.match(page, /0x price \+ firm quote/);
   assert.match(page, /My portfolio &amp; transaction activity/);
   assert.match(page, /Stock P&amp;L/);
+  assert.match(page, /0x x402 payment verification/);
+  assert.match(page, /REQUIRED BEFORE WALLET TRADE/);
 });
 
 test("purchase path keeps wallet approval, Base checks and exact allowance safeguards", () => {
@@ -65,6 +67,10 @@ test("purchase path keeps wallet approval, Base checks and exact allowance safeg
   assert.match(script, /buildExactStockApprovalTransaction/);
   assert.match(script, /extractVerifiedSellFill/);
   assert.match(script, /requestZeroExX402PriceAndQuote/);
+  assert.match(script, /requestX402PriceAndQuote\("BUY"\)/);
+  assert.match(script, /requestX402PriceAndQuote\("SELL"\)/);
+  assert.match(script, /x402PaidContextMatches\("BUY"/);
+  assert.match(script, /x402PaidContextMatches\("SELL"/);
   assert.doesNotMatch(script, /privateKey|mnemonic|seedPhrase/i);
   assert.doesNotMatch(stockShield, /eth_sendTransaction|Buy stock|Review &amp; Buy/i);
 });

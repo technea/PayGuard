@@ -74,7 +74,7 @@
       <label class="field"><span class="field-label">Spend · USDC</span><input class="control" id="swapAmount" type="number" inputmode="decimal" min="0.01" max="1000" step="0.01" value="1" autocomplete="off"></label>
      </div>
      <p class="amount-help">Example: enter 1 to prepare a $1 USDC purchase. Amount limits, token identity, market evidence, executable route and slippage are checked by the server before a wallet prompt is available.</p>
-     <div class="actions"><button class="primary-button" id="getSwapQuoteBtn" type="button" disabled>Check quote &amp; risk</button><button class="primary-button hidden" id="executeBuyBtn" type="button" disabled>Review &amp; buy with wallet</button></div>
+     <div class="actions"><button class="primary-button" id="getSwapQuoteBtn" type="button" disabled>Check quote &amp; risk</button><button class="secondary-button" id="getX402BuyQuoteBtn" type="button" disabled>Pay $0.02 · Get buy quote</button><button class="primary-button hidden" id="executeBuyBtn" type="button" disabled>Review &amp; buy with wallet</button></div>
      <div class="notice" id="swapQuoteStatus" role="status" aria-live="polite">Connect a Base wallet and select a stock to begin.</div>
      <div class="summary-line" id="swapQuoteResult" style="margin-top:9px;white-space:pre-line;"></div>
      <a class="badge hidden" id="buyExplorerLink" href="#" target="_blank" rel="noopener noreferrer" style="margin-top:9px;">View transaction on BaseScan</a>
@@ -86,7 +86,7 @@
     <div class="panel-head"><div><span class="step-label">STEP 03 · SALE REVIEW</span><h2 id="sell-title">Sell a tokenized stock</h2><p>Prepare a fresh Base quote, approve only the exact stock amount when required, simulate, then review the sale in your connected wallet.</p></div><span class="status warn" id="sell-badge">EXECUTION DISABLED</span></div>
     <div class="panel-body">
      <label class="field"><span class="field-label">Stock amount to sell · <span id="sell-stock-symbol">selected stock</span></span><input class="control" id="sellStockAmount" type="number" inputmode="decimal" min="0.00000001" step="any" value="1" autocomplete="off"></label>
-     <div class="actions" style="margin-top:14px;"><button class="secondary-button" id="getSellQuoteBtn" type="button" disabled>Check sell quote &amp; risk</button><button class="primary-button hidden" id="executeSellBtn" type="button" disabled>Review &amp; sell with wallet</button></div>
+     <div class="actions" style="margin-top:14px;"><button class="secondary-button" id="getSellQuoteBtn" type="button" disabled>Check sell quote &amp; risk</button><button class="secondary-button" id="getX402SellQuoteBtn" type="button" disabled>Pay $0.02 · Get sell quote</button><button class="primary-button hidden" id="executeSellBtn" type="button" disabled>Review &amp; sell with wallet</button></div>
      <div class="notice" id="sellQuoteStatus" role="status" aria-live="polite">Connect your Base wallet and select a supported stock to prepare a sale.</div>
      <div class="summary-line" id="sellQuoteResult" style="margin-top:9px;white-space:pre-line;"></div>
      <a class="badge hidden" id="sellExplorerLink" href="#" target="_blank" rel="noopener noreferrer" style="margin-top:9px;">View sale on BaseScan</a>
@@ -94,10 +94,10 @@
     <div class="section-foot">PayGuard prepares and checks the quote. Only your connected wallet can approve or submit. The stock approval, if needed, is exact-amount and the sale is a separate wallet confirmation. Missing or incomplete receipt evidence is never counted as a completed sale.</div>
    </section>
    <section class="panel" aria-labelledby="x402-title">
-    <div class="panel-head"><div><span class="step-label">OPTIONAL · PAID 0x SERVICE REQUEST</span><h2 id="x402-title">0x price + firm quote</h2><p>Request an indicative price and firm quote from 0x using x402. Each request costs $0.01 USDC on Base; both together cost $0.02.</p></div><span class="status warn" id="x402-badge">PAYMENTS DISABLED</span></div>
+    <div class="panel-head"><div><span class="step-label">REQUIRED BEFORE WALLET TRADE · PAID 0x SERVICE REQUEST</span><h2 id="x402-title">0x x402 payment verification</h2><p>Buy and sell quote paths each require an indicative price + firm quote pair. Each pair costs $0.02 USDC on Base, with two separate $0.01 requests. This pays for the API service only, not the stock trade.</p></div><span class="status warn" id="x402-badge">PAYMENTS DISABLED</span></div>
     <div class="panel-body">
      <div class="summary-line" id="x402PaymentStatus" role="status" aria-live="polite">No paid request has been made. Your wallet is not charged unless you explicitly start this action and confirm it.</div>
-     <div class="actions" style="margin-top:14px;"><button class="secondary-button" id="getX402QuoteBtn" type="button" disabled>Pay $0.02 · Get price + quote</button></div>
+     <div class="summary-line">Use the dedicated buy or sell payment button in its matching trade section above. A paid quote is valid for two minutes and is invalidated when the wallet, stock or amount changes.</div>
      <div class="summary-line" id="x402PaymentResult" style="margin-top:9px;white-space:pre-line;overflow-wrap:anywhere;"></div>
      <button class="secondary-button hidden" id="x402ClearGuardBtn" type="button" style="margin-top:10px;">I checked Base wallet history · clear pending payment lock</button>
     </div>
