@@ -1175,7 +1175,8 @@ export async function inspectZeroExQuote(input = {}, trustedOptions = {}) {
   const registryVerified = registry?.status === "VERIFIED" &&
     registry?.verified === true &&
     target !== null &&
-    normalizeAddress(registry?.target) === target;
+    normalizeAddress(registry?.target) === target &&
+    normalizeAddress(registry?.registryAddress) === target;
   result.settlerRegistry = {
     ...registry,
     verified: registryVerified,
