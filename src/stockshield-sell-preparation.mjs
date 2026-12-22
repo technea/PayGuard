@@ -48,6 +48,7 @@ function blocked(message, statusCode = 400, errors = []) {
       signingEnabled: false,
       approvalGranted: false,
       transactionBroadcast: false,
+      safetyProof: false,
       readOnly: true,
       errors: [...errors, message]
     }
