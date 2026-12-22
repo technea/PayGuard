@@ -736,10 +736,10 @@ function normalizeFees(rawFees) {
 
 function optionalFieldStatus(record, key) {
   if (!record || typeof record !== "object" || Array.isArray(record) || !Object.hasOwn(record, key)) return "NOT_PROVIDED";
-  if (record[key] === null) return "EXPLICIT_NULL";
-  return record[key] && typeof record[key] === "object" && !Array.isArray(record[key])
-    ? "PROVIDED"
-    : "INVALID";
+  const value = record[key];
+  if (value === null) return "EXPLICIT_NULL";
+  if ((typeof value === "string" && value.trim()) || (typeof value === "number" && Number.isFinite(value))) return "PROVIDED";
+  return value && typeof value === "object" && !Array.isArray(value) ? "PROVIDED" : "INVALID";
 }
 
 function inspectTaxSignals(tokenMetadata, findings, reasonCodes) {
