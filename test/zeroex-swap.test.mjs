@@ -865,7 +865,7 @@ test("16. Registry response must affirm the exact Settler target embedded in the
       settlerVerifier: async target => ({
         status: "VERIFIED",
         verified: true,
-        target: SETTLER,
+        target: "0x9999999999999999999999999999999999999999",
         registryAddress: "0x9999999999999999999999999999999999999999",
         deployment: "CURRENT",
         blockNumber: "0x1234"
