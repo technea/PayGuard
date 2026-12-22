@@ -1729,20 +1729,20 @@ export const payGuardInspectZeroExQuoteTool = Object.freeze({
   inputSchema: {
     type: "object",
     additionalProperties: false,
-    required: ["sellToken", "buyToken", "sellAmount"],
+    required: ["sellToken", "buyToken", "sellAmount", "taker"],
     properties: {
       chainId: { type: ["string", "integer"], description: "Chain ID (only Base Mainnet 8453 supported)." },
       sellToken: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$", description: "ERC-20 contract address of the token to sell." },
       buyToken: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$", description: "ERC-20 contract address of the token to buy." },
       sellAmount: { type: ["string", "integer"], description: "Sell amount in base units (positive integer)." },
-      taker: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$", description: "Taker wallet address." },
+      taker: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$", description: "Required connected wallet address (taker) for a 0x firm quote. No wallet signature is needed for quote inspection." },
       slippageBps: { type: ["string", "integer"], description: "Optional slippage tolerance in basis points." }
     }
   },
   input_schema: {
     type: "object",
     additionalProperties: false,
-    required: ["sellToken", "buyToken", "sellAmount"],
+    required: ["sellToken", "buyToken", "sellAmount", "taker"],
     properties: {
       chainId: { type: ["string", "integer"] },
       sellToken: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" },
