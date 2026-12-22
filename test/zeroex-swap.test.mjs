@@ -833,3 +833,49 @@ test("15. Quote rejects mismatched Settler recipient, output token, minimum outp
   assert.equal(result.executionBlocked, true);
   assert.equal(result.safetyProof, false);
 });
+
+
+test("16. Registry response must affirm the exact Settler target embedded in the quote", async () => {
+  const result = await payGuardInspectZeroExQuote(
+    { sellToken: USDC_BASE, buyToken: WETH_BASE, sellAmount: "1000000", taker: TAKER, chainId: "8453" },
+    {
+      enabled: true,
+      quoteEnabled: true,
+      apiKey: "test-key",
+      fetchImpl: async () => mockResponse(200, {
+        liquidityAvailable: true,
+        sellToken: USDC_BASE,
+        buyToken: WETH_BASE,
+        sellAmount: "1000000",
+        buyAmount: "500000000000000",
+        minBuyAmount: "495000000000000",
+        allowanceTarget: ZEROEX_ALLOWANCE_HOLDER_BASE,
+        issues: {
+          allowance: null,
+          balance: null,
+          simulationIncomplete: false,
+          invalidSourcesPassed: []
+        },
+        transaction: {
+          to: ZEROEX_ALLOWANCE_HOLDER_BASE,
+          data: buildQuoteExecCalldata(),
+          value: "0"
+        }
+      }),
+      settlerVerifier: async target => ({
+        status: "VERIFIED",
+        verified: true,
+        target: SETTLER,
+        registryAddress: "0x9999999999999999999999999999999999999999",
+        deployment: "CURRENT",
+        blockNumber: "0x1234"
+      })
+    }
+  );
+
+  assert.equal(result.settlerRegistry.verified, false);
+  assert.equal(result.reasonCodes.includes("SETTLER_REGISTRY_UNVERIFIED"), true);
+  assert.equal(result.dataStatus, "INCOMPLETE");
+  assert.equal(result.executionBlocked, true);
+  assert.equal(result.safetyProof, false);
+});
