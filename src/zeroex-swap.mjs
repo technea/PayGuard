@@ -639,7 +639,9 @@ function normalizeIssues(rawIssues) {
     const actual = toIntegerString(rawBalance.actual);
     const expected = toIntegerString(rawBalance.expected);
     balance = { token, actual, expected };
-    balanceStatus = token && actual !== null && expected !== null ? "INSUFFICIENT_BALANCE_REPORTED" : "INVALID";
+    balanceStatus = actual !== null && expected !== null && (rawBalance.token === undefined || token)
+      ? "INSUFFICIENT_BALANCE_REPORTED"
+      : "INVALID";
   } else if (balancePresent) {
     balanceStatus = "INVALID";
   }
