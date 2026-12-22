@@ -36,6 +36,7 @@ function priceResult(sellAmount, buyAmount, minBuyAmount = buyAmount) {
 test("pre-transaction workflow obtains independent prices, 0x quote, route-size impact, gas, fee, balances and spender evidence", async () => {
   const quoteCalls = [];
   let rpcCalls = 0;
+  let securityVerdict = "PASS";
   const tools = createStockShieldTools({
     proxy: async () => ({ status: 503, body: { error: "not expected for canonical token fixture" } }),
     priceInspector: async args => {
@@ -46,7 +47,7 @@ test("pre-transaction workflow obtains independent prices, 0x quote, route-size 
     },
     walletStateReader: async args => {
       rpcCalls++;
-      if (rpcCalls === 1) return {
+      if (!args.spenderAddress) return {
         status: "OBSERVED", chainId: 8453, inputTokenDecimals: 6, outputTokenDecimals: 18,
         gasPrice: { gwei: 0.013301904, status: "OBSERVED" }, errors: []
       };
@@ -61,7 +62,9 @@ test("pre-transaction workflow obtains independent prices, 0x quote, route-size 
       };
     },
     tokenSecurityInspector: async () => ({
-      verdict: "PASS", riskLevel: "LOW", dataStatus: "AVAILABLE", findings: [], provider: "goplus"
+      verdict: securityVerdict,
+      riskLevel: securityVerdict === "BLOCK" ? "CRITICAL" : "LOW",
+      dataStatus: "AVAILABLE", findings: [], provider: "goplus"
     }),
     spotPriceFetcher: async symbol => ({
       status: "OBSERVED",
@@ -113,6 +116,17 @@ test("pre-transaction workflow obtains independent prices, 0x quote, route-size 
   assert.ok(result.sources.some(source => source.operation === "zeroex_reference_size_quote" && source.state === "OBSERVED"));
   assert.ok(result.sources.some(source => source.operation === "input_asset_usd_price" && source.provider === "Coinbase public spot"));
   assert.equal(result.execution_performed, false);
+
+  securityVerdict = "BLOCK";
+  const blockedResult = await tool.run({
+    transactionType: "swap", chainId: 8453, inputAmount: 500,
+    inputAssetSymbol: "USDC", inputTokenAddress: USDC,
+    outputAssetSymbol: "WETH", outputTokenAddress: WETH,
+    taker: WALLET, slippageBps: 100
+  });
+  assert.equal(blockedResult.status, "REVIEW", "a live GoPlus BLOCK must be reflected in the top-level MCP status");
+  assert.equal(blockedResult.data.security.assessment, "REVIEW");
+  assert.ok(blockedResult.data.security.warnings.includes("TOKEN_SECURITY_RISK_DETECTED"));
 });
 
 test("caller-supplied VERIFIED security statuses never satisfy a transfer preflight", async () => {
