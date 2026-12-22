@@ -4,12 +4,24 @@ import {
   prepareStockSellQuote,
   SELL_MAX_USDC_NOTIONAL
 } from "../src/stockshield-sell-preparation.mjs";
+import { ZEROEX_SETTLER_REGISTRY_BASE, ZEROEX_SETTLER_OWNER_OF_SELECTOR, ZEROEX_SETTLER_PREV_SELECTOR } from "../src/zeroex-settler-registry.mjs";
 
 const STOCK = "0x1111111111111111111111111111111111111111";
 const WALLET = "0x2222222222222222222222222222222222222222";
 const SETTLER = "0x3333333333333333333333333333333333333333";
 const ALLOWANCE_HOLDER = "0x0000000000001ff3684f28c67538d4d072c22734";
 const USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
+function registryEvidence(target = SETTLER) {
+  return {
+    status: "VERIFIED", verified: true, target,
+    registryAddress: ZEROEX_SETTLER_REGISTRY_BASE, featureId: 2,
+    registeredSettlerAddress: target, matchedBy: "ownerOf", deployment: "CURRENT",
+    registryChecks: {
+      ownerOf: { selector: ZEROEX_SETTLER_OWNER_OF_SELECTOR, queried: true, result: target, matchesTarget: true },
+      prev: { selector: ZEROEX_SETTLER_PREV_SELECTOR, queried: false, result: null, matchesTarget: false }
+    }
+  };
+}
 
 function contractAudit(status = "NO_CONTRACT_RISK_SIGNAL_DETECTED", tokenAddress = STOCK, chainId = 8453) {
   return {
@@ -59,7 +71,7 @@ function quote(overrides = {}) {
     decodedTransaction: {
       operation: "ZEROEX_ALLOWANCE_HOLDER_EXEC",
       decoded: {
-        operator: WALLET,
+        operator: SETTLER,
         token: STOCK,
         amount: "125000000",
         target: SETTLER,
@@ -110,6 +122,34 @@ test("sell quote preparation fixes Base Mainnet and maps exact stock units to US
   assert.equal(result.body.transactionBroadcast, false);
 });
 
+test("sell quote accepts Settler operator even when it differs from taker, and blocks mismatches", async () => {
+  const valid = await prepareStockSellQuote(
+    { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25" },
+    {
+      proxy: async args => args.operation === "contractSecurity" ? contractAudit() : inspection(),
+      quoteInspector: async () => quote(),
+      settlerVerifier: async target => registryEvidence(target)
+    }
+  );
+  assert.equal(valid.body.checks.find(item => item.id === "transaction_decoded").status, "PASS");
+  assert.equal(valid.body.quoteReady, true);
+
+  const mismatched = await prepareStockSellQuote(
+    { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25" },
+    {
+      proxy: async args => args.operation === "contractSecurity" ? contractAudit() : inspection(),
+      quoteInspector: async () => {
+        const invalid = quote();
+        invalid.decodedTransaction.decoded.operator = WALLET;
+        return invalid;
+      },
+      settlerVerifier: async target => registryEvidence(target)
+    }
+  );
+  assert.equal(mismatched.body.checks.find(item => item.id === "transaction_decoded").status, "FAIL");
+  assert.equal(mismatched.body.quoteReady, false);
+});
+
 test("sell quote preparation blocks unverified identity before calling 0x", async () => {
   let quoteCalled = false;
   const result = await prepareStockSellQuote(
@@ -138,7 +178,7 @@ test("sell quote preparation blocks unknown market evidence before requesting a 
         return response;
       },
       quoteInspector: async () => { quoteCalled = true; return quote(); },
-      settlerVerifier: async target => ({ status: "VERIFIED", target })
+      settlerVerifier: async target => registryEvidence(SETTLER)
     }
   );
   assert.equal(result.body.quoteReady, false);
@@ -153,7 +193,7 @@ test("sell quote preparation blocks an insufficient stock-token balance after cl
     {
       proxy: async args => args.operation === "contractSecurity" ? contractAudit() : inspection(),
       quoteInspector: async () => quote({ issues: { present: true, balance: "INSUFFICIENT", simulationIncomplete: false, allowance: null } }),
-      settlerVerifier: async target => ({ status: "VERIFIED", target: SETTLER })
+      settlerVerifier: async target => registryEvidence(SETTLER)
     }
   );
   assert.equal(result.body.quoteReady, false);
@@ -204,7 +244,7 @@ test("sell quote accepts actual FastAPI clean evidence statuses", async () => {
     {
       proxy: async args => args.operation === "contractSecurity" ? contractAudit() : inspection(),
       quoteInspector: async () => quote(),
-      settlerVerifier: async target => ({ status: "VERIFIED", verified: true, target: SETTLER })
+      settlerVerifier: async target => registryEvidence(SETTLER)
     }
   );
   assert.equal(result.body.quoteReady, true);
