@@ -303,6 +303,7 @@ export function extractVerifiedBuyFill(record, receipt) {
     actualStockReceivedAtomic: stockReceived.toString(),
     stockDecimals: decimals,
     receiptBlockNumber: typeof receipt.blockNumber === "string" ? receipt.blockNumber : null,
+    receiptTransactionIndex: receipt.transactionIndex ?? null,
     gasFeeWei
   };
 }
@@ -324,53 +325,155 @@ export function calculateReconciledStockPnl({
   const wallet = String(walletAddress || "").toLowerCase();
   if (!ADDRESS_RE.test(wallet)) return { status: "UNAVAILABLE", positions: [], reason: "A connected Base wallet is required." };
 
-  const validBuys = (Array.isArray(localRecords) ? localRecords : []).filter(record =>
-    record?.kind === "BUY" &&
+  const records = Array.isArray(localRecords) ? localRecords : [];
+  const validBuy = record => record?.kind === "BUY" &&
     record.status === "CONFIRMED" &&
     String(record.walletAddress || "").toLowerCase() === wallet &&
     Number(record.chainId) === 8453 &&
     record.receiptVerified === true &&
     ADDRESS_RE.test(String(record.stockAddress || "")) &&
+    HASH_RE.test(String(record.hash || "")) &&
     /^\d+$/.test(String(record.actualUsdcSpentAtomic || "")) &&
     /^\d+$/.test(String(record.actualStockReceivedAtomic || "")) &&
     Number.isInteger(Number(record.stockDecimals)) &&
-    Number(record.stockDecimals) >= 0 && Number(record.stockDecimals) <= 36
+    Number(record.stockDecimals) >= 0 && Number(record.stockDecimals) <= 36;
+  const validSell = record => record?.kind === "SELL" &&
+    record.status === "CONFIRMED" &&
+    String(record.walletAddress || "").toLowerCase() === wallet &&
+    Number(record.chainId) === 8453 &&
+    record.receiptVerified === true &&
+    ADDRESS_RE.test(String(record.stockAddress || "")) &&
+    HASH_RE.test(String(record.hash || "")) &&
+    /^\d+$/.test(String(record.actualStockSoldAtomic || "")) &&
+    /^\d+$/.test(String(record.actualUsdcReceivedAtomic || "")) &&
+    Number.isInteger(Number(record.stockDecimals)) &&
+    Number(record.stockDecimals) >= 0 && Number(record.stockDecimals) <= 36;
+
+  const buys = records.filter(validBuy);
+  const sells = records.filter(validSell);
+  const invalidBuyCount = records.filter(record =>
+    record?.kind === "BUY" && String(record.walletAddress || "").toLowerCase() === wallet &&
+    record.status === "CONFIRMED" && record.receiptVerified !== true
+  ).length;
+  const invalidSellRecords = records.filter(record =>
+    record?.kind === "SELL" && String(record.walletAddress || "").toLowerCase() === wallet &&
+    record.status === "CONFIRMED" && record.receiptVerified !== true
+  );
+  const invalidSellCount = invalidSellRecords.length;
+  const pendingSellRecords = records.filter(record =>
+    record?.kind === "SELL" && String(record.walletAddress || "").toLowerCase() === wallet &&
+    record.status === "PENDING"
   );
 
-  const invalidBuyCount = (Array.isArray(localRecords) ? localRecords : []).filter(record =>
-    record?.kind === "BUY" &&
-    String(record.walletAddress || "").toLowerCase() === wallet &&
-    record.status === "CONFIRMED" &&
-    record.receiptVerified !== true
-  ).length;
-
-  if (!validBuys.length) {
+  if (!buys.length) {
     return {
-      status: "EMPTY",
+      status: sells.length || invalidSellCount ? "UNRECONCILED" : "EMPTY",
       positions: [],
       invalidBuyCount,
-      reason: invalidBuyCount
-        ? "Confirmed PayGuard buys exist, but their receipts do not contain a verifiable actual fill."
+      invalidSellCount,
+      realizedPnlStatus: "UNAVAILABLE",
+      reason: sells.length || invalidSellCount
+        ? "A verified buy cost basis is required before any sell can be used to calculate realized P&L."
         : "No verified PayGuard buy fills are saved in this browser for this wallet."
     };
   }
 
   const groups = new Map();
-  for (const record of validBuys) {
+  const ensureGroup = record => {
     const address = String(record.stockAddress).toLowerCase();
     let group = groups.get(address);
     if (!group) {
-      group = { address, symbol: typeof record.symbol === "string" ? record.symbol : "Stock", hashes: new Set(), quantity: 0n, cost: 0n, decimals: Number(record.stockDecimals) };
+      group = {
+        address,
+        symbol: typeof record.symbol === "string" ? record.symbol : "Stock",
+        hashes: new Set(),
+        events: [],
+        decimals: Number(record.stockDecimals),
+        precisionMismatch: false
+      };
       groups.set(address, group);
     }
-    if (group.decimals !== Number(record.stockDecimals)) {
-      group.precisionMismatch = true;
-      continue;
-    }
+    if (group.decimals !== Number(record.stockDecimals)) group.precisionMismatch = true;
     group.hashes.add(String(record.hash || "").toLowerCase());
-    group.quantity += BigInt(record.actualStockReceivedAtomic);
-    group.cost += BigInt(record.actualUsdcSpentAtomic);
+    return group;
+  };
+
+  for (const record of buys) {
+    const group = ensureGroup(record);
+    group.events.push({
+      kind: "BUY",
+      hash: String(record.hash).toLowerCase(),
+      block: record.receiptBlockNumber,
+      transactionIndex: record.receiptTransactionIndex,
+      timestamp: record.timestamp,
+      quantity: BigInt(record.actualStockReceivedAtomic),
+      usdc: BigInt(record.actualUsdcSpentAtomic)
+    });
   }
+  for (const record of sells) {
+    const group = ensureGroup(record);
+    group.events.push({
+      kind: "SELL",
+      hash: String(record.hash).toLowerCase(),
+      block: record.receiptBlockNumber,
+      transactionIndex: record.receiptTransactionIndex,
+      timestamp: record.timestamp,
+      quantity: BigInt(record.actualStockSoldAtomic),
+      usdc: BigInt(record.actualUsdcReceivedAtomic)
+    });
+  }
+  for (const record of pendingSellRecords) {
+    const stock = String(record.stockAddress || "").toLowerCase();
+    const group = groups.get(stock);
+    if (group) group.pendingSell = true;
+  }
+  for (const record of invalidSellRecords) {
+    const stock = String(record.stockAddress || "").toLowerCase();
+    const group = groups.get(stock);
+    if (group) group.invalidSell = true;
+    else for (const candidate of groups.values()) candidate.invalidSell = true;
+  }
+
+  const blockOrder = value => {
+    try {
+      if (typeof value === "string" && /^0x[0-9a-f]+$/i.test(value)) return BigInt(value);
+      if (/^\d+$/.test(String(value ?? ""))) return BigInt(value);
+    } catch { }
+    return null;
+  };
+  const transactionOrder = value => {
+    try {
+      if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) return BigInt(value);
+      if (typeof value === "string" && /^0x[0-9a-f]+$/i.test(value)) return BigInt(value);
+      if (typeof value === "string" && /^\d+$/.test(value)) return BigInt(value);
+    } catch { }
+    return null;
+  };
+  const hasAmbiguousEventOrder = events => {
+    const byBlock = new Map();
+    for (const event of events) {
+      const block = blockOrder(event.block);
+      if (block === null) return true;
+      const key = block.toString();
+      const sameBlock = byBlock.get(key) || [];
+      sameBlock.push(event);
+      byBlock.set(key, sameBlock);
+    }
+    for (const sameBlock of byBlock.values()) {
+      if (sameBlock.length < 2) continue;
+      const indexes = sameBlock.map(event => transactionOrder(event.transactionIndex));
+      if (indexes.some(index => index === null)) return true;
+      if (new Set(indexes.map(index => index.toString())).size !== indexes.length) return true;
+    }
+    return false;
+  };
+  const compareEvents = (a, b) => {
+    const ab = blockOrder(a.block), bb = blockOrder(b.block);
+    if (ab !== null && bb !== null && ab !== bb) return ab < bb ? -1 : 1;
+    const ai = transactionOrder(a.transactionIndex), bi = transactionOrder(b.transactionIndex);
+    if (ai !== null && bi !== null && ai !== bi) return ai < bi ? -1 : 1;
+    return a.hash.localeCompare(b.hash);
+  };
 
   const balanceByAddress = new Map();
   for (const holding of Array.isArray(holdings) ? holdings : []) {
@@ -387,25 +490,70 @@ export function calculateReconciledStockPnl({
 
   const positions = [];
   for (const group of groups.values()) {
+    group.events.sort(compareEvents);
+    const ambiguousEventOrder = hasAmbiguousEventOrder(group.events);
+    const lots = [];
+    let realizedProceeds = 0n;
+    let realizedCost = 0n;
+    let impossibleSell = false;
+    for (const event of group.events) {
+      if (event.quantity <= 0n) {
+        impossibleSell = true;
+        continue;
+      }
+      if (event.kind === "BUY") {
+        lots.push({ quantity: event.quantity, cost: event.usdc });
+        continue;
+      }
+      let remainingToSell = event.quantity;
+      let disposedCost = 0n;
+      while (remainingToSell > 0n && lots.length) {
+        const lot = lots[0];
+        const take = remainingToSell < lot.quantity ? remainingToSell : lot.quantity;
+        const allocatedCost = take === lot.quantity
+          ? lot.cost
+          : (lot.cost * take) / lot.quantity;
+        lot.quantity -= take;
+        lot.cost -= allocatedCost;
+        disposedCost += allocatedCost;
+        remainingToSell -= take;
+        if (lot.quantity === 0n) lots.shift();
+      }
+      if (remainingToSell > 0n) {
+        impossibleSell = true;
+        break;
+      }
+      realizedProceeds += event.usdc;
+      realizedCost += disposedCost;
+    }
+
+    const remainingQuantity = lots.reduce((sum, lot) => sum + lot.quantity, 0n);
+    const remainingCost = lots.reduce((sum, lot) => sum + lot.cost, 0n);
     const balance = balanceByAddress.get(group.address);
     const unmatchedTransfers = (Array.isArray(activityItems) ? activityItems : []).reduce((count, item) => {
       const hash = String(item?.hash || "").toLowerCase();
       if (group.hashes.has(hash)) return count;
       return count + (Array.isArray(item?.transfers) ? item.transfers.filter(transfer =>
         String(transfer?.tokenAddress || "").toLowerCase() === group.address &&
-        (String(transfer?.from || "").toLowerCase() === wallet || String(transfer?.to || "").toLowerCase() === wallet)
+        (String(transfer?.from || "").toLowerCase() === wallet ||
+         String(transfer?.to || "").toLowerCase() === wallet)
       ).length : 0);
     }, 0);
 
     let status = "COMPLETE";
     let reason = null;
+    const currentBalance = balance?.amount ?? (portfolioComplete ? 0n : null);
     if (!activityComplete || !portfolioComplete) {
       status = "PARTIAL";
       reason = "Load all available Base activity and portfolio pages before cost basis can be reconciled.";
-    } else if (group.precisionMismatch || balance?.precisionMismatch || !balance ||
-        balance.decimals !== group.decimals || balance.amount !== group.quantity || unmatchedTransfers > 0) {
+    } else if (ambiguousEventOrder || group.precisionMismatch || balance?.precisionMismatch ||
+        (balance && balance.decimals !== group.decimals) ||
+        currentBalance === null || currentBalance !== remainingQuantity ||
+        unmatchedTransfers > 0 || impossibleSell || group.invalidSell || group.pendingSell) {
       status = "UNRECONCILED";
-      reason = "Current balance or indexed transfer history includes movements not represented by verified PayGuard buys; cost basis is withheld.";
+      reason = ambiguousEventOrder
+        ? "Verified Base receipts do not provide enough block and transactionIndex data to prove FIFO order; P&L is withheld."
+        : "A sale, wallet transfer, token balance or receipt does not reconcile to the verified FIFO lot ledger; P&L is withheld.";
     }
 
     const price = prices instanceof Map ? prices.get(group.address) : prices?.[group.address];
@@ -414,20 +562,30 @@ export function calculateReconciledStockPnl({
     let currentValueUsd = null;
     let unrealizedPnlUsd = null;
     let unrealizedPnlPercent = null;
+    let realizedPnlUsd = null;
+    let realizedCostBasisUsd = null;
+    let realizedProceedsUsd = null;
     if (status === "COMPLETE") {
-      if (!Number.isFinite(currentPrice) || currentPrice <= 0) {
+      realizedCostBasisUsd = Number(realizedCost) / 1_000_000;
+      realizedProceedsUsd = Number(realizedProceeds) / 1_000_000;
+      realizedPnlUsd = (Number(realizedProceeds) - Number(realizedCost)) / 1_000_000;
+      if (remainingQuantity === 0n) {
+        costBasisUsd = 0;
+        currentValueUsd = 0;
+        unrealizedPnlUsd = 0;
+        unrealizedPnlPercent = null;
+      } else if (!Number.isFinite(currentPrice) || currentPrice <= 0) {
         status = "PRICE_UNAVAILABLE";
-        reason = "A live StockShield market price is not available for this token.";
+        reason = "A live StockShield market price is not available; realized P&L is still receipt-derived.";
       } else {
-        costBasisUsd = Number(group.cost) / 1_000_000;
-        const currentBalance = Number(group.quantity) / (10 ** group.decimals);
-        currentValueUsd = currentBalance * currentPrice;
+        costBasisUsd = Number(remainingCost) / 1_000_000;
+        currentValueUsd = Number(remainingQuantity) / (10 ** group.decimals) * currentPrice;
         unrealizedPnlUsd = currentValueUsd - costBasisUsd;
-        unrealizedPnlPercent = costBasisUsd > 0 ? (unrealizedPnlUsd / costBasisUsd) * 100 : null;
-        if (![costBasisUsd, currentValueUsd, unrealizedPnlUsd].every(Number.isFinite)) {
+        unrealizedPnlPercent = costBasisUsd > 0 ? unrealizedPnlUsd / costBasisUsd * 100 : null;
+        if (![costBasisUsd, currentValueUsd, unrealizedPnlUsd, realizedPnlUsd].every(Number.isFinite)) {
           status = "UNAVAILABLE";
-          reason = "Position size exceeds the safe numeric range for display.";
-          costBasisUsd = currentValueUsd = unrealizedPnlUsd = unrealizedPnlPercent = null;
+          reason = "Ledger amounts exceed the safe numeric range for display.";
+          costBasisUsd = currentValueUsd = unrealizedPnlUsd = realizedPnlUsd = null;
         }
       }
     }
@@ -437,33 +595,48 @@ export function calculateReconciledStockPnl({
       symbol: group.symbol,
       status,
       reason,
-      buyCount: group.hashes.size,
+      buyCount: group.events.filter(event => event.kind === "BUY").length,
+      sellCount: group.events.filter(event => event.kind === "SELL").length,
       stockDecimals: group.decimals,
-      quantityAtomic: group.quantity.toString(),
-      usdcCostAtomic: group.cost.toString(),
+      quantityAtomic: remainingQuantity.toString(),
+      usdcCostAtomic: remainingCost.toString(),
       unmatchedTransfers,
       currentPrice: Number.isFinite(currentPrice) && currentPrice > 0 ? currentPrice : null,
       costBasisUsd,
       currentValueUsd,
       unrealizedPnlUsd,
-      unrealizedPnlPercent
+      unrealizedPnlPercent,
+      realizedProceedsUsd,
+      realizedCostBasisUsd,
+      realizedPnlUsd
     });
   }
 
-  const complete = positions.filter(position => position.status === "COMPLETE");
-  const incompleteCount = positions.length - complete.length;
-  const totalCost = complete.reduce((sum, position) => sum + position.costBasisUsd, 0);
-  const totalValue = complete.reduce((sum, position) => sum + position.currentValueUsd, 0);
+  const reconciled = positions.filter(position => ["COMPLETE", "PRICE_UNAVAILABLE"].includes(position.status));
+  const incompleteCount = positions.length - reconciled.length;
+  const completeUnrealized = positions.filter(position => position.status === "COMPLETE");
+  const totalCost = completeUnrealized.reduce((sum, position) => sum + position.costBasisUsd, 0);
+  const totalValue = completeUnrealized.reduce((sum, position) => sum + position.currentValueUsd, 0);
+  const allLedgerComplete = positions.length > 0 && positions.every(position =>
+    ["COMPLETE", "PRICE_UNAVAILABLE"].includes(position.status));
+  const realizedTotal = allLedgerComplete
+    ? positions.reduce((sum, position) => sum + (position.realizedPnlUsd || 0), 0)
+    : null;
+  const hasSells = sells.length > 0;
   return {
-    status: incompleteCount ? "PARTIAL" : "COMPLETE",
+    status: incompleteCount ? "PARTIAL" : (positions.some(position => position.status === "PRICE_UNAVAILABLE") ? "PRICE_UNAVAILABLE" : "COMPLETE"),
     positions,
-    verifiedBuyCount: validBuys.length,
+    verifiedBuyCount: buys.length,
+    verifiedSellCount: sells.length,
     invalidBuyCount,
-    completePositionCount: complete.length,
+    invalidSellCount,
+    completePositionCount: completeUnrealized.length,
     incompletePositionCount: incompleteCount,
-    reconciledCostBasisUsd: complete.length ? totalCost : null,
-    reconciledCurrentValueUsd: complete.length ? totalValue : null,
-    reconciledUnrealizedPnlUsd: complete.length ? totalValue - totalCost : null,
-    realizedPnlStatus: "NOT_TRACKED"
+    reconciledCostBasisUsd: completeUnrealized.length ? totalCost : null,
+    reconciledCurrentValueUsd: completeUnrealized.length ? totalValue : null,
+    reconciledUnrealizedPnlUsd: completeUnrealized.length ? totalValue - totalCost : null,
+    realizedPnlStatus: allLedgerComplete ? (hasSells ? "COMPLETE" : "NO_CONFIRMED_SELLS") : "PARTIAL",
+    reconciledRealizedPnlUsd: allLedgerComplete ? realizedTotal : null,
+    gasExcluded: true
   };
 }

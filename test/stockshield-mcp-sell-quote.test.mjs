@@ -25,7 +25,8 @@ test("prepare_stock_sell_quote is a read-only quote-only MCP tool", async () => 
           transaction: null,
           signingEnabled: false,
           approvalGranted: false,
-          transactionBroadcast: false
+          transactionBroadcast: false,
+          safetyProof: true
         }
       };
     }
@@ -45,6 +46,8 @@ test("prepare_stock_sell_quote is a read-only quote-only MCP tool", async () => 
   assert.equal(result.data.chainId, 8453);
   assert.equal(result.data.quoteReady, true);
   assert.equal(result.data.transaction, null);
+  assert.equal(result.data.safetyProof, false, "MCP must override an upstream positive proof");
+  assert.equal(result.safetyProof, false);
   assert.equal(result.quote_ready, true);
   assert.equal(result.signing_enabled, false);
   assert.equal(result.approval_granted, false);
@@ -66,9 +69,22 @@ test("prepare_stock_sell_quote reports blocked preflight and never implies a sal
   const result = await tool.run({ stockAddress: STOCK, taker: WALLET, stockAmount: "1" });
   assert.equal(result.status, "OK");
   assert.equal(result.data.quoteReady, false);
+  assert.equal(result.data.safetyProof, false);
+  assert.equal(result.safetyProof, false);
   assert.equal(result.transaction_broadcast, false);
   assert.match(result.interpretation.headline, /sell quote is blocked/i);
   assert.match(result.interpretation.not_confirmed.join(" "), /No stock was sold/i);
+});
+
+test("prepare_stock_sell_quote pins safetyProof false when the preparer throws", async () => {
+  const definitions = createStockShieldTools({
+    sellQuotePreparer: async () => { throw new Error("provider unavailable"); }
+  });
+  const tool = definitions.find(item => item.name === "prepare_stock_sell_quote");
+  const result = await tool.run({ stockAddress: STOCK, taker: WALLET, stockAmount: "1" });
+  assert.equal(result.status, "UNAVAILABLE");
+  assert.equal(result.safetyProof, false);
+  assert.equal(result.data, null);
 });
 
 test("Claude instructions route sell estimates to quote-only tool and prohibit execution claims", () => {

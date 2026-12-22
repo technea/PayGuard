@@ -890,7 +890,8 @@ export function createStockShieldTools({
             limitations: ["This MCP tool never signs, approves, submits or broadcasts."]
           });
         }
-        const data = isObject(prepared?.body) ? prepared.body : null;
+        // Never trust an upstream or mocked positive proof for this incomplete Settler decoder.
+        const data = isObject(prepared?.body) ? { ...prepared.body, safetyProof: false } : null;
         const isInputError = prepared?.statusCode === 400;
         const isUnavailable = !data || (Number(prepared?.statusCode) >= 500);
         const resultStatus = isInputError ? "INVALID_INPUT" : isUnavailable ? "UNAVAILABLE" : "OK";
@@ -941,10 +942,12 @@ export function createStockShieldTools({
           return envelope("prepare_stock_sell_quote", now, {
             status: "UNAVAILABLE",
             errors: ["The sell quote preflight service is unavailable. No transaction was prepared."],
-            limitations: ["This tool returns a quote and checks only. It does not construct calldata or perform stock sales."]
+            limitations: ["This tool returns a quote and checks only. It does not construct calldata or perform stock sales."],
+            extra: { safetyProof: false }
           });
         }
-        const data = isObject(prepared?.body) ? prepared.body : null;
+        // This Settler version's inner DEX action is not proven. Override any upstream value.
+        const data = isObject(prepared?.body) ? { ...prepared.body, safetyProof: false } : null;
         const isInputError = prepared?.statusCode === 400;
         const isUnavailable = !data || Number(prepared?.statusCode) >= 500;
         return envelope("prepare_stock_sell_quote", now, {
@@ -966,6 +969,7 @@ export function createStockShieldTools({
           extra: {
             decision: data?.decision || "BLOCKED",
             quote_ready: data?.quoteReady === true,
+            safetyProof: false,
             signing_enabled: false,
             approval_granted: false,
             transaction_broadcast: false

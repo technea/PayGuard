@@ -1,0 +1,239 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  ZEROEX_X402_AMOUNT,
+  ZEROEX_X402_MAX_PAIR_AMOUNT,
+  ZEROEX_X402_NETWORK,
+  ZEROEX_X402_USDC,
+  buildZeroExX402Urls,
+  validateZeroExX402Challenge,
+  decodeZeroExX402Settlement,
+  verifyZeroExX402SettlementReceipt,
+  createInjectedWalletEvmSigner,
+  zeroExX402AttemptKey,
+  readZeroExX402Attempt,
+  clearZeroExX402Attempt
+} from "../public/assets/js/zeroex-x402-wallet.mjs";
+
+const WALLET = "0x1111111111111111111111111111111111111111";
+const STOCK = "0x2222222222222222222222222222222222222222";
+const RECIPIENT = "0x3333333333333333333333333333333333333333";
+const TX_HASH = "0x" + "ab".repeat(32);
+
+function challenge(resourceUrl, overrides = {}) {
+  return {
+    x402Version: 2,
+    resource: { url: resourceUrl, description: "0x paid swap API" },
+    accepts: [{
+      scheme: "exact",
+      network: ZEROEX_X402_NETWORK,
+      amount: ZEROEX_X402_AMOUNT,
+      asset: ZEROEX_X402_USDC,
+      payTo: RECIPIENT,
+      maxTimeoutSeconds: 60,
+      extra: { name: "USD Coin", version: "2", assetTransferMethod: "eip3009" }
+    }],
+    ...overrides
+  };
+}
+
+test("0x x402 URL builder creates only the official Base price and firm-quote endpoints", () => {
+  const urls = buildZeroExX402Urls({
+    sellToken: STOCK, buyToken: ZEROEX_X402_USDC, sellAmount: "125000000", taker: WALLET
+  });
+  const price = new URL(urls.priceUrl);
+  const quote = new URL(urls.quoteUrl);
+  assert.equal(price.origin, "https://agent.api.0x.org");
+  assert.equal(price.pathname, "/v1/x402/swap-allowance-holder-price/");
+  assert.equal(price.searchParams.get("chainId"), "8453");
+  assert.equal(price.searchParams.get("sellToken"), STOCK);
+  assert.equal(price.searchParams.get("buyToken"), ZEROEX_X402_USDC);
+  assert.equal(price.searchParams.get("sellAmount"), "125000000");
+  assert.equal(price.searchParams.has("taker"), false);
+  assert.equal(quote.pathname, "/v1/x402/swap-allowance-holder-quote/");
+  assert.equal(quote.searchParams.get("taker"), WALLET);
+  assert.equal(urls.perRequestAtomic, "10000");
+  assert.equal(urls.pairMaximumAtomic, "20000");
+  assert.equal(ZEROEX_X402_MAX_PAIR_AMOUNT, "20000");
+  assert.throws(() => buildZeroExX402Urls({
+    sellToken: STOCK, buyToken: STOCK, sellAmount: "1", taker: WALLET
+  }));
+});
+
+test("x402 price challenge must be v2, Base, exactly $0.01 USDC and EIP-3009", () => {
+  const url = buildZeroExX402Urls({
+    sellToken: STOCK, buyToken: ZEROEX_X402_USDC, sellAmount: "125000000", taker: WALLET
+  }).priceUrl;
+  const valid = validateZeroExX402Challenge({
+    paymentRequired: challenge(url), requestUrl: url, walletAddress: WALLET, expectedKind: "price"
+  });
+  assert.equal(valid.payTo, RECIPIENT);
+  assert.equal(valid.amount, "10000");
+  for (const bad of [
+    challenge(url, { x402Version: 1 }),
+    challenge(url, { accepts: [{ ...challenge(url).accepts[0], amount: "20000" }] }),
+    challenge(url, { accepts: [{ ...challenge(url).accepts[0], network: "eip155:84532" }] }),
+    challenge(url, { accepts: [{ ...challenge(url).accepts[0], asset: STOCK }] }),
+    challenge(url, { accepts: [{ ...challenge(url).accepts[0], extra: { name: "USD Coin", version: "2", assetTransferMethod: "permit2" } }] }),
+    challenge(url, { accepts: [{ ...challenge(url).accepts[0], payTo: "0x0000000000000000000000000000000000000000" }] }),
+    challenge(url, { accepts: [challenge(url).accepts[0], challenge(url).accepts[0]] })
+  ]) {
+    assert.throws(() => validateZeroExX402Challenge({
+      paymentRequired: bad, requestUrl: url, walletAddress: WALLET, expectedKind: "price"
+    }));
+  }
+});
+
+test("x402 quote challenge is bound to exact wallet, official URL and stable recipient", () => {
+  const urls = buildZeroExX402Urls({
+    sellToken: STOCK, buyToken: ZEROEX_X402_USDC, sellAmount: "125000000", taker: WALLET
+  });
+  const result = validateZeroExX402Challenge({
+    paymentRequired: challenge(urls.quoteUrl), requestUrl: urls.quoteUrl,
+    walletAddress: WALLET, expectedKind: "quote", expectedPayTo: RECIPIENT
+  });
+  assert.equal(result.expectedKind, "quote");
+  assert.throws(() => validateZeroExX402Challenge({
+    paymentRequired: challenge(urls.quoteUrl), requestUrl: urls.quoteUrl,
+    walletAddress: STOCK, expectedKind: "quote"
+  }));
+  assert.throws(() => validateZeroExX402Challenge({
+    paymentRequired: challenge(urls.quoteUrl), requestUrl: urls.quoteUrl,
+    walletAddress: WALLET, expectedKind: "quote", expectedPayTo: STOCK
+  }));
+  assert.throws(() => validateZeroExX402Challenge({
+    paymentRequired: challenge(urls.quoteUrl, { resource: { url: "https://attacker.invalid/steal" } }),
+    requestUrl: urls.quoteUrl, walletAddress: WALLET, expectedKind: "quote"
+  }));
+});
+
+test("PAYMENT-RESPONSE must prove settlement on Base for this payer", () => {
+  const encoded = value => Buffer.from(JSON.stringify(value)).toString("base64");
+  const settlement = {
+    success: true, network: ZEROEX_X402_NETWORK, payer: WALLET, transaction: TX_HASH
+  };
+  assert.deepEqual(decodeZeroExX402Settlement(encoded(settlement), WALLET), {
+    success: true, network: ZEROEX_X402_NETWORK, payer: WALLET, transaction: TX_HASH
+  });
+  for (const bad of [
+    { ...settlement, success: false },
+    { ...settlement, network: "eip155:84532" },
+    { ...settlement, payer: STOCK },
+    { ...settlement, transaction: "0x1234" }
+  ]) assert.throws(() => decodeZeroExX402Settlement(encoded(bad), WALLET));
+  assert.throws(() => decodeZeroExX402Settlement("", WALLET));
+});
+
+test("wallet signer permits only exact Base USDC EIP-3009 authorization to the challenge recipient", async () => {
+  const requests = [];
+  let active = { payTo: RECIPIENT };
+  const provider = { request: async request => {
+    requests.push(request);
+    return "0x" + "11".repeat(65);
+  }};
+  const signer = createInjectedWalletEvmSigner(provider, WALLET, () => active);
+  const typedData = {
+    domain: { name: "USD Coin", version: "2", chainId: 8453, verifyingContract: ZEROEX_X402_USDC },
+    types: { TransferWithAuthorization: [{ name: "from", type: "address" }] },
+    primaryType: "TransferWithAuthorization",
+    message: {
+      from: WALLET, to: RECIPIENT, value: "10000", validAfter: "0",
+      validBefore: String(Math.floor(Date.now() / 1000) + 60), nonce: "0x" + "22".repeat(32)
+    }
+  };
+  const signature = await signer.signTypedData(typedData);
+  assert.match(signature, /^0x[0-9a-f]{130}$/i);
+  assert.equal(requests[0].method, "eth_signTypedData_v4");
+  assert.equal(requests[0].params[0], WALLET);
+  await assert.rejects(() => signer.signTypedData({
+    ...typedData, message: { ...typedData.message, value: "20000" }
+  }));
+  await assert.rejects(() => signer.signTypedData({
+    ...typedData, domain: { ...typedData.domain, verifyingContract: STOCK }
+  }));
+  active = null;
+  await assert.rejects(() => signer.signTypedData(typedData));
+});
+
+
+test("x402 payment guard blocks duplicate unresolved pairs and requires wallet-history confirmation to clear", () => {
+  const values = new Map();
+  const storage = {
+    getItem: key => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: key => values.delete(key)
+  };
+  const key = zeroExX402AttemptKey({
+    walletAddress: WALLET, sellToken: STOCK, buyToken: ZEROEX_X402_USDC, sellAmount: "125000000"
+  });
+  assert.equal(readZeroExX402Attempt(storage, key), null);
+  storage.setItem(key, JSON.stringify({ state: "IN_PROGRESS", startedAt: Date.now(), signedKinds: ["price"] }));
+  assert.equal(readZeroExX402Attempt(storage, key).state, "IN_PROGRESS");
+  assert.throws(() => clearZeroExX402Attempt(storage, key), /after the user confirms/);
+  assert.equal(clearZeroExX402Attempt(storage, key, { walletHistoryChecked: true }), true);
+  assert.equal(readZeroExX402Attempt(storage, key), null);
+  storage.setItem(key, "{broken");
+  assert.equal(readZeroExX402Attempt(storage, key).state, "UNCERTAIN");
+  assert.throws(() => zeroExX402AttemptKey({
+    walletAddress: "bad", sellToken: STOCK, buyToken: ZEROEX_X402_USDC, sellAmount: "1"
+  }));
+});
+
+
+test("x402 PAYMENT-RESPONSE transaction must independently prove exact Base USDC Transfer logs", async () => {
+  const encoded = value => Buffer.from(JSON.stringify(value)).toString("base64");
+  const settlement = decodeZeroExX402Settlement(encoded({
+    success: true, network: ZEROEX_X402_NETWORK, payer: WALLET, transaction: TX_HASH
+  }), WALLET);
+  const addressTopic = value => "0x" + value.slice(2).toLowerCase().padStart(64, "0");
+  const receipt = {
+    status: "0x1",
+    transactionHash: TX_HASH,
+    to: ZEROEX_X402_USDC,
+    blockNumber: "0x123",
+    logs: [{
+      address: ZEROEX_X402_USDC,
+      topics: [
+        "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+        addressTopic(WALLET),
+        addressTopic(RECIPIENT)
+      ],
+      data: "0x" + BigInt(ZEROEX_X402_AMOUNT).toString(16).padStart(64, "0")
+    }]
+  };
+  const provider = { request: async request => {
+    if (request.method === "eth_chainId") return "0x2105";
+    if (request.method === "eth_getTransactionReceipt") return receipt;
+    throw new Error("unexpected request");
+  }};
+  const verified = await verifyZeroExX402SettlementReceipt(provider, settlement, {
+    walletAddress: WALLET, payTo: RECIPIENT
+  });
+  assert.equal(verified.verified, true);
+  assert.equal(verified.amountAtomic, "10000");
+  assert.equal(verified.asset, ZEROEX_X402_USDC);
+  assert.equal(verified.blockNumber, "0x123");
+
+  for (const badReceipt of [
+    { ...receipt, status: "0x0" },
+    { ...receipt, to: STOCK },
+    { ...receipt, logs: [] },
+    { ...receipt, logs: [{ ...receipt.logs[0], data: "0x" + "0".repeat(63) + "1" }] },
+    { ...receipt, logs: [{ ...receipt.logs[0], topics: [
+      receipt.logs[0].topics[0], addressTopic(STOCK), addressTopic(RECIPIENT)
+    ] }] }
+  ]) {
+    const badProvider = { request: async request =>
+      request.method === "eth_chainId" ? "0x2105" : badReceipt
+    };
+    await assert.rejects(() => verifyZeroExX402SettlementReceipt(badProvider, settlement, {
+      walletAddress: WALLET, payTo: RECIPIENT
+    }));
+  }
+  const wrongChain = { request: async request =>
+    request.method === "eth_chainId" ? "0x1" : receipt
+  };
+  await assert.rejects(() => verifyZeroExX402SettlementReceipt(wrongChain, settlement, {
+    walletAddress: WALLET, payTo: RECIPIENT
+  }));
+});

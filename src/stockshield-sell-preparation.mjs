@@ -14,6 +14,7 @@ import {
 } from "./zeroex-swap.mjs";
 import { verifyZeroExSettlerTarget } from "./zeroex-settler-registry.mjs";
 import { evaluateStockShieldSecurityGate } from "./stockshield-security-gate.mjs";
+import { getStockShieldFeatureFlags } from "./stockshield-feature-flags.mjs";
 
 export const SELL_MAX_USDC_NOTIONAL = 1000;
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
@@ -47,6 +48,7 @@ function blocked(message, statusCode = 400, errors = []) {
       signingEnabled: false,
       approvalGranted: false,
       transactionBroadcast: false,
+      safetyProof: false,
       readOnly: true,
       errors: [...errors, message]
     }
@@ -58,6 +60,11 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
   const quoteInspector = typeof options.quoteInspector === "function" ? options.quoteInspector : inspectZeroExQuote;
   const settlerVerifier = typeof options.settlerVerifier === "function" ? options.settlerVerifier : verifyZeroExSettlerTarget;
   const clientIp = typeof options.clientIp === "string" ? options.clientIp : undefined;
+  const featureFlags = options.featureFlags && typeof options.featureFlags === "object"
+    ? options.featureFlags
+    : getStockShieldFeatureFlags(options.env || process.env);
+  const executionEnabled = options.includeExecution === true && featureFlags.sellExecutionEnabled === true;
+  const expiresAt = new Date(Date.now() + 15_000).toISOString();
   const stockAddress = normalizeAddress(input?.stockAddress);
   const taker = normalizeAddress(input?.taker);
   const slippageBps = input?.slippageBps === undefined ? 100 : input.slippageBps;
@@ -176,6 +183,7 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
     "Estimated and minimum sell proceeds must not exceed the 1000 USDC per-order notional cap.");
 
   check("transaction_target", normalized.transaction?.to === "0x0000000000001ff3684f28c67538d4d072c22734" &&
+    typeof normalized.transaction?.data === "string" && /^0x[0-9a-f]+$/i.test(normalized.transaction.data) &&
     decoded?.operation === "ZEROEX_ALLOWANCE_HOLDER_EXEC" && outer ? "PASS" : "FAIL",
     "The unsigned quote must target the canonical Base 0x AllowanceHolder exec envelope.");
   check("transaction_value", String(normalized.transaction?.value ?? "") === "0" ? "PASS" : "FAIL",
@@ -209,7 +217,7 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
       service: "payguard-sell-quote",
       phase: "quote-and-risk-preflight",
       chainId: 8453,
-      decision: quoteReady ? "QUOTE_READY_FOR_SEPARATE_WALLET_REVIEW" : "BLOCKED",
+      decision: quoteReady ? (executionEnabled ? "READY_FOR_USER_WALLET_REVIEW" : "QUOTE_READY_FOR_SEPARATE_WALLET_REVIEW") : "BLOCKED",
       quoteReady,
       blockedBy: [...failed, ...unknown].map(item => item.id),
       securityGate: stockSecurity,
@@ -234,19 +242,27 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
           note: "A separate exact stock-token approval would be required; no approval transaction is constructed here."
         } : {})
       },
-      transaction: null,
-      executionEnabled: false,
+      transaction: quoteReady && executionEnabled ? {
+        to: normalized.transaction.to,
+        data: normalized.transaction.data,
+        value: "0",
+        ...(normalized.transaction.gas ? { gas: normalized.transaction.gas } : {})
+      } : null,
+      executionEnabled,
+      executionPrepared: quoteReady && executionEnabled,
+      expiresAt,
       signingEnabled: false,
       approvalGranted: false,
       transactionBroadcast: false,
       safetyProof: false,
       readOnly: true,
+      userWalletOnly: true,
       advisoryOnly: true,
       settlerRegistry,
       limitations: [
-        "This is quote and risk preflight only. PayGuard MCP never connects to a wallet, signs, approves, submits or broadcasts.",
-        "No executable transaction calldata is returned by this sell-quote tool.",
-        "Any stock-token approval must be separately prepared by a future user-controlled sell workflow and limited to the exact amount.",
+        "MCP callers remain read-only and never receive transaction calldata; only the browser-only sell route can expose an unsigned transaction when STOCKSHIELD_SELL_EXECUTION_ENABLED is explicitly true.",
+        "PayGuard never holds keys or signs, approves, submits or broadcasts on behalf of a wallet; the connected user's EIP-1193 wallet handles every signature and transaction.",
+        "No approval transaction is returned by the API. The browser prepares a separate exact-amount stock-token approval only after explicit user review.",
         "The 0x Settler inner DEX action payload is not fully decoded; safetyProof remains false.",
         "External holdings, transfers, tax basis and realized P&L are not reconciled by this quote."
       ]

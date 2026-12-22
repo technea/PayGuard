@@ -57,6 +57,26 @@ test("health endpoint reports read-only service mode", async () => {
   assert.equal(body.ok, true);
   assert.equal(body.paymentExecution, false);
 });
+
+test("sell quote endpoint pins safetyProof false on blocked and malformed request paths", async () => {
+  const blocked = await fetch(baseUrl + "/api/stockshield/sell-quote", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ stockAddress: "not-an-address", taker: "0x2222222222222222222222222222222222222222", stockAmount: "1" })
+  });
+  const blockedBody = await blocked.json();
+  assert.equal(blocked.status, 400);
+  assert.equal(blockedBody.decision, "BLOCKED");
+  assert.equal(blockedBody.safetyProof, false);
+
+  const malformed = await fetch(baseUrl + "/api/stockshield/sell-quote", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: "{"
+  });
+  const malformedBody = await malformed.json();
+  assert.equal(malformedBody.safetyProof, false);
+});
 test("GET /agent serves the redesigned evidence-first StockShield Agent and retains its live controls", async () => {
   const response = await fetch(baseUrl + "/agent");
   assert.equal(response.status, 200);

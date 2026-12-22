@@ -103,6 +103,8 @@ test("sell quote preparation fixes Base Mainnet and maps exact stock units to US
   assert.equal(result.body.approval.token, STOCK.toLowerCase());
   assert.equal(result.body.approval.amount, "125000000");
   assert.equal(result.body.transaction, null);
+  assert.equal(result.body.executionEnabled, false);
+  assert.ok(Date.parse(result.body.expiresAt) > Date.now());
   assert.equal(result.body.signingEnabled, false);
   assert.equal(result.body.approvalGranted, false);
   assert.equal(result.body.transactionBroadcast, false);
@@ -211,6 +213,44 @@ test("sell quote accepts actual FastAPI clean evidence statuses", async () => {
   assert.equal(result.body.checks.find(x => x.id === "stock_market_manipulation").status, "PASS");
 });
 
+
+test("sell execution quote exposes only a fresh unsigned transaction behind its independent server flag", async () => {
+  const result = await prepareStockSellQuote(
+    { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25" },
+    {
+      includeExecution: true,
+      featureFlags: { sellExecutionEnabled: true },
+      proxy: async args => args.operation === "contractSecurity" ? contractAudit() : inspection(),
+      quoteInspector: async () => quote(),
+      settlerVerifier: async target => ({ status: "VERIFIED", verified: true, target: SETTLER })
+    }
+  );
+  assert.equal(result.body.quoteReady, true);
+  assert.equal(result.body.executionEnabled, true);
+  assert.equal(result.body.executionPrepared, true);
+  assert.equal(result.body.transaction.to, ALLOWANCE_HOLDER);
+  assert.equal(result.body.transaction.data, "0x1234");
+  assert.equal(result.body.transaction.value, "0");
+  assert.equal(result.body.signingEnabled, false);
+  assert.equal(result.body.transactionBroadcast, false);
+  assert.ok(Date.parse(result.body.expiresAt) > Date.now());
+});
+
+test("sell execution flag alone cannot expose transaction data to read-only callers", async () => {
+  const result = await prepareStockSellQuote(
+    { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25" },
+    {
+      featureFlags: { sellExecutionEnabled: true },
+      proxy: async args => args.operation === "contractSecurity" ? contractAudit() : inspection(),
+      quoteInspector: async () => quote(),
+      settlerVerifier: async target => ({ status: "VERIFIED", verified: true, target: SETTLER })
+    }
+  );
+  assert.equal(result.body.quoteReady, true);
+  assert.equal(result.body.executionEnabled, false);
+  assert.equal(result.body.transaction, null);
+});
+
 test("sell quote blocks actual FastAPI stale, risk and unavailable statuses", async () => {
   for (const [key, status] of [
     ["liquidity", "ZERO_LIQUIDITY_REPORTED"],
@@ -233,5 +273,107 @@ test("sell quote blocks actual FastAPI stale, risk and unavailable statuses", as
     assert.equal(result.body.quoteReady, false);
     assert.ok(result.body.blockedBy.includes("stock_" + key));
     assert.equal(result.body.transaction, null);
+  }
+});
+
+test("safetyProof stays false and the inner-action limitation is disclosed even when every check passes", async () => {
+  for (const options of [{ includeExecution: true, featureFlags: { sellExecutionEnabled: true } }, {}]) {
+    const result = await prepareStockSellQuote(
+      { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25" },
+      {
+        ...options,
+        proxy: async args => args.operation === "contractSecurity" ? contractAudit() : inspection(),
+        quoteInspector: async () => quote(),
+        settlerVerifier: async target => ({ status: "VERIFIED", verified: true, target: SETTLER })
+      }
+    );
+    assert.equal(result.body.quoteReady, true);
+    assert.equal(result.body.safetyProof, false);
+    assert.ok(result.body.limitations.some(text => /inner DEX action payload is not fully decoded/.test(text)));
+  }
+});
+
+
+test("safetyProof is explicitly false on every sell-preparation exit path", async () => {
+  const validInput = { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25" };
+  const baseDeps = {
+    proxy: async args => args.operation === "contractSecurity" ? contractAudit() : inspection(),
+    quoteInspector: async () => quote(),
+    settlerVerifier: async target => ({ status: "VERIFIED", verified: true, target: SETTLER })
+  };
+  const scenarios = [
+    {
+      name: "invalid request",
+      input: { ...validInput, stockAddress: "not-an-address" }
+    },
+    {
+      name: "inspection throws",
+      deps: { proxy: async () => { throw new Error("RPC unavailable"); } }
+    },
+    {
+      name: "inspection returns non-200",
+      deps: { proxy: async () => ({ status: 503, body: {} }) }
+    },
+    {
+      name: "central security gate blocks",
+      deps: { proxy: async args => args.operation === "contractSecurity" ? contractAudit() : inspection("UNVERIFIED") }
+    },
+    {
+      name: "contract security evidence is unavailable",
+      deps: { proxy: async args => args.operation === "contractSecurity" ? null : inspection() }
+    },
+    {
+      name: "verified asset metadata is incomplete",
+      deps: {
+        proxy: async args => {
+          if (args.operation === "contractSecurity") return contractAudit();
+          const response = inspection();
+          response.body.evidence.authenticity.registered_asset.decimals = 99;
+          return response;
+        }
+      }
+    },
+    {
+      name: "invalid stock amount",
+      input: { ...validInput, stockAmount: "1.000000001" }
+    },
+    {
+      name: "uint256 overflow",
+      input: { ...validInput, stockAmount: (2n ** 256n).toString() }
+    },
+    {
+      name: "0x quote request throws",
+      deps: { quoteInspector: async () => { throw new Error("0x unavailable"); } }
+    },
+    {
+      name: "quote evidence is incomplete",
+      deps: {
+        quoteInspector: async () => ({
+          ...quote(),
+          normalized: { ...quote().normalized, liquidityAvailable: false }
+        })
+      }
+    },
+    {
+      name: "Settler registry evidence is unknown",
+      deps: { settlerVerifier: async target => ({ status: "UNKNOWN", verified: false, target }) }
+    },
+    {
+      name: "read-only quote is ready",
+      deps: {}
+    },
+    {
+      name: "wallet execution quote is prepared",
+      deps: {},
+      options: { includeExecution: true, featureFlags: { sellExecutionEnabled: true } }
+    }
+  ];
+
+  for (const scenario of scenarios) {
+    const result = await prepareStockSellQuote(
+      scenario.input || validInput,
+      { ...baseDeps, ...scenario.deps, ...scenario.options }
+    );
+    assert.equal(result.body.safetyProof, false, scenario.name);
   }
 });

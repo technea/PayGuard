@@ -81,6 +81,29 @@
     </div>
    </section>
   </div>
+  <div class="grid-two" style="margin-top:18px;">
+   <section class="panel" aria-labelledby="sell-title">
+    <div class="panel-head"><div><span class="step-label">STEP 03 · SALE REVIEW</span><h2 id="sell-title">Sell a tokenized stock</h2><p>Prepare a fresh Base quote, approve only the exact stock amount when required, simulate, then review the sale in your connected wallet.</p></div><span class="status warn" id="sell-badge">EXECUTION DISABLED</span></div>
+    <div class="panel-body">
+     <label class="field"><span class="field-label">Stock amount to sell · <span id="sell-stock-symbol">selected stock</span></span><input class="control" id="sellStockAmount" type="number" inputmode="decimal" min="0.00000001" step="any" value="1" autocomplete="off"></label>
+     <div class="actions" style="margin-top:14px;"><button class="secondary-button" id="getSellQuoteBtn" type="button" disabled>Check sell quote &amp; risk</button><button class="primary-button hidden" id="executeSellBtn" type="button" disabled>Review &amp; sell with wallet</button></div>
+     <div class="notice" id="sellQuoteStatus" role="status" aria-live="polite">Connect your Base wallet and select a supported stock to prepare a sale.</div>
+     <div class="summary-line" id="sellQuoteResult" style="margin-top:9px;white-space:pre-line;"></div>
+     <a class="badge hidden" id="sellExplorerLink" href="#" target="_blank" rel="noopener noreferrer" style="margin-top:9px;">View sale on BaseScan</a>
+    </div>
+    <div class="section-foot">PayGuard prepares and checks the quote. Only your connected wallet can approve or submit. The stock approval, if needed, is exact-amount and the sale is a separate wallet confirmation. Missing or incomplete receipt evidence is never counted as a completed sale.</div>
+   </section>
+   <section class="panel" aria-labelledby="x402-title">
+    <div class="panel-head"><div><span class="step-label">OPTIONAL · PAID 0x SERVICE REQUEST</span><h2 id="x402-title">0x price + firm quote</h2><p>Request an indicative price and firm quote from 0x using x402. Each request costs $0.01 USDC on Base; both together cost $0.02.</p></div><span class="status warn" id="x402-badge">PAYMENTS DISABLED</span></div>
+    <div class="panel-body">
+     <div class="summary-line" id="x402PaymentStatus" role="status" aria-live="polite">No paid request has been made. Your wallet is not charged unless you explicitly start this action and confirm it.</div>
+     <div class="actions" style="margin-top:14px;"><button class="secondary-button" id="getX402QuoteBtn" type="button" disabled>Pay $0.02 · Get price + quote</button></div>
+     <div class="summary-line" id="x402PaymentResult" style="margin-top:9px;white-space:pre-line;overflow-wrap:anywhere;"></div>
+     <button class="secondary-button hidden" id="x402ClearGuardBtn" type="button" style="margin-top:10px;">I checked Base wallet history · clear pending payment lock</button>
+    </div>
+    <div class="section-foot">Uses official x402 v2 exact EIP-3009 authorization from your connected wallet. No backend private key, Permit2 approval, or stock transaction is used. A paid quote is informational and does not execute a sale.</div>
+   </section>
+  </div>
   <section class="panel" aria-labelledby="portfolio-title">
    <div class="panel-head"><div><span class="step-label">MY WALLET · PRIVATE ADDRESS-SCOPED DATA</span><h2 id="portfolio-title">My portfolio &amp; transaction activity</h2><p>Holdings and activity are read-only views of only your connected Base wallet. Partial provider scans remain clearly labelled and are never treated as complete.</p></div><span class="status" id="portfolio-badge">NOT CHECKED</span></div>
    <div class="panel-body">
@@ -96,7 +119,7 @@
   <section class="panel" aria-labelledby="pnl-title">
    <div class="panel-head"><div><span class="step-label">MY PORTFOLIO · VERIFIED LEDGER</span><h2 id="pnl-title">My Stock P&amp;L</h2><p>Unrealized performance from verified PayGuard purchases only. Cost basis comes from actual transfer logs in independently verified Base receipts.</p></div><span class="status warn" id="pnl-badge">PENDING RECONCILIATION</span></div>
    <div class="panel-body"><div class="summary-line" id="walletPnlSummary" role="status" aria-live="polite">Connect your Base wallet to calculate verified stock P&amp;L.</div><div class="rows" id="walletPnlRows"></div></div>
-   <div class="section-foot">P&amp;L is withheld until actual buy receipts, complete indexed activity, full holdings and live prices reconcile. External/unmatched transfers remain excluded. USDC is treated as $1 for this estimate; gas is excluded. Realized P&amp;L and sell execution are not enabled in this release. Records are browser-local.</div>
+   <div class="section-foot">P&amp;L is calculated from verified Base buy and sell transfer logs using FIFO cost basis. Full wallet history, all holdings and live prices must reconcile; external/unmatched transfers and unsettled sales withhold results. USDC is treated as $1 for this estimate; network gas is excluded. Records remain browser-local.</div>
   </section>
  </main>
 </div>

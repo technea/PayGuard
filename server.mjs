@@ -27,6 +27,7 @@ import { fetchBaseTransactionReceipt } from "./src/zeroex-settler-registry.mjs";
 import { ZEROEX_ALLOWANCE_HOLDER_BASE } from "./src/zeroex-decoder.mjs";
 import { getStockShieldFeatureFlags } from "./src/stockshield-feature-flags.mjs";
 import { prepareStockBuyQuote } from "./src/stockshield-buy-preparation.mjs";
+import { prepareStockSellQuote } from "./src/stockshield-sell-preparation.mjs";
 import { fetchBaseWalletActivity } from "./src/base-wallet-dashboard.mjs";
 import { analyzeUrlWithEvidence, analyzeStockUrlWithEvidence } from "./src/url-analysis-service.mjs";
 import { inspectDomainIntelligence } from "./src/domain-intelligence.mjs";
@@ -1010,9 +1011,8 @@ async function requestHandler(req, res) {
         const expectedTo = parsed.searchParams.get("to") || undefined;
         if (!/^0x[a-fA-F0-9]{64}$/.test(hash) ||
             (expectedFrom && !/^0x[a-fA-F0-9]{40}$/.test(expectedFrom)) ||
-            (expectedTo && !/^0x[a-fA-F0-9]{40}$/.test(expectedTo)) ||
-            (expectedTo && ![BASE_USDC_ADDRESS.toLowerCase(), ZEROEX_ALLOWANCE_HOLDER_BASE.toLowerCase()].includes(expectedTo.toLowerCase()))) {
-          return sendJson(res, 400, { error: "A valid Base transaction hash and optional expected wallet/USDC/AllowanceHolder addresses are required." });
+            (expectedTo && !/^0x[a-fA-F0-9]{40}$/.test(expectedTo))) {
+          return sendJson(res, 400, { error: "A valid Base transaction hash and optional 20-byte expected sender/destination addresses are required." });
         }
         const verification = await fetchBaseTransactionReceipt(hash, { expectedFrom, expectedTo });
         statusCode = verification.status === "UNKNOWN" ? 503 : verification.status === "MISMATCH" ? 409 : verification.status === "ERROR" ? 400 : 200;
@@ -1150,6 +1150,35 @@ async function requestHandler(req, res) {
         statusCode = Number.isInteger(prepared?.statusCode) ? prepared.statusCode : 503;
         return sendJson(res, statusCode, body, { "cache-control": "no-store" });
       }
+      if (req.method === "POST" && parsed.pathname === "/api/stockshield/sell-quote") {
+        // Browser-only execution preparation. MCP keeps using prepareStockSellQuote
+        // without includeExecution, so MCP never receives executable calldata.
+        if (!checkRateLimit(clientIp)) {
+          statusCode = 429;
+          return sendJson(res, statusCode, {
+            error: "Rate limit exceeded. Try again later.",
+            safetyProof: false
+          });
+        }
+        const input = await readJson(req);
+        const prepared = await prepareStockSellQuote(input, {
+          clientIp,
+          includeExecution: true,
+          featureFlags: getStockShieldFeatureFlags()
+        });
+        const body = prepared?.body || {
+          service: "payguard-sell-quote",
+          decision: "BLOCKED",
+          quoteReady: false,
+          transaction: null,
+          executionEnabled: false,
+          safetyProof: false,
+          error: "Sell quote preparation returned no result."
+        };
+        recordVerdict("stockshield_sell_quote", body.quoteReady === true ? "UNVERIFIED" : "BLOCK");
+        statusCode = Number.isInteger(prepared?.statusCode) ? prepared.statusCode : 503;
+        return sendJson(res, statusCode, body, { "cache-control": "no-store" });
+      }
       if (req.method === "POST" && parsed.pathname === "/api/stockshield/chat") {
         const input = await readJson(req);
         const upstream = await proxyStockShieldRequest({ operation: "chat", body: input, clientIp });
@@ -1260,6 +1289,7 @@ async function requestHandler(req, res) {
     const message = statusCode >= 500 ? (process.env.NODE_ENV === "development" ? (error.stack || error.message) : "Internal error. Check server logs.") : error.message;
     const body = { error: message };
     if (requestPath === "/api/stock-url-analysis" || requestPath === "/stock-url-analysis") body.status = "ANALYSIS_ERROR";
+    if (requestPath === "/api/stockshield/sell-quote") body.safetyProof = false;
     return sendJson(res, statusCode, body);
   } finally {
     inFlight = Math.max(0, inFlight - 1);
