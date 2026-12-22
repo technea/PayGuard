@@ -356,9 +356,9 @@ Queries `GET https://api.0x.org/swap/allowance-holder/price` on Base Mainnet (`8
 - **Optional inputs:** `chainId` (`8453`), `taker`, `slippageBps`
 
 ### `payguard_inspect_zeroex_quote`
-Queries `GET https://api.0x.org/swap/allowance-holder/quote` on Base Mainnet (`8453`) to inspect a firm quote, validate `allowanceTarget` vs `issues.allowance.spender`, and decode AllowanceHolder calldata.
-- **Required inputs:** `sellToken`, `buyToken`, `sellAmount`
-- **Optional inputs:** `chainId` (`8453`), `taker`, `slippageBps`
+Queries `GET https://api.0x.org/swap/allowance-holder/quote` on Base Mainnet (`8453`) to inspect a firm quote, validate `allowanceTarget` vs `issues.allowance.spender`, and decode AllowanceHolder calldata. A valid connected wallet address is required as `taker`; this read-only inspection does not require a wallet signature.
+- **Required inputs:** `sellToken`, `buyToken`, `sellAmount`, `taker`
+- **Optional inputs:** `chainId` (`8453`), `slippageBps`
 
 ### `payguard_decode_zeroex_tx`
 Offline read-only decoder for 0x AllowanceHolder transactions (`exec(address,address,uint256,address,bytes)`, selector `0x2213bc0b`). Validates canonical Base AllowanceHolder (`0x0000000000001ff3684f28c67538d4d072c22734`), strict ABI offsets/lengths/padding, and delegates standard ERC-20 selectors to `payguard_inspect_calldata`.
