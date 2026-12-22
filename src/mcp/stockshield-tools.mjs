@@ -2050,6 +2050,8 @@ function preTransactionCalculatorTools(now, {
           ...result.limitations,
           ...(liveObservations.priceImpact ? liveObservations.priceImpact.limitations : []),
           "Independent Coinbase spot and StockShield market prices are USD references, not executable swap prices.",
+          "The 0x /price endpoint is indicative and is not a firm quote, transaction simulation or guarantee of execution output.",
+          "NO_CONTRACT_RISK_SIGNAL_DETECTED means only the configured StockShield contract checks observed no signal; it is not a complete source-code audit or proof of legal backing or custody.",
           "Wallet balances and allowances are queried only when a wallet address is voluntarily supplied."
         ],
         extra: {

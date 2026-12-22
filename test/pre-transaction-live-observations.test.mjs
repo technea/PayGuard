@@ -37,12 +37,7 @@ test("pre-transaction workflow obtains independent prices, 0x quote, route-size 
   const quoteCalls = [];
   let rpcCalls = 0;
   const tools = createStockShieldTools({
-    proxy: async args => args.operation === "contractSecurity"
-      ? { status: 200, body: {
-          status: "NO_CONTRACT_RISK_SIGNAL_DETECTED", chain_id: 8453,
-          token_address: args.address, evidence: ["CONTRACT_CONTROLS_CHECKED"]
-        } }
-      : { status: 503, body: { error: "not expected for canonical token fixture" } },
+    proxy: async () => ({ status: 503, body: { error: "not expected for canonical token fixture" } }),
     priceInspector: async args => {
       quoteCalls.push(args);
       return args.sellAmount === "500000000"

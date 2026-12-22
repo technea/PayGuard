@@ -78,8 +78,8 @@ test("noncanonical tokenized-stock symbols still resolve through the exact Coinb
         registered_asset: { address: args.address, symbol: "AAPLc", name: "Apple Inc." }
       } };
       if (args.operation === "contractSecurity") return { status: 200, body: {
-        status: "UNVERIFIED", chain_id: 8453, token_address: args.address,
-        evidence: ["OPTIONAL_CONTRACT_AUDIT_UPSTREAM_UNAVAILABLE"]
+        status: "NO_CONTRACT_RISK_SIGNAL_DETECTED", chain_id: 8453, token_address: args.address,
+        evidence: ["CONTRACT_CONTROLS_CHECKED"]
       } };
       return { status: 404, body: {} };
     },
@@ -100,7 +100,8 @@ test("noncanonical tokenized-stock symbols still resolve through the exact Coinb
 
   const result = await tool.run({
     transactionType: "swap", chainId: 8453, inputAmount: 1,
-    inputAssetSymbol: "USDC", outputAssetSymbol: "AAPLc", slippageBps: 100
+    inputAssetSymbol: "USDC", outputAssetSymbol: "AAPLc", slippageBps: 100,
+    contractAuditStatus: "VERIFIED"
   });
 
   assert.deepEqual(searchQueries, ["AAPLc"], "USDC is resolved from the canonical registry; only the tokenized stock uses StockShield search");
@@ -109,7 +110,8 @@ test("noncanonical tokenized-stock symbols still resolve through the exact Coinb
   assert.equal(result.live_observations.tokenResolution.output.status, "RESOLVED");
   assert.equal(quoteArgs[0].sellToken, USDC);
   assert.equal(quoteArgs[0].buyToken, AAPL);
-  assert.equal(result.live_observations.contractAudit.status, "UNVERIFIED");
+  assert.equal(result.live_observations.contractAudit.status, "NO_CONTRACT_RISK_SIGNAL_DETECTED");
+  assert.equal(result.data.security.contract_audit_status, "NO_CONTRACT_RISK_SIGNAL_DETECTED");
   assert.ok(result.live_observations.tokenSecurity.some(item => item.reasonCodes.includes("UNINDEXED_TOKEN")));
 });
 
