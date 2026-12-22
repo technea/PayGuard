@@ -1013,6 +1013,39 @@ export function normalizeZeroExQuoteResponse(payload, requestParams = {}) {
           `Decoded AllowanceHolder.exec amount (${decodedTransaction.decoded.amount}) does not match sellAmount (${expectedSellAmount}).`
         );
       }
+      if (requestParams.taker && decodedTransaction.decoded.operator !== requestParams.taker) {
+        addFinding(
+          "QUOTE_PARAM_MISMATCH",
+          "high",
+          "Decoded AllowanceHolder.exec operator does not match the requested taker."
+        );
+      }
+
+      const settler = decodedTransaction.decoded.settlerExecute;
+      if (settler) {
+        if (requestParams.taker && settler.recipient !== requestParams.taker) {
+          addFinding(
+            "QUOTE_PARAM_MISMATCH",
+            "high",
+            "Decoded Settler recipient does not match the requested taker."
+          );
+        }
+        const expectedBuyToken = requestParams.buyToken || buyToken;
+        if (expectedBuyToken && settler.buyToken !== expectedBuyToken) {
+          addFinding(
+            "QUOTE_PARAM_MISMATCH",
+            "high",
+            "Decoded Settler buy token does not match the requested buyToken."
+          );
+        }
+        if (minBuyAmount && BigInt(settler.minAmountOut) < BigInt(minBuyAmount)) {
+          addFinding(
+            "QUOTE_PARAM_MISMATCH",
+            "high",
+            "Decoded Settler minimum output is lower than the 0x quote minBuyAmount."
+          );
+        }
+      }
     }
   }
 
