@@ -135,6 +135,7 @@ export function isVerifiedZeroExSettlerRegistryEvidence(evidence, expectedTarget
     ownerOf?.queried === true &&
     String(ownerOf?.selector || "").toLowerCase() === ZEROEX_SETTLER_OWNER_OF_SELECTOR &&
     normalizeAddress(ownerOf?.result) !== null &&
+    normalizeAddress(ownerOf?.result) !== target &&
     ownerOf?.matchesTarget === false &&
     prev?.queried === true &&
     String(prev?.selector || "").toLowerCase() === ZEROEX_SETTLER_PREV_SELECTOR &&
