@@ -4,7 +4,7 @@ Owner-run only. Nothing here is performed by PayGuard code, MCP or CI. `producti
 
 ## Preconditions
 - [ ] Dedicated test wallet (owner-held; never share keys), funded with <= 5 USDC, a small amount of ETH for gas, and one tokenized stock worth <= 5 USD.
-- [ ] Preview deployment only. Flags enabled on Preview, never Production: `STOCKSHIELD_BUY_EXECUTION_ENABLED`, `STOCKSHIELD_SELL_EXECUTION_ENABLED`, `STOCKSHIELD_WALLET_DASHBOARD_ENABLED`, and (optional) `PAYGUARD_ZEROEX_X402_CLIENT_ENABLED`.
+- [ ] Preview deployment only. Flags enabled on Preview, never Production: `STOCKSHIELD_BUY_EXECUTION_ENABLED`, `STOCKSHIELD_SELL_EXECUTION_ENABLED`, `STOCKSHIELD_WALLET_DASHBOARD_ENABLED`, and `PAYGUARD_ZEROEX_X402_CLIENT_ENABLED` for both buy and sell quote paths.
 - [ ] 0x agent endpoints answer a browser preflight for `PAYMENT-SIGNATURE` and expose `PAYMENT-REQUIRED` / `PAYMENT-RESPONSE` (check in a browser; a failure means x402 stays disabled).
 
 ## Buy
@@ -18,9 +18,10 @@ Owner-run only. Nothing here is performed by PayGuard code, MCP or CI. `producti
 - [ ] BaseScan receipt: stock out and USDC in equal the app's reconciled actual amounts; FIFO realized P&L equals (USDC received - FIFO cost basis).
 - [ ] Reverted / rejected / timed-out paths show failure, no P&L change.
 
-## x402 (optional)
+## x402 (required before any buy or sell wallet transaction)
 - [ ] Review shows exactly 0.01 USDC per request, 0.02 total, Base, validated recipient.
-- [ ] One price + one quote pair settles; both settlement tx hashes verified on BaseScan (USDC `transferWithAuthorization`, 10000 units, payer = test wallet).
+- [ ] Buy direction (USDC → supported stock): one price + one quote pair settles; both settlement tx hashes verified on BaseScan (USDC `transferWithAuthorization`, 10000 units, payer = test wallet).
+- [ ] Sell direction (supported stock → USDC): one price + one quote pair settles; both settlement tx hashes verified on BaseScan (USDC `transferWithAuthorization`, 10000 units, payer = test wallet).
 - [ ] Reload mid-flow: the duplicate-payment lock blocks a second attempt until history is checked.
 - [ ] Payments appear only as x402 service payments, never as stock trades.
 
