@@ -7,6 +7,7 @@ import {
   ZEROEX_API_VERSION
 } from '../src/zeroex-swap.mjs';
 import { ZEROEX_ALLOWANCE_HOLDER_BASE, ZEROEX_SELECTORS } from '../src/zeroex-decoder.mjs';
+import { ZEROEX_SETTLER_REGISTRY_BASE, ZEROEX_SETTLER_OWNER_OF_SELECTOR, ZEROEX_SETTLER_PREV_SELECTOR } from "../src/zeroex-settler-registry.mjs";
 import { runSecurityAssessment } from '../src/agent/orchestrator.mjs';
 import { normalizeToolStatus } from '../src/agent/status.mjs';
 import { payGuardInspectZeroExPrice, payGuardInspectZeroExQuote, payGuardInspectZeroExQuoteTool } from '../src/plugin.mjs';
@@ -48,7 +49,7 @@ function buildSettlerExecuteData({
 }
 
 function buildQuoteExecCalldata({
-  operator = TAKER,
+  operator = SETTLER,
   token = USDC_BASE,
   amount = "1000000",
   target = SETTLER,
@@ -59,6 +60,37 @@ function buildQuoteExecCalldata({
   return ZEROEX_SELECTORS.ALLOWANCE_HOLDER_EXEC + padAddress(operator) + padAddress(token) +
     padUint256(amount) + padAddress(target) + padUint256(160) +
     padUint256(bytes.length / 2) + paddedBytes;
+}
+
+function verifiedRegistryEvidence(target = SETTLER) {
+  return {
+    status: "VERIFIED",
+    verified: true,
+    target,
+    registryAddress: ZEROEX_SETTLER_REGISTRY_BASE,
+    featureId: 2,
+    registeredSettlerAddress: target,
+    matchedBy: "ownerOf",
+    deployment: "CURRENT",
+    blockNumber: "0x1234",
+    chainId: "0x2105",
+    registryChecks: {
+      ownerOf: {
+        selector: ZEROEX_SETTLER_OWNER_OF_SELECTOR,
+        signature: "ownerOf(uint256)",
+        queried: true,
+        result: target,
+        matchesTarget: true
+      },
+      prev: {
+        selector: ZEROEX_SETTLER_PREV_SELECTOR,
+        signature: "prev(uint128)",
+        queried: false,
+        result: null,
+        matchesTarget: false
+      }
+    }
+  };
 }
 
 function mockResponse(status, body) {
@@ -731,6 +763,47 @@ test("13. Explicit null allowance is no reported allowance issue; missing and ma
   assert.equal(malformed.dataStatus, "INCOMPLETE");
 });
 
+test("quote explicitly identifies absent price impact and unavailable fee components", async () => {
+  const result = await inspectZeroExQuote(
+    { sellToken: USDC_BASE, buyToken: WETH_BASE, sellAmount: "1000000", taker: TAKER },
+    {
+      enabled: true,
+      quoteEnabled: true,
+      apiKey: "test-key",
+      fetchImpl: async () => mockResponse(200, {
+        liquidityAvailable: true,
+        sellToken: USDC_BASE,
+        buyToken: WETH_BASE,
+        sellAmount: "1000000",
+        buyAmount: "500000000000000",
+        minBuyAmount: "495000000000000",
+        allowanceTarget: ZEROEX_ALLOWANCE_HOLDER_BASE,
+        fees: {
+          zeroExFee: { amount: "1500", token: USDC_BASE },
+          integratorFee: null,
+          gasFee: null
+        },
+        issues: {
+          allowance: null,
+          balance: null,
+          simulationIncomplete: false,
+          invalidSourcesPassed: []
+        },
+        transaction: {
+          to: ZEROEX_ALLOWANCE_HOLDER_BASE,
+          data: buildQuoteExecCalldata(),
+          value: "0"
+        }
+      })
+    }
+  );
+  assert.equal(result.normalized.feeAvailability.zeroExFee, "PROVIDED");
+  assert.equal(result.normalized.feeAvailability.integratorFee, "EXPLICIT_NULL");
+  assert.equal(result.normalized.feeAvailability.gasFee, "EXPLICIT_NULL");
+  assert.equal(result.normalized.priceImpact, null);
+  assert.equal(result.normalized.priceImpactStatus, "NOT_PROVIDED");
+});
+
 test("14. MCP firm quotes verify the nested Settler against the Base registry and preserve read-only status", async () => {
   let verifiedTarget = null;
   const result = await payGuardInspectZeroExQuote(
@@ -761,20 +834,17 @@ test("14. MCP firm quotes verify the nested Settler against the Base registry an
       }),
       settlerVerifier: async target => {
         verifiedTarget = target;
-        return {
-          status: "VERIFIED",
-          verified: true,
-          target,
-          registryAddress: target,
-          deployment: "CURRENT",
-          blockNumber: "0x1234"
-        };
+        return verifiedRegistryEvidence(target);
       }
     }
   );
 
   assert.equal(verifiedTarget, SETTLER);
   assert.equal(result.settlerRegistry.status, "VERIFIED");
+  assert.equal(result.settlerRegistry.registryAddress, ZEROEX_SETTLER_REGISTRY_BASE);
+  assert.equal(result.settlerRegistry.matchedBy, "ownerOf");
+  assert.equal(result.settlerRegistry.registryChecks.ownerOf.queried, true);
+  assert.equal(result.settlerRegistry.registryChecks.prev.queried, false);
   assert.equal(result.normalized.settlerRegistry.status, "VERIFIED");
   assert.equal(result.decodedTransaction.decoded.settlerExecute.recipient, TAKER);
   assert.equal(result.decodedTransaction.decoded.settlerExecute.buyToken, WETH_BASE);
@@ -809,7 +879,7 @@ test("15. Quote rejects mismatched Settler recipient, output token, minimum outp
         transaction: {
           to: ZEROEX_ALLOWANCE_HOLDER_BASE,
           data: buildQuoteExecCalldata({
-            operator: SETTLER,
+            operator: TAKER,
             innerData: buildSettlerExecuteData({
               recipient: SETTLER,
               buyToken: USDC_BASE,
@@ -826,7 +896,7 @@ test("15. Quote rejects mismatched Settler recipient, output token, minimum outp
   const mismatchMessages = result.findings
     .filter(item => item.code === "QUOTE_PARAM_MISMATCH")
     .map(item => item.message);
-  assert.ok(mismatchMessages.some(message => /operator.*taker/i.test(message)));
+  assert.ok(mismatchMessages.some(message => /operator.*Settler/i.test(message)));
   assert.ok(mismatchMessages.some(message => /recipient.*taker/i.test(message)));
   assert.ok(mismatchMessages.some(message => /buy token.*buyToken/i.test(message)));
   assert.ok(mismatchMessages.some(message => /minimum output.*minBuyAmount/i.test(message)));
@@ -862,14 +932,7 @@ test("16. Registry response must affirm the exact Settler target embedded in the
           value: "0"
         }
       }),
-      settlerVerifier: async target => ({
-        status: "VERIFIED",
-        verified: true,
-        target: "0x9999999999999999999999999999999999999999",
-        registryAddress: "0x9999999999999999999999999999999999999999",
-        deployment: "CURRENT",
-        blockNumber: "0x1234"
-      })
+      settlerVerifier: async () => verifiedRegistryEvidence("0x9999999999999999999999999999999999999999")
     }
   );
 
