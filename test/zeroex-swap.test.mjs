@@ -182,7 +182,8 @@ test('4. Rate limit (429) and auth failure (401) fail closed without retrying', 
     {
       sellToken: USDC_BASE,
       buyToken: WETH_BASE,
-      sellAmount: '1000000'
+      sellAmount: '1000000',
+      taker: TAKER
     },
     {
       enabled: true,
@@ -349,7 +350,8 @@ test('7. Missing allowance info and allowanceTarget/spender mismatch are flagged
     {
       sellToken: USDC_BASE,
       buyToken: WETH_BASE,
-      sellAmount: '1000000'
+      sellAmount: '1000000',
+      taker: TAKER
     },
     {
       enabled: true,
@@ -508,7 +510,8 @@ test('11. Quote parameter mismatch and provider issues (invalidSourcesPassed, ba
     {
       sellToken: USDC_BASE,
       buyToken: WETH_BASE,
-      sellAmount: '1000000'
+      sellAmount: '1000000',
+      taker: TAKER
     },
     {
       enabled: true,
