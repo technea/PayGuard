@@ -8,6 +8,7 @@ import {
   ZEROEX_SETTLER_OWNER_OF_SELECTOR,
   ZEROEX_SETTLER_PREV_SELECTOR
 } from "../src/zeroex-settler-registry.mjs";
+import { isVerifiedZeroExSettlerRegistryEvidence } from "../src/zeroex-swap.mjs";
 
 const TAKER = "0x1111111111111111111111111111111111111111";
 const STOCK = "0x2222222222222222222222222222222222222222";
@@ -105,6 +106,10 @@ test("verifies current Settler from Base registry at a single block", async () =
   assert.equal(result.registryChecks.ownerOf.matchesTarget, true);
   assert.equal(result.registryChecks.prev.queried, false, "prev must not be queried when ownerOf already matches");
   assert.equal(result.registryChecks.prev.result, null);
+  assert.equal(isVerifiedZeroExSettlerRegistryEvidence(result, CURRENT), true);
+  assert.equal(isVerifiedZeroExSettlerRegistryEvidence({
+    ...result, registryAddress: CURRENT
+  }, CURRENT), false, "the Settler address must never be accepted as the registry contract");
   assert.equal(calls.filter(call => call.method === "eth_call").length, 1);
   assert.equal(calls.at(-1).params[0].to, ZEROEX_SETTLER_REGISTRY_BASE);
   assert.equal(calls.at(-1).params[0].data, ZEROEX_SETTLER_OWNER_OF_SELECTOR + word(2));
@@ -134,6 +139,7 @@ test("supports the previous Settler only for 0x API deployment dwell time", asyn
   assert.equal(result.registryChecks.prev.queried, true);
   assert.equal(result.registryChecks.prev.result, PREVIOUS);
   assert.equal(result.registryChecks.prev.matchesTarget, true);
+  assert.equal(isVerifiedZeroExSettlerRegistryEvidence(result, PREVIOUS), true);
   assert.equal(ethCall, 2);
 });
 
