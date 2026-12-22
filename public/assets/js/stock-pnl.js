@@ -1407,7 +1407,7 @@
           "Payment token: Base USDC",
           "Payment method: EIP-3009 typed-data signature from your connected wallet", "",
           "Your wallet will ask you to sign two API payment authorizations. These are not stock-token approvals and do not execute a stock trade.", "Continue?"
-        ].join("\\n"))
+        ].join("\n"))
       });
       const price = result.price || {};
       const quote = result.quote || {};
@@ -1415,8 +1415,8 @@
       if (norm(quote.sellToken) !== norm(sellToken) || norm(quote.buyToken) !== norm(buyToken) ||
           String(quote.sellAmount || "") !== String(sellAmountAtomic) ||
           (quote.taker && norm(quote.taker) !== norm(walletAddress)) ||
-          !/^\\d+$/.test(String(quote.buyAmount || "")) ||
-          !/^\\d+$/.test(String(quote.minBuyAmount || "")) ||
+          !/^\d+$/.test(String(quote.buyAmount || "")) ||
+          !/^\d+$/.test(String(quote.minBuyAmount || "")) ||
           BigInt(quote.minBuyAmount) <= 0n || BigInt(quote.buyAmount) < BigInt(quote.minBuyAmount)) {
         throw new Error("The paid 0x firm quote does not match the exact wallet, token pair, sell amount or minimum-output fields. Payment state is retained; do not retry until reviewed.");
       }
@@ -1442,7 +1442,7 @@
         "  Minimum output: " + formatUnits(String(quote.minBuyAmount), outputDecimals) + " " + outputSymbol,
         "  Settler / target: " + pick(quote.transaction || {}, "to"), "",
         "The matching paid x402 pair is recorded for 120 seconds. The independent StockShield gate must still pass before any wallet approval or stock transaction."
-      ].join("\\n");
+      ].join("\n");
       $x402Badge.textContent = "SETTLED · $0.02";
       $x402Badge.className = "status ok";
       $x402Status.textContent = "Both paid API requests settled on Base for " + shortAddress(walletAddress) + ".";
@@ -1462,7 +1462,7 @@
             if (paidTransactions.length) {
               $x402Result.textContent = ["Payment state: " + state.state, "Base-verified settlement transaction(s):",
                 ...paidTransactions.map((hash, index) => (index + 1) + ". " + hash),
-                "The x402 pair did not finish. Do not retry until you have checked the wallet and these Base transactions."].join("\\n");
+                "The x402 pair did not finish. Do not retry until you have checked the wallet and these Base transactions."].join("\n");
             } else if (state.signedKinds?.length) {
               $x402Result.textContent = "Wallet signature(s) were made for: " + state.signedKinds.join(", ") +
                 ". The settlement response could not be fully confirmed; inspect Base wallet activity before clearing the payment lock.";
@@ -1510,7 +1510,7 @@
         "Clearing this lock can permit a second $0.01 request and may charge again if the first payment settled.",
         "",
         "Continue only after you have checked BaseScan and confirmed no unresolved payment remains."
-      ].join("\\n"));
+      ].join("\n"));
       if (confirmed !== true) return;
       x402.clearZeroExX402Attempt(window.localStorage, key, { walletHistoryChecked: true });
       $x402ClearGuard.classList.add("hidden");
