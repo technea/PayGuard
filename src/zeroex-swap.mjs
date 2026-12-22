@@ -124,10 +124,47 @@ function sanitizeErrorMessage(err) {
   return raw
     .replace(/0x-api-key\s*[:=]\s*[^\s,;]+/gi, "0x-api-key=[REDACTED]")
     .replace(/bearer\s+[^\s,;]+/gi, "Bearer [REDACTED]")
-    .slice(0, 300);
+    .replace(/(api[-_ ]?key|authorization|access[_ -]?token)\s*[:=]\s*[^\s,;]+/gi, "$1=[REDACTED]")
+    .replace(/[\r\n\t]+/g, " ")
+    .slice(0, 240);
 }
 
-function baseFailClosedResult({ endpoint, chainId, reasonCode, severity = "medium", message, dataStatus }) {
+async function readProviderErrorDetails(response) {
+  const details = { providerHttpStatus: Number.isInteger(response?.status) ? response.status : null };
+  let rawText = "";
+  try {
+    rawText = await response.text();
+  } catch {
+    return details;
+  }
+  if (typeof rawText !== "string" || rawText.length > 32 * 1024) return details;
+  let payload;
+  try {
+    payload = JSON.parse(rawText);
+  } catch {
+    return details;
+  }
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return details;
+  const nested = payload.error && typeof payload.error === "object" && !Array.isArray(payload.error)
+    ? payload.error : {};
+  const rawCode = payload.code ?? payload.errorCode ?? payload.reasonCode ?? nested.code;
+  if (typeof rawCode === "string" || (typeof rawCode === "number" && Number.isSafeInteger(rawCode))) {
+    const code = String(rawCode);
+    if (/^[A-Za-z0-9_.:-]{1,100}$/.test(code)) details.providerErrorCode = code;
+  }
+  const rawMessage = [
+    payload.reason,
+    payload.message,
+    payload.error_description,
+    typeof payload.error === "string" ? payload.error : null,
+    nested.message,
+    nested.reason
+  ].find(value => typeof value === "string" && value.trim());
+  if (rawMessage) details.providerMessage = sanitizeErrorMessage(rawMessage);
+  return details;
+}
+
+function baseFailClosedResult({ endpoint, chainId, reasonCode, severity = "medium", message, dataStatus, providerHttpStatus, providerErrorCode, providerMessage }) {
   return {
     verdict: "UNVERIFIED",
     riskLevel: "UNKNOWN",
@@ -135,6 +172,9 @@ function baseFailClosedResult({ endpoint, chainId, reasonCode, severity = "mediu
     endpoint,
     chainId: chainId || null,
     dataStatus,
+    ...(Number.isInteger(providerHttpStatus) ? { providerHttpStatus } : {}),
+    ...(providerErrorCode ? { providerErrorCode } : {}),
+    ...(providerMessage ? { providerMessage } : {}),
     findings: [{ code: reasonCode, severity, message }],
     reasonCodes: [reasonCode],
     normalized: null,
@@ -425,6 +465,11 @@ async function requestZeroExEndpoint(endpointPath, input = {}, trustedOptions = 
     }
 
     if (response.status === 400 || response.status === 404 || response.status === 422) {
+      const providerDetails = await readProviderErrorDetails(response);
+      const providerContext = [
+        providerDetails.providerErrorCode ? `provider code ${providerDetails.providerErrorCode}` : null,
+        providerDetails.providerMessage || null
+      ].filter(Boolean).join(": ");
       return {
         ok: false,
         errorResult: baseFailClosedResult({
@@ -432,8 +477,9 @@ async function requestZeroExEndpoint(endpointPath, input = {}, trustedOptions = 
           chainId: validated.normalized.chainId,
           reasonCode: "PROVIDER_REJECTED_REQUEST",
           severity: "medium",
-          message: `0x API rejected the request (HTTP ${response.status}).`,
-          dataStatus: "UNAVAILABLE"
+          message: `0x API rejected the request (HTTP ${response.status})${providerContext ? `: ${providerContext}` : "."}`,
+          dataStatus: "UNAVAILABLE",
+          ...providerDetails
         })
       };
     }

@@ -271,6 +271,29 @@ test('5. Timeouts do not retry; malformed JSON fails closed; 503 retries once wi
   assert.ok(malformedRes.reasonCodes.includes('MALFORMED_JSON'));
 });
 
+test('5b. HTTP 400/422 provider rejections preserve sanitized 0x diagnostics', async () => {
+  const secret = "super-secret-provider-key";
+  const result = await inspectZeroExPrice(
+    { sellToken: USDC_BASE, buyToken: WETH_BASE, sellAmount: "1000000" },
+    {
+      enabled: true, priceEnabled: true, apiKey: "test-key",
+      fetchImpl: async () => mockResponse(422, {
+        code: "RWA_ACCESS_REQUIRED",
+        message: "Token pair is not enabled for this account; api-key: " + secret
+      })
+    }
+  );
+  assert.equal(result.verdict, "UNVERIFIED");
+  assert.equal(result.dataStatus, "UNAVAILABLE");
+  assert.ok(result.reasonCodes.includes("PROVIDER_REJECTED_REQUEST"));
+  assert.equal(result.providerHttpStatus, 422);
+  assert.equal(result.providerErrorCode, "RWA_ACCESS_REQUIRED");
+  assert.match(result.providerMessage, /Token pair is not enabled/);
+  assert.doesNotMatch(JSON.stringify(result), new RegExp(secret));
+  assert.equal(result.safetyProof, false);
+  assert.equal(result.executionBlocked, true);
+});
+
 test('6. Quote adapter decodes AllowanceHolder.exec, keeps allowanceTarget & issues.allowance.spender separate, and handles incomplete simulation', async () => {
   const res = await inspectZeroExQuote(
     {

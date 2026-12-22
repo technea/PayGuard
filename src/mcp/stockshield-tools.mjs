@@ -32,6 +32,7 @@ import {
 } from "../wallet-token-scanner.mjs";
 
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
+const CONTRACT_AUDIT_STATUSES = new Set(["CONTRACT_SECURITY_RISK", "CONTRACT_SECURITY_CAUTION", "NO_CONTRACT_RISK_SIGNAL_DETECTED", "UNVERIFIED"]);
 const SOURCE = "PayGuard StockShield backend";
 
 export const CALCULATOR_DEFAULTS = Object.freeze({
@@ -1451,7 +1452,7 @@ function preTransactionCalculatorTools(now, {
   return [backendTool({
     name: "calculate_pre_transaction_safety",
     title: "Pre-transaction safety and cost calculator (read-only)",
-    description: "Build a read-only preflight report using the existing Base market, 0x price, GoPlus token-security and Base RPC services. For Base swaps, provide asset names or symbols only: PayGuard resolves each through its existing Base asset directory, then verifies the exact match before requesting quotes and security observations. Contract addresses are resolved internally; users normally do not provide them. Ambiguous or unknown names stop live checks rather than guessing. A wallet address is optional. Missing provider observations remain null. Never signs, approves, submits, broadcasts or executes.",
+    description: "Build a read-only preflight report using existing Base market, 0x price, GoPlus token-security, StockShield contract-security and Base RPC services. For Base swaps, provide asset names or symbols only: PayGuard first resolves exact matches from its canonical Base registry (including USDC), then uses the Coinbase tokenized-stock directory only for noncanonical tokenized-stock assets. Ambiguous, unknown or unavailable names stop live quote/security checks rather than guessing. Caller-supplied identity, contract-audit and spender statuses are ignored; only independent observations can satisfy those checks. A wallet address is optional. Missing provider observations remain null. Never signs, approves, submits, broadcasts or executes.",
     schema: {
       type: "object", additionalProperties: false,
       required: ["transactionType", "chainId", "inputAmount"],
@@ -1459,12 +1460,12 @@ function preTransactionCalculatorTools(now, {
         transactionType: { type: "string", enum: ["swap", "transfer", "approval"] },
         chainId: { type: "integer", minimum: 1 },
         inputAmount: { type: "number", exclusiveMinimum: 0 },
-        inputAssetSymbol: { type: "string", minLength: 1, maxLength: 100, description: "Asset ticker or exact asset name. PayGuard resolves it to one trusted Base token; do not provide a contract address." },
-        inputAssetName: { type: "string", minLength: 1, maxLength: 100, description: "Optional exact asset name; PayGuard resolves it through the existing Base asset directory." },
+        inputAssetSymbol: { type: "string", minLength: 1, maxLength: 100, description: "Asset ticker or exact asset name. PayGuard resolves canonical Base assets first, then exact Coinbase tokenized-stock matches; ambiguous or unknown names are not guessed." },
+        inputAssetName: { type: "string", minLength: 1, maxLength: 100, description: "Optional exact asset name; PayGuard resolves it through the canonical Base registry or exact Coinbase tokenized-stock directory match." },
         inputAssetPriceUsd: { type: "number", exclusiveMinimum: 0 },
         inputTokenAddress: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "Optional advanced compatibility field. Normally omit; PayGuard resolves the asset name/symbol automatically." },
-        outputAssetSymbol: { type: "string", minLength: 1, maxLength: 100, description: "Output asset ticker or exact asset name. PayGuard resolves it automatically." },
-        outputAssetName: { type: "string", minLength: 1, maxLength: 100, description: "Optional exact output asset name." },
+        outputAssetSymbol: { type: "string", minLength: 1, maxLength: 100, description: "Output asset ticker or exact asset name. PayGuard resolves canonical Base assets first, then exact Coinbase tokenized-stock matches." },
+        outputAssetName: { type: "string", minLength: 1, maxLength: 100, description: "Optional exact output asset name; resolved using the same exact-match rules as the output ticker." },
         outputAssetPriceUsd: { type: "number", exclusiveMinimum: 0 },
         quotedOutputAmount: { type: "number", minimum: 0 },
         outputTokenAddress: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "Optional advanced compatibility field. Normally omit; PayGuard resolves the output asset name/symbol automatically." },
@@ -1481,17 +1482,32 @@ function preTransactionCalculatorTools(now, {
         unlimitedApproval: { type: "boolean" },
         approvalAmount: { type: "number", minimum: 0 },
         approvalTokenPriceUsd: { type: "number", exclusiveMinimum: 0 },
-        tokenIdentityStatus: { type: "string", enum: ["VERIFIED", "UNVERIFIED", "NOT_CHECKED", "PARTIAL", "UNKNOWN"] },
-        contractAuditStatus: { type: "string", enum: ["VERIFIED", "UNVERIFIED", "NOT_CHECKED", "PARTIAL", "UNKNOWN"] },
-        spenderStatus: { type: "string", enum: ["VERIFIED", "UNVERIFIED", "NOT_CHECKED", "PARTIAL", "UNKNOWN"] }
+        tokenIdentityStatus: { type: "string", enum: ["VERIFIED", "UNVERIFIED", "NOT_CHECKED", "PARTIAL", "UNKNOWN"], description: "Legacy compatibility input only. Caller-supplied identity status is ignored; PayGuard independently verifies the canonical registry or exact tokenized-stock directory match." },
+        contractAuditStatus: { type: "string", enum: ["VERIFIED", "UNVERIFIED", "NOT_CHECKED", "PARTIAL", "UNKNOWN", "CONTRACT_SECURITY_RISK", "CONTRACT_SECURITY_CAUTION", "NO_CONTRACT_RISK_SIGNAL_DETECTED"], description: "Legacy compatibility input only. Caller-supplied audit status is ignored; PayGuard obtains its own contract-security observation." },
+        spenderStatus: { type: "string", enum: ["VERIFIED", "UNVERIFIED", "NOT_CHECKED", "PARTIAL", "UNKNOWN"], description: "Legacy compatibility input only. Caller-supplied spender status is ignored; PayGuard checks the returned 0x spender against the canonical AllowanceHolder and verifies Base RPC contract code." }
       }
     },
     async run(input) {
       const calcInput = { ...input };
+      const callerSuppliedSecurityFields = ["tokenIdentityStatus", "contractAuditStatus", "spenderStatus"]
+        .filter(field => input[field] !== undefined);
+      for (const field of ["tokenIdentityStatus", "contractAuditStatus", "spenderStatus"]) delete calcInput[field];
+      calcInput.tokenIdentityStatus = "NOT_CHECKED";
+      calcInput.contractAuditStatus = "NOT_CHECKED";
+      calcInput.spenderStatus = "NOT_CHECKED";
       const liveObservedFields = new Set();
       const sources = [];
       const liveObservations = {};
       const nowIso = () => now().toISOString();
+      if (callerSuppliedSecurityFields.length) {
+        sources.push({
+          operation: "caller_supplied_security_statuses",
+          state: "IGNORED",
+          fields: callerSuppliedSecurityFields,
+          observed_at: nowIso(),
+          note: "Caller-supplied identity, contract-audit and spender statuses never satisfy the security gate."
+        });
+      }
       let inputAddress = typeof input.inputTokenAddress === "string" ? input.inputTokenAddress.toLowerCase() : null;
       let outputAddress = typeof input.outputTokenAddress === "string" ? input.outputTokenAddress.toLowerCase() : null;
       const walletAddress = typeof input.taker === "string" ? input.taker : (typeof input.walletAddress === "string" ? input.walletAddress : null);
@@ -1503,6 +1519,44 @@ function preTransactionCalculatorTools(now, {
           return { status: "ADDRESS_SUPPLIED", requested, address: suppliedAddress, source: "caller-supplied compatibility address" };
         }
         if (!requested) return { status: "NOT_REQUESTED", requested: null, address: null };
+        const normalizedQuery = requested.trim().toLowerCase();
+        const canonicalMatches = Object.entries(OFFICIAL_BASE_TOKENS)
+          .filter(([, asset]) =>
+            String(asset?.symbol || "").trim().toLowerCase() === normalizedQuery ||
+            String(asset?.name || "").trim().toLowerCase() === normalizedQuery
+          );
+        const canonicalUnique = [...new Map(canonicalMatches.map(([address, asset]) => [address.toLowerCase(), { address: address.toLowerCase(), asset }])).values()];
+        if (canonicalUnique.length === 1) {
+          const { address, asset } = canonicalUnique[0];
+          const result = {
+            status: "RESOLVED", requested, address,
+            symbol: asset.symbol, name: asset.name, chainId: 8453,
+            source: "PayGuard canonical Base asset registry"
+          };
+          sources.push({
+            operation: side + "_asset_name_resolution",
+            state: result.status,
+            provider: result.source,
+            requested,
+            address
+          });
+          return result;
+        }
+        if (canonicalUnique.length > 1) {
+          const result = {
+            status: "AMBIGUOUS", requested, address: null,
+            candidates: canonicalUnique.map(({ address, asset }) => ({
+              address, symbol: asset.symbol, name: asset.name, chainId: 8453
+            }))
+          };
+          sources.push({
+            operation: side + "_asset_name_resolution",
+            state: result.status,
+            provider: "PayGuard canonical Base asset registry",
+            requested
+          });
+          return result;
+        }
         const searched = await call(proxy, { operation: "search", query: requested }, now);
         const matches = Array.isArray(searched.body?.matches) ? searched.body.matches : [];
         const exactMatches = matches.filter(match => {
@@ -1521,7 +1575,7 @@ function preTransactionCalculatorTools(now, {
               requested, address: null, candidates: matches.slice(0, 5).map(match => ({
                 symbol: match?.symbol || null, name: match?.name || null, chainId: match?.chain_id ?? match?.chainId ?? 8453
               })) };
-        sources.push({ ...searched.source, operation: side + "_asset_name_resolution", state: result.status, provider: "Existing PayGuard Base asset directory", requested });
+        sources.push({ ...searched.source, operation: side + "_asset_name_resolution", state: result.status, provider: "Coinbase tokenized-stock directory", requested });
         return result;
       };
 
@@ -1614,7 +1668,10 @@ function preTransactionCalculatorTools(now, {
               chain_id: 8453,
               provider: mainQuote?.provider || "0x-v2",
               endpoint: mainQuote?.endpoint || "/swap/allowance-holder/price",
-              ...(mainQuote?.reasonCodes?.length ? { reason_codes: mainQuote.reasonCodes } : {})
+              ...(mainQuote?.reasonCodes?.length ? { reason_codes: mainQuote.reasonCodes } : {}),
+              ...(Number.isInteger(mainQuote?.providerHttpStatus) ? { provider_http_status: mainQuote.providerHttpStatus } : {}),
+              ...(mainQuote?.providerErrorCode ? { provider_error_code: mainQuote.providerErrorCode } : {}),
+              ...(mainQuote?.providerMessage ? { provider_message: mainQuote.providerMessage } : {})
             });
             if (liveQuoteReady && outputDecimals !== null) {
               const quotedAmount = atomicAmountToNumber(n.buyAmount, outputDecimals);
@@ -1689,11 +1746,60 @@ function preTransactionCalculatorTools(now, {
           tokenIdentityObservation(inputAddress, proxy, now),
           tokenIdentityObservation(outputAddress, proxy, now),
           Promise.resolve().then(() => tokenSecurityInspector({ chainId: "8453", contractAddress: inputAddress })),
-          Promise.resolve().then(() => tokenSecurityInspector({ chainId: "8453", contractAddress: outputAddress }))
+          Promise.resolve().then(() => tokenSecurityInspector({ chainId: "8453", contractAddress: outputAddress })),
+          Promise.all([
+            { side: "input", address: inputAddress },
+            { side: "output", address: outputAddress }
+          ].filter(target =>
+            ADDRESS_RE.test(target.address || "") && !OFFICIAL_BASE_TOKENS[target.address.toLowerCase()]
+          ).map(async target => ({
+            ...target,
+            ...(await call(proxy, { operation: "contractSecurity", address: target.address }, now))
+          })))
         ].map(p => Promise.resolve(p).catch(error => ({ status: "UNAVAILABLE", error: error?.message || "Provider lookup failed." }))));
         [inputPrice, outputPrice, nativePrice] = priceJobs.slice(0, 3);
         identityResults = priceJobs.slice(3, 5);
         securityResults = priceJobs.slice(5, 7);
+        const contractAuditResults = Array.isArray(priceJobs[7]) ? priceJobs[7] : [];
+        const contractAuditChecks = contractAuditResults.map(result => {
+          const raw = result?.ok && isObject(result.body) ? result.body : null;
+          const addressMatches = raw?.chain_id === 8453 &&
+            String(raw?.token_address || "").toLowerCase() === String(result.address || "").toLowerCase();
+          const status = addressMatches && CONTRACT_AUDIT_STATUSES.has(raw?.status)
+            ? raw.status : "UNVERIFIED";
+          return {
+            side: result.side,
+            tokenAddress: result.address,
+            status,
+            evidence: Array.isArray(raw?.evidence) ? raw.evidence : [],
+            reasonCode: raw?.reason_code || null,
+            buyTaxPct: finite(raw?.buy_tax_pct),
+            sellTaxPct: finite(raw?.sell_tax_pct),
+            observedAt: nowIso(),
+            error: result.ok ? null : (result.source?.error || "Contract-security observation unavailable.")
+          };
+        });
+        const contractAuditStatus = contractAuditChecks.length === 0 ? "NOT_CHECKED"
+          : contractAuditChecks.some(check => check.status === "CONTRACT_SECURITY_RISK") ? "CONTRACT_SECURITY_RISK"
+          : contractAuditChecks.some(check => check.status === "CONTRACT_SECURITY_CAUTION") ? "CONTRACT_SECURITY_CAUTION"
+          : contractAuditChecks.every(check => check.status === "NO_CONTRACT_RISK_SIGNAL_DETECTED") ? "NO_CONTRACT_RISK_SIGNAL_DETECTED"
+          : "UNVERIFIED";
+        calcInput.contractAuditStatus = contractAuditStatus;
+        if (contractAuditChecks.length) liveObservedFields.add("contractAuditStatus");
+        liveObservations.contractAudit = { status: contractAuditStatus, checks: contractAuditChecks };
+        for (const check of contractAuditChecks) {
+          sources.push({
+            operation: check.side + "_contract_audit",
+            state: check.status,
+            provider: "PayGuard StockShield contract-security",
+            chain_id: 8453,
+            token_address: check.tokenAddress,
+            evidence: check.evidence,
+            ...(check.reasonCode ? { reason_code: check.reasonCode } : {}),
+            ...(check.error ? { error: check.error } : {}),
+            observed_at: check.observedAt
+          });
+        }
         for (const [operation, observation] of [
           ["input_asset_usd_price", inputPrice],
           ["output_asset_usd_price", outputPrice],
@@ -1805,9 +1911,8 @@ function preTransactionCalculatorTools(now, {
               : [inputIdentity, outputIdentity].some(status => status === "PARTIAL" || status === "VERIFIED") ? "PARTIAL" : "NOT_CHECKED";
           liveObservedFields.add("tokenIdentityStatus");
         } else if (input.tokenIdentityStatus === undefined) calcInput.tokenIdentityStatus = "NOT_CHECKED";
-        // GoPlus token-risk findings do not establish source-code audit status.
-        // Preserve a caller-supplied audit observation; otherwise remain NOT_CHECKED.
-        calcInput.contractAuditStatus = input.contractAuditStatus ?? "NOT_CHECKED";
+        // Contract-audit status is populated only from the live StockShield contract-security
+        // response above. Caller-supplied values are discarded before any calculation.
         const spenderCodeVerified = finalRpc?.spender?.status === "OBSERVED" && finalRpc?.spender?.hasCode === true;
         const canonicalSpender = spenderEvidence?.allowanceTarget === ZEROEX_ALLOWANCE_HOLDER_BASE.toLowerCase();
         const spenderReportedConsistently = !spenderEvidence?.issueSpender || spenderEvidence.issueSpender === ZEROEX_ALLOWANCE_HOLDER_BASE.toLowerCase();
@@ -1852,7 +1957,11 @@ function preTransactionCalculatorTools(now, {
           fees: normalizedPrice(mainQuote).fees,
           gas: quoteRaw(mainQuote).gas ?? null,
           gasPriceWei: quoteRaw(mainQuote).gasPrice ?? null,
-          totalNetworkFeeWei: quoteRaw(mainQuote).totalNetworkFee ?? null
+          totalNetworkFeeWei: quoteRaw(mainQuote).totalNetworkFee ?? null,
+          reasonCodes: Array.isArray(mainQuote.reasonCodes) ? mainQuote.reasonCodes : [],
+          providerHttpStatus: mainQuote.providerHttpStatus ?? null,
+          providerErrorCode: mainQuote.providerErrorCode ?? null,
+          providerMessage: mainQuote.providerMessage ?? null
         } : null;
         liveObservations.wallet = walletAddress ? {
           nativeBalance: finalRpc?.nativeBalance || null,
@@ -1869,6 +1978,7 @@ function preTransactionCalculatorTools(now, {
           verdict: item?.verdict || "UNVERIFIED",
           riskLevel: item?.riskLevel || "UNKNOWN",
           dataStatus: item?.dataStatus || item?.status || "UNAVAILABLE",
+          reasonCodes: Array.isArray(item?.reasonCodes) ? item.reasonCodes : [],
           findings: Array.isArray(item?.findings) ? item.findings : []
         }));
         liveObservations.tokenIdentity = [
@@ -1892,10 +2002,7 @@ function preTransactionCalculatorTools(now, {
         ["nativeWalletBalance", "native_token_balance"],
         ["unlimitedApproval", "approval_allowance"],
         ["approvalAmount", "approval_amount"],
-        ["approvalTokenPriceUsd", "approval_token_usd_price"],
-        ["tokenIdentityStatus", "token_identity"],
-        ["contractAuditStatus", "contract_audit"],
-        ["spenderStatus", "spender_status"]
+        ["approvalTokenPriceUsd", "approval_token_usd_price"]
       ];
       for (const [field, operation] of callerSourceFields) {
         if (input[field] !== undefined && !liveObservedFields.has(field)) {
@@ -1933,7 +2040,7 @@ function preTransactionCalculatorTools(now, {
         if (tokenSecurityRisk || tokenSecurityIncomplete) data.security.assessment = "REVIEW";
       }
       return envelope("calculate_pre_transaction_safety", now, {
-        status,
+        status: tokenSecurityRisk ? "REVIEW" : tokenSecurityIncomplete && status === "OK" ? "PARTIAL" : status,
         data,
         sources: [
           ...sources,
@@ -1943,6 +2050,8 @@ function preTransactionCalculatorTools(now, {
           ...result.limitations,
           ...(liveObservations.priceImpact ? liveObservations.priceImpact.limitations : []),
           "Independent Coinbase spot and StockShield market prices are USD references, not executable swap prices.",
+          "The 0x /price endpoint is indicative and is not a firm quote, transaction simulation or guarantee of execution output.",
+          "NO_CONTRACT_RISK_SIGNAL_DETECTED means only the configured StockShield contract checks observed no signal; it is not a complete source-code audit or proof of legal backing or custody.",
           "Wallet balances and allowances are queried only when a wallet address is voluntarily supplied."
         ],
         extra: {

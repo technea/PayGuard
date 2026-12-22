@@ -36,6 +36,7 @@ function priceResult(sellAmount, buyAmount, minBuyAmount = buyAmount) {
 test("pre-transaction workflow obtains independent prices, 0x quote, route-size impact, gas, fee, balances and spender evidence", async () => {
   const quoteCalls = [];
   let rpcCalls = 0;
+  let securityVerdict = "PASS";
   const tools = createStockShieldTools({
     proxy: async () => ({ status: 503, body: { error: "not expected for canonical token fixture" } }),
     priceInspector: async args => {
@@ -46,7 +47,7 @@ test("pre-transaction workflow obtains independent prices, 0x quote, route-size 
     },
     walletStateReader: async args => {
       rpcCalls++;
-      if (rpcCalls === 1) return {
+      if (!args.spenderAddress) return {
         status: "OBSERVED", chainId: 8453, inputTokenDecimals: 6, outputTokenDecimals: 18,
         gasPrice: { gwei: 0.013301904, status: "OBSERVED" }, errors: []
       };
@@ -61,7 +62,9 @@ test("pre-transaction workflow obtains independent prices, 0x quote, route-size 
       };
     },
     tokenSecurityInspector: async () => ({
-      verdict: "PASS", riskLevel: "LOW", dataStatus: "AVAILABLE", findings: [], provider: "goplus"
+      verdict: securityVerdict,
+      riskLevel: securityVerdict === "BLOCK" ? "CRITICAL" : "LOW",
+      dataStatus: "AVAILABLE", findings: [], provider: "goplus"
     }),
     spotPriceFetcher: async symbol => ({
       status: "OBSERVED",
@@ -81,10 +84,11 @@ test("pre-transaction workflow obtains independent prices, 0x quote, route-size 
     outputAssetSymbol: "WETH",
     outputTokenAddress: WETH,
     taker: WALLET,
-    slippageBps: 100
+    slippageBps: 100,
+    contractAuditStatus: "VERIFIED"
   });
 
-  assert.equal(result.status, "PARTIAL", "missing independent audit evidence remains visible as REVIEW");
+  assert.equal(result.status, "PARTIAL", "missing GoPlus evidence remains visible as REVIEW");
   assert.equal(result.read_only, true);
   assert.equal(result.execution_performed, false);
   assert.equal(result.data.cost.input_value_usd, 500.05);
@@ -102,7 +106,9 @@ test("pre-transaction workflow obtains independent prices, 0x quote, route-size 
   assert.equal(result.data.approval.source, "Base RPC current allowance(owner, spender)");
   assert.equal(result.data.security.token_identity_status, "VERIFIED");
   assert.equal(result.data.security.spender_status, "VERIFIED");
-  assert.equal(result.data.security.contract_audit_status, "NOT_CHECKED");
+  assert.equal(result.data.security.contract_audit_status, "NOT_CHECKED", "canonical Base assets do not claim a StockShield contract audit");
+  assert.equal(result.live_observations.contractAudit.status, "NOT_CHECKED");
+  assert.ok(result.sources.some(source => source.operation === "caller_supplied_security_statuses" && source.state === "IGNORED"));
   assert.equal(result.live_observations.spender.status, "VERIFIED");
   assert.equal(result.live_observations.wallet.allowance.status, "OBSERVED");
   assert.equal(quoteCalls.length, 2, "one requested-size 0x quote and one same-pair 10% reference quote");
@@ -110,6 +116,31 @@ test("pre-transaction workflow obtains independent prices, 0x quote, route-size 
   assert.ok(result.sources.some(source => source.operation === "zeroex_reference_size_quote" && source.state === "OBSERVED"));
   assert.ok(result.sources.some(source => source.operation === "input_asset_usd_price" && source.provider === "Coinbase public spot"));
   assert.equal(result.execution_performed, false);
+
+  securityVerdict = "BLOCK";
+  const blockedResult = await tool.run({
+    transactionType: "swap", chainId: 8453, inputAmount: 500,
+    inputAssetSymbol: "USDC", inputTokenAddress: USDC,
+    outputAssetSymbol: "WETH", outputTokenAddress: WETH,
+    taker: WALLET, slippageBps: 100
+  });
+  assert.equal(blockedResult.status, "REVIEW", "a live GoPlus BLOCK must be reflected in the top-level MCP status");
+  assert.equal(blockedResult.data.security.assessment, "REVIEW");
+  assert.ok(blockedResult.data.security.warnings.includes("TOKEN_SECURITY_RISK_DETECTED"));
+});
+
+test("caller-supplied VERIFIED security statuses never satisfy a transfer preflight", async () => {
+  const tool = createStockShieldTools().find(item => item.name === "calculate_pre_transaction_safety");
+  const result = await tool.run({
+    transactionType: "transfer", chainId: 8453, inputAmount: 1, inputAssetSymbol: "USDC",
+    inputAssetPriceUsd: 1, tokenIdentityStatus: "VERIFIED",
+    contractAuditStatus: "NO_CONTRACT_RISK_SIGNAL_DETECTED", spenderStatus: "VERIFIED"
+  });
+  assert.equal(result.data.security.token_identity_status, "NOT_CHECKED");
+  assert.equal(result.data.security.contract_audit_status, "NOT_CHECKED");
+  assert.equal(result.data.security.spender_status, "NOT_CHECKED");
+  assert.equal(result.data.security.assessment, "REVIEW");
+  assert.ok(result.sources.some(source => source.operation === "caller_supplied_security_statuses" && source.state === "IGNORED"));
 });
 
 test("wallet-specific observations remain optional and missing prices never become zero", async () => {
