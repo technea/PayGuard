@@ -677,7 +677,8 @@ test("13. Explicit null allowance is no reported allowance issue; missing and ma
         ...basePayload,
         issues: {
           allowance: null,
-          balance: { token: USDC_BASE, actual: "0", expected: "1000000" },
+          // 0x balance issue payloads may omit token; the quote's sellToken supplies context.
+          balance: { actual: "0", expected: "1000000" },
           simulationIncomplete: false,
           invalidSourcesPassed: []
         }
