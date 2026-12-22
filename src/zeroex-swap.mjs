@@ -606,7 +606,7 @@ function normalizeIssues(rawIssues) {
   }
 
   const toIntegerString = value => {
-    if (typeof value === "string" && /^(0|[1-9]\\d*)$/.test(value.trim())) return value.trim();
+    if (typeof value === "string" && /^(0|[1-9]\d*)$/.test(value.trim())) return value.trim();
     if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) return String(value);
     return null;
   };
