@@ -5,6 +5,7 @@ export const ZEROEX_X402_NETWORK = "eip155:8453";
 export const ZEROEX_X402_AMOUNT = "10000";
 export const ZEROEX_X402_MAX_PAIR_AMOUNT = "20000";
 export const ZEROEX_X402_USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
+export const ZEROEX_X402_ALLOWANCE_HOLDER = "0x0000000000001ff3684f28c67538d4d072c22734";
 const ADDRESS_RE = /^0x[0-9a-f]{40}$/i;
 const HASH_RE = /^0x[0-9a-f]{64}$/i;
 const EXPECTED_USDC_NAME = "USD Coin";
@@ -202,6 +203,26 @@ export async function verifyZeroExX402SettlementReceipt(
     amountAtomic: expectedAmount,
     blockNumber: typeof receipt.blockNumber === "string" ? receipt.blockNumber : null
   };
+}
+
+export function validateZeroExX402QuoteIntent(quote, { sellToken, buyToken, sellAmount, taker } = {}) {
+  const expectedSell = normalizeAddress(sellToken);
+  const expectedBuy = normalizeAddress(buyToken);
+  const expectedTaker = normalizeAddress(taker);
+  const expectedAmount = normalizePositiveAtomic(sellAmount, "Expected sell amount");
+  if (!quote || typeof quote !== "object" || Array.isArray(quote) ||
+      !expectedSell || !expectedBuy || !expectedTaker || expectedSell === expectedBuy ||
+      normalizeAddress(quote.sellToken) !== expectedSell ||
+      normalizeAddress(quote.buyToken) !== expectedBuy ||
+      String(quote.sellAmount || "") !== expectedAmount ||
+      (quote.taker !== undefined && normalizeAddress(quote.taker) !== expectedTaker) ||
+      normalizeAddress(quote.transaction?.to) !== ZEROEX_X402_ALLOWANCE_HOLDER ||
+      !/^\d+$/.test(String(quote.buyAmount || "")) ||
+      !/^\d+$/.test(String(quote.minBuyAmount || "")) ||
+      BigInt(quote.minBuyAmount) <= 0n || BigInt(quote.buyAmount) < BigInt(quote.minBuyAmount)) {
+    throw new Error("The paid 0x firm quote does not match the exact wallet, token pair, sell amount or minimum-output fields.");
+  }
+  return { verified: true, sellToken: expectedSell, buyToken: expectedBuy, sellAmount: expectedAmount, taker: expectedTaker };
 }
 
 function toJsonSafe(value) {
@@ -470,6 +491,9 @@ export async function requestZeroExX402PriceAndQuote({
     if (!chargedKinds.has("quote") || !signedKinds.has("quote")) {
       throw new Error("0x quote endpoint did not complete the expected signed $0.01 x402 payment.");
     }
+    const quoteIntent = validateZeroExX402QuoteIntent(quote.body, {
+      sellToken, buyToken, sellAmount, taker: wallet
+    });
     const result = {
       service: "0x-x402-price-and-quote",
       paymentNetwork: ZEROEX_X402_NETWORK,
@@ -479,6 +503,7 @@ export async function requestZeroExX402PriceAndQuote({
       wallet,
       price: price.body,
       quote: quote.body,
+      quoteIntentVerified: quoteIntent.verified,
       settlements: {
         price: price.settlement,
         quote: quote.settlement

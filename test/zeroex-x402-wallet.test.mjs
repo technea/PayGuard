@@ -5,9 +5,11 @@ import {
   ZEROEX_X402_MAX_PAIR_AMOUNT,
   ZEROEX_X402_NETWORK,
   ZEROEX_X402_USDC,
+  ZEROEX_X402_ALLOWANCE_HOLDER,
   buildZeroExX402Urls,
   validateZeroExX402Challenge,
   decodeZeroExX402Settlement,
+  validateZeroExX402QuoteIntent,
   verifyZeroExX402SettlementReceipt,
   createInjectedWalletEvmSigner,
   zeroExX402AttemptKey,
@@ -54,6 +56,12 @@ test("0x x402 URL builder creates only the official Base price and firm-quote en
   assert.equal(quote.searchParams.get("taker"), WALLET);
   assert.equal(urls.perRequestAtomic, "10000");
   assert.equal(urls.pairMaximumAtomic, "20000");
+  const buyUrls = buildZeroExX402Urls({
+    sellToken: ZEROEX_X402_USDC, buyToken: STOCK, sellAmount: "1000000", taker: WALLET
+  });
+  assert.equal(new URL(buyUrls.priceUrl).searchParams.get("sellToken"), ZEROEX_X402_USDC);
+  assert.equal(new URL(buyUrls.priceUrl).searchParams.get("buyToken"), STOCK);
+  assert.equal(new URL(buyUrls.quoteUrl).searchParams.get("taker"), WALLET);
   assert.equal(ZEROEX_X402_MAX_PAIR_AMOUNT, "20000");
   assert.throws(() => buildZeroExX402Urls({
     sellToken: STOCK, buyToken: STOCK, sellAmount: "1", taker: WALLET
@@ -122,6 +130,30 @@ test("PAYMENT-RESPONSE must prove settlement on Base for this payer", () => {
     { ...settlement, transaction: "0x1234" }
   ]) assert.throws(() => decodeZeroExX402Settlement(encoded(bad), WALLET));
   assert.throws(() => decodeZeroExX402Settlement("", WALLET));
+});
+
+test("paid firm quote must match the exact requested wallet, token pair and sell amount", () => {
+  const valid = {
+    sellToken: STOCK, buyToken: ZEROEX_X402_USDC, sellAmount: "125000000",
+    taker: WALLET, buyAmount: "500000", minBuyAmount: "495000",
+    transaction: { to: ZEROEX_X402_ALLOWANCE_HOLDER }
+  };
+  assert.equal(validateZeroExX402QuoteIntent(valid, {
+    sellToken: STOCK, buyToken: ZEROEX_X402_USDC, sellAmount: "125000000", taker: WALLET
+  }).verified, true);
+  for (const bad of [
+    { ...valid, sellToken: RECIPIENT },
+    { ...valid, buyToken: STOCK },
+    { ...valid, sellAmount: "125000001" },
+    { ...valid, taker: RECIPIENT },
+    { ...valid, transaction: { to: RECIPIENT } },
+    { ...valid, minBuyAmount: "500001" },
+    { ...valid, buyAmount: "0" }
+  ]) {
+    assert.throws(() => validateZeroExX402QuoteIntent(bad, {
+      sellToken: STOCK, buyToken: ZEROEX_X402_USDC, sellAmount: "125000000", taker: WALLET
+    }));
+  }
 });
 
 test("wallet signer permits only exact Base USDC EIP-3009 authorization to the challenge recipient", async () => {
