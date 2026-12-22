@@ -5,6 +5,7 @@ export const ZEROEX_X402_NETWORK = "eip155:8453";
 export const ZEROEX_X402_AMOUNT = "10000";
 export const ZEROEX_X402_MAX_PAIR_AMOUNT = "20000";
 export const ZEROEX_X402_USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
+export const ZEROEX_X402_ALLOWANCE_HOLDER = "0x0000000000001ff3684f28c67538d4d072c22734";
 const ADDRESS_RE = /^0x[0-9a-f]{40}$/i;
 const HASH_RE = /^0x[0-9a-f]{64}$/i;
 const EXPECTED_USDC_NAME = "USD Coin";
@@ -214,7 +215,8 @@ export function validateZeroExX402QuoteIntent(quote, { sellToken, buyToken, sell
       normalizeAddress(quote.sellToken) !== expectedSell ||
       normalizeAddress(quote.buyToken) !== expectedBuy ||
       String(quote.sellAmount || "") !== expectedAmount ||
-      normalizeAddress(quote.taker) !== expectedTaker ||
+      (quote.taker !== undefined && normalizeAddress(quote.taker) !== expectedTaker) ||
+      normalizeAddress(quote.transaction?.to) !== ZEROEX_X402_ALLOWANCE_HOLDER ||
       !/^\d+$/.test(String(quote.buyAmount || "")) ||
       !/^\d+$/.test(String(quote.minBuyAmount || "")) ||
       BigInt(quote.minBuyAmount) <= 0n || BigInt(quote.buyAmount) < BigInt(quote.minBuyAmount)) {

@@ -5,6 +5,7 @@ import {
   ZEROEX_X402_MAX_PAIR_AMOUNT,
   ZEROEX_X402_NETWORK,
   ZEROEX_X402_USDC,
+  ZEROEX_X402_ALLOWANCE_HOLDER,
   buildZeroExX402Urls,
   validateZeroExX402Challenge,
   decodeZeroExX402Settlement,
@@ -134,7 +135,8 @@ test("PAYMENT-RESPONSE must prove settlement on Base for this payer", () => {
 test("paid firm quote must match the exact requested wallet, token pair and sell amount", () => {
   const valid = {
     sellToken: STOCK, buyToken: ZEROEX_X402_USDC, sellAmount: "125000000",
-    taker: WALLET, buyAmount: "500000", minBuyAmount: "495000"
+    taker: WALLET, buyAmount: "500000", minBuyAmount: "495000",
+    transaction: { to: ZEROEX_X402_ALLOWANCE_HOLDER }
   };
   assert.equal(validateZeroExX402QuoteIntent(valid, {
     sellToken: STOCK, buyToken: ZEROEX_X402_USDC, sellAmount: "125000000", taker: WALLET
@@ -144,6 +146,7 @@ test("paid firm quote must match the exact requested wallet, token pair and sell
     { ...valid, buyToken: STOCK },
     { ...valid, sellAmount: "125000001" },
     { ...valid, taker: RECIPIENT },
+    { ...valid, transaction: { to: RECIPIENT } },
     { ...valid, minBuyAmount: "500001" },
     { ...valid, buyAmount: "0" }
   ]) {
