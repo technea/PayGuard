@@ -121,10 +121,31 @@ export function isVerifiedZeroExSettlerRegistryEvidence(evidence, expectedTarget
   const expectedSelector = matchedBy === "ownerOf"
     ? ZEROEX_SETTLER_OWNER_OF_SELECTOR
     : matchedBy === "prev" ? ZEROEX_SETTLER_PREV_SELECTOR : null;
+  const ownerOf = evidence?.registryChecks?.ownerOf;
+  const prev = evidence?.registryChecks?.prev;
+  const validBlock = typeof evidence?.blockNumber === "string" && /^0x[0-9a-f]+$/i.test(evidence.blockNumber);
+  const validBaseChain = String(evidence?.chainId || "").toLowerCase() === "0x2105";
+  const validOwnerOfMatch = matchedBy === "ownerOf" &&
+    ownerOf?.queried === true &&
+    String(ownerOf?.selector || "").toLowerCase() === ZEROEX_SETTLER_OWNER_OF_SELECTOR &&
+    ownerOf?.matchesTarget === true &&
+    normalizeAddress(ownerOf?.result) === target &&
+    prev?.queried === false;
+  const validPreviousMatch = matchedBy === "prev" &&
+    ownerOf?.queried === true &&
+    String(ownerOf?.selector || "").toLowerCase() === ZEROEX_SETTLER_OWNER_OF_SELECTOR &&
+    normalizeAddress(ownerOf?.result) !== null &&
+    ownerOf?.matchesTarget === false &&
+    prev?.queried === true &&
+    String(prev?.selector || "").toLowerCase() === ZEROEX_SETTLER_PREV_SELECTOR &&
+    prev?.matchesTarget === true &&
+    normalizeAddress(prev?.result) === target;
   return Boolean(
     target &&
     evidence?.status === "VERIFIED" &&
     evidence?.verified === true &&
+    validBaseChain &&
+    validBlock &&
     normalizeAddress(evidence?.target) === target &&
     normalizeAddress(evidence?.registryAddress) === ZEROEX_SETTLER_REGISTRY_BASE &&
     Number(evidence?.featureId) === 2 &&
@@ -133,7 +154,8 @@ export function isVerifiedZeroExSettlerRegistryEvidence(evidence, expectedTarget
     String(matchedCheck?.selector || "").toLowerCase() === expectedSelector &&
     matchedCheck?.queried === true &&
     matchedCheck?.matchesTarget === true &&
-    normalizeAddress(matchedCheck?.result) === target
+    normalizeAddress(matchedCheck?.result) === target &&
+    (validOwnerOfMatch || validPreviousMatch)
   );
 }
 
