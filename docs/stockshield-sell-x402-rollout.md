@@ -54,6 +54,18 @@ A successful response must contain `PAYMENT-RESPONSE` proving settlement success
 
 This client has not been used to make a real payment. Before enabling it, verify the 0x API's browser CORS behavior, including preflight support for `PAYMENT-SIGNATURE` and exposure of `PAYMENT-REQUIRED` and `PAYMENT-RESPONSE`. A missing or hidden protocol header causes a fail-closed error; do not proxy private wallet keys or weaken challenge verification to work around CORS.
 
+### Owner-run browser CORS diagnostic (no payment)
+
+Run `node scripts/x402-cors-diagnostic.mjs [payguard-origin]`, open that PayGuard origin in a browser, and paste the printed snippet into DevTools Console with Network recording enabled. The diagnostic first requests the unpaid challenge, then sends a deliberately invalid `PAYMENT-SIGNATURE` header to force the browser's real `OPTIONS` preflight. The invalid value is not a signature or authorization; no wallet, signing request, valid payment proof, or settlement is used.
+
+Inspect the Network panel:
+- The preflight request must include `payment-signature` in `Access-Control-Request-Headers`.
+- The OPTIONS response must permit the exact PayGuard origin, GET, and `payment-signature`.
+- The following GET must not be blocked by CORS (the deliberately invalid signature may be rejected).
+- The response's `Access-Control-Expose-Headers` must list `PAYMENT-REQUIRED` and `PAYMENT-RESPONSE`; the unpaid challenge must make `PAYMENT-REQUIRED` readable to JavaScript.
+
+This diagnostic verifies browser preflight and unpaid-challenge CORS only. It does not prove successful paid-response header reading, x402 settlement, or stock trading. Those require a separately approved funded-wallet acceptance test.
+
 ## Still required before production
 
 - Keep both feature flags off until independent real-wallet acceptance on Base, including exact approval, sell simulation, wallet confirmation, reverted/timeout handling, verified sale receipt and FIFO P&L reconciliation.
