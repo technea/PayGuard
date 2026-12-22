@@ -290,7 +290,6 @@ function toZeroExSettlerAbiCJS(esmCode) {
   return cjs;
 }
 
-function toStockShieldSecurityGateCJS(esmCode) {
 function toZeroExSettlerRegistryCJS(esmCode) {
   let cjs = esmCode
     .replace(/^export\s+async\s+function\s+([a-zA-Z0-9_$]+)/gm, 'async function $1')
