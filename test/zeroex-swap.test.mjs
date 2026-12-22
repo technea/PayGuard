@@ -782,3 +782,53 @@ test("14. MCP firm quotes verify the nested Settler against the Base registry an
   assert.equal(result.safetyProof, false);
   assert.notEqual(result.verdict, "PASS");
 });
+
+
+test("15. Quote rejects mismatched Settler recipient, output token, minimum output and AllowanceHolder operator", async () => {
+  const result = await inspectZeroExQuote(
+    { sellToken: USDC_BASE, buyToken: WETH_BASE, sellAmount: "1000000", taker: TAKER },
+    {
+      enabled: true,
+      quoteEnabled: true,
+      apiKey: "test-key",
+      fetchImpl: async () => mockResponse(200, {
+        liquidityAvailable: true,
+        sellToken: USDC_BASE,
+        buyToken: WETH_BASE,
+        sellAmount: "1000000",
+        buyAmount: "500000000000000",
+        minBuyAmount: "495000000000000",
+        allowanceTarget: ZEROEX_ALLOWANCE_HOLDER_BASE,
+        issues: {
+          allowance: null,
+          balance: null,
+          simulationIncomplete: false,
+          invalidSourcesPassed: []
+        },
+        transaction: {
+          to: ZEROEX_ALLOWANCE_HOLDER_BASE,
+          data: buildQuoteExecCalldata({
+            operator: SETTLER,
+            innerData: buildSettlerExecuteData({
+              recipient: SETTLER,
+              buyToken: USDC_BASE,
+              minAmountOut: "1"
+            })
+          }),
+          value: "0"
+        }
+      })
+    }
+  );
+
+  assert.ok(result.reasonCodes.includes("QUOTE_PARAM_MISMATCH"));
+  const mismatchMessages = result.findings
+    .filter(item => item.code === "QUOTE_PARAM_MISMATCH")
+    .map(item => item.message);
+  assert.ok(mismatchMessages.some(message => /operator.*taker/i.test(message)));
+  assert.ok(mismatchMessages.some(message => /recipient.*taker/i.test(message)));
+  assert.ok(mismatchMessages.some(message => /buy token.*buyToken/i.test(message)));
+  assert.ok(mismatchMessages.some(message => /minimum output.*minBuyAmount/i.test(message)));
+  assert.equal(result.executionBlocked, true);
+  assert.equal(result.safetyProof, false);
+});
