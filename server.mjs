@@ -26,6 +26,7 @@ import { BASE_USDC_ADDRESS } from "./src/zeroex-swap.mjs";
 import { fetchBaseTransactionReceipt } from "./src/zeroex-settler-registry.mjs";
 import { ZEROEX_ALLOWANCE_HOLDER_BASE } from "./src/zeroex-decoder.mjs";
 import { getStockShieldFeatureFlags } from "./src/stockshield-feature-flags.mjs";
+import { proxyZeroExX402Request } from "./src/zeroex-x402-proxy.mjs";
 import { prepareStockBuyQuote } from "./src/stockshield-buy-preparation.mjs";
 import { prepareStockSellQuote } from "./src/stockshield-sell-preparation.mjs";
 import { fetchBaseWalletActivity } from "./src/base-wallet-dashboard.mjs";
@@ -303,6 +304,8 @@ function routeLabel(path) {
   if (path === "/api/address-security") return "address_security";
   if (path === "/api/scan-wallet-tokens") return "scan_wallet_tokens";
   if (path === "/api/near-security") return "near_security";
+  if (path === "/api/zeroex-x402/price" || path === "/api/zeroex-x402/price/") return "zeroex_x402_price";
+  if (path === "/api/zeroex-x402/quote" || path === "/api/zeroex-x402/quote/") return "zeroex_x402_quote";
   if (path === "/api/zeroex-price") return "zeroex_price";
   if (path === "/api/zeroex-quote") return "zeroex_quote";
   if (path === "/api/zeroex-decode") return "zeroex_decode";
@@ -549,6 +552,17 @@ async function requestHandler(req, res) {
         "access-control-max-age": "86400"
       });
       return res.end();
+    }
+
+    if (parsed.pathname.startsWith("/api/zeroex-x402/")) {
+      const clientIp = resolveClientIp(req);
+      if (!checkRateLimit("zeroex-x402:" + clientIp)) {
+        statusCode = 429;
+        return sendJson(res, statusCode, { error: "Rate limit exceeded. Try again later." });
+      }
+      await proxyZeroExX402Request(req, res);
+      statusCode = res.statusCode || 502;
+      return;
     }
 
     // Serve the Tailwind-generated utility stylesheet through the function

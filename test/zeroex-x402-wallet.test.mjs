@@ -22,6 +22,12 @@ const STOCK = "0x2222222222222222222222222222222222222222";
 const RECIPIENT = "0x3333333333333333333333333333333333333333";
 const TX_HASH = "0x" + "ab".repeat(32);
 
+function upstreamResource(proxyUrl, kind) {
+  const proxy = new URL(proxyUrl);
+  const upstream = new URL(kind === "price" ? "/v1/x402/swap-allowance-holder-price/" : "/v1/x402/swap-allowance-holder-quote/", "https://agent.api.0x.org");
+  upstream.search = proxy.search;
+  return upstream.href;
+}
 function challenge(resourceUrl, overrides = {}) {
   return {
     x402Version: 2,
@@ -45,14 +51,14 @@ test("0x x402 URL builder creates only the official Base price and firm-quote en
   });
   const price = new URL(urls.priceUrl);
   const quote = new URL(urls.quoteUrl);
-  assert.equal(price.origin, "https://agent.api.0x.org");
-  assert.equal(price.pathname, "/v1/x402/swap-allowance-holder-price/");
+  assert.equal(price.origin, "https://pay-guard-orcin.vercel.app");
+  assert.equal(price.pathname, "/api/zeroex-x402/price/");
   assert.equal(price.searchParams.get("chainId"), "8453");
   assert.equal(price.searchParams.get("sellToken"), STOCK);
   assert.equal(price.searchParams.get("buyToken"), ZEROEX_X402_USDC);
   assert.equal(price.searchParams.get("sellAmount"), "125000000");
   assert.equal(price.searchParams.has("taker"), false);
-  assert.equal(quote.pathname, "/v1/x402/swap-allowance-holder-quote/");
+  assert.equal(quote.pathname, "/api/zeroex-x402/quote/");
   assert.equal(quote.searchParams.get("taker"), WALLET);
   assert.equal(urls.perRequestAtomic, "10000");
   assert.equal(urls.pairMaximumAtomic, "20000");
@@ -73,21 +79,21 @@ test("x402 price challenge must be v2, Base, exactly $0.01 USDC and EIP-3009", (
     sellToken: STOCK, buyToken: ZEROEX_X402_USDC, sellAmount: "125000000", taker: WALLET
   }).priceUrl;
   const valid = validateZeroExX402Challenge({
-    paymentRequired: challenge(url), requestUrl: url, walletAddress: WALLET, expectedKind: "price"
+    paymentRequired: challenge(upstreamResource(url, "price")), requestUrl: upstreamResource(url, "price"), walletAddress: WALLET, expectedKind: "price"
   });
   assert.equal(valid.payTo, RECIPIENT);
   assert.equal(valid.amount, "10000");
   for (const bad of [
-    challenge(url, { x402Version: 1 }),
-    challenge(url, { accepts: [{ ...challenge(url).accepts[0], amount: "20000" }] }),
-    challenge(url, { accepts: [{ ...challenge(url).accepts[0], network: "eip155:84532" }] }),
-    challenge(url, { accepts: [{ ...challenge(url).accepts[0], asset: STOCK }] }),
-    challenge(url, { accepts: [{ ...challenge(url).accepts[0], extra: { name: "USD Coin", version: "2", assetTransferMethod: "permit2" } }] }),
-    challenge(url, { accepts: [{ ...challenge(url).accepts[0], payTo: "0x0000000000000000000000000000000000000000" }] }),
-    challenge(url, { accepts: [challenge(url).accepts[0], challenge(url).accepts[0]] })
+    challenge(upstreamResource(url, "price"), { x402Version: 1 }),
+    challenge(upstreamResource(url, "price"), { accepts: [{ ...challenge(upstreamResource(url, "price")).accepts[0], amount: "20000" }] }),
+    challenge(upstreamResource(url, "price"), { accepts: [{ ...challenge(upstreamResource(url, "price")).accepts[0], network: "eip155:84532" }] }),
+    challenge(upstreamResource(url, "price"), { accepts: [{ ...challenge(upstreamResource(url, "price")).accepts[0], asset: STOCK }] }),
+    challenge(upstreamResource(url, "price"), { accepts: [{ ...challenge(upstreamResource(url, "price")).accepts[0], extra: { name: "USD Coin", version: "2", assetTransferMethod: "permit2" } }] }),
+    challenge(upstreamResource(url, "price"), { accepts: [{ ...challenge(upstreamResource(url, "price")).accepts[0], payTo: "0x0000000000000000000000000000000000000000" }] }),
+    challenge(upstreamResource(url, "price"), { accepts: [challenge(upstreamResource(url, "price")).accepts[0], challenge(upstreamResource(url, "price")).accepts[0]] })
   ]) {
     assert.throws(() => validateZeroExX402Challenge({
-      paymentRequired: bad, requestUrl: url, walletAddress: WALLET, expectedKind: "price"
+      paymentRequired: bad, requestUrl: upstreamResource(url, "price"), walletAddress: WALLET, expectedKind: "price"
     }));
   }
 });
@@ -97,21 +103,21 @@ test("x402 quote challenge is bound to exact wallet, official URL and stable rec
     sellToken: STOCK, buyToken: ZEROEX_X402_USDC, sellAmount: "125000000", taker: WALLET
   });
   const result = validateZeroExX402Challenge({
-    paymentRequired: challenge(urls.quoteUrl), requestUrl: urls.quoteUrl,
+    paymentRequired: challenge(upstreamResource(urls.quoteUrl, "quote")), requestUrl: upstreamResource(urls.quoteUrl, "quote"),
     walletAddress: WALLET, expectedKind: "quote", expectedPayTo: RECIPIENT
   });
   assert.equal(result.expectedKind, "quote");
   assert.throws(() => validateZeroExX402Challenge({
-    paymentRequired: challenge(urls.quoteUrl), requestUrl: urls.quoteUrl,
+    paymentRequired: challenge(upstreamResource(urls.quoteUrl, "quote")), requestUrl: upstreamResource(urls.quoteUrl, "quote"),
     walletAddress: STOCK, expectedKind: "quote"
   }));
   assert.throws(() => validateZeroExX402Challenge({
-    paymentRequired: challenge(urls.quoteUrl), requestUrl: urls.quoteUrl,
+    paymentRequired: challenge(upstreamResource(urls.quoteUrl, "quote")), requestUrl: upstreamResource(urls.quoteUrl, "quote"),
     walletAddress: WALLET, expectedKind: "quote", expectedPayTo: STOCK
   }));
   assert.throws(() => validateZeroExX402Challenge({
-    paymentRequired: challenge(urls.quoteUrl, { resource: { url: "https://attacker.invalid/steal" } }),
-    requestUrl: urls.quoteUrl, walletAddress: WALLET, expectedKind: "quote"
+    paymentRequired: challenge(upstreamResource(urls.quoteUrl, "quote"), { resource: { url: "https://attacker.invalid/steal" } }),
+    requestUrl: upstreamResource(urls.quoteUrl, "quote"), walletAddress: WALLET, expectedKind: "quote"
   }));
 });
 
@@ -268,4 +274,22 @@ test("x402 PAYMENT-RESPONSE transaction must independently prove exact Base USDC
   await assert.rejects(() => verifyZeroExX402SettlementReceipt(wrongChain, settlement, {
     walletAddress: WALLET, payTo: RECIPIENT
   }));
+});
+
+test("real 0x multi-option challenge selects only the exact Base USDC EIP-3009 option", () => {
+  const proxy = buildZeroExX402Urls({ sellToken: STOCK, buyToken: ZEROEX_X402_USDC, sellAmount: "125000000", taker: WALLET }).priceUrl;
+  const resourceUrl = upstreamResource(proxy, "price");
+  const base = { ...challenge(resourceUrl).accepts[0], maxTimeoutSeconds: 300 };
+  const realOptions = [
+    base,
+    { scheme: "exact", network: "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp", amount: "10000", asset: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", payTo: RECIPIENT, maxTimeoutSeconds: 300 },
+    { ...base, extra: { name: "GatewayWalletBatched", version: "1" } },
+    { ...base, scheme: "batch-settlement" }
+  ];
+  const result = validateZeroExX402Challenge({
+    paymentRequired: challenge(resourceUrl, { accepts: realOptions }),
+    requestUrl: resourceUrl, walletAddress: WALLET, expectedKind: "price"
+  });
+  assert.equal(result.payTo, RECIPIENT);
+  assert.equal(result.maxTimeoutSeconds, 300);
 });
