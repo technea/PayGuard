@@ -88,7 +88,7 @@ test("sell quote preparation fixes Base Mainnet and maps exact stock units to US
     {
       proxy: async args => { calls.push({ type: args.operation, args }); return args.operation === "contractSecurity" ? contractAudit() : inspection(); },
       quoteInspector: async args => { calls.push({ type: "quote", args }); return quote(); },
-      settlerVerifier: async target => { calls.push({ type: "settler", target }); return { status: "VERIFIED", verified: true, target: SETTLER }; },
+      settlerVerifier: async target => { calls.push({ type: "settler", target }); return registryEvidence(SETTLER); },
       clientIp: "203.0.113.7"
     }
   );
@@ -157,7 +157,7 @@ test("sell quote preparation blocks unverified identity before calling 0x", asyn
     {
       proxy: async args => args.operation === "contractSecurity" ? contractAudit() : inspection("UNVERIFIED"),
       quoteInspector: async () => { quoteCalled = true; return quote(); },
-      settlerVerifier: async () => ({ status: "VERIFIED" })
+      settlerVerifier: async () => registryEvidence(SETTLER)
     }
   );
   assert.equal(result.body.quoteReady, false);
@@ -208,7 +208,7 @@ test("sell quote preparation enforces the 1000 USDC output notional cap", async 
     {
       proxy: async args => args.operation === "contractSecurity" ? contractAudit() : inspection(),
       quoteInspector: async () => quote({ buyAmount: "1000000001", minBuyAmount: "990000000" }),
-      settlerVerifier: async target => ({ status: "VERIFIED", target })
+      settlerVerifier: async target => registryEvidence(SETTLER)
     }
   );
   assert.equal(result.body.quoteReady, false);
@@ -262,7 +262,7 @@ test("sell execution quote exposes only a fresh unsigned transaction behind its 
       featureFlags: { sellExecutionEnabled: true },
       proxy: async args => args.operation === "contractSecurity" ? contractAudit() : inspection(),
       quoteInspector: async () => quote(),
-      settlerVerifier: async target => ({ status: "VERIFIED", verified: true, target: SETTLER })
+      settlerVerifier: async target => registryEvidence(SETTLER)
     }
   );
   assert.equal(result.body.quoteReady, true);
@@ -283,7 +283,7 @@ test("sell execution flag alone cannot expose transaction data to read-only call
       featureFlags: { sellExecutionEnabled: true },
       proxy: async args => args.operation === "contractSecurity" ? contractAudit() : inspection(),
       quoteInspector: async () => quote(),
-      settlerVerifier: async target => ({ status: "VERIFIED", verified: true, target: SETTLER })
+      settlerVerifier: async target => registryEvidence(SETTLER)
     }
   );
   assert.equal(result.body.quoteReady, true);
@@ -307,7 +307,7 @@ test("sell quote blocks actual FastAPI stale, risk and unavailable statuses", as
           return response;
         },
         quoteInspector: async () => quote(),
-        settlerVerifier: async target => ({ status: "VERIFIED", verified: true, target: SETTLER })
+        settlerVerifier: async target => registryEvidence(SETTLER)
       }
     );
     assert.equal(result.body.quoteReady, false);
@@ -324,7 +324,7 @@ test("safetyProof stays false and the inner-action limitation is disclosed even 
         ...options,
         proxy: async args => args.operation === "contractSecurity" ? contractAudit() : inspection(),
         quoteInspector: async () => quote(),
-        settlerVerifier: async target => ({ status: "VERIFIED", verified: true, target: SETTLER })
+        settlerVerifier: async target => registryEvidence(SETTLER)
       }
     );
     assert.equal(result.body.quoteReady, true);
@@ -339,7 +339,7 @@ test("safetyProof is explicitly false on every sell-preparation exit path", asyn
   const baseDeps = {
     proxy: async args => args.operation === "contractSecurity" ? contractAudit() : inspection(),
     quoteInspector: async () => quote(),
-    settlerVerifier: async target => ({ status: "VERIFIED", verified: true, target: SETTLER })
+    settlerVerifier: async target => registryEvidence(SETTLER)
   };
   const scenarios = [
     {
