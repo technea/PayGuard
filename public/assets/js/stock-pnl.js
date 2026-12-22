@@ -712,6 +712,8 @@
     walletEventsBound = true;
     provider.on("accountsChanged", accounts => {
       connectedWalletAddress = Array.isArray(accounts) && ADDRESS_RE.test(accounts[0] || "") ? accounts[0] : null;
+      latestX402PaidContext = null;
+      activeX402Intent = null;
       latestBuyContext = null;
       latestSellContext = null;
       $buy.classList.add("hidden");
@@ -724,6 +726,8 @@
       updateControlAvailability();
     });
     provider.on("chainChanged", chainId => {
+      latestX402PaidContext = null;
+      activeX402Intent = null;
       latestBuyContext = null;
       latestSellContext = null;
       $buy.classList.add("hidden");
