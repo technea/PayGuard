@@ -28,11 +28,11 @@ const exec = (token = BASE_USDC_ADDRESS, amount = AMOUNT, innerData = settlerExe
 
 const verifiedRegistry = (target = SETTLER) => ({
   status: "VERIFIED", verified: true, target,
-  registryAddress: ZEROEX_SETTLER_REGISTRY_BASE, featureId: 2,
+  registryAddress: ZEROEX_SETTLER_REGISTRY_BASE, featureId: 2, chainId: "0x2105", blockNumber: "0x1234",
   registeredSettlerAddress: target, matchedBy: "ownerOf", deployment: "CURRENT",
   registryChecks: {
-    ownerOf: { selector: ZEROEX_SETTLER_OWNER_OF_SELECTOR, queried: true, result: target, matchesTarget: true },
-    prev: { selector: ZEROEX_SETTLER_PREV_SELECTOR, queried: false, result: null, matchesTarget: false }
+    ownerOf: { selector: ZEROEX_SETTLER_OWNER_OF_SELECTOR, signature: "ownerOf(uint256)", queried: true, result: target, matchesTarget: true },
+    prev: { selector: ZEROEX_SETTLER_PREV_SELECTOR, signature: "prev(uint128)", queried: false, result: null, matchesTarget: false }
   }
 });
 function zeroExPayload(over = {}) {
