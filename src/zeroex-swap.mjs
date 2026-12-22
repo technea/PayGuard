@@ -1172,12 +1172,20 @@ export async function inspectZeroExQuote(input = {}, trustedOptions = {}) {
     };
   }
 
-  result.settlerRegistry = registry;
-  if (result.normalized) result.normalized.settlerRegistry = registry;
-  if (registry.status !== "VERIFIED") {
-    const blocked = registry.status === "BLOCKED";
+  const registryVerified = registry?.status === "VERIFIED" &&
+    registry?.verified === true &&
+    target !== null &&
+    normalizeAddress(registry?.target) === target;
+  result.settlerRegistry = {
+    ...registry,
+    verified: registryVerified,
+    target: normalizeAddress(registry?.target) || target
+  };
+  if (result.normalized) result.normalized.settlerRegistry = result.settlerRegistry;
+  if (!registryVerified) {
+    const blocked = registry?.status === "BLOCKED";
     const code = blocked ? "SETTLER_REGISTRY_MISMATCH" : "SETTLER_REGISTRY_UNVERIFIED";
-    const message = registry.reason || "The quoted Settler could not be verified against the Base registry.";
+    const message = registry?.reason || "The quoted Settler could not be verified against the Base registry.";
     result.findings.push({ code, severity: "high", message });
     if (!result.reasonCodes.includes(code)) result.reasonCodes.push(code);
     if (blocked) {
