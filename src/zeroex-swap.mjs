@@ -247,8 +247,24 @@ function validateSwapParams(params, endpoint) {
     };
   }
 
+  const takerProvided = params.taker !== undefined && params.taker !== null && String(params.taker).trim() !== "";
+  const quoteRequiresTaker = endpoint === "/swap/allowance-holder/quote";
+  if (quoteRequiresTaker && !takerProvided) {
+    return {
+      ok: false,
+      errorResult: baseFailClosedResult({
+        endpoint,
+        chainId: normChain,
+        reasonCode: "TAKER_REQUIRED",
+        severity: "medium",
+        message: "taker is required for 0x firm quote requests. Supply the connected wallet address; quote inspection does not require a signature.",
+        dataStatus: "MALFORMED_INPUT"
+      })
+    };
+  }
+
   let taker = null;
-  if (params.taker !== undefined && params.taker !== null && params.taker !== "") {
+  if (takerProvided) {
     taker = normalizeAddress(params.taker);
     if (!taker) {
       return {
@@ -258,7 +274,7 @@ function validateSwapParams(params, endpoint) {
           chainId: normChain,
           reasonCode: "INVALID_TAKER_ADDRESS",
           severity: "high",
-          message: "taker must be a valid 20-byte EVM address when provided.",
+          message: "taker must be a valid 20-byte EVM address.",
           dataStatus: "MALFORMED_INPUT"
         })
       };
