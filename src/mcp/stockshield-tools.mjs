@@ -1452,7 +1452,7 @@ function preTransactionCalculatorTools(now, {
   return [backendTool({
     name: "calculate_pre_transaction_safety",
     title: "Pre-transaction safety and cost calculator (read-only)",
-    description: "Build a read-only preflight report using the existing Base market, 0x price, GoPlus token-security and Base RPC services. For Base swaps, provide asset names or symbols only: PayGuard resolves each through its existing Base asset directory, then verifies the exact match before requesting quotes and security observations. Contract addresses are resolved internally; users normally do not provide them. Ambiguous or unknown names stop live checks rather than guessing. A wallet address is optional. Missing provider observations remain null. Never signs, approves, submits, broadcasts or executes.",
+    description: "Build a read-only preflight report using existing Base market, 0x price, GoPlus token-security, StockShield contract-security and Base RPC services. For Base swaps, provide asset names or symbols only: PayGuard first resolves exact matches from its canonical Base registry (including USDC), then uses the Coinbase tokenized-stock directory only for noncanonical tokenized-stock assets. Ambiguous, unknown or unavailable names stop live quote/security checks rather than guessing. Caller-supplied identity, contract-audit and spender statuses are ignored; only independent observations can satisfy those checks. A wallet address is optional. Missing provider observations remain null. Never signs, approves, submits, broadcasts or executes.",
     schema: {
       type: "object", additionalProperties: false,
       required: ["transactionType", "chainId", "inputAmount"],
@@ -1460,12 +1460,12 @@ function preTransactionCalculatorTools(now, {
         transactionType: { type: "string", enum: ["swap", "transfer", "approval"] },
         chainId: { type: "integer", minimum: 1 },
         inputAmount: { type: "number", exclusiveMinimum: 0 },
-        inputAssetSymbol: { type: "string", minLength: 1, maxLength: 100, description: "Asset ticker or exact asset name. PayGuard resolves it to one trusted Base token; do not provide a contract address." },
-        inputAssetName: { type: "string", minLength: 1, maxLength: 100, description: "Optional exact asset name; PayGuard resolves it through the existing Base asset directory." },
+        inputAssetSymbol: { type: "string", minLength: 1, maxLength: 100, description: "Asset ticker or exact asset name. PayGuard resolves canonical Base assets first, then exact Coinbase tokenized-stock matches; ambiguous or unknown names are not guessed." },
+        inputAssetName: { type: "string", minLength: 1, maxLength: 100, description: "Optional exact asset name; PayGuard resolves it through the canonical Base registry or exact Coinbase tokenized-stock directory match." },
         inputAssetPriceUsd: { type: "number", exclusiveMinimum: 0 },
         inputTokenAddress: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "Optional advanced compatibility field. Normally omit; PayGuard resolves the asset name/symbol automatically." },
-        outputAssetSymbol: { type: "string", minLength: 1, maxLength: 100, description: "Output asset ticker or exact asset name. PayGuard resolves it automatically." },
-        outputAssetName: { type: "string", minLength: 1, maxLength: 100, description: "Optional exact output asset name." },
+        outputAssetSymbol: { type: "string", minLength: 1, maxLength: 100, description: "Output asset ticker or exact asset name. PayGuard resolves canonical Base assets first, then exact Coinbase tokenized-stock matches." },
+        outputAssetName: { type: "string", minLength: 1, maxLength: 100, description: "Optional exact output asset name; resolved using the same exact-match rules as the output ticker." },
         outputAssetPriceUsd: { type: "number", exclusiveMinimum: 0 },
         quotedOutputAmount: { type: "number", minimum: 0 },
         outputTokenAddress: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "Optional advanced compatibility field. Normally omit; PayGuard resolves the output asset name/symbol automatically." },
@@ -1482,9 +1482,9 @@ function preTransactionCalculatorTools(now, {
         unlimitedApproval: { type: "boolean" },
         approvalAmount: { type: "number", minimum: 0 },
         approvalTokenPriceUsd: { type: "number", exclusiveMinimum: 0 },
-        tokenIdentityStatus: { type: "string", enum: ["VERIFIED", "UNVERIFIED", "NOT_CHECKED", "PARTIAL", "UNKNOWN"] },
+        tokenIdentityStatus: { type: "string", enum: ["VERIFIED", "UNVERIFIED", "NOT_CHECKED", "PARTIAL", "UNKNOWN"], description: "Legacy compatibility input only. Caller-supplied identity status is ignored; PayGuard independently verifies the canonical registry or exact tokenized-stock directory match." },
         contractAuditStatus: { type: "string", enum: ["VERIFIED", "UNVERIFIED", "NOT_CHECKED", "PARTIAL", "UNKNOWN", "CONTRACT_SECURITY_RISK", "CONTRACT_SECURITY_CAUTION", "NO_CONTRACT_RISK_SIGNAL_DETECTED"], description: "Legacy compatibility input only. Caller-supplied audit status is ignored; PayGuard obtains its own contract-security observation." },
-        spenderStatus: { type: "string", enum: ["VERIFIED", "UNVERIFIED", "NOT_CHECKED", "PARTIAL", "UNKNOWN"] }
+        spenderStatus: { type: "string", enum: ["VERIFIED", "UNVERIFIED", "NOT_CHECKED", "PARTIAL", "UNKNOWN"], description: "Legacy compatibility input only. Caller-supplied spender status is ignored; PayGuard checks the returned 0x spender against the canonical AllowanceHolder and verifies Base RPC contract code." }
       }
     },
     async run(input) {
