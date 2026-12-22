@@ -16,7 +16,7 @@
 import { decodeZeroExTransaction, ZEROEX_ALLOWANCE_HOLDER_BASE } from "./zeroex-decoder.mjs";
 import { decodeZeroExSettlerExecute } from "./zeroex-settler-abi.mjs";
 import { evaluateStockShieldSecurityGate } from "./stockshield-security-gate.mjs";
-import { verifyZeroExSettlerTarget } from "./zeroex-settler-registry.mjs";
+import { verifyZeroExSettlerTarget, ZEROEX_SETTLER_REGISTRY_BASE, ZEROEX_SETTLER_OWNER_OF_SELECTOR, ZEROEX_SETTLER_PREV_SELECTOR } from "./zeroex-settler-registry.mjs";
 
 export const ZEROEX_API_BASE_URL = "https://api.0x.org";
 export const ZEROEX_API_VERSION = "v2";
@@ -110,6 +110,31 @@ export function normalizeChainId(chainId) {
 function normalizeAddress(value) {
   if (typeof value !== "string" || !ADDRESS_REGEX.test(value.trim())) return null;
   return value.trim().toLowerCase();
+}
+
+export function isVerifiedZeroExSettlerRegistryEvidence(evidence, expectedTarget) {
+  const target = normalizeAddress(expectedTarget);
+  const matchedBy = evidence?.matchedBy;
+  const matchedCheck = matchedBy === "ownerOf" || matchedBy === "prev"
+    ? evidence?.registryChecks?.[matchedBy]
+    : null;
+  const expectedSelector = matchedBy === "ownerOf"
+    ? ZEROEX_SETTLER_OWNER_OF_SELECTOR
+    : matchedBy === "prev" ? ZEROEX_SETTLER_PREV_SELECTOR : null;
+  return Boolean(
+    target &&
+    evidence?.status === "VERIFIED" &&
+    evidence?.verified === true &&
+    normalizeAddress(evidence?.target) === target &&
+    normalizeAddress(evidence?.registryAddress) === ZEROEX_SETTLER_REGISTRY_BASE &&
+    Number(evidence?.featureId) === 2 &&
+    normalizeAddress(evidence?.registeredSettlerAddress) === target &&
+    expectedSelector &&
+    String(matchedCheck?.selector || "").toLowerCase() === expectedSelector &&
+    matchedCheck?.queried === true &&
+    matchedCheck?.matchesTarget === true &&
+    normalizeAddress(matchedCheck?.result) === target
+  );
 }
 
 function isPositiveIntegerString(value) {
@@ -687,6 +712,14 @@ function normalizeFees(rawFees) {
   };
 }
 
+function optionalFieldStatus(record, key) {
+  if (!record || typeof record !== "object" || Array.isArray(record) || !Object.hasOwn(record, key)) return "NOT_PROVIDED";
+  if (record[key] === null) return "EXPLICIT_NULL";
+  return record[key] && typeof record[key] === "object" && !Array.isArray(record[key])
+    ? "PROVIDED"
+    : "INVALID";
+}
+
 function inspectTaxSignals(tokenMetadata, findings, reasonCodes) {
   if (!tokenMetadata) return false;
   let hasHighTax = false;
@@ -877,6 +910,12 @@ export function normalizeZeroExQuoteResponse(payload, requestParams = {}) {
   const issues = normalizeIssues(payload.issues);
   const tokenMetadata = normalizeTokenMetadata(payload.tokenMetadata);
   const fees = normalizeFees(payload.fees);
+  const feeAvailability = {
+    zeroExFee: optionalFieldStatus(payload.fees, "zeroExFee"),
+    integratorFee: optionalFieldStatus(payload.fees, "integratorFee"),
+    gasFee: optionalFieldStatus(payload.fees, "gasFee")
+  };
+  const priceImpactStatus = optionalFieldStatus(payload, "priceImpact");
   const route = payload.route && typeof payload.route === "object" && !Array.isArray(payload.route)
     ? {
         fillsCount: Array.isArray(payload.route.fills) ? payload.route.fills.length : 0,
@@ -1015,11 +1054,13 @@ export function normalizeZeroExQuoteResponse(payload, requestParams = {}) {
           `Decoded AllowanceHolder.exec amount (${decodedTransaction.decoded.amount}) does not match sellAmount (${expectedSellAmount}).`
         );
       }
-      if (requestParams.taker && decodedTransaction.decoded.operator !== requestParams.taker) {
+      const quotedSettlerTarget = normalizeAddress(decodedTransaction.decoded.target);
+      const allowanceOperator = normalizeAddress(decodedTransaction.decoded.operator);
+      if (quotedSettlerTarget && allowanceOperator !== quotedSettlerTarget) {
         addFinding(
           "QUOTE_PARAM_MISMATCH",
           "high",
-          "Decoded AllowanceHolder.exec operator does not match the requested taker."
+          "Decoded AllowanceHolder.exec operator does not match the Settler target."
         );
       }
 
@@ -1100,7 +1141,10 @@ export function normalizeZeroExQuoteResponse(payload, requestParams = {}) {
       route,
       issues,
       tokenMetadata,
-      fees
+      fees,
+      feeAvailability,
+      priceImpact: Object.hasOwn(payload, "priceImpact") ? payload.priceImpact : null,
+      priceImpactStatus
     },
     decodedTransaction,
     rawResponse: payload,
@@ -1172,15 +1216,15 @@ export async function inspectZeroExQuote(input = {}, trustedOptions = {}) {
     };
   }
 
-  const registryVerified = registry?.status === "VERIFIED" &&
-    registry?.verified === true &&
-    target !== null &&
-    normalizeAddress(registry?.target) === target &&
-    normalizeAddress(registry?.registryAddress) === target;
+  const registryVerified = target !== null &&
+    isVerifiedZeroExSettlerRegistryEvidence(registry, target);
   result.settlerRegistry = {
     ...registry,
+    reportedStatus: registry?.status || "UNKNOWN",
+    status: registryVerified ? "VERIFIED" : (registry?.status === "BLOCKED" ? "BLOCKED" : "UNKNOWN"),
     verified: registryVerified,
-    target: normalizeAddress(registry?.target) || target
+    target: normalizeAddress(registry?.target) || target,
+    registryAddress: normalizeAddress(registry?.registryAddress)
   };
   if (result.normalized) result.normalized.settlerRegistry = result.settlerRegistry;
   if (!registryVerified) {
@@ -1241,8 +1285,12 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
   const outer = decoded?.decoded && typeof decoded.decoded === "object" ? decoded.decoded : null;
   const settler = outer?.settlerExecute && typeof outer.settlerExecute === "object" ? outer.settlerExecute : null;
   const stockSecurity = evaluateStockShieldSecurityGate({ stockAddress, inspection, contractSecurity });
-  const registryTarget = normalizeAddress(settlerRegistry?.target);
-  const registryMatchesQuote = Boolean(registryTarget && outer?.target && registryTarget === normalizeAddress(outer.target));
+  const registryTarget = normalizeAddress(settlerRegistry?.registeredSettlerAddress);
+  const registryMatchesQuote = Boolean(
+    registryTarget &&
+    registryTarget === normalizeAddress(outer?.target) &&
+    isVerifiedZeroExSettlerRegistryEvidence(settlerRegistry, registryTarget)
+  );
 
   check("inputs", stock && takerAddress && /^[1-9]\d*$/.test(String(sellAmount ?? "")) && Number.isInteger(slippageBps) && slippageBps >= 0 && slippageBps <= BUY_MAX_SLIPPAGE_BPS ? "PASS" : "FAIL",
     "Valid stock address, wallet address, positive USDC amount and slippage within " + BUY_MAX_SLIPPAGE_BPS + " bps.");
@@ -1260,8 +1308,12 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
   check("transaction_target", tx && tx.to === ZEROEX_ALLOWANCE_HOLDER_BASE && decoded?.operation === "ZEROEX_ALLOWANCE_HOLDER_EXEC" && outer ? "PASS" : "FAIL",
     "Transaction must target the canonical 0x AllowanceHolder and decode as exec().");
   check("transaction_value", tx && String(tx.value) === "0" ? "PASS" : "FAIL", "A USDC buy must not send native ETH.");
-  check("transaction_decoded", outer && outer.operator === takerAddress && outer.token === BASE_USDC_ADDRESS && outer.amount === String(sellAmount) ? "PASS" : "FAIL",
-    "AllowanceHolder.exec operator must be the connected wallet; token and amount must match the requested USDC purchase.");
+  check("transaction_decoded", outer &&
+    normalizeAddress(outer.operator) === registryTarget &&
+    normalizeAddress(outer.target) === registryTarget &&
+    outer.token === BASE_USDC_ADDRESS &&
+    outer.amount === String(sellAmount) ? "PASS" : "FAIL",
+    "AllowanceHolder.exec operator and target must both match the registry-verified Settler; token and amount must match the requested USDC purchase.");
   const registryStatus = settlerRegistry?.status === "VERIFIED" && registryMatchesQuote
     ? "PASS"
     : settlerRegistry?.status === "BLOCKED" ? "FAIL" : "UNKNOWN";
