@@ -38,13 +38,16 @@ export function buildZeroExX402Urls({ sellToken, buyToken, sellAmount, taker }) 
     buyToken: buy,
     sellAmount: amount
   });
-  const base = ZEROEX_X402_BASE_URL;
-  const priceUrl = base + ZEROEX_X402_PRICE_PATH + "?" + params.toString();
+  const base = globalThis.location?.origin || "https://pay-guard-orcin.vercel.app";
+  const priceUrl = new URL("/api/zeroex-x402/price/", base);
+  priceUrl.search = params.toString();
   const quoteParams = new URLSearchParams(params);
   quoteParams.set("taker", wallet);
+  const quoteUrl = new URL("/api/zeroex-x402/quote/", base);
+  quoteUrl.search = quoteParams.toString();
   return {
-    priceUrl,
-    quoteUrl: base + ZEROEX_X402_QUOTE_PATH + "?" + quoteParams.toString(),
+    priceUrl: priceUrl.href,
+    quoteUrl: quoteUrl.href,
     network: ZEROEX_X402_NETWORK,
     perRequestAtomic: ZEROEX_X402_AMOUNT,
     pairMaximumAtomic: ZEROEX_X402_MAX_PAIR_AMOUNT
@@ -83,10 +86,19 @@ export function validateZeroExX402Challenge({
       (expectedKind === "price" && url.searchParams.has("taker"))) {
     throw new Error("0x request URL is not bound to the expected Base swap parameters and wallet.");
   }
-  if (paymentRequired.accepts.length !== 1) {
-    throw new Error("0x must provide exactly one payment requirement; ambiguous payment choices are refused.");
+  const eligible = paymentRequired.accepts.filter(item =>
+    item?.scheme === "exact" &&
+    item?.network === ZEROEX_X402_NETWORK &&
+    String(item?.amount || "") === ZEROEX_X402_AMOUNT &&
+    normalizeAddress(item?.asset) === ZEROEX_X402_USDC &&
+    item?.extra?.name === EXPECTED_USDC_NAME &&
+    String(item?.extra?.version || "") === EXPECTED_USDC_VERSION &&
+    (item?.extra?.assetTransferMethod === undefined || item.extra.assetTransferMethod === "eip3009")
+  );
+  if (eligible.length !== 1) {
+    throw new Error("0x must provide exactly one unambiguous Base USDC EIP-3009 exact payment option.");
   }
-  const requirement = paymentRequired.accepts[0];
+  const requirement = eligible[0];
   const payTo = normalizeAddress(requirement?.payTo);
   if (requirement?.scheme !== "exact" ||
       requirement?.network !== ZEROEX_X402_NETWORK ||
@@ -99,7 +111,7 @@ export function validateZeroExX402Challenge({
       requirement?.extra?.name !== EXPECTED_USDC_NAME ||
       String(requirement?.extra?.version || "") !== EXPECTED_USDC_VERSION ||
       !Number.isInteger(requirement?.maxTimeoutSeconds) ||
-      requirement.maxTimeoutSeconds < 15 || requirement.maxTimeoutSeconds > 120) {
+      requirement.maxTimeoutSeconds < 15 || requirement.maxTimeoutSeconds > 600) {
     throw new Error("0x x402 challenge must require exactly 0.01 Base USDC via the EIP-3009 exact scheme.");
   }
   const extensions = paymentRequired.extensions || {};
@@ -409,17 +421,21 @@ export async function requestZeroExX402PriceAndQuote({
     item?.network === ZEROEX_X402_NETWORK &&
     String(item?.amount || "") === ZEROEX_X402_AMOUNT &&
     normalizeAddress(item?.asset) === ZEROEX_X402_USDC &&
+    item?.extra?.name === EXPECTED_USDC_NAME &&
+    String(item?.extra?.version || "") === EXPECTED_USDC_VERSION &&
     (item?.extra?.assetTransferMethod === undefined || item.extra.assetTransferMethod === "eip3009")
   ));
   const httpClient = new sdk.x402HTTPClient(client);
   httpClient.onPaymentRequired(async ({ paymentRequired, requestUrl }) => {
-    const kind = new URL(requestUrl).pathname.endsWith(ZEROEX_X402_PRICE_PATH) ? "price" : "quote";
+    const proxyPath = new URL(requestUrl, globalThis.location?.origin || "https://pay-guard-orcin.vercel.app").pathname;
+    const kind = proxyPath.includes("/price/") ? "price" : proxyPath.includes("/quote/") ? "quote" : null;
+    if (!kind) throw new Error("Unexpected PayGuard x402 proxy route.");
     if (chargedKinds.has(kind) || chargedKinds.size >= 2) {
       throw new Error("Duplicate x402 charge attempt refused; a price or quote request will never be automatically retried.");
     }
     const validated = validateZeroExX402Challenge({
       paymentRequired,
-      requestUrl,
+      requestUrl: paymentRequired?.resource?.url,
       walletAddress: wallet,
       expectedKind: kind,
       expectedPayTo
