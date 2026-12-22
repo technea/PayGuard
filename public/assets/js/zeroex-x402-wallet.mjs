@@ -204,6 +204,25 @@ export async function verifyZeroExX402SettlementReceipt(
   };
 }
 
+export function validateZeroExX402QuoteIntent(quote, { sellToken, buyToken, sellAmount, taker } = {}) {
+  const expectedSell = normalizeAddress(sellToken);
+  const expectedBuy = normalizeAddress(buyToken);
+  const expectedTaker = normalizeAddress(taker);
+  const expectedAmount = normalizePositiveAtomic(sellAmount, "Expected sell amount");
+  if (!quote || typeof quote !== "object" || Array.isArray(quote) ||
+      !expectedSell || !expectedBuy || !expectedTaker || expectedSell === expectedBuy ||
+      normalizeAddress(quote.sellToken) !== expectedSell ||
+      normalizeAddress(quote.buyToken) !== expectedBuy ||
+      String(quote.sellAmount || "") !== expectedAmount ||
+      normalizeAddress(quote.taker) !== expectedTaker ||
+      !/^\\d+$/.test(String(quote.buyAmount || "")) ||
+      !/^\\d+$/.test(String(quote.minBuyAmount || "")) ||
+      BigInt(quote.minBuyAmount) <= 0n || BigInt(quote.buyAmount) < BigInt(quote.minBuyAmount)) {
+    throw new Error("The paid 0x firm quote does not match the exact wallet, token pair, sell amount or minimum-output fields.");
+  }
+  return { verified: true, sellToken: expectedSell, buyToken: expectedBuy, sellAmount: expectedAmount, taker: expectedTaker };
+}
+
 function toJsonSafe(value) {
   if (typeof value === "bigint") return value.toString();
   if (Array.isArray(value)) return value.map(toJsonSafe);
@@ -470,6 +489,9 @@ export async function requestZeroExX402PriceAndQuote({
     if (!chargedKinds.has("quote") || !signedKinds.has("quote")) {
       throw new Error("0x quote endpoint did not complete the expected signed $0.01 x402 payment.");
     }
+    const quoteIntent = validateZeroExX402QuoteIntent(quote.body, {
+      sellToken, buyToken, sellAmount, taker: wallet
+    });
     const result = {
       service: "0x-x402-price-and-quote",
       paymentNetwork: ZEROEX_X402_NETWORK,
@@ -479,6 +501,7 @@ export async function requestZeroExX402PriceAndQuote({
       wallet,
       price: price.body,
       quote: quote.body,
+      quoteIntentVerified: quoteIntent.verified,
       settlements: {
         price: price.settlement,
         quote: quote.settlement
