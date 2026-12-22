@@ -112,7 +112,7 @@ test("x402 quote challenge is bound to exact wallet, official URL and stable rec
     walletAddress: STOCK, expectedKind: "quote"
   }));
   assert.throws(() => validateZeroExX402Challenge({
-    paymentRequired: challenge(urls.quoteUrl), requestUrl: urls.quoteUrl,
+    paymentRequired: challenge(upstreamResource(urls.quoteUrl, "quote")), requestUrl: upstreamResource(urls.quoteUrl, "quote"),
     walletAddress: WALLET, expectedKind: "quote", expectedPayTo: STOCK
   }));
   assert.throws(() => validateZeroExX402Challenge({
@@ -279,7 +279,7 @@ test("x402 PAYMENT-RESPONSE transaction must independently prove exact Base USDC
 test("real 0x multi-option challenge selects only the exact Base USDC EIP-3009 option", () => {
   const proxy = buildZeroExX402Urls({ sellToken: STOCK, buyToken: ZEROEX_X402_USDC, sellAmount: "125000000", taker: WALLET }).priceUrl;
   const resourceUrl = upstreamResource(proxy, "price");
-  const base = challenge(resourceUrl).accepts[0];
+  const base = { ...challenge(resourceUrl).accepts[0], maxTimeoutSeconds: 300 };
   const realOptions = [
     base,
     { scheme: "exact", network: "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp", amount: "10000", asset: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", payTo: RECIPIENT, maxTimeoutSeconds: 300 },
@@ -291,5 +291,5 @@ test("real 0x multi-option challenge selects only the exact Base USDC EIP-3009 o
     requestUrl: resourceUrl, walletAddress: WALLET, expectedKind: "price"
   });
   assert.equal(result.payTo, RECIPIENT);
-  assert.equal(result.maxTimeoutSeconds, 60);
+  assert.equal(result.maxTimeoutSeconds, 300);
 });
