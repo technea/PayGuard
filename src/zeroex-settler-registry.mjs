@@ -36,15 +36,43 @@ export async function verifyZeroExSettlerTarget(target, {
   timeoutMs = 5000
 } = {}) {
   const normalizedTarget = typeof target === "string" && ADDRESS_RE.test(target) ? target.toLowerCase() : null;
+  const evidence = {
+    registryAddress: ZEROEX_SETTLER_REGISTRY_BASE,
+    featureId: 2,
+    target: normalizedTarget,
+    registryChecks: {
+      ownerOf: {
+        selector: ZEROEX_SETTLER_OWNER_OF_SELECTOR,
+        signature: "ownerOf(uint256)",
+        queried: false,
+        result: null,
+        matchesTarget: false
+      },
+      prev: {
+        selector: ZEROEX_SETTLER_PREV_SELECTOR,
+        signature: "prev(uint128)",
+        queried: false,
+        result: null,
+        matchesTarget: false
+      }
+    }
+  };
   if (!normalizedTarget || typeof fetchImpl !== "function") {
-    return { status: "UNKNOWN", verified: false, target: normalizedTarget, reason: "Settler target or RPC fetch implementation is unavailable." };
+    return {
+      ...evidence,
+      status: "UNKNOWN",
+      verified: false,
+      reason: "Settler target or RPC fetch implementation is unavailable."
+    };
   }
   try {
     const chainId = await rpc(fetchImpl, rpcUrl, "eth_chainId", [], timeoutMs);
+    evidence.chainId = String(chainId);
     if (String(chainId).toLowerCase() !== BASE_CHAIN_ID_HEX) {
       throw new Error("Configured Base RPC returned chain ID " + String(chainId) + ", expected 0x2105.");
     }
     const blockNumber = await rpc(fetchImpl, rpcUrl, "eth_blockNumber", [], timeoutMs);
+    evidence.blockNumber = blockNumber;
     if (typeof blockNumber !== "string" || !/^0x[0-9a-f]+$/i.test(blockNumber)) {
       throw new Error("Base RPC returned an invalid block number.");
     }
@@ -52,19 +80,57 @@ export async function verifyZeroExSettlerTarget(target, {
     const ownerData = ZEROEX_SETTLER_OWNER_OF_SELECTOR + word(2);
     const latestResult = await rpc(fetchImpl, rpcUrl, "eth_call", [{ to: ZEROEX_SETTLER_REGISTRY_BASE, data: ownerData }, blockTag], timeoutMs);
     const latest = decodeRegistryAddress(latestResult);
-    if (!latest) throw new Error("Settler registry ownerOf(2) failed, returned malformed data, or the feature is paused.");
-    if (latest === normalizedTarget) {
-      return { status: "VERIFIED", verified: true, target: normalizedTarget, registryAddress: latest, deployment: "CURRENT", blockNumber };
+    evidence.registryChecks.ownerOf.queried = true;
+    evidence.registryChecks.ownerOf.result = latest;
+    evidence.registryChecks.ownerOf.matchesTarget = latest === normalizedTarget;
+    evidence.currentSettlerAddress = latest;
+    if (!latest) {
+      throw new Error("Settler registry ownerOf(2) returned malformed data or the feature is paused.");
     }
+    if (latest === normalizedTarget) {
+      return {
+        ...evidence,
+        status: "VERIFIED",
+        verified: true,
+        registeredSettlerAddress: latest,
+        matchedBy: "ownerOf",
+        deployment: "CURRENT"
+      };
+    }
+
+    // 0x documents prev(2) as a dwell-time fallback only after a valid ownerOf(2) mismatch.
     const previousData = ZEROEX_SETTLER_PREV_SELECTOR + word(2);
     const previousResult = await rpc(fetchImpl, rpcUrl, "eth_call", [{ to: ZEROEX_SETTLER_REGISTRY_BASE, data: previousData }, blockTag], timeoutMs);
     const previous = decodeRegistryAddress(previousResult);
+    evidence.registryChecks.prev.queried = true;
+    evidence.registryChecks.prev.result = previous;
+    evidence.registryChecks.prev.matchesTarget = previous === normalizedTarget;
+    evidence.previousSettlerAddress = previous;
     if (previous === normalizedTarget) {
-      return { status: "VERIFIED", verified: true, target: normalizedTarget, registryAddress: previous, deployment: "PREVIOUS_DWELL_TIME", blockNumber };
+      return {
+        ...evidence,
+        status: "VERIFIED",
+        verified: true,
+        registeredSettlerAddress: previous,
+        matchedBy: "prev",
+        deployment: "PREVIOUS_DWELL_TIME"
+      };
     }
-    return { status: "BLOCKED", verified: false, target: normalizedTarget, registryAddress: latest, previousRegistryAddress: previous, reason: "Quoted Settler is neither the current nor previous registered taker-submitted deployment." };
+    return {
+      ...evidence,
+      status: "BLOCKED",
+      verified: false,
+      registeredSettlerAddress: null,
+      matchedBy: null,
+      reason: "Quoted Settler is neither the current nor previous registered taker-submitted deployment."
+    };
   } catch (error) {
-    return { status: "UNKNOWN", verified: false, target: normalizedTarget, reason: error?.message || "Unable to verify 0x Settler registry." };
+    return {
+      ...evidence,
+      status: "UNKNOWN",
+      verified: false,
+      reason: error?.message || "Unable to verify 0x Settler registry."
+    };
   }
 }
 
