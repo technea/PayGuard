@@ -3,9 +3,10 @@
 Owner-run only. Nothing here is performed by PayGuard code, MCP or CI. `productionReady` stays `false` until every box is ticked and the owner records the evidence.
 
 ## Preconditions
-- [ ] Dedicated test wallet (owner-held; never share keys), funded with <= 5 USDC, a small amount of ETH for gas, and one tokenized stock worth <= 5 USD.
-- [ ] Preview deployment only. Flags enabled on Preview, never Production: `STOCKSHIELD_BUY_EXECUTION_ENABLED`, `STOCKSHIELD_SELL_EXECUTION_ENABLED`, `STOCKSHIELD_WALLET_DASHBOARD_ENABLED`, and `PAYGUARD_ZEROEX_X402_CLIENT_ENABLED` for both buy and sell quote paths.
+- [ ] Dedicated owner-held test wallet; never share keys. For both x402 quote directions, fund at least 0.04 Base USDC total (two $0.01 requests per direction). A stock-token balance and ETH for gas are not needed for the x402-only quote test.
+- [ ] Preview deployment only. Enable `PAYGUARD_ZEROEX_X402_CLIENT_ENABLED` on Preview for x402 testing. Keep `STOCKSHIELD_BUY_EXECUTION_ENABLED` and `STOCKSHIELD_SELL_EXECUTION_ENABLED` false; x402 testing must not enable stock approvals or trades.
 - [ ] 0x agent endpoints answer a browser preflight for `PAYMENT-SIGNATURE` and expose `PAYMENT-REQUIRED` / `PAYMENT-RESPONSE` (check in a browser; a failure means x402 stays disabled).
+- [ ] Any later buy/sell transaction acceptance is a separate Preview-only test with separate authorization, exact wallet approvals, gas funding and explicit user confirmation.
 
 ## Buy
 - [ ] Gate shows every check PASS; recipient, token, exact USDC amount, minimum output, slippage and AllowanceHolder `0x0000000000001ff3684f28c67538d4d072c22734` match the review screen.
