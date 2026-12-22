@@ -97,6 +97,14 @@ test("verifies current Settler from Base registry at a single block", async () =
   const result = await verifyZeroExSettlerTarget(CURRENT, { fetchImpl });
   assert.equal(result.status, "VERIFIED");
   assert.equal(result.deployment, "CURRENT");
+  assert.equal(result.registryAddress, ZEROEX_SETTLER_REGISTRY_BASE);
+  assert.equal(result.registeredSettlerAddress, CURRENT);
+  assert.equal(result.matchedBy, "ownerOf");
+  assert.equal(result.registryChecks.ownerOf.queried, true);
+  assert.equal(result.registryChecks.ownerOf.result, CURRENT);
+  assert.equal(result.registryChecks.ownerOf.matchesTarget, true);
+  assert.equal(result.registryChecks.prev.queried, false, "prev must not be queried when ownerOf already matches");
+  assert.equal(result.registryChecks.prev.result, null);
   assert.equal(calls.filter(call => call.method === "eth_call").length, 1);
   assert.equal(calls.at(-1).params[0].to, ZEROEX_SETTLER_REGISTRY_BASE);
   assert.equal(calls.at(-1).params[0].data, ZEROEX_SETTLER_OWNER_OF_SELECTOR + word(2));
@@ -117,6 +125,15 @@ test("supports the previous Settler only for 0x API deployment dwell time", asyn
   const result = await verifyZeroExSettlerTarget(PREVIOUS, { fetchImpl });
   assert.equal(result.status, "VERIFIED");
   assert.equal(result.deployment, "PREVIOUS_DWELL_TIME");
+  assert.equal(result.registryAddress, ZEROEX_SETTLER_REGISTRY_BASE);
+  assert.equal(result.registeredSettlerAddress, PREVIOUS);
+  assert.equal(result.matchedBy, "prev");
+  assert.equal(result.registryChecks.ownerOf.queried, true);
+  assert.equal(result.registryChecks.ownerOf.result, CURRENT);
+  assert.equal(result.registryChecks.ownerOf.matchesTarget, false);
+  assert.equal(result.registryChecks.prev.queried, true);
+  assert.equal(result.registryChecks.prev.result, PREVIOUS);
+  assert.equal(result.registryChecks.prev.matchesTarget, true);
   assert.equal(ethCall, 2);
 });
 
