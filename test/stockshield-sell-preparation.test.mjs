@@ -292,3 +292,88 @@ test("safetyProof stays false and the inner-action limitation is disclosed even 
     assert.ok(result.body.limitations.some(text => /inner DEX action payload is not fully decoded/.test(text)));
   }
 });
+
+
+test("safetyProof is explicitly false on every sell-preparation exit path", async () => {
+  const validInput = { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25" };
+  const baseDeps = {
+    proxy: async args => args.operation === "contractSecurity" ? contractAudit() : inspection(),
+    quoteInspector: async () => quote(),
+    settlerVerifier: async target => ({ status: "VERIFIED", verified: true, target: SETTLER })
+  };
+  const scenarios = [
+    {
+      name: "invalid request",
+      input: { ...validInput, stockAddress: "not-an-address" }
+    },
+    {
+      name: "inspection throws",
+      deps: { proxy: async () => { throw new Error("RPC unavailable"); } }
+    },
+    {
+      name: "inspection returns non-200",
+      deps: { proxy: async () => ({ status: 503, body: {} }) }
+    },
+    {
+      name: "central security gate blocks",
+      deps: { proxy: async args => args.operation === "contractSecurity" ? contractAudit() : inspection("UNVERIFIED") }
+    },
+    {
+      name: "contract security evidence is unavailable",
+      deps: { proxy: async args => args.operation === "contractSecurity" ? null : inspection() }
+    },
+    {
+      name: "verified asset metadata is incomplete",
+      deps: {
+        proxy: async args => {
+          if (args.operation === "contractSecurity") return contractAudit();
+          const response = inspection();
+          response.body.evidence.authenticity.registered_asset.decimals = 99;
+          return response;
+        }
+      }
+    },
+    {
+      name: "invalid stock amount",
+      input: { ...validInput, stockAmount: "1.000000001" }
+    },
+    {
+      name: "uint256 overflow",
+      input: { ...validInput, stockAmount: (2n ** 256n).toString() }
+    },
+    {
+      name: "0x quote request throws",
+      deps: { quoteInspector: async () => { throw new Error("0x unavailable"); } }
+    },
+    {
+      name: "quote evidence is incomplete",
+      deps: {
+        quoteInspector: async () => ({
+          ...quote(),
+          normalized: { ...quote().normalized, liquidityAvailable: false }
+        })
+      }
+    },
+    {
+      name: "Settler registry evidence is unknown",
+      deps: { settlerVerifier: async target => ({ status: "UNKNOWN", verified: false, target }) }
+    },
+    {
+      name: "read-only quote is ready",
+      deps: {}
+    },
+    {
+      name: "wallet execution quote is prepared",
+      deps: {},
+      options: { includeExecution: true, featureFlags: { sellExecutionEnabled: true } }
+    }
+  ];
+
+  for (const scenario of scenarios) {
+    const result = await prepareStockSellQuote(
+      scenario.input || validInput,
+      { ...baseDeps, ...scenario.deps, ...scenario.options }
+    );
+    assert.equal(result.body.safetyProof, false, scenario.name);
+  }
+});
