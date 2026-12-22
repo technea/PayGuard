@@ -1038,8 +1038,8 @@ export function normalizeZeroExQuoteResponse(payload, requestParams = {}) {
             "Decoded Settler buy token does not match the requested buyToken."
           );
         }
-        if (/^[1-9]\\d*$/.test(String(minBuyAmount || "")) &&
-            /^[1-9]\\d*$/.test(String(settler.minAmountOut || "")) &&
+        if (/^[1-9]\d*$/.test(String(minBuyAmount || "")) &&
+            /^[1-9]\d*$/.test(String(settler.minAmountOut || "")) &&
             BigInt(settler.minAmountOut) < BigInt(minBuyAmount)) {
           addFinding(
             "QUOTE_PARAM_MISMATCH",
