@@ -1155,7 +1155,10 @@ async function requestHandler(req, res) {
         // without includeExecution, so MCP never receives executable calldata.
         if (!checkRateLimit(clientIp)) {
           statusCode = 429;
-          return sendJson(res, statusCode, { error: "Rate limit exceeded. Try again later." });
+          return sendJson(res, statusCode, {
+            error: "Rate limit exceeded. Try again later.",
+            safetyProof: false
+          });
         }
         const input = await readJson(req);
         const prepared = await prepareStockSellQuote(input, {
@@ -1169,6 +1172,7 @@ async function requestHandler(req, res) {
           quoteReady: false,
           transaction: null,
           executionEnabled: false,
+          safetyProof: false,
           error: "Sell quote preparation returned no result."
         };
         recordVerdict("stockshield_sell_quote", body.quoteReady === true ? "UNVERIFIED" : "BLOCK");
@@ -1285,6 +1289,7 @@ async function requestHandler(req, res) {
     const message = statusCode >= 500 ? (process.env.NODE_ENV === "development" ? (error.stack || error.message) : "Internal error. Check server logs.") : error.message;
     const body = { error: message };
     if (requestPath === "/api/stock-url-analysis" || requestPath === "/stock-url-analysis") body.status = "ANALYSIS_ERROR";
+    if (requestPath === "/api/stockshield/sell-quote") body.safetyProof = false;
     return sendJson(res, statusCode, body);
   } finally {
     inFlight = Math.max(0, inFlight - 1);
