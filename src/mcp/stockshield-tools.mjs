@@ -946,7 +946,8 @@ export function createStockShieldTools({
             extra: { safetyProof: false }
           });
         }
-        const data = isObject(prepared?.body) ? prepared.body : null;
+        // This Settler version's inner DEX action is not proven. Override any upstream value.
+        const data = isObject(prepared?.body) ? { ...prepared.body, safetyProof: false } : null;
         const isInputError = prepared?.statusCode === 400;
         const isUnavailable = !data || Number(prepared?.statusCode) >= 500;
         return envelope("prepare_stock_sell_quote", now, {
