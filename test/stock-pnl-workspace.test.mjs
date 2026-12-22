@@ -41,7 +41,7 @@ test("Stock P&L contains wallet, purchase, holdings, activity and verified P&L s
   assert.match(page, /Connect your Base wallet/);
   assert.match(page, /Buy a tokenized stock/);
   assert.match(page, /Sell a tokenized stock/);
-  assert.match(page, /0x price \+ firm quote/);
+  assert.match(page, /price \+ firm quote pair/);
   assert.match(page, /My portfolio &amp; transaction activity/);
   assert.match(page, /Stock P&amp;L/);
   assert.match(page, /0x x402 payment verification/);
