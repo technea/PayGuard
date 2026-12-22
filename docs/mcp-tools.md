@@ -356,7 +356,7 @@ Queries `GET https://api.0x.org/swap/allowance-holder/price` on Base Mainnet (`8
 - **Optional inputs:** `chainId` (`8453`), `taker`, `slippageBps`
 
 ### `payguard_inspect_zeroex_quote`
-Queries `GET https://api.0x.org/swap/allowance-holder/quote` on Base Mainnet (`8453`) to inspect a firm quote, validate `allowanceTarget` vs `issues.allowance.spender`, and decode AllowanceHolder calldata. A valid connected wallet address is required as `taker`; this read-only inspection does not require a wallet signature.
+Queries `GET https://api.0x.org/swap/allowance-holder/quote` on Base Mainnet (`8453`) to inspect a firm quote, validate `allowanceTarget` vs `issues.allowance.spender`, and decode AllowanceHolder calldata. A valid connected wallet address is required as `taker`; this read-only inspection does not require a wallet signature. For `AllowanceHolder.exec`, `operator` must match the Settler `target` (not the taker); the Settler recipient must match the taker.
 - **Required inputs:** `sellToken`, `buyToken`, `sellAmount`, `taker`
 - **Optional inputs:** `chainId` (`8453`), `slippageBps`
 
@@ -366,7 +366,7 @@ Offline read-only decoder for 0x AllowanceHolder transactions (`exec(address,add
 - **Optional inputs:** `value`, `chainId`
 
 > [!NOTE]
-> **Settler inspection boundary:** `payguard_inspect_zeroex_quote` performs a read-only Base Settler registry check against the current and previous feature-2 deployment. The decoder validates the stable `AllowanceHolder.exec` and Settler `execute((recipient,buyToken,minAmountOut),bytes[],bytes32)` envelopes, and reports each action's 4-byte selector and payload length. It does **not** interpret DEX-specific action arguments: 0x documents the action names, selectors, argument layouts and chain availability as unstable. Selector metadata is observability only, not semantic verification. If registry/RPC verification is unavailable or mismatched, the quote remains unverified/reviewed and execution remains blocked. Every 0x quote continues to set `safetyProof: false`; it never returns `PASS` from quote data alone.
+> **Settler inspection boundary:** `payguard_inspect_zeroex_quote` performs a read-only Base Settler registry check against the current and previous feature-2 deployment. `registryAddress` identifies the registry contract; `registeredSettlerAddress` identifies the Settler value returned by it. The response exposes `matchedBy` and explicit `registryChecks.ownerOf` / `registryChecks.prev` query results. `prev(2)` is queried only after a valid `ownerOf(2)` result does not match the quoted target; a failed, malformed or paused `ownerOf(2)` does not trigger the fallback. The decoder validates the stable `AllowanceHolder.exec` and Settler `execute((recipient,buyToken,minAmountOut),bytes[],bytes32)` envelopes, requires `exec.operator` and `exec.target` to match the registry-verified Settler, and reports each action's 4-byte selector and payload length. It does **not** interpret DEX-specific action arguments: 0x documents the action names, selectors, argument layouts and chain availability as unstable. Selector metadata is observability only, not semantic verification. If registry/RPC verification is unavailable or mismatched, the quote remains unverified/reviewed and execution remains blocked. Every 0x quote continues to set `safetyProof: false`; it never returns `PASS` from quote data alone. Missing fee components and price impact are exposed as not-provided/null rather than inferred.
 
 
 ## Threat-intelligence, Stock URL and snapshot tools
