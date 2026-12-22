@@ -50,12 +50,67 @@ test("pre-transaction safety resolves asset names/symbols internally without cal
     inputAssetSymbol: "USDC", outputAssetSymbol: "WETH", slippageBps: 100
   });
 
-  assert.deepEqual(searchQueries.sort(), ["USDC", "WETH"]);
+  assert.deepEqual(searchQueries, [], "canonical Base assets resolve locally before the tokenized-stock directory is queried");
   assert.equal(result.live_observations.tokenResolution.input.address, USDC);
+  assert.equal(result.live_observations.tokenResolution.input.source, "PayGuard canonical Base asset registry");
   assert.equal(result.live_observations.tokenResolution.output.address, WETH);
   assert.equal(quoteArgs[0].sellToken, USDC);
   assert.equal(quoteArgs[0].buyToken, WETH);
   assert.equal(result.execution_performed, false);
+});
+
+test("noncanonical tokenized-stock symbols still resolve through the exact Coinbase directory", async () => {
+  const AAPL = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  const searchQueries = [];
+  const quoteArgs = [];
+  const tool = createStockShieldTools({
+    proxy: async args => {
+      if (args.operation === "search") {
+        searchQueries.push(args.query);
+        return { status: 200, body: {
+          status: "MATCH_FOUND", matches: [{
+            symbol: "AAPLc", name: "Apple Inc.", contract_address: AAPL, chain_id: 8453
+          }]
+        } };
+      }
+      if (args.operation === "authenticity") return { status: 200, body: {
+        status: "VERIFIED", chain_id: 8453, token_address: args.address,
+        registered_asset: { address: args.address, symbol: "AAPLc", name: "Apple Inc." }
+      } };
+      if (args.operation === "contractSecurity") return { status: 200, body: {
+        status: "UNVERIFIED", chain_id: 8453, token_address: args.address,
+        evidence: ["OPTIONAL_CONTRACT_AUDIT_UPSTREAM_UNAVAILABLE"]
+      } };
+      return { status: 404, body: {} };
+    },
+    priceInspector: async args => {
+      quoteArgs.push(args);
+      return { provider: "0x-v2", dataStatus: "UNAVAILABLE", reasonCodes: ["PROVIDER_REJECTED_REQUEST"], normalized: {}, rawResponse: null };
+    },
+    walletStateReader: async () => ({
+      status: "OBSERVED", chainId: 8453, inputTokenDecimals: 6, outputTokenDecimals: 8,
+      gasPrice: { gwei: 0.001, status: "OBSERVED" }, errors: []
+    }),
+    tokenSecurityInspector: async () => ({
+      verdict: "UNVERIFIED", riskLevel: "UNKNOWN", dataStatus: "EMPTY_RESULT",
+      reasonCodes: ["UNINDEXED_TOKEN"], findings: [{ code: "UNINDEXED_TOKEN", severity: "medium", message: "No provider record." }]
+    }),
+    spotPriceFetcher: async () => ({ status: "OBSERVED", provider: "fixture", priceUsd: 1 })
+  }).find(item => item.name === "calculate_pre_transaction_safety");
+
+  const result = await tool.run({
+    transactionType: "swap", chainId: 8453, inputAmount: 1,
+    inputAssetSymbol: "USDC", outputAssetSymbol: "AAPLc", slippageBps: 100
+  });
+
+  assert.deepEqual(searchQueries, ["AAPLc"], "USDC is resolved from the canonical registry; only the tokenized stock uses StockShield search");
+  assert.equal(result.live_observations.tokenResolution.input.address, USDC);
+  assert.equal(result.live_observations.tokenResolution.output.address, AAPL);
+  assert.equal(result.live_observations.tokenResolution.output.status, "RESOLVED");
+  assert.equal(quoteArgs[0].sellToken, USDC);
+  assert.equal(quoteArgs[0].buyToken, AAPL);
+  assert.equal(result.live_observations.contractAudit.status, "UNVERIFIED");
+  assert.ok(result.live_observations.tokenSecurity.some(item => item.reasonCodes.includes("UNINDEXED_TOKEN")));
 });
 
 test("ambiguous asset names never trigger a quote or guessed contract", async () => {

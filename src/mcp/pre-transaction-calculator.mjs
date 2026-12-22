@@ -35,8 +35,12 @@ export function calculatePreTransactionSafety(input = {}) {
     if (input[key] !== undefined && (typeof input[key] !== "string" || input[key].length > 240)) errors.push(key + " must be a string of at most 240 characters.");
   }
   const statuses = ["VERIFIED", "UNVERIFIED", "NOT_CHECKED", "PARTIAL", "UNKNOWN"];
-  for (const key of ["tokenIdentityStatus", "contractAuditStatus", "spenderStatus"]) {
+  for (const key of ["tokenIdentityStatus", "spenderStatus"]) {
     if (input[key] !== undefined && !statuses.includes(input[key])) errors.push(`${key} must be one of ${statuses.join(", ")}.`);
+  }
+  const contractAuditStatuses = [...statuses, "NO_CONTRACT_RISK_SIGNAL_DETECTED", "CONTRACT_SECURITY_RISK", "CONTRACT_SECURITY_CAUTION"];
+  if (input.contractAuditStatus !== undefined && !contractAuditStatuses.includes(input.contractAuditStatus)) {
+    errors.push(`contractAuditStatus must be one of ${contractAuditStatuses.join(", ")}.`);
   }
   if (errors.length) return { valid: false, errors };
 
@@ -82,9 +86,11 @@ export function calculatePreTransactionSafety(input = {}) {
   if (input.approvalAmount !== undefined && input.unlimitedApproval !== true && approvalExposureUsd === null) warnings.push("APPROVAL_VALUE_NOT_CALCULATED");
   if (input.slippageBps > 300) warnings.push("HIGH_SLIPPAGE_TOLERANCE");
   if (input.priceImpactPct > 5) warnings.push("HIGH_PRICE_IMPACT");
-  for (const [key, code] of [["tokenIdentityStatus", "TOKEN_IDENTITY_NOT_VERIFIED"], ["contractAuditStatus", "CONTRACT_AUDIT_NOT_VERIFIED"], ["spenderStatus", "SPENDER_NOT_VERIFIED"]]) {
-    if (input[key] !== "VERIFIED") warnings.push(code);
-  }
+  if (input.tokenIdentityStatus !== "VERIFIED") warnings.push("TOKEN_IDENTITY_NOT_VERIFIED");
+  if (input.contractAuditStatus !== "NO_CONTRACT_RISK_SIGNAL_DETECTED") warnings.push("CONTRACT_AUDIT_NOT_VERIFIED");
+  if (input.contractAuditStatus === "CONTRACT_SECURITY_RISK") warnings.push("CONTRACT_AUDIT_RISK_DETECTED");
+  if (input.contractAuditStatus === "CONTRACT_SECURITY_CAUTION") warnings.push("CONTRACT_AUDIT_CAUTION_DETECTED");
+  if (input.spenderStatus !== "VERIFIED") warnings.push("SPENDER_NOT_VERIFIED");
   if (inputValueUsd === null) warnings.push("INPUT_ASSET_PRICE_NOT_PROVIDED");
   if (estimatedGasUsd === null) warnings.push("GAS_COST_NOT_PROVIDED");
   if (protocolFeeUsd === null) warnings.push("PROTOCOL_FEE_NOT_PROVIDED");
@@ -92,7 +98,7 @@ export function calculatePreTransactionSafety(input = {}) {
   if (input.transactionType === "swap" && input.quotedOutputAmount !== undefined && quotedOutputValueUsd === null) warnings.push("OUTPUT_ASSET_PRICE_NOT_PROVIDED");
   if (input.transactionType === "swap" && input.priceImpactPct === undefined) warnings.push("PRICE_IMPACT_NOT_PROVIDED");
 
-  const securityEvidenceComplete = ["tokenIdentityStatus", "contractAuditStatus", "spenderStatus"].every(key => input[key] === "VERIFIED");
+  const securityEvidenceComplete = input.tokenIdentityStatus === "VERIFIED" && input.contractAuditStatus === "NO_CONTRACT_RISK_SIGNAL_DETECTED" && input.spenderStatus === "VERIFIED";
   const safetyStatus = warnings.length ? "REVIEW" : securityEvidenceComplete ? "PASS" : "INSUFFICIENT_DATA";
   return {
     valid: true,

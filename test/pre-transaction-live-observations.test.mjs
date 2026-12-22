@@ -37,7 +37,12 @@ test("pre-transaction workflow obtains independent prices, 0x quote, route-size 
   const quoteCalls = [];
   let rpcCalls = 0;
   const tools = createStockShieldTools({
-    proxy: async () => ({ status: 503, body: { error: "not expected for canonical token fixture" } }),
+    proxy: async args => args.operation === "contractSecurity"
+      ? { status: 200, body: {
+          status: "NO_CONTRACT_RISK_SIGNAL_DETECTED", chain_id: 8453,
+          token_address: args.address, evidence: ["CONTRACT_CONTROLS_CHECKED"]
+        } }
+      : { status: 503, body: { error: "not expected for canonical token fixture" } },
     priceInspector: async args => {
       quoteCalls.push(args);
       return args.sellAmount === "500000000"
@@ -81,10 +86,11 @@ test("pre-transaction workflow obtains independent prices, 0x quote, route-size 
     outputAssetSymbol: "WETH",
     outputTokenAddress: WETH,
     taker: WALLET,
-    slippageBps: 100
+    slippageBps: 100,
+    contractAuditStatus: "VERIFIED"
   });
 
-  assert.equal(result.status, "PARTIAL", "missing independent audit evidence remains visible as REVIEW");
+  assert.equal(result.status, "PARTIAL", "missing GoPlus evidence remains visible as REVIEW");
   assert.equal(result.read_only, true);
   assert.equal(result.execution_performed, false);
   assert.equal(result.data.cost.input_value_usd, 500.05);
@@ -102,7 +108,9 @@ test("pre-transaction workflow obtains independent prices, 0x quote, route-size 
   assert.equal(result.data.approval.source, "Base RPC current allowance(owner, spender)");
   assert.equal(result.data.security.token_identity_status, "VERIFIED");
   assert.equal(result.data.security.spender_status, "VERIFIED");
-  assert.equal(result.data.security.contract_audit_status, "NOT_CHECKED");
+  assert.equal(result.data.security.contract_audit_status, "NOT_CHECKED", "canonical Base assets do not claim a StockShield contract audit");
+  assert.equal(result.live_observations.contractAudit.status, "NOT_CHECKED");
+  assert.ok(result.sources.some(source => source.operation === "caller_supplied_security_statuses" && source.state === "IGNORED"));
   assert.equal(result.live_observations.spender.status, "VERIFIED");
   assert.equal(result.live_observations.wallet.allowance.status, "OBSERVED");
   assert.equal(quoteCalls.length, 2, "one requested-size 0x quote and one same-pair 10% reference quote");
@@ -110,6 +118,20 @@ test("pre-transaction workflow obtains independent prices, 0x quote, route-size 
   assert.ok(result.sources.some(source => source.operation === "zeroex_reference_size_quote" && source.state === "OBSERVED"));
   assert.ok(result.sources.some(source => source.operation === "input_asset_usd_price" && source.provider === "Coinbase public spot"));
   assert.equal(result.execution_performed, false);
+});
+
+test("caller-supplied VERIFIED security statuses never satisfy a transfer preflight", async () => {
+  const tool = createStockShieldTools().find(item => item.name === "calculate_pre_transaction_safety");
+  const result = await tool.run({
+    transactionType: "transfer", chainId: 8453, inputAmount: 1, inputAssetSymbol: "USDC",
+    inputAssetPriceUsd: 1, tokenIdentityStatus: "VERIFIED",
+    contractAuditStatus: "NO_CONTRACT_RISK_SIGNAL_DETECTED", spenderStatus: "VERIFIED"
+  });
+  assert.equal(result.data.security.token_identity_status, "NOT_CHECKED");
+  assert.equal(result.data.security.contract_audit_status, "NOT_CHECKED");
+  assert.equal(result.data.security.spender_status, "NOT_CHECKED");
+  assert.equal(result.data.security.assessment, "REVIEW");
+  assert.ok(result.sources.some(source => source.operation === "caller_supplied_security_statuses" && source.state === "IGNORED"));
 });
 
 test("wallet-specific observations remain optional and missing prices never become zero", async () => {
