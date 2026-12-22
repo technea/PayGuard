@@ -2040,7 +2040,7 @@ function preTransactionCalculatorTools(now, {
         if (tokenSecurityRisk || tokenSecurityIncomplete) data.security.assessment = "REVIEW";
       }
       return envelope("calculate_pre_transaction_safety", now, {
-        status,
+        status: tokenSecurityRisk ? "REVIEW" : tokenSecurityIncomplete && status === "OK" ? "PARTIAL" : status,
         data,
         sources: [
           ...sources,
