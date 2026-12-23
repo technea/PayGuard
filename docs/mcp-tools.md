@@ -512,3 +512,16 @@ Inputs: exact `stockAddress`, the user's Base wallet `taker`, human-unit `stockA
 The tool returns quote/preflight details and whether a separate exact stock-token allowance would be needed. It returns **no transaction calldata** and constructs **no approval transaction**. It never connects to a wallet, signs, approves, submits, or broadcasts. A future user-controlled sell workflow, receipt verification, and sale/portfolio reconciliation are still required.
 
 Unknown identity, stale or unavailable market evidence, insufficient balance, incomplete quote simulation, unverified Settler, malformed transaction envelope or proceeds above the notional cap block quote readiness. The inner DEX action is not fully decoded; `safetyProof` remains false.
+
+
+---
+
+## Read-only Base RPC and 0x x402 evidence tools
+
+The StockShield-enabled MCP catalog also exposes three read-only tools:
+
+- `simulate_base_transaction`: validates Base Mainnet chain ID and calls `eth_call` at the latest block for the supplied unsigned call. It never sends a transaction.
+- `inspect_zeroex_x402_challenge`: requests the official 0x x402 price or firm-quote endpoint and validates the HTTP 402 `PAYMENT-REQUIRED` challenge. It accepts only one exact 0.01 Base USDC EIP-3009 option. It does not sign or pay.
+- `verify_zeroex_x402_settlement`: validates a supplied `PAYMENT-RESPONSE` header and independently checks the Base receipt for exactly one 0.01 USDC transfer from the stated payer to the stated recipient. It does not initiate or retry payment.
+
+All three tools are Base Mainnet only (chain ID 8453). They do not expose private keys, wallet signing, token approvals, transaction submission or broadcast. A successful `eth_call` is not a guarantee of later execution; a challenge validation is not proof of payment; settlement is reported verified only when both the response header and on-chain receipt match.
