@@ -23,7 +23,7 @@ import { getStockShieldHistory, StockShieldHistoryError } from "../stockshield-h
 import { analyzeHistoricalStockRisk, analyzeHistoricalStockPortfolioRisk } from "./stockshield-quantitative-risk.mjs";
 import { interpretResult } from "./stockshield-interpret.mjs";
 import { currentClientIp } from "./request-context.mjs";
-import { calculatePreTransactionSafety } from "./pre-transaction-calculator.mjs";
+import { calculatePreTransactionSafety, decidePreTransaction } from "./pre-transaction-calculator.mjs";
 import { inspectZeroExPrice, parseDecimalAmount } from "../zeroex-swap.mjs";
 import { ZEROEX_ALLOWANCE_HOLDER_BASE } from "../zeroex-decoder.mjs";
 import { checkTokenSecurity } from "../token-security.mjs";
@@ -1476,6 +1476,9 @@ function preTransactionCalculatorTools(now, {
         nativeTokenPriceUsd: { type: "number", exclusiveMinimum: 0, description: "Fallback native-token USD price when the independent spot reference is unavailable." },
         protocolFeeUsd: { type: "number", minimum: 0, description: "Fallback caller-observed protocol fee." },
         slippageBps: { type: "integer", minimum: 0, maximum: 10000, default: 100 },
+        riskBudgetUsd: { type: "number", exclusiveMinimum: 0, description: "Maximum acceptable loss in USD." },
+        stopLossPct: { type: "number", exclusiveMinimum: 0, maximum: 100 },
+        gapRiskPct: { type: "number", exclusiveMinimum: 0, maximum: 100 },
         priceImpactPct: { type: "number", minimum: 0, maximum: 100, description: "Fallback caller-observed price impact if a route-size comparison cannot be produced." },
         inputWalletBalance: { type: "number", minimum: 0 },
         nativeWalletBalance: { type: "number", minimum: 0 },
@@ -1979,6 +1982,10 @@ function preTransactionCalculatorTools(now, {
           riskLevel: item?.riskLevel || "UNKNOWN",
           dataStatus: item?.dataStatus || item?.status || "UNAVAILABLE",
           reasonCodes: Array.isArray(item?.reasonCodes) ? item.reasonCodes : [],
+          coverage: item?.verdict === "PASS" && String(item?.dataStatus || "").toUpperCase() === "AVAILABLE"
+            ? "COVERED"
+            : (["EMPTY_RESULT", "INCOMPLETE"].includes(String(item?.dataStatus || "").toUpperCase()) ? "NOT_COVERED_BY_PROVIDER" : "UNAVAILABLE"),
+          missingEvidenceIsNotSafe: true,
           findings: Array.isArray(item?.findings) ? item.findings : []
         }));
         liveObservations.tokenIdentity = [
@@ -2016,6 +2023,21 @@ function preTransactionCalculatorTools(now, {
         sources.push({ operation: "route_size_price_impact", state: "UNAVAILABLE", note: "A same-pair smaller-size reference quote was not available; no impact was inferred from pool liquidity." });
       }
 
+      const provenanceOf = (field, observedKey) => liveObservedFields.has(field) || (observedKey && liveObservedFields.has(observedKey))
+        ? "FRESHLY_OBSERVED"
+        : (input[field] !== undefined ? "CALLER_SUPPLIED" : "NOT_CHECKED");
+      liveObservations.evidenceProvenance = {
+        tokenIdentity: provenanceOf("tokenIdentityStatus"),
+        // No PayGuard provider establishes source-code audit status; it can only be caller-supplied.
+        contractAudit: input.contractAuditStatus !== undefined ? "CALLER_SUPPLIED" : "NOT_CHECKED",
+        spender: provenanceOf("spenderStatus"),
+        tokenSecurity: securityResults.length ? "FRESHLY_OBSERVED_BY_GOPLUS" : "NOT_CHECKED"
+      };
+      if (input.contractAuditStatus !== undefined) {
+        sources.push({ operation: "contract_audit", state: "CALLER_SUPPLIED", field: "contractAuditStatus", observed_at: null,
+          note: "Caller-supplied audit evidence; PayGuard did not observe or verify it." });
+      }
+
       const tokenSecurityRisk = securityResults.some(item =>
         item?.verdict === "BLOCK" || item?.verdict === "REVIEW" ||
         ["HIGH", "CRITICAL"].includes(String(item?.riskLevel || "").toUpperCase())
@@ -2039,6 +2061,11 @@ function preTransactionCalculatorTools(now, {
         else if (tokenSecurityIncomplete) data.security.warnings = [...data.security.warnings, "TOKEN_SECURITY_EVIDENCE_INCOMPLETE"];
         if (tokenSecurityRisk || tokenSecurityIncomplete) data.security.assessment = "REVIEW";
       }
+      // Evidence this gate cannot establish itself can never produce a PASS.
+      const unverifiedByGate = [];
+      if (input.contractAuditStatus !== undefined) unverifiedByGate.push("CONTRACT_AUDIT_CALLER_SUPPLIED");
+      if (input.transactionType === "swap") unverifiedByGate.push("ORACLE_NOT_CHECKED_BY_THIS_GATE");
+      Object.assign(data, decidePreTransaction([...(data.security?.warnings || []), ...unverifiedByGate], data.security?.assessment));
       return envelope("calculate_pre_transaction_safety", now, {
         status: tokenSecurityRisk ? "REVIEW" : tokenSecurityIncomplete && status === "OK" ? "PARTIAL" : status,
         data,
@@ -2049,6 +2076,9 @@ function preTransactionCalculatorTools(now, {
         limitations: [
           ...result.limitations,
           ...(liveObservations.priceImpact ? liveObservations.priceImpact.limitations : []),
+          ...(input.contractAuditStatus !== undefined ? ["Contract-audit status is caller-supplied and was not independently verified by PayGuard; GoPlus token-risk findings are not an audit."] : []),
+          ...(canObserveSwap && securityResults.some(item => ["EMPTY_RESULT", "INCOMPLETE"].includes(String(item?.dataStatus || "").toUpperCase()))
+            ? ["GoPlus has no complete security record for at least one token; missing security evidence is unknown, not safe."] : []),
           "Independent Coinbase spot and StockShield market prices are USD references, not executable swap prices.",
           "The 0x /price endpoint is indicative and is not a firm quote, transaction simulation or guarantee of execution output.",
           "NO_CONTRACT_RISK_SIGNAL_DETECTED means only the configured StockShield contract checks observed no signal; it is not a complete source-code audit or proof of legal backing or custody.",
@@ -2057,6 +2087,8 @@ function preTransactionCalculatorTools(now, {
         extra: {
           warnings: data.security.warnings,
           safety_assessment: data.security.assessment,
+          decision: data.decision,
+          blocking_reasons: data.blocking_reasons,
           execution_performed: false,
           live_observations: { ...liveObservations, ...(tokenResolution.input || tokenResolution.output ? { tokenResolution } : {}) }
         }
