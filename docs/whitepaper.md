@@ -51,7 +51,7 @@ PayGuard is **read-only and advisory**. It does not custody assets, request a wa
 
 The production codebase is primarily **JavaScript running on Node.js with native ES modules**. The HTTP server uses Node's built-in APIs rather than Express or Fastify. Browser experiences are built with HTML, CSS, and browser JavaScript. Technical documents, including this paper, are authored in Markdown and rendered by the application.
 
-The remote MCP service exposes 19 core PayGuard tools. When `MCP_ENABLE_STOCKSHIELD_TOOLS=true` and StockShield backend configuration is available, an additional 18 StockShield tools can be registered. The remote MCP endpoint uses Bearer-token authentication. The general REST API does not yet have built-in API-key or JWT authentication.
+The remote MCP service exposes 19 core PayGuard tools. When `MCP_ENABLE_STOCKSHIELD_TOOLS=true` and StockShield backend configuration is available, an additional 20 StockShield tools plus 3 read-only Base adapters can be registered. The remote MCP endpoint uses Bearer-token authentication. The general REST API does not yet have built-in API-key or JWT authentication.
 
 **Implementation boundary.** The StockShield Agent is a read-only policy and explanation surface. A deterministic evidence and orchestration library is present in the repository, but it is not an autonomous LLM planner. Composite MCP registration and a repeatable evaluation benchmark remain separate integration work.
 
@@ -295,9 +295,9 @@ It uses the MCP **Streamable HTTP** transport (JSON-RPC 2.0), with session handl
 | Group | Coverage |
 | :--- | :--- |
 | Core PayGuard tools (15) | URL/domain analysis, threat-report drafting, token/address and wallet screening, calldata inspection, payment-policy checks, and read-only exchange inspection/decoding |
-| StockShield tools (18) | Stock directory search/details, price and liquidity observations, market overview and comparison, contract verification, issuer NAV, consolidated risk report, historical quantitative risk statistics, constrained position sizing, portfolio covariance/correlation and risk contribution, ATR-based and historical VaR/CVaR-based position sizing, and transaction preparation |
+| StockShield tools (20) | Stock directory search/details, price and liquidity observations, market overview and comparison, contract verification, issuer NAV, consolidated risk report, historical quantitative risk statistics, constrained position sizing, portfolio covariance/correlation and risk contribution, ATR-based and historical VaR/CVaR-based position sizing, and transaction preparation |
 
-The StockShield tool names are `search_stocks`, `get_stock_details`, `get_stock_price`, `get_stock_liquidity`, `get_stock_market_overview`, `compare_stock_markets`, `verify_stock_contract`, `get_stock_nav`, `get_stock_risk_report`, `analyze_stock_quantitative_risk`, `analyze_stock_portfolio_risk`, `calculate_stock_position_with_atr`, `calculate_stock_position_with_historical_risk`, `calculate_position`, `calculate_risk`, `prepare_stock_buy_intent`, `prepare_stock_sell_quote`, and `calculate_pre_transaction_safety`.
+The StockShield tool names are `search_stocks`, `get_stock_details`, `get_stock_price`, `get_stock_liquidity`, `get_stock_market_overview`, `compare_stock_markets`, `verify_stock_contract`, `get_stock_nav`, `get_stock_risk_report`, `analyze_stock_quantitative_risk`, `analyze_stock_portfolio_risk`, `calculate_stock_position_with_atr`, `calculate_stock_position_with_historical_risk`, `get_usdc_funding_options`, `prepare_usdc_funding_quote`, `calculate_position`, `calculate_risk`, `prepare_stock_buy_intent`, `prepare_stock_sell_quote`, and `calculate_pre_transaction_safety`.
 
 ### 11.2 Connect a remote MCP client
 
