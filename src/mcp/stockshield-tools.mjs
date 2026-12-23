@@ -991,8 +991,7 @@ export function createStockShieldTools({
           }
         });
       }
-    })
-
+    }),
     backendTool({
       name: "get_usdc_funding_options",
       title: "Check fiat-to-USDC funding options on Base",
