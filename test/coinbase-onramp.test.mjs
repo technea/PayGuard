@@ -10,7 +10,7 @@ const QUOTE={quote_id:"q-1",onramp_url:"https://pay.coinbase.com/buy?q=q-1",purc
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json"}});
 
 function service({env={CDP_API_KEY_ID:"test-key",CDP_API_KEY_SECRET:Buffer.concat([Buffer.alloc(32,1),Buffer.alloc(32,2)]).toString("base64")},fetchImpl,jwtGenerator=async()=>"test-jwt"}={}) {
- return createCoinbaseOnrampService({env,fetchImpl:fetchImpl||async()=>json(CONFIG),jwtGenerator,now:()=>Date.parse("2026-12-23T12:00:00Z")});
+ return createCoinbaseOnrampService({env,fetchImpl:fetchImpl || (async () => json(CONFIG)),jwtGenerator,now:()=>Date.parse("2026-12-23T12:00:00Z")});
 }
 
 test("CDP Ed25519 JWT is bound to the exact method, host and path",()=>{
