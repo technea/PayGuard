@@ -605,6 +605,43 @@ function sellQuoteReading(data) {
   return r;
 }
 
+function usdcFundingOptionsReading(data) {
+  const r = blank();
+  const country = text(data?.country?.id);
+  if (data?.baseUsdcAvailable === true) {
+    r.headline = "Coinbase reports USDC on Base available for " + (country || "the selected country") + ".";
+    const methods = list(data?.country?.paymentMethods);
+    const currencies = list(data?.paymentCurrencies).map(item => text(item?.id)).filter(Boolean);
+    if (methods.length) r.observed.push("Payment methods: " + methods.join(", ") + ".");
+    if (currencies.length) r.observed.push("Fiat currencies: " + currencies.join(", ") + ".");
+    r.meaning.push("Availability and payment limits are provider observations and can change. Request a fresh quote before checkout.");
+  } else {
+    r.headline = "Coinbase did not confirm Base USDC funding availability" + (country ? " for " + country : "") + ".";
+    r.not_confirmed.push("Do not assume a payment method or USDC network is available.");
+  }
+  r.not_confirmed.push("This check does not buy USDC or authorize a payment.");
+  return r;
+}
+
+function usdcFundingQuoteReading(data) {
+  const r = blank();
+  if (data?.status === "QUOTE_READY" && typeof data?.checkoutUrl === "string") {
+    r.headline = "A Coinbase hosted fiat-to-USDC quote is ready for the user's Base wallet.";
+    if (data?.paymentTotal?.value) r.observed.push("Payment total: " + data.paymentTotal.value + " " + text(data.paymentTotal.currency) + ".");
+    if (data?.purchase?.value) r.observed.push("Expected USDC: " + data.purchase.value + " " + text(data.purchase.currency) + ".");
+    if (data?.coinbaseFee?.value) r.observed.push("Coinbase fee: " + data.coinbaseFee.value + " " + text(data.coinbaseFee.currency) + ".");
+    if (data?.networkFee?.value) r.observed.push("Network fee: " + data.networkFee.value + " " + text(data.networkFee.currency) + ".");
+    r.observed.push("Coinbase checkout: " + data.checkoutUrl);
+    r.not_confirmed.push("No fiat payment has been made and no USDC has been received. The user must review and authorize the Coinbase checkout.");
+  } else {
+    r.headline = "A Coinbase Base USDC funding quote is unavailable or blocked.";
+    if (text(data?.error)) r.not_confirmed.push(text(data.error));
+    r.not_confirmed.push("No fiat payment was made and no USDC was purchased.");
+  }
+  r.meaning.push("Fiat-to-USDC funding is separate from x402 service payments and the 0x stock swap.");
+  return r;
+}
+
 export function interpretResult(tool, { status, data, errors = [], warnings = [] }) {
   try {
     let r;
@@ -619,6 +656,8 @@ export function interpretResult(tool, { status, data, errors = [], warnings = []
     } else {
       r = tool === "prepare_stock_buy_intent" ? buyIntentReading(data)
         : tool === "prepare_stock_sell_quote" ? sellQuoteReading(data)
+        : tool === "get_usdc_funding_options" ? usdcFundingOptionsReading(data)
+        : tool === "prepare_usdc_funding_quote" ? usdcFundingQuoteReading(data)
         : (READERS[tool]?.(data) ?? blank());
       if (!r.headline) r.headline = `${tool} returned status ${status}.`;
       if (status === "PARTIAL") r.not_confirmed.push("Some parts of this result are incomplete or unavailable; see the errors and per-source states.");
@@ -659,6 +698,8 @@ export const SERVER_INSTRUCTIONS = [
   "- Position size -> calculate_position; use its recommended_position when optional exposure, notional or available-capital caps are supplied. Risk of an existing position -> calculate_risk.",
   "- Before a user decides whether to make a swap, transfer or approval -> gather fresh quote, gas, balance and security observations with the existing tools, then call calculate_pre_transaction_safety. This only calculates and explains; it never executes anything.",
   "- The user explicitly asks to prepare a stock purchase -> resolve the exact contract, run verify_stock_contract, then prepare_stock_buy_intent with the user's wallet address and requested USDC amount. This only prepares and risk-checks a quote; it never executes the purchase.",
+  "- The user wants to buy/fund USDC in their own Base wallet -> call get_usdc_funding_options for the country, then prepare_usdc_funding_quote with the user's fiat amount, payment method and connected wallet address. Return the provider quote and hosted Coinbase checkout URL; the user must separately authorize payment there. This is fiat funding, not x402 and not a stock swap.",
+  "- x402 is the separate paid 0x API request used by the browser-connected wallet workflow. It requires two $0.01 Base USDC payments (price and firm quote). Do not confuse it with Coinbase fiat funding or the subsequent stock swap; MCP never signs the x402 authorization.",
   "- For a requested stock sale, resolve the exact contract, run verify_stock_contract, then call prepare_stock_sell_quote with the wallet address and stock-token quantity. When STOCKSHIELD_SELL_EXECUTION_ENABLED is true and every hard check passes, it returns an unsigned transaction intent; otherwise it returns quote/preflight only. The user's connected wallet must review, simulate and sign separately.",
   "A ticker alone never identifies a token. If search returns several matches, show them and ask which one, or use the address.",
   "",
