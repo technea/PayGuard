@@ -4,6 +4,7 @@ import http from "node:http";
 import { requestHandler } from "../server.mjs";
 import plugin from "../src/plugin.mjs";
 import { STOCKSHIELD_TOOL_NAMES } from "../src/mcp/stockshield-tools.mjs";
+import { READONLY_BASE_TOOL_NAMES } from "../src/mcp/readonly-base-tools.mjs";
 import { calculateTrade } from "../public/assets/js/calculators-core.js";
 
 const BACKEND_KEY = "test-backend-key-secret";
@@ -125,10 +126,11 @@ test("server exposes all 18 StockShield tools next to the 19 core tools, version
   assert.equal(status, 200);
   const names = json.result.tools.map(t => t.name);
   assert.equal(STOCKSHIELD_TOOL_NAMES.length, 18);
-  assert.equal(names.length, plugin.tools.length + STOCKSHIELD_TOOL_NAMES.length);
-  assert.equal(names.length, 37);
+  assert.equal(names.length, plugin.tools.length + STOCKSHIELD_TOOL_NAMES.length + READONLY_BASE_TOOL_NAMES.length);
+  for (const name of READONLY_BASE_TOOL_NAMES) assert.ok(names.includes(name), name);
+  assert.equal(names.length, 40);
   const initialized = await rpc("initialize", { protocolVersion: "2025-11-25" });
-  assert.match(initialized.json.result.serverInfo.version, /^\d+\.\d+\.\d+\+(?:[a-f0-9]{7,12}|stockshield18)$/i);
+  assert.match(initialized.json.result.serverInfo.version, /^\d+\.\d+\.\d+\+(?:[a-f0-9]{7,12}|stockshield21)$/i);
   for (const name of STOCKSHIELD_TOOL_NAMES) assert.ok(names.includes(name), name);
   for (const tool of json.result.tools.filter(t => STOCKSHIELD_TOOL_NAMES.includes(t.name))) {
     assert.ok(tool.description.length > 40 && tool.inputSchema?.type === "object", tool.name);
