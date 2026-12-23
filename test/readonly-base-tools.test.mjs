@@ -30,7 +30,7 @@ test("simulate_base_transaction runs only Base eth_call and returns no execution
   assert.equal(result.data.returnData, "0xabcdef");
   assert.equal(result.signing_enabled, false);
   assert.equal(result.payment_executed, false);
-  assert.deepEqual(calls.map(call => call.method), ["eth_chainId", "eth_blockNumber", "eth_call"].sort((a,b)=>0).filter((_,i)=>true).length === 0 ? [] : ["eth_chainId", "eth_blockNumber", "eth_call"]);
+  assert.deepEqual(calls.map(call => call.method).sort(), ["eth_blockNumber", "eth_call", "eth_chainId"]);
   assert.ok(calls.every(call => !String(call.method).startsWith("eth_send")));
 });
 
