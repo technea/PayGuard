@@ -578,18 +578,30 @@ function buyIntentReading(data) {
 function sellQuoteReading(data) {
   const r = blank();
   const blockedBy = list(data?.blockedBy).filter(v => typeof v === "string");
+  const unsignedIntentReady = data?.executionPrepared === true &&
+    data?.decision === "READY_FOR_USER_WALLET_REVIEW" &&
+    isObject(data?.transaction) &&
+    data?.signingEnabled === false &&
+    data?.transactionBroadcast === false;
   if (data?.quoteReady === true && data?.quote) {
-    r.headline = "The Base stock-to-USDC sell quote passed the configured preflight checks. This is a quote only, not a sale.";
+    r.headline = unsignedIntentReady
+      ? "The Base stock-to-USDC quote passed preflight and an unsigned sell transaction is ready for separate user-wallet review. This is not a sale."
+      : "The Base stock-to-USDC sell quote passed the configured preflight checks. This is a quote only, not a sale.";
     r.observed.push("Expected USDC output: " + text(data.quote.buyAmountUsdc) + " USDC; minimum output: " + text(data.quote.minBuyAmountUsdc) + " USDC.");
     r.observed.push("Stock amount: " + text(data?.stock?.quantity) + " " + text(data?.stock?.symbol) + ".");
-    if (data?.approval?.required === true) r.not_confirmed.push("A separate exact stock-token approval may be required; no approval transaction was created.");
-    r.not_confirmed.push("No sell transaction calldata was returned. No sale, approval, signing or broadcast occurred.");
+    if (data?.approval?.required === true) r.not_confirmed.push("A separate exact stock-token approval is required; PayGuard did not grant it.");
+    if (unsignedIntentReady) {
+      r.observed.push("An unsigned transaction intent was prepared for the connected Base wallet. The transaction must be reviewed and simulated by the wallet application.");
+      r.not_confirmed.push("No sale occurred. The MCP did not sign, approve, submit or broadcast the transaction.");
+    } else {
+      r.not_confirmed.push("No sell transaction calldata was returned because wallet-intent preparation is disabled or incomplete. No sale, approval, signing or broadcast occurred.");
+    }
   } else {
     r.headline = "The stock sell quote is blocked; no quote is ready for wallet review.";
     if (blockedBy.length) r.observed.push("Blocking checks: " + blockedBy.join(", ") + ".");
     r.not_confirmed.push("No stock was sold and no wallet transaction was prepared.");
   }
-  r.meaning.push("This tool checks a Base Mainnet stock-to-USDC quote and preflight evidence. It is not a sell executor.");
+  r.meaning.push("This MCP tool prepares a Base Mainnet stock-to-USDC quote and, when the server execution flag is enabled and every hard check passes, an unsigned transaction intent. It never executes a sale.");
   return r;
 }
 
@@ -629,7 +641,7 @@ export function interpretResult(tool, { status, data, errors = [], warnings = []
  * pick tools for an intent and how to write the answer. It adds no capability.
  */
 export const SERVER_INSTRUCTIONS = [
-  "PayGuard StockShield MCP: read-only market/security evidence plus Base Mainnet buy-intent and sell-quote preparation for tokenized stocks (chain 8453). It cannot sign, trade, swap, approve, transfer, submit or broadcast.",
+  "PayGuard StockShield MCP: read-only market/security evidence plus Base Mainnet buy/sell quote and gated unsigned transaction-intent preparation for tokenized stocks (chain 8453). It cannot sign, trade, swap, approve, transfer, submit or broadcast.",
   "",
   "Answer the question the user actually asked. Do not ask the user for anything a tool can retrieve. Remember a stock, ticker or address mentioned earlier in the conversation and reuse it. Call only the tools whose evidence the question needs.",
   "",
@@ -647,7 +659,7 @@ export const SERVER_INSTRUCTIONS = [
   "- Position size -> calculate_position; use its recommended_position when optional exposure, notional or available-capital caps are supplied. Risk of an existing position -> calculate_risk.",
   "- Before a user decides whether to make a swap, transfer or approval -> gather fresh quote, gas, balance and security observations with the existing tools, then call calculate_pre_transaction_safety. This only calculates and explains; it never executes anything.",
   "- The user explicitly asks to prepare a stock purchase -> resolve the exact contract, run verify_stock_contract, then prepare_stock_buy_intent with the user's wallet address and requested USDC amount. This only prepares and risk-checks a quote; it never executes the purchase.",
-  "- For a requested sell quote, resolve the exact contract, run verify_stock_contract, then call prepare_stock_sell_quote with the wallet address and stock-token quantity. This returns quote/preflight evidence only, returns no transaction calldata, and cannot sell.",
+  "- For a requested stock sale, resolve the exact contract, run verify_stock_contract, then call prepare_stock_sell_quote with the wallet address and stock-token quantity. When STOCKSHIELD_SELL_EXECUTION_ENABLED is true and every hard check passes, it returns an unsigned transaction intent; otherwise it returns quote/preflight only. The user's connected wallet must review, simulate and sign separately.",
   "A ticker alone never identifies a token. If search returns several matches, show them and ask which one, or use the address.",
   "",
   "Every tool result has `interpretation` (headline, observed, meaning, not_confirmed, follow_up) built only from the backend values, plus the verbatim backend body in `data`. Build the answer from them:",
@@ -659,7 +671,7 @@ export const SERVER_INSTRUCTIONS = [
   "- A missing value is unknown, never zero. Missing risk evidence never means safe. A ticker match never means a verified contract.",
   "- Aggregate liquidity is provider-reported depth, not executable depth; never infer price impact from it. A Chainlink/issuer NAV is a reference, not an executable price. Never present a quote as a completed purchase or user authorization; prepare_stock_buy_intent is preflight and unsigned-intent preparation only.",
   "- A prepare_stock_buy_intent result is not a purchase, fill or user authorization. Report its exact blocked/preflight status. Never sign, approve or broadcast; the user must review any unsigned transaction in their own wallet.",
-  "- A prepare_stock_sell_quote result is not a sale, fill or user authorization. Report expected/minimum USDC output and any exact stock-token approval requirement. No sell calldata or executable sell workflow is available.",
+  "- A prepare_stock_sell_quote result is never a sale, fill or user authorization. Report expected/minimum USDC output, exact approval need, whether an unsigned transaction was prepared and every blocking check. Never sign, approve or broadcast; only the user's connected wallet can authorize and submit.",
   "- Avoid filler such as \"looks fine\" or \"check official sources\" when the tools gave a specific finding; state the finding.",
   "- calculate_pre_transaction_safety uses caller-supplied observations; missing quote, gas, balance or security evidence stays unknown. Slippage and price impact are separate exposures, not guaranteed additive costs.",
   "- Results are observations, not an audit or investment advice."

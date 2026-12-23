@@ -500,18 +500,18 @@ Inputs: exact `stockAddress`, the user's Base `taker` wallet address, decimal `u
 
 The tool is read-only and preparation-only. It never connects to a wallet, signs, approves, submits, or broadcasts. Production's server-side buy execution flag remains disabled, so production calls cannot return an unsigned transaction for signing. Even in a deployment with the flag enabled, the result requires separate wallet review and explicit user confirmation.
 
-The 0x Settler wrapper is checked, but its nested DEX action payload is not fully decoded; `safetyProof` remains false. This tool does not claim that a token is a legally issued share or guarantee execution safety. A separate sell-quote-only tool is documented below; no sell execution tool is available.
+The 0x Settler wrapper is checked, but its nested DEX action payload is not fully decoded; `safetyProof` remains false. This tool does not claim that a token is a legally issued share or guarantee execution safety.
 
 
 ### `prepare_stock_sell_quote`
 
-Prepares a read-only Base Mainnet stock-to-USDC quote using the exact StockShield issuer identity check, liquidity/NAV/manipulation evidence, the 0x Swap API, and the live 0x Settler registry verifier.
+Prepares a Base Mainnet stock-to-USDC quote using the exact StockShield issuer identity check, liquidity/NAV/manipulation evidence, the 0x Swap API, and the live 0x Settler registry verifier.
 
 Inputs: exact `stockAddress`, the user's Base wallet `taker`, human-unit `stockAmount` (precision is read from the verified issuer record), and optional `slippageBps` (default 100, maximum 300). Estimated and minimum USDC proceeds are capped at 1000 USDC per order.
 
-The tool returns quote/preflight details and whether a separate exact stock-token allowance would be needed. It returns **no transaction calldata** and constructs **no approval transaction**. It never connects to a wallet, signs, approves, submits, or broadcasts. A future user-controlled sell workflow, receipt verification, and sale/portfolio reconciliation are still required.
+The tool returns quote/preflight details and whether a separate exact stock-token allowance is required. When `STOCKSHIELD_SELL_EXECUTION_ENABLED=true` and every fail-closed identity, contract, liquidity, balance, quote, simulation and Settler check passes, it also returns the **unsigned transaction intent** (`to`, `data`, `value`, optional `gas`) for separate user-wallet review. With the flag disabled or any check unresolved, it remains quote-only or blocked. It never connects to a wallet, signs, grants an allowance, submits, or broadcasts; the browser-connected user's Base wallet remains the only signer.
 
-Unknown identity, stale or unavailable market evidence, insufficient balance, incomplete quote simulation, unverified Settler, malformed transaction envelope or proceeds above the notional cap block quote readiness. The inner DEX action is not fully decoded; `safetyProof` remains false.
+Unknown identity, stale or unavailable market evidence, insufficient balance, incomplete quote simulation, unverified Settler, malformed transaction envelope or proceeds above the notional cap block transaction preparation. No approval transaction is returned; any exact stock-token approval remains a separate explicit wallet confirmation. The inner DEX action is not fully decoded; `safetyProof` remains false. A prepared intent is not a completed sale.
 
 
 ---
