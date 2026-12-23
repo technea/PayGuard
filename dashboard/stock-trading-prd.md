@@ -110,6 +110,16 @@ The x402 implementation is Base Mainnet-only from its first live configuration: 
 - Prefer one canonical transaction/event ledger shared by global activity and personal wallet views, with address-scoped queries for private portfolios.
 - All cloud endpoints must preserve source, block range, timestamp, event/transaction IDs, freshness, pagination and PARTIAL/COMPLETE status.
 
+## Coinbase Onramp — Base USDC wallet funding
+
+The Stock P&L workspace and StockShield MCP expose two separate Coinbase Onramp capabilities:
+- get_usdc_funding_options — country/payment-method eligibility, fiat currencies/limits and Base USDC availability.
+- prepare_usdc_funding_quote — a provider-hosted fiat-to-USDC quote delivered directly to the user's connected Base wallet, including payment total and returned fees.
+
+The website has the same country/options/quote flow in Stock P&L. The user must explicitly open and authorize the Coinbase-hosted checkout. The server never receives card/bank credentials or controls payment. x402 API charges (the separate 0x price/firm-quote service payments) and the later 0x stock swap are separate transactions and must remain separately itemized.
+
+Required production configuration: CDP_API_KEY_ID and CDP_API_KEY_SECRET as Vercel server-only Secret environment variables. If missing, Onramp APIs and MCP tools return UNAVAILABLE; no checkout URL is fabricated. Country and payment method eligibility are taken from Coinbase's live Config and Options APIs; Pakistan or any other country must not be assumed supported without that response.
+
 ## 8. Current implementation facts and gaps
 
 Already present in the current codebase:
