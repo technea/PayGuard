@@ -146,3 +146,37 @@ test("missing StockShield oracle response blocks tokenized-stock swaps", async (
   assert.equal(result.decision, "BLOCK");
   assert.ok(result.blocking_reasons.includes("STOCK_ORACLE_EVIDENCE_UNAVAILABLE"));
 });
+
+
+test("legacy ORACLE_STALE response maps read marker to COINBASE_NAV_STALE and derives timestamp age only", async () => {
+  const { tool } = build({ searchFor: stockSearch, oracle: {
+    status: "ORACLE_STALE", reference_source: "Coinbase Tokenized Stocks API (Official NAV)",
+    reference_updated_at: "2026-12-22T09:59:00Z", evidence: ["COINBASE_NAV_READ"]
+  }});
+  const result = await tool.run(swap);
+  const oracle = result.live_observations.stockOracle;
+  assert.equal(result.decision, "BLOCK");
+  assert.equal(oracle.status, "ORACLE_STALE");
+  assert.equal(oracle.classification, "UNKNOWN");
+  assert.equal(oracle.freshnessMetadataStatus, "MISSING");
+  assert.equal(oracle.ageSeconds, 60);
+  assert.equal(oracle.ageSecondsSource, "REFERENCE_TIMESTAMP_DELTA");
+  assert.equal(oracle.blockingReason, "COINBASE_NAV_STALE");
+  assert.equal(oracle.verified, false);
+  assert.ok(result.blocking_reasons.includes("STOCK_ORACLE_STALE"));
+});
+
+test("missing schedule freshness never turns a nominal clean oracle into a PASS", async () => {
+  const { tool } = build({ searchFor: stockSearch, oracle: {
+    status: "NO_DIVERGENCE_DETECTED", reference_source: "Coinbase NAV",
+    reference_updated_at: "2026-12-22T09:00:00Z", evidence: ["PRICE_DIVERGENCE_WITHIN_CONFIGURED_THRESHOLD"]
+  }});
+  const result = await tool.run(swap);
+  const oracle = result.live_observations.stockOracle;
+  assert.equal(result.decision, "BLOCK");
+  assert.equal(oracle.classification, "UNKNOWN");
+  assert.equal(oracle.freshnessMetadataStatus, "MISSING");
+  assert.equal(oracle.verified, false);
+  assert.equal(oracle.ageSeconds, 3600);
+  assert.ok(result.blocking_reasons.includes("STOCK_ORACLE_NOT_VERIFIED"));
+});

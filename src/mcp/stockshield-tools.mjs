@@ -2005,22 +2005,47 @@ function preTransactionCalculatorTools(now, {
           const inspection = await call(proxy, { operation: "inspect", address: outputAddress }, now);
           const oracle = inspection?.body?.evidence?.oracle;
           const freshness = isObject(oracle?.freshness) ? oracle.freshness : null;
-          const cleanCurrent = inspection?.ok === true && oracle?.status === "NO_DIVERGENCE_DETECTED" &&
-            freshness?.classification === "CURRENT" && freshness?.blocking_reason == null;
           const oracleStatus = typeof oracle?.status === "string" ? oracle.status : "UNAVAILABLE";
           const classification = typeof freshness?.classification === "string" ? freshness.classification : "UNKNOWN";
+          const referenceUpdatedAt = typeof oracle?.reference_updated_at === "string"
+            ? oracle.reference_updated_at
+            : (typeof oracle?.referenceUpdatedAt === "string" ? oracle.referenceUpdatedAt : null);
+          const backendAgeSeconds = Number.isFinite(freshness?.age_seconds) && freshness.age_seconds >= 0
+            ? freshness.age_seconds : null;
+          const referenceEpochMs = referenceUpdatedAt ? Date.parse(referenceUpdatedAt) : Number.NaN;
+          const observedEpochMs = Date.parse(nowIso());
+          const derivedAgeSeconds = Number.isFinite(referenceEpochMs) && Number.isFinite(observedEpochMs) &&
+            referenceEpochMs <= observedEpochMs
+            ? Math.floor((observedEpochMs - referenceEpochMs) / 1000) : null;
+          const ageSeconds = backendAgeSeconds ?? derivedAgeSeconds;
+          const evidenceCodes = Array.isArray(oracle?.evidence) ? oracle.evidence.filter(code => typeof code === "string") : [];
+          const explicitFreshnessReason = typeof freshness?.blocking_reason === "string" && freshness.blocking_reason
+            ? freshness.blocking_reason
+            : evidenceCodes.find(code => /^COINBASE_NAV_(?:STALE|HELD_MARKET_CLOSED|NOT_UPDATED_SINCE_MARKET_REOPENED|TIMESTAMP_INVALID|SCHEDULE_UNAVAILABLE)$/.test(code)) || null;
+          // COINBASE_NAV_READ is an operation/source marker, not a freshness verdict.
+          const blockingReason = explicitFreshnessReason ||
+            (oracleStatus === "ORACLE_STALE" ? "COINBASE_NAV_STALE" :
+              (oracleStatus === "UNVERIFIED" ? "COINBASE_NAV_UNVERIFIED" : null));
+          const freshnessMetadataStatus = freshness && typeof freshness.classification === "string"
+            ? "AVAILABLE" : "MISSING";
+          const cleanCurrent = inspection?.ok === true && oracleStatus === "NO_DIVERGENCE_DETECTED" &&
+            freshnessMetadataStatus === "AVAILABLE" && classification === "CURRENT" &&
+            freshness?.blocking_reason == null;
           liveObservations.stockOracle = {
             tokenAddress: outputAddress,
             status: oracleStatus,
             classification,
+            freshnessMetadataStatus,
             source: oracle?.reference_source || freshness?.source || null,
-            referenceUpdatedAt: oracle?.reference_updated_at || null,
-            ageSeconds: Number.isFinite(freshness?.age_seconds) ? freshness.age_seconds : null,
+            referenceUpdatedAt,
+            ageSeconds,
+            ageSecondsSource: backendAgeSeconds !== null ? "BACKEND_SCHEDULE_FRESHNESS" :
+              (derivedAgeSeconds !== null ? "REFERENCE_TIMESTAMP_DELTA" : "UNAVAILABLE"),
             openMarketSecondsSinceUpdate: Number.isFinite(freshness?.open_market_seconds_since_update)
               ? freshness.open_market_seconds_since_update : null,
             heartbeatSeconds: Number.isFinite(freshness?.heartbeat_seconds) ? freshness.heartbeat_seconds : null,
             graceSeconds: Number.isFinite(freshness?.grace_seconds) ? freshness.grace_seconds : null,
-            blockingReason: freshness?.blocking_reason || (Array.isArray(oracle?.evidence) ? oracle.evidence[0] : null),
+            blockingReason,
             verified: cleanCurrent
           };
           sources.push({
@@ -2030,6 +2055,8 @@ function preTransactionCalculatorTools(now, {
             blocking_reason: liveObservations.stockOracle.blockingReason,
             reference_updated_at: liveObservations.stockOracle.referenceUpdatedAt,
             age_seconds: liveObservations.stockOracle.ageSeconds,
+            freshness_metadata_state: liveObservations.stockOracle.freshnessMetadataStatus,
+            age_seconds_source: liveObservations.stockOracle.ageSecondsSource,
             observed_at: nowIso()
           });
           if (!cleanCurrent) {
