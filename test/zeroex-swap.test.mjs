@@ -942,3 +942,30 @@ test("16. Registry response must affirm the exact Settler target embedded in the
   assert.equal(result.executionBlocked, true);
   assert.equal(result.safetyProof, false);
 });
+
+
+test("5c. HTTP 422 legal token restriction is identified as provider-blocked without retry or bypass", async () => {
+  let calls = 0;
+  const result = await inspectZeroExPrice(
+    { sellToken: USDC_BASE, buyToken: WETH_BASE, sellAmount: "1000000" },
+    {
+      enabled: true, priceEnabled: true, apiKey: "test-key", maxRetries: 2,
+      fetchImpl: async () => {
+        calls += 1;
+        return mockResponse(422, {
+          code: "TOKEN_NOT_AUTHORIZED",
+          message: "buy token is not authorized for trade due to legal restrictions"
+        });
+      }
+    }
+  );
+  assert.equal(calls, 1);
+  assert.equal(result.verdict, "UNVERIFIED");
+  assert.equal(result.dataStatus, "UNAVAILABLE");
+  assert.ok(result.reasonCodes.includes("TOKEN_NOT_AUTHORIZED_BY_PROVIDER"));
+  assert.equal(result.providerHttpStatus, 422);
+  assert.match(result.providerMessage, /legal restrictions/);
+  assert.match(result.findings[0].message, /will not bypass provider restrictions/);
+  assert.equal(result.executionBlocked, true);
+  assert.equal(result.safetyProof, false);
+});
