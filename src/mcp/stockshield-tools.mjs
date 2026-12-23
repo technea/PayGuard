@@ -19,6 +19,7 @@ import { proxyStockShieldRequest } from "../stockshield-proxy.mjs";
 import { prepareStockBuyQuote } from "../stockshield-buy-preparation.mjs";
 import { prepareStockSellQuote } from "../stockshield-sell-preparation.mjs";
 import { getStockShieldFeatureFlags } from "../stockshield-feature-flags.mjs";
+import { createCoinbaseOnrampService } from "../coinbase-onramp.mjs";
 import { calculateTrade } from "../../public/assets/js/calculators-core.js";
 import { getStockShieldHistory, StockShieldHistoryError } from "../stockshield-history.mjs";
 import { analyzeHistoricalStockRisk, analyzeHistoricalStockPortfolioRisk } from "./stockshield-quantitative-risk.mjs";
@@ -127,6 +128,7 @@ export function createStockShieldTools({
   quotePreparer = prepareStockBuyQuote,
   sellQuotePreparer = prepareStockSellQuote,
   featureFlagsProvider = getStockShieldFeatureFlags,
+  onrampService = createCoinbaseOnrampService(),
   priceInspector = inspectZeroExPrice,
   walletStateReader = readBasePreTransactionState,
   tokenSecurityInspector = checkTokenSecurity,
@@ -986,6 +988,136 @@ export function createStockShieldTools({
             signing_enabled: false,
             approval_granted: false,
             transaction_broadcast: false
+          }
+        });
+      }
+    })
+
+    backendTool({
+      name: "get_usdc_funding_options",
+      title: "Check fiat-to-USDC funding options on Base",
+      description: "Check Coinbase Onramp country eligibility, available payment methods, fiat currencies and whether USDC can be delivered on Base Mainnet (8453). This is fiat funding, not an x402 service payment and not a stock swap. Use before preparing a hosted USDC funding quote.",
+      schema: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          country: { type: "string", pattern: "^[A-Za-z]{2}$", description: "Optional ISO 3166-1 two-letter country code. Omit to list supported countries." },
+          subdivision: { type: "string", maxLength: 8, description: "Optional provider subdivision code, required only for countries that list subdivisions." }
+        }
+      },
+      async run(input) {
+        let config;
+        try { config = await onrampService.loadConfig(); } catch {
+          return envelope("get_usdc_funding_options", now, {
+            status: "UNAVAILABLE",
+            errors: ["Coinbase Onramp country configuration is unavailable."],
+            limitations: ["No funding eligibility can be inferred from a failed provider lookup."]
+          });
+        }
+        if (config?.statusCode !== 200 || config?.body?.status !== "AVAILABLE") {
+          return envelope("get_usdc_funding_options", now, {
+            status: "UNAVAILABLE",
+            data: config?.body || null,
+            errors: [config?.body?.error || "Coinbase Onramp is not configured or is unavailable."]
+          });
+        }
+        const countries = Array.isArray(config.body.countries) ? config.body.countries : [];
+        const requestedCountry = typeof input?.country === "string" ? input.country.trim().toUpperCase() : "";
+        if (!requestedCountry) {
+          return envelope("get_usdc_funding_options", now, {
+            status: "OK",
+            data: { countries, checkedAt: config.body.checkedAt || null },
+            sources: [{ operation: "coinbase_onramp_buy_config", state: "OBSERVED" }],
+            limitations: ["Country availability does not guarantee that every payment method, fiat currency or asset is available."]
+          });
+        }
+        const country = countries.find(item => item.id === requestedCountry);
+        if (!country) {
+          return envelope("get_usdc_funding_options", now, {
+            status: "PARTIAL",
+            data: { country: requestedCountry, eligible: false },
+            errors: ["Coinbase Onramp does not list this country as supported."]
+          });
+        }
+        let options;
+        try {
+          options = await onrampService.loadOptions({
+            country: requestedCountry,
+            subdivision: typeof input?.subdivision === "string" ? input.subdivision.trim() : ""
+          });
+        } catch {
+          options = null;
+        }
+        if (options?.statusCode !== 200 || options?.body?.status !== "AVAILABLE") {
+          return envelope("get_usdc_funding_options", now, {
+            status: "UNAVAILABLE",
+            data: { country, options: options?.body || null },
+            errors: [options?.body?.error || "Payment options could not be loaded for this country."]
+          });
+        }
+        return envelope("get_usdc_funding_options", now, {
+          status: "OK",
+          data: {
+            country,
+            paymentCurrencies: options.body.paymentCurrencies || [],
+            baseUsdcAvailable: options.body.baseUsdcAvailable === true,
+            checkedAt: options.body.checkedAt || null
+          },
+          sources: [
+            { operation: "coinbase_onramp_buy_config", state: "OBSERVED" },
+            { operation: "coinbase_onramp_buy_options", state: "OBSERVED", network: "base", chain_id: 8453 }
+          ],
+          limitations: ["Provider eligibility, payment methods, fiat limits and Base USDC availability can change; request fresh options before creating a quote."]
+        });
+      }
+    }),
+    backendTool({
+      name: "prepare_usdc_funding_quote",
+      title: "Prepare a Coinbase Base USDC funding quote",
+      description: "Create a Coinbase hosted fiat-to-USDC funding quote for the user's Base Mainnet wallet. Returns the provider-hosted checkout URL, exact payment total, USDC purchase amount and fee breakdown. It does not process fiat payment, sign wallet transactions, or use x402. The user must separately review and authorize payment at Coinbase.",
+      schema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["country", "paymentAmount", "paymentCurrency", "paymentMethod", "destinationAddress"],
+        properties: {
+          country: { type: "string", pattern: "^[A-Za-z]{2}$" },
+          paymentAmount: { type: "string", pattern: "^(?:0|[1-9]\\d{0,4})(?:\\.\\d{1,2})?$", description: "Fiat amount; provider limits apply and PayGuard caps at 5000." },
+          paymentCurrency: { type: "string", pattern: "^[A-Za-z0-9]{3,12}$" },
+          paymentMethod: { type: "string", pattern: "^[A-Za-z0-9_]{2,40}$" },
+          destinationAddress: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "The user's own connected Base wallet address; no private key is accessed." },
+          subdivision: { type: "string", maxLength: 8 },
+          chainId: { type: "integer", enum: [8453], default: 8453 }
+        }
+      },
+      async run(input) {
+        let result;
+        try {
+          result = await onrampService.createQuote(input, { clientIp: currentClientIp() });
+        } catch {
+          result = { statusCode: 503, body: { status: "UNAVAILABLE", error: "Coinbase Onramp quote service is unavailable." } };
+        }
+        const ready = result?.statusCode === 200 && result?.body?.status === "QUOTE_READY";
+        const invalid = result?.statusCode === 400;
+        return envelope("prepare_usdc_funding_quote", now, {
+          status: ready ? "OK" : invalid ? "INVALID_INPUT" : "PARTIAL",
+          data: result?.body || null,
+          errors: ready ? [] : [result?.body?.error || "Coinbase did not return a funding quote."],
+          sources: [{
+            operation: "coinbase_onramp_buy_quote",
+            state: ready ? "OBSERVED" : "UNAVAILABLE",
+            network: "base",
+            chain_id: 8453
+          }],
+          limitations: [
+            "A funding quote is not a completed payment. The user must separately review and authorize the verified Coinbase-hosted checkout.",
+            "This fiat-to-USDC flow is separate from x402 API payments and the 0x tokenized-stock swap.",
+            "PayGuard MCP never receives card/bank credentials, signs, transfers or broadcasts."
+          ],
+          extra: {
+            quote_ready: ready,
+            payment_authorized: false,
+            payment_submitted: false,
+            wallet_signing_enabled: false
           }
         });
       }
@@ -2212,5 +2344,6 @@ function freezeTool(def) {
 export const STOCKSHIELD_TOOL_NAMES = Object.freeze([
   "search_stocks", "get_stock_details", "get_stock_price", "get_stock_liquidity", "get_stock_market_overview",
   "compare_stock_markets", "verify_stock_contract", "get_stock_nav", "get_stock_risk_report", "analyze_stock_quantitative_risk", "analyze_stock_portfolio_risk", "calculate_position", "calculate_risk",
-  "prepare_stock_buy_intent", "prepare_stock_sell_quote", "calculate_pre_transaction_safety", "calculate_stock_position_with_atr", "calculate_stock_position_with_historical_risk"
+  "prepare_stock_buy_intent", "prepare_stock_sell_quote", "calculate_pre_transaction_safety", "calculate_stock_position_with_atr", "calculate_stock_position_with_historical_risk",
+  "get_usdc_funding_options", "prepare_usdc_funding_quote"
 ]);
