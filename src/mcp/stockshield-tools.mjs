@@ -2033,7 +2033,8 @@ function preTransactionCalculatorTools(now, {
             observed_at: nowIso()
           });
           if (!cleanCurrent) {
-            if (oracleStatus === "ORACLE_STALE" || classification === "OVERDUE") stockOracleWarning = "STOCK_ORACLE_STALE";
+            if (inspection?.ok !== true || !isObject(oracle)) stockOracleWarning = "STOCK_ORACLE_EVIDENCE_UNAVAILABLE";
+            else if (oracleStatus === "ORACLE_STALE" || classification === "OVERDUE") stockOracleWarning = "STOCK_ORACLE_STALE";
             else if (oracleStatus === "PRICE_ORACLE_RISK" || oracleStatus === "RISK_DETECTED") stockOracleWarning = "STOCK_ORACLE_RISK_DETECTED";
             else stockOracleWarning = "STOCK_ORACLE_NOT_VERIFIED";
           }
