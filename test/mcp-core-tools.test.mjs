@@ -5,6 +5,7 @@ import { requestHandler } from "../server.mjs";
 import plugin from "../src/plugin.mjs";
 import { createStockShieldPlugin } from "../src/mcp/stockshield-plugin.mjs";
 import { STOCKSHIELD_TOOL_NAMES } from "../src/mcp/stockshield-tools.mjs";
+import { READONLY_BASE_TOOL_NAMES } from "../src/mcp/readonly-base-tools.mjs";
 import { clearThreatIntelligenceCacheForTests } from "../src/threat-intelligence.mjs";
 
 const TOKEN = "core-tools-test-token";
@@ -106,11 +107,12 @@ test("StockShield disabled: /mcp lists 19 tools. Enabled: 19 + 18 = 37 with the 
   try {
     const on = await rpc("tools/list");
     const names = on.json.result.tools.map(t => t.name);
-    assert.equal(names.length, 37);
-    assert.equal(new Set(names).size, 37);
-    for (const name of [...NEW_TOOLS, ...STOCKSHIELD_TOOL_NAMES]) assert.ok(names.includes(name), name);
+    assert.equal(names.length, 40);
+    assert.equal(new Set(names).size, 40);
+    for (const name of [...NEW_TOOLS, ...STOCKSHIELD_TOOL_NAMES, ...READONLY_BASE_TOOL_NAMES]) assert.ok(names.includes(name), name);
     assert.equal(STOCKSHIELD_TOOL_NAMES.length, 18);
-    assert.equal(createStockShieldPlugin().tools.length, 37);
+    assert.equal(READONLY_BASE_TOOL_NAMES.length, 3);
+    assert.equal(createStockShieldPlugin().tools.length, 40);
   } finally {
     process.env.MCP_ENABLE_STOCKSHIELD_TOOLS = "false";
   }
