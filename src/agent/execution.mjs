@@ -71,6 +71,9 @@ export async function executeAssessmentPlan(plan, options = {}) {
   const records = new Array(plan.tasks.length);
   const deadline = Date.now() + limits.totalTimeoutMs;
   let nextIndex = 0;
+  // A timer can fire a fraction before Date.now() reaches the absolute deadline.
+  // Once a call used the total remaining budget and timed out, never start queued work.
+  let totalDeadlineReached = false;
 
   async function worker() {
     while (true) {
@@ -84,7 +87,7 @@ export async function executeAssessmentPlan(plan, options = {}) {
       }
 
       const remaining = deadline - Date.now();
-      if (remaining <= 0) {
+      if (totalDeadlineReached || remaining <= 0) {
         records[index] = createNotCheckedEvidence(current.toolName, {
           reason: "The total assessment deadline elapsed before this check could start."
         });
@@ -96,11 +99,8 @@ export async function executeAssessmentPlan(plan, options = {}) {
       try {
         const args = cloneJsonValue(current.input);
         const pending = Promise.resolve().then(() => invokeTool(current.toolName, args));
-        const result = await withTimeout(
-          pending,
-          Math.min(limits.perToolTimeoutMs, remaining),
-          current.toolName
-        );
+        const callTimeoutMs = Math.min(limits.perToolTimeoutMs, remaining);
+        const result = await withTimeout(pending, callTimeoutMs, current.toolName);
         records[index] = normalizeToolResult(current.toolName, result, {
           startedAt,
           completedAt: new Date().toISOString(),
@@ -114,6 +114,9 @@ export async function executeAssessmentPlan(plan, options = {}) {
           durationMs: Date.now() - started,
           errorCode: error?.code || (error?.name === "TimeoutError" ? "AGENT_TOOL_TIMEOUT" : "TOOL_EXECUTION_FAILED")
         });
+        if (error?.code === "AGENT_TOOL_TIMEOUT" && remaining <= limits.perToolTimeoutMs) {
+          totalDeadlineReached = true;
+        }
       }
     }
   }

@@ -23,7 +23,7 @@ import { getStockShieldHistory, StockShieldHistoryError } from "../stockshield-h
 import { analyzeHistoricalStockRisk, analyzeHistoricalStockPortfolioRisk } from "./stockshield-quantitative-risk.mjs";
 import { interpretResult } from "./stockshield-interpret.mjs";
 import { currentClientIp } from "./request-context.mjs";
-import { calculatePreTransactionSafety } from "./pre-transaction-calculator.mjs";
+import { calculatePreTransactionSafety, decidePreTransaction } from "./pre-transaction-calculator.mjs";
 import { inspectZeroExPrice, parseDecimalAmount } from "../zeroex-swap.mjs";
 import { ZEROEX_ALLOWANCE_HOLDER_BASE } from "../zeroex-decoder.mjs";
 import { checkTokenSecurity } from "../token-security.mjs";
@@ -1476,6 +1476,9 @@ function preTransactionCalculatorTools(now, {
         nativeTokenPriceUsd: { type: "number", exclusiveMinimum: 0, description: "Fallback native-token USD price when the independent spot reference is unavailable." },
         protocolFeeUsd: { type: "number", minimum: 0, description: "Fallback caller-observed protocol fee." },
         slippageBps: { type: "integer", minimum: 0, maximum: 10000, default: 100 },
+        riskBudgetUsd: { type: "number", exclusiveMinimum: 0, description: "Maximum acceptable loss in USD." },
+        stopLossPct: { type: "number", exclusiveMinimum: 0, maximum: 100 },
+        gapRiskPct: { type: "number", exclusiveMinimum: 0, maximum: 100 },
         priceImpactPct: { type: "number", minimum: 0, maximum: 100, description: "Fallback caller-observed price impact if a route-size comparison cannot be produced." },
         inputWalletBalance: { type: "number", minimum: 0 },
         nativeWalletBalance: { type: "number", minimum: 0 },
@@ -1570,7 +1573,8 @@ function preTransactionCalculatorTools(now, {
         const unique = [...new Map(exactMatches.map(match => [String(match.contract_address).toLowerCase(), match])).values()];
         const result = searched.ok && searched.body?.status === "MATCH_FOUND" && unique.length === 1
           ? { status: "RESOLVED", requested, address: String(unique[0].contract_address).toLowerCase(),
-              symbol: unique[0].symbol || null, name: unique[0].name || null, chainId: 8453 }
+              symbol: unique[0].symbol || null, name: unique[0].name || null, chainId: 8453,
+              assetClass: "COINBASE_TOKENIZED_STOCK", source: "Coinbase tokenized-stock directory" }
           : { status: !searched.ok ? "UNAVAILABLE" : (searched.body?.status === "MULTIPLE_MATCHES" || unique.length > 1 ? "AMBIGUOUS" : "NOT_FOUND"),
               requested, address: null, candidates: matches.slice(0, 5).map(match => ({
                 symbol: match?.symbol || null, name: match?.name || null, chainId: match?.chain_id ?? match?.chainId ?? 8453
@@ -1598,6 +1602,9 @@ function preTransactionCalculatorTools(now, {
       const canObserveSwap = input.transactionType === "swap" && input.chainId === 8453 &&
         ADDRESS_RE.test(inputAddress || "") && ADDRESS_RE.test(outputAddress || "");
       const resolutionBlocked = input.transactionType === "swap" && input.chainId === 8453 && !canObserveSwap;
+      const stockOracleRequired = input.transactionType === "swap" && input.chainId === 8453 &&
+        tokenResolution.output?.assetClass === "COINBASE_TOKENIZED_STOCK" && ADDRESS_RE.test(outputAddress || "");
+      let stockOracleWarning = null;
       if (inputQuery) calcInput.inputAssetSymbol = input.inputAssetSymbol || inputQuery;
       if (outputQuery) calcInput.outputAssetSymbol = input.outputAssetSymbol || outputQuery;
       if (inputAddress) calcInput.inputTokenAddress = inputAddress;
@@ -1979,12 +1986,66 @@ function preTransactionCalculatorTools(now, {
           riskLevel: item?.riskLevel || "UNKNOWN",
           dataStatus: item?.dataStatus || item?.status || "UNAVAILABLE",
           reasonCodes: Array.isArray(item?.reasonCodes) ? item.reasonCodes : [],
+          coverage: item?.verdict === "PASS" && String(item?.dataStatus || "").toUpperCase() === "AVAILABLE"
+            ? "COVERED"
+            : (["EMPTY_RESULT", "INCOMPLETE"].includes(String(item?.dataStatus || "").toUpperCase()) ? "NOT_COVERED_BY_PROVIDER" : "UNAVAILABLE"),
+          missingEvidenceIsNotSafe: true,
           findings: Array.isArray(item?.findings) ? item.findings : []
         }));
         liveObservations.tokenIdentity = [
           { tokenAddress: inputAddress, ...identityResults[0] },
           { tokenAddress: outputAddress, ...identityResults[1] }
         ];
+      }
+
+      // Coinbase tokenized stocks require the backend's issuer NAV/oracle evidence.
+      // Only an explicitly current, clean oracle may satisfy this check.
+      if (stockOracleRequired) {
+        try {
+          const inspection = await call(proxy, { operation: "inspect", address: outputAddress }, now);
+          const oracle = inspection?.body?.evidence?.oracle;
+          const freshness = isObject(oracle?.freshness) ? oracle.freshness : null;
+          const cleanCurrent = inspection?.ok === true && oracle?.status === "NO_DIVERGENCE_DETECTED" &&
+            freshness?.classification === "CURRENT" && freshness?.blocking_reason == null;
+          const oracleStatus = typeof oracle?.status === "string" ? oracle.status : "UNAVAILABLE";
+          const classification = typeof freshness?.classification === "string" ? freshness.classification : "UNKNOWN";
+          liveObservations.stockOracle = {
+            tokenAddress: outputAddress,
+            status: oracleStatus,
+            classification,
+            source: oracle?.reference_source || freshness?.source || null,
+            referenceUpdatedAt: oracle?.reference_updated_at || null,
+            ageSeconds: Number.isFinite(freshness?.age_seconds) ? freshness.age_seconds : null,
+            openMarketSecondsSinceUpdate: Number.isFinite(freshness?.open_market_seconds_since_update)
+              ? freshness.open_market_seconds_since_update : null,
+            heartbeatSeconds: Number.isFinite(freshness?.heartbeat_seconds) ? freshness.heartbeat_seconds : null,
+            graceSeconds: Number.isFinite(freshness?.grace_seconds) ? freshness.grace_seconds : null,
+            blockingReason: freshness?.blocking_reason || (Array.isArray(oracle?.evidence) ? oracle.evidence[0] : null),
+            verified: cleanCurrent
+          };
+          sources.push({
+            operation: "stockshield_issuer_nav_oracle",
+            state: cleanCurrent ? "VERIFIED" : oracleStatus,
+            classification,
+            blocking_reason: liveObservations.stockOracle.blockingReason,
+            reference_updated_at: liveObservations.stockOracle.referenceUpdatedAt,
+            age_seconds: liveObservations.stockOracle.ageSeconds,
+            observed_at: nowIso()
+          });
+          if (!cleanCurrent) {
+            if (inspection?.ok !== true || !isObject(oracle)) stockOracleWarning = "STOCK_ORACLE_EVIDENCE_UNAVAILABLE";
+            else if (oracleStatus === "ORACLE_STALE" || classification === "OVERDUE") stockOracleWarning = "STOCK_ORACLE_STALE";
+            else if (oracleStatus === "PRICE_ORACLE_RISK" || oracleStatus === "RISK_DETECTED") stockOracleWarning = "STOCK_ORACLE_RISK_DETECTED";
+            else stockOracleWarning = "STOCK_ORACLE_NOT_VERIFIED";
+          }
+        } catch (error) {
+          stockOracleWarning = "STOCK_ORACLE_EVIDENCE_UNAVAILABLE";
+          liveObservations.stockOracle = {
+            tokenAddress: outputAddress, status: "UNAVAILABLE", classification: "UNKNOWN",
+            verified: false, error: String(error?.message || "StockShield oracle inspection failed.").slice(0, 200)
+          };
+          sources.push({ operation: "stockshield_issuer_nav_oracle", state: "UNAVAILABLE", error: liveObservations.stockOracle.error, observed_at: nowIso() });
+        }
       }
 
       const callerSourceFields = [
@@ -2016,6 +2077,21 @@ function preTransactionCalculatorTools(now, {
         sources.push({ operation: "route_size_price_impact", state: "UNAVAILABLE", note: "A same-pair smaller-size reference quote was not available; no impact was inferred from pool liquidity." });
       }
 
+      const provenanceOf = (field, observedKey) => liveObservedFields.has(field) || (observedKey && liveObservedFields.has(observedKey))
+        ? "FRESHLY_OBSERVED"
+        : (input[field] !== undefined ? "CALLER_SUPPLIED" : "NOT_CHECKED");
+      liveObservations.evidenceProvenance = {
+        tokenIdentity: provenanceOf("tokenIdentityStatus"),
+        // No PayGuard provider establishes source-code audit status; it can only be caller-supplied.
+        contractAudit: input.contractAuditStatus !== undefined ? "CALLER_SUPPLIED" : "NOT_CHECKED",
+        spender: provenanceOf("spenderStatus"),
+        tokenSecurity: securityResults.length ? "FRESHLY_OBSERVED_BY_GOPLUS" : "NOT_CHECKED"
+      };
+      if (input.contractAuditStatus !== undefined) {
+        sources.push({ operation: "contract_audit", state: "CALLER_SUPPLIED", field: "contractAuditStatus", observed_at: null,
+          note: "Caller-supplied audit evidence; PayGuard did not observe or verify it." });
+      }
+
       const tokenSecurityRisk = securityResults.some(item =>
         item?.verdict === "BLOCK" || item?.verdict === "REVIEW" ||
         ["HIGH", "CRITICAL"].includes(String(item?.riskLevel || "").toUpperCase())
@@ -2037,10 +2113,16 @@ function preTransactionCalculatorTools(now, {
         }
         if (tokenSecurityRisk) data.security.warnings = [...data.security.warnings, "TOKEN_SECURITY_RISK_DETECTED"];
         else if (tokenSecurityIncomplete) data.security.warnings = [...data.security.warnings, "TOKEN_SECURITY_EVIDENCE_INCOMPLETE"];
-        if (tokenSecurityRisk || tokenSecurityIncomplete) data.security.assessment = "REVIEW";
+        if (tokenSecurityRisk || tokenSecurityIncomplete || stockOracleWarning) data.security.assessment = "REVIEW";
+        if (stockOracleWarning && !data.security.warnings.includes(stockOracleWarning)) data.security.warnings.push(stockOracleWarning);
       }
+      // Evidence this gate cannot establish itself can never produce a PASS.
+      const unverifiedByGate = [];
+      if (input.contractAuditStatus !== undefined) unverifiedByGate.push("CONTRACT_AUDIT_CALLER_SUPPLIED");
+      if (input.transactionType === "swap" && !stockOracleRequired) unverifiedByGate.push("ORACLE_NOT_CHECKED_BY_THIS_GATE");
+      Object.assign(data, decidePreTransaction([...(data.security?.warnings || []), ...unverifiedByGate], data.security?.assessment));
       return envelope("calculate_pre_transaction_safety", now, {
-        status: tokenSecurityRisk ? "REVIEW" : tokenSecurityIncomplete && status === "OK" ? "PARTIAL" : status,
+        status: tokenSecurityRisk || stockOracleWarning ? "REVIEW" : tokenSecurityIncomplete && status === "OK" ? "PARTIAL" : status,
         data,
         sources: [
           ...sources,
@@ -2049,6 +2131,10 @@ function preTransactionCalculatorTools(now, {
         limitations: [
           ...result.limitations,
           ...(liveObservations.priceImpact ? liveObservations.priceImpact.limitations : []),
+          ...(input.contractAuditStatus !== undefined ? ["Contract-audit status is caller-supplied and was not independently verified by PayGuard; GoPlus token-risk findings are not an audit."] : []),
+          ...(canObserveSwap && securityResults.some(item => ["EMPTY_RESULT", "INCOMPLETE"].includes(String(item?.dataStatus || "").toUpperCase()))
+            ? ["GoPlus has no complete security record for at least one token; missing security evidence is unknown, not safe."] : []),
+          ...(stockOracleRequired ? ["Coinbase tokenized-stock swaps require a freshly inspected StockShield issuer NAV oracle with status NO_DIVERGENCE_DETECTED and freshness CURRENT; stale, held, missing or unverified references block the decision."] : []),
           "Independent Coinbase spot and StockShield market prices are USD references, not executable swap prices.",
           "The 0x /price endpoint is indicative and is not a firm quote, transaction simulation or guarantee of execution output.",
           "NO_CONTRACT_RISK_SIGNAL_DETECTED means only the configured StockShield contract checks observed no signal; it is not a complete source-code audit or proof of legal backing or custody.",
@@ -2057,6 +2143,8 @@ function preTransactionCalculatorTools(now, {
         extra: {
           warnings: data.security.warnings,
           safety_assessment: data.security.assessment,
+          decision: data.decision,
+          blocking_reasons: data.blocking_reasons,
           execution_performed: false,
           live_observations: { ...liveObservations, ...(tokenResolution.input || tokenResolution.output ? { tokenResolution } : {}) }
         }

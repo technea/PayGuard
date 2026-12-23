@@ -7,6 +7,24 @@ const finite = value => typeof value === "number" && Number.isFinite(value);
 const positive = value => finite(value) && value > 0;
 const nonNegative = value => finite(value) && value >= 0;
 
+const BLOCKING_WARNINGS = new Set([
+  "INSUFFICIENT_INPUT_TOKEN_BALANCE", "INSUFFICIENT_NATIVE_TOKEN_FOR_GAS", "CONTRACT_AUDIT_RISK_DETECTED",
+  "TOKEN_SECURITY_RISK_DETECTED", "TOKEN_ADDRESS_RESOLUTION_FAILED", "TOKEN_SECURITY_EVIDENCE_INCOMPLETE",
+  "STOCK_ORACLE_STALE", "STOCK_ORACLE_RISK_DETECTED", "STOCK_ORACLE_NOT_VERIFIED", "STOCK_ORACLE_EVIDENCE_UNAVAILABLE",
+  "OUTPUT_QUOTE_NOT_PROVIDED", "POSITION_EXCEEDS_RISK_BUDGET"
+]);
+
+/** PASS only with no reason at all; missing critical evidence and hard failures BLOCK. */
+export function decidePreTransaction(warnings, assessment) {
+  const blocking = warnings.filter(item => BLOCKING_WARNINGS.has(item));
+  const review = warnings.filter(item => !BLOCKING_WARNINGS.has(item));
+  return {
+    decision: blocking.length ? "BLOCK" : review.length || assessment !== "PASS" ? "REVIEW" : "PASS",
+    blocking_reasons: blocking,
+    review_reasons: review
+  };
+}
+
 export function calculatePreTransactionSafety(input = {}) {
   const errors = [];
   if (!["swap", "transfer", "approval"].includes(input.transactionType)) errors.push("transactionType must be swap, transfer or approval.");
@@ -33,6 +51,10 @@ export function calculatePreTransactionSafety(input = {}) {
   if (input.approvalExposureSource !== undefined && (typeof input.approvalExposureSource !== "string" || input.approvalExposureSource.length > 240)) errors.push("approvalExposureSource must be a string of at most 240 characters.");
   for (const key of ["inputAssetPriceSource", "outputAssetPriceSource", "nativeTokenPriceSource", "priceImpactMethod"]) {
     if (input[key] !== undefined && (typeof input[key] !== "string" || input[key].length > 240)) errors.push(key + " must be a string of at most 240 characters.");
+  }
+  if (input.riskBudgetUsd !== undefined && !positive(input.riskBudgetUsd)) errors.push("riskBudgetUsd must be greater than zero.");
+  for (const key of ["stopLossPct", "gapRiskPct"]) {
+    if (input[key] !== undefined && !(positive(input[key]) && input[key] <= 100)) errors.push(key + " must be greater than 0 and at most 100.");
   }
   const statuses = ["VERIFIED", "UNVERIFIED", "NOT_CHECKED", "PARTIAL", "UNKNOWN"];
   for (const key of ["tokenIdentityStatus", "spenderStatus"]) {
@@ -98,6 +120,22 @@ export function calculatePreTransactionSafety(input = {}) {
   if (input.transactionType === "swap" && input.quotedOutputAmount !== undefined && quotedOutputValueUsd === null) warnings.push("OUTPUT_ASSET_PRICE_NOT_PROVIDED");
   if (input.transactionType === "swap" && input.priceImpactPct === undefined) warnings.push("PRICE_IMPACT_NOT_PROVIDED");
 
+  // Position risk: a gap can jump past a stop, so the larger of the two is the loss assumption.
+  const lossPct = Math.max(input.stopLossPct ?? 0, input.gapRiskPct ?? 0) || null;
+  const lossAtRiskUsd = lossPct !== null && inputValueUsd !== null ? inputValueUsd * lossPct / 100 : null;
+  const positionRisk = input.riskBudgetUsd === undefined && lossPct === null ? null : {
+    risk_budget_usd: input.riskBudgetUsd ?? null,
+    stop_loss_pct: input.stopLossPct ?? null,
+    gap_risk_pct: input.gapRiskPct ?? null,
+    estimated_loss_usd: lossAtRiskUsd,
+    max_position_usd: input.riskBudgetUsd !== undefined && lossPct !== null ? input.riskBudgetUsd * 100 / lossPct : null,
+    formula: "estimated_loss = input_value_usd × max(stop_loss_pct, gap_risk_pct) / 100"
+  };
+  if (positionRisk) {
+    if (input.riskBudgetUsd === undefined || lossAtRiskUsd === null) warnings.push("POSITION_RISK_NOT_CALCULATED");
+    else if (lossAtRiskUsd > input.riskBudgetUsd) warnings.push("POSITION_EXCEEDS_RISK_BUDGET");
+  }
+
   const securityEvidenceComplete = input.tokenIdentityStatus === "VERIFIED" && input.contractAuditStatus === "NO_CONTRACT_RISK_SIGNAL_DETECTED" && input.spenderStatus === "VERIFIED";
   const safetyStatus = warnings.length ? "REVIEW" : securityEvidenceComplete ? "PASS" : "INSUFFICIENT_DATA";
   return {
@@ -158,6 +196,8 @@ export function calculatePreTransactionSafety(input = {}) {
       assessment: safetyStatus,
       warnings
     },
+    position_risk: positionRisk,
+    ...decidePreTransaction(warnings, safetyStatus),
     limitations: [
       "This is a calculator, not a live quote or transaction simulation. Supply fresh provider quote, gas, balance and security observations.",
       "Slippage tolerance and price impact are separate exposures and are not added together as guaranteed costs.",
