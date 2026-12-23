@@ -173,6 +173,11 @@ export async function fetchBaseTransactionReceipt(hash, {
     const receiptStatus = String(receipt.status || "").toLowerCase();
     const status = receiptStatus === "0x1" ? "CONFIRMED" : receiptStatus === "0x0" ? "FAILED" : "UNKNOWN";
     const transferTopic = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+    const authorizationTopic = "0x98de503528ee59b575ef0c0a2576a82497bfc029a5685b209e9ec333479b10a5";
+    const authorizationLogs = (Array.isArray(receipt.logs) ? receipt.logs : [])
+      .filter(log => Array.isArray(log?.topics) && log.topics.length === 3 && String(log.topics[0]).toLowerCase() === authorizationTopic)
+      .slice(0, 32)
+      .map(log => ({ address: String(log.address || "").toLowerCase(), topics: log.topics.map(topic => String(topic).toLowerCase()) }));
     const transferLogs = [];
     let transferLogsComplete = Array.isArray(receipt.logs);
     for (const log of Array.isArray(receipt.logs) ? receipt.logs : []) {
@@ -214,6 +219,7 @@ export async function fetchBaseTransactionReceipt(hash, {
       receiptStatus: receiptStatus || null,
       transferLogs,
       transferLogsComplete,
+      authorizationLogs,
       reason: status === "UNKNOWN" ? "Base receipt did not contain a recognized status." : null
     };
   } catch (error) {

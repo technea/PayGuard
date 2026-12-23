@@ -14,13 +14,15 @@ import {
   createInjectedWalletEvmSigner,
   zeroExX402AttemptKey,
   readZeroExX402Attempt,
-  clearZeroExX402Attempt
+  clearZeroExX402Attempt,
+  requestZeroExX402PriceAndQuote
 } from "../public/assets/js/zeroex-x402-wallet.mjs";
 
 const WALLET = "0x1111111111111111111111111111111111111111";
 const STOCK = "0x2222222222222222222222222222222222222222";
 const RECIPIENT = "0x3333333333333333333333333333333333333333";
 const TX_HASH = "0x" + "ab".repeat(32);
+const NONCE = "0x" + "22".repeat(32);
 
 function upstreamResource(proxyUrl, kind) {
   const proxy = new URL(proxyUrl);
@@ -237,6 +239,9 @@ test("x402 PAYMENT-RESPONSE transaction must independently prove exact Base USDC
         addressTopic(RECIPIENT)
       ],
       data: "0x" + BigInt(ZEROEX_X402_AMOUNT).toString(16).padStart(64, "0")
+    }, {
+      address: ZEROEX_X402_USDC,
+      topics: ["0x98de503528ee59b575ef0c0a2576a82497bfc029a5685b209e9ec333479b10a5", addressTopic(WALLET), NONCE]
     }]
   };
   const provider = { request: async request => {
@@ -245,9 +250,14 @@ test("x402 PAYMENT-RESPONSE transaction must independently prove exact Base USDC
     throw new Error("unexpected request");
   }};
   const verified = await verifyZeroExX402SettlementReceipt(provider, settlement, {
-    walletAddress: WALLET, payTo: RECIPIENT
+    walletAddress: WALLET, payTo: RECIPIENT, nonce: NONCE
   });
   assert.equal(verified.verified, true);
+  for (const nonce of [undefined, "0x" + "33".repeat(32)]) {
+    await assert.rejects(() => verifyZeroExX402SettlementReceipt(provider, settlement, {
+      walletAddress: WALLET, payTo: RECIPIENT, nonce
+    }), /nonce/);
+  }
   assert.equal(verified.amountAtomic, "10000");
   assert.equal(verified.asset, ZEROEX_X402_USDC);
   assert.equal(verified.blockNumber, "0x123");
@@ -265,14 +275,14 @@ test("x402 PAYMENT-RESPONSE transaction must independently prove exact Base USDC
       request.method === "eth_chainId" ? "0x2105" : badReceipt
     };
     await assert.rejects(() => verifyZeroExX402SettlementReceipt(badProvider, settlement, {
-      walletAddress: WALLET, payTo: RECIPIENT
+      walletAddress: WALLET, payTo: RECIPIENT, nonce: NONCE
     }));
   }
   const wrongChain = { request: async request =>
     request.method === "eth_chainId" ? "0x1" : receipt
   };
   await assert.rejects(() => verifyZeroExX402SettlementReceipt(wrongChain, settlement, {
-    walletAddress: WALLET, payTo: RECIPIENT
+    walletAddress: WALLET, payTo: RECIPIENT, nonce: NONCE
   }));
 });
 
@@ -292,4 +302,23 @@ test("real 0x multi-option challenge selects only the exact Base USDC EIP-3009 o
   });
   assert.equal(result.payTo, RECIPIENT);
   assert.equal(result.maxTimeoutSeconds, 300);
+});
+
+test("a challenge for different swap parameters is refused", () => {
+  const url = buildZeroExX402Urls({ sellToken: STOCK, buyToken: ZEROEX_X402_USDC, sellAmount: "125000000", taker: WALLET }).priceUrl;
+  const altered = upstreamResource(url, "price").replace("sellAmount=125000000", "sellAmount=999000000");
+  assert.throws(() => validateZeroExX402Challenge({
+    paymentRequired: challenge(altered), requestUrl: altered, walletAddress: WALLET, expectedKind: "price",
+    expectedParams: new URL(url).search
+  }), /different swap parameters/);
+});
+
+test("without a configured trusted recipient nothing is prompted, requested or signed", async () => {
+  let touched = 0;
+  const provider = { request: async ({ method }) => method === "eth_chainId" ? "0x2105" : method === "eth_accounts" ? [WALLET] : (touched++, null) };
+  await assert.rejects(() => requestZeroExX402PriceAndQuote({
+    provider, walletAddress: WALLET, sellToken: STOCK, buyToken: ZEROEX_X402_USDC, sellAmount: "1",
+    confirmPayment: async () => { touched++; return true; }, fetchImpl: async () => { touched++; }, storage: {}
+  }), /No trusted 0x x402 payment recipient/);
+  assert.equal(touched, 0);
 });

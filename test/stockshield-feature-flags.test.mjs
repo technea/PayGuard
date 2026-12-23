@@ -8,6 +8,7 @@ test("wallet signing and wallet dashboard are disabled by default", () => {
     buyExecutionEnabled: false,
     sellExecutionEnabled: false,
     zeroExX402Enabled: false,
+    zeroExX402TrustedPayTo: [],
     walletDashboardEnabled: false,
     productionReady: false
   });
