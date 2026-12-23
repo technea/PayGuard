@@ -8,6 +8,7 @@ export const ZEROEX_X402_USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
 export const ZEROEX_X402_ALLOWANCE_HOLDER = "0x0000000000001ff3684f28c67538d4d072c22734";
 const ADDRESS_RE = /^0x[0-9a-f]{40}$/i;
 const HASH_RE = /^0x[0-9a-f]{64}$/i;
+const AUTHORIZATION_USED_TOPIC = "0x98de503528ee59b575ef0c0a2576a82497bfc029a5685b209e9ec333479b10a5";
 const EXPECTED_USDC_NAME = "USD Coin";
 const EXPECTED_USDC_VERSION = "2";
 
@@ -59,7 +60,8 @@ export function validateZeroExX402Challenge({
   requestUrl,
   walletAddress,
   expectedKind,
-  expectedPayTo = null
+  expectedPayTo = null,
+  expectedParams = null
 } = {}) {
   const wallet = normalizeAddress(walletAddress);
   if (!wallet) throw new Error("A connected Base wallet is required for x402 payment.");
@@ -85,6 +87,15 @@ export function validateZeroExX402Challenge({
       (expectedKind === "quote" && normalizeAddress(url.searchParams.get("taker")) !== wallet) ||
       (expectedKind === "price" && url.searchParams.has("taker"))) {
     throw new Error("0x request URL is not bound to the expected Base swap parameters and wallet.");
+  }
+  // The resource URL comes from the challenge itself, so bind its parameters to what
+  // this client actually requested.
+  if (expectedParams) {
+    const wanted = new URLSearchParams(expectedParams);
+    const normalize = params => [...params].map(([k, v]) => k + "=" + v.toLowerCase()).sort().join("&");
+    if (normalize(url.searchParams) !== normalize(wanted)) {
+      throw new Error("x402 challenge is for different swap parameters than the ones requested.");
+    }
   }
   const eligible = paymentRequired.accepts.filter(item =>
     item?.scheme === "exact" &&
@@ -163,7 +174,7 @@ export function decodeZeroExX402Settlement(headerValue, walletAddress) {
 export async function verifyZeroExX402SettlementReceipt(
   provider,
   settlement,
-  { walletAddress, payTo, amountAtomic = ZEROEX_X402_AMOUNT } = {}
+  { walletAddress, payTo, amountAtomic = ZEROEX_X402_AMOUNT, nonce = null } = {}
 ) {
   const wallet = normalizeAddress(walletAddress);
   const recipient = normalizeAddress(payTo);
@@ -205,8 +216,17 @@ export async function verifyZeroExX402SettlementReceipt(
   if (matching.length !== 1) {
     throw new Error("Base USDC receipt does not prove exactly one 0.01 USDC transfer from this wallet to the validated x402 recipient.");
   }
+  const signedNonce = String(nonce || "").toLowerCase();
+  if (!HASH_RE.test(signedNonce) || !receipt.logs.some(log =>
+    normalizeAddress(log?.address) === ZEROEX_X402_USDC &&
+    String(log?.topics?.[0] || "").toLowerCase() === AUTHORIZATION_USED_TOPIC &&
+    String(log?.topics?.[1] || "").toLowerCase() === "0x" + "0".repeat(24) + wallet.slice(2) &&
+    String(log?.topics?.[2] || "").toLowerCase() === signedNonce)) {
+    throw new Error("Base receipt does not show that the authorization signed for this request (its EIP-3009 nonce) was used.");
+  }
   return {
     verified: true,
+    nonce: signedNonce,
     chainId: 8453,
     transaction: String(settlement.transaction).toLowerCase(),
     payer: wallet,
@@ -289,7 +309,7 @@ export function createInjectedWalletEvmSigner(provider, walletAddress, getActive
       if (typeof signature !== "string" || !/^0x[0-9a-f]{130}$/i.test(signature)) {
         throw new Error("Wallet returned an invalid EIP-712 signature.");
       }
-      onSigned(challenge.expectedKind);
+      onSigned(challenge.expectedKind, String(message.nonce).toLowerCase());
       return signature;
     }
   };
@@ -360,6 +380,7 @@ export async function requestZeroExX402PriceAndQuote({
   buyToken,
   sellAmount,
   confirmPayment,
+  trustedPayTo = [],
   fetchImpl = globalThis.fetch,
   storage = globalThis.localStorage
 } = {}) {
@@ -373,6 +394,12 @@ export async function requestZeroExX402PriceAndQuote({
   if ((String(chainId).toLowerCase() !== "0x2105" && String(chainId) !== "8453") ||
       !Array.isArray(accounts) || normalizeAddress(accounts[0]) !== wallet) {
     throw new Error("Reconnect the same wallet on Base Mainnet before paying for a 0x quote.");
+  }
+  // A recipient that only appears in the 402 challenge is not trusted. Without an
+  // independently configured recipient list, nothing is requested or signed.
+  const trusted = new Set((Array.isArray(trustedPayTo) ? trustedPayTo : []).map(normalizeAddress).filter(Boolean));
+  if (trusted.size === 0) {
+    throw new Error("No trusted 0x x402 payment recipient is configured, so paid requests are disabled.");
   }
   const urls = buildZeroExX402Urls({ sellToken, buyToken, sellAmount, taker: wallet });
   const attemptKey = zeroExX402AttemptKey({ walletAddress: wallet, sellToken, buyToken, sellAmount });
@@ -395,6 +422,7 @@ export async function requestZeroExX402PriceAndQuote({
   let expectedPayTo = null;
   const chargedKinds = new Set();
   const signedKinds = new Set();
+  const signedNonces = new Map();
   storage.setItem(attemptKey, JSON.stringify({
     state: "IN_PROGRESS",
     startedAt: Date.now(),
@@ -404,7 +432,11 @@ export async function requestZeroExX402PriceAndQuote({
   }));
   const client = new sdk.x402Client();
   client.register(ZEROEX_X402_NETWORK, new sdk.ExactEvmScheme(
-    createInjectedWalletEvmSigner(provider, wallet, () => activeChallenge, kind => {
+    createInjectedWalletEvmSigner(provider, wallet, () => activeChallenge, (kind, nonce) => {
+      if ([...signedNonces.values()].includes(nonce)) {
+        throw new Error("x402 authorization nonce was reused; refusing to submit it.");
+      }
+      signedNonces.set(kind, nonce);
       signedKinds.add(kind);
       storage.setItem(attemptKey, JSON.stringify({
         state: "UNCERTAIN",
@@ -438,8 +470,12 @@ export async function requestZeroExX402PriceAndQuote({
       requestUrl: paymentRequired?.resource?.url,
       walletAddress: wallet,
       expectedKind: kind,
-      expectedPayTo
+      expectedPayTo,
+      expectedParams: new URL(kind === "price" ? urls.priceUrl : urls.quoteUrl).search
     });
+    if (!trusted.has(validated.payTo)) {
+      throw new Error("x402 challenge names a payment recipient that is not in the trusted list. Nothing was signed.");
+    }
     expectedPayTo = expectedPayTo || validated.payTo;
     activeChallenge = validated;
     chargedKinds.add(kind);
@@ -468,9 +504,13 @@ export async function requestZeroExX402PriceAndQuote({
     const settlement = decodeZeroExX402Settlement(response.headers.get("PAYMENT-RESPONSE"), wallet);
     const receipt = await verifyZeroExX402SettlementReceipt(provider, settlement, {
       walletAddress: wallet,
-      payTo: expectedPayTo
+      payTo: expectedPayTo,
+      nonce: signedNonces.get(kind)
     });
     const previousState = readZeroExX402Attempt(storage, attemptKey) || {};
+    if ((previousState.settlementTransactions || []).includes(settlement.transaction)) {
+      throw new Error("0x reported an already used settlement transaction. Do not repeat the paid request.");
+    }
     const settlementTransactions = [...new Set([
       ...(Array.isArray(previousState.settlementTransactions) ? previousState.settlementTransactions : []),
       settlement.transaction

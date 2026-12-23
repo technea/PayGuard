@@ -3,6 +3,7 @@
  * These tools inspect/simulate only: they never sign, pay, approve or broadcast.
  */
 import { fetchBaseTransactionReceipt } from "../zeroex-settler-registry.mjs";
+import { getTrustedX402PayTo } from "../stockshield-feature-flags.mjs";
 
 const BASE_CHAIN_ID = "0x2105";
 const BASE_RPC_URL = process.env.BASE_RPC_URL || process.env.STOCKSHIELD_BASE_RPC_URL || "https://mainnet.base.org";
@@ -56,7 +57,7 @@ export const READONLY_BASE_TOOL_NAMES = Object.freeze([
   "simulate_base_transaction", "inspect_zeroex_x402_challenge", "verify_zeroex_x402_settlement"
 ]);
 
-export function createReadOnlyBaseTools({ fetchImpl = globalThis.fetch, receiptVerifier = fetchBaseTransactionReceipt } = {}) {
+export function createReadOnlyBaseTools({ fetchImpl = globalThis.fetch, receiptVerifier = fetchBaseTransactionReceipt, env = process.env } = {}) {
   return [
     {
       name: "simulate_base_transaction",
@@ -137,7 +138,8 @@ export function createReadOnlyBaseTools({ fetchImpl = globalThis.fetch, receiptV
           return envelope("inspect_zeroex_x402_challenge", "CHALLENGE_VALIDATED", {
             provider: "0x x402", providerHttpStatus: 402, x402Version: 2, kind: input.kind,
             resourceUrl: url.href, network: NETWORK, asset: USDC, amountAtomic: AMOUNT,
-            payTo: normalizeAddress(requirement.payTo), scheme: "exact", assetTransferMethod: "eip3009",
+            payTo: normalizeAddress(requirement.payTo),
+            payToTrust: getTrustedX402PayTo(env).includes(normalizeAddress(requirement.payTo)) ? "CONFIGURED_TRUSTED" : "UNVERIFIED", scheme: "exact", assetTransferMethod: "eip3009",
             maxTimeoutSeconds: requirement.maxTimeoutSeconds, eligibleOptions: 1
           }, [], ["Challenge inspection only. No wallet signature, USDC payment or quote settlement occurred."]);
         } catch (error) {
@@ -152,9 +154,12 @@ export function createReadOnlyBaseTools({ fetchImpl = globalThis.fetch, receiptV
       inputSchema: { type: "object", additionalProperties: false, required: ["paymentResponse", "walletAddress", "payTo"], properties: {
         paymentResponse: { type: "string", minLength: 8, maxLength: 65536, description: "Base64 PAYMENT-RESPONSE header value returned by 0x." },
         walletAddress: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$" },
-        payTo: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$" }
+        payTo: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$" },
+        nonce: { type: "string", pattern: "^0x[a-fA-F0-9]{64}$", description: "EIP-3009 nonce that was signed. Binds the receipt to that authorization." }
       } },
       async run(input = {}) {
+        const nonce = typeof input.nonce === "string" ? input.nonce.toLowerCase() : null;
+        if (nonce !== null && !HASH_RE.test(nonce)) return envelope("verify_zeroex_x402_settlement", "INVALID_INPUT", null, ["nonce must be 32 bytes of hex."]);
         const wallet = normalizeAddress(input.walletAddress), payTo = normalizeAddress(input.payTo);
         if (!wallet || !payTo) return envelope("verify_zeroex_x402_settlement", "INVALID_INPUT", null, ["Valid walletAddress and payTo addresses are required."]);
         try {
@@ -164,7 +169,11 @@ export function createReadOnlyBaseTools({ fetchImpl = globalThis.fetch, receiptV
           if (settlement?.success !== true || settlement?.network !== NETWORK || payer !== wallet || !HASH_RE.test(txHash)) {
             throw new Error("PAYMENT-RESPONSE does not prove successful settlement for this wallet on Base Mainnet.");
           }
-          const receipt = await receiptVerifier(txHash, { expectedFrom: wallet, expectedTo: USDC });
+          const trusted = getTrustedX402PayTo(env);
+          if (trusted.length && !trusted.includes(payTo)) throw new Error("payTo is not a configured trusted x402 recipient.");
+          // EIP-3009 settlements are submitted by a facilitator, so the payer is not
+          // the transaction sender; the payer is proven by the USDC logs instead.
+          const receipt = await receiptVerifier(txHash, { expectedTo: USDC });
           if (receipt?.status !== "CONFIRMED" || receipt?.verified !== true || receipt?.chainId !== 8453 || receipt?.transferLogsComplete !== true) {
             return envelope("verify_zeroex_x402_settlement", "NOT_VERIFIED", { settlement, receipt },
               ["Base receipt is pending, failed, mismatched or incomplete."]);
@@ -177,10 +186,16 @@ export function createReadOnlyBaseTools({ fetchImpl = globalThis.fetch, receiptV
               /^0x[0-9a-f]{64}$/i.test(String(log.data || "")) && BigInt(log.data).toString() === AMOUNT;
           });
           if (matches.length !== 1) throw new Error("Base receipt does not prove exactly one 0.01 USDC transfer from the payer to the validated x402 recipient.");
+          if (nonce && !(receipt.authorizationLogs || []).some(log => log.address === USDC &&
+              log.topics?.[1] === "0x" + "0".repeat(24) + wallet.slice(2) && log.topics?.[2] === nonce)) {
+            throw new Error("Base receipt does not show that the signed EIP-3009 nonce was used.");
+          }
           return envelope("verify_zeroex_x402_settlement", "SETTLEMENT_VERIFIED", {
+            payToTrust: trusted.length ? "CONFIGURED_TRUSTED" : "CALLER_SUPPLIED_UNVERIFIED", nonceVerified: Boolean(nonce),
             chainId: 8453, network: NETWORK, payer: wallet, payTo, asset: USDC, amountAtomic: AMOUNT,
             transaction: txHash, blockNumber: receipt.blockNumber, receiptStatus: receipt.receiptStatus
-          }, [], ["Receipt verification only. No payment was initiated by this tool."]);
+          }, [], ["Receipt verification only. No payment was initiated by this tool.",
+            "This stateless check cannot tell whether the same settlement was already presented, or which API request it paid for."]);
         } catch (error) {
           return envelope("verify_zeroex_x402_settlement", "NOT_VERIFIED", null, [String(error?.message || "Settlement verification failed.").slice(0, 240)]);
         }

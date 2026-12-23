@@ -89,7 +89,9 @@ test("verify_zeroex_x402_settlement verifies exact Base USDC transfer from PAYME
   assert.equal(result.status, "SETTLEMENT_VERIFIED");
   assert.equal(result.data.transaction, TX);
   assert.equal(receivedHash, TX);
-  assert.deepEqual(options, { expectedFrom: WALLET, expectedTo: USDC });
+  assert.deepEqual(options, { expectedTo: USDC });
+  assert.equal(result.data.payToTrust, "CALLER_SUPPLIED_UNVERIFIED");
+  assert.equal(result.data.nonceVerified, false);
   assert.equal(result.payment_executed, false);
 });
 
@@ -99,4 +101,18 @@ test("verify_zeroex_x402_settlement rejects a receipt without the exact transfer
   }) }).find(item => item.name === "verify_zeroex_x402_settlement");
   const result = await tool.run({ paymentResponse: encoded({ success: true, network: "eip155:8453", payer: WALLET, transaction: TX }), walletAddress: WALLET, payTo: PAYTO });
   assert.equal(result.status, "NOT_VERIFIED");
+});
+
+test("settlement verification refuses an untrusted recipient and an unused nonce", async () => {
+  const pad = value => "0x" + "0".repeat(24) + value.slice(2);
+  const receiptVerifier = async () => ({
+    status: "CONFIRMED", verified: true, chainId: 8453, transferLogsComplete: true, authorizationLogs: [],
+    transferLogs: [{ address: USDC, topics: [TOPIC, pad(WALLET), pad(PAYTO)], data: "0x" + BigInt(10000).toString(16).padStart(64, "0") }]
+  });
+  const args = { paymentResponse: encoded({ success: true, network: "eip155:8453", payer: WALLET, transaction: TX }), walletAddress: WALLET, payTo: PAYTO };
+  const find = env => createReadOnlyBaseTools({ receiptVerifier, env }).find(item => item.name === "verify_zeroex_x402_settlement");
+  const untrusted = await find({ PAYGUARD_ZEROEX_X402_TRUSTED_PAY_TO: "0x" + "9".repeat(40) }).run(args);
+  assert.equal(untrusted.status, "NOT_VERIFIED");
+  const badNonce = await find({}).run({ ...args, nonce: "0x" + "4".repeat(64) });
+  assert.equal(badNonce.status, "NOT_VERIFIED");
 });

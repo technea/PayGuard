@@ -164,6 +164,7 @@
         buyExecutionEnabled: flags.buyExecutionEnabled === true,
         sellExecutionEnabled: flags.sellExecutionEnabled === true,
         zeroExX402Enabled: flags.zeroExX402Enabled === true,
+        zeroExX402TrustedPayTo: Array.isArray(flags.zeroExX402TrustedPayTo) ? flags.zeroExX402TrustedPayTo : [],
         walletDashboardEnabled: flags.walletDashboardEnabled === true,
         productionReady: false
       };
@@ -1402,6 +1403,7 @@
       $x402Status.textContent = "Waiting for your explicit $0.02 confirmation before contacting the paid 0x endpoints…";
       const result = await x402.requestZeroExX402PriceAndQuote({
         provider, walletAddress, sellToken, buyToken, sellAmount: sellAmountAtomic,
+        trustedPayTo: stockBuyFeatureFlags.zeroExX402TrustedPayTo,
         confirmPayment: detail => window.confirm([
           "Pay for a 0x price + firm quote using x402?", "",
           "Trade direction: " + (kind === "BUY" ? "Buy " + stock.symbol + " with " + amount + " USDC" : "Sell " + amount + " " + stock.symbol + " for USDC"),
