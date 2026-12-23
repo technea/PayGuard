@@ -1,0 +1,200 @@
+import { createPrivateKey, randomUUID, sign as cryptoSign } from "node:crypto";
+import net from "node:net";
+
+const HOST = "api.developer.coinbase.com";
+const BASE_URL = "https://api.developer.coinbase.com";
+const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
+const COUNTRY = /^[A-Z]{2}$/;
+const CURRENCY = /^[A-Z0-9]{3,12}$/;
+const METHOD = /^[A-Z0-9_]{2,40}$/;
+const MAX_BYTES = 256 * 1024;
+const MAX_FIAT = 5000;
+
+const b64url = value => Buffer.from(value).toString("base64url");
+const cleanError = value => String(value || "Coinbase Onramp request failed.")
+  .replace(/[\r\n\t]+/g, " ")
+  .replace(/(api[-_ ]?key|authorization|bearer)\s*[:=]?\s*[^\s,;]+/gi, "$1=[REDACTED]")
+  .slice(0, 240);
+
+export function generateCoinbaseJwt({ apiKeyId, apiKeySecret, requestMethod, requestPath, expiresIn = 120, now = () => Date.now() }) {
+  if (!apiKeyId || !apiKeySecret || !requestMethod || !requestPath) throw new TypeError("Incomplete Coinbase CDP JWT inputs.");
+  const secret = String(apiKeySecret).replace(/\\n/g, "\n").trim();
+  let algorithm, key;
+  if (/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(secret)) {
+    algorithm = "ES256";
+    key = createPrivateKey(secret);
+  } else {
+    const raw = Buffer.from(secret, "base64");
+    if (raw.length !== 64) throw new TypeError("CDP Ed25519 Secret API Key must decode to 64 bytes.");
+    const pkcs8Prefix = Buffer.from("302e020100300506032b657004220420", "hex");
+    algorithm = "EdDSA";
+    key = createPrivateKey({ key: Buffer.concat([pkcs8Prefix, raw.subarray(0, 32)]), format: "der", type: "pkcs8" });
+  }
+  const issuedAt = Math.floor(now() / 1000);
+  const header = { alg: algorithm, typ: "JWT", kid: apiKeyId, nonce: randomUUID().replace(/-/g, "") };
+  const payload = {
+    sub: apiKeyId,
+    iss: "cdp",
+    aud: ["cdp_service"],
+    nbf: issuedAt,
+    exp: issuedAt + Math.min(Math.max(Number(expiresIn) || 120, 30), 120),
+    uri: String(requestMethod).toUpperCase() + " " + HOST + requestPath
+  };
+  const unsigned = b64url(JSON.stringify(header)) + "." + b64url(JSON.stringify(payload));
+  const signature = algorithm === "EdDSA"
+    ? cryptoSign(null, Buffer.from(unsigned), key)
+    : cryptoSign("sha256", Buffer.from(unsigned), { key, dsaEncoding: "ieee-p1363" });
+  return unsigned + "." + signature.toString("base64url");
+}
+
+function money(value) {
+  return value && typeof value.value === "string" && typeof value.currency === "string"
+    ? { value: value.value, currency: value.currency } : null;
+}
+
+function countriesFrom(payload) {
+  return (Array.isArray(payload?.countries) ? payload.countries : [])
+    .filter(item => COUNTRY.test(String(item?.id || "").toUpperCase()))
+    .map(item => ({
+      id: String(item.id).toUpperCase(),
+      paymentMethods: (Array.isArray(item.payment_methods) ? item.payment_methods : [])
+        .map(m => String(m?.id || "").toUpperCase()).filter(x => METHOD.test(x)),
+      subdivisions: (Array.isArray(item.subdivisions) ? item.subdivisions : [])
+        .filter(x => typeof x === "string" && x.length <= 8)
+    })).sort((a,b) => a.id.localeCompare(b.id));
+}
+
+function optionsFrom(payload) {
+  const currencies = (Array.isArray(payload?.payment_currencies) ? payload.payment_currencies : [])
+    .filter(x => CURRENCY.test(String(x?.id || "").toUpperCase()))
+    .map(x => ({
+      id: String(x.id).toUpperCase(),
+      limits: (Array.isArray(x.limits) ? x.limits : []).map(l => ({
+        id: String(l?.id || "UNSPECIFIED").toUpperCase(),
+        min: typeof l?.min === "string" ? l.min : null,
+        max: typeof l?.max === "string" ? l.max : null
+      }))
+    }));
+  const baseUsdcAvailable = (Array.isArray(payload?.purchase_currencies) ? payload.purchase_currencies : []).some(asset =>
+    String(asset?.symbol || asset?.id || "").toUpperCase() === "USDC" &&
+    (Array.isArray(asset?.networks) ? asset.networks : []).some(n =>
+      String(n?.name || "").toLowerCase() === "base" ||
+      String(n?.display_name || "").toLowerCase() === "base" ||
+      Number(n?.chain_id) === 8453
+    )
+  );
+  return { paymentCurrencies: currencies, baseUsdcAvailable };
+}
+
+function response(statusCode, body) { return { statusCode, body }; }
+
+export function createCoinbaseOnrampService({
+  env = process.env, fetchImpl = globalThis.fetch, now = () => Date.now(),
+  jwtGenerator = generateCoinbaseJwt, timeoutMs = 10000
+} = {}) {
+  async function request(method, path, body) {
+    const keyId = String(env?.CDP_API_KEY_ID || "").trim();
+    const keySecret = String(env?.CDP_API_KEY_SECRET || "").trim();
+    if (!keyId || !keySecret) return { ok:false, statusCode:503, error:"Coinbase Onramp is not configured. Add CDP_API_KEY_ID and CDP_API_KEY_SECRET as server-only environment variables." };
+    let jwt;
+    try { jwt = await jwtGenerator({ apiKeyId:keyId, apiKeySecret:keySecret, requestMethod:method, requestPath:path, now }); }
+    catch { return { ok:false, statusCode:503, error:"Coinbase CDP authentication could not be initialized. Check the server Secret API Key." }; }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetchImpl(BASE_URL + path, {
+        method,
+        headers: { authorization:"Bearer "+jwt, accept:"application/json", ...(body ? {"content-type":"application/json"} : {}) },
+        ...(body ? { body:JSON.stringify(body) } : {}),
+        cache:"no-store", redirect:"error", signal:controller.signal
+      });
+      const length = Number(res.headers?.get?.("content-length") || 0);
+      if (length > MAX_BYTES) return { ok:false, statusCode:502, error:"Coinbase Onramp response exceeded the size limit." };
+      const raw = await res.text();
+      if (raw.length > MAX_BYTES) return { ok:false, statusCode:502, error:"Coinbase Onramp response exceeded the size limit." };
+      let data;
+      try { data = JSON.parse(raw); } catch { return { ok:false, statusCode:502, error:"Coinbase Onramp returned invalid JSON." }; }
+      if (!res.ok) return {
+        ok:false, statusCode:[400,422].includes(res.status)?422:[401,403].includes(res.status)?502:503,
+        providerStatus:res.status, error:cleanError(data?.message || data?.error)
+      };
+      return { ok:true, statusCode:200, data };
+    } catch (error) {
+      return { ok:false, statusCode:503, error:error?.name === "AbortError" ? "Coinbase Onramp request timed out." : "Coinbase Onramp could not be reached." };
+    } finally { clearTimeout(timer); }
+  }
+
+  async function loadConfig() {
+    const r = await request("GET", "/onramp/v1/buy/config");
+    return r.ok
+      ? response(200, { status:"AVAILABLE", countries:countriesFrom(r.data), checkedAt:new Date(now()).toISOString() })
+      : response(r.statusCode, { status:"UNAVAILABLE", error:r.error });
+  }
+
+  async function loadOptions({ country, subdivision } = {}) {
+    const code = String(country || "").trim().toUpperCase();
+    if (!COUNTRY.test(code)) return response(400, { status:"INVALID_INPUT", error:"A two-letter country code is required." });
+    const query = new URLSearchParams({ country:code, networks:"base" });
+    if (typeof subdivision === "string" && subdivision.trim()) query.set("subdivision", subdivision.trim());
+    const r = await request("GET", "/onramp/v1/buy/options?"+query.toString());
+    return r.ok
+      ? response(200, { status:"AVAILABLE", country:code, ...optionsFrom(r.data), checkedAt:new Date(now()).toISOString() })
+      : response(r.statusCode, { status:"UNAVAILABLE", error:r.error });
+  }
+
+  async function createQuote(input = {}, { clientIp } = {}) {
+    const country = String(input.country || "").trim().toUpperCase();
+    const paymentAmount = String(input.paymentAmount ?? "").trim();
+    const paymentCurrency = String(input.paymentCurrency || "").trim().toUpperCase();
+    const paymentMethod = String(input.paymentMethod || "").trim().toUpperCase();
+    const destinationAddress = String(input.destinationAddress || "").trim();
+    const subdivision = String(input.subdivision || "").trim().toUpperCase();
+    const amount = /^(?:0|[1-9]\d{0,4})(?:\.\d{1,2})?$/.test(paymentAmount) ? Number(paymentAmount) : NaN;
+    if (!COUNTRY.test(country) || !Number.isFinite(amount) || amount <= 0 || amount > MAX_FIAT ||
+        !CURRENCY.test(paymentCurrency) || !METHOD.test(paymentMethod) || !ADDRESS.test(destinationAddress) ||
+        (input.chainId !== undefined && Number(input.chainId) !== 8453)) {
+      return response(400, { status:"INVALID_INPUT", error:"Provide valid country, fiat amount/currency, payment method and connected Base Mainnet wallet (8453)." });
+    }
+    if (typeof clientIp !== "string" || net.isIP(clientIp) === 0) return response(400, { status:"INVALID_CLIENT_IP", error:"Trusted client IP is required for an Onramp quote." });
+
+    const [configResult, optionsResult] = await Promise.all([request("GET","/onramp/v1/buy/config"),loadOptions({country,subdivision})]);
+    if (!configResult.ok) return response(configResult.statusCode,{status:"UNAVAILABLE",error:configResult.error});
+    if (optionsResult.statusCode !== 200 || optionsResult.body?.status !== "AVAILABLE") return response(optionsResult.statusCode,optionsResult.body);
+    const countryInfo = countriesFrom(configResult.data).find(x=>x.id===country);
+    if (!countryInfo) return response(422,{status:"COUNTRY_UNSUPPORTED",error:"Coinbase Onramp does not list this country as supported."});
+    if (!countryInfo.paymentMethods.includes(paymentMethod)) return response(422,{status:"PAYMENT_METHOD_UNAVAILABLE",error:"Selected payment method is not available for this country."});
+    if (countryInfo.subdivisions.length && (!subdivision || !countryInfo.subdivisions.includes(subdivision))) return response(422,{status:"SUBDIVISION_REQUIRED",error:"Select a valid provider subdivision."});
+    if (!optionsResult.body.baseUsdcAvailable) return response(422,{status:"BASE_USDC_UNAVAILABLE",error:"Coinbase does not currently offer USDC on Base for this country."});
+    const fiat = optionsResult.body.paymentCurrencies.find(x=>x.id===paymentCurrency);
+    if (!fiat) return response(422,{status:"FIAT_CURRENCY_UNAVAILABLE",error:"Selected fiat currency is unavailable."});
+    const limit = fiat.limits.find(x=>x.id===paymentMethod) || fiat.limits.find(x=>x.id==="UNSPECIFIED");
+    if (!limit) return response(422,{status:"PAYMENT_METHOD_CURRENCY_UNAVAILABLE",error:"No provider limits were returned for this payment method/currency."});
+    if ((limit.min !== null && Number.isFinite(Number(limit.min)) && amount < Number(limit.min)) ||
+        (limit.max !== null && Number.isFinite(Number(limit.max)) && amount > Number(limit.max))) {
+      return response(422,{status:"AMOUNT_OUT_OF_RANGE",error:"Fiat amount is outside Coinbase's current limits.",limits:limit});
+    }
+    const payload = { country,paymentAmount,paymentCurrency,paymentMethod,purchaseCurrency:"USDC",purchaseNetwork:"base",destinationAddress,clientIp,...(subdivision?{subdivision}:{}) };
+    const r = await request("POST","/onramp/v1/buy/quote",payload);
+    if (!r.ok) return response(r.statusCode,{status:"UNAVAILABLE",error:r.error,providerStatus:r.providerStatus||null});
+    let checkout;
+    try { const u = new URL(r.data?.onramp_url); checkout = u.protocol==="https:" && u.hostname==="pay.coinbase.com" ? u.toString() : null; } catch {}
+    if (!checkout || typeof r.data?.quote_id !== "string" || !r.data.quote_id) return response(502,{status:"INVALID_PROVIDER_RESPONSE",error:"Coinbase returned an invalid hosted checkout URL or quote ID."});
+    return response(200,{
+      status:"QUOTE_READY",quoteId:r.data.quote_id,checkoutUrl:checkout,
+      purchase:money(r.data.purchase_amount),paymentTotal:money(r.data.payment_total),
+      paymentSubtotal:money(r.data.payment_subtotal),coinbaseFee:money(r.data.coinbase_fee),
+      networkFee:money(r.data.network_fee),destinationAddress,network:"base",asset:"USDC",
+      issuedAt:new Date(now()).toISOString(),expiresAt:null
+    });
+  }
+
+  return Object.freeze({loadConfig,loadOptions,createQuote});
+}
+
+export async function handleCoinbaseOnrampRequest({method,pathname,searchParams,input,clientIp,service}={}) {
+  const api=service||createCoinbaseOnrampService();
+  if(method==="GET"&&pathname==="/api/coinbase-onramp/config") return api.loadConfig();
+  if(method==="GET"&&pathname==="/api/coinbase-onramp/options") return api.loadOptions({country:searchParams?.get?.("country"),subdivision:searchParams?.get?.("subdivision")});
+  if(method==="POST"&&pathname==="/api/coinbase-onramp/quote") return api.createQuote(input,{clientIp});
+  return response(404,{error:"Coinbase Onramp route not found."});
+}

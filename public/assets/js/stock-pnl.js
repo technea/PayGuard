@@ -43,7 +43,23 @@
   const $pnlSummary = $("walletPnlSummary");
   const $pnlRows = $("walletPnlRows");
   const $pnlBadge = $("pnl-badge");
+  const $onrampCountry = $("onrampCountry");
+  const $onrampAmount = $("onrampAmount");
+  const $onrampCurrency = $("onrampCurrency");
+  const $onrampMethod = $("onrampMethod");
+  const $onrampSubdivisionField = $("onrampSubdivisionField");
+  const $onrampSubdivision = $("onrampSubdivision");
+  const $onrampLoadOptions = $("loadOnrampOptionsBtn");
+  const $onrampCreateQuote = $("createOnrampQuoteBtn");
+  const $onrampOpenCheckout = $("openOnrampCheckoutBtn");
+  const $onrampBadge = $("onramp-badge");
+  const $onrampStatus = $("onrampStatus");
+  const $onrampResult = $("onrampResult");
 
+  let onrampConfig = null;
+  let onrampOptions = null;
+  let onrampQuote = null;
+  let onrampLoading = false;
   let walletProvider = null;
   let connectedWalletAddress = null;
   let walletEventsBound = false;
@@ -180,6 +196,181 @@
     }
     updateControlAvailability();
     return stockBuyFeatureFlags;
+  }
+
+  function replaceSelectOptions(select, items, placeholder, valueOf, labelOf) {
+    if (!select) return;
+    const previous = select.value;
+    select.replaceChildren();
+    const first = document.createElement("option");
+    first.value = "";
+    first.textContent = placeholder;
+    select.append(first);
+    for (const item of items) {
+      const option = document.createElement("option");
+      option.value = valueOf(item);
+      option.textContent = labelOf(item);
+      select.append(option);
+    }
+    if (items.some(item => valueOf(item) === previous)) select.value = previous;
+    else if (items.length === 1) select.value = valueOf(items[0]);
+  }
+
+  async function loadCoinbaseOnrampConfig() {
+    onrampConfig = null;
+    onrampOptions = null;
+    onrampQuote = null;
+    $onrampBadge.textContent = "CHECKING AVAILABILITY";
+    $onrampBadge.className = "status warn";
+    setNotice($onrampStatus, "Checking Coinbase Onramp configuration and eligible countries…", "warn");
+    try {
+      const response = await fetch("/api/coinbase-onramp/config", { cache: "no-store" });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.status !== "AVAILABLE" || !Array.isArray(result.countries)) {
+        throw new Error(result.error || "Coinbase Onramp is not configured or country availability could not be checked.");
+      }
+      onrampConfig = result;
+      replaceSelectOptions($onrampCountry, result.countries, "Select your country", item => item.id, item => item.id);
+      $onrampCountry.disabled = false;
+      $onrampBadge.textContent = "COUNTRY CONFIG LOADED";
+      $onrampBadge.className = "status ok";
+      setNotice($onrampStatus, "Coinbase country and payment methods loaded. Select your country, then check Base USDC options.", "ok");
+      if ($onrampCountry.value) await loadCoinbaseOnrampOptions();
+    } catch (error) {
+      $onrampCountry.disabled = true;
+      $onrampBadge.textContent = "NOT CONFIGURED";
+      $onrampBadge.className = "status warn";
+      setNotice($onrampStatus, error?.message || "Coinbase Onramp availability is unavailable.", "warn");
+    }
+    updateControlAvailability();
+  }
+
+  async function loadCoinbaseOnrampOptions() {
+    if (onrampLoading) return;
+    const country = String($onrampCountry.value || "").trim().toUpperCase();
+    if (!/^[A-Z]{2}$/.test(country)) {
+      setNotice($onrampStatus, "Select a country first.", "warn");
+      return;
+    }
+    const configCountry = onrampConfig?.countries?.find(item => item.id === country);
+    const subdivisions = Array.isArray(configCountry?.subdivisions) ? configCountry.subdivisions : [];
+    replaceSelectOptions($onrampSubdivision, subdivisions, "Select subdivision", item => item, item => item);
+    $onrampSubdivisionField.classList.toggle("hidden", subdivisions.length === 0);
+    const subdivision = String($onrampSubdivision.value || "").trim();
+    if (subdivisions.length && (!subdivision || !subdivisions.includes(subdivision))) {
+      onrampOptions = null;
+      $onrampBadge.textContent = "SUBDIVISION REQUIRED";
+      $onrampBadge.className = "status warn";
+      setNotice($onrampStatus, "Select the required state or subdivision before checking payment options.", "warn");
+      updateControlAvailability();
+      return;
+    }
+    onrampLoading = true;
+    onrampQuote = null;
+    onrampOptions = null;
+    $onrampOpenCheckout.classList.add("hidden");
+    $onrampBadge.textContent = "CHECKING PAYMENT OPTIONS";
+    $onrampBadge.className = "status warn";
+    setNotice($onrampStatus, "Checking fiat payment methods and USDC availability on Base…", "warn");
+    updateControlAvailability();
+    try {
+      const query = new URLSearchParams({ country, networks: "base" });
+      if (subdivision) query.set("subdivision", subdivision);
+      const response = await fetch("/api/coinbase-onramp/options?" + query.toString(), { cache: "no-store" });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.status !== "AVAILABLE") throw new Error(result.error || "Coinbase payment options are unavailable for this country.");
+      onrampOptions = result;
+      const currencies = Array.isArray(result.paymentCurrencies) ? result.paymentCurrencies : [];
+      const methods = Array.isArray(configCountry?.paymentMethods) ? configCountry.paymentMethods : [];
+      replaceSelectOptions($onrampCurrency, currencies, "Select fiat currency", item => item.id, item => item.id);
+      replaceSelectOptions($onrampMethod, methods, "Select payment method", item => item, item => item.replaceAll("_", " "));
+      $onrampCurrency.disabled = currencies.length === 0;
+      $onrampMethod.disabled = methods.length === 0;
+      const available = result.baseUsdcAvailable === true;
+      $onrampBadge.textContent = available ? "BASE USDC AVAILABLE" : "BASE USDC UNAVAILABLE";
+      $onrampBadge.className = available ? "status ok" : "status warn";
+      setNotice($onrampStatus, available
+        ? "Coinbase returned Base USDC as a supported purchase asset. Review the current fiat limits and fees before opening checkout."
+        : "Coinbase did not return USDC on Base for this country. No quote can be created.", available ? "ok" : "warn");
+    } catch (error) {
+      $onrampBadge.textContent = "OPTIONS UNAVAILABLE";
+      $onrampBadge.className = "status warn";
+      setNotice($onrampStatus, error?.message || "Coinbase payment options could not be loaded.", "warn");
+      replaceSelectOptions($onrampCurrency, [], "Options unavailable", item => item, item => item);
+      replaceSelectOptions($onrampMethod, [], "Options unavailable", item => item, item => item);
+    } finally {
+      onrampLoading = false;
+      updateControlAvailability();
+    }
+  }
+
+  async function createCoinbaseOnrampQuote() {
+    if (onrampLoading) return;
+    onrampLoading = true;
+    onrampQuote = null;
+    $onrampOpenCheckout.classList.add("hidden");
+    $onrampResult.textContent = "";
+    $onrampBadge.textContent = "CREATING FUNDING QUOTE";
+    $onrampBadge.className = "status warn";
+    setNotice($onrampStatus, "Verifying your connected Base wallet and requesting a fiat-to-USDC quote…", "warn");
+    updateControlAvailability();
+    try {
+      const walletAddress = await verifyWalletContext(getWalletProvider());
+      if (!onrampOptions?.baseUsdcAvailable) throw new Error("USDC on Base is not available for this country.");
+      const input = {
+        country: $onrampCountry.value,
+        paymentAmount: String($onrampAmount.value || "").trim(),
+        paymentCurrency: $onrampCurrency.value,
+        paymentMethod: $onrampMethod.value,
+        destinationAddress: walletAddress,
+        chainId: 8453,
+        ...(String($onrampSubdivision.value || "").trim() ? { subdivision: $onrampSubdivision.value.trim() } : {})
+      };
+      const response = await fetch("/api/coinbase-onramp/quote", {
+        method: "POST", headers: { "content-type": "application/json", accept: "application/json" },
+        cache: "no-store", body: JSON.stringify(input)
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.status !== "QUOTE_READY") throw new Error(result.error || "Coinbase did not return a funding quote.");
+      const checkout = new URL(result.checkoutUrl);
+      if (checkout.protocol !== "https:" || checkout.hostname !== "pay.coinbase.com") throw new Error("The Coinbase checkout URL did not pass origin validation.");
+      if (String(result.destinationAddress || "").toLowerCase() !== String(walletAddress).toLowerCase() ||
+          String(result.network || "").toLowerCase() !== "base" || String(result.asset || "").toUpperCase() !== "USDC") {
+        throw new Error("The Coinbase quote destination does not match the connected Base USDC wallet. Request a new quote.");
+      }
+      onrampQuote = result;
+      const label = item => item && item.value && item.currency ? item.value + " " + item.currency : "Not reported";
+      $onrampResult.textContent = [
+        "Destination: " + shortAddress(walletAddress) + " · Base Mainnet (8453)",
+        "You pay: " + label(result.paymentTotal),
+        "USDC to receive: " + label(result.purchase),
+        "Coinbase fee: " + label(result.coinbaseFee),
+        "Network fee: " + label(result.networkFee),
+        "Quote ID: " + (result.quoteId || "Not reported")
+      ].join("\n");
+      $onrampOpenCheckout.classList.remove("hidden");
+      $onrampBadge.textContent = "QUOTE READY";
+      $onrampBadge.className = "status ok";
+      setNotice($onrampStatus, "Quote prepared. Nothing has been purchased or paid yet. Continue to Coinbase only when you are ready to review and authorize payment.", "ok");
+    } catch (error) {
+      $onrampBadge.textContent = "QUOTE BLOCKED";
+      $onrampBadge.className = "status warn";
+      setNotice($onrampStatus, error?.message || "Coinbase USDC funding quote could not be created.", "warn");
+    } finally {
+      onrampLoading = false;
+      updateControlAvailability();
+    }
+  }
+
+  function openCoinbaseOnrampCheckout() {
+    if (!onrampQuote?.checkoutUrl) return;
+    const checkout = new URL(onrampQuote.checkoutUrl);
+    if (checkout.protocol !== "https:" || checkout.hostname !== "pay.coinbase.com") {
+      setNotice($onrampStatus, "Only the verified Coinbase hosted checkout can be opened.", "error");
+      return;
+    }
+    window.open(checkout.toString(), "_blank", "noopener,noreferrer");
+    setNotice($onrampStatus, "Coinbase checkout opened. Complete payment only after reviewing the final amount and destination wallet.", "ok");
   }
 
   function updateControlAvailability() {
@@ -351,6 +542,13 @@
       } catch { }
     }
     return changed;
+    $onrampLoadOptions.disabled = !onrampConfig || !$onrampCountry.value || onrampLoading;
+    $onrampCreateQuote.disabled = !connected || !onrampOptions?.baseUsdcAvailable ||
+      !$onrampCountry.value || !$onrampCurrency.value || !$onrampMethod.value ||
+      !String($onrampAmount.value || "").trim() ||
+      (!$onrampSubdivisionField.classList.contains("hidden") && !$onrampSubdivision.value) || onrampLoading;
+    $onrampOpenCheckout.disabled = !onrampQuote || onrampLoading;
+
   }
 
   function appendCell(row, value, heading = false) {
@@ -1484,6 +1682,18 @@
     updateControlAvailability();
   });
   $quote.addEventListener("click", requestBuyQuote);
+  $onrampCountry.addEventListener("change", () => {
+    onrampOptions = null; onrampQuote = null; $onrampSubdivision.value = "";
+    $onrampOpenCheckout.classList.add("hidden"); $onrampResult.textContent = "";
+    loadCoinbaseOnrampOptions().catch(() => {});
+  });
+  $onrampLoadOptions.addEventListener("click", () => loadCoinbaseOnrampOptions());
+  $onrampCurrency.addEventListener("change", () => { onrampQuote = null; $onrampOpenCheckout.classList.add("hidden"); updateControlAvailability(); });
+  $onrampMethod.addEventListener("change", () => { onrampQuote = null; $onrampOpenCheckout.classList.add("hidden"); updateControlAvailability(); });
+  $onrampSubdivision.addEventListener("change", () => { onrampOptions = null; onrampQuote = null; $onrampOpenCheckout.classList.add("hidden"); loadCoinbaseOnrampOptions().catch(() => {}); });
+  $onrampAmount.addEventListener("input", () => { onrampQuote = null; $onrampOpenCheckout.classList.add("hidden"); updateControlAvailability(); });
+  $onrampCreateQuote.addEventListener("click", createCoinbaseOnrampQuote);
+  $onrampOpenCheckout.addEventListener("click", openCoinbaseOnrampCheckout);
   $buy.addEventListener("click", executeStockBuy);
   $sellQuote.addEventListener("click", requestSellQuote);
   $sell.addEventListener("click", executeStockSell);
@@ -1550,7 +1760,7 @@
   $moreHoldings.addEventListener("click", loadMoreWalletHoldings);
 
   (async () => {
-    await Promise.all([loadFeatureFlags(), loadTokenizedStockDirectory()]);
+    await Promise.all([loadFeatureFlags(), loadTokenizedStockDirectory(), loadCoinbaseOnrampConfig()]);
     updateControlAvailability();
     if (!window.ethereum) {
       $walletStatus.textContent = "No injected wallet is detected. Connect a Base-compatible wallet when you are ready; no wallet is accessed before you click Connect.";

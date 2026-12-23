@@ -49,6 +49,11 @@ function tools(responses) {
       statusCode: 200,
       body: { chainId: 8453, decision: "BLOCKED", quoteReady: false, quote: null, transaction: null, blockedBy: ["stock_liquidity"] }
     }),
+    onrampService: {
+      loadConfig: async () => ({ statusCode: 200, body: { status: "AVAILABLE", countries: [{ id: "PK", paymentMethods: ["CARD"], subdivisions: [] }] } }),
+      loadOptions: async () => ({ statusCode: 200, body: { status: "AVAILABLE", baseUsdcAvailable: true, paymentCurrencies: [{ id: "USD", limits: [] }] } }),
+      createQuote: async () => ({ statusCode: 200, body: { status: "QUOTE_READY", quoteId: "quote-123", checkoutUrl: "https://pay.coinbase.com/buy?quoteId=quote-123", purchase: { value: "12.34", currency: "USDC" }, paymentTotal: { value: "10.50", currency: "USD" }, coinbaseFee: { value: "0.40", currency: "USD" }, networkFee: { value: "0.10", currency: "USD" } } })
+    },
     historyFetcher: async ({ symbol }) => testHistory(symbol)
   });
   const byName = Object.fromEntries(list.map(t => [t.name, t]));
@@ -598,6 +603,8 @@ test("every tool result carries an interpretation and keeps read-only/advisory f
     calculate_position: { equity: 1000, riskPct: 1, entryPrice: 10, stopLoss: 9 }, calculate_risk: { quantity: 1, entryPrice: 10, currentPrice: 10 },
     prepare_stock_buy_intent: { stockAddress: ADDR, taker: ADDR, usdcAmount: "0.01" },
     prepare_stock_sell_quote: { stockAddress: ADDR, taker: ADDR, stockAmount: "1" },
+    get_usdc_funding_options: { country: "PK" },
+    prepare_usdc_funding_quote: { country: "PK", paymentAmount: "10.50", paymentCurrency: "USD", paymentMethod: "CARD", destinationAddress: ADDR },
     calculate_pre_transaction_safety: { transactionType: "swap", chainId: 8453, inputAmount: 1, inputAssetSymbol: "USDC", inputAssetPriceUsd: 1, tokenIdentityStatus: "VERIFIED", contractAuditStatus: "VERIFIED", spenderStatus: "VERIFIED" }
   };
   assert.deepEqual(Object.keys(samples).sort(), [...STOCKSHIELD_TOOL_NAMES].sort());

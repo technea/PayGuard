@@ -121,14 +121,14 @@ async function callTool(name, args) {
   return JSON.parse(json.result.content[0].text);
 }
 
-test("server exposes all 18 StockShield tools next to the 19 core tools, versions the catalogue per deployment, and exposes no write-capable tool", async () => {
+test("server exposes all 20 StockShield tools next to the 19 core tools, versions the catalogue per deployment, and exposes no write-capable tool", async () => {
   const { status, json } = await rpc("tools/list");
   assert.equal(status, 200);
   const names = json.result.tools.map(t => t.name);
-  assert.equal(STOCKSHIELD_TOOL_NAMES.length, 18);
+  assert.equal(STOCKSHIELD_TOOL_NAMES.length, 20);
   assert.equal(names.length, plugin.tools.length + STOCKSHIELD_TOOL_NAMES.length + READONLY_BASE_TOOL_NAMES.length);
   for (const name of READONLY_BASE_TOOL_NAMES) assert.ok(names.includes(name), name);
-  assert.equal(names.length, 40);
+  assert.equal(names.length, 42);
   const initialized = await rpc("initialize", { protocolVersion: "2025-11-25" });
   assert.match(initialized.json.result.serverInfo.version, /^\d+\.\d+\.\d+\+(?:[a-f0-9]{7,12}|stockshield21)$/i);
   for (const name of STOCKSHIELD_TOOL_NAMES) assert.ok(names.includes(name), name);

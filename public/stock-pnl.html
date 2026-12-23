@@ -104,6 +104,22 @@
     <div class="section-foot">Uses official x402 v2 exact EIP-3009 authorization from your connected wallet. No backend private key, Permit2 approval, or stock transaction is used. A paid quote is informational and does not execute a sale.</div>
    </section>
   </div>
+  <section class="panel" aria-labelledby="fund-usdc-title" style="margin-top:18px;">
+   <div class="panel-head"><div><span class="step-label">STEP 04 · WALLET FUNDING</span><h2 id="fund-usdc-title">Buy USDC for your Base wallet</h2><p>Get a live Coinbase Onramp quote for fiat-to-USDC funding. USDC is delivered to your connected Base wallet (8453).</p></div><span class="status warn" id="onramp-badge">CHECKING AVAILABILITY</span></div>
+   <div class="panel-body">
+    <div class="field-grid">
+     <label class="field"><span class="field-label">Country / region</span><select class="control" id="onrampCountry" disabled><option value="">Loading Coinbase availability…</option></select></label>
+     <label class="field"><span class="field-label">Fiat amount</span><input class="control" id="onrampAmount" type="number" inputmode="decimal" min="1" max="5000" step="0.01" value="25" autocomplete="off"></label>
+     <label class="field"><span class="field-label">Pay with currency</span><select class="control" id="onrampCurrency" disabled><option value="">Select a country first</option></select></label>
+     <label class="field"><span class="field-label">Payment method</span><select class="control" id="onrampMethod" disabled><option value="">Select a country first</option></select></label>
+     <label class="field hidden" id="onrampSubdivisionField"><span class="field-label">State / subdivision</span><select class="control" id="onrampSubdivision"><option value="">Select subdivision</option></select></label>
+    </div>
+    <div class="actions" style="margin-top:14px;"><button class="secondary-button" id="loadOnrampOptionsBtn" type="button" disabled>Check payment options</button><button class="primary-button" id="createOnrampQuoteBtn" type="button" disabled>Get USDC funding quote</button><button class="secondary-button hidden" id="openOnrampCheckoutBtn" type="button" disabled>Continue to Coinbase checkout</button></div>
+    <div class="notice" id="onrampStatus" role="status" aria-live="polite">Coinbase country, payment method and Base USDC availability will be checked live. Connect your Base wallet before requesting a quote.</div>
+    <div class="summary-line" id="onrampResult" style="margin-top:9px;white-space:pre-line;overflow-wrap:anywhere;"></div>
+   </div>
+   <div class="section-foot">This is fiat-to-USDC wallet funding. It is not the x402 paid API request and not the 0x stock purchase. Coinbase checkout handles any payment authorization; PayGuard never receives card or bank credentials.</div>
+  </section>
   <section class="panel" aria-labelledby="portfolio-title">
    <div class="panel-head"><div><span class="step-label">MY WALLET · PRIVATE ADDRESS-SCOPED DATA</span><h2 id="portfolio-title">My portfolio &amp; transaction activity</h2><p>Holdings and activity are read-only views of only your connected Base wallet. Partial provider scans remain clearly labelled and are never treated as complete.</p></div><span class="status" id="portfolio-badge">NOT CHECKED</span></div>
    <div class="panel-body">
