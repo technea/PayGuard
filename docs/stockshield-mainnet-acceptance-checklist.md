@@ -5,7 +5,7 @@ Owner-run only. Nothing here is performed by PayGuard code, MCP or CI. `producti
 ## Preconditions
 - [ ] Dedicated owner-held test wallet; never share keys. For both x402 quote directions, fund at least 0.04 Base USDC total (two $0.01 requests per direction). A stock-token balance and ETH for gas are not needed for the x402-only quote test.
 - [ ] Preview deployment only. Enable `PAYGUARD_ZEROEX_X402_CLIENT_ENABLED` on Preview for x402 testing. Keep `STOCKSHIELD_BUY_EXECUTION_ENABLED` and `STOCKSHIELD_SELL_EXECUTION_ENABLED` false; x402 testing must not enable stock approvals or trades.
-- [ ] 0x agent endpoints answer a browser preflight for `PAYMENT-SIGNATURE` and expose `PAYMENT-REQUIRED` / `PAYMENT-RESPONSE` (check in a browser; a failure means x402 stays disabled).
+- [ ] Same-origin PayGuard `/api/zeroex-x402/price/` and `/quote/` proxy tests pass in Preview: unpaid HTTP 402 exposes `PAYMENT-REQUIRED`, and a separately authorized paid response relays `PAYMENT-RESPONSE`. Direct 0x browser CORS is not required because the browser calls PayGuard's same-origin proxy.
 - [ ] Any later buy/sell transaction acceptance is a separate Preview-only test with separate authorization, exact wallet approvals, gas funding and explicit user confirmation.
 
 ## Buy

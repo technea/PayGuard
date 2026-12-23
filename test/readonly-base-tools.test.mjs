@@ -70,33 +70,130 @@ test("inspect_zeroex_x402_challenge reports provider token restrictions as block
   assert.equal(result.payment_executed, false);
 });
 
-test("verify_zeroex_x402_settlement verifies exact Base USDC transfer from PAYMENT-RESPONSE", async () => {
+function challengeFixture(kind = "price", { sellToken = USDC, buyToken = STOCK, sellAmount = "1000000", taker, payTo = PAYTO } = {}) {
+  const path = kind === "price" ? "/v1/x402/swap-allowance-holder-price/" : "/v1/x402/swap-allowance-holder-quote/";
+  const url = new URL(path, "https://agent.api.0x.org");
+  url.searchParams.set("chainId", "8453");
+  url.searchParams.set("sellToken", sellToken.toLowerCase());
+  url.searchParams.set("buyToken", buyToken.toLowerCase());
+  url.searchParams.set("sellAmount", String(BigInt(sellAmount)));
+  if (taker) url.searchParams.set("taker", taker.toLowerCase());
+  const challenge = {
+    x402Version: 2,
+    resource: { url: url.href },
+    accepts: [{
+      scheme: "exact", network: "eip155:8453", amount: "10000", asset: USDC, payTo,
+      maxTimeoutSeconds: 300, extra: { name: "USD Coin", version: "2", assetTransferMethod: "eip3009" }
+    }]
+  };
+  return {
+    url,
+    fetchImpl: async (actual, init) => {
+      assert.equal(String(actual), url.href);
+      assert.equal(init.method, "GET");
+      return { status: 402, headers: { get: name => name.toLowerCase() === "payment-required" ? encoded(challenge) : null } };
+    }
+  };
+}
+function transferLog({ recipient = PAYTO, amount = 10000, token = USDC, payer = WALLET } = {}) {
+  return {
+    address: token,
+    topics: [TOPIC, "0x" + "0".repeat(24) + payer.slice(2), "0x" + "0".repeat(24) + recipient.slice(2)],
+    data: "0x" + BigInt(amount).toString(16).padStart(64, "0")
+  };
+}
+function confirmedReceipt(logs = [transferLog()]) {
+  return {
+    status: "CONFIRMED", verified: true, chainId: 8453, transferLogsComplete: true,
+    blockNumber: "0x456", receiptStatus: "0x1", transferLogs: logs
+  };
+}
+
+test("verify_zeroex_x402_settlement binds the receipt recipient to a fresh 0x challenge", async () => {
   let receivedHash, options;
+  const challenge = challengeFixture("price");
   const receiptVerifier = async (hash, opts) => {
     receivedHash = hash; options = opts;
-    return {
-      status: "CONFIRMED", verified: true, chainId: 8453, transferLogsComplete: true,
-      blockNumber: "0x456", receiptStatus: "0x1",
-      transferLogs: [{
-        address: USDC,
-        topics: [TOPIC, "0x" + "0".repeat(24) + WALLET.slice(2), "0x" + "0".repeat(24) + PAYTO.slice(2)],
-        data: "0x" + BigInt(10000).toString(16).padStart(64, "0")
-      }]
-    };
+    return confirmedReceipt();
   };
-  const tool = createReadOnlyBaseTools({ receiptVerifier }).find(item => item.name === "verify_zeroex_x402_settlement");
-  const result = await tool.run({ paymentResponse: encoded({ success: true, network: "eip155:8453", payer: WALLET, transaction: TX }), walletAddress: WALLET, payTo: PAYTO });
+  const tool = createReadOnlyBaseTools({ fetchImpl: challenge.fetchImpl, receiptVerifier })
+    .find(item => item.name === "verify_zeroex_x402_settlement");
+  const result = await tool.run({
+    paymentResponse: encoded({ success: true, network: "eip155:8453", payer: WALLET, transaction: TX }),
+    walletAddress: WALLET, kind: "price", sellToken: USDC, buyToken: STOCK, sellAmount: "1000000"
+  });
   assert.equal(result.status, "SETTLEMENT_VERIFIED");
   assert.equal(result.data.transaction, TX);
+  assert.equal(result.data.payTo, PAYTO);
   assert.equal(receivedHash, TX);
   assert.deepEqual(options, { expectedFrom: WALLET, expectedTo: USDC });
   assert.equal(result.payment_executed, false);
 });
 
-test("verify_zeroex_x402_settlement rejects a receipt without the exact transfer", async () => {
-  const tool = createReadOnlyBaseTools({ receiptVerifier: async () => ({
-    status: "CONFIRMED", verified: true, chainId: 8453, transferLogsComplete: true, transferLogs: []
-  }) }).find(item => item.name === "verify_zeroex_x402_settlement");
-  const result = await tool.run({ paymentResponse: encoded({ success: true, network: "eip155:8453", payer: WALLET, transaction: TX }), walletAddress: WALLET, payTo: PAYTO });
+test("verify_zeroex_x402_settlement rejects caller wallet mismatch before receipt lookup", async () => {
+  const challenge = challengeFixture("price");
+  let receiptCalls = 0;
+  const tool = createReadOnlyBaseTools({
+    fetchImpl: challenge.fetchImpl,
+    receiptVerifier: async () => { receiptCalls++; return confirmedReceipt(); }
+  }).find(item => item.name === "verify_zeroex_x402_settlement");
+  const result = await tool.run({
+    paymentResponse: encoded({ success: true, network: "eip155:8453", payer: PAYTO, transaction: TX }),
+    walletAddress: WALLET, kind: "price", sellToken: USDC, buyToken: STOCK, sellAmount: "1000000"
+  });
   assert.equal(result.status, "NOT_VERIFIED");
+  assert.equal(receiptCalls, 0);
+});
+
+test("verify_zeroex_x402_settlement requires quote taker to match the payer wallet", async () => {
+  let fetchCalls = 0;
+  const fixture = challengeFixture("quote", { taker: WALLET });
+  const tool = createReadOnlyBaseTools({
+    fetchImpl: async (...args) => { fetchCalls++; return fixture.fetchImpl(...args); },
+    receiptVerifier: async () => confirmedReceipt()
+  }).find(item => item.name === "verify_zeroex_x402_settlement");
+  const result = await tool.run({
+    paymentResponse: encoded({ success: true, network: "eip155:8453", payer: WALLET, transaction: TX }),
+    walletAddress: WALLET, kind: "quote", sellToken: USDC, buyToken: STOCK, sellAmount: "1000000", taker: PAYTO
+  });
+  assert.equal(result.status, "INVALID_INPUT");
+  assert.equal(fetchCalls, 0);
+});
+
+test("verify_zeroex_x402_settlement rejects receipt recipient not returned by 0x", async () => {
+  const challenge = challengeFixture("price");
+  const tool = createReadOnlyBaseTools({
+    fetchImpl: challenge.fetchImpl,
+    receiptVerifier: async () => confirmedReceipt([transferLog({ recipient: WALLET })])
+  }).find(item => item.name === "verify_zeroex_x402_settlement");
+  const result = await tool.run({
+    paymentResponse: encoded({ success: true, network: "eip155:8453", payer: WALLET, transaction: TX }),
+    walletAddress: WALLET, kind: "price", sellToken: USDC, buyToken: STOCK, sellAmount: "1000000"
+  });
+  assert.equal(result.status, "NOT_VERIFIED");
+});
+
+test("verify_zeroex_x402_settlement rejects missing challenge, incomplete receipt and duplicate transfers", async () => {
+  const unavailable = createReadOnlyBaseTools({
+    fetchImpl: async () => ({ status: 200, headers: { get: () => null } }),
+    receiptVerifier: async () => confirmedReceipt()
+  }).find(item => item.name === "verify_zeroex_x402_settlement");
+  const input = {
+    paymentResponse: encoded({ success: true, network: "eip155:8453", payer: WALLET, transaction: TX }),
+    walletAddress: WALLET, kind: "price", sellToken: USDC, buyToken: STOCK, sellAmount: "1000000"
+  };
+  assert.equal((await unavailable.run(input)).status, "NOT_VERIFIED");
+
+  const challenge = challengeFixture("price");
+  const incomplete = createReadOnlyBaseTools({
+    fetchImpl: challenge.fetchImpl,
+    receiptVerifier: async () => ({ ...confirmedReceipt(), transferLogsComplete: false })
+  }).find(item => item.name === "verify_zeroex_x402_settlement");
+  assert.equal((await incomplete.run(input)).status, "NOT_VERIFIED");
+
+  const duplicate = createReadOnlyBaseTools({
+    fetchImpl: challenge.fetchImpl,
+    receiptVerifier: async () => confirmedReceipt([transferLog(), transferLog()])
+  }).find(item => item.name === "verify_zeroex_x402_settlement");
+  assert.equal((await duplicate.run(input)).status, "NOT_VERIFIED");
 });
