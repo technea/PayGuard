@@ -179,7 +179,7 @@ test("prepare_stock_sell_quote pins safetyProof false when the preparer throws",
 
 test("Claude instructions route sell estimates to quote-only tool and prohibit execution claims", () => {
   assert.match(SERVER_INSTRUCTIONS, /prepare_stock_sell_quote/);
-  assert.match(SERVER_INSTRUCTIONS, /returns no transaction calldata/i);
+  assert.match(SERVER_INSTRUCTIONS, /unsigned transaction intent/i);
   const reading = interpretResult("prepare_stock_sell_quote", {
     status: "OK",
     data: { quoteReady: true, quote: { buyAmount: "50000000", minBuyAmount: "49000000", sellAmount: "125000000" }, approval: { required: true } }
