@@ -29,6 +29,7 @@ import { getStockShieldFeatureFlags } from "./src/stockshield-feature-flags.mjs"
 import { proxyZeroExX402Request } from "./src/zeroex-x402-proxy.mjs";
 import { prepareStockBuyQuote } from "./src/stockshield-buy-preparation.mjs";
 import { prepareStockSellQuote } from "./src/stockshield-sell-preparation.mjs";
+import { handleCoinbaseOnrampRequest } from "./src/coinbase-onramp.mjs";
 import { fetchBaseWalletActivity } from "./src/base-wallet-dashboard.mjs";
 import { analyzeUrlWithEvidence, analyzeStockUrlWithEvidence } from "./src/url-analysis-service.mjs";
 import { inspectDomainIntelligence } from "./src/domain-intelligence.mjs";
@@ -310,6 +311,7 @@ function routeLabel(path) {
   if (path === "/api/zeroex-quote") return "zeroex_quote";
   if (path === "/api/zeroex-decode") return "zeroex_decode";
   if (path === "/api/stockshield/buy-quote") return "stockshield_buy_quote";
+  if (path.startsWith("/api/coinbase-onramp/")) return "coinbase_onramp";
   if (path === "/api/assess") return "assess";
   if (path === "/mcp") return "mcp";
   if (path === "/api/capabilities") return "capabilities";
@@ -563,6 +565,26 @@ async function requestHandler(req, res) {
       await proxyZeroExX402Request(req, res);
       statusCode = res.statusCode || 502;
       return;
+    }
+
+    if (parsed.pathname.startsWith("/api/coinbase-onramp/")) {
+      const clientIp = resolveClientIp(req);
+      if (!checkRateLimit("coinbase-onramp:" + clientIp)) {
+        statusCode = 429;
+        return sendJson(res, statusCode, { error: "Rate limit exceeded. Try again later." });
+      }
+      const input = req.method === "POST" ? await readJson(req) : null;
+      const result = await handleCoinbaseOnrampRequest({
+        method: req.method,
+        pathname: parsed.pathname,
+        searchParams: parsed.searchParams,
+        input,
+        clientIp
+      });
+      statusCode = Number.isInteger(result?.statusCode) ? result.statusCode : 500;
+      return sendJson(res, statusCode, result?.body || { error: "Coinbase Onramp returned no response." }, {
+        "cache-control": "no-store"
+      });
     }
 
     // Serve the Tailwind-generated utility stylesheet through the function
