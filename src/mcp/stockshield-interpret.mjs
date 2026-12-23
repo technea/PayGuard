@@ -641,7 +641,7 @@ export function interpretResult(tool, { status, data, errors = [], warnings = []
  * pick tools for an intent and how to write the answer. It adds no capability.
  */
 export const SERVER_INSTRUCTIONS = [
-  "PayGuard StockShield MCP: read-only market/security evidence plus Base Mainnet buy/sell quote and gated unsigned transaction-intent preparation for tokenized stocks (chain 8453). It never signs, approves, submits or broadcasts.",
+  "PayGuard StockShield MCP: read-only market/security evidence plus Base Mainnet buy/sell quote and gated unsigned transaction-intent preparation for tokenized stocks (chain 8453). It cannot sign, trade, swap, approve, transfer, submit or broadcast.",
   "",
   "Answer the question the user actually asked. Do not ask the user for anything a tool can retrieve. Remember a stock, ticker or address mentioned earlier in the conversation and reuse it. Call only the tools whose evidence the question needs.",
   "",
