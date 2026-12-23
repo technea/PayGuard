@@ -18,6 +18,7 @@
 import { proxyStockShieldRequest } from "../stockshield-proxy.mjs";
 import { prepareStockBuyQuote } from "../stockshield-buy-preparation.mjs";
 import { prepareStockSellQuote } from "../stockshield-sell-preparation.mjs";
+import { getStockShieldFeatureFlags } from "../stockshield-feature-flags.mjs";
 import { calculateTrade } from "../../public/assets/js/calculators-core.js";
 import { getStockShieldHistory, StockShieldHistoryError } from "../stockshield-history.mjs";
 import { analyzeHistoricalStockRisk, analyzeHistoricalStockPortfolioRisk } from "./stockshield-quantitative-risk.mjs";
@@ -125,6 +126,7 @@ export function createStockShieldTools({
   now = () => new Date(),
   quotePreparer = prepareStockBuyQuote,
   sellQuotePreparer = prepareStockSellQuote,
+  featureFlagsProvider = getStockShieldFeatureFlags,
   priceInspector = inspectZeroExPrice,
   walletStateReader = readBasePreTransactionState,
   tokenSecurityInspector = checkTokenSecurity,
@@ -923,7 +925,7 @@ export function createStockShieldTools({
     backendTool({
       name: "prepare_stock_sell_quote",
       title: "Prepare a Base stock sell quote",
-      description: "Prepare a read-only Base Mainnet quote to sell a verified tokenized stock for native Base USDC. Reuses StockShield exact identity, liquidity/NAV/manipulation evidence, the existing 0x Swap API quote, and the live 0x Settler registry verifier. It returns no transaction calldata and never creates an approval transaction. Use for: checking the expected USDC proceeds and preflight requirements before a future separately reviewed wallet sell workflow.",
+      description: "Prepare a Base Mainnet sell quote and, only when STOCKSHIELD_SELL_EXECUTION_ENABLED is true and every fail-closed StockShield/0x/Settler check passes, return an unsigned transaction intent for the connected wallet to review. It never signs, approves, submits or broadcasts. Use for: preparing a user-authorized sale of a verified tokenized stock for Base USDC.",
       schema: {
         type: "object",
         additionalProperties: false,
@@ -937,8 +939,14 @@ export function createStockShieldTools({
       },
       async run(input) {
         let prepared;
+        const currentFeatureFlags = featureFlagsProvider();
         try {
-          prepared = await sellQuotePreparer(input, { proxy, clientIp: currentClientIp() });
+          prepared = await sellQuotePreparer(input, {
+            proxy,
+            clientIp: currentClientIp(),
+            includeExecution: currentFeatureFlags?.sellExecutionEnabled === true,
+            featureFlags: currentFeatureFlags
+          });
         } catch {
           return envelope("prepare_stock_sell_quote", now, {
             status: "UNAVAILABLE",
@@ -961,15 +969,19 @@ export function createStockShieldTools({
             { operation: "zeroex_settler_registry", state: data?.settlerRegistry?.status || "UNKNOWN", chain_id: 8453 }
           ],
           limitations: [
-            "Quote preparation only. PayGuard MCP never connects to a wallet, signs, approves, submits or broadcasts.",
-            "No sell transaction calldata or approval transaction is returned.",
-            "Unknown identity, market, liquidity, balance, quote or Settler evidence blocks quote readiness.",
-            "The 0x Settler inner DEX action payload is not fully decoded; safetyProof remains false.",
-            "A separate wallet-controlled sell workflow, receipt verification and portfolio reconciliation are not implemented."
+            "Preparation only. PayGuard MCP never connects to a wallet, signs, approves, submits or broadcasts.",
+            "Any returned transaction is unsigned and must be reviewed and explicitly confirmed in the user's connected Base wallet.",
+            "A required exact stock-token approval is a separate user-confirmed wallet transaction; this tool does not grant allowance.",
+            "Unknown identity, market, liquidity, balance, quote, simulation or Settler evidence blocks transaction preparation.",
+            "The 0x Settler inner DEX action payload is not fully decoded; safetyProof remains false and production safety proof is not established.",
+            "A signed trade, receipt verification and portfolio reconciliation remain separate wallet/application actions."
           ],
           extra: {
             decision: data?.decision || "BLOCKED",
             quote_ready: data?.quoteReady === true,
+            execution_enabled: currentFeatureFlags?.sellExecutionEnabled === true,
+            execution_prepared: data?.executionPrepared === true && Boolean(data?.transaction),
+            wallet_review_required: Boolean(data?.transaction),
             safetyProof: false,
             signing_enabled: false,
             approval_granted: false,
