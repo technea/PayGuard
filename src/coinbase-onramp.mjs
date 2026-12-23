@@ -89,14 +89,15 @@ function optionsFrom(payload) {
 function response(statusCode, body) { return { statusCode, body }; }
 
 export function createCoinbaseOnrampService({
-  env = process.env, fetchImpl = globalThis.fetch, now = () => Date.now(), timeoutMs = 10000
+  env = process.env, fetchImpl = globalThis.fetch, now = () => Date.now(),
+  jwtGenerator = generateCoinbaseJwt, timeoutMs = 10000
 } = {}) {
   async function request(method, path, body) {
     const keyId = String(env?.CDP_API_KEY_ID || "").trim();
     const keySecret = String(env?.CDP_API_KEY_SECRET || "").trim();
     if (!keyId || !keySecret) return { ok:false, statusCode:503, error:"Coinbase Onramp is not configured. Add CDP_API_KEY_ID and CDP_API_KEY_SECRET as server-only environment variables." };
     let jwt;
-    try { jwt = generateCoinbaseJwt({ apiKeyId:keyId, apiKeySecret:keySecret, requestMethod:method, requestPath:path, now }); }
+    try { jwt = jwtGenerator({ apiKeyId:keyId, apiKeySecret:keySecret, requestMethod:method, requestPath:path, now }); }
     catch { return { ok:false, statusCode:503, error:"Coinbase CDP authentication could not be initialized. Check the server Secret API Key." }; }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
