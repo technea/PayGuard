@@ -403,6 +403,20 @@ For transfers, approvals and requests that do not identify a complete Base swap 
 The tool is read-only and advisory. It does not connect to a wallet, sign, approve, submit, broadcast or execute a transaction. Gas and output can change before a user independently submits anything. Slippage tolerance and estimated route-size impact are separate exposures, not additive guaranteed costs. A known gas/fee subtotal is shown separately; the total network/protocol cost remains `null` unless both gas cost and protocol/integrator fee observations are available. Missing fees are never treated as zero.
 
 
+## Coinbase Base USDC wallet funding
+
+### get_usdc_funding_options
+
+Uses Coinbase Onramp's live country configuration and Buy Options API to return supported countries, payment methods, fiat currencies, fiat limits, and whether USDC can be delivered on Base Mainnet (chain ID 8453). Pass an optional two-letter country and optional provider subdivision. With no country, the tool lists supported countries.
+
+### prepare_usdc_funding_quote
+
+Creates a Coinbase hosted fiat-to-USDC quote for the user's own Base wallet. Required inputs: country, paymentAmount, paymentCurrency, paymentMethod, and destinationAddress; optional subdivision and chainId (8453 only). The response includes Coinbase's hosted checkout URL, payment total, expected USDC amount, and available Coinbase/network fee breakdown.
+
+This is fiat-to-USDC funding, not an x402 API payment and not a 0x stock swap. The MCP tool does not process the payment, open checkout, receive bank/card credentials, sign, or broadcast. The user must independently review and authorize Coinbase-hosted checkout. USDC receipt must be confirmed from the user's Base wallet balance/chain data before describing it as funded.
+
+The server requires CDP_API_KEY_ID and CDP_API_KEY_SECRET as server-only environment variables. Without them, tools return UNAVAILABLE; they never fabricate country support or a checkout URL.
+
 ## Historical StockShield quantitative risk (read-only MCP)
 
 ### `analyze_stock_quantitative_risk`
