@@ -81,7 +81,7 @@ Independently decoded and enforced: the AllowanceHolder `exec` envelope (operato
 
 ## CORS and protocol headers
 
-Browser CORS for `agent.api.0x.org` is controlled by 0x and has NOT been verified (the host was unreachable from the development sandbox, and CORS can only be proven in a browser). Run `node scripts/x402-cors-diagnostic.mjs <origin>` for the unpaid browser test and record the result; keep `PAYGUARD_ZEROEX_X402_CLIENT_ENABLED` off until it passes. Do not add a payment-forwarding proxy.
+The browser uses PayGuard's same-origin `/api/zeroex-x402/price/` and `/api/zeroex-x402/quote/` routes. The server proxy forwards only `PAYMENT-SIGNATURE` to the fixed 0x origin and relays `PAYMENT-REQUIRED` / `PAYMENT-RESPONSE` unchanged; it does not sign or pay. Therefore direct browser CORS access to `agent.api.0x.org` is not a prerequisite. In Preview, verify the same-origin unpaid 402 challenge is readable by the client and the paid response relays `PAYMENT-RESPONSE`. Do not bypass the fixed proxy allowlist or add a second proxy.
 
 ## Multi-stock readiness
 
