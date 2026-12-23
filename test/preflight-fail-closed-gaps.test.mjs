@@ -10,7 +10,10 @@ const OTHER = "0x2222222222222222222222222222222222222222";
 const goodSecurity = { verdict: "PASS", riskLevel: "LOW", dataStatus: "AVAILABLE", findings: [] };
 const unindexed = { verdict: "UNVERIFIED", riskLevel: "UNKNOWN", dataStatus: "EMPTY_RESULT", reasonCodes: ["UNINDEXED_TOKEN"], findings: [] };
 
-function build({ searchFor, priceInspector, security = () => goodSecurity, market = { status: 200, body: { status: "AVAILABLE", price_usd: 1, price_source: "fixture" } } } = {}) {
+function build({ searchFor, priceInspector, security = () => goodSecurity, market = { status: 200, body: { status: "AVAILABLE", price_usd: 1, price_source: "fixture" } },
+  oracle = { status: "NO_DIVERGENCE_DETECTED", reference_source: "Coinbase NAV", reference_updated_at: "2026-12-22T10:00:00Z",
+    freshness: { classification: "CURRENT", blocking_reason: null, age_seconds: 0, open_market_seconds_since_update: 0, heartbeat_seconds: 86400, grace_seconds: 300 } },
+  inspectStatus = 200 } = {}) {
   const quotes = [];
   const tool = createStockShieldTools({
     now: () => new Date("2026-12-22T10:00:00Z"),
@@ -18,6 +21,7 @@ function build({ searchFor, priceInspector, security = () => goodSecurity, marke
       if (args.operation === "search") return searchFor(args.query);
       if (args.operation === "authenticity") return { status: 200, body: { status: "VERIFIED", chain_id: 8453, token_address: args.address, registered_asset: { address: args.address } } };
       if (args.operation === "market") return market;
+      if (args.operation === "inspect") return { status: inspectStatus, body: inspectStatus === 200 ? { evidence: { oracle } } : {} };
       return { status: 404, body: {} };
     },
     priceInspector: priceInspector || (async args => { quotes.push(args); return { provider: "0x-v2", dataStatus: "UNAVAILABLE", reasonCodes: ["PROVIDER_REJECTED_REQUEST"], normalized: null }; }),
@@ -103,4 +107,42 @@ test("calculator decision is PASS only with complete evidence, and BLOCKs a posi
   assert.equal(over.position_risk.estimated_loss_usd, 10);
   assert.equal(over.position_risk.max_position_usd, 50);
   assert.equal(calculatePreTransactionSafety({ ...clean, stopLossPct: 3 }).decision, "REVIEW");
+});
+
+
+test("Coinbase tokenized-stock swaps require a current clean issuer NAV oracle", async () => {
+  const { tool } = build({ searchFor: stockSearch });
+  const result = await tool.run(swap);
+  assert.equal(result.live_observations.stockOracle.status, "NO_DIVERGENCE_DETECTED");
+  assert.equal(result.live_observations.stockOracle.classification, "CURRENT");
+  assert.equal(result.live_observations.stockOracle.verified, true);
+  assert.ok(!result.warnings.includes("STOCK_ORACLE_NOT_VERIFIED"));
+});
+
+test("overdue Coinbase NAV blocks a tokenized-stock swap", async () => {
+  const { tool } = build({ searchFor: stockSearch, oracle: {
+    status: "ORACLE_STALE", reference_source: "Coinbase NAV", reference_updated_at: "2026-12-20T10:00:00Z",
+    freshness: { classification: "OVERDUE", blocking_reason: "COINBASE_NAV_STALE", age_seconds: 259200, open_market_seconds_since_update: 172800, heartbeat_seconds: 86400, grace_seconds: 300 }
+  }});
+  const result = await tool.run(swap);
+  assert.equal(result.decision, "BLOCK");
+  assert.ok(result.blocking_reasons.includes("STOCK_ORACLE_STALE"));
+  assert.equal(result.live_observations.stockOracle.verified, false);
+});
+
+test("market-closed held NAV remains unverified and blocks live stock swaps", async () => {
+  const { tool } = build({ searchFor: stockSearch, oracle: {
+    status: "UNVERIFIED", reference_source: "Coinbase NAV", reference_updated_at: "2026-12-22T10:00:00Z",
+    freshness: { classification: "HELD_MARKET_CLOSED", blocking_reason: "COINBASE_NAV_HELD_MARKET_CLOSED", age_seconds: 3600, open_market_seconds_since_update: 0, heartbeat_seconds: 86400, grace_seconds: 300 }
+  }});
+  const result = await tool.run(swap);
+  assert.equal(result.decision, "BLOCK");
+  assert.ok(result.blocking_reasons.includes("STOCK_ORACLE_NOT_VERIFIED"));
+});
+
+test("missing StockShield oracle response blocks tokenized-stock swaps", async () => {
+  const { tool } = build({ searchFor: stockSearch, inspectStatus: 503 });
+  const result = await tool.run(swap);
+  assert.equal(result.decision, "BLOCK");
+  assert.ok(result.blocking_reasons.includes("STOCK_ORACLE_EVIDENCE_UNAVAILABLE"));
 });
