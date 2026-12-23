@@ -94,7 +94,7 @@ test("verify_zeroex_x402_settlement succeeds only with configured recipient and 
   }).find(item => item.name === "verify_zeroex_x402_settlement");
   const result = await tool.run({
     paymentResponse: encoded({ success: true, network: "eip155:8453", payer: WALLET, transaction: TX }),
-    walletAddress: WALLET, payTo: PAYTO, nonce: NONCE
+    walletAddress: WALLET, nonce: NONCE
   });
   assert.equal(result.status, "SETTLEMENT_VERIFIED");
   assert.equal(result.data.transaction, TX);
@@ -109,7 +109,7 @@ test("verify_zeroex_x402_settlement rejects a receipt without the exact transfer
   const tool = createReadOnlyBaseTools({ receiptVerifier: async () => ({
     status: "CONFIRMED", verified: true, chainId: 8453, transferLogsComplete: true, authorizationLogs: [], transferLogs: []
   }), env: { PAYGUARD_ZEROEX_X402_TRUSTED_PAY_TO: PAYTO } }).find(item => item.name === "verify_zeroex_x402_settlement");
-  const result = await tool.run({ paymentResponse: encoded({ success: true, network: "eip155:8453", payer: WALLET, transaction: TX }), walletAddress: WALLET, payTo: PAYTO, nonce: NONCE });
+  const result = await tool.run({ paymentResponse: encoded({ success: true, network: "eip155:8453", payer: WALLET, transaction: TX }), walletAddress: WALLET, nonce: NONCE });
   assert.equal(result.status, "NOT_VERIFIED");
 });
 
@@ -120,7 +120,7 @@ test("settlement verification refuses an untrusted recipient and an unused nonce
     authorizationLogs: [{ address: USDC, topics: [AUTHORIZATION_TOPIC, pad(WALLET), NONCE] }],
     transferLogs: [{ address: USDC, topics: [TOPIC, pad(WALLET), pad(PAYTO)], data: "0x" + BigInt(10000).toString(16).padStart(64, "0") }]
   });
-  const args = { paymentResponse: encoded({ success: true, network: "eip155:8453", payer: WALLET, transaction: TX }), walletAddress: WALLET, payTo: PAYTO, nonce: NONCE };
+  const args = { paymentResponse: encoded({ success: true, network: "eip155:8453", payer: WALLET, transaction: TX }), walletAddress: WALLET, nonce: NONCE };
   const find = env => createReadOnlyBaseTools({ receiptVerifier, env }).find(item => item.name === "verify_zeroex_x402_settlement");
   const untrusted = await find({ PAYGUARD_ZEROEX_X402_TRUSTED_PAY_TO: "0x" + "9".repeat(40) }).run(args);
   assert.equal(untrusted.status, "NOT_VERIFIED");
@@ -133,7 +133,7 @@ test("settlement verification refuses to run without an operator-verified recipi
   let receiptCalls = 0;
   const tool = createReadOnlyBaseTools({ env: {}, receiptVerifier: async () => { receiptCalls++; return {}; } })
     .find(item => item.name === "verify_zeroex_x402_settlement");
-  const result = await tool.run({ paymentResponse: encoded({ success: true, network: "eip155:8453", payer: WALLET, transaction: TX }), walletAddress: WALLET, payTo: PAYTO, nonce: NONCE });
+  const result = await tool.run({ paymentResponse: encoded({ success: true, network: "eip155:8453", payer: WALLET, transaction: TX }), walletAddress: WALLET, nonce: NONCE });
   assert.equal(result.status, "NOT_VERIFIED");
   assert.match(result.errors[0], /No independently verified 0x x402 payTo is configured/);
   assert.equal(receiptCalls, 0);
@@ -143,8 +143,33 @@ test("settlement verification requires an EIP-3009 nonce even when recipient is 
   let receiptCalls = 0;
   const tool = createReadOnlyBaseTools({ env: { PAYGUARD_ZEROEX_X402_TRUSTED_PAY_TO: PAYTO }, receiptVerifier: async () => { receiptCalls++; return {}; } })
     .find(item => item.name === "verify_zeroex_x402_settlement");
-  const result = await tool.run({ paymentResponse: encoded({ success: true, network: "eip155:8453", payer: WALLET, transaction: TX }), walletAddress: WALLET, payTo: PAYTO });
+  const result = await tool.run({ paymentResponse: encoded({ success: true, network: "eip155:8453", payer: WALLET, transaction: TX }), walletAddress: WALLET });
   assert.equal(result.status, "INVALID_INPUT");
   assert.match(result.errors[0], /nonce is required/);
+  assert.equal(receiptCalls, 0);
+});
+
+
+test("settlement schema requires nonce and excludes caller-supplied payTo", () => {
+  const tool = createReadOnlyBaseTools({ env: { PAYGUARD_ZEROEX_X402_TRUSTED_PAY_TO: PAYTO } })
+    .find(item => item.name === "verify_zeroex_x402_settlement");
+  assert.deepEqual(tool.inputSchema.required, ["paymentResponse", "walletAddress", "nonce"]);
+  assert.equal(Object.hasOwn(tool.inputSchema.properties, "payTo"), false);
+  assert.equal(tool.inputSchema.additionalProperties, false);
+});
+
+test("settlement verification rejects ambiguous trusted recipient configuration", async () => {
+  let receiptCalls = 0;
+  const second = "0x3333333333333333333333333333333333333333";
+  const tool = createReadOnlyBaseTools({
+    env: { PAYGUARD_ZEROEX_X402_TRUSTED_PAY_TO: PAYTO + "," + second },
+    receiptVerifier: async () => { receiptCalls++; return {}; }
+  }).find(item => item.name === "verify_zeroex_x402_settlement");
+  const result = await tool.run({
+    paymentResponse: encoded({ success: true, network: "eip155:8453", payer: WALLET, transaction: TX }),
+    walletAddress: WALLET, nonce: NONCE
+  });
+  assert.equal(result.status, "NOT_VERIFIED");
+  assert.match(result.errors[0], /More than one trusted x402 payTo is configured/);
   assert.equal(receiptCalls, 0);
 });
