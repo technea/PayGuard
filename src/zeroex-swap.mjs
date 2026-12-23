@@ -531,6 +531,8 @@ async function requestZeroExEndpoint(endpointPath, input = {}, trustedOptions = 
 
     if (response.status === 400 || response.status === 404 || response.status === 422) {
       const providerDetails = await readProviderErrorDetails(response);
+      const providerRestricted = response.status === 422 &&
+        /not authorized for trade due to legal restrictions|token is restricted/i.test(providerDetails.providerMessage || "");
       const providerContext = [
         providerDetails.providerErrorCode ? `provider code ${providerDetails.providerErrorCode}` : null,
         providerDetails.providerMessage || null
@@ -540,9 +542,11 @@ async function requestZeroExEndpoint(endpointPath, input = {}, trustedOptions = 
         errorResult: baseFailClosedResult({
           endpoint,
           chainId: validated.normalized.chainId,
-          reasonCode: "PROVIDER_REJECTED_REQUEST",
-          severity: "medium",
-          message: `0x API rejected the request (HTTP ${response.status})${providerContext ? `: ${providerContext}` : "."}`,
+          reasonCode: providerRestricted ? "TOKEN_NOT_AUTHORIZED_BY_PROVIDER" : "PROVIDER_REJECTED_REQUEST",
+          severity: providerRestricted ? "info" : "medium",
+          message: providerRestricted
+            ? "0x provider rejected this token pair under its trading-eligibility restrictions. PayGuard will not bypass provider restrictions."
+            : `0x API rejected the request (HTTP ${response.status})${providerContext ? `: ${providerContext}` : "."}`,
           dataStatus: "UNAVAILABLE",
           ...providerDetails
         })
@@ -551,22 +555,13 @@ async function requestZeroExEndpoint(endpointPath, input = {}, trustedOptions = 
 
     if (!response.ok) {
       const retryable = response.status === 502 || response.status === 503 || response.status === 504;
-      const providerRejection = [400, 404, 422].includes(response.status);
-      const providerDetails = providerRejection ? await readProviderErrorDetails(response) : {};
-      const providerRestricted = response.status === 422 &&
-        /not authorized for trade due to legal restrictions|token is restricted/i.test(providerDetails.providerMessage || "");
       lastErrorResult = baseFailClosedResult({
         endpoint,
         chainId: validated.normalized.chainId,
-        reasonCode: providerRestricted ? "TOKEN_NOT_AUTHORIZED_BY_PROVIDER" : providerRejection ? "PROVIDER_REJECTED_REQUEST" : "UPSTREAM_ERROR",
-        severity: providerRestricted ? "info" : "high",
-        message: providerRestricted
-          ? "0x provider rejected this token pair under its trading-eligibility restrictions. PayGuard will not bypass provider restrictions."
-          : providerRejection ? `0x provider rejected the request (HTTP ${response.status}).` : `0x API returned HTTP ${response.status}.`,
-        dataStatus: "UNAVAILABLE",
-        providerHttpStatus: response.status,
-        providerErrorCode: providerDetails.providerErrorCode,
-        providerMessage: providerDetails.providerMessage
+        reasonCode: "UPSTREAM_ERROR",
+        severity: "high",
+        message: `0x API returned HTTP ${response.status}.`,
+        dataStatus: "UNAVAILABLE"
       });
       if (retryable && attempt < maxRetries) {
         await sleep(100 * (attempt + 1));
