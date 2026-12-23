@@ -148,16 +148,60 @@ export function createReadOnlyBaseTools({ fetchImpl = globalThis.fetch, receiptV
     {
       name: "verify_zeroex_x402_settlement",
       title: "Verify 0x x402 Base USDC settlement",
-      description: "Read-only verification of a supplied PAYMENT-RESPONSE header and its Base receipt. Confirms the connected payer, exact 0.01 USDC transfer to the stated recipient and successful Base Mainnet receipt. Does not initiate or retry payment.",
-      inputSchema: { type: "object", additionalProperties: false, required: ["paymentResponse", "walletAddress", "payTo"], properties: {
+      description: "Read-only verification of a supplied PAYMENT-RESPONSE and independently fetched 0x Base x402 challenge. The recipient is derived from the live provider challenge, never accepted from the caller. Confirms the payer, exact 0.01 USDC transfer and successful Base receipt. Does not initiate or retry payment.",
+      inputSchema: { type: "object", additionalProperties: false, required: ["paymentResponse", "walletAddress", "kind", "sellToken", "buyToken", "sellAmount"], properties: {
         paymentResponse: { type: "string", minLength: 8, maxLength: 65536, description: "Base64 PAYMENT-RESPONSE header value returned by 0x." },
         walletAddress: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$" },
-        payTo: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$" }
+        kind: { type: "string", enum: ["price", "quote"] },
+        sellToken: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$" },
+        buyToken: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$" },
+        sellAmount: { type: "string", pattern: "^[1-9][0-9]{0,77}$" },
+        taker: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "Required for quote verification and must equal walletAddress. Must be omitted for price verification." }
       } },
       async run(input = {}) {
-        const wallet = normalizeAddress(input.walletAddress), payTo = normalizeAddress(input.payTo);
-        if (!wallet || !payTo) return envelope("verify_zeroex_x402_settlement", "INVALID_INPUT", null, ["Valid walletAddress and payTo addresses are required."]);
+        const wallet = normalizeAddress(input.walletAddress);
+        const sellToken = normalizeAddress(input.sellToken);
+        const buyToken = normalizeAddress(input.buyToken);
+        const amount = String(input.sellAmount || "");
+        const taker = input.kind === "quote" ? normalizeAddress(input.taker) : null;
+        if (!wallet || !sellToken || !buyToken || sellToken === buyToken ||
+            !["price", "quote"].includes(input.kind) || !/^[1-9][0-9]{0,77}$/.test(amount) ||
+            (input.kind === "quote" && taker !== wallet) ||
+            (input.kind === "price" && input.taker !== undefined)) {
+          return envelope("verify_zeroex_x402_settlement", "INVALID_INPUT", null, [
+            "Provide a valid Base swap intent. Quote taker must equal walletAddress; price verification must omit taker."
+          ]);
+        }
         try {
+          if (typeof fetchImpl !== "function") throw new Error("0x x402 challenge fetch is unavailable.");
+          const path = input.kind === "price" ? "/v1/x402/swap-allowance-holder-price/" : "/v1/x402/swap-allowance-holder-quote/";
+          const resourceUrl = new URL(path, X402_ORIGIN);
+          resourceUrl.searchParams.set("chainId", "8453");
+          resourceUrl.searchParams.set("sellToken", sellToken);
+          resourceUrl.searchParams.set("buyToken", buyToken);
+          resourceUrl.searchParams.set("sellAmount", String(BigInt(amount)));
+          if (taker) resourceUrl.searchParams.set("taker", taker);
+
+          // Re-fetch the unpaid 402 challenge from the fixed 0x origin. This
+          // prevents a caller-supplied payTo from being treated as trusted.
+          const challengeResponse = await fetchImpl(resourceUrl, {
+            method: "GET",
+            headers: { accept: "application/json" },
+            cache: "no-store",
+            redirect: "error",
+            signal: AbortSignal.timeout(12000)
+          });
+          const paymentRequired = challengeResponse.headers?.get("payment-required");
+          if (challengeResponse.status !== 402 || !paymentRequired) {
+            throw new Error("0x did not return an unpaid HTTP 402 challenge for the exact settlement intent.");
+          }
+          const challenge = decodeBase64Json(paymentRequired, "PAYMENT-REQUIRED");
+          const requirement = validX402Requirement(challenge, resourceUrl);
+          const payTo = normalizeAddress(requirement.payTo);
+          if (!payTo || /^0x0{40}$/i.test(payTo)) {
+            throw new Error("0x challenge did not provide a valid settlement recipient.");
+          }
+
           const settlement = decodeBase64Json(input.paymentResponse, "PAYMENT-RESPONSE");
           const payer = normalizeAddress(settlement?.payer);
           const txHash = typeof settlement?.transaction === "string" ? settlement.transaction.toLowerCase() : "";
@@ -166,21 +210,22 @@ export function createReadOnlyBaseTools({ fetchImpl = globalThis.fetch, receiptV
           }
           const receipt = await receiptVerifier(txHash, { expectedFrom: wallet, expectedTo: USDC });
           if (receipt?.status !== "CONFIRMED" || receipt?.verified !== true || receipt?.chainId !== 8453 || receipt?.transferLogsComplete !== true) {
-            return envelope("verify_zeroex_x402_settlement", "NOT_VERIFIED", { settlement, receipt },
+            return envelope("verify_zeroex_x402_settlement", "NOT_VERIFIED", { settlement, receipt, payTo },
               ["Base receipt is pending, failed, mismatched or incomplete."]);
           }
           const matches = (receipt.transferLogs || []).filter(log => {
             const topics = log.topics || [];
-            return log.address === USDC && String(topics[0] || "").toLowerCase() === TRANSFER_TOPIC &&
+            return normalizeAddress(log.address) === USDC && String(topics[0] || "").toLowerCase() === TRANSFER_TOPIC &&
               ("0x" + String(topics[1] || "").slice(-40)).toLowerCase() === wallet &&
               ("0x" + String(topics[2] || "").slice(-40)).toLowerCase() === payTo &&
               /^0x[0-9a-f]{64}$/i.test(String(log.data || "")) && BigInt(log.data).toString() === AMOUNT;
           });
-          if (matches.length !== 1) throw new Error("Base receipt does not prove exactly one 0.01 USDC transfer from the payer to the validated x402 recipient.");
+          if (matches.length !== 1) throw new Error("Base receipt does not prove exactly one 0.01 USDC transfer from the payer to the recipient independently returned by 0x.");
           return envelope("verify_zeroex_x402_settlement", "SETTLEMENT_VERIFIED", {
             chainId: 8453, network: NETWORK, payer: wallet, payTo, asset: USDC, amountAtomic: AMOUNT,
-            transaction: txHash, blockNumber: receipt.blockNumber, receiptStatus: receipt.receiptStatus
-          }, [], ["Receipt verification only. No payment was initiated by this tool."]);
+            transaction: txHash, blockNumber: receipt.blockNumber, receiptStatus: receipt.receiptStatus,
+            resourceUrl: resourceUrl.href, kind: input.kind, sellToken, buyToken, sellAmount: amount
+          }, [], ["Receipt verification only. The 0x challenge was fetched without payment; no payment was initiated by this tool."]);
         } catch (error) {
           return envelope("verify_zeroex_x402_settlement", "NOT_VERIFIED", null, [String(error?.message || "Settlement verification failed.").slice(0, 240)]);
         }
