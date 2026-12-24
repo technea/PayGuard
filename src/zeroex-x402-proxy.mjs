@@ -93,7 +93,13 @@ export async function proxyZeroExX402Request(req, res, {
       let settlement;
       let responseBody;
       try {
-        settlement = JSON.parse(Buffer.from(String(paymentResponse || ""), "base64").toString("utf8"));
+        const rawSettlement = JSON.parse(Buffer.from(String(paymentResponse || ""), "base64").toString("utf8"));
+        settlement = {
+          success: rawSettlement?.success === true,
+          network: String(rawSettlement?.network || ""),
+          payer: String(rawSettlement?.payer || "").toLowerCase(),
+          transaction: String(rawSettlement?.transaction || "").toLowerCase()
+        };
         responseBody = JSON.parse(body.toString("utf8"));
       } catch {
         throw new Error("The paid 0x response or PAYMENT-RESPONSE settlement could not be parsed for server attestation.");
