@@ -35,6 +35,38 @@ test("missing CDP credentials fail closed without calling Coinbase",async()=>{
  assert.equal(r.statusCode,503); assert.equal(r.body.status,"UNAVAILABLE"); assert.equal(called,false);
 });
 
+
+test("Coinbase CDP JSON environment names id and privateKey are accepted",async()=>{
+ let jwtInput;
+ const api=service({
+  env:{id:"coinbase-json-key-id",privateKey:Buffer.concat([Buffer.alloc(32,3),Buffer.alloc(32,4)]).toString("base64")},
+  jwtGenerator:async input=>{jwtInput=input;return "test-jwt";},
+  fetchImpl:async()=>json(CONFIG)
+ });
+ const r=await api.loadConfig();
+ assert.equal(r.statusCode,200);
+ assert.equal(r.body.status,"AVAILABLE");
+ assert.equal(jwtInput.apiKeyId,"coinbase-json-key-id");
+ assert.equal(jwtInput.apiKeySecret,Buffer.concat([Buffer.alloc(32,3),Buffer.alloc(32,4)]).toString("base64"));
+});
+
+test("canonical CDP environment names take precedence over JSON aliases",async()=>{
+ let jwtInput;
+ const api=service({
+  env:{
+   CDP_API_KEY_ID:"canonical-id",
+   CDP_API_KEY_SECRET:Buffer.concat([Buffer.alloc(32,5),Buffer.alloc(32,6)]).toString("base64"),
+   id:"json-id",
+   privateKey:"invalid-fallback-must-not-be-used"
+  },
+  jwtGenerator:async input=>{jwtInput=input;return "test-jwt";},
+  fetchImpl:async()=>json(CONFIG)
+ });
+ const r=await api.loadConfig();
+ assert.equal(r.statusCode,200);
+ assert.equal(jwtInput.apiKeyId,"canonical-id");
+});
+
 test("country configuration returns only supported country and payment method fields",async()=>{
  const api=service({fetchImpl:async(url,opts)=>{assert.equal(url,"https://api.developer.coinbase.com/onramp/v1/buy/config");assert.equal(opts.headers.authorization,"Bearer test-jwt");return json(CONFIG);}});
  const r=await api.loadConfig();
