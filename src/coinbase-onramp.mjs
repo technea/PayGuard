@@ -16,27 +16,82 @@ const cleanError = value => String(value || "Coinbase Onramp request failed.")
   .replace(/(api[-_ ]?key|authorization|bearer)\s*[:=]?\s*[^\s,;]+/gi, "$1=[REDACTED]")
   .slice(0, 240);
 
+function diagnosticError(stage, code, details = {}) {
+  const error = new TypeError(code);
+  error.name = "CoinbaseJwtDiagnosticError";
+  error.code = code;
+  error.stage = stage;
+  error.keyFormat = details.keyFormat || "unknown";
+  if (Number.isInteger(details.decodedLength)) error.decodedLength = details.decodedLength;
+  return error;
+}
+
 // Coinbase CDP secret formats: Ed25519 (Base64 32-byte seed or 64-byte seed+public key,
-// or PKCS8 PEM) and P-256 EC PEM. Errors never include key material.
+// or PKCS8 PEM) and P-256 EC PEM. Base64 whitespace is ignored like Coinbase's maintained client.
 function loadSigningKey(secret) {
-  if (/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(secret)) {
+  if (/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/.test(secret)) {
     let key;
-    try { key = createPrivateKey(secret); } catch { throw new TypeError("CDP PEM private key could not be parsed."); }
-    if (key.asymmetricKeyType === "ed25519") return { algorithm: "EdDSA", key };
-    if (key.asymmetricKeyType === "ec" && key.asymmetricKeyDetails?.namedCurve === "prime256v1") return { algorithm: "ES256", key };
-    throw new TypeError("CDP private key must be Ed25519 or P-256 EC.");
+    try {
+      key = createPrivateKey(secret);
+    } catch {
+      throw diagnosticError("pem_import", "CDP_PEM_IMPORT_FAILED", { keyFormat: "PEM" });
+    }
+    if (key.asymmetricKeyType === "ed25519") return { algorithm: "EdDSA", key, keyFormat: "PEM" };
+    if (key.asymmetricKeyType === "ec" && key.asymmetricKeyDetails?.namedCurve === "prime256v1") {
+      return { algorithm: "ES256", key, keyFormat: "PEM" };
+    }
+    throw diagnosticError("key_type", "CDP_UNSUPPORTED_PEM_KEY_TYPE", { keyFormat: "PEM" });
   }
-  const raw = /^[A-Za-z0-9+/_-]+={0,2}$/.test(secret) ? Buffer.from(secret, "base64") : Buffer.alloc(0);
-  if (raw.length !== 32 && raw.length !== 64) throw new TypeError("CDP Ed25519 Secret API Key must be Base64 of 32 or 64 bytes.");
+
+  const compact = String(secret).replace(/\s+/g, "");
+  if (!/^[A-Za-z0-9+/_-]+={0,2}$/.test(compact)) {
+    throw diagnosticError("base64_validation", "CDP_BASE64_FORMAT_INVALID", { keyFormat: "BASE64" });
+  }
+
+  const standard = compact.replace(/-/g, "+").replace(/_/g, "/");
+  const unpadded = standard.replace(/=+$/, "");
+  if (unpadded.length % 4 === 1) {
+    throw diagnosticError("base64_validation", "CDP_BASE64_FORMAT_INVALID", { keyFormat: "BASE64" });
+  }
+
+  const raw = Buffer.from(unpadded, "base64");
+  const canonical = raw.toString("base64").replace(/=+$/, "");
+  const expectedPadding = raw.toString("base64").length - canonical.length;
+  const suppliedPadding = standard.length - unpadded.length;
+  if (canonical !== unpadded || (suppliedPadding !== 0 && suppliedPadding !== expectedPadding)) {
+    throw diagnosticError("base64_validation", "CDP_BASE64_FORMAT_INVALID", { keyFormat: "BASE64" });
+  }
+
+  if (raw.length !== 32 && raw.length !== 64) {
+    throw diagnosticError("key_length", "CDP_ED25519_KEY_LENGTH_INVALID", {
+      keyFormat: "BASE64",
+      decodedLength: raw.length
+    });
+  }
+
   const pkcs8Prefix = Buffer.from("302e020100300506032b657004220420", "hex");
-  const key = createPrivateKey({ key: Buffer.concat([pkcs8Prefix, raw.subarray(0, 32)]), format: "der", type: "pkcs8" });
-  return { algorithm: "EdDSA", key };
+  let key;
+  try {
+    key = createPrivateKey({
+      key: Buffer.concat([pkcs8Prefix, raw.subarray(0, 32)]),
+      format: "der",
+      type: "pkcs8"
+    });
+  } catch {
+    throw diagnosticError("raw_key_import", "CDP_ED25519_KEY_IMPORT_FAILED", {
+      keyFormat: "BASE64",
+      decodedLength: raw.length
+    });
+  }
+  return { algorithm: "EdDSA", key, keyFormat: "BASE64", decodedLength: raw.length };
 }
 
 export function generateCoinbaseJwt({ apiKeyId, apiKeySecret, requestMethod, requestPath, expiresIn = 120, now = () => Date.now() }) {
-  if (!apiKeyId || !apiKeySecret || !requestMethod || !requestPath) throw new TypeError("Incomplete Coinbase CDP JWT inputs.");
+  if (!apiKeyId || !apiKeySecret || !requestMethod || !requestPath) {
+    throw diagnosticError("input_validation", "CDP_JWT_INPUT_MISSING");
+  }
   const secret = String(apiKeySecret).replace(/\\n/g, "\n").trim();
-  const { algorithm, key } = loadSigningKey(secret);
+  const { algorithm, key, keyFormat, decodedLength } = loadSigningKey(secret);
   const issuedAt = Math.floor(now() / 1000);
   const header = { alg: algorithm, typ: "JWT", kid: apiKeyId, nonce: randomUUID().replace(/-/g, "") };
   const payload = {
@@ -48,9 +103,14 @@ export function generateCoinbaseJwt({ apiKeyId, apiKeySecret, requestMethod, req
     uri: String(requestMethod).toUpperCase() + " " + HOST + requestPath
   };
   const unsigned = b64url(JSON.stringify(header)) + "." + b64url(JSON.stringify(payload));
-  const signature = algorithm === "EdDSA"
-    ? cryptoSign(null, Buffer.from(unsigned), key)
-    : cryptoSign("sha256", Buffer.from(unsigned), { key, dsaEncoding: "ieee-p1363" });
+  let signature;
+  try {
+    signature = algorithm === "EdDSA"
+      ? cryptoSign(null, Buffer.from(unsigned), key)
+      : cryptoSign("sha256", Buffer.from(unsigned), { key, dsaEncoding: "ieee-p1363" });
+  } catch {
+    throw diagnosticError("jwt_signing", "CDP_JWT_SIGN_FAILED", { keyFormat, decodedLength });
+  }
   return unsigned + "." + signature.toString("base64url");
 }
 
@@ -104,8 +164,29 @@ export function createCoinbaseOnrampService({
     const keySecret = String(env?.CDP_API_KEY_SECRET || "").trim();
     if (!keyId || !keySecret) return { ok:false, statusCode:503, error:"Coinbase Onramp is not configured. Add CDP_API_KEY_ID and CDP_API_KEY_SECRET as server-only environment variables." };
     let jwt;
-    try { jwt = await jwtGenerator({ apiKeyId:keyId, apiKeySecret:keySecret, requestMethod:method, requestPath:path, now }); }
-    catch { return { ok:false, statusCode:503, error:"Coinbase CDP authentication could not be initialized. Check the server Secret API Key." }; }
+    try {
+      jwt = await jwtGenerator({ apiKeyId:keyId, apiKeySecret:keySecret, requestMethod:method, requestPath:path, now });
+    } catch (error) {
+      const stage = ["input_validation", "pem_import", "key_type", "base64_validation", "key_length", "raw_key_import", "jwt_signing"].includes(error?.stage)
+        ? error.stage : "jwt_generator";
+      const errorCode = typeof error?.code === "string" && /^CDP_[A-Z0-9_]{1,72}$/.test(error.code)
+        ? error.code : "CDP_JWT_INIT_FAILED";
+      const keyFormat = ["PEM", "BASE64"].includes(error?.keyFormat) ? error.keyFormat : "unknown";
+      const rawSecret = String(env?.CDP_API_KEY_SECRET || "");
+      console.error("[PayGuard CDP] JWT initialization failed", JSON.stringify({
+        event: "coinbase_cdp_jwt_init_failed",
+        stage,
+        errorCode,
+        errorName: typeof error?.name === "string" && /^[A-Za-z0-9_]{1,60}$/.test(error.name) ? error.name : "Error",
+        keyFormat,
+        keyIdPresent: Boolean(keyId),
+        secretPresent: Boolean(keySecret),
+        secretLength: rawSecret.length,
+        secretWhitespacePresent: /\s/.test(rawSecret),
+        decodedLength: Number.isInteger(error?.decodedLength) ? error.decodedLength : null
+      }));
+      return { ok:false, statusCode:503, error:"Coinbase CDP authentication could not be initialized. Check the server Secret API Key." };
+    }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
@@ -121,12 +202,32 @@ export function createCoinbaseOnrampService({
       if (raw.length > MAX_BYTES) return { ok:false, statusCode:502, error:"Coinbase Onramp response exceeded the size limit." };
       let data;
       try { data = JSON.parse(raw); } catch { return { ok:false, statusCode:502, error:"Coinbase Onramp returned invalid JSON." }; }
-      if (!res.ok) return {
-        ok:false, statusCode:[400,422].includes(res.status)?422:[401,403].includes(res.status)?502:503,
-        providerStatus:res.status, error:cleanError(data?.message || data?.error)
-      };
+      if (!res.ok) {
+        const rawCode = data?.code ?? data?.errorCode ?? data?.error?.code;
+        const providerErrorCode = (typeof rawCode === "string" || typeof rawCode === "number") &&
+          /^[A-Za-z0-9_.:-]{1,100}$/.test(String(rawCode)) ? String(rawCode) : null;
+        const rawRequestId = res.headers?.get?.("x-request-id") || res.headers?.get?.("cb-request-id");
+        const providerRequestId = typeof rawRequestId === "string" && /^[A-Za-z0-9_.:-]{1,128}$/.test(rawRequestId)
+          ? rawRequestId : null;
+        console.error("[PayGuard CDP] provider rejected request", JSON.stringify({
+          event: "coinbase_cdp_provider_rejected",
+          stage: [401, 403].includes(res.status) ? "provider_authentication" : "provider_response",
+          providerStatus: res.status,
+          providerErrorCode,
+          providerRequestId
+        }));
+        return {
+          ok:false, statusCode:[400,422].includes(res.status)?422:[401,403].includes(res.status)?502:503,
+          providerStatus:res.status, error:cleanError(data?.message || data?.error)
+        };
+      }
       return { ok:true, statusCode:200, data };
     } catch (error) {
+      console.error("[PayGuard CDP] provider request failed", JSON.stringify({
+        event: "coinbase_cdp_request_failed",
+        stage: error?.name === "AbortError" ? "provider_timeout" : "provider_network",
+        errorName: typeof error?.name === "string" && /^[A-Za-z0-9_]{1,60}$/.test(error.name) ? error.name : "Error"
+      }));
       return { ok:false, statusCode:503, error:error?.name === "AbortError" ? "Coinbase Onramp request timed out." : "Coinbase Onramp could not be reached." };
     } finally { clearTimeout(timer); }
   }
