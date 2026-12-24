@@ -15,6 +15,7 @@
  * and sample limits. Missing evidence is never treated as zero, clean or safe.
  * Nothing here signs, approves, swaps or transfers.
  */
+import { buildStockWalletHandoff } from "../stockshield-wallet-handoff.mjs";
 import { proxyStockShieldRequest } from "../stockshield-proxy.mjs";
 import { prepareStockBuyQuote } from "../stockshield-buy-preparation.mjs";
 import { prepareStockSellQuote } from "../stockshield-sell-preparation.mjs";
@@ -911,6 +912,7 @@ export function createStockShieldTools({
             "The 0x Settler inner DEX action payload is not fully decoded; safetyProof remains false. This tool is not a guarantee of execution safety."
           ],
           extra: {
+            wallet_handoff: isInputError ? null : buildStockWalletHandoff("BUY", input),
             decision: data?.decision || "BLOCKED",
             executable: data?.executable === true,
             signing_enabled: false,
@@ -968,6 +970,7 @@ export function createStockShieldTools({
             "A separate wallet-controlled sell workflow, receipt verification and portfolio reconciliation are not implemented."
           ],
           extra: {
+            wallet_handoff: isInputError ? null : buildStockWalletHandoff("SELL", input),
             decision: data?.decision || "BLOCKED",
             quote_ready: data?.quoteReady === true,
             safetyProof: false,

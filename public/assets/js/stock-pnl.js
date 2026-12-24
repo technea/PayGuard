@@ -218,6 +218,25 @@
     }
   }
 
+  // Pre-fills the form from an MCP hand-off link. It never connects, quotes, pays or signs.
+  function applyWalletHandoff() {
+    const params = new URLSearchParams(window.location.search);
+    const side = params.get("side");
+    const amount = params.get("amount") || "";
+    const wanted = (params.get("stock") || "").toLowerCase();
+    if (!["BUY", "SELL"].includes(side) || !/^\d+(\.\d+)?$/.test(amount) || !(Number(amount) > 0)) return;
+    const stock = tokenizedStockDirectory.find(item => String(item.contract_address).toLowerCase() === wanted);
+    if (!stock) {
+      setNotice($quoteStatus, "The linked stock is not in the official Base list. Nothing was pre-filled.", "warn");
+      return;
+    }
+    $stock.value = stock.contract_address;
+    $stock.dispatchEvent(new Event("change"));
+    (side === "BUY" ? $("swapAmount") : $sellAmount).value = amount;
+    setNotice($quoteStatus, "Pre-filled " + side + " " + amount + (side === "BUY" ? " USDC of " : " of ") + stock.symbol +
+      " from a link. Check these values, then connect your wallet. Nothing has been signed or sent.", "warn");
+  }
+
   async function loadTokenizedStockDirectory() {
     $stock.disabled = true;
     $stock.replaceChildren();
@@ -247,6 +266,7 @@
       }
       $stock.disabled = false;
       setNotice($quoteStatus, tokenizedStockDirectory.length + " official Base tokenized-stock entries loaded. Choose one to request a live quote and risk check.", "ok");
+      applyWalletHandoff();
     } catch (error) {
       setNotice($quoteStatus, "Stock list unavailable: " + (error.message || "unknown error"), "error");
     } finally {
