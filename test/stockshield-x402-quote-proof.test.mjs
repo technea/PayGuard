@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { ZEROEX_SELECTORS, ZEROEX_ALLOWANCE_HOLDER_BASE } from "../src/zeroex-decoder.mjs";
+import { buildZeroExX402UpstreamUrl } from "../src/zeroex-x402-proxy.mjs";
+import { signZeroExX402ResponseAttestation } from "../src/zeroex-x402-response-attestation.mjs";
 import {
   STOCKSHIELD_X402_NETWORK,
   STOCKSHIELD_X402_PAYMENT_ATOMIC,
@@ -13,6 +15,7 @@ const STOCK = "0x1111111111111111111111111111111111111111";
 const WALLET = "0x2222222222222222222222222222222222222222";
 const SETTLER = "0x3333333333333333333333333333333333333333";
 const PAY_TO = "0x4444444444444444444444444444444444444444";
+const ATTESTATION_SECRET = "test-zeroex-api-key-for-hmac-attestation";
 const HASH_PRICE = "0x" + "a".repeat(64);
 const HASH_QUOTE = "0x" + "b".repeat(64);
 const NONCE_PRICE = "0x" + "1".repeat(64);
@@ -77,6 +80,21 @@ function proof(overrides = {}) {
   const settlement = transaction => ({
     success: true, network: STOCKSHIELD_X402_NETWORK, payer: WALLET, transaction
   });
+  const settlements = { price: settlement(HASH_PRICE), quote: settlement(HASH_QUOTE) };
+  const priceUrl = buildZeroExX402UpstreamUrl("price", new URLSearchParams({
+    chainId: "8453", sellToken: USDC, buyToken: STOCK, sellAmount: "1000000"
+  })).href;
+  const quoteUrl = buildZeroExX402UpstreamUrl("quote", new URLSearchParams({
+    chainId: "8453", sellToken: USDC, buyToken: STOCK, sellAmount: "1000000", taker: WALLET
+  })).href;
+  const responseAttestations = {
+    price: signZeroExX402ResponseAttestation({
+      kind: "price", url: priceUrl, status: 200, body, settlement: settlements.price
+    }, ATTESTATION_SECRET),
+    quote: signZeroExX402ResponseAttestation({
+      kind: "quote", url: quoteUrl, status: 200, body, settlement: settlements.quote
+    }, ATTESTATION_SECRET)
+  };
   return {
     service: "0x-x402-price-and-quote",
     quoteGeneratedAt: Date.now(),
@@ -89,7 +107,8 @@ function proof(overrides = {}) {
     quote: body,
     quoteIntentVerified: true,
     noTradeExecuted: true,
-    settlements: { price: settlement(HASH_PRICE), quote: settlement(HASH_QUOTE) },
+    settlements,
+    responseAttestations,
     verifiedPaymentReceipts: {
       price: evidence(HASH_PRICE, NONCE_PRICE),
       quote: evidence(HASH_QUOTE, NONCE_QUOTE)
@@ -98,7 +117,7 @@ function proof(overrides = {}) {
   };
 }
 const options = {
-  sellToken: USDC, buyToken: STOCK, taker: WALLET, trustedPayTo: [PAY_TO],
+  sellToken: USDC, buyToken: STOCK, taker: WALLET, trustedPayTo: [PAY_TO], attestationSecret: ATTESTATION_SECRET,
   receiptVerifier: async (hash) => hash === HASH_PRICE ? receipt(hash, NONCE_PRICE) : receipt(hash, NONCE_QUOTE)
 };
 
@@ -128,6 +147,14 @@ test("server rejects missing, stale, wrong-wallet, wrong-pair and untrusted x402
   }
   const untrusted = await verifyStockShieldX402QuoteProof(proof(), { ...options, trustedPayTo: [STOCK] });
   assert.equal(untrusted.verified, false);
+});
+
+test("server rejects modified paid x402 quote data without a matching server attestation", async () => {
+  const altered = proof();
+  altered.quote.transaction.data = "0x" + "00".repeat(200);
+  const result = await verifyStockShieldX402QuoteProof(altered, options);
+  assert.equal(result.verified, false);
+  assert.equal(result.code, "X402_RESPONSE_ATTESTATION_INVALID");
 });
 
 test("server rejects x402 proof when either Base settlement receipt or nonce evidence is invalid", async () => {
