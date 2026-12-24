@@ -28,7 +28,7 @@ for (const [name, secret] of [
 
 test("accepts Ed25519 Base64 secrets with embedded whitespace", () => {
   const raw = Buffer.concat([seed, pub]).toString("base64");
-  const wrapped = `  ${raw.slice(0, 24)}\\n${raw.slice(24, 48)} \\t${raw.slice(48)}  `;
+  const wrapped = "  " + raw.slice(0, 24) + "\n" + raw.slice(24, 48) + "\t" + raw.slice(48) + "  ";
   const t = parts(sign(wrapped));
   assert.equal(t.alg, "EdDSA");
   assert.equal(verify(null, t.data, ed.publicKey, t.signature), true);
