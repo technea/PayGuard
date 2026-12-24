@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { Script } from "node:vm";
 
 const html = readFileSync(new URL("../public/stockshield-workstation.html", import.meta.url), "utf8");
-const inlineScript = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)].at(-1)?.[1] || "";
+const inlineScript = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)?.[1] || "";
 
 test("StockShield workstation routes both directions through dedicated risk gates", () => {
   assert.match(html, /Swap approved Base tokenized stocks/);
