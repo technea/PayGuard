@@ -1,3 +1,4 @@
+import { signZeroExX402ResponseAttestation } from "./zeroex-x402-response-attestation.mjs";
 const ZEROEX_ORIGIN = "https://agent.api.0x.org";
 const BASE_CHAIN_ID = "8453";
 const ADDRESS_RE = /^0x[0-9a-f]{40}$/i;
@@ -42,7 +43,10 @@ export function buildZeroExX402UpstreamUrl(kind, params) {
   return upstream;
 }
 
-export async function proxyZeroExX402Request(req, res, { fetchImpl = globalThis.fetch } = {}) {
+export async function proxyZeroExX402Request(req, res, {
+  fetchImpl = globalThis.fetch,
+  attestationSecret = process.env.ZEROEX_API_KEY
+} = {}) {
   try {
     const parsed = new URL(req.url || "/", "https://payguard.invalid");
     const match = parsed.pathname.match(/^\/api\/zeroex-x402\/(price|quote)\/?$/);
@@ -52,6 +56,9 @@ export async function proxyZeroExX402Request(req, res, { fetchImpl = globalThis.
       return res.end(body);
     }
     if (typeof fetchImpl !== "function") throw new Error("Server fetch is unavailable.");
+    if (typeof attestationSecret !== "string" || attestationSecret.length < 16) {
+      throw new Error("The server cannot attest paid 0x responses because ZEROEX_API_KEY is not configured.");
+    }
     const upstream = buildZeroExX402UpstreamUrl(match[1], parsed.searchParams);
     const paymentSignature = req.headers?.["payment-signature"];
     if (Array.isArray(paymentSignature) || (paymentSignature !== undefined && typeof paymentSignature !== "string")) {
@@ -80,6 +87,31 @@ export async function proxyZeroExX402Request(req, res, { fetchImpl = globalThis.
     for (const name of ["payment-required", "payment-response", "retry-after"]) {
       const value = upstreamResponse.headers.get(name);
       if (value) headers[name] = value;
+    }
+    if (upstreamResponse.status === 200) {
+      const paymentResponse = upstreamResponse.headers.get("payment-response");
+      let settlement;
+      let responseBody;
+      try {
+        const rawSettlement = JSON.parse(Buffer.from(String(paymentResponse || ""), "base64").toString("utf8"));
+        settlement = {
+          success: rawSettlement?.success === true,
+          network: String(rawSettlement?.network || ""),
+          payer: String(rawSettlement?.payer || "").toLowerCase(),
+          transaction: String(rawSettlement?.transaction || "").toLowerCase()
+        };
+        responseBody = JSON.parse(body.toString("utf8"));
+      } catch {
+        throw new Error("The paid 0x response or PAYMENT-RESPONSE settlement could not be parsed for server attestation.");
+      }
+      headers["x-payguard-0x-response-attestation"] = signZeroExX402ResponseAttestation({
+        kind: match[1],
+        url: upstream.href,
+        status: upstreamResponse.status,
+        body: responseBody,
+        settlement
+      }, attestationSecret);
+      headers["access-control-expose-headers"] = "payment-required, payment-response, x-payguard-0x-response-attestation";
     }
     res.writeHead(upstreamResponse.status, headers);
     return res.end(body);

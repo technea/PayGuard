@@ -501,18 +501,18 @@
 
 
     <section id="quoteSection" class="card">
-      <div class="section-heading"><div><h2>Buy or preview a stock route</h2><p class="muted">USDC-to-stock quotes use the executable 0x risk gate. A buy is sent only after you review the details and approve it in your connected wallet.</p></div></div>
+      <div class="section-heading"><div><h2>Swap approved Base tokenized stocks</h2><p class="muted">Swap USDC with supported tokenized stocks in either direction. StockShield checks the contract and quote; your connected wallet alone approves and signs.</p></div></div>
       <h2 style="display:none;">Indicative Base route estimate</h2>
-      <p class="muted" style="margin:0 0 12px;">Choose USDC-to-stock to request an executable quote and risk gate. Stock-to-USDC remains a quote preview only. Wallet signatures are always user-controlled.</p>
+      <p class="muted" style="margin:0 0 12px;">Choose either direction. PayGuard applies the StockShield security gate and obtains a Base quote before showing a wallet action. Each exact token approval and each swap requires your confirmation.</p>
       <div class="search-row">
         <select id="swapStock" aria-label="Tokenized stock"><option value="">Select a tokenized stock</option></select>
-        <select id="swapDirection" aria-label="Swap direction"><option value="stock_to_usdc">Estimate stock-to-USDC route</option><option value="usdc_to_stock">Estimate USDC-to-stock route</option></select>
-        <input id="swapAmount" type="text" inputmode="decimal" placeholder="Amount" aria-label="Swap amount" />
+        <select id="swapDirection" aria-label="Swap direction"><option value="stock_to_usdc">Swap stock to USDC</option><option value="usdc_to_stock">Swap USDC to stock</option></select>
+        <input id="swapAmount" type="text" inputmode="decimal" placeholder="Amount (USDC or stock)" aria-label="Swap amount" />
         <button id="getSwapQuoteBtn" type="button"> Get quote</button>
       </div>
       <div id="swapQuoteStatus" class="muted" style="margin-top:10px;">Choose a stock and amount to preview an indicative route. A connected address is used only as quote context; no trade is submitted.</div>
       <div id="swapQuoteResult" class="muted" style="margin-top:8px;white-space:pre-line;"></div>
-      <button id="executeBuyBtn" type="button" hidden disabled style="margin-top:12px;">Review &amp; Buy with Wallet</button>
+      <button id="executeBuyBtn" type="button" hidden disabled style="margin-top:12px;">Review &amp; Swap with Wallet</button>
       <a id="buyExplorerLink" class="badge" href="#" target="_blank" rel="noopener noreferrer" hidden style="margin-top:10px;">View transaction on BaseScan</a>
     </section>
 
@@ -550,7 +550,7 @@
         </div>
         <span class="badge">Cost basis reconciliation</span>
       </div>
-      <div id="walletPnlSummary" class="muted" aria-live="polite">Connect a Base wallet to calculate verified buy performance.</div>
+      <div id="walletPnlSummary" class="muted" aria-live="polite">Connect a Base wallet to calculate verified swap performance.</div>
       <div id="walletPnlRows" style="display:grid;gap:8px;margin-top:10px;"></div>
       <p class="muted" style="margin:12px 0 0;">P&amp;L is withheld until actual receipt transfers, complete indexed wallet activity, and current balances reconcile. External acquisitions or unmatched transfers are excluded. USDC is treated as $1.00 for this estimate; network fees are excluded. Realized P&amp;L is not tracked because selling is not enabled. Records are stored in this browser only.</p>
     </section>
@@ -620,6 +620,13 @@
       }
       return stockBuyWalletHelpersPromise;
     }
+    let stockSellWalletHelpersPromise = null;
+    function getStockSellWalletHelpers() {
+      if (!stockSellWalletHelpersPromise) {
+        stockSellWalletHelpersPromise = import("/assets/js/stockshield-sell-wallet.mjs");
+      }
+      return stockSellWalletHelpersPromise;
+    }
     const themeToggle = document.getElementById("themeToggle");
     function applyTheme(theme) {
       const next = theme === "dark" ? "dark" : "light";
@@ -684,8 +691,10 @@
     let walletProvider = null;
     let walletEventsBound = false;
     let latestBuyContext = null;
+    let latestSellContext = null;
+    let latestX402PaymentSummary = null;
     let buyInProgress = false;
-    let stockBuyFeatureFlags = { buyQuoteEnabled: true, buyExecutionEnabled: false, walletDashboardEnabled: false, productionReady: false };
+    let stockBuyFeatureFlags = { buyQuoteEnabled: true, buyExecutionEnabled: false, sellExecutionEnabled: false, walletDashboardEnabled: false, productionReady: false };
     let walletActivityCursor = null;
     let walletActivityItems = [];
     let walletActivityComplete = false;
@@ -921,12 +930,15 @@
         stockBuyFeatureFlags = {
           buyQuoteEnabled: flags.buyQuoteEnabled === true,
           buyExecutionEnabled: flags.buyExecutionEnabled === true,
+          sellExecutionEnabled: flags.sellExecutionEnabled === true,
+          zeroExX402Enabled: flags.zeroExX402Enabled === true,
+          zeroExX402TrustedPayTo: Array.isArray(flags.zeroExX402TrustedPayTo) ? flags.zeroExX402TrustedPayTo : [],
           walletDashboardEnabled: flags.walletDashboardEnabled === true,
           productionReady: false
         };
       } catch {
         // A missing feature-flags response must never enable signing or wallet dashboard reads.
-        stockBuyFeatureFlags = { buyQuoteEnabled: true, buyExecutionEnabled: false, walletDashboardEnabled: false, productionReady: false };
+        stockBuyFeatureFlags = { buyQuoteEnabled: true, buyExecutionEnabled: false, sellExecutionEnabled: false, zeroExX402Enabled: false, zeroExX402TrustedPayTo: [], walletDashboardEnabled: false, productionReady: false };
       }
       return stockBuyFeatureFlags;
     }
@@ -944,6 +956,7 @@
       provider.on("accountsChanged", (accounts) => {
         connectedWalletAddress = Array.isArray(accounts) && ADDRESS_RE.test(accounts[0] || "") ? accounts[0] : null;
         latestBuyContext = null;
+        latestSellContext = null;
         executeBuyBtn.hidden = true;
         walletStatus.textContent = connectedWalletAddress
           ? "Connected: " + connectedWalletAddress.slice(0, 6) + "..." + connectedWalletAddress.slice(-4) + " · Re-checking network before any purchase."
@@ -965,6 +978,7 @@
       });
       provider.on("chainChanged", (chainId) => {
         latestBuyContext = null;
+        latestSellContext = null;
         executeBuyBtn.hidden = true;
         walletStatus.textContent = String(chainId).toLowerCase() === "0x2105"
           ? "Base Mainnet selected. Every transaction still requires wallet approval."
@@ -973,6 +987,7 @@
       provider.on("disconnect", () => {
         connectedWalletAddress = null;
         latestBuyContext = null;
+        latestSellContext = null;
         executeBuyBtn.hidden = true;
         walletStatus.textContent = "Wallet disconnected.";
         connectWalletBtn.textContent = "Connect wallet";
@@ -1038,14 +1053,76 @@
       return fraction ? whole.toString() + "." + fraction : whole.toString();
     }
 
+    async function requestPaidZeroExX402Quote({ sellToken, buyToken, sellAmount }) {
+      if (stockBuyFeatureFlags.zeroExX402Enabled !== true ||
+          !Array.isArray(stockBuyFeatureFlags.zeroExX402TrustedPayTo) ||
+          stockBuyFeatureFlags.zeroExX402TrustedPayTo.length === 0) {
+        throw new Error("PayGuard x402 paid-quote integration is disabled or has no trusted 0x payment recipient. No swap quote was requested.");
+      }
+      const provider = getWalletProvider();
+      if (!provider) throw new Error("Connect your Base wallet before requesting a paid 0x quote.");
+      const walletAddress = await verifyWalletContext(provider);
+      const x402 = await import("/assets/js/zeroex-x402-wallet.mjs");
+      swapQuoteStatus.textContent = "Confirming the separate 0.02 USDC x402 fee for a paid 0x Price + firm Quote...";
+      const proof = await x402.requestZeroExX402PriceAndQuote({
+        provider,
+        walletAddress,
+        sellToken,
+        buyToken,
+        sellAmount,
+        trustedPayTo: stockBuyFeatureFlags.zeroExX402TrustedPayTo,
+        confirmPayment: async details => window.confirm([
+          "Pay the separate 0x x402 quote-service fee?",
+          "",
+          "Total: " + details.totalUsd + " USDC",
+          "Price request: " + details.perRequestUsd + " USDC",
+          "Firm Quote request: " + details.perRequestUsd + " USDC",
+          "Network: Base Mainnet (8453)",
+          "Payment asset: USDC",
+          "",
+          "This pays for API responses only. It does not buy or sell the stock. You will review the EIP-3009 wallet signatures separately."
+        ].join("\n"))
+      });
+      latestX402PaymentSummary = {
+        totalPaidUsdc: proof.totalPaidUsdc,
+        settlementTransactions: [
+          proof.settlements?.price?.transaction,
+          proof.settlements?.quote?.transaction
+        ].filter(Boolean),
+        quoteGeneratedAt: proof.quoteGeneratedAt
+      };
+      return proof;
+    }
+
     async function fetchFreshBuyGate(stock, amount) {
+      const x402Proof = await requestPaidZeroExX402Quote({
+        sellToken: USDC_BASE,
+        buyToken: stock.contract_address,
+        sellAmount: parseUnits(amount, 6)
+      });
       const response = await fetch("/api/stockshield/buy-quote", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ stockAddress: stock.contract_address, usdcAmount: amount, taker: connectedWalletAddress, slippageBps: 100 })
+        body: JSON.stringify({ stockAddress: stock.contract_address, usdcAmount: amount, taker: connectedWalletAddress, slippageBps: 100, x402Proof })
       });
       const gate = await response.json();
       if (!response.ok) throw new Error(gate.error || "Buy risk gate unavailable.");
+      return gate;
+    }
+
+    async function fetchFreshSellGate(stock, amount) {
+      const x402Proof = await requestPaidZeroExX402Quote({
+        sellToken: stock.contract_address,
+        buyToken: USDC_BASE,
+        sellAmount: parseUnits(amount, stock.decimals)
+      });
+      const response = await fetch("/api/stockshield/sell-quote", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ stockAddress: stock.contract_address, stockAmount: amount, taker: connectedWalletAddress, slippageBps: 100, x402Proof })
+      });
+      const gate = await response.json();
+      if (!response.ok) throw new Error(gate.error || "Sell risk gate unavailable.");
       return gate;
     }
 
@@ -1064,24 +1141,64 @@
         ...(gate.approval?.required ? ["An exact USDC approval to the canonical 0x AllowanceHolder will be required first."] : []),
         ...failing,
         ...(gate.limitations || []),
-        gate.executable ? (executionEnabled ? "Review & Buy will fetch a new quote before any wallet request." : "Wallet signing is disabled by default. Enable STOCKSHIELD_BUY_EXECUTION_ENABLED only after staging validation.") : "Buying is blocked until every risk and transaction check passes."
+        ...(latestX402PaymentSummary ? ["Paid 0x x402 Price + firm Quote fee: " + latestX402PaymentSummary.totalPaidUsdc + " USDC (separate from the swap)."] : []),
+        gate.executable ? (executionEnabled ? "Review & Buy will fetch a fresh paid quote before any wallet request." : "Wallet signing is disabled by the server feature flag.") : "Buying is blocked until every risk and transaction check passes."
       ].join("\n");
+      latestSellContext = null;
       latestBuyContext = gate.executable ? {
         stockAddress: stock.contract_address,
         symbol: stock.symbol,
         name: stock.name,
         usdcAmount: swapAmount.value.trim(),
-        decimals: stock.decimals
+        decimals: stock.decimals,
+        preparedGate: gate,
+        expiresAt: gate.expiresAt
       } : null;
       executeBuyBtn.hidden = !gate.executable || !executionEnabled;
       executeBuyBtn.disabled = !gate.executable || !executionEnabled;
       executeBuyBtn.textContent = "Review & Buy " + stock.symbol + " with Wallet";
     }
 
+    function renderSellGate(gate, stock) {
+      const failing = (gate.checks || []).filter(item => item.status !== "PASS")
+        .map(item => item.status + " · " + item.id + ": " + item.detail);
+      const executionEnabled = stockBuyFeatureFlags.sellExecutionEnabled === true;
+      const quoteReady = gate.quoteReady === true;
+      swapQuoteStatus.textContent = "Sell gate: " + gate.decision +
+        (quoteReady ? (executionEnabled ? " · quote expires " + new Date(gate.expiresAt).toLocaleTimeString() : " · wallet sell execution flag OFF") : "");
+      swapQuoteResult.textContent = [
+        quoteReady ? "Estimated output: " + formatUnits(gate.quote.buyAmount, 6) + " USDC" : "No sell quote is ready.",
+        quoteReady ? "Minimum output: " + formatUnits(gate.quote.minBuyAmount, 6) + " USDC" : "",
+        "Input: " + swapAmount.value.trim() + " " + stock.symbol,
+        "Execution route: existing 0x Base integration",
+        "Settler registry: " + (gate.settlerRegistry?.status || "UNKNOWN"),
+        ...(gate.approval?.required ? ["An exact stock-token approval to the canonical 0x AllowanceHolder will be required first."] : []),
+        ...failing,
+        ...(gate.limitations || []),
+        ...(latestX402PaymentSummary ? ["Paid 0x x402 Price + firm Quote fee: " + latestX402PaymentSummary.totalPaidUsdc + " USDC (separate from the swap)."] : []),
+        quoteReady ? (executionEnabled ? "Review & Sell will fetch a fresh paid quote before any wallet request." : "The quote is available, but wallet sell execution is disabled by the server feature flag.") : "Selling is blocked until every security, balance, quote and transaction check passes."
+      ].filter(Boolean).join("\n");
+      latestBuyContext = null;
+      latestSellContext = quoteReady && executionEnabled ? {
+        stockAddress: stock.contract_address,
+        symbol: stock.symbol,
+        name: stock.name,
+        stockAmount: swapAmount.value.trim(),
+        decimals: stock.decimals,
+        preparedGate: gate,
+        expiresAt: gate.expiresAt
+      } : null;
+      executeBuyBtn.hidden = !latestSellContext;
+      executeBuyBtn.disabled = !latestSellContext;
+      executeBuyBtn.textContent = "Review & Sell " + stock.symbol + " with Wallet";
+    }
+
     async function requestStockSwapQuote() {
       swapQuoteResult.textContent = "";
+      latestX402PaymentSummary = null;
       executeBuyBtn.hidden = true;
       latestBuyContext = null;
+      latestSellContext = null;
       try {
         await loadStockShieldFeatureFlags();
         if (!connectedWalletAddress) throw new Error("Connect a Base wallet first.");
@@ -1089,11 +1206,7 @@
         if (!stock) throw new Error("Select a stock from the Coinbase reference list.");
         const amount = swapAmount.value.trim();
         const stockToUsdc = swapDirection.value === "stock_to_usdc";
-        const sellToken = stockToUsdc ? stock.contract_address : USDC_BASE;
-        const buyToken = stockToUsdc ? USDC_BASE : stock.contract_address;
-        const sellDecimals = stockToUsdc ? stock.decimals : 6;
-        const buyDecimals = stockToUsdc ? 6 : stock.decimals;
-        const sellAmount = parseUnits(amount, sellDecimals);
+        parseUnits(amount, stockToUsdc ? stock.decimals : 6);
         getSwapQuoteBtn.disabled = true;
         swapQuoteStatus.textContent = "Verifying the stock contract before requesting a quote...";
         const verificationResponse = await fetch("/api/stockshield/inspect?address=" + encodeURIComponent(stock.contract_address));
@@ -1102,35 +1215,27 @@
             verification.evidence?.authenticity?.registered_asset?.address?.toLowerCase() !== stock.contract_address.toLowerCase()) {
           throw new Error("PayGuard could not verify this exact stock contract. Route quote unavailable.");
         }
-        if (!stockToUsdc) {
-          swapQuoteStatus.textContent = "Stock contract matched. Running executable quote and risk checks...";
-          const gate = await fetchFreshBuyGate(stock, amount);
-          renderBuyGate(gate, stock);
+        if (stockToUsdc) {
+          swapQuoteStatus.textContent = "Stock contract verified. Running the dedicated StockShield sell security gate and Base quote...";
+          const gate = await fetchFreshSellGate(stock, amount);
+          renderSellGate(gate, stock);
           return;
         }
-        swapQuoteStatus.textContent = "Stock contract reference matched. Requesting a read-only 0x route quote...";
-        const response = await fetch("/api/zeroex-quote", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ chainId: "8453", sellToken, buyToken, sellAmount, taker: connectedWalletAddress, slippageBps: 100 })
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || "Quote service unavailable.");
-        const normalized = data.normalized || {};
-        const buyAmount = formatUnits(normalized.buyAmount, buyDecimals);
-        const minBuyAmount = formatUnits(normalized.minBuyAmount, buyDecimals);
-        const findings = Array.isArray(data.findings) ? data.findings.map(item => item.message).filter(Boolean) : [];
-        swapQuoteStatus.textContent = "0x " + (data.verdict || "UNVERIFIED") + " · " + (data.dataStatus || "UNKNOWN") +
-          " · " + (normalized.liquidityAvailable === false ? "Insufficient route liquidity" : normalized.liquidityAvailable === true ? "Route liquidity available" : "Liquidity unconfirmed");
-        swapQuoteResult.textContent = ["Estimated output: " + buyAmount, "Minimum output: " + minBuyAmount, "Sell quotes remain preview-only.", ...findings].join("\n");
+        swapQuoteStatus.textContent = "Stock contract verified. Running the StockShield buy security gate and Base quote...";
+        const gate = await fetchFreshBuyGate(stock, amount);
+        renderBuyGate(gate, stock);
       } catch (error) {
-        swapQuoteStatus.textContent = error.message || "Unable to obtain a route quote.";
+        swapQuoteStatus.textContent = (error.message || "Unable to obtain a swap quote.") +
+          (latestX402PaymentSummary ? " · The " + latestX402PaymentSummary.totalPaidUsdc + " USDC x402 quote fee was already settled; review wallet history before requesting another quote." : "");
+        if (latestX402PaymentSummary?.settlementTransactions?.length) {
+          swapQuoteResult.textContent = "x402 quote-payment transaction(s): " + latestX402PaymentSummary.settlementTransactions.join(", ");
+        }
       } finally {
         getSwapQuoteBtn.disabled = false;
       }
     }
 
-    function walletTransactionStorageKey(walletAddress) {
+        function walletTransactionStorageKey(walletAddress) {
       return "payguard.stockshield.transactions.v1:" + String(walletAddress || "").toLowerCase();
     }
 
@@ -1171,15 +1276,18 @@
       return latest.status === "PENDING" ? latest : { ...latest, status: latest.status || "UNKNOWN" };
     }
 
-    async function reconcilePendingWalletBuyReceipts(walletAddress) {
+    async function reconcilePendingWalletSwapReceipts(walletAddress) {
       const pending = loadLocalWalletTransactions(walletAddress)
-        .filter(record => record.kind === "BUY" && record.status === "PENDING" &&
+        .filter(record => ["BUY", "SELL"].includes(record.kind) && record.status === "PENDING" &&
           record.chainId === 8453 && record.walletAddress?.toLowerCase() === walletAddress.toLowerCase() &&
           ADDRESS_RE.test(String(record.stockAddress || "")) &&
           /^0x[a-fA-F0-9]{64}$/.test(String(record.hash || "")))
         .slice(0, 3);
       if (!pending.length) return 0;
-      const walletHelpers = await getStockBuyWalletHelpers();
+      const [walletHelpers, sellWalletHelpers] = await Promise.all([
+        getStockBuyWalletHelpers(),
+        getStockSellWalletHelpers()
+      ]);
       let updatedCount = 0;
       await Promise.all(pending.map(async record => {
         try {
@@ -1192,13 +1300,17 @@
           if (!response.ok) return;
           const receipt = await response.json();
           if (receipt?.status === "CONFIRMED" && receipt.verified === true) {
-            const fill = walletHelpers.extractVerifiedBuyFill(record, receipt);
+            const fill = record.kind === "SELL"
+              ? sellWalletHelpers.extractVerifiedSellFill(record, receipt)
+              : walletHelpers.extractVerifiedBuyFill(record, receipt);
             if (fill.status === "VERIFIED") {
               const { status: fillStatus, ...fillMetadata } = fill;
               updateWalletTransaction(walletAddress, record.hash, "CONFIRMED", fillMetadata);
             } else {
               updateWalletTransaction(walletAddress, record.hash, "CONFIRMED", {
                 receiptVerified: false,
+                fillVerificationStatus: "UNAVAILABLE",
+                fillVerificationReason: fill.reason,
                 costBasisStatus: "UNAVAILABLE",
                 costBasisReason: fill.reason
               });
@@ -1219,7 +1331,7 @@
       return updatedCount;
     }
 
-    async function verifyWalletContext(provider) {
+        async function verifyWalletContext(provider) {
       const accounts = await provider.request({ method: "eth_accounts" });
       const chainId = await provider.request({ method: "eth_chainId" });
       if (String(chainId).toLowerCase() !== "0x2105") throw new Error("Wallet changed network. Switch to Base Mainnet (8453) and request a fresh quote.");
@@ -1327,7 +1439,7 @@
       if (!walletPnlSummary || !walletPnlRows) return;
       walletPnlRows.replaceChildren();
       if (!connectedWalletAddress) {
-        walletPnlSummary.textContent = "Connect a Base wallet to calculate verified buy performance.";
+        walletPnlSummary.textContent = "Connect a Base wallet to calculate verified swap performance.";
         return;
       }
       try {
@@ -1349,11 +1461,15 @@
         if (result.completePositionCount > 0) {
           const pnl = result.reconciledUnrealizedPnlUsd;
           const signedPnl = (pnl >= 0 ? "+" : "−") + usd(Math.abs(pnl));
+          const realizedLabel = result.realizedPnlStatus === "COMPLETE"
+            ? "Realized P&L " + (result.reconciledRealizedPnlUsd >= 0 ? "+" : "−") + usd(Math.abs(result.reconciledRealizedPnlUsd))
+            : result.realizedPnlStatus === "NO_CONFIRMED_SELLS" ? "Realized P&L $0.00" : "Realized P&L withheld until reconciliation";
           walletPnlSummary.textContent =
             (result.status === "COMPLETE" ? "Reconciled" : "Partial · reconciled positions only") +
             " · Invested " + usd(result.reconciledCostBasisUsd) +
             " · Current value " + usd(result.reconciledCurrentValueUsd) +
             " · Unrealized P&L " + signedPnl +
+            " · " + realizedLabel +
             (result.incompletePositionCount ? " · " + result.incompletePositionCount + " position(s) withheld" : "");
         } else {
           walletPnlSummary.textContent = "No position currently meets the complete receipt, activity and balance reconciliation requirements. P&L is withheld.";
@@ -1386,7 +1502,7 @@
           walletPnlRows.append(row);
         }
       } catch (error) {
-        walletPnlSummary.textContent = error?.message || "Verified buy P&L is currently unavailable.";
+        walletPnlSummary.textContent = error?.message || "Verified swap P&L is currently unavailable.";
       }
     }
 
@@ -1400,27 +1516,33 @@
         if (existing) {
           existing.payGuardKind = record.kind;
           existing.payGuardSymbol = record.symbol;
-          existing.payGuardAmount = record.usdcAmount;
+          existing.payGuardAmount = record.kind === "SELL"
+            ? formatUnits(record.stockAmountAtomic, Number(record.stockDecimals || 0)) + " " + (record.symbol || "Stock")
+            : (record.usdcAmount ? record.usdcAmount + " USDC" : null);
+          existing.payGuardApprovalToken = record.approvalTokenAddress || null;
           existing.status = existing.status === "UNKNOWN" ? record.status : existing.status;
         } else {
           merged.set(record.hash, {
             hash: record.hash,
             timestamp: record.timestamp,
-            method: record.kind === "BUY" ? "PayGuard stock purchase" : "USDC approval",
+            method: record.kind === "BUY" ? "PayGuard stock purchase" : record.kind === "SELL" ? "PayGuard stock sale" : record.approvalTokenAddress ? "Stock-token approval" : "USDC approval",
             status: record.status || "PENDING",
             from: record.walletAddress,
             to: null,
             transfers: [],
             payGuardKind: record.kind,
             payGuardSymbol: record.symbol,
-            payGuardAmount: record.usdcAmount,
+            payGuardAmount: record.kind === "SELL"
+              ? formatUnits(record.stockAmountAtomic, Number(record.stockDecimals || 0)) + " " + (record.symbol || "Stock")
+              : (record.usdcAmount ? record.usdcAmount + " USDC" : null),
+            payGuardApprovalToken: record.approvalTokenAddress || null,
             localOnly: true
           });
         }
       }
       const rows = [...merged.values()].sort((a, b) => String(b.timestamp || "").localeCompare(String(a.timestamp || "")));
       if (!rows.length) {
-        walletActivity.textContent = "No indexed transactions or PayGuard purchases were found for this wallet.";
+        walletActivity.textContent = "No indexed transactions or PayGuard swaps were found for this wallet.";
         return;
       }
       const tableWrap = document.createElement("div");
@@ -1436,10 +1558,12 @@
         const tr = document.createElement("tr");
         const date = item.timestamp && Number.isFinite(Date.parse(item.timestamp)) ? new Date(item.timestamp).toLocaleString() : "—";
         const method = item.payGuardKind === "BUY" ? "PayGuard buy · " + (item.payGuardSymbol || "Stock") :
-          item.payGuardKind === "APPROVAL" ? "USDC approval" : (item.method || "Wallet transaction");
+          item.payGuardKind === "SELL" ? "PayGuard sell · " + (item.payGuardSymbol || "Stock") :
+          item.payGuardKind === "APPROVAL" ? (item.payGuardApprovalToken ? "Stock-token approval" : "USDC approval") :
+          (item.method || "Wallet transaction");
         const movements = (item.transfers || []).slice(0, 3).map(transfer =>
           (transfer.amount || "—") + " " + (transfer.symbol || "Token")
-        ).join(", ") || (item.payGuardAmount ? item.payGuardAmount + " USDC" :
+        ).join(", ") || (item.payGuardAmount ? item.payGuardAmount :
           (item.valueWei && BigInt(item.valueWei) > 0n ? formatUnits(item.valueWei, 18) + " ETH" : "—"));
         const fee = item.feeWei && /^\\d+$/.test(String(item.feeWei)) ? formatUnits(item.feeWei, 18) + " ETH" : "—";
         tr.append(
@@ -1495,8 +1619,8 @@
       walletLivePrices = new Map();
       try {
         const address = connectedWalletAddress;
-        const receiptUpdates = await reconcilePendingWalletBuyReceipts(address).catch(() => 0);
-        if (receiptUpdates) walletActivityStatus.textContent = receiptUpdates + " pending PayGuard buy receipt(s) independently reconciled.";
+        const receiptUpdates = await reconcilePendingWalletSwapReceipts(address).catch(() => 0);
+        if (receiptUpdates) walletActivityStatus.textContent = receiptUpdates + " pending PayGuard swap receipt(s) independently reconciled.";
         const portfolioResponse = await fetch("/api/wallet/portfolio?address=" + encodeURIComponent(address) + "&pages=3", { cache: "no-store" });
         const portfolio = await portfolioResponse.json();
         if (!portfolioResponse.ok && portfolio.status === "ERROR") throw new Error(portfolio.error || "Wallet portfolio scan unavailable.");
@@ -1520,7 +1644,7 @@
         walletActivityStatus.textContent = "Explorer: " + (activity.provider || "unavailable") +
           " · " + (activity.transactionCount ?? walletActivityItems.length) + " indexed transactions loaded" +
           ((activity.hasMoreTransactions || activity.hasMoreTokenTransfers) ? " · older history available" : "") +
-          (receiptUpdates ? " · " + receiptUpdates + " pending PayGuard buy receipt(s) reconciled" : "");
+          (receiptUpdates ? " · " + receiptUpdates + " pending PayGuard swap receipt(s) reconciled" : "");
         loadMoreActivityBtn.hidden = !(walletActivityCursor?.transactions || walletActivityCursor?.transfers);
         loadMoreHoldingsBtn.hidden = !walletPortfolioPageKey;
       } catch (error) {
@@ -1592,7 +1716,190 @@
     }
 
 
+    async function executeStockSell() {
+      if (buyInProgress) return;
+      const context = latestSellContext;
+      if (!context) throw new Error("There is no ready-to-sell quote. Request a fresh quote.");
+      buyInProgress = true;
+      executeBuyBtn.disabled = true;
+      executeBuyBtn.textContent = "Preparing stock-token approval...";
+      try {
+        await loadStockShieldFeatureFlags();
+        if (!stockBuyFeatureFlags.sellExecutionEnabled) throw new Error("Wallet sell execution is disabled by STOCKSHIELD_SELL_EXECUTION_ENABLED.");
+        const provider = getWalletProvider();
+        if (!provider) throw new Error("Wallet provider is unavailable. Reconnect your Base wallet.");
+        const [walletHelpers, sellWalletHelpers] = await Promise.all([
+          getStockBuyWalletHelpers(),
+          getStockSellWalletHelpers()
+        ]);
+        const walletAddress = await verifyWalletContext(provider);
+        const stock = [...discoveredStocks, ...tokenizedStockDirectory]
+          .find(item => item.contract_address?.toLowerCase() === context.stockAddress.toLowerCase());
+        if (!stock) throw new Error("Stock is no longer available in the official Coinbase reference directory.");
+        const sellAmountAtomic = parseUnits(context.stockAmount, context.decimals);
+        let gate = context.preparedGate && Date.parse(context.expiresAt) > Date.now()
+          ? context.preparedGate
+          : await fetchFreshSellGate(stock, context.stockAmount);
+        sellWalletHelpers.assertReadySellGate(gate, {
+          walletAddress, stockAddress: context.stockAddress, sellAmountAtomic
+        });
+
+        if (gate.approval?.required) {
+          const approvalTx = sellWalletHelpers.buildExactStockApprovalTransaction({
+            from: walletAddress,
+            tokenAddress: gate.approval.token,
+            spender: gate.approval.spender,
+            amount: gate.approval.amount
+          });
+          const approvalSimulation = await sellWalletHelpers.simulateExactStockApproval(provider, approvalTx, sellAmountAtomic);
+          const approvalConfirm = [
+            "Approve the exact stock-token allowance required for this sale?",
+            "",
+            "Stock: " + context.symbol,
+            "Token: " + context.stockAddress,
+            "Spender: " + gate.approval.spender,
+            "Exact amount: " + context.stockAmount + " " + context.symbol,
+            "Preflight: " + approvalSimulation.status + " (read-only Base eth_call)",
+            "",
+            "This is a token approval only, not the stock sale. Your wallet will show the approval transaction for review."
+          ].join("\n");
+          if (!window.confirm(approvalConfirm)) throw new Error("Stock-token approval cancelled. No sale transaction was sent.");
+          await verifyWalletContext(provider);
+          const approvalHash = await provider.request({ method: "eth_sendTransaction", params: [approvalTx] });
+          const approvalRecord = walletHelpers.createWalletTransactionRecord({
+            hash: approvalHash,
+            walletAddress,
+            kind: "APPROVAL",
+            stockAddress: context.stockAddress,
+            symbol: context.symbol,
+            status: "PENDING"
+          });
+          approvalRecord.approvalTokenAddress = context.stockAddress;
+          saveWalletTransaction(approvalRecord);
+          const approvalReceipt = await waitForWalletReceipt(approvalHash, walletAddress, context.stockAddress);
+          if (!approvalReceipt || approvalReceipt.status !== "CONFIRMED" || approvalReceipt.verified !== true) {
+            if (approvalReceipt?.status === "FAILED" || approvalReceipt?.status === "MISMATCH") {
+              updateWalletTransaction(walletAddress, approvalHash, "FAILED");
+            }
+            throw new Error(approvalReceipt?.status === "FAILED"
+              ? "Stock-token approval failed or reverted. No sale was sent."
+              : "Stock-token approval is not independently confirmed by Base RPC. No sale was sent.");
+          }
+          const allowance = await sellWalletHelpers.readExactStockAllowance(provider, {
+            tokenAddress: context.stockAddress,
+            owner: walletAddress,
+            spender: gate.approval.spender,
+            requiredAmount: sellAmountAtomic
+          });
+          if (!allowance.sufficient) throw new Error("On-chain stock-token allowance is still insufficient. Sale blocked.");
+          updateWalletTransaction(walletAddress, approvalHash, "CONFIRMED");
+          // Approval changes chain state: never reuse the old quote.
+          gate = await fetchFreshSellGate(stock, context.stockAmount);
+          sellWalletHelpers.assertReadySellGate(gate, {
+            walletAddress, stockAddress: context.stockAddress, sellAmountAtomic
+          });
+          if (gate.approval?.required) throw new Error("0x still reports an insufficient stock-token allowance after approval. Sale blocked.");
+        }
+
+        const sellTx = sellWalletHelpers.buildSellTransaction({
+          from: walletAddress,
+          chainId: await provider.request({ method: "eth_chainId" }),
+          gate,
+          walletAddress,
+          stockAddress: context.stockAddress,
+          sellAmountAtomic
+        });
+        executeBuyBtn.textContent = "Simulating on Base...";
+        swapQuoteStatus.textContent = "Running read-only Base preflight simulation (eth_call). No stock-sale transaction has been sent.";
+        const simulation = await sellWalletHelpers.simulateBaseSellTransaction(provider, sellTx);
+        swapQuoteStatus.textContent = "Base sell simulation passed at the latest block · waiting for your review.";
+        swapQuoteResult.textContent = "Preflight simulation: PASSED (read-only eth_call). No signature or sale transaction has been broadcast.";
+        const sellConfirm = [
+          "Review your stock sale before opening your wallet.",
+          "",
+          "Stock: " + context.symbol + " · " + context.name,
+          "Contract: " + context.stockAddress,
+          "Sell amount: " + context.stockAmount + " " + context.symbol,
+          "Expected output: " + formatUnits(gate.quote.buyAmount, 6) + " USDC",
+          "Minimum output: " + formatUnits(gate.quote.minBuyAmount, 6) + " USDC",
+          "Max slippage: 1%",
+          "Route: existing 0x Base integration",
+          "PayGuard Base preflight simulation: " + simulation.status + " (read-only eth_call at latest state)",
+          "",
+          "Simulation does not guarantee mining; Base state and route conditions can change. Your connected wallet will show the transaction and network fee for review."
+        ].join("\n");
+        if (!window.confirm(sellConfirm)) throw new Error("Stock sale cancelled. No sale transaction was sent.");
+        await verifyWalletContext(provider);
+        sellWalletHelpers.assertReadySellGate(gate, {
+          walletAddress, stockAddress: context.stockAddress, sellAmountAtomic
+        });
+
+        executeBuyBtn.textContent = "Waiting for wallet approval...";
+        const sellHash = await provider.request({ method: "eth_sendTransaction", params: [sellTx] });
+        const record = sellWalletHelpers.createWalletSellTransactionRecord({
+          hash: sellHash,
+          walletAddress,
+          stockAddress: context.stockAddress,
+          symbol: context.symbol,
+          stockDecimals: context.decimals,
+          stockAmountAtomic: sellAmountAtomic,
+          minUsdcOutputAtomic: gate.quote.minBuyAmount,
+          status: "PENDING"
+        });
+        saveWalletTransaction(record);
+        buyExplorerLink.href = "https://basescan.org/tx/" + sellHash;
+        buyExplorerLink.hidden = false;
+        swapQuoteStatus.textContent = "Sale submitted · awaiting Base confirmation.";
+        swapQuoteResult.textContent = "Transaction: " + sellHash + "\nPending confirmation. PayGuard will derive actual stock sold and USDC received from the verified Base receipt.";
+        const receipt = await waitForWalletReceipt(sellHash, walletAddress, "0x0000000000001ff3684f28c67538d4d072c22734", 30000);
+        if (receipt?.status === "CONFIRMED" && receipt.verified === true) {
+          const fill = sellWalletHelpers.extractVerifiedSellFill(record, receipt);
+          if (fill.status === "VERIFIED") {
+            const { status: fillStatus, ...fillMetadata } = fill;
+            updateWalletTransaction(walletAddress, sellHash, "CONFIRMED", fillMetadata);
+            swapQuoteStatus.textContent = "Base receipt confirmed · actual stock disposal and USDC proceeds recorded.";
+            swapQuoteResult.textContent = "Transaction: " + sellHash + "\nReceipt status: CONFIRMED\nActual stock sold and USDC received were derived from Base Transfer logs. Realized P&L will appear only after complete wallet-history and remaining-balance reconciliation.";
+          } else {
+            updateWalletTransaction(walletAddress, sellHash, "CONFIRMED", {
+              receiptVerified: false,
+              fillVerificationStatus: "UNAVAILABLE",
+              fillVerificationReason: fill.reason
+            });
+            swapQuoteStatus.textContent = "Base receipt confirmed · actual sell fill details unavailable for P&L.";
+            swapQuoteResult.textContent = "Transaction: " + sellHash + "\nReceipt status: CONFIRMED\nThe sale is confirmed, but PayGuard could not verify the exact stock disposal and USDC proceeds. No realized P&L will be inferred.";
+          }
+          refreshWalletDashboard().catch(() => {});
+        } else if (receipt?.status === "FAILED") {
+          updateWalletTransaction(walletAddress, sellHash, "FAILED");
+          swapQuoteStatus.textContent = "Stock sale transaction reverted on Base.";
+          swapQuoteResult.textContent = "Transaction: " + sellHash + "\nReceipt status: FAILED";
+        } else {
+          swapQuoteStatus.textContent = "Sale submitted · independent receipt verification pending.";
+          swapQuoteResult.textContent = "Transaction: " + sellHash + "\nStatus: " + (receipt?.status || "UNKNOWN") +
+            "\nPayGuard did not mark this sale confirmed. Check BaseScan and refresh wallet activity.";
+        }
+        latestSellContext = null;
+        executeBuyBtn.hidden = true;
+      } catch (error) {
+        const message = error?.message || "Wallet sale could not be completed.";
+        if (/simulation/i.test(message)) {
+          swapQuoteStatus.textContent = "Base transaction simulation blocked the sale. No stock-sale transaction was sent.";
+          swapQuoteResult.textContent = message;
+        } else {
+          swapQuoteStatus.textContent = error?.code === 4001 ? "Wallet request rejected. No sale transaction was submitted." : message;
+        }
+        if (buyExplorerLink.hidden && !/simulation/i.test(message)) swapQuoteResult.textContent = "";
+      } finally {
+        buyInProgress = false;
+        executeBuyBtn.disabled = !latestSellContext;
+        executeBuyBtn.textContent = latestSellContext
+          ? "Review & Sell " + latestSellContext.symbol + " with Wallet"
+          : latestBuyContext ? "Review & Buy " + latestBuyContext.symbol + " with Wallet" : "Review & Swap with Wallet";
+      }
+    }
+
     async function executeStockBuy() {
+      if (latestSellContext) return executeStockSell();
       if (buyInProgress) return;
       const context = latestBuyContext;
       if (!context) throw new Error("There is no ready-to-buy quote. Request a fresh quote.");
@@ -1609,7 +1916,9 @@
         const stock = [...discoveredStocks, ...tokenizedStockDirectory].find(item => item.contract_address?.toLowerCase() === context.stockAddress.toLowerCase());
         if (!stock) throw new Error("Stock is no longer available in the official directory.");
         const sellAmountAtomic = parseUnits(context.usdcAmount, 6);
-        let gate = await fetchFreshBuyGate(stock, context.usdcAmount);
+        let gate = context.preparedGate && Date.parse(context.expiresAt) > Date.now()
+          ? context.preparedGate
+          : await fetchFreshBuyGate(stock, context.usdcAmount);
         walletHelpers.assertReadyBuyGate(gate, { walletAddress, stockAddress: context.stockAddress, sellAmountAtomic: sellAmountAtomic.toString() });
         let approvalHash = null;
 
@@ -1739,6 +2048,7 @@
             "\nPayGuard did not mark this purchase confirmed. Check BaseScan and refresh wallet activity.";
         }
         latestBuyContext = null;
+        latestSellContext = null;
         executeBuyBtn.hidden = true;
       } catch (error) {
         const message = error?.message || "Wallet purchase could not be completed.";
@@ -1947,6 +2257,15 @@
     loadStockShieldFeatureFlags().catch(() => {});
     connectWalletBtn.addEventListener("click", connectBaseWallet);
     getSwapQuoteBtn.addEventListener("click", requestStockSwapQuote);
+    const clearSwapAction = () => {
+      latestBuyContext = null;
+      latestSellContext = null;
+      executeBuyBtn.hidden = true;
+      executeBuyBtn.disabled = true;
+    };
+    swapStock.addEventListener("change", clearSwapAction);
+    swapDirection.addEventListener("change", clearSwapAction);
+    swapAmount.addEventListener("input", clearSwapAction);
     executeBuyBtn.addEventListener("click", executeStockBuy);
     refreshWalletDashboardBtn.addEventListener("click", refreshWalletDashboard);
     loadMoreActivityBtn.addEventListener("click", loadMoreWalletActivity);
