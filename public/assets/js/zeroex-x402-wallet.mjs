@@ -535,7 +535,8 @@ export async function requestZeroExX402PriceAndQuote({
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       throw new Error("0x " + kind + " settled, but its response shape is invalid. Do not repeat the paid request.");
     }
-    return { body, settlement, receipt };
+    const responseAttestation = response.headers.get("x-payguard-0x-response-attestation");
+    return { body, settlement, receipt, responseAttestation };
   }
 
   try {
@@ -568,6 +569,10 @@ export async function requestZeroExX402PriceAndQuote({
       verifiedPaymentReceipts: {
         price: price.receipt,
         quote: quote.receipt
+      },
+      responseAttestations: {
+        price: price.responseAttestation,
+        quote: quote.responseAttestation
       },
       noTradeExecuted: true,
       note: "These are paid 0x API responses only. They do not authorize or execute a stock transaction."
