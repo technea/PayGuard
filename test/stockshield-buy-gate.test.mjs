@@ -239,16 +239,16 @@ test("route validates input before any provider call", async () => {
   }
 });
 
-test("route fails closed when StockShield and 0x are not configured: BLOCKED, no transaction", async () => {
+test("route requires a settled x402 payment before any live StockShield firm quote: BLOCKED, no transaction", async () => {
   const saved = { a: process.env.STOCKSHIELD_BACKEND_URL, b: process.env.STOCKSHIELD_API_KEY, c: process.env.ZEROEX_API_KEY };
   delete process.env.STOCKSHIELD_BACKEND_URL; delete process.env.STOCKSHIELD_API_KEY; delete process.env.ZEROEX_API_KEY;
   try {
     const r = await post({ stockAddress: STOCK, taker: TAKER, usdcAmount: "5", acknowledgeIncompleteEvidence: true });
-    assert.equal(r.status, 200);
+    assert.equal(r.status, 402);
     assert.equal(r.body.executable, false);
     assert.equal(r.body.decision, "BLOCKED");
     assert.equal(r.body.transaction, null);
-    assert.ok(r.body.blockedBy.includes("stock_identity"));
+    assert.equal(r.body.x402PaymentVerified, false);
     assert.equal(r.body.safetyProof, false);
   } finally {
     for (const [k, v] of [["STOCKSHIELD_BACKEND_URL", saved.a], ["STOCKSHIELD_API_KEY", saved.b], ["ZEROEX_API_KEY", saved.c]]) if (v !== undefined) process.env[k] = v;
