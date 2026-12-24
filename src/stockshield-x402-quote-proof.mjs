@@ -4,6 +4,8 @@ import {
   normalizeZeroExQuoteResponse
 } from "./zeroex-swap.mjs";
 import { fetchBaseTransactionReceipt } from "./zeroex-settler-registry.mjs";
+import { buildZeroExX402UpstreamUrl } from "./zeroex-x402-proxy.mjs";
+import { verifyZeroExX402ResponseAttestation } from "./zeroex-x402-response-attestation.mjs";
 
 export const STOCKSHIELD_X402_NETWORK = "eip155:8453";
 export const STOCKSHIELD_X402_PAYMENT_ATOMIC = "10000";
@@ -90,6 +92,7 @@ export async function verifyStockShieldX402QuoteProof(proof, {
   taker,
   trustedPayTo = [],
   receiptVerifier = fetchBaseTransactionReceipt,
+  attestationSecret = process.env.ZEROEX_API_KEY,
   now = Date.now(),
   maxAgeMs = 60_000
 } = {}) {
@@ -144,7 +147,33 @@ export async function verifyStockShieldX402QuoteProof(proof, {
 
   const settlements = proof.settlements || {};
   const evidence = proof.verifiedPaymentReceipts || {};
+  const attestations = proof.responseAttestations || {};
   const kinds = ["price", "quote"];
+  const signedBodies = { price: priceBody, quote: quoteBody };
+  for (const kind of kinds) {
+    const params = new URLSearchParams({
+      chainId: "8453",
+      sellToken: expectedSell,
+      buyToken: expectedBuy,
+      sellAmount: quotedAmount
+    });
+    if (kind === "quote") params.set("taker", wallet);
+    let upstreamUrl;
+    try {
+      upstreamUrl = buildZeroExX402UpstreamUrl(kind, params).href;
+    } catch {
+      return blocked("X402_UPSTREAM_URL_INVALID", "The expected paid 0x upstream URL could not be reconstructed from the requested swap.");
+    }
+    if (!verifyZeroExX402ResponseAttestation({
+      kind,
+      url: upstreamUrl,
+      status: 200,
+      body: signedBodies[kind],
+      settlement: settlements[kind]
+    }, attestations[kind], attestationSecret)) {
+      return blocked("X402_RESPONSE_ATTESTATION_INVALID", "The paid 0x " + kind + " response is not attested by PayGuard's trusted server proxy or was altered after delivery.");
+    }
+  }
   const txs = new Set();
   const nonces = new Set();
   const verifiedPayments = {};
