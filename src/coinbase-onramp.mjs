@@ -202,12 +202,32 @@ export function createCoinbaseOnrampService({
       if (raw.length > MAX_BYTES) return { ok:false, statusCode:502, error:"Coinbase Onramp response exceeded the size limit." };
       let data;
       try { data = JSON.parse(raw); } catch { return { ok:false, statusCode:502, error:"Coinbase Onramp returned invalid JSON." }; }
-      if (!res.ok) return {
-        ok:false, statusCode:[400,422].includes(res.status)?422:[401,403].includes(res.status)?502:503,
-        providerStatus:res.status, error:cleanError(data?.message || data?.error)
-      };
+      if (!res.ok) {
+        const rawCode = data?.code ?? data?.errorCode ?? data?.error?.code;
+        const providerErrorCode = (typeof rawCode === "string" || typeof rawCode === "number") &&
+          /^[A-Za-z0-9_.:-]{1,100}$/.test(String(rawCode)) ? String(rawCode) : null;
+        const rawRequestId = res.headers?.get?.("x-request-id") || res.headers?.get?.("cb-request-id");
+        const providerRequestId = typeof rawRequestId === "string" && /^[A-Za-z0-9_.:-]{1,128}$/.test(rawRequestId)
+          ? rawRequestId : null;
+        console.error("[PayGuard CDP] provider rejected request", JSON.stringify({
+          event: "coinbase_cdp_provider_rejected",
+          stage: [401, 403].includes(res.status) ? "provider_authentication" : "provider_response",
+          providerStatus: res.status,
+          providerErrorCode,
+          providerRequestId
+        }));
+        return {
+          ok:false, statusCode:[400,422].includes(res.status)?422:[401,403].includes(res.status)?502:503,
+          providerStatus:res.status, error:cleanError(data?.message || data?.error)
+        };
+      }
       return { ok:true, statusCode:200, data };
     } catch (error) {
+      console.error("[PayGuard CDP] provider request failed", JSON.stringify({
+        event: "coinbase_cdp_request_failed",
+        stage: error?.name === "AbortError" ? "provider_timeout" : "provider_network",
+        errorName: typeof error?.name === "string" && /^[A-Za-z0-9_]{1,60}$/.test(error.name) ? error.name : "Error"
+      }));
       return { ok:false, statusCode:503, error:error?.name === "AbortError" ? "Coinbase Onramp request timed out." : "Coinbase Onramp could not be reached." };
     } finally { clearTimeout(timer); }
   }
