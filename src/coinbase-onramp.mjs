@@ -16,20 +16,27 @@ const cleanError = value => String(value || "Coinbase Onramp request failed.")
   .replace(/(api[-_ ]?key|authorization|bearer)\s*[:=]?\s*[^\s,;]+/gi, "$1=[REDACTED]")
   .slice(0, 240);
 
+// Coinbase CDP secret formats: Ed25519 (Base64 32-byte seed or 64-byte seed+public key,
+// or PKCS8 PEM) and P-256 EC PEM. Errors never include key material.
+function loadSigningKey(secret) {
+  if (/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(secret)) {
+    let key;
+    try { key = createPrivateKey(secret); } catch { throw new TypeError("CDP PEM private key could not be parsed."); }
+    if (key.asymmetricKeyType === "ed25519") return { algorithm: "EdDSA", key };
+    if (key.asymmetricKeyType === "ec" && key.asymmetricKeyDetails?.namedCurve === "prime256v1") return { algorithm: "ES256", key };
+    throw new TypeError("CDP private key must be Ed25519 or P-256 EC.");
+  }
+  const raw = /^[A-Za-z0-9+/_-]+={0,2}$/.test(secret) ? Buffer.from(secret, "base64") : Buffer.alloc(0);
+  if (raw.length !== 32 && raw.length !== 64) throw new TypeError("CDP Ed25519 Secret API Key must be Base64 of 32 or 64 bytes.");
+  const pkcs8Prefix = Buffer.from("302e020100300506032b657004220420", "hex");
+  const key = createPrivateKey({ key: Buffer.concat([pkcs8Prefix, raw.subarray(0, 32)]), format: "der", type: "pkcs8" });
+  return { algorithm: "EdDSA", key };
+}
+
 export function generateCoinbaseJwt({ apiKeyId, apiKeySecret, requestMethod, requestPath, expiresIn = 120, now = () => Date.now() }) {
   if (!apiKeyId || !apiKeySecret || !requestMethod || !requestPath) throw new TypeError("Incomplete Coinbase CDP JWT inputs.");
   const secret = String(apiKeySecret).replace(/\\n/g, "\n").trim();
-  let algorithm, key;
-  if (/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(secret)) {
-    algorithm = "ES256";
-    key = createPrivateKey(secret);
-  } else {
-    const raw = Buffer.from(secret, "base64");
-    if (raw.length !== 64) throw new TypeError("CDP Ed25519 Secret API Key must decode to 64 bytes.");
-    const pkcs8Prefix = Buffer.from("302e020100300506032b657004220420", "hex");
-    algorithm = "EdDSA";
-    key = createPrivateKey({ key: Buffer.concat([pkcs8Prefix, raw.subarray(0, 32)]), format: "der", type: "pkcs8" });
-  }
+  const { algorithm, key } = loadSigningKey(secret);
   const issuedAt = Math.floor(now() / 1000);
   const header = { alg: algorithm, typ: "JWT", kid: apiKeyId, nonce: randomUUID().replace(/-/g, "") };
   const payload = {
