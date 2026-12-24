@@ -22,7 +22,7 @@ import { getStockShieldMcpHandler, stockShieldToolsEnabled } from "./src/mcp/sto
 import { runSecurityAssessment } from "./src/agent/orchestrator.mjs";
 import { BAZAAR_DISCOVERY_METADATA, build402Challenge, verifyPaymentProof } from "./paybox.mjs";
 import { proxyStockShieldRequest } from "./src/stockshield-proxy.mjs";
-import { BASE_USDC_ADDRESS, normalizeZeroExQuoteResponse } from "./src/zeroex-swap.mjs";
+import { BASE_USDC_ADDRESS, normalizeZeroExQuoteResponse, parseDecimalAmount, BUY_MAX_SLIPPAGE_BPS } from "./src/zeroex-swap.mjs";
 import { verifyStockShieldX402QuoteProof } from "./src/stockshield-x402-quote-proof.mjs";
 import { fetchBaseTransactionReceipt } from "./src/zeroex-settler-registry.mjs";
 import { ZEROEX_ALLOWANCE_HOLDER_BASE } from "./src/zeroex-decoder.mjs";
@@ -43,6 +43,31 @@ import { runWithClientIp } from "./src/mcp/request-context.mjs";
 import { getStockShieldHistory, StockShieldHistoryError } from "./src/stockshield-history.mjs";
 import { listBaseStocksMarket } from "./src/bstocks-market-directory.mjs";
 import { buildStockShieldRegistryFallback } from "./src/stockshield-registry-fallback.mjs";
+
+const BASE_ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
+
+function validateStockSwapQuoteInput(input, direction) {
+  if (!input || typeof input !== "object" || Array.isArray(input) ||
+      !BASE_ADDRESS_RE.test(String(input.stockAddress || "")) ||
+      !BASE_ADDRESS_RE.test(String(input.taker || ""))) {
+    return "stockAddress and taker must be valid EVM addresses.";
+  }
+  const slippageBps = input.slippageBps === undefined ? 100 : input.slippageBps;
+  if (!Number.isInteger(slippageBps) || slippageBps < 0 || slippageBps > BUY_MAX_SLIPPAGE_BPS) {
+    return "slippageBps must be an integer from 0 to " + BUY_MAX_SLIPPAGE_BPS + ".";
+  }
+  try {
+    if (direction === "buy") {
+      const amount = parseDecimalAmount(input.usdcAmount, 6);
+      if (BigInt(amount) > 1_000_000_000n) return "usdcAmount exceeds the 1000 USDC per-order limit.";
+    } else {
+      parseDecimalAmount(input.stockAmount, 36);
+    }
+  } catch (error) {
+    return error?.message || "A positive swap amount with supported decimal precision is required.";
+  }
+  return null;
+}
 
 function loadStockShieldHtml() {
   const candidates = [
@@ -1175,6 +1200,18 @@ async function requestHandler(req, res) {
           return sendJson(res, statusCode, { error: "Rate limit exceeded. Try again later." });
         }
         const input = await readJson(req);
+        const inputError = validateStockSwapQuoteInput(input, "buy");
+        if (inputError) {
+          statusCode = 400;
+          return sendJson(res, statusCode, {
+            service: "payguard-buy-gate",
+            decision: "BLOCKED",
+            executable: false,
+            transaction: null,
+            safetyProof: false,
+            error: inputError
+          }, { "cache-control": "no-store" });
+        }
         const flags = getStockShieldFeatureFlags();
         const x402 = flags.zeroExX402Enabled === true
           ? await verifyStockShieldX402QuoteProof(input?.x402Proof, {
@@ -1226,6 +1263,18 @@ async function requestHandler(req, res) {
           });
         }
         const input = await readJson(req);
+        const inputError = validateStockSwapQuoteInput(input, "sell");
+        if (inputError) {
+          statusCode = 400;
+          return sendJson(res, statusCode, {
+            service: "payguard-sell-quote",
+            decision: "BLOCKED",
+            quoteReady: false,
+            transaction: null,
+            safetyProof: false,
+            error: inputError
+          }, { "cache-control": "no-store" });
+        }
         const flags = getStockShieldFeatureFlags();
         const x402 = flags.zeroExX402Enabled === true
           ? await verifyStockShieldX402QuoteProof(input?.x402Proof, {
