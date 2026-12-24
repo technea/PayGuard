@@ -18,6 +18,7 @@
 import { proxyStockShieldRequest } from "../stockshield-proxy.mjs";
 import { prepareStockBuyQuote } from "../stockshield-buy-preparation.mjs";
 import { prepareStockSellQuote } from "../stockshield-sell-preparation.mjs";
+import { prepareUsdcSend } from "../usdc-send-intent.mjs";
 import { getStockShieldFeatureFlags } from "../stockshield-feature-flags.mjs";
 import { createCoinbaseOnrampService } from "../coinbase-onramp.mjs";
 import { calculateTrade } from "../../public/assets/js/calculators-core.js";
@@ -989,6 +990,36 @@ export function createStockShieldTools({
             approval_granted: false,
             transaction_broadcast: false
           }
+        });
+      }
+    }),
+    backendTool({
+      name: "prepare_usdc_payment",
+      title: "Prepare a Base USDC transfer",
+      description: "Prepare an unsigned Base Mainnet (8453) USDC transfer for the user's own wallet to review and sign, up to 1000 USDC per transaction. It never signs, submits or broadcasts, and does not check the sender's balance or who controls the recipient. Use for: a user's explicit request to send USDC to an address they supplied.",
+      schema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["from", "to", "amount"],
+        properties: {
+          from: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "The user's connected Base wallet address." },
+          to: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "Recipient address exactly as the user supplied it. Never guess or autocomplete it." },
+          amount: { type: "string", pattern: "^\\d+(\\.\\d{1,6})?$", description: "USDC amount, for example 0.1. Per-transaction limit: 1000." }
+        }
+      },
+      async run(input) {
+        const intent = prepareUsdcSend(input);
+        if (intent.error) {
+          return envelope("prepare_usdc_payment", now, { status: "INVALID_INPUT", errors: [intent.error] });
+        }
+        return envelope("prepare_usdc_payment", now, {
+          status: "OK",
+          data: intent,
+          limitations: [
+            "Unsigned only. The user must check the full recipient address and amount in their wallet before signing; transfers cannot be reversed.",
+            "Balance, gas and recipient ownership were not checked. Address checksum capitalisation was not verified."
+          ],
+          extra: { signing_enabled: false, transaction_broadcast: false }
         });
       }
     }),
@@ -2344,5 +2375,5 @@ export const STOCKSHIELD_TOOL_NAMES = Object.freeze([
   "search_stocks", "get_stock_details", "get_stock_price", "get_stock_liquidity", "get_stock_market_overview",
   "compare_stock_markets", "verify_stock_contract", "get_stock_nav", "get_stock_risk_report", "analyze_stock_quantitative_risk", "analyze_stock_portfolio_risk", "calculate_position", "calculate_risk",
   "prepare_stock_buy_intent", "prepare_stock_sell_quote", "calculate_pre_transaction_safety", "calculate_stock_position_with_atr", "calculate_stock_position_with_historical_risk",
-  "get_usdc_funding_options", "prepare_usdc_funding_quote"
+  "get_usdc_funding_options", "prepare_usdc_funding_quote", "prepare_usdc_payment"
 ]);

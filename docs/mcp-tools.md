@@ -539,3 +539,7 @@ The StockShield-enabled MCP catalog also exposes three read-only tools:
 - `verify_zeroex_x402_settlement`: validates a supplied `PAYMENT-RESPONSE` header and independently checks the Base receipt for exactly one 0.01 USDC transfer from the stated payer to the stated recipient. It does not initiate or retry payment.
 
 All three tools are Base Mainnet only (chain ID 8453). They do not expose private keys, wallet signing, token approvals, transaction submission or broadcast. A successful `eth_call` is not a guarantee of later execution; a challenge validation is not proof of payment; settlement is reported verified only when both the response header and on-chain receipt match.
+
+## prepare_usdc_payment
+
+Returns an unsigned Base Mainnet USDC `transfer` call (`from`, `to`, `amount`), capped at 1000 USDC per transaction (not a daily limit). The user reviews and signs it in their own wallet; PayGuard never signs or broadcasts.
