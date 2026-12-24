@@ -546,13 +546,13 @@
       <div class="section-heading">
         <div class="section-copy">
           <h2>PayGuard-tracked stock P&amp;L</h2>
-          <p class="muted">Unrealized performance for verified PayGuard buys only.</p>
+          <p class="muted">Unrealized and realized performance from verified PayGuard swaps.</p>
         </div>
         <span class="badge">Cost basis reconciliation</span>
       </div>
       <div id="walletPnlSummary" class="muted" aria-live="polite">Connect a Base wallet to calculate verified swap performance.</div>
       <div id="walletPnlRows" style="display:grid;gap:8px;margin-top:10px;"></div>
-      <p class="muted" style="margin:12px 0 0;">P&amp;L is withheld until actual receipt transfers, complete indexed wallet activity, and current balances reconcile. External acquisitions or unmatched transfers are excluded. USDC is treated as $1.00 for this estimate; network fees are excluded. Realized P&amp;L is not tracked because selling is not enabled. Records are stored in this browser only.</p>
+      <p class="muted" style="margin:12px 0 0;">P&amp;L is withheld until actual receipt transfers, complete indexed wallet activity, and current balances reconcile. External acquisitions or unmatched transfers are excluded. USDC is treated as $1.00 for this estimate; network fees are excluded. Realized P&amp;L is derived from verified Base sell receipts and FIFO cost-basis reconciliation; incomplete history is withheld. Records are stored in this browser only.</p>
     </section>
 
     <section id="analysisSection" class="card scanner-card">
@@ -959,7 +959,7 @@
         latestSellContext = null;
         executeBuyBtn.hidden = true;
         walletStatus.textContent = connectedWalletAddress
-          ? "Connected: " + connectedWalletAddress.slice(0, 6) + "..." + connectedWalletAddress.slice(-4) + " · Re-checking network before any purchase."
+          ? "Connected: " + connectedWalletAddress.slice(0, 6) + "..." + connectedWalletAddress.slice(-4) + " · Re-checking network before any swap."
           : "Wallet disconnected. No transaction can be submitted.";
         connectWalletBtn.textContent = connectedWalletAddress ? "Wallet Connected" : "Connect wallet";
         if (connectedWalletAddress) {
@@ -982,7 +982,7 @@
         executeBuyBtn.hidden = true;
         walletStatus.textContent = String(chainId).toLowerCase() === "0x2105"
           ? "Base Mainnet selected. Every transaction still requires wallet approval."
-          : "Wrong network. Switch to Base Mainnet (8453) before buying.";
+          : "Wrong network. Switch to Base Mainnet (8453) before swapping.";
       });
       provider.on("disconnect", () => {
         connectedWalletAddress = null;
