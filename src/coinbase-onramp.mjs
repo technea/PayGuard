@@ -43,7 +43,7 @@ function loadSigningKey(secret) {
     throw diagnosticError("key_type", "CDP_UNSUPPORTED_PEM_KEY_TYPE", { keyFormat: "PEM" });
   }
 
-  const compact = String(secret).replace(/\\s+/g, "");
+  const compact = String(secret).replace(/\s+/g, "");
   if (!/^[A-Za-z0-9+/_-]+={0,2}$/.test(compact)) {
     throw diagnosticError("base64_validation", "CDP_BASE64_FORMAT_INVALID", { keyFormat: "BASE64" });
   }
@@ -182,7 +182,7 @@ export function createCoinbaseOnrampService({
         keyIdPresent: Boolean(keyId),
         secretPresent: Boolean(keySecret),
         secretLength: rawSecret.length,
-        secretWhitespacePresent: /\\s/.test(rawSecret),
+        secretWhitespacePresent: /\s/.test(rawSecret),
         decodedLength: Number.isInteger(error?.decodedLength) ? error.decodedLength : null
       }));
       return { ok:false, statusCode:503, error:"Coinbase CDP authentication could not be initialized. Check the server Secret API Key." };
