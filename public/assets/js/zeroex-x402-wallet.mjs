@@ -552,6 +552,7 @@ export async function requestZeroExX402PriceAndQuote({
     });
     const result = {
       service: "0x-x402-price-and-quote",
+      quoteGeneratedAt: Date.now(),
       paymentNetwork: ZEROEX_X402_NETWORK,
       paymentAsset: ZEROEX_X402_USDC,
       totalPaidAtomic: ZEROEX_X402_MAX_PAIR_AMOUNT,
