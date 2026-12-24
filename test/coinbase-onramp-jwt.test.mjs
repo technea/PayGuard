@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, verify } from "node:crypto";
-import { generateCoinbaseJwt } from "../src/coinbase-onramp.mjs";
+import { generateCoinbaseJwt, createCoinbaseOnrampService } from "../src/coinbase-onramp.mjs";
 
 const sign = apiKeySecret => generateCoinbaseJwt({ apiKeyId: "id", apiKeySecret, requestMethod: "GET", requestPath: "/x" });
 const parts = token => {
@@ -25,6 +25,43 @@ for (const [name, secret] of [
     assert.equal(verify(null, t.data, ed.publicKey, t.signature), true);
   });
 }
+
+test("accepts Ed25519 Base64 secrets with embedded whitespace", () => {
+  const raw = Buffer.concat([seed, pub]).toString("base64");
+  const wrapped = `  ${raw.slice(0, 24)}\\n${raw.slice(24, 48)} \\t${raw.slice(48)}  `;
+  const t = parts(sign(wrapped));
+  assert.equal(t.alg, "EdDSA");
+  assert.equal(verify(null, t.data, ed.publicKey, t.signature), true);
+});
+
+test("accepts unpadded Base64URL Ed25519 secrets", () => {
+  const secret = Buffer.concat([seed, pub]).toString("base64url");
+  const t = parts(sign(secret));
+  assert.equal(t.alg, "EdDSA");
+  assert.equal(verify(null, t.data, ed.publicKey, t.signature), true);
+});
+
+test("reports a safe stage code and never logs CDP credentials", async () => {
+  const keyId = "test-cdp-key-id-must-not-be-logged";
+  const secret = Buffer.alloc(17, 0x41).toString("base64");
+  let captured = "";
+  const originalError = console.error;
+  console.error = (...args) => { captured = args.join(" "); };
+  try {
+    const service = createCoinbaseOnrampService({
+      env: { CDP_API_KEY_ID: keyId, CDP_API_KEY_SECRET: secret }
+    });
+    const result = await service.loadConfig();
+    assert.equal(result.statusCode, 503);
+  } finally {
+    console.error = originalError;
+  }
+  assert.match(captured, /coinbase_cdp_jwt_init_failed/);
+  assert.match(captured, /CDP_ED25519_KEY_LENGTH_INVALID/);
+  assert.match(captured, /"decodedLength":17/);
+  assert.doesNotMatch(captured, new RegExp(keyId));
+  assert.doesNotMatch(captured, new RegExp(secret));
+});
 
 test("still signs P-256 PEM keys with ES256", () => {
   const ec = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
