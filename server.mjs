@@ -1232,6 +1232,7 @@ async function requestHandler(req, res) {
             signingEnabled: false,
             transactionBroadcast: false,
             x402PaymentVerified: false,
+            safetyProof: false,
             error: x402.error || "A server-verified paid 0x x402 Price + Quote pair is required."
           }, { "cache-control": "no-store" });
         }
