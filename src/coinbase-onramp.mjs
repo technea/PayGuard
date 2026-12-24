@@ -160,8 +160,10 @@ export function createCoinbaseOnrampService({
   jwtGenerator = generateCoinbaseJwt, timeoutMs = 10000
 } = {}) {
   async function request(method, path, body) {
-    const keyId = String(env?.CDP_API_KEY_ID || "").trim();
-    const keySecret = String(env?.CDP_API_KEY_SECRET || "").trim();
+    // Accept both PayGuard's canonical names and Coinbase CDP JSON field names.
+    // Canonical variables take precedence when both are configured.
+    const keyId = String(env?.CDP_API_KEY_ID || env?.id || "").trim();
+    const keySecret = String(env?.CDP_API_KEY_SECRET || env?.privateKey || "").trim();
     if (!keyId || !keySecret) return { ok:false, statusCode:503, error:"Coinbase Onramp is not configured. Add CDP_API_KEY_ID and CDP_API_KEY_SECRET as server-only environment variables." };
     let jwt;
     try {
@@ -172,7 +174,7 @@ export function createCoinbaseOnrampService({
       const errorCode = typeof error?.code === "string" && /^CDP_[A-Z0-9_]{1,72}$/.test(error.code)
         ? error.code : "CDP_JWT_INIT_FAILED";
       const keyFormat = ["PEM", "BASE64"].includes(error?.keyFormat) ? error.keyFormat : "unknown";
-      const rawSecret = String(env?.CDP_API_KEY_SECRET || "");
+      const rawSecret = String(env?.CDP_API_KEY_SECRET || env?.privateKey || "");
       console.error("[PayGuard CDP] JWT initialization failed", JSON.stringify({
         event: "coinbase_cdp_jwt_init_failed",
         stage,
