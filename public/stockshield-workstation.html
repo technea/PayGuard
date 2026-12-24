@@ -1150,7 +1150,9 @@
         symbol: stock.symbol,
         name: stock.name,
         usdcAmount: swapAmount.value.trim(),
-        decimals: stock.decimals
+        decimals: stock.decimals,
+        preparedGate: gate,
+        expiresAt: gate.expiresAt
       } : null;
       executeBuyBtn.hidden = !gate.executable || !executionEnabled;
       executeBuyBtn.disabled = !gate.executable || !executionEnabled;
@@ -1182,7 +1184,9 @@
         symbol: stock.symbol,
         name: stock.name,
         stockAmount: swapAmount.value.trim(),
-        decimals: stock.decimals
+        decimals: stock.decimals,
+        preparedGate: gate,
+        expiresAt: gate.expiresAt
       } : null;
       executeBuyBtn.hidden = !latestSellContext;
       executeBuyBtn.disabled = !latestSellContext;
@@ -1733,7 +1737,9 @@
           .find(item => item.contract_address?.toLowerCase() === context.stockAddress.toLowerCase());
         if (!stock) throw new Error("Stock is no longer available in the official Coinbase reference directory.");
         const sellAmountAtomic = parseUnits(context.stockAmount, context.decimals);
-        let gate = await fetchFreshSellGate(stock, context.stockAmount);
+        let gate = context.preparedGate && Date.parse(context.expiresAt) > Date.now()
+          ? context.preparedGate
+          : await fetchFreshSellGate(stock, context.stockAmount);
         sellWalletHelpers.assertReadySellGate(gate, {
           walletAddress, stockAddress: context.stockAddress, sellAmountAtomic
         });
@@ -1910,7 +1916,9 @@
         const stock = [...discoveredStocks, ...tokenizedStockDirectory].find(item => item.contract_address?.toLowerCase() === context.stockAddress.toLowerCase());
         if (!stock) throw new Error("Stock is no longer available in the official directory.");
         const sellAmountAtomic = parseUnits(context.usdcAmount, 6);
-        let gate = await fetchFreshBuyGate(stock, context.usdcAmount);
+        let gate = context.preparedGate && Date.parse(context.expiresAt) > Date.now()
+          ? context.preparedGate
+          : await fetchFreshBuyGate(stock, context.usdcAmount);
         walletHelpers.assertReadyBuyGate(gate, { walletAddress, stockAddress: context.stockAddress, sellAmountAtomic: sellAmountAtomic.toString() });
         let approvalHash = null;
 
