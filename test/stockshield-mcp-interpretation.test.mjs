@@ -605,7 +605,8 @@ test("every tool result carries an interpretation and keeps read-only/advisory f
     prepare_stock_sell_quote: { stockAddress: ADDR, taker: ADDR, stockAmount: "1" },
     get_usdc_funding_options: { country: "PK" },
     prepare_usdc_funding_quote: { country: "PK", paymentAmount: "10.50", paymentCurrency: "USD", paymentMethod: "CARD", destinationAddress: ADDR },
-    calculate_pre_transaction_safety: { transactionType: "swap", chainId: 8453, inputAmount: 1, inputAssetSymbol: "USDC", inputAssetPriceUsd: 1, tokenIdentityStatus: "VERIFIED", contractAuditStatus: "VERIFIED", spenderStatus: "VERIFIED" }
+    calculate_pre_transaction_safety: { transactionType: "swap", chainId: 8453, inputAmount: 1, inputAssetSymbol: "USDC", inputAssetPriceUsd: 1, tokenIdentityStatus: "VERIFIED", contractAuditStatus: "VERIFIED", spenderStatus: "VERIFIED" },
+    prepare_usdc_payment: { from: ADDR, to: "0x2222222222222222222222222222222222222222", amount: "0.1" }
   };
   assert.deepEqual(Object.keys(samples).sort(), [...STOCKSHIELD_TOOL_NAMES].sort());
   for (const [name, args] of Object.entries(samples)) {
