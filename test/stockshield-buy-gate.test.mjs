@@ -271,7 +271,7 @@ const heldMarketClosedInspection = (over = {}) => verifiedInspection({
     reference_source: "Coinbase NAV",
     reference_updated_at: "2026-12-24T21:00:00Z",
     reference_price_usd: 200,
-    freshness: { classification: "HELD_MARKET_CLOSED", blocking_reason: "COINBASE_NAV_HELD_MARKET_CLOSED" }
+    freshness: { classification: "HELD_MARKET_CLOSED", blocking_reason: "COINBASE_NAV_HELD_MARKET_CLOSED", open_market_seconds_since_update: 0, heartbeat_seconds: 86400, grace_seconds: 300, feed_window_open: false }
   },
   ...over
 });
@@ -380,7 +380,7 @@ test("market closed: stale/risk oracle status is not converted into a warning", 
       reference_source: "Coinbase NAV",
       reference_updated_at: "2026-12-24T21:00:00Z",
       reference_price_usd: 200,
-      freshness: { classification: "HELD_MARKET_CLOSED", blocking_reason: "COINBASE_NAV_HELD_MARKET_CLOSED" }
+      freshness: { classification: "HELD_MARKET_CLOSED", blocking_reason: "COINBASE_NAV_HELD_MARKET_CLOSED", open_market_seconds_since_update: 0, heartbeat_seconds: 86400, grace_seconds: 300, feed_window_open: false }
     } }),
     amount: "21000000",
     marketClosedPriceAcknowledged: true
