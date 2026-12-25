@@ -1058,6 +1058,7 @@
       const provider = getWalletProvider();
       if (!provider) throw new Error("Connect your Coinbase Wallet through PayGuard Dashboard.");
       const walletAddress = await verifyWalletContext(provider);
+      await (await import("/assets/js/wallet-connect.mjs")).assertTradableWallet(provider, walletAddress);
       const x402 = await import("/assets/js/zeroex-x402-wallet.mjs");
       swapQuoteStatus.textContent = "Confirming the separate 0.02 USDC x402 fee for a paid 0x Price + firm Quote...";
       const proof = await x402.requestZeroExX402PriceAndQuote({
@@ -1729,6 +1730,7 @@
           getStockSellWalletHelpers()
         ]);
         const walletAddress = await verifyWalletContext(provider);
+        await (await import("/assets/js/wallet-connect.mjs")).assertTradableWallet(provider, walletAddress);
         const stock = [...discoveredStocks, ...tokenizedStockDirectory]
           .find(item => item.contract_address?.toLowerCase() === context.stockAddress.toLowerCase());
         if (!stock) throw new Error("Stock is no longer available in the official Coinbase reference directory.");
@@ -1909,6 +1911,7 @@
         if (!provider) throw new Error("Connect your Coinbase Wallet through PayGuard Dashboard.");
         const walletHelpers = await getStockBuyWalletHelpers();
         const walletAddress = await verifyWalletContext(provider);
+        await (await import("/assets/js/wallet-connect.mjs")).assertTradableWallet(provider, walletAddress);
         const stock = [...discoveredStocks, ...tokenizedStockDirectory].find(item => item.contract_address?.toLowerCase() === context.stockAddress.toLowerCase());
         if (!stock) throw new Error("Stock is no longer available in the official directory.");
         const sellAmountAtomic = parseUnits(context.usdcAmount, 6);

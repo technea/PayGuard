@@ -1126,6 +1126,7 @@
       if (!provider) throw new Error("Connect your Coinbase Wallet through PayGuard Dashboard.");
       const helpers = await getWalletHelpers();
       const walletAddress = await verifyWalletContext(provider);
+      await (await import("/assets/js/wallet-connect.mjs")).assertTradableWallet(provider, walletAddress);
       if (!x402PaidContextMatches("BUY", context.stockAddress, context.usdcAmount)) {
         throw new Error("A matching paid Base x402 price + firm quote pair is required before any buy approval or transaction.");
       }
@@ -1377,6 +1378,7 @@
       if (!provider) throw new Error("Connect your Coinbase Wallet through PayGuard Dashboard.");
       const helpers = await import("/assets/js/stockshield-sell-wallet.mjs");
       const walletAddress = await verifyWalletContext(provider);
+      await (await import("/assets/js/wallet-connect.mjs")).assertTradableWallet(provider, walletAddress);
       if (!x402PaidContextMatches("SELL", context.stockAddress, context.stockAmount)) {
         throw new Error("A matching paid Base x402 price + firm quote pair is required before any stock approval or sale transaction.");
       }
@@ -1586,6 +1588,7 @@
       const provider = getWalletProvider();
       if (!provider || !connectedWalletAddress) throw new Error("Connect your Coinbase Wallet through PayGuard Dashboard.");
       const walletAddress = await verifyWalletContext(provider);
+      await (await import("/assets/js/wallet-connect.mjs")).assertTradableWallet(provider, walletAddress);
       const stock = selectedStock();
       if (!stock) throw new Error("Select a supported Coinbase tokenized stock.");
       const amount = kind === "BUY" ? String($amount.value || "").trim() : String($sellAmount.value || "").trim();
