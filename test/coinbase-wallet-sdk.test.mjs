@@ -12,20 +12,20 @@ test("PayGuard pins the official Coinbase Wallet SDK", () => {
 });
 
 test("official browser bundle is copied into PayGuard same-origin public assets", () => {
-  assert.match(build, /node_modules\\/@base-org\\/account\\/dist\\/base-account\\.min\\.js/);
-  assert.match(build, /public\\/assets\\/js\\/base-account\\.min\\.js/);
-  assert.match(html, /src="\\/assets\\/js\\/base-account\\.min\\.js\\?v=coinbase-wallet-sdk-2\\.6\\.0"/);
+  assert.ok(build.includes("node_modules/@base-org/account/dist/base-account.min.js"));
+  assert.ok(build.includes("public/assets/js/base-account.min.js"));
+  assert.ok(html.includes('/assets/js/base-account.min.js?v=coinbase-wallet-sdk-2.6.0'));
 });
 
 test("Coinbase provider initializes only on explicit connect and is restricted to Base Mainnet", () => {
-  assert.match(client, /window\\.createBaseAccountSDK/);
-  assert.match(client, /appName: "PayGuard"/);
-  assert.match(client, /appChainIds: \\[8453\\]/);
-  assert.match(client, /preference: \\{ telemetry: false \\}/);
-  assert.match(client, /provider\\.request\\(\\{ method: "eth_requestAccounts" \\}\\)/);
-  assert.match(client, /wallet_switchEthereumChain/);
-  assert.doesNotMatch(client, /window\\.ethereum/);
+  assert.ok(client.includes("window.createBaseAccountSDK"));
+  assert.ok(client.includes('appName: "PayGuard"'));
+  assert.ok(client.includes("appChainIds: [8453]"));
+  assert.ok(client.includes("preference: { telemetry: false }"));
+  assert.ok(client.includes('provider.request({ method: "eth_requestAccounts" })'));
+  assert.ok(client.includes("wallet_switchEthereumChain"));
+  assert.ok(!client.includes("window.ethereum"));
   assert.doesNotMatch(client, /privateKey|mnemonic|seedPhrase/i);
-  assert.match(client, /Connect Coinbase Wallet/);
-  assert.match(client, /disconnectBaseWallet/);
+  assert.ok(client.includes("Connect Coinbase Wallet"));
+  assert.ok(client.includes("disconnectBaseWallet"));
 });
