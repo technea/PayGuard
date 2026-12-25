@@ -29,7 +29,11 @@ test("PayGuard Claude MCP App exposes the wallet UI and binds only a public addr
 
   const initialized = await rpc("initialize", {
     protocolVersion: "2025-11-25",
-    capabilities: {},
+    capabilities: {
+      extensions: {
+        "io.modelcontextprotocol/ui": { mimeTypes: ["text/html;profile=mcp-app"] }
+      }
+    },
     clientInfo: { name: "wallet-app-test", version: "1.0.0" }
   });
   assert.equal(initialized.protocolVersion, "2025-11-25");
