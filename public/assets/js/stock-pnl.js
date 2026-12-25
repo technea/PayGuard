@@ -62,7 +62,7 @@
   let onrampLoading = false;
   let walletProvider = null;
   let connectedWalletAddress = null;
-  let walletEventsBound = false;
+  let walletEventsBound = new WeakSet();
   let stockBuyFeatureFlags = {
     buyQuoteEnabled: false,
     buyExecutionEnabled: false,
@@ -907,9 +907,11 @@
   }
 
   function bindWalletEvents(provider) {
-    if (walletEventsBound || typeof provider?.on !== "function") return;
-    walletEventsBound = true;
-    provider.on("accountsChanged", accounts => {
+    if (walletEventsBound.has(provider) || typeof provider?.on !== "function") return;
+    walletEventsBound.add(provider);
+    // Ignore events from a wallet the user has since switched away from.
+    const on = (name, handler) => provider.on(name, value => { if (provider === walletProvider) handler(value); });
+    on("accountsChanged", accounts => {
       connectedWalletAddress = Array.isArray(accounts) && ADDRESS_RE.test(accounts[0] || "") ? accounts[0] : null;
       latestX402PaidContext = null;
       activeX402Intent = null;
@@ -924,7 +926,7 @@
       if (connectedWalletAddress) refreshWalletDashboard().catch(() => {});
       updateControlAvailability();
     });
-    provider.on("chainChanged", chainId => {
+    on("chainChanged", chainId => {
       latestX402PaidContext = null;
       activeX402Intent = null;
       latestBuyContext = null;
@@ -938,7 +940,7 @@
         : "Wrong network. Switch to Base Mainnet (8453) before requesting a purchase.";
       updateControlAvailability();
     });
-    provider.on("disconnect", () => {
+    on("disconnect", () => {
       connectedWalletAddress = null;
       latestX402PaidContext = null;
       activeX402Intent = null;
@@ -969,11 +971,13 @@
     renderWalletPnl();
   }
 
-  async function connectBaseWallet() {
+  async function connectBaseWallet(walletKind) {
     $connect.disabled = true;
     try {
-      const provider = getWalletProvider();
-      if (!provider) throw new Error("No compatible wallet was detected. Open PayGuard in a Base-compatible wallet or install a wallet extension.");
+      const provider = walletKind === "base-account"
+        ? await (await import("/assets/js/wallet-connect.mjs")).loadBaseAccountProvider()
+        : window.ethereum;
+      if (!provider || typeof provider.request !== "function") throw new Error("No compatible wallet was detected. Install a wallet extension or open PayGuard in a Base-compatible wallet.");
       const accounts = await provider.request({ method: "eth_requestAccounts" });
       if (!Array.isArray(accounts) || !accounts[0] || !ADDRESS_RE.test(accounts[0])) throw new Error("The wallet did not return a valid EVM address.");
       let chainId = await provider.request({ method: "eth_chainId" });
@@ -984,12 +988,16 @@
       if (String(chainId).toLowerCase() !== BASE_CHAIN_ID) throw new Error("Switch your wallet to Base Mainnet (8453) to continue.");
       walletProvider = provider;
       bindWalletEvents(provider);
+      latestBuyContext = null;
+      latestSellContext = null;
       connectedWalletAddress = accounts[0];
       latestX402PaidContext = null;
       activeX402Intent = null;
       $("metric-network").textContent = "Base Mainnet · 8453";
       $walletStatus.textContent = "Connected " + shortAddress(connectedWalletAddress) + " · Base Mainnet · Non-custodial wallet";
-      setNotice($("walletNotice"), "Wallet connected. Balances and activity may now be read. Every token approval and stock purchase still needs your wallet confirmation.", "ok");
+      setNotice($("walletNotice"), walletKind === "base-account"
+        ? "Base Account connected for viewing only. Trading with smart wallets is not supported yet."
+        : "Wallet connected. Balances and activity may now be read. Every token approval and stock purchase still needs your wallet confirmation.", "ok");
       updateControlAvailability();
       await refreshWalletDashboard();
     } catch (error) {
@@ -1054,7 +1062,7 @@
     $quoteResult.textContent = "";
     try {
       await loadFeatureFlags();
-      if (!connectedWalletAddress) throw new Error("Connect your Base wallet first.");
+      if (!connectedWalletAddress) throw new Error("Connect your Coinbase Wallet through PayGuard Dashboard.");
       if (!stockBuyFeatureFlags.buyQuoteEnabled) throw new Error("The server-side quote feature is disabled.");
       const stock = selectedStock();
       if (!stock) throw new Error("Select a supported tokenized stock.");
@@ -1126,9 +1134,10 @@
       await loadFeatureFlags();
       if (!stockBuyFeatureFlags.buyExecutionEnabled) throw new Error("Wallet execution is disabled for this deployment.");
       const provider = getWalletProvider();
-      if (!provider) throw new Error("Wallet provider unavailable. Reconnect your Base wallet.");
+      if (!provider) throw new Error("Connect your Coinbase Wallet through PayGuard Dashboard.");
       const helpers = await getWalletHelpers();
       const walletAddress = await verifyWalletContext(provider);
+      await (await import("/assets/js/wallet-connect.mjs")).assertTradableWallet(provider, walletAddress);
       if (!x402PaidContextMatches("BUY", context.stockAddress, context.usdcAmount)) {
         throw new Error("A matching paid Base x402 price + firm quote pair is required before any buy approval or transaction.");
       }
@@ -1304,7 +1313,7 @@
     $sellResult.textContent = "";
     try {
       await loadFeatureFlags();
-      if (!connectedWalletAddress) throw new Error("Connect your Base wallet first.");
+      if (!connectedWalletAddress) throw new Error("Connect your Coinbase Wallet through PayGuard Dashboard.");
       if (!stockBuyFeatureFlags.buyQuoteEnabled) throw new Error("Server-side quote preparation is disabled.");
       const stock = selectedStock();
       if (!stock) throw new Error("Select a supported Coinbase tokenized stock.");
@@ -1377,9 +1386,10 @@
         throw new Error("Stock sell wallet execution is disabled by the server feature flag.");
       }
       const provider = getWalletProvider();
-      if (!provider) throw new Error("Wallet provider unavailable. Reconnect your Base wallet.");
+      if (!provider) throw new Error("Connect your Coinbase Wallet through PayGuard Dashboard.");
       const helpers = await import("/assets/js/stockshield-sell-wallet.mjs");
       const walletAddress = await verifyWalletContext(provider);
+      await (await import("/assets/js/wallet-connect.mjs")).assertTradableWallet(provider, walletAddress);
       if (!x402PaidContextMatches("SELL", context.stockAddress, context.stockAmount)) {
         throw new Error("A matching paid Base x402 price + firm quote pair is required before any stock approval or sale transaction.");
       }
@@ -1587,8 +1597,9 @@
       await loadFeatureFlags();
       if (!stockBuyFeatureFlags.zeroExX402Enabled) throw new Error("The paid 0x x402 client is disabled by the server feature flag.");
       const provider = getWalletProvider();
-      if (!provider || !connectedWalletAddress) throw new Error("Connect your Base wallet first.");
+      if (!provider || !connectedWalletAddress) throw new Error("Connect your Coinbase Wallet through PayGuard Dashboard.");
       const walletAddress = await verifyWalletContext(provider);
+      await (await import("/assets/js/wallet-connect.mjs")).assertTradableWallet(provider, walletAddress);
       const stock = selectedStock();
       if (!stock) throw new Error("Select a supported Coinbase tokenized stock.");
       const amount = kind === "BUY" ? String($amount.value || "").trim() : String($sellAmount.value || "").trim();
@@ -1675,6 +1686,7 @@
   }
 
   $connect.addEventListener("click", connectBaseWallet);
+  $("connectBaseAccountBtn")?.addEventListener("click", () => connectBaseWallet("base-account"));
   $refresh.addEventListener("click", refreshWalletDashboard);
   $stock.addEventListener("change", () => {
     latestBuyContext = null;

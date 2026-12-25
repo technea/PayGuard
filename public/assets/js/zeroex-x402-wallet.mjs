@@ -1,4 +1,6 @@
 export const ZEROEX_X402_BASE_URL = "https://agent.api.0x.org/v1/x402";
+import { assertTradableWallet } from "./wallet-connect.mjs";
+
 export const ZEROEX_X402_PRICE_PATH = "/swap-allowance-holder-price/";
 export const ZEROEX_X402_QUOTE_PATH = "/swap-allowance-holder-quote/";
 export const ZEROEX_X402_NETWORK = "eip155:8453";
@@ -302,6 +304,7 @@ export function createInjectedWalletEvmSigner(provider, walletAddress, getActive
         primaryType: typedData.primaryType,
         message
       });
+      await assertTradableWallet(provider, wallet);
       const signature = await provider.request({
         method: "eth_signTypedData_v4",
         params: [wallet, JSON.stringify(payload)]

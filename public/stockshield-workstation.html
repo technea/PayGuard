@@ -496,7 +496,7 @@
     </section>
     <section id="walletSection" class="card">
       <div class="section-heading"><div><h2>Connect your Base wallet</h2><p class="muted">Your wallet stays non-custodial. PayGuard prepares and risk-checks a quote; your wallet alone approves and signs each transaction.</p></div></div>
-      <div class="wallet-row"><div style="flex:1;min-width:180px;"><h2 style="margin:0;font-size:16px;">Base Wallet</h2><div id="walletStatus" class="muted">Not connected · No wallet access until you connect.</div></div><button id="connectWalletBtn" type="button"> Connect wallet</button></div>
+      <div class="wallet-row"><div style="flex:1;min-width:180px;"><h2 style="margin:0;font-size:16px;">Base Wallet</h2><div id="walletStatus" class="muted">Not connected · No wallet access until you connect.</div></div><button id="connectWalletBtn" type="button"> Connect wallet</button><button id="connectBaseAccountBtn" class="secondary" type="button">Base Account (view only)</button></div>
     </section>
 
 
@@ -689,7 +689,7 @@
     const USDC_BASE = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
     let connectedWalletAddress = null;
     let walletProvider = null;
-    let walletEventsBound = false;
+    let walletEventsBound = new WeakSet();
     let latestBuyContext = null;
     let latestSellContext = null;
     let latestX402PaymentSummary = null;
@@ -945,15 +945,16 @@
 
     function getWalletProvider() {
       if (walletProvider && typeof walletProvider.request === "function") return walletProvider;
-      // EIP-1193 provider supplied by the user's installed Base/Coinbase Wallet or another compatible wallet.
       if (window.ethereum && typeof window.ethereum.request === "function") walletProvider = window.ethereum;
       return walletProvider;
     }
 
     function bindWalletEvents(provider) {
-      if (walletEventsBound || typeof provider?.on !== "function") return;
-      walletEventsBound = true;
-      provider.on("accountsChanged", (accounts) => {
+      if (walletEventsBound.has(provider) || typeof provider?.on !== "function") return;
+      walletEventsBound.add(provider);
+      // Ignore events from a wallet the user has since switched away from.
+      const on = (name, handler) => provider.on(name, value => { if (provider === walletProvider) handler(value); });
+      on("accountsChanged", (accounts) => {
         connectedWalletAddress = Array.isArray(accounts) && ADDRESS_RE.test(accounts[0] || "") ? accounts[0] : null;
         latestBuyContext = null;
         latestSellContext = null;
@@ -976,7 +977,7 @@
           renderWalletPnlDashboard().catch(() => {});
         }
       });
-      provider.on("chainChanged", (chainId) => {
+      on("chainChanged", (chainId) => {
         latestBuyContext = null;
         latestSellContext = null;
         executeBuyBtn.hidden = true;
@@ -984,7 +985,7 @@
           ? "Base Mainnet selected. Every transaction still requires wallet approval."
           : "Wrong network. Switch to Base Mainnet (8453) before swapping.";
       });
-      provider.on("disconnect", () => {
+      on("disconnect", () => {
         connectedWalletAddress = null;
         latestBuyContext = null;
         latestSellContext = null;
@@ -1005,11 +1006,13 @@
       });
     }
 
-    async function connectBaseWallet() {
+    async function connectBaseWallet(walletKind) {
       connectWalletBtn.disabled = true;
       try {
-        const provider = getWalletProvider();
-        if (!provider) throw new Error("No compatible wallet detected. Open this page in a Base-compatible wallet or install Coinbase Wallet.");
+        const provider = walletKind === "base-account"
+          ? await (await import("/assets/js/wallet-connect.mjs")).loadBaseAccountProvider()
+          : window.ethereum;
+        if (!provider || typeof provider.request !== "function") throw new Error("No compatible wallet was detected. Install a wallet extension or open PayGuard in a Base-compatible wallet.");
         const accounts = await provider.request({ method: "eth_requestAccounts" });
         if (!Array.isArray(accounts) || !accounts[0] || !ADDRESS_RE.test(accounts[0])) throw new Error("Wallet did not return a valid EVM address.");
         let chainId = await provider.request({ method: "eth_chainId" });
@@ -1022,6 +1025,8 @@
         if (String(chainId).toLowerCase() !== "0x2105") throw new Error("Wallet is not connected to Base Mainnet (8453).");
         walletProvider = provider;
         bindWalletEvents(provider);
+        latestBuyContext = null;
+        latestSellContext = null;
         connectedWalletAddress = accounts[0];
         walletStatus.textContent = "Connected: " + connectedWalletAddress.slice(0, 6) + "..." + connectedWalletAddress.slice(-4) + " · Base Mainnet · Non-custodial";
         connectWalletBtn.textContent = "Wallet Connected";
@@ -1060,8 +1065,9 @@
         throw new Error("PayGuard x402 paid-quote integration is disabled or has no trusted 0x payment recipient. No swap quote was requested.");
       }
       const provider = getWalletProvider();
-      if (!provider) throw new Error("Connect your Base wallet before requesting a paid 0x quote.");
+      if (!provider) throw new Error("Connect your Coinbase Wallet through PayGuard Dashboard.");
       const walletAddress = await verifyWalletContext(provider);
+      await (await import("/assets/js/wallet-connect.mjs")).assertTradableWallet(provider, walletAddress);
       const x402 = await import("/assets/js/zeroex-x402-wallet.mjs");
       swapQuoteStatus.textContent = "Confirming the separate 0.02 USDC x402 fee for a paid 0x Price + firm Quote...";
       const proof = await x402.requestZeroExX402PriceAndQuote({
@@ -1727,12 +1733,13 @@
         await loadStockShieldFeatureFlags();
         if (!stockBuyFeatureFlags.sellExecutionEnabled) throw new Error("Wallet sell execution is disabled by STOCKSHIELD_SELL_EXECUTION_ENABLED.");
         const provider = getWalletProvider();
-        if (!provider) throw new Error("Wallet provider is unavailable. Reconnect your Base wallet.");
+        if (!provider) throw new Error("Connect your Coinbase Wallet through PayGuard Dashboard.");
         const [walletHelpers, sellWalletHelpers] = await Promise.all([
           getStockBuyWalletHelpers(),
           getStockSellWalletHelpers()
         ]);
         const walletAddress = await verifyWalletContext(provider);
+        await (await import("/assets/js/wallet-connect.mjs")).assertTradableWallet(provider, walletAddress);
         const stock = [...discoveredStocks, ...tokenizedStockDirectory]
           .find(item => item.contract_address?.toLowerCase() === context.stockAddress.toLowerCase());
         if (!stock) throw new Error("Stock is no longer available in the official Coinbase reference directory.");
@@ -1910,9 +1917,10 @@
         await loadStockShieldFeatureFlags();
         if (!stockBuyFeatureFlags.buyExecutionEnabled) throw new Error("Wallet execution is disabled. Enable STOCKSHIELD_BUY_EXECUTION_ENABLED only after staging validation.");
         const provider = getWalletProvider();
-        if (!provider) throw new Error("Wallet provider is unavailable. Reconnect your Base wallet.");
+        if (!provider) throw new Error("Connect your Coinbase Wallet through PayGuard Dashboard.");
         const walletHelpers = await getStockBuyWalletHelpers();
         const walletAddress = await verifyWalletContext(provider);
+        await (await import("/assets/js/wallet-connect.mjs")).assertTradableWallet(provider, walletAddress);
         const stock = [...discoveredStocks, ...tokenizedStockDirectory].find(item => item.contract_address?.toLowerCase() === context.stockAddress.toLowerCase());
         if (!stock) throw new Error("Stock is no longer available in the official directory.");
         const sellAmountAtomic = parseUnits(context.usdcAmount, 6);
@@ -2256,6 +2264,7 @@
     loadTokenizedStockDirectory();
     loadStockShieldFeatureFlags().catch(() => {});
     connectWalletBtn.addEventListener("click", connectBaseWallet);
+    document.getElementById("connectBaseAccountBtn").addEventListener("click", () => connectBaseWallet("base-account"));
     getSwapQuoteBtn.addEventListener("click", requestStockSwapQuote);
     const clearSwapAction = () => {
       latestBuyContext = null;

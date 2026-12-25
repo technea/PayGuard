@@ -168,6 +168,7 @@ test("wallet signer permits only exact Base USDC EIP-3009 authorization to the c
   const requests = [];
   let active = { payTo: RECIPIENT };
   const provider = { request: async request => {
+    if (request.method === "eth_getCode") return "0x"; // a plain (EOA) wallet
     requests.push(request);
     return "0x" + "11".repeat(65);
   }};

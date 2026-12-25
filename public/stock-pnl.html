@@ -29,7 +29,7 @@
 <link rel="stylesheet" href="/assets/css/payguard-workspace-nav.css?v=workspace-nav-v4">
 <script src="/assets/js/dashboard-shell.js?v=icon-only-theme-20261219" defer></script>
 <link rel="stylesheet" href="/assets/css/payguard-design-system.css?v=icon-only-theme-20261219">
-<script src="/assets/js/stock-pnl.js?v=existing-dashboard-v1" defer></script>
+<script src="/assets/js/stock-pnl.js?v=base-account-v2" defer></script>
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner">
@@ -64,7 +64,7 @@
   <div class="grid-two">
    <section class="panel" aria-labelledby="wallet-title">
     <div class="panel-head"><div><span class="step-label">STEP 01 · WALLET</span><h2 id="wallet-title">Connect your Base wallet</h2><p>Your address is used to read balances and prepare a purchase. PayGuard never receives your private key or seed phrase.</p></div><span class="status warn" id="wallet-badge">DISCONNECTED</span></div>
-    <div class="panel-body"><div class="summary-line" id="walletStatus" role="status" aria-live="polite">No wallet access until you select Connect wallet.</div><div class="actions"><button class="primary-button" id="connectWalletBtn" type="button">Connect wallet</button><button class="secondary-button" id="refreshWalletDashboardBtn" type="button" disabled>Refresh wallet data</button></div><div class="notice" id="walletNotice">Base Mainnet (chain ID 8453) is required. Every approval and purchase requires a separate confirmation in your wallet.</div></div>
+    <div class="panel-body"><div class="summary-line" id="walletStatus" role="status" aria-live="polite">No wallet access until you select Connect wallet.</div><div class="actions"><button class="primary-button" id="connectWalletBtn" type="button">Connect wallet</button><button class="secondary-button" id="connectBaseAccountBtn" type="button">Base Account (view only)</button><button class="secondary-button" id="refreshWalletDashboardBtn" type="button" disabled>Refresh wallet data</button></div><div class="notice" id="walletNotice">Base Mainnet (chain ID 8453) is required. Every approval and purchase requires a separate confirmation in your wallet.</div></div>
    </section>
    <section class="panel" aria-labelledby="buy-title">
     <div class="panel-head"><div><span class="step-label">STEP 02 · PURCHASE REVIEW</span><h2 id="buy-title">Buy a tokenized stock</h2><p>Choose a supported Base stock and USDC amount. Cloud checks and quote preparation run before the wallet is asked to approve anything.</p></div><span class="status" id="buy-badge">NOT STARTED</span></div>
