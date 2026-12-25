@@ -5,7 +5,7 @@ import plugin from "../src/plugin.mjs";
 import { createMcpHttpHandler } from "../src/mcp/streamable-http.mjs";
 
 test("PayGuard Claude MCP App exposes the wallet UI and binds only a public address to its MCP session", async t => {
-  const handler = createMcpHttpHandler({ targetPlugin: plugin, allowedHosts: ["127.0.0.1"] });
+  const handler = createMcpHttpHandler({ targetPlugin: plugin, allowedHosts: ["127.0.0.1"], enableWalletApp: true });
   const server = http.createServer(handler.handleRequest);
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   t.after(() => new Promise(resolve => server.close(resolve)));
