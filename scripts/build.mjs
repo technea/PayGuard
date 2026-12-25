@@ -317,7 +317,7 @@ function toStockShieldMarketClosedBuyCJS(esmCode) {
     .replace(/^export\s+async\s+function\s+([a-zA-Z0-9_$]+)/gm, 'async function $1')
     .replace(/^export\s+function\s+([a-zA-Z0-9_$]+)/gm, 'function $1')
     .replace(/^export\s+const\s+([a-zA-Z0-9_$]+)/gm, 'const $1');
-  cjs += "\\nmodule.exports = { isHeldMarketClosedNav, getMarketClosedMaxPriceDiffPct, evaluateMarketClosedBuyPrice };\\n";
+  cjs += "\nmodule.exports = { isHeldMarketClosedNav, getMarketClosedMaxPriceDiffPct, evaluateMarketClosedBuyPrice };\n";
   return cjs;
 }
 
