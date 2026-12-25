@@ -1388,14 +1388,19 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
   const warnings = checks.filter(c => c.status === "WARNING");
   // No acknowledgement bypass exists for missing risk, RPC, simulation, calldata or other checks.
   const executable = failed.length === 0 && unknown.length === 0 && warnings.length === 0;
+  const onlyMarketClosedWarning = marketClosedOracleOnly &&
+    marketClosedPriceAcknowledged !== true &&
+    failed.length === 0 &&
+    unknown.length === 0 &&
+    warnings.length === 1 &&
+    warnings[0].id === "market_closed_nav_price_confirmation";
 
   const approval = executable && n.issues?.allowance
     ? { required: true, token: BASE_USDC_ADDRESS, spender: ZEROEX_ALLOWANCE_HOLDER_BASE, amount: String(sellAmount), note: "Approve the exact amount only, never an unlimited allowance." }
     : { required: false };
   return {
     executable,
-    decision: executable ? "READY_FOR_USER_SIGNATURE"
-      : (marketClosedOracleOnly && marketClosedPriceAcknowledged !== true ? "WARNING" : "BLOCKED"),
+    decision: executable ? "READY_FOR_USER_SIGNATURE" : (onlyMarketClosedWarning ? "WARNING" : "BLOCKED"),
     blockedBy: failed.map(c => c.id).concat(unknown.map(c => c.id), warnings.map(c => c.id)),
     securityGate: stockSecurity,
     checks,
