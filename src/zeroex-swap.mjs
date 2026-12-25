@@ -1300,20 +1300,7 @@ export function parseDecimalAmount(value, decimals) {
  * and PayGuard never signs or sends it: the user's own wallet does. Missing or unknown evidence is never a pass.
  * `requiredAcknowledgements` lists limitations the user must accept before signing; they never become a pass.
  */
-export function evaluateBuyExecutability({
-  stockAddress,
-  sellAmount,
-  taker,
-  slippageBps,
-  inspection,
-  contractSecurity,
-  quote,
-  settlerRegistry,
-  fallbackAcknowledged = false,
-  acknowledgeMarketClosedFallback = false,
-  marketClosedFallbackAcknowledged = false,
-  now = Date.now()
-} = {}) {
+export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slippageBps, inspection, contractSecurity, quote, settlerRegistry, now = Date.now() } = {}) {
   const stock = normalizeAddress(stockAddress);
   const takerAddress = normalizeAddress(taker);
   const checks = [];
@@ -1324,20 +1311,7 @@ export function evaluateBuyExecutability({
   const decoded = q.decodedTransaction && typeof q.decodedTransaction === "object" ? q.decodedTransaction : null;
   const outer = decoded?.decoded && typeof decoded.decoded === "object" ? decoded.decoded : null;
   const settler = outer?.settlerExecute && typeof outer.settlerExecute === "object" ? outer.settlerExecute : null;
-  const acknowledged = Boolean(
-    fallbackAcknowledged ||
-    acknowledgeMarketClosedFallback ||
-    marketClosedFallbackAcknowledged
-  );
-  const stockSecurity = evaluateStockShieldSecurityGate({
-    stockAddress,
-    inspection,
-    contractSecurity,
-    quote,
-    sellAmount,
-    slippageBps,
-    fallbackAcknowledged: acknowledged
-  });
+  const stockSecurity = evaluateStockShieldSecurityGate({ stockAddress, inspection, contractSecurity });
   const registryTarget = normalizeAddress(settlerRegistry?.registeredSettlerAddress);
   const registryMatchesQuote = Boolean(
     registryTarget &&
@@ -1395,10 +1369,6 @@ export function evaluateBuyExecutability({
     decision: executable ? "READY_FOR_USER_SIGNATURE" : "BLOCKED",
     blockedBy: failed.map(c => c.id).concat(unknown.map(c => c.id)),
     securityGate: stockSecurity,
-    marketClosedFallback: stockSecurity.marketClosedFallback || null,
-    warnings: stockSecurity.status === "WARNING"
-      ? ["MARKET_CLOSED_REFERENCE_FALLBACK_WARNING"]
-      : [],
     checks,
     requiredAcknowledgements: [],
     approval,
