@@ -1314,7 +1314,7 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
   const settler = outer?.settlerExecute && typeof outer.settlerExecute === "object" ? outer.settlerExecute : null;
   const originalStockSecurity = evaluateStockShieldSecurityGate({ stockAddress, inspection, contractSecurity });
   const marketClosedPriceCheck = evaluateMarketClosedBuyPrice({
-    inspection, quote: q, stockAddress, env: marketClosedPriceEnv, now
+    inspection, quote: q, stockAddress, expectedSellAmount: sellAmount, env: marketClosedPriceEnv, now
   });
   const marketClosedOracleOnly = marketClosedPriceCheck.status === "WARNING" &&
     originalStockSecurity.checks.some(item => item.id === "stock_oracle" && item.status === "UNKNOWN") &&

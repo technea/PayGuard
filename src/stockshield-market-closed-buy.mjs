@@ -56,6 +56,7 @@ export function evaluateMarketClosedBuyPrice({
   inspection,
   quote,
   stockAddress,
+  expectedSellAmount,
   env = process.env,
   now = Date.now()
 } = {}) {
@@ -94,7 +95,8 @@ export function evaluateMarketClosedBuyPrice({
   const buyAmount = String(normalized.buyAmount || "");
   if (String(normalized.sellToken || "").toLowerCase() !== BASE_USDC_ADDRESS ||
       String(normalized.buyToken || "").toLowerCase() !== String(stockAddress || "").toLowerCase() ||
-      !/^[1-9]\d*$/.test(sellAmount) || !/^[1-9]\d*$/.test(buyAmount)) {
+      !/^[1-9]\d*$/.test(sellAmount) || !/^[1-9]\d*$/.test(buyAmount) ||
+      (expectedSellAmount !== undefined && sellAmount !== String(expectedSellAmount))) {
     return blocked("MARKET_CLOSED_FIRM_QUOTE_PRICE_UNAVAILABLE",
       "A complete firm 0x quote with matching Base USDC and verified stock amounts is required.");
   }
@@ -130,7 +132,9 @@ export function evaluateMarketClosedBuyPrice({
     comparisonSource: "0x firm quote sellAmount / buyAmount",
     routePoolDataUsed: false
   };
-  if (absolutePriceDifferencePct > configured.value) {
+  // Avoid turning a mathematically exact 5.000% boundary into a rejection due
+  // only to IEEE-754 rounding; the tolerance is negligible (1e-9 percentage points).
+  if (absolutePriceDifferencePct - configured.value > 1e-9) {
     return {
       status: "BLOCKED",
       code: "MARKET_CLOSED_PRICE_DIFFERENCE_EXCEEDED",
