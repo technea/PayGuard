@@ -62,7 +62,7 @@
   let onrampLoading = false;
   let walletProvider = null;
   let connectedWalletAddress = null;
-  let walletEventsBound = false;
+  let walletEventsBound = new WeakSet();
   let stockBuyFeatureFlags = {
     buyQuoteEnabled: false,
     buyExecutionEnabled: false,
@@ -136,7 +136,9 @@
   }
 
   function getWalletProvider() {
-    return walletProvider && typeof walletProvider.request === "function" ? walletProvider : null;
+    if (walletProvider && typeof walletProvider.request === "function") return walletProvider;
+    if (window.ethereum && typeof window.ethereum.request === "function") walletProvider = window.ethereum;
+    return walletProvider;
   }
 
   function walletTransactionStorageKey(address) {
@@ -905,9 +907,11 @@
   }
 
   function bindWalletEvents(provider) {
-    if (walletEventsBound || typeof provider?.on !== "function") return;
-    walletEventsBound = true;
-    provider.on("accountsChanged", accounts => {
+    if (walletEventsBound.has(provider) || typeof provider?.on !== "function") return;
+    walletEventsBound.add(provider);
+    // Ignore events from a wallet the user has since switched away from.
+    const on = (name, handler) => provider.on(name, value => { if (provider === walletProvider) handler(value); });
+    on("accountsChanged", accounts => {
       connectedWalletAddress = Array.isArray(accounts) && ADDRESS_RE.test(accounts[0] || "") ? accounts[0] : null;
       latestX402PaidContext = null;
       activeX402Intent = null;
@@ -922,7 +926,7 @@
       if (connectedWalletAddress) refreshWalletDashboard().catch(() => {});
       updateControlAvailability();
     });
-    provider.on("chainChanged", chainId => {
+    on("chainChanged", chainId => {
       latestX402PaidContext = null;
       activeX402Intent = null;
       latestBuyContext = null;
@@ -936,7 +940,7 @@
         : "Wrong network. Switch to Base Mainnet (8453) before requesting a purchase.";
       updateControlAvailability();
     });
-    provider.on("disconnect", () => {
+    on("disconnect", () => {
       connectedWalletAddress = null;
       latestX402PaidContext = null;
       activeX402Intent = null;
@@ -967,10 +971,13 @@
     renderWalletPnl();
   }
 
-  async function connectBaseWallet() {
+  async function connectBaseWallet(walletKind) {
     $connect.disabled = true;
     try {
-      const provider = getWalletProvider() || await (await import("/assets/js/wallet-connect.mjs")).loadWalletProvider();
+      const provider = walletKind === "base-account"
+        ? await (await import("/assets/js/wallet-connect.mjs")).loadBaseAccountProvider()
+        : window.ethereum;
+      if (!provider || typeof provider.request !== "function") throw new Error("No compatible wallet was detected. Install a wallet extension or open PayGuard in a Base-compatible wallet.");
       const accounts = await provider.request({ method: "eth_requestAccounts" });
       if (!Array.isArray(accounts) || !accounts[0] || !ADDRESS_RE.test(accounts[0])) throw new Error("The wallet did not return a valid EVM address.");
       let chainId = await provider.request({ method: "eth_chainId" });
@@ -981,12 +988,16 @@
       if (String(chainId).toLowerCase() !== BASE_CHAIN_ID) throw new Error("Switch your wallet to Base Mainnet (8453) to continue.");
       walletProvider = provider;
       bindWalletEvents(provider);
+      latestBuyContext = null;
+      latestSellContext = null;
       connectedWalletAddress = accounts[0];
       latestX402PaidContext = null;
       activeX402Intent = null;
       $("metric-network").textContent = "Base Mainnet · 8453";
       $walletStatus.textContent = "Connected " + shortAddress(connectedWalletAddress) + " · Base Mainnet · Non-custodial wallet";
-      setNotice($("walletNotice"), "Wallet connected. Balances and activity may now be read. Every token approval and stock purchase still needs your wallet confirmation.", "ok");
+      setNotice($("walletNotice"), walletKind === "base-account"
+        ? "Base Account connected for viewing only. Trading with smart wallets is not supported yet."
+        : "Wallet connected. Balances and activity may now be read. Every token approval and stock purchase still needs your wallet confirmation.", "ok");
       updateControlAvailability();
       await refreshWalletDashboard();
     } catch (error) {
@@ -1675,6 +1686,7 @@
   }
 
   $connect.addEventListener("click", connectBaseWallet);
+  $("connectBaseAccountBtn")?.addEventListener("click", () => connectBaseWallet("base-account"));
   $refresh.addEventListener("click", refreshWalletDashboard);
   $stock.addEventListener("change", () => {
     latestBuyContext = null;
@@ -1762,5 +1774,8 @@
   (async () => {
     await Promise.all([loadFeatureFlags(), loadTokenizedStockDirectory(), loadCoinbaseOnrampConfig()]);
     updateControlAvailability();
+    if (!window.ethereum) {
+      $walletStatus.textContent = "No injected wallet is detected. Connect a Base-compatible wallet when you are ready; no wallet is accessed before you click Connect.";
+    }
   })();
 })();

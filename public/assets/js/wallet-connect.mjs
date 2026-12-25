@@ -1,27 +1,29 @@
-// Primary wallet path: the official Base Account SDK (@base-org/account), bundled locally.
+// Optional second wallet path: the official Base Account SDK (@base-org/account),
+// bundled locally. The injected (EOA) wallet stays the default on each page.
 export const BASE_CHAIN_ID = "0x2105"; // Base Mainnet 8453
 export const CONNECT_PROMPT = "Connect your Coinbase Wallet through PayGuard Dashboard.";
 
-/**
- * Returns an EIP-1193 provider. The injected wallet is used only when the SDK itself
- * cannot be loaded or started, never because the user declined a connection.
- */
-export async function loadWalletProvider({
+// Base Account providers are smart wallets even before deployment (no code yet).
+const baseAccountProviders = new WeakSet();
+
+export async function loadBaseAccountProvider({
   loadSdk = () => import("./vendor/base-account.mjs"),
   host = globalThis.window
 } = {}) {
+  let provider;
   try {
     const { createBaseAccountSDK } = await loadSdk();
-    return createBaseAccountSDK({
+    provider = createBaseAccountSDK({
       appName: "PayGuard",
       appLogoUrl: new URL("/assets/payguard-mark.svg", host.location.origin).href,
       appChainIds: [8453],
       preference: { telemetry: false }
     }).getProvider();
   } catch {
-    if (typeof host?.ethereum?.request === "function") return host.ethereum;
-    throw new Error("The wallet connector could not be loaded. Reload the page and try again.");
+    throw new Error("Base Account could not be loaded. Reload the page and try again.");
   }
+  baseAccountProviders.add(provider);
+  return provider;
 }
 
 export const UNSUPPORTED_SMART_WALLET = "UNSUPPORTED_SMART_WALLET: PayGuard cannot yet verify smart-wallet payments or swaps, so nothing was signed or sent.";
@@ -33,6 +35,7 @@ export const UNSUPPORTED_SMART_WALLET = "UNSUPPORTED_SMART_WALLET: PayGuard cann
  * by the x402 signer.
  */
 export async function assertTradableWallet(provider, address) {
+  if (baseAccountProviders.has(provider)) throw new Error(UNSUPPORTED_SMART_WALLET);
   let code;
   try {
     code = await provider.request({ method: "eth_getCode", params: [address, "latest"] });
