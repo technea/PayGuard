@@ -19,6 +19,10 @@ PayGuard exposes an interactive wallet panel through the MCP Apps extension.
 - MCP session expiry/deletion clears the in-memory association.
 - Existing dashboard wallet behavior remains unchanged.
 
+## Enablement
+
+The feature is opt-in and does not change the default MCP tool catalogue. Set `MCP_ENABLE_WALLET_APP=true` on the PayGuard MCP deployment to advertise the wallet UI and its app-only session-binding tool. Without this setting, the existing MCP tool list and behavior remain unchanged.
+
 ## Requirements and limitations
 
 - Deploy the PayGuard web assets and MCP server from the same release. The UI currently imports the deployed dashboard module from `https://pay-guard-orcin.vercel.app/assets/js/wallet-connect.mjs`; update `PAYGUARD_ORIGIN` in `src/mcp/wallet-app.mjs` if the canonical production origin changes.
