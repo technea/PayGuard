@@ -54,6 +54,13 @@ const rootIndexCjs = new URL('../index.cjs', import.meta.url);
 
 await mkdir(distDir, { recursive: true });
 
+// Install-time package dependency; copy Coinbase's official browser bundle into
+// PayGuard's same-origin public assets so the wallet UI never loads an SDK CDN.
+const coinbaseWalletSdkSource = new URL('../node_modules/@base-org/account/dist/base-account.min.js', import.meta.url);
+const coinbaseWalletSdkPublicAsset = new URL('../public/assets/js/base-account.min.js', import.meta.url);
+await copyFile(coinbaseWalletSdkSource, coinbaseWalletSdkPublicAsset);
+
+
 // 1. Read source
 const srcContent = await readFile(srcFile, 'utf8');
 const calldataContent = await readFile(srcCalldataFile, 'utf8');

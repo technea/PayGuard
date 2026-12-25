@@ -33,7 +33,7 @@ test("Stock P&L uses the existing PayGuard workspace shell and theme", () => {
 
 test("Stock P&L contains wallet, purchase, holdings, activity and verified P&L sections", () => {
   for (const id of [
-    "connectWalletBtn", "walletStatus", "swapStock", "swapAmount",
+    "connectWalletBtn", "disconnectWalletBtn", "walletStatus", "swapStock", "swapAmount",
     "getSwapQuoteBtn", "executeBuyBtn", "getSellQuoteBtn", "executeSellBtn",
     "getX402BuyQuoteBtn", "getX402SellQuoteBtn", "walletDashboardStatus",
     "portfolioHoldings", "walletActivity", "walletPnlSummary", "walletPnlRows"
@@ -50,6 +50,9 @@ test("Stock P&L contains wallet, purchase, holdings, activity and verified P&L s
 
 test("purchase path keeps wallet approval, Base checks and exact allowance safeguards", () => {
   assert.doesNotThrow(() => new Script(script, { filename: "public/assets/js/stock-pnl.js" }));
+  assert.match(page, /assets\\/js\\/base-account\\.min\\.js/);
+  assert.match(script, /window\\.createBaseAccountSDK/);
+  assert.match(script, /appChainIds: \\[8453\\]/);
   assert.match(script, /eth_requestAccounts/);
   assert.match(script, /wallet_switchEthereumChain/);
   assert.match(script, /BASE_CHAIN_ID = "0x2105"/);
@@ -71,6 +74,7 @@ test("purchase path keeps wallet approval, Base checks and exact allowance safeg
   assert.match(script, /requestX402PriceAndQuote\("SELL"\)/);
   assert.match(script, /x402PaidContextMatches\("BUY"/);
   assert.match(script, /x402PaidContextMatches\("SELL"/);
+  assert.doesNotMatch(script, /window\\.ethereum/);
   assert.doesNotMatch(script, /privateKey|mnemonic|seedPhrase/i);
   assert.doesNotMatch(stockShield, /eth_sendTransaction|Buy stock|Review &amp; Buy/i);
 });

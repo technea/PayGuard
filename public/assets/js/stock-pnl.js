@@ -10,6 +10,7 @@
   const $walletStatus = $("walletStatus");
   const $walletBadge = $("wallet-badge");
   const $connect = $("connectWalletBtn");
+  const $disconnect = $("disconnectWalletBtn");
   const $refresh = $("refreshWalletDashboardBtn");
   const $stock = $("swapStock");
   const $amount = $("swapAmount");
@@ -135,10 +136,20 @@
     return "$" + Number(value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
+  let coinbaseWalletSdk = null;
   function getWalletProvider() {
     if (walletProvider && typeof walletProvider.request === "function") return walletProvider;
-    if (window.ethereum && typeof window.ethereum.request === "function") walletProvider = window.ethereum;
-    return walletProvider;
+    if (typeof window.createBaseAccountSDK !== "function") return null;
+    if (!coinbaseWalletSdk) {
+      coinbaseWalletSdk = window.createBaseAccountSDK({
+        appName: "PayGuard",
+        appLogoUrl: new URL("/assets/payguard-mark.svg", window.location.origin).toString(),
+        appChainIds: [8453],
+        preference: { telemetry: false }
+      });
+    }
+    const provider = coinbaseWalletSdk?.getProvider?.();
+    return provider && typeof provider.request === "function" ? provider : null;
   }
 
   function walletTransactionStorageKey(address) {
@@ -396,7 +407,9 @@
       $x402BuyButton.textContent = "Pay $0.02 · Buy quote";
       $x402SellButton.textContent = "Pay $0.02 · Sell quote";
     }
-    $connect.textContent = connected ? "Wallet connected" : "Connect wallet";
+    $connect.textContent = connected ? "Coinbase Wallet connected" : "Connect Coinbase Wallet";
+    $disconnect.classList.toggle("hidden", !connected);
+    $disconnect.disabled = !connected;
     $walletBadge.textContent = connected ? "CONNECTED · BASE" : "DISCONNECTED";
     $walletBadge.className = "status " + (connected ? "ok" : "warn");
     $("metric-wallet").textContent = connected ? shortAddress(connectedWalletAddress) : "Not connected";
@@ -632,7 +645,7 @@
   async function renderWalletPnl() {
     $pnlRows.replaceChildren();
     if (!connectedWalletAddress) {
-      $pnlSummary.textContent = "Connect your Base wallet to calculate verified stock P&L.";
+      $pnlSummary.textContent = "Connect Coinbase Wallet to calculate verified stock P&L.";
       $pnlBadge.textContent = "PENDING WALLET";
       $pnlBadge.className = "status warn";
       $("metric-pnl").textContent = "NOT CHECKED";
@@ -963,7 +976,7 @@
     $holdings.textContent = "No wallet holdings loaded.";
     $activity.textContent = "No wallet activity loaded.";
     $portfolioTotals.textContent = "";
-    $dashboardStatus.textContent = "Connect a Base wallet to load balances and activity.";
+    $dashboardStatus.textContent = "Connect Coinbase Wallet to load balances and activity.";
     $activityStatus.textContent = "No wallet activity loaded.";
     $pnlRows.replaceChildren();
     renderWalletPnl();
@@ -973,7 +986,7 @@
     $connect.disabled = true;
     try {
       const provider = getWalletProvider();
-      if (!provider) throw new Error("No compatible wallet was detected. Open PayGuard in a Base-compatible wallet or install a wallet extension.");
+      if (!provider) throw new Error("Coinbase Wallet SDK is unavailable. Reload PayGuard and try connecting again.");
       const accounts = await provider.request({ method: "eth_requestAccounts" });
       if (!Array.isArray(accounts) || !accounts[0] || !ADDRESS_RE.test(accounts[0])) throw new Error("The wallet did not return a valid EVM address.");
       let chainId = await provider.request({ method: "eth_chainId" });
@@ -989,13 +1002,45 @@
       activeX402Intent = null;
       $("metric-network").textContent = "Base Mainnet · 8453";
       $walletStatus.textContent = "Connected " + shortAddress(connectedWalletAddress) + " · Base Mainnet · Non-custodial wallet";
-      setNotice($("walletNotice"), "Wallet connected. Balances and activity may now be read. Every token approval and stock purchase still needs your wallet confirmation.", "ok");
+      setNotice($("walletNotice"), "Coinbase Wallet connected on Base. Balances and activity may now be read. Every token approval and stock purchase still needs your separate wallet confirmation.", "ok");
       updateControlAvailability();
       await refreshWalletDashboard();
     } catch (error) {
       setNotice($walletStatus, error.message || "Wallet connection was not completed.", "error");
     } finally {
       $connect.disabled = false;
+    }
+  }
+
+  async function disconnectBaseWallet() {
+    $disconnect.disabled = true;
+    const provider = walletProvider;
+    let providerDisconnectError = null;
+    try {
+      if (typeof provider?.disconnect === "function") await provider.disconnect();
+    } catch (error) {
+      providerDisconnectError = error;
+    } finally {
+      connectedWalletAddress = null;
+      latestX402PaidContext = null;
+      activeX402Intent = null;
+      latestBuyContext = null;
+      latestSellContext = null;
+      walletProvider = null;
+      $buy.classList.add("hidden");
+      $sell.classList.add("hidden");
+      resetWalletView();
+      updateControlAvailability();
+      if (providerDisconnectError) {
+        setNotice($walletStatus,
+          "Disconnected from PayGuard. Coinbase Wallet may still remember this site permission; revoke it in Coinbase Wallet settings if needed.",
+          "warn");
+      } else {
+        setNotice($walletStatus,
+          "Disconnected from PayGuard. Your wallet and assets remain under your control.",
+          "ok");
+      }
+      $disconnect.disabled = false;
     }
   }
 
@@ -1054,7 +1099,7 @@
     $quoteResult.textContent = "";
     try {
       await loadFeatureFlags();
-      if (!connectedWalletAddress) throw new Error("Connect your Base wallet first.");
+      if (!connectedWalletAddress) throw new Error("Connect Coinbase Wallet first.");
       if (!stockBuyFeatureFlags.buyQuoteEnabled) throw new Error("The server-side quote feature is disabled.");
       const stock = selectedStock();
       if (!stock) throw new Error("Select a supported tokenized stock.");
@@ -1126,7 +1171,7 @@
       await loadFeatureFlags();
       if (!stockBuyFeatureFlags.buyExecutionEnabled) throw new Error("Wallet execution is disabled for this deployment.");
       const provider = getWalletProvider();
-      if (!provider) throw new Error("Wallet provider unavailable. Reconnect your Base wallet.");
+      if (!provider) throw new Error("Wallet provider unavailable. Reconnect Coinbase Wallet.");
       const helpers = await getWalletHelpers();
       const walletAddress = await verifyWalletContext(provider);
       if (!x402PaidContextMatches("BUY", context.stockAddress, context.usdcAmount)) {
@@ -1304,7 +1349,7 @@
     $sellResult.textContent = "";
     try {
       await loadFeatureFlags();
-      if (!connectedWalletAddress) throw new Error("Connect your Base wallet first.");
+      if (!connectedWalletAddress) throw new Error("Connect Coinbase Wallet first.");
       if (!stockBuyFeatureFlags.buyQuoteEnabled) throw new Error("Server-side quote preparation is disabled.");
       const stock = selectedStock();
       if (!stock) throw new Error("Select a supported Coinbase tokenized stock.");
@@ -1377,7 +1422,7 @@
         throw new Error("Stock sell wallet execution is disabled by the server feature flag.");
       }
       const provider = getWalletProvider();
-      if (!provider) throw new Error("Wallet provider unavailable. Reconnect your Base wallet.");
+      if (!provider) throw new Error("Wallet provider unavailable. Reconnect Coinbase Wallet.");
       const helpers = await import("/assets/js/stockshield-sell-wallet.mjs");
       const walletAddress = await verifyWalletContext(provider);
       if (!x402PaidContextMatches("SELL", context.stockAddress, context.stockAmount)) {
@@ -1587,7 +1632,7 @@
       await loadFeatureFlags();
       if (!stockBuyFeatureFlags.zeroExX402Enabled) throw new Error("The paid 0x x402 client is disabled by the server feature flag.");
       const provider = getWalletProvider();
-      if (!provider || !connectedWalletAddress) throw new Error("Connect your Base wallet first.");
+      if (!provider || !connectedWalletAddress) throw new Error("Connect Coinbase Wallet first.");
       const walletAddress = await verifyWalletContext(provider);
       const stock = selectedStock();
       if (!stock) throw new Error("Select a supported Coinbase tokenized stock.");
@@ -1675,6 +1720,7 @@
   }
 
   $connect.addEventListener("click", connectBaseWallet);
+  $disconnect.addEventListener("click", disconnectBaseWallet);
   $refresh.addEventListener("click", refreshWalletDashboard);
   $stock.addEventListener("change", () => {
     latestBuyContext = null;
@@ -1701,7 +1747,7 @@
   $x402SellButton.addEventListener("click", () => requestX402PriceAndQuote("SELL"));
   $x402ClearGuard.addEventListener("click", async () => {
     try {
-      if (!connectedWalletAddress) throw new Error("Reconnect the same Base wallet before clearing a payment lock.");
+      if (!connectedWalletAddress) throw new Error("Reconnect the same Coinbase Wallet before clearing a payment lock.");
       const intent = activeX402Intent;
       if (!intent || intent.walletAddress.toLowerCase() !== connectedWalletAddress.toLowerCase()) {
         throw new Error("Repeat the same buy-quote or sell-quote request to identify its exact unresolved payment lock before clearing it.");
@@ -1762,8 +1808,10 @@
   (async () => {
     await Promise.all([loadFeatureFlags(), loadTokenizedStockDirectory(), loadCoinbaseOnrampConfig()]);
     updateControlAvailability();
-    if (!window.ethereum) {
-      $walletStatus.textContent = "No injected wallet is detected. Connect a Base-compatible wallet when you are ready; no wallet is accessed before you click Connect.";
+    if (typeof window.createBaseAccountSDK !== "function") {
+      $walletStatus.textContent = "Coinbase Wallet SDK did not load. Refresh PayGuard before connecting; no wallet has been accessed.";
+    } else {
+      $walletStatus.textContent = "Coinbase Wallet is ready. Connect only when you want to buy, sell or view your wallet; no wallet is accessed before you click Connect.";
     }
   })();
 })();
