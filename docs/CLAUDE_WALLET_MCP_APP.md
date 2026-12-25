@@ -21,7 +21,7 @@ PayGuard exposes an interactive wallet panel through the MCP Apps extension.
 
 ## Enablement
 
-The feature is opt-in and does not change the default MCP tool catalogue. Set `MCP_ENABLE_WALLET_APP=true` on the PayGuard MCP deployment to advertise the wallet UI and its app-only session-binding tool. Without this setting, the existing MCP tool list and behavior remain unchanged.
+The feature is opt-in and does not change the default MCP tool catalogue. Set `MCP_ENABLE_WALLET_APP=true` on the PayGuard MCP deployment. The server advertises the wallet UI only when the connecting MCP client also negotiates `io.modelcontextprotocol/ui` with `text/html;profile=mcp-app`. Clients without MCP Apps support keep the original tool catalogue and behavior.
 
 ## Requirements and limitations
 
