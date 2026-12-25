@@ -17,6 +17,7 @@ import { decodeZeroExTransaction, ZEROEX_ALLOWANCE_HOLDER_BASE } from "./zeroex-
 import { decodeZeroExSettlerExecute } from "./zeroex-settler-abi.mjs";
 import { evaluateStockShieldSecurityGate } from "./stockshield-security-gate.mjs";
 import { verifyZeroExSettlerTarget, ZEROEX_SETTLER_REGISTRY_BASE, ZEROEX_SETTLER_OWNER_OF_SELECTOR, ZEROEX_SETTLER_PREV_SELECTOR } from "./zeroex-settler-registry.mjs";
+import { evaluateMarketClosedBuyPrice } from "./stockshield-market-closed-buy.mjs";
 
 export const ZEROEX_API_BASE_URL = "https://api.0x.org";
 export const ZEROEX_API_VERSION = "v2";
@@ -1300,20 +1301,7 @@ export function parseDecimalAmount(value, decimals) {
  * and PayGuard never signs or sends it: the user's own wallet does. Missing or unknown evidence is never a pass.
  * `requiredAcknowledgements` lists limitations the user must accept before signing; they never become a pass.
  */
-export function evaluateBuyExecutability({
-  stockAddress,
-  sellAmount,
-  taker,
-  slippageBps,
-  inspection,
-  contractSecurity,
-  quote,
-  settlerRegistry,
-  fallbackAcknowledged = false,
-  acknowledgeMarketClosedFallback = false,
-  marketClosedFallbackAcknowledged = false,
-  now = Date.now()
-} = {}) {
+export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slippageBps, inspection, contractSecurity, quote, settlerRegistry, marketClosedPriceAcknowledged = false, marketClosedPriceEnv = process.env, now = Date.now() } = {}) {
   const stock = normalizeAddress(stockAddress);
   const takerAddress = normalizeAddress(taker);
   const checks = [];
@@ -1324,20 +1312,23 @@ export function evaluateBuyExecutability({
   const decoded = q.decodedTransaction && typeof q.decodedTransaction === "object" ? q.decodedTransaction : null;
   const outer = decoded?.decoded && typeof decoded.decoded === "object" ? decoded.decoded : null;
   const settler = outer?.settlerExecute && typeof outer.settlerExecute === "object" ? outer.settlerExecute : null;
-  const acknowledged = Boolean(
-    fallbackAcknowledged ||
-    acknowledgeMarketClosedFallback ||
-    marketClosedFallbackAcknowledged
-  );
-  const stockSecurity = evaluateStockShieldSecurityGate({
-    stockAddress,
-    inspection,
-    contractSecurity,
-    quote,
-    sellAmount,
-    slippageBps,
-    fallbackAcknowledged: acknowledged
+  const originalStockSecurity = evaluateStockShieldSecurityGate({ stockAddress, inspection, contractSecurity });
+  const marketClosedPriceCheck = evaluateMarketClosedBuyPrice({
+    inspection, quote: q, stockAddress, expectedSellAmount: sellAmount, env: marketClosedPriceEnv, now
   });
+  const marketClosedOracleOnly = marketClosedPriceCheck.status === "WARNING" &&
+    originalStockSecurity.checks.some(item => item.id === "stock_oracle" && item.status === "UNKNOWN") &&
+    originalStockSecurity.checks.every(item => item.id === "stock_oracle" ? item.status === "UNKNOWN" : item.status === "PASS");
+  const stockSecurity = marketClosedOracleOnly
+    ? {
+        ...originalStockSecurity,
+        status: "WARNING",
+        blockedBy: [],
+        checks: originalStockSecurity.checks.map(item => item.id === "stock_oracle"
+          ? { ...item, status: "PASS", detail: "Issuer NAV is held for the exact market-closed state. The firm 0x quote is within the configured NAV difference limit; explicit user confirmation is still required." }
+          : item)
+      }
+    : originalStockSecurity;
   const registryTarget = normalizeAddress(settlerRegistry?.registeredSettlerAddress);
   const registryMatchesQuote = Boolean(
     registryTarget &&
@@ -1382,25 +1373,42 @@ export function evaluateBuyExecutability({
   const simulationOk = n.issues?.present && n.issues.simulationIncomplete === false;
   check("simulation", simulationOk ? "PASS" : "UNKNOWN", "0x pre-flight simulation must be complete.");
 
+  if (marketClosedOracleOnly) {
+    check("market_closed_nav_price_confirmation",
+      marketClosedPriceAcknowledged === true ? "PASS" : "WARNING",
+      marketClosedPriceAcknowledged === true
+        ? "The user explicitly confirmed the displayed last official NAV, firm 0x quote price and price difference."
+        : "The user must explicitly confirm the displayed last official NAV, firm 0x quote price and price difference before any approval or swap.");
+  } else if (marketClosedPriceCheck.status === "BLOCKED") {
+    check("market_closed_nav_price_comparison", "FAIL", marketClosedPriceCheck.reason);
+  }
+
   const failed = checks.filter(c => c.status === "FAIL");
   const unknown = checks.filter(c => c.status === "UNKNOWN");
-  // There is deliberately no acknowledgement bypass for missing risk, RPC, simulation or calldata evidence.
-  const executable = failed.length === 0 && unknown.length === 0;
+  const warnings = checks.filter(c => c.status === "WARNING");
+  // No acknowledgement bypass exists for missing risk, RPC, simulation, calldata or other checks.
+  const executable = failed.length === 0 && unknown.length === 0 && warnings.length === 0;
+  const onlyMarketClosedWarning = marketClosedOracleOnly &&
+    marketClosedPriceAcknowledged !== true &&
+    failed.length === 0 &&
+    unknown.length === 0 &&
+    warnings.length === 1 &&
+    warnings[0].id === "market_closed_nav_price_confirmation";
 
   const approval = executable && n.issues?.allowance
     ? { required: true, token: BASE_USDC_ADDRESS, spender: ZEROEX_ALLOWANCE_HOLDER_BASE, amount: String(sellAmount), note: "Approve the exact amount only, never an unlimited allowance." }
     : { required: false };
   return {
     executable,
-    decision: executable ? "READY_FOR_USER_SIGNATURE" : "BLOCKED",
-    blockedBy: failed.map(c => c.id).concat(unknown.map(c => c.id)),
+    decision: executable ? "READY_FOR_USER_SIGNATURE" : (onlyMarketClosedWarning ? "WARNING" : "BLOCKED"),
+    blockedBy: failed.map(c => c.id).concat(unknown.map(c => c.id), warnings.map(c => c.id)),
     securityGate: stockSecurity,
-    marketClosedFallback: stockSecurity.marketClosedFallback || null,
-    warnings: stockSecurity.status === "WARNING"
-      ? ["MARKET_CLOSED_REFERENCE_FALLBACK_WARNING"]
-      : [],
     checks,
-    requiredAcknowledgements: [],
+    requiredAcknowledgements: marketClosedOracleOnly && marketClosedPriceAcknowledged !== true
+      ? ["MARKET_CLOSED_NAV_PRICE_WARNING"] : [],
+    marketClosedPriceCheck: marketClosedOracleOnly
+      ? { ...marketClosedPriceCheck, acknowledged: marketClosedPriceAcknowledged === true }
+      : (marketClosedPriceCheck.status === "NOT_APPLICABLE" ? null : marketClosedPriceCheck),
     approval,
     transaction: executable ? { to: tx.to, data: tx.data, value: "0", gas: tx.gas } : null,
     quote: { sellToken: n.sellToken || null, buyToken: n.buyToken || null, sellAmount: n.sellAmount || null, buyAmount: n.buyAmount || null, minBuyAmount: n.minBuyAmount || null, slippageBps: Number.isInteger(slippageBps) ? slippageBps : null },

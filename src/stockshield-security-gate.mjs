@@ -7,11 +7,6 @@
  *
  * This module performs no RPC, quote, simulation, signing, approval or broadcast.
  */
-import {
-  evaluateMarketClosedFallback,
-  isHeldMarketClosedReference
-} from "./stockshield-market-fallback.mjs";
-
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 const CLEAN = Object.freeze({
   liquidity: new Set(["VERIFIED", "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS"]),
@@ -75,17 +70,7 @@ function normalizeContractAudit(response, expectedAddress) {
 /**
  * @returns {{status:"PASS"|"BLOCKED", checks:Array, blockedBy:string[], identity:any, contractSecurity:any}}
  */
-export function evaluateStockShieldSecurityGate({
-  stockAddress,
-  inspection,
-  contractSecurity,
-  quote,
-  sellAmount,
-  slippageBps,
-  fallbackAcknowledged = false,
-  acknowledgeMarketClosedFallback = false,
-  marketClosedFallbackAcknowledged = false
-} = {}) {
+export function evaluateStockShieldSecurityGate({ stockAddress, inspection, contractSecurity } = {}) {
   const expected = address(stockAddress);
   const body = inspection && typeof inspection === "object" ? inspection : {};
   const evidence = body.evidence && typeof body.evidence === "object" ? body.evidence : {};
@@ -95,11 +80,6 @@ export function evaluateStockShieldSecurityGate({
   const audit = normalizeContractAudit(contractSecurity, expected);
   const checks = [];
   const add = (id, status, detail) => checks.push({ id, status, detail });
-  const acknowledged = Boolean(
-    fallbackAcknowledged ||
-    acknowledgeMarketClosedFallback ||
-    marketClosedFallbackAcknowledged
-  );
 
   add("stock_identity",
     expected && authenticity.status === "VERIFIED" && address(registered.address) === expected ? "PASS" : "FAIL",
@@ -111,29 +91,6 @@ export function evaluateStockShieldSecurityGate({
     ["market_manipulation", "market-manipulation"]
   ]) {
     const status = typeof evidence[key]?.status === "string" ? evidence[key].status : "NOT_CHECKED";
-    if (key === "oracle" && isHeldMarketClosedReference(inspection)) {
-      const fallback = evaluateMarketClosedFallback({
-        inspection,
-        quote,
-        sellAmount,
-        slippageBps,
-        fallbackAcknowledged: acknowledged
-      });
-      if (fallback.status === "WARNING") {
-        add("stock_oracle", "PASS", fallback.reason);
-        continue;
-      }
-      if (fallback.status === "UNAVAILABLE") {
-        add("stock_oracle", "UNKNOWN", fallback.reason);
-        continue;
-      }
-      if (!quote) {
-        add("stock_oracle", "UNKNOWN", "Market-closed fallback requires the actual swap route before fallback evidence can be evaluated.");
-        continue;
-      }
-      add("stock_oracle", "FAIL", fallback.reason);
-      continue;
-    }
     if (CLEAN[key].has(status)) add("stock_" + key, "PASS", "StockShield " + label + " status is " + status + ".");
     else if (RISK.has(status)) add("stock_" + key, "FAIL", "StockShield detected " + label + " risk: " + status + ".");
     else add("stock_" + key, "UNKNOWN", "StockShield " + label + " evidence is " + status + "; unknown evidence blocks the trade.");
@@ -150,22 +107,10 @@ export function evaluateStockShieldSecurityGate({
   }
 
   const blockedBy = checks.filter(item => item.status !== "PASS").map(item => item.id);
-  const marketClosedFallback = isHeldMarketClosedReference(inspection)
-    ? (!quote
-        ? { status: "ROUTE_REQUIRED", fallbackApplicable: true }
-        : evaluateMarketClosedFallback({
-            inspection,
-            quote,
-            sellAmount,
-            slippageBps,
-            fallbackAcknowledged: acknowledged
-          }))
-    : null;
   return {
-    status: blockedBy.length ? "BLOCKED" : (marketClosedFallback?.status === "WARNING" ? "WARNING" : "PASS"),
+    status: blockedBy.length ? "BLOCKED" : "PASS",
     checks,
     blockedBy,
-    marketClosedFallback,
     identity: {
       status: authenticity.status || "NOT_CHECKED",
       address: address(registered.address),

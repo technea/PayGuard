@@ -15,6 +15,7 @@ import {
 } from "./zeroex-swap.mjs";
 import { verifyZeroExSettlerTarget } from "./zeroex-settler-registry.mjs";
 import { evaluateStockShieldSecurityGate } from "./stockshield-security-gate.mjs";
+import { isHeldMarketClosedNav } from "./stockshield-market-closed-buy.mjs";
 import {
   getStockShieldFeatureFlags,
   gateBuyExecutionByFeatureFlag
@@ -116,58 +117,22 @@ export async function prepareStockBuyQuote(input = {}, options = {}) {
     Promise.resolve().then(() => proxy(contractAuditArgs)).catch(() => null)
   ]);
   const inspection = inspected?.status === 200 ? inspected.body : null;
-  const fallbackAcknowledged = input?.fallbackAcknowledged === true ||
-    input?.acknowledgeMarketClosedFallback === true ||
-    input?.marketClosedFallbackAcknowledged === true;
-  let quote = null;
-  let stockSecurity = evaluateStockShieldSecurityGate({
-    stockAddress,
-    inspection,
-    contractSecurity,
-    sellAmount,
-    slippageBps,
-    fallbackAcknowledged
-  });
-  if (stockSecurity.marketClosedFallback?.status === "ROUTE_REQUIRED") {
-    quote = await quoteInspector({
-      chainId: "8453",
-      sellToken: BASE_USDC_ADDRESS,
-      buyToken: stockAddress,
-      sellAmount,
-      taker,
-      slippageBps
-    });
-    stockSecurity = evaluateStockShieldSecurityGate({
-      stockAddress,
-      inspection,
-      contractSecurity,
-      quote,
-      sellAmount,
-      slippageBps,
-      fallbackAcknowledged
-    });
-  }
-  if (stockSecurity.status !== "PASS") {
-    if (stockSecurity.status === "WARNING") {
-      // The warning is allowed to continue, but it is never a bypass for explicit confirmation.
-    } else {
-      return blockedBySecurityGate(stockSecurity, featureFlags);
-    }
-  }
-  if (stockSecurity.status === "BLOCKED") {
+  const stockSecurity = evaluateStockShieldSecurityGate({ stockAddress, inspection, contractSecurity });
+  const heldMarketClosedOracleOnly = isHeldMarketClosedNav(inspection) &&
+    stockSecurity.checks.some(item => item.id === "stock_oracle" && item.status === "UNKNOWN") &&
+    stockSecurity.checks.every(item => item.id === "stock_oracle" ? item.status === "UNKNOWN" : item.status === "PASS");
+  if (stockSecurity.status !== "PASS" && !heldMarketClosedOracleOnly) {
     return blockedBySecurityGate(stockSecurity, featureFlags);
   }
 
-  if (!quote) {
-    quote = await quoteInspector({
-      chainId: "8453",
-      sellToken: BASE_USDC_ADDRESS,
-      buyToken: stockAddress,
-      sellAmount,
-      taker,
-      slippageBps
-    });
-  }
+  const quote = await quoteInspector({
+    chainId: "8453",
+    sellToken: BASE_USDC_ADDRESS,
+    buyToken: stockAddress,
+    sellAmount,
+    taker,
+    slippageBps
+  });
   const settlerTarget = quote?.decodedTransaction?.decoded?.target || null;
   const settlerRegistry = await settlerVerifier(settlerTarget);
   const decision = evaluateBuyExecutability({
@@ -179,7 +144,8 @@ export async function prepareStockBuyQuote(input = {}, options = {}) {
     contractSecurity,
     quote,
     settlerRegistry,
-    fallbackAcknowledged
+    marketClosedPriceAcknowledged: input?.marketClosedPriceAcknowledged === true,
+    marketClosedPriceEnv: options.env || process.env
   });
   const gatedDecision = gateBuyExecutionByFeatureFlag(decision, featureFlags);
 

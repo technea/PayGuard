@@ -46,14 +46,14 @@ function zeroExPayload(over = {}) {
     ...over
   };
 }
-const quoteFor = async payload => inspectZeroExQuote(
-  { sellToken: BASE_USDC_ADDRESS, buyToken: STOCK, sellAmount: AMOUNT, taker: TAKER },
+const quoteFor = async (payload, amount = AMOUNT) => inspectZeroExQuote(
+  { sellToken: BASE_USDC_ADDRESS, buyToken: STOCK, sellAmount: amount, taker: TAKER },
   { enabled: true, quoteEnabled: true, apiKey: "test-key", fetchImpl: async () => ({ ok: true, status: 200, headers: new Headers({ "content-type": "application/json" }), text: async () => JSON.stringify(payload), json: async () => payload }) }
 );
 const verifiedInspection = (over = {}) => ({
   status: "VERIFIED",
   evidence: {
-    authenticity: { status: "VERIFIED", registered_asset: { address: STOCK, symbol: "TEST" } },
+    authenticity: { status: "VERIFIED", registered_asset: { address: STOCK, symbol: "TEST", decimals: 8 } },
     liquidity: { status: "VERIFIED" }, oracle: { status: "VERIFIED" }, market_manipulation: { status: "VERIFIED" },
     ...over
   }
@@ -62,8 +62,16 @@ const contractAudit = (status = "NO_CONTRACT_RISK_SIGNAL_DETECTED", tokenAddress
   status: 200,
   body: { status, token_address: tokenAddress, chain_id: chainId, evidence: ["TEST_CONTRACT_AUDIT_EVIDENCE"] }
 });
-async function decide({ payload = zeroExPayload(), inspection = verifiedInspection(), contractSecurity = contractAudit(), ack = false, settlerRegistry = verifiedRegistry(), slippageBps = 100, amount = AMOUNT } = {}) {
-  return evaluateBuyExecutability({ stockAddress: STOCK, sellAmount: amount, taker: TAKER, slippageBps, inspection, contractSecurity, quote: await quoteFor(payload), settlerRegistry, acknowledgeIncompleteEvidence: ack });
+async function decide({
+  payload = zeroExPayload(), inspection = verifiedInspection(), contractSecurity = contractAudit(),
+  ack = false, settlerRegistry = verifiedRegistry(), slippageBps = 100, amount = AMOUNT,
+  marketClosedPriceAcknowledged = false, marketClosedPriceEnv = process.env
+} = {}) {
+  return evaluateBuyExecutability({
+    stockAddress: STOCK, sellAmount: amount, taker: TAKER, slippageBps,
+    inspection, contractSecurity, quote: await quoteFor(payload, amount), settlerRegistry,
+    acknowledgeIncompleteEvidence: ack, marketClosedPriceAcknowledged, marketClosedPriceEnv
+  });
 }
 const status = (d, id) => d.checks.find(c => c.id === id)?.status;
 
@@ -253,4 +261,131 @@ test("route requires a settled x402 payment before any live StockShield firm quo
   } finally {
     for (const [k, v] of [["STOCKSHIELD_BACKEND_URL", saved.a], ["STOCKSHIELD_API_KEY", saved.b], ["ZEROEX_API_KEY", saved.c]]) if (v !== undefined) process.env[k] = v;
   }
+});
+
+
+const heldMarketClosedInspection = (over = {}) => verifiedInspection({
+  authenticity: { status: "VERIFIED", registered_asset: { address: STOCK, symbol: "TEST", decimals: 8 } },
+  oracle: {
+    status: "UNVERIFIED",
+    reference_source: "Coinbase NAV",
+    reference_updated_at: "2026-12-24T21:00:00Z",
+    reference_price_usd: 200,
+    freshness: { classification: "HELD_MARKET_CLOSED", blocking_reason: "COINBASE_NAV_HELD_MARKET_CLOSED" }
+  },
+  ...over
+});
+
+function marketClosedPayload(sellAmount, buyAmount) {
+  const minimum = (BigInt(buyAmount) * 99n / 100n).toString();
+  return zeroExPayload({
+    sellAmount,
+    buyAmount,
+    minBuyAmount: minimum,
+    transaction: {
+      to: ZEROEX_ALLOWANCE_HOLDER_BASE,
+      data: exec(BASE_USDC_ADDRESS, sellAmount, settlerExecute(TAKER, STOCK, minimum)),
+      value: "0",
+      gas: "250000",
+      gasPrice: "1000000"
+    }
+  });
+}
+
+test("market closed: firm 0x quote at exactly the 5% NAV limit returns WARNING until explicitly confirmed", async () => {
+  const result = await decide({
+    payload: marketClosedPayload("21000000", "10000000"),
+    inspection: heldMarketClosedInspection(),
+    amount: "21000000"
+  });
+  assert.equal(result.marketClosedPriceCheck.status, "WARNING");
+  assert.equal(result.marketClosedPriceCheck.navPriceUsd, 200);
+  assert.equal(result.marketClosedPriceCheck.quotePriceUsd, 210);
+  assert.equal(result.marketClosedPriceCheck.priceDifferencePct, 5);
+  assert.equal(result.marketClosedPriceCheck.maxPriceDifferencePct, 5);
+  assert.equal(result.marketClosedPriceCheck.routePoolDataUsed, false);
+  assert.equal(result.decision, "WARNING");
+  assert.equal(result.executable, false);
+  assert.equal(result.transaction, null);
+  assert.deepEqual(result.requiredAcknowledgements, ["MARKET_CLOSED_NAV_PRICE_WARNING"]);
+  assert.equal(status(result, "stock_oracle"), "PASS");
+  assert.equal(status(result, "market_closed_nav_price_confirmation"), "WARNING");
+});
+
+test("market closed: a confirmed quote at the 5% boundary can proceed only when every other gate passes", async () => {
+  const result = await decide({
+    payload: marketClosedPayload("21000000", "10000000"),
+    inspection: heldMarketClosedInspection(),
+    amount: "21000000",
+    marketClosedPriceAcknowledged: true
+  });
+  assert.equal(result.marketClosedPriceCheck.status, "WARNING");
+  assert.equal(result.marketClosedPriceCheck.acknowledged, true);
+  assert.equal(result.decision, "READY_FOR_USER_SIGNATURE");
+  assert.equal(result.executable, true);
+  assert.ok(result.transaction);
+  assert.deepEqual(result.requiredAcknowledgements, []);
+  assert.equal(status(result, "market_closed_nav_price_confirmation"), "PASS");
+});
+
+test("market closed: a firm quote more than 5% from NAV remains blocked", async () => {
+  const result = await decide({
+    payload: marketClosedPayload("21100000", "10000000"),
+    inspection: heldMarketClosedInspection(),
+    amount: "21100000",
+    marketClosedPriceAcknowledged: true
+  });
+  assert.equal(result.marketClosedPriceCheck.status, "BLOCKED");
+  assert.equal(result.marketClosedPriceCheck.code, "MARKET_CLOSED_PRICE_DIFFERENCE_EXCEEDED");
+  assert.equal(result.executable, false);
+  assert.equal(result.transaction, null);
+  assert.ok(result.blockedBy.includes("stock_oracle"));
+});
+
+test("market closed: operator may tighten the 5% setting but cannot configure a looser threshold", async () => {
+  const payload = marketClosedPayload("21000000", "10000000");
+  const inspection = heldMarketClosedInspection();
+  const tighter = await decide({
+    payload, inspection, amount: "21000000", marketClosedPriceAcknowledged: true,
+    marketClosedPriceEnv: { STOCKSHIELD_MARKET_CLOSED_MAX_PRICE_DIFF_PCT: "4.99" }
+  });
+  assert.equal(tighter.marketClosedPriceCheck.status, "BLOCKED");
+  const looser = await decide({
+    payload, inspection, amount: "21000000", marketClosedPriceAcknowledged: true,
+    marketClosedPriceEnv: { STOCKSHIELD_MARKET_CLOSED_MAX_PRICE_DIFF_PCT: "5.01" }
+  });
+  assert.equal(looser.marketClosedPriceCheck.status, "BLOCKED");
+  assert.equal(looser.marketClosedPriceCheck.code, "MARKET_CLOSED_PRICE_LIMIT_INVALID");
+});
+
+test("market closed: other StockShield failures remain blocking even when the NAV difference is within 5%", async () => {
+  const result = await decide({
+    payload: marketClosedPayload("21000000", "10000000"),
+    inspection: heldMarketClosedInspection({ liquidity: { status: "LOW_LIQUIDITY" } }),
+    amount: "21000000",
+    marketClosedPriceAcknowledged: true
+  });
+  assert.equal(result.marketClosedPriceCheck.status, "WARNING");
+  assert.equal(result.executable, false);
+  assert.equal(result.transaction, null);
+  assert.ok(result.blockedBy.includes("stock_liquidity"));
+  assert.ok(result.blockedBy.includes("stock_oracle"));
+});
+
+test("market closed: stale/risk oracle status is not converted into a warning", async () => {
+  const result = await decide({
+    payload: marketClosedPayload("21000000", "10000000"),
+    inspection: heldMarketClosedInspection({ oracle: {
+      status: "ORACLE_STALE",
+      reference_source: "Coinbase NAV",
+      reference_updated_at: "2026-12-24T21:00:00Z",
+      reference_price_usd: 200,
+      freshness: { classification: "HELD_MARKET_CLOSED", blocking_reason: "COINBASE_NAV_HELD_MARKET_CLOSED" }
+    } }),
+    amount: "21000000",
+    marketClosedPriceAcknowledged: true
+  });
+  assert.equal(result.marketClosedPriceCheck.status, "BLOCKED");
+  assert.equal(result.executable, false);
+  assert.ok(result.blockedBy.includes("stock_oracle"));
 });
