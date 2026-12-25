@@ -23,6 +23,7 @@
 
 import { randomUUID, timingSafeEqual, createHash } from "node:crypto";
 import plugin from "../plugin.mjs";
+import { PAYGUARD_WALLET_UI_URI, PAYGUARD_ORIGIN, payGuardWalletConnectTool, payGuardWalletBindTool, payGuardWalletUiResource, PAYGUARD_WALLET_UI_HTML, handlePayGuardWalletTool } from "./wallet-app.mjs";
 
 export const SUPPORTED_PROTOCOL_VERSIONS = Object.freeze([
   "2025-03-26",
@@ -263,7 +264,9 @@ export function createMcpHttpHandler({
       createdAt: Date.now(),
       lastActiveAt: Date.now(),
       activeRequests: 0,
-      sseRes: null
+      sseRes: null,
+      walletAddress: null,
+      walletChainId: null
     };
     sessions.set(id, session);
     return session;
@@ -363,9 +366,8 @@ export function createMcpHttpHandler({
         result: {
           protocolVersion: version,
           capabilities: {
-            tools: {
-              listChanged: false
-            }
+            tools: { listChanged: false },
+            resources: { subscribe: false, listChanged: false }
           },
           serverInfo: {
             name: targetPlugin.name || "PayGuard",
@@ -382,11 +384,40 @@ export function createMcpHttpHandler({
       return { jsonrpc: "2.0", id, result: {} };
     }
 
+    if (method === "resources/list") {
+      return { jsonrpc: "2.0", id, result: { resources: [payGuardWalletUiResource] } };
+    }
+
+    if (method === "resources/read") {
+      if (params?.uri !== PAYGUARD_WALLET_UI_URI) {
+        return { jsonrpc: "2.0", id, error: { code: -32602, message: "Unknown resource URI." } };
+      }
+      return {
+        jsonrpc: "2.0",
+        id,
+        result: {
+          contents: [{
+            uri: PAYGUARD_WALLET_UI_URI,
+            mimeType: "text/html;profile=mcp-app",
+            text: PAYGUARD_WALLET_UI_HTML,
+            _meta: { ui: {
+              prefersBorder: true,
+              csp: {
+                resourceDomains: [PAYGUARD_ORIGIN],
+                connectDomains: [PAYGUARD_ORIGIN, "https://*.coinbase.com", "https://*.base.org", "https://*.wallet.coinbase.com"]
+              }
+            } }
+          }]
+        }
+      };
+    }
     if (method === "tools/list") {
-      const toolSummaries = targetPlugin.tools.map(t => ({
+      const toolSummaries = [...targetPlugin.tools, payGuardWalletConnectTool, payGuardWalletBindTool].map(t => ({
         name: t.name,
+        title: t.title,
         description: t.description,
-        inputSchema: t.inputSchema
+        inputSchema: t.inputSchema,
+        ...(t._meta ? { _meta: t._meta } : {})
       }));
       return {
         jsonrpc: "2.0",
@@ -410,7 +441,8 @@ export function createMcpHttpHandler({
       }
 
       try {
-        const toolRes = await targetPlugin.invokeTool(toolName, toolArgs);
+        const walletToolResult = handlePayGuardWalletTool(toolName, toolArgs, session);
+        const toolRes = walletToolResult !== null ? walletToolResult : await targetPlugin.invokeTool(toolName, toolArgs);
         return {
           jsonrpc: "2.0",
           id,
