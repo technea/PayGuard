@@ -201,7 +201,8 @@ export function createMcpHttpHandler({
   allowedHosts = null,
   sessionTimeoutMs = DEFAULT_SESSION_TIMEOUT_MS,
   maxSessions = DEFAULT_MAX_SESSIONS,
-  maxBodyBytes = DEFAULT_MAX_BODY_BYTES
+  maxBodyBytes = DEFAULT_MAX_BODY_BYTES,
+  enableWalletApp = process.env.MCP_ENABLE_WALLET_APP === "true"
 } = {}) {
   if (!targetPlugin || typeof targetPlugin.invokeTool !== "function" || !Array.isArray(targetPlugin.tools)) {
     throw new TypeError("targetPlugin must expose invokeTool(name, input) and a tools array.");
@@ -367,7 +368,7 @@ export function createMcpHttpHandler({
           protocolVersion: version,
           capabilities: {
             tools: { listChanged: false },
-            resources: { subscribe: false, listChanged: false }
+            ...(enableWalletApp ? { resources: { subscribe: false, listChanged: false } } : {})
           },
           serverInfo: {
             name: targetPlugin.name || "PayGuard",
@@ -384,11 +385,11 @@ export function createMcpHttpHandler({
       return { jsonrpc: "2.0", id, result: {} };
     }
 
-    if (method === "resources/list") {
+    if (enableWalletApp && method === "resources/list") {
       return { jsonrpc: "2.0", id, result: { resources: [payGuardWalletUiResource] } };
     }
 
-    if (method === "resources/read") {
+    if (enableWalletApp && method === "resources/read") {
       if (params?.uri !== PAYGUARD_WALLET_UI_URI) {
         return { jsonrpc: "2.0", id, error: { code: -32602, message: "Unknown resource URI." } };
       }
@@ -412,7 +413,8 @@ export function createMcpHttpHandler({
       };
     }
     if (method === "tools/list") {
-      const toolSummaries = [...targetPlugin.tools, payGuardWalletConnectTool, payGuardWalletBindTool].map(t => ({
+      const advertisedTools = enableWalletApp ? [...targetPlugin.tools, payGuardWalletConnectTool, payGuardWalletBindTool] : targetPlugin.tools;
+      const toolSummaries = advertisedTools.map(t => ({
         name: t.name,
         title: t.title,
         description: t.description,
@@ -441,7 +443,7 @@ export function createMcpHttpHandler({
       }
 
       try {
-        const walletToolResult = handlePayGuardWalletTool(toolName, toolArgs, session);
+        const walletToolResult = enableWalletApp ? handlePayGuardWalletTool(toolName, toolArgs, session) : null;
         const toolRes = walletToolResult !== null ? walletToolResult : await targetPlugin.invokeTool(toolName, toolArgs);
         return {
           jsonrpc: "2.0",
