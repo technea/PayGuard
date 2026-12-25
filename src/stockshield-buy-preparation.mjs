@@ -116,19 +116,58 @@ export async function prepareStockBuyQuote(input = {}, options = {}) {
     Promise.resolve().then(() => proxy(contractAuditArgs)).catch(() => null)
   ]);
   const inspection = inspected?.status === 200 ? inspected.body : null;
-  const stockSecurity = evaluateStockShieldSecurityGate({ stockAddress, inspection, contractSecurity });
+  const fallbackAcknowledged = input?.fallbackAcknowledged === true ||
+    input?.acknowledgeMarketClosedFallback === true ||
+    input?.marketClosedFallbackAcknowledged === true;
+  let quote = null;
+  let stockSecurity = evaluateStockShieldSecurityGate({
+    stockAddress,
+    inspection,
+    contractSecurity,
+    sellAmount,
+    slippageBps,
+    fallbackAcknowledged
+  });
+  if (stockSecurity.marketClosedFallback?.status === "ROUTE_REQUIRED") {
+    quote = await quoteInspector({
+      chainId: "8453",
+      sellToken: BASE_USDC_ADDRESS,
+      buyToken: stockAddress,
+      sellAmount,
+      taker,
+      slippageBps
+    });
+    stockSecurity = evaluateStockShieldSecurityGate({
+      stockAddress,
+      inspection,
+      contractSecurity,
+      quote,
+      sellAmount,
+      slippageBps,
+      fallbackAcknowledged
+    });
+  }
   if (stockSecurity.status !== "PASS") {
+    if (stockSecurity.status === "WARNING") {
+      // The warning is allowed to continue, but it is never a bypass for explicit confirmation.
+    } else {
+      return blockedBySecurityGate(stockSecurity, featureFlags);
+    }
+  }
+  if (stockSecurity.status === "BLOCKED") {
     return blockedBySecurityGate(stockSecurity, featureFlags);
   }
 
-  const quote = await quoteInspector({
-    chainId: "8453",
-    sellToken: BASE_USDC_ADDRESS,
-    buyToken: stockAddress,
-    sellAmount,
-    taker,
-    slippageBps
-  });
+  if (!quote) {
+    quote = await quoteInspector({
+      chainId: "8453",
+      sellToken: BASE_USDC_ADDRESS,
+      buyToken: stockAddress,
+      sellAmount,
+      taker,
+      slippageBps
+    });
+  }
   const settlerTarget = quote?.decodedTransaction?.decoded?.target || null;
   const settlerRegistry = await settlerVerifier(settlerTarget);
   const decision = evaluateBuyExecutability({
@@ -139,7 +178,8 @@ export async function prepareStockBuyQuote(input = {}, options = {}) {
     inspection,
     contractSecurity,
     quote,
-    settlerRegistry
+    settlerRegistry,
+    fallbackAcknowledged
   });
   const gatedDecision = gateBuyExecutionByFeatureFlag(decision, featureFlags);
 
