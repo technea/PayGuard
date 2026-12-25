@@ -28,6 +28,10 @@ import { currentClientIp } from "./request-context.mjs";
 import { calculatePreTransactionSafety, decidePreTransaction } from "./pre-transaction-calculator.mjs";
 import { inspectZeroExPrice, parseDecimalAmount } from "../zeroex-swap.mjs";
 import { ZEROEX_ALLOWANCE_HOLDER_BASE } from "../zeroex-decoder.mjs";
+import {
+  evaluateMarketClosedFallback,
+  isHeldMarketClosedReference
+} from "../stockshield-market-fallback.mjs";
 import { checkTokenSecurity } from "../token-security.mjs";
 import {
   OFFICIAL_BASE_TOKENS, formatTokenUnits, readBasePreTransactionState
@@ -881,7 +885,8 @@ export function createStockShieldTools({
           stockAddress: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "Exact Base Mainnet (8453) tokenized-stock contract address." },
           taker: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "The user's connected Base wallet address. This tool cannot access its private key." },
           usdcAmount: { type: "string", pattern: "^\\d+(\\.\\d{1,6})?$", description: "Positive USDC amount, up to 6 decimal places; accepts small values such as 0.01 when providers support them. Per-order policy cap: 1000 USDC." },
-          slippageBps: { type: "integer", minimum: 0, maximum: 300, default: 100, description: "Maximum slippage in basis points; the existing policy cap is 300 bps." }
+          slippageBps: { type: "integer", minimum: 0, maximum: 300, default: 100, description: "Maximum slippage in basis points; the existing policy cap is 300 bps." },
+          fallbackAcknowledged: { type: "boolean", description: "Explicitly confirm the 100 USDC / 50 bps market-closed reference fallback. Omit or false to require confirmation." }
         }
       },
       async run(input) {
@@ -1619,6 +1624,7 @@ function preTransactionCalculatorTools(now, {
         nativeTokenPriceUsd: { type: "number", exclusiveMinimum: 0, description: "Fallback native-token USD price when the independent spot reference is unavailable." },
         protocolFeeUsd: { type: "number", minimum: 0, description: "Fallback caller-observed protocol fee." },
         slippageBps: { type: "integer", minimum: 0, maximum: 10000, default: 100 },
+        fallbackAcknowledged: { type: "boolean", description: "Explicit confirmation for the 100 USDC / 50 bps market-closed NAV fallback." },
         riskBudgetUsd: { type: "number", exclusiveMinimum: 0, description: "Maximum acceptable loss in USD." },
         stopLossPct: { type: "number", exclusiveMinimum: 0, maximum: 100 },
         gapRiskPct: { type: "number", exclusiveMinimum: 0, maximum: 100 },
@@ -2204,6 +2210,27 @@ function preTransactionCalculatorTools(now, {
           });
           if (!cleanCurrent) {
             if (inspection?.ok !== true || !isObject(oracle)) stockOracleWarning = "STOCK_ORACLE_EVIDENCE_UNAVAILABLE";
+            else if (isHeldMarketClosedReference(inspection)) {
+              const fallbackAcknowledged = input?.fallbackAcknowledged === true ||
+                input?.acknowledgeMarketClosedFallback === true ||
+                input?.marketClosedFallbackAcknowledged === true;
+              const fallback = evaluateMarketClosedFallback({
+                inspection: inspection.body,
+                quote: mainQuote,
+                sellAmount: input?.inputAmount,
+                slippageBps: input?.slippageBps,
+                fallbackAcknowledged
+              });
+              liveObservations.stockOracle.marketClosedFallback = fallback;
+              if (fallback.status === "WARNING") {
+                stockOracleWarning = null;
+                liveObservations.stockOracle.verified = true;
+              } else if (fallback.status === "UNAVAILABLE") {
+                stockOracleWarning = "STOCK_ORACLE_FALLBACK_UNAVAILABLE";
+              } else {
+                stockOracleWarning = "STOCK_ORACLE_FALLBACK_BLOCKED";
+              }
+            }
             else if (oracleStatus === "ORACLE_STALE" || classification === "OVERDUE") stockOracleWarning = "STOCK_ORACLE_STALE";
             else if (oracleStatus === "PRICE_ORACLE_RISK" || oracleStatus === "RISK_DETECTED") stockOracleWarning = "STOCK_ORACLE_RISK_DETECTED";
             else stockOracleWarning = "STOCK_ORACLE_NOT_VERIFIED";
@@ -2277,6 +2304,13 @@ function preTransactionCalculatorTools(now, {
       });
       const { status, ...data } = result;
       if (isObject(data.security)) {
+        const marketClosedFallback = liveObservations.stockOracle?.marketClosedFallback;
+        if (marketClosedFallback?.status === "WARNING") {
+          if (!data.security.warnings.includes("MARKET_CLOSED_REFERENCE_FALLBACK_WARNING")) {
+            data.security.warnings.push("MARKET_CLOSED_REFERENCE_FALLBACK_WARNING");
+          }
+          data.security.assessment = "REVIEW";
+        }
         if (resolutionBlocked) {
           data.security.warnings = [...data.security.warnings, "TOKEN_ADDRESS_RESOLUTION_FAILED"];
           data.security.assessment = "REVIEW";
