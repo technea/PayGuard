@@ -944,10 +944,7 @@
     }
 
     function getWalletProvider() {
-      if (walletProvider && typeof walletProvider.request === "function") return walletProvider;
-      // EIP-1193 provider supplied by the user's installed Base/Coinbase Wallet or another compatible wallet.
-      if (window.ethereum && typeof window.ethereum.request === "function") walletProvider = window.ethereum;
-      return walletProvider;
+      return walletProvider && typeof walletProvider.request === "function" ? walletProvider : null;
     }
 
     function bindWalletEvents(provider) {
@@ -1008,8 +1005,7 @@
     async function connectBaseWallet() {
       connectWalletBtn.disabled = true;
       try {
-        const provider = getWalletProvider();
-        if (!provider) throw new Error("No compatible wallet detected. Open this page in a Base-compatible wallet or install Coinbase Wallet.");
+        const provider = getWalletProvider() || await (await import("/assets/js/wallet-connect.mjs")).loadWalletProvider();
         const accounts = await provider.request({ method: "eth_requestAccounts" });
         if (!Array.isArray(accounts) || !accounts[0] || !ADDRESS_RE.test(accounts[0])) throw new Error("Wallet did not return a valid EVM address.");
         let chainId = await provider.request({ method: "eth_chainId" });
@@ -1060,7 +1056,7 @@
         throw new Error("PayGuard x402 paid-quote integration is disabled or has no trusted 0x payment recipient. No swap quote was requested.");
       }
       const provider = getWalletProvider();
-      if (!provider) throw new Error("Connect your Base wallet before requesting a paid 0x quote.");
+      if (!provider) throw new Error("Connect your Coinbase Wallet through PayGuard Dashboard.");
       const walletAddress = await verifyWalletContext(provider);
       const x402 = await import("/assets/js/zeroex-x402-wallet.mjs");
       swapQuoteStatus.textContent = "Confirming the separate 0.02 USDC x402 fee for a paid 0x Price + firm Quote...";
@@ -1727,7 +1723,7 @@
         await loadStockShieldFeatureFlags();
         if (!stockBuyFeatureFlags.sellExecutionEnabled) throw new Error("Wallet sell execution is disabled by STOCKSHIELD_SELL_EXECUTION_ENABLED.");
         const provider = getWalletProvider();
-        if (!provider) throw new Error("Wallet provider is unavailable. Reconnect your Base wallet.");
+        if (!provider) throw new Error("Connect your Coinbase Wallet through PayGuard Dashboard.");
         const [walletHelpers, sellWalletHelpers] = await Promise.all([
           getStockBuyWalletHelpers(),
           getStockSellWalletHelpers()
@@ -1910,7 +1906,7 @@
         await loadStockShieldFeatureFlags();
         if (!stockBuyFeatureFlags.buyExecutionEnabled) throw new Error("Wallet execution is disabled. Enable STOCKSHIELD_BUY_EXECUTION_ENABLED only after staging validation.");
         const provider = getWalletProvider();
-        if (!provider) throw new Error("Wallet provider is unavailable. Reconnect your Base wallet.");
+        if (!provider) throw new Error("Connect your Coinbase Wallet through PayGuard Dashboard.");
         const walletHelpers = await getStockBuyWalletHelpers();
         const walletAddress = await verifyWalletContext(provider);
         const stock = [...discoveredStocks, ...tokenizedStockDirectory].find(item => item.contract_address?.toLowerCase() === context.stockAddress.toLowerCase());

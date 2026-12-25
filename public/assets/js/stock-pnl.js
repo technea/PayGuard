@@ -136,9 +136,7 @@
   }
 
   function getWalletProvider() {
-    if (walletProvider && typeof walletProvider.request === "function") return walletProvider;
-    if (window.ethereum && typeof window.ethereum.request === "function") walletProvider = window.ethereum;
-    return walletProvider;
+    return walletProvider && typeof walletProvider.request === "function" ? walletProvider : null;
   }
 
   function walletTransactionStorageKey(address) {
@@ -972,8 +970,7 @@
   async function connectBaseWallet() {
     $connect.disabled = true;
     try {
-      const provider = getWalletProvider();
-      if (!provider) throw new Error("No compatible wallet was detected. Open PayGuard in a Base-compatible wallet or install a wallet extension.");
+      const provider = getWalletProvider() || await (await import("/assets/js/wallet-connect.mjs")).loadWalletProvider();
       const accounts = await provider.request({ method: "eth_requestAccounts" });
       if (!Array.isArray(accounts) || !accounts[0] || !ADDRESS_RE.test(accounts[0])) throw new Error("The wallet did not return a valid EVM address.");
       let chainId = await provider.request({ method: "eth_chainId" });
@@ -1054,7 +1051,7 @@
     $quoteResult.textContent = "";
     try {
       await loadFeatureFlags();
-      if (!connectedWalletAddress) throw new Error("Connect your Base wallet first.");
+      if (!connectedWalletAddress) throw new Error("Connect your Coinbase Wallet through PayGuard Dashboard.");
       if (!stockBuyFeatureFlags.buyQuoteEnabled) throw new Error("The server-side quote feature is disabled.");
       const stock = selectedStock();
       if (!stock) throw new Error("Select a supported tokenized stock.");
@@ -1126,7 +1123,7 @@
       await loadFeatureFlags();
       if (!stockBuyFeatureFlags.buyExecutionEnabled) throw new Error("Wallet execution is disabled for this deployment.");
       const provider = getWalletProvider();
-      if (!provider) throw new Error("Wallet provider unavailable. Reconnect your Base wallet.");
+      if (!provider) throw new Error("Connect your Coinbase Wallet through PayGuard Dashboard.");
       const helpers = await getWalletHelpers();
       const walletAddress = await verifyWalletContext(provider);
       if (!x402PaidContextMatches("BUY", context.stockAddress, context.usdcAmount)) {
@@ -1304,7 +1301,7 @@
     $sellResult.textContent = "";
     try {
       await loadFeatureFlags();
-      if (!connectedWalletAddress) throw new Error("Connect your Base wallet first.");
+      if (!connectedWalletAddress) throw new Error("Connect your Coinbase Wallet through PayGuard Dashboard.");
       if (!stockBuyFeatureFlags.buyQuoteEnabled) throw new Error("Server-side quote preparation is disabled.");
       const stock = selectedStock();
       if (!stock) throw new Error("Select a supported Coinbase tokenized stock.");
@@ -1377,7 +1374,7 @@
         throw new Error("Stock sell wallet execution is disabled by the server feature flag.");
       }
       const provider = getWalletProvider();
-      if (!provider) throw new Error("Wallet provider unavailable. Reconnect your Base wallet.");
+      if (!provider) throw new Error("Connect your Coinbase Wallet through PayGuard Dashboard.");
       const helpers = await import("/assets/js/stockshield-sell-wallet.mjs");
       const walletAddress = await verifyWalletContext(provider);
       if (!x402PaidContextMatches("SELL", context.stockAddress, context.stockAmount)) {
@@ -1587,7 +1584,7 @@
       await loadFeatureFlags();
       if (!stockBuyFeatureFlags.zeroExX402Enabled) throw new Error("The paid 0x x402 client is disabled by the server feature flag.");
       const provider = getWalletProvider();
-      if (!provider || !connectedWalletAddress) throw new Error("Connect your Base wallet first.");
+      if (!provider || !connectedWalletAddress) throw new Error("Connect your Coinbase Wallet through PayGuard Dashboard.");
       const walletAddress = await verifyWalletContext(provider);
       const stock = selectedStock();
       if (!stock) throw new Error("Select a supported Coinbase tokenized stock.");
@@ -1762,8 +1759,5 @@
   (async () => {
     await Promise.all([loadFeatureFlags(), loadTokenizedStockDirectory(), loadCoinbaseOnrampConfig()]);
     updateControlAvailability();
-    if (!window.ethereum) {
-      $walletStatus.textContent = "No injected wallet is detected. Connect a Base-compatible wallet when you are ready; no wallet is accessed before you click Connect.";
-    }
   })();
 })();

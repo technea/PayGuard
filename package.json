@@ -29,18 +29,21 @@
   ],
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "build": "npm run build:css && node scripts/build.mjs",
+    "build": "npm run build:css && npm run build:wallet && node scripts/build.mjs",
     "demo": "node examples/url-sentinel-demo.mjs",
     "start": "node server.mjs",
-    "build:css": "node scripts/build-tailwind.mjs"
+    "build:css": "node scripts/build-tailwind.mjs",
+    "build:wallet": "esbuild scripts/base-account-entry.mjs --bundle --format=esm --platform=browser --minify --outfile=public/assets/js/vendor/base-account.mjs --log-level=warning"
   },
   "engines": {
     "node": ">=20"
   },
   "devDependencies": {
-    "@x402/core": "2.29.0"
+    "@x402/core": "2.29.0",
+    "esbuild": "^0.28.2"
   },
   "dependencies": {
+    "@base-org/account": "^2.6.0",
     "ajv": "8.20.0"
   }
 }
