@@ -1100,8 +1100,17 @@
       return proof;
     }
 
-    async function fetchFreshBuyGate(stock, amount) {
-      const x402Proof = await requestPaidZeroExX402Quote({
+    async function fetchFreshBuyGate(stock, amount, {
+      marketClosedPriceAcknowledged = false,
+      x402Proof = null
+    } = {}) {
+      const proofIsFresh = x402Proof && Number.isFinite(x402Proof.quoteGeneratedAt) &&
+        x402Proof.quoteGeneratedAt <= Date.now() + 5000 &&
+        Date.now() - x402Proof.quoteGeneratedAt <= 55000;
+      if (marketClosedPriceAcknowledged && x402Proof && !proofIsFresh) {
+        throw new Error("The paid quote expired before NAV confirmation. Request a fresh quote and review its updated price difference.");
+      }
+      const verifiedProof = proofIsFresh ? x402Proof : await requestPaidZeroExX402Quote({
         sellToken: USDC_BASE,
         buyToken: stock.contract_address,
         sellAmount: parseUnits(amount, 6)
@@ -1109,11 +1118,60 @@
       const response = await fetch("/api/stockshield/buy-quote", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ stockAddress: stock.contract_address, usdcAmount: amount, taker: connectedWalletAddress, slippageBps: 100, x402Proof })
+        body: JSON.stringify({
+          stockAddress: stock.contract_address,
+          usdcAmount: amount,
+          taker: connectedWalletAddress,
+          slippageBps: 100,
+          marketClosedPriceAcknowledged,
+          x402Proof: verifiedProof
+        })
       });
       const gate = await response.json();
       if (!response.ok) throw new Error(gate.error || "Buy risk gate unavailable.");
-      return gate;
+      return { gate, x402Proof: verifiedProof };
+    }
+
+    function marketClosedPriceConfirmationText(stock, amount, priceCheck) {
+      const signed = Number(priceCheck.priceDifferencePct);
+      const difference = (signed > 0 ? "+" : "") + signed.toFixed(3) + "%";
+      return [
+        "MARKET-CLOSED NAV PRICE WARNING",
+        "",
+        "Stock: " + stock.symbol + " · Spend: " + amount + " USDC",
+        "Last official NAV: $" + Number(priceCheck.navPriceUsd).toFixed(4) +
+          " (" + (priceCheck.referenceSource || "issuer NAV") + ")",
+        "NAV timestamp: " + (priceCheck.referenceUpdatedAt || "not supplied"),
+        "Firm 0x quote price: $" + Number(priceCheck.quotePriceUsd).toFixed(4) + " per share",
+        "Difference from NAV: " + difference + " (absolute " + Number(priceCheck.absolutePriceDifferencePct).toFixed(3) + "%)",
+        "Maximum permitted difference: " + Number(priceCheck.maxPriceDifferencePct).toFixed(3) + "%",
+        "",
+        "The market is closed and NAV is held at its last official update. This warning does not bypass any other StockShield check.",
+        "Confirm this price difference before any USDC approval or stock purchase?"
+      ].join("\n");
+    }
+
+    async function confirmMarketClosedBuyPrice(stock, amount, prepared) {
+      let current = prepared;
+      let check = current?.gate?.marketClosedPriceCheck;
+      if (check?.status !== "WARNING" || check.acknowledged === true) return current;
+
+      const proofFresh = current.x402Proof && Number.isFinite(current.x402Proof.quoteGeneratedAt) &&
+        current.x402Proof.quoteGeneratedAt <= Date.now() + 5000 &&
+        Date.now() - current.x402Proof.quoteGeneratedAt <= 55000;
+      if (!proofFresh) {
+        current = await fetchFreshBuyGate(stock, amount);
+        check = current.gate?.marketClosedPriceCheck;
+      }
+      if (check?.status !== "WARNING") return current;
+      if (!window.confirm(marketClosedPriceConfirmationText(stock, amount, check))) {
+        throw new Error("Market-closed NAV price confirmation declined. No approval or stock transaction was sent.");
+      }
+      current = await fetchFreshBuyGate(stock, amount, {
+        marketClosedPriceAcknowledged: true,
+        x402Proof: current.x402Proof
+      });
+      return current;
     }
 
     async function fetchFreshSellGate(stock, amount) {
@@ -1132,37 +1190,56 @@
       return gate;
     }
 
-    function renderBuyGate(gate, stock) {
-      const failing = (gate.checks || []).filter(item => item.status !== "PASS")
+    function renderBuyGate(gate, stock, x402Proof) {
+      const failing = (gate.checks || []).filter(item => item.status !== "PASS" && item.status !== "WARNING")
         .map(item => item.status + " · " + item.id + ": " + item.detail);
       const executionEnabled = stockBuyFeatureFlags.buyExecutionEnabled === true;
+      const marketClosedCheck = gate.marketClosedPriceCheck;
+      const marketClosedNeedsConfirmation = marketClosedCheck?.status === "WARNING" && marketClosedCheck.acknowledged !== true;
+      const canReviewBuy = gate.executable === true || marketClosedNeedsConfirmation;
       swapQuoteStatus.textContent = "Buy gate: " + gate.decision +
         (gate.executable ? (executionEnabled ? " · quote expires " + new Date(gate.expiresAt).toLocaleTimeString() : " · wallet execution feature flag OFF") : "");
       swapQuoteResult.textContent = [
         gate.quote ? "Estimated output: " + formatUnits(gate.quote.buyAmount, stock.decimals) + " " + stock.symbol +
           " · Minimum output: " + formatUnits(gate.quote.minBuyAmount, stock.decimals) + " " + stock.symbol : "No executable quote available.",
         "Input: " + swapAmount.value.trim() + " USDC",
+        ...(marketClosedCheck?.status === "WARNING" ? [
+          "MARKET-CLOSED NAV WARNING",
+          "Last official NAV: $" + Number(marketClosedCheck.navPriceUsd).toFixed(4) + " · " + (marketClosedCheck.referenceSource || "issuer NAV"),
+          "NAV updated: " + (marketClosedCheck.referenceUpdatedAt || "not supplied"),
+          "Firm 0x quote price: $" + Number(marketClosedCheck.quotePriceUsd).toFixed(4) + " per share",
+          "Difference from NAV: " + (marketClosedCheck.priceDifferencePct > 0 ? "+" : "") + Number(marketClosedCheck.priceDifferencePct).toFixed(3) +
+            "% (absolute " + Number(marketClosedCheck.absolutePriceDifferencePct).toFixed(3) + "%)",
+          "Configured limit: " + Number(marketClosedCheck.maxPriceDifferencePct).toFixed(3) + "%",
+          marketClosedCheck.acknowledged === true ? "Market-closed NAV price explicitly confirmed." :
+            "Review & Buy will ask you to confirm this price difference before any approval or swap."
+        ] : []),
         "Execution route: existing 0x Base integration",
         "Settler registry: " + (gate.settlerRegistry?.status || "UNKNOWN"),
         ...(gate.approval?.required ? ["An exact USDC approval to the canonical 0x AllowanceHolder will be required first."] : []),
         ...failing,
         ...(gate.limitations || []),
         ...(latestX402PaymentSummary ? ["Paid 0x x402 Price + firm Quote fee: " + latestX402PaymentSummary.totalPaidUsdc + " USDC (separate from the swap)."] : []),
-        gate.executable ? (executionEnabled ? "Review & Buy will fetch a fresh paid quote before any wallet request." : "Wallet signing is disabled by the server feature flag.") : "Buying is blocked until every risk and transaction check passes."
+        gate.executable ? (executionEnabled ? "Review & Buy will fetch a fresh paid quote before any wallet request." : "Wallet signing is disabled by the server feature flag.") :
+          marketClosedNeedsConfirmation ? "A user confirmation is required; every other StockShield/0x check must still pass." :
+            "Buying is blocked until every risk and transaction check passes."
       ].join("\n");
       latestSellContext = null;
-      latestBuyContext = gate.executable ? {
+      latestBuyContext = canReviewBuy ? {
         stockAddress: stock.contract_address,
         symbol: stock.symbol,
         name: stock.name,
         usdcAmount: swapAmount.value.trim(),
         decimals: stock.decimals,
         preparedGate: gate,
+        x402Proof,
         expiresAt: gate.expiresAt
       } : null;
-      executeBuyBtn.hidden = !gate.executable || !executionEnabled;
-      executeBuyBtn.disabled = !gate.executable || !executionEnabled;
-      executeBuyBtn.textContent = "Review & Buy " + stock.symbol + " with Wallet";
+      executeBuyBtn.hidden = !canReviewBuy || !executionEnabled;
+      executeBuyBtn.disabled = !canReviewBuy || !executionEnabled;
+      executeBuyBtn.textContent = marketClosedNeedsConfirmation
+        ? "Review NAV warning & Buy " + stock.symbol
+        : "Review & Buy " + stock.symbol + " with Wallet";
     }
 
     function renderSellGate(gate, stock) {
@@ -1228,8 +1305,8 @@
           return;
         }
         swapQuoteStatus.textContent = "Stock contract verified. Running the StockShield buy security gate and Base quote...";
-        const gate = await fetchFreshBuyGate(stock, amount);
-        renderBuyGate(gate, stock);
+        const prepared = await fetchFreshBuyGate(stock, amount);
+        renderBuyGate(prepared.gate, stock, prepared.x402Proof);
       } catch (error) {
         swapQuoteStatus.textContent = (error.message || "Unable to obtain a swap quote.") +
           (latestX402PaymentSummary ? " · The " + latestX402PaymentSummary.totalPaidUsdc + " USDC x402 quote fee was already settled; review wallet history before requesting another quote." : "");
@@ -1924,9 +2001,12 @@
         const stock = [...discoveredStocks, ...tokenizedStockDirectory].find(item => item.contract_address?.toLowerCase() === context.stockAddress.toLowerCase());
         if (!stock) throw new Error("Stock is no longer available in the official directory.");
         const sellAmountAtomic = parseUnits(context.usdcAmount, 6);
-        let gate = context.preparedGate && Date.parse(context.expiresAt) > Date.now()
-          ? context.preparedGate
+        let prepared = context.preparedGate && Date.parse(context.expiresAt) > Date.now()
+          ? { gate: context.preparedGate, x402Proof: context.x402Proof }
           : await fetchFreshBuyGate(stock, context.usdcAmount);
+        prepared = await confirmMarketClosedBuyPrice(stock, context.usdcAmount, prepared);
+        let gate = prepared.gate;
+        if (!gate.executable) throw new Error("The fresh buy gate is not executable. Review the returned StockShield checks and request a new quote.");
         walletHelpers.assertReadyBuyGate(gate, { walletAddress, stockAddress: context.stockAddress, sellAmountAtomic: sellAmountAtomic.toString() });
         let approvalHash = null;
 
@@ -1969,7 +2049,10 @@
           if (BigInt(allowanceHex) !== BigInt(sellAmountAtomic)) throw new Error("On-chain USDC allowance does not equal the exact requested amount. Purchase blocked.");
           updateWalletTransaction(walletAddress, approvalHash, "CONFIRMED");
           // Approval changes chain state: never reuse its old quote. Re-run every check and use a fresh quote.
-          gate = await fetchFreshBuyGate(stock, context.usdcAmount);
+          prepared = await fetchFreshBuyGate(stock, context.usdcAmount);
+          prepared = await confirmMarketClosedBuyPrice(stock, context.usdcAmount, prepared);
+          gate = prepared.gate;
+          if (!gate.executable) throw new Error("The fresh buy gate is not executable after approval. No stock purchase was sent.");
           walletHelpers.assertReadyBuyGate(gate, { walletAddress, stockAddress: context.stockAddress, sellAmountAtomic: sellAmountAtomic.toString() });
           if (gate.approval?.required) throw new Error("0x still reports an insufficient allowance after approval. Purchase blocked.");
         }
