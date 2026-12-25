@@ -1,0 +1,147 @@
+/**
+ * Buy-only market-closed NAV comparison. This deliberately uses only the
+ * independently supplied issuer NAV and the 0x firm quote's sellAmount /
+ * buyAmount. 0x route fills are not pool-price or pool-liquidity evidence.
+ */
+const HELD_MARKET_CLOSED_REASON = "COINBASE_NAV_HELD_MARKET_CLOSED";
+const MAX_ALLOWED_PRICE_DIFF_PCT = 5;
+const BASE_USDC_DECIMALS = 6;
+const BASE_USDC_ADDRESS = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
+
+export function isHeldMarketClosedNav(inspection) {
+  const oracle = inspection?.evidence?.oracle;
+  const freshness = oracle?.freshness;
+  const evidence = Array.isArray(oracle?.evidence) ? oracle.evidence : [];
+  return freshness?.classification === "HELD_MARKET_CLOSED" &&
+    (freshness?.blocking_reason === HELD_MARKET_CLOSED_REASON || evidence.includes(HELD_MARKET_CLOSED_REASON));
+}
+
+export function getMarketClosedMaxPriceDiffPct(env = process.env) {
+  const raw = env?.STOCKSHIELD_MARKET_CLOSED_MAX_PRICE_DIFF_PCT;
+  if (raw === undefined || raw === null || String(raw).trim() === "") {
+    return { valid: true, value: MAX_ALLOWED_PRICE_DIFF_PCT, source: "default" };
+  }
+  const value = Number(String(raw).trim());
+  if (!Number.isFinite(value) || value <= 0 || value > MAX_ALLOWED_PRICE_DIFF_PCT) {
+    return {
+      valid: false,
+      value: null,
+      source: "environment",
+      error: "STOCKSHIELD_MARKET_CLOSED_MAX_PRICE_DIFF_PCT must be greater than 0 and no greater than 5."
+    };
+  }
+  return { valid: true, value, source: "environment" };
+}
+
+function blocked(code, reason, details = {}) {
+  return {
+    status: "BLOCKED",
+    code,
+    reason,
+    navPriceUsd: null,
+    quotePriceUsd: null,
+    priceDifferencePct: null,
+    absolutePriceDifferencePct: null,
+    maxPriceDifferencePct: null,
+    ...details
+  };
+}
+
+/**
+ * Derive an implied unit price from actual firm-quote amounts:
+ * (USDC atomic / 1e6) / (stock atomic / 10^verified stock decimals).
+ * Does not inspect route fills, pool addresses, route prices or liquidity.
+ */
+export function evaluateMarketClosedBuyPrice({
+  inspection,
+  quote,
+  stockAddress,
+  env = process.env,
+  now = Date.now()
+} = {}) {
+  if (!isHeldMarketClosedNav(inspection)) return { status: "NOT_APPLICABLE" };
+
+  const oracle = inspection?.evidence?.oracle || {};
+  // Only the known held-NAV market-closed state is eligible. Stale, risk and
+  // any other oracle status remain fail-closed even if a freshness label is present.
+  if (oracle.status !== "UNVERIFIED") {
+    return blocked("MARKET_CLOSED_ORACLE_STATUS_UNSUPPORTED",
+      "The issuer oracle status is not the expected held-market-closed UNVERIFIED state.");
+  }
+
+  const navPriceUsd = Number(oracle.reference_price_usd);
+  if (!Number.isFinite(navPriceUsd) || navPriceUsd <= 0) {
+    return blocked("MARKET_CLOSED_NAV_PRICE_UNAVAILABLE", "The last official issuer NAV price is missing or invalid.");
+  }
+  const referenceUpdatedAt = typeof oracle.reference_updated_at === "string"
+    ? oracle.reference_updated_at
+    : (typeof oracle.referenceUpdatedAt === "string" ? oracle.referenceUpdatedAt : null);
+  const referenceEpoch = referenceUpdatedAt ? Date.parse(referenceUpdatedAt) : Number.NaN;
+  if (!Number.isFinite(referenceEpoch) || referenceEpoch > now) {
+    return blocked("MARKET_CLOSED_NAV_TIMESTAMP_UNAVAILABLE", "The last official issuer NAV timestamp is missing, invalid or in the future.");
+  }
+
+  const registered = inspection?.evidence?.authenticity?.registered_asset;
+  const decimals = registered?.decimals;
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 36 ||
+      String(registered?.address || "").toLowerCase() !== String(stockAddress || "").toLowerCase()) {
+    return blocked("MARKET_CLOSED_STOCK_PRECISION_UNVERIFIED",
+      "Verified stock-token decimals and exact registered contract are required to calculate the 0x quote price.");
+  }
+
+  const normalized = quote?.normalized && typeof quote.normalized === "object" ? quote.normalized : {};
+  const sellAmount = String(normalized.sellAmount || "");
+  const buyAmount = String(normalized.buyAmount || "");
+  if (String(normalized.sellToken || "").toLowerCase() !== BASE_USDC_ADDRESS ||
+      String(normalized.buyToken || "").toLowerCase() !== String(stockAddress || "").toLowerCase() ||
+      !/^[1-9]\d*$/.test(sellAmount) || !/^[1-9]\d*$/.test(buyAmount)) {
+    return blocked("MARKET_CLOSED_FIRM_QUOTE_PRICE_UNAVAILABLE",
+      "A complete firm 0x quote with matching Base USDC and verified stock amounts is required.");
+  }
+
+  const usdc = Number(sellAmount) / (10 ** BASE_USDC_DECIMALS);
+  const stockUnits = Number(buyAmount) / (10 ** decimals);
+  const quotePriceUsd = usdc / stockUnits;
+  if (!Number.isFinite(usdc) || usdc <= 0 || !Number.isFinite(stockUnits) || stockUnits <= 0 ||
+      !Number.isFinite(quotePriceUsd) || quotePriceUsd <= 0) {
+    return blocked("MARKET_CLOSED_FIRM_QUOTE_PRICE_INVALID", "The firm 0x quote amounts do not produce a valid unit price.");
+  }
+
+  const configured = getMarketClosedMaxPriceDiffPct(env);
+  if (!configured.valid) {
+    return blocked("MARKET_CLOSED_PRICE_LIMIT_INVALID", configured.error);
+  }
+  const priceDifferencePct = ((quotePriceUsd - navPriceUsd) / navPriceUsd) * 100;
+  const absolutePriceDifferencePct = Math.abs(priceDifferencePct);
+  const details = {
+    navPriceUsd,
+    quotePriceUsd,
+    priceDifferencePct,
+    absolutePriceDifferencePct,
+    maxPriceDifferencePct: configured.value,
+    limitSource: configured.source,
+    referenceSource: typeof oracle.reference_source === "string" ? oracle.reference_source : "Coinbase issuer NAV",
+    referenceUpdatedAt,
+    stockDecimals: decimals,
+    quoteSellAmountAtomic: sellAmount,
+    quoteBuyAmountAtomic: buyAmount,
+    quoteUsdcAmount: usdc,
+    quoteStockAmount: stockUnits,
+    comparisonSource: "0x firm quote sellAmount / buyAmount",
+    routePoolDataUsed: false
+  };
+  if (absolutePriceDifferencePct > configured.value) {
+    return {
+      status: "BLOCKED",
+      code: "MARKET_CLOSED_PRICE_DIFFERENCE_EXCEEDED",
+      reason: "The 0x firm quote differs from the last official NAV by more than the configured limit.",
+      ...details
+    };
+  }
+  return {
+    status: "WARNING",
+    code: "MARKET_CLOSED_NAV_PRICE_CONFIRMATION_REQUIRED",
+    reason: "The official NAV is held while the underlying market is closed. Review and explicitly confirm the firm 0x quote price before trading.",
+    ...details
+  };
+}

@@ -881,7 +881,8 @@ export function createStockShieldTools({
           stockAddress: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "Exact Base Mainnet (8453) tokenized-stock contract address." },
           taker: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "The user's connected Base wallet address. This tool cannot access its private key." },
           usdcAmount: { type: "string", pattern: "^\\d+(\\.\\d{1,6})?$", description: "Positive USDC amount, up to 6 decimal places; accepts small values such as 0.01 when providers support them. Per-order policy cap: 1000 USDC." },
-          slippageBps: { type: "integer", minimum: 0, maximum: 300, default: 100, description: "Maximum slippage in basis points; the existing policy cap is 300 bps." }
+          slippageBps: { type: "integer", minimum: 0, maximum: 300, default: 100, description: "Maximum slippage in basis points; the existing policy cap is 300 bps." },
+          marketClosedPriceAcknowledged: { type: "boolean", description: "Set true only after reviewing and explicitly confirming the last official Coinbase NAV, the firm 0x quote price, and their displayed percentage difference. All other StockShield checks remain mandatory." }
         }
       },
       async run(input) {

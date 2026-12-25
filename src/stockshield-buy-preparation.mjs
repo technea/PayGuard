@@ -15,6 +15,7 @@ import {
 } from "./zeroex-swap.mjs";
 import { verifyZeroExSettlerTarget } from "./zeroex-settler-registry.mjs";
 import { evaluateStockShieldSecurityGate } from "./stockshield-security-gate.mjs";
+import { isHeldMarketClosedNav } from "./stockshield-market-closed-buy.mjs";
 import {
   getStockShieldFeatureFlags,
   gateBuyExecutionByFeatureFlag
@@ -117,7 +118,10 @@ export async function prepareStockBuyQuote(input = {}, options = {}) {
   ]);
   const inspection = inspected?.status === 200 ? inspected.body : null;
   const stockSecurity = evaluateStockShieldSecurityGate({ stockAddress, inspection, contractSecurity });
-  if (stockSecurity.status !== "PASS") {
+  const heldMarketClosedOracleOnly = isHeldMarketClosedNav(inspection) &&
+    stockSecurity.checks.some(item => item.id === "stock_oracle" && item.status === "UNKNOWN") &&
+    stockSecurity.checks.every(item => item.id === "stock_oracle" ? item.status === "UNKNOWN" : item.status === "PASS");
+  if (stockSecurity.status !== "PASS" && !heldMarketClosedOracleOnly) {
     return blockedBySecurityGate(stockSecurity, featureFlags);
   }
 
@@ -139,7 +143,9 @@ export async function prepareStockBuyQuote(input = {}, options = {}) {
     inspection,
     contractSecurity,
     quote,
-    settlerRegistry
+    settlerRegistry,
+    marketClosedPriceAcknowledged: input?.marketClosedPriceAcknowledged === true,
+    marketClosedPriceEnv: options.env || process.env
   });
   const gatedDecision = gateBuyExecutionByFeatureFlag(decision, featureFlags);
 
