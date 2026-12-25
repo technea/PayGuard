@@ -267,7 +267,8 @@ export function createMcpHttpHandler({
       activeRequests: 0,
       sseRes: null,
       walletAddress: null,
-      walletChainId: null
+      walletChainId: null,
+      walletAppEnabled: false
     };
     sessions.set(id, session);
     return session;
@@ -357,8 +358,13 @@ export function createMcpHttpHandler({
         };
       }
 
+      const requestedUiMimeTypes = params?.capabilities?.extensions?.["io.modelcontextprotocol/ui"]?.mimeTypes;
+      const walletAppNegotiated = enableWalletApp &&
+        Array.isArray(requestedUiMimeTypes) &&
+        requestedUiMimeTypes.includes("text/html;profile=mcp-app");
       if (session) {
         session.protocolVersion = version;
+        session.walletAppEnabled = walletAppNegotiated;
       }
 
       return {
@@ -368,7 +374,7 @@ export function createMcpHttpHandler({
           protocolVersion: version,
           capabilities: {
             tools: { listChanged: false },
-            ...(enableWalletApp ? { resources: { subscribe: false, listChanged: false } } : {})
+            ...(walletAppNegotiated ? { resources: { subscribe: false, listChanged: false } } : {})
           },
           serverInfo: {
             name: targetPlugin.name || "PayGuard",
@@ -385,11 +391,11 @@ export function createMcpHttpHandler({
       return { jsonrpc: "2.0", id, result: {} };
     }
 
-    if (enableWalletApp && method === "resources/list") {
+    if (session?.walletAppEnabled && method === "resources/list") {
       return { jsonrpc: "2.0", id, result: { resources: [payGuardWalletUiResource] } };
     }
 
-    if (enableWalletApp && method === "resources/read") {
+    if (session?.walletAppEnabled && method === "resources/read") {
       if (params?.uri !== PAYGUARD_WALLET_UI_URI) {
         return { jsonrpc: "2.0", id, error: { code: -32602, message: "Unknown resource URI." } };
       }
@@ -413,7 +419,7 @@ export function createMcpHttpHandler({
       };
     }
     if (method === "tools/list") {
-      const advertisedTools = enableWalletApp ? [...targetPlugin.tools, payGuardWalletConnectTool, payGuardWalletBindTool] : targetPlugin.tools;
+      const advertisedTools = session?.walletAppEnabled ? [...targetPlugin.tools, payGuardWalletConnectTool, payGuardWalletBindTool] : targetPlugin.tools;
       const toolSummaries = advertisedTools.map(t => ({
         name: t.name,
         title: t.title,
@@ -443,7 +449,7 @@ export function createMcpHttpHandler({
       }
 
       try {
-        const walletToolResult = enableWalletApp ? handlePayGuardWalletTool(toolName, toolArgs, session) : null;
+        const walletToolResult = session?.walletAppEnabled ? handlePayGuardWalletTool(toolName, toolArgs, session) : null;
         const toolRes = walletToolResult !== null ? walletToolResult : await targetPlugin.invokeTool(toolName, toolArgs);
         return {
           jsonrpc: "2.0",
