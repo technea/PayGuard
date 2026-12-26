@@ -163,6 +163,8 @@ const UNISWAP_V3_BASIS = 1000000n;
 export const UNISWAP_V3_ACTION_SELECTOR = "0x8d68a156";
 export const UNISWAP_V3_DIRECT_PAYOUT_PAYLOAD_BYTES = 228;
 export const UNISWAP_V3_DIRECT_PAYOUT_PATH_BYTES = 64;
+// Extended Uniswap path layout: tokenIn[20] | fee[3] | forkId[1] | tokenOut[20].
+const UNISWAP_V3_PATH_FORK_ID_BYTE_OFFSET = 23;
 export const DIRECT_PAYOUT_SETTLER_ALLOWLIST = Object.freeze(new Set([
   "0x7130a552999c7e2cae6b38f9336e90c457abd47d"
 ]));
@@ -232,7 +234,8 @@ export function proveZeroSlippageUniswapV3DirectPayout(data, { settler, taker, b
   if (pathLength !== BigInt(UNISWAP_V3_DIRECT_PAYOUT_PATH_BYTES)) return failedProof("PATH_LENGTH_NOT_EXACT");
   const path = params.slice(160 * 2, (160 + UNISWAP_V3_DIRECT_PAYOUT_PATH_BYTES) * 2);
   if (path.length !== UNISWAP_V3_DIRECT_PAYOUT_PATH_BYTES * 2) return failedProof("PATH_LENGTH_NOT_EXACT");
-  const forkId = Number.parseInt(path.slice(40, 42), 16);
+  const forkStart = UNISWAP_V3_PATH_FORK_ID_BYTE_OFFSET * 2;
+  const forkId = Number.parseInt(path.slice(forkStart, forkStart + 2), 16);
   if (!DIRECT_PAYOUT_FORK_ALLOWLIST.has(forkId)) return failedProof("FORK_NOT_ALLOWLISTED");
   const outputToken = "0x" + path.slice(-40);
   if (!ADDRESS_RE.test(outputToken)) return failedProof("BUY_TOKEN_MISMATCH");
