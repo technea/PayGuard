@@ -151,7 +151,7 @@ test("fork 49, wrong recipient, low minimum, wrong stock, inexact length and a n
   const inner = loadInner("001");
   const span = lastAction(inner);
   const cases = [
-    ["fork 49", splice(inner, span.hexStart + 187 * 2, 2, "31"), "FORK_NOT_ALLOWLISTED"],
+    ["fork 49", splice(inner, span.hexStart + 184 * 2, 2, "31"), "FORK_NOT_ALLOWLISTED"],
     ["recipient", splice(inner, span.hexStart + 4 * 2 + 24, 40, "2222222222222222222222222222222222222222"), "RECIPIENT_MISMATCH"],
     ["minimum", splice(inner, span.hexStart + 100 * 2, 64, u256hex(1)), "MIN_OUTPUT_BELOW_QUOTE"],
     ["stock", splice(inner, span.hexStart + 208 * 2, 40, "4200000000000000000000000000000000000006"), "BUY_TOKEN_MISMATCH"],
