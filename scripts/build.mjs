@@ -13,6 +13,7 @@ const srcZeroExSwapFile = new URL('../src/zeroex-swap.mjs', import.meta.url);
 const srcZeroExSettlerAbiFile = new URL('../src/zeroex-settler-abi.mjs', import.meta.url);
 const srcZeroExSettlerRegistryFile = new URL('../src/zeroex-settler-registry.mjs', import.meta.url);
 const srcStockShieldSecurityGateFile = new URL('../src/stockshield-security-gate.mjs', import.meta.url);
+const srcStockShieldLiquidityPolicyFile = new URL('../src/stockshield-liquidity-policy.mjs', import.meta.url);
 const srcStockShieldMarketClosedBuyFile = new URL('../src/stockshield-market-closed-buy.mjs', import.meta.url);
 const srcUrlhausFile = new URL('../src/urlhaus-reputation.mjs', import.meta.url);
 const srcNearDir = new URL('../src/near/', import.meta.url);
@@ -47,6 +48,8 @@ const destZeroExSettlerRegistryMjs = new URL('../dist/zeroex-settler-registry.mj
 const destZeroExSettlerRegistryCjs = new URL('../dist/zeroex-settler-registry.cjs', import.meta.url);
 const destStockShieldSecurityGateMjs = new URL('../dist/stockshield-security-gate.mjs', import.meta.url);
 const destStockShieldSecurityGateCjs = new URL('../dist/stockshield-security-gate.cjs', import.meta.url);
+const destStockShieldLiquidityPolicyMjs = new URL('../dist/stockshield-liquidity-policy.mjs', import.meta.url);
+const destStockShieldLiquidityPolicyCjs = new URL('../dist/stockshield-liquidity-policy.cjs', import.meta.url);
 const destStockShieldMarketClosedBuyMjs = new URL('../dist/stockshield-market-closed-buy.mjs', import.meta.url);
 const destStockShieldMarketClosedBuyCjs = new URL('../dist/stockshield-market-closed-buy.cjs', import.meta.url);
 const destUrlhausMjs = new URL('../dist/urlhaus-reputation.mjs', import.meta.url);
@@ -69,6 +72,7 @@ const zeroExSwapContent = await readFile(srcZeroExSwapFile, 'utf8');
 const zeroExSettlerAbiContent = await readFile(srcZeroExSettlerAbiFile, 'utf8');
 const zeroExSettlerRegistryContent = await readFile(srcZeroExSettlerRegistryFile, 'utf8');
 const stockShieldSecurityGateContent = await readFile(srcStockShieldSecurityGateFile, 'utf8');
+const stockShieldLiquidityPolicyContent = await readFile(srcStockShieldLiquidityPolicyFile, 'utf8');
 const stockShieldMarketClosedBuyContent = await readFile(srcStockShieldMarketClosedBuyFile, 'utf8');
 const urlhausContent = await readFile(srcUrlhausFile, 'utf8');
 
@@ -97,6 +101,7 @@ await writeFile(destZeroExSwapMjs, zeroExSwapContent, 'utf8');
 await writeFile(destZeroExSettlerAbiMjs, zeroExSettlerAbiContent, 'utf8');
 await writeFile(destZeroExSettlerRegistryMjs, zeroExSettlerRegistryContent, 'utf8');
 await writeFile(destStockShieldSecurityGateMjs, stockShieldSecurityGateContent, 'utf8');
+await writeFile(destStockShieldLiquidityPolicyMjs, stockShieldLiquidityPolicyContent, 'utf8');
 await writeFile(destStockShieldMarketClosedBuyMjs, stockShieldMarketClosedBuyContent, 'utf8');
 await writeFile(destUrlhausMjs, urlhausContent, 'utf8');
 await cp(srcNearDir, destNearDir, { recursive: true });
@@ -304,8 +309,17 @@ function toZeroExSettlerRegistryCJS(esmCode) {
   return cjs;
 }
 
+function toStockShieldLiquidityPolicyCJS(esmCode) {
+  let cjs = esmCode
+    .replace(/^export\s+function\s+([a-zA-Z0-9_$]+)/gm, 'function $1')
+    .replace(/^export\s+const\s+([a-zA-Z0-9_$]+)/gm, 'const $1');
+  cjs += "\nmodule.exports = { readLiquidityPolicy, quoteSlippageBps, minAmountIsLocked, classifyLiquidity, appendLiquidityTierChecks };\n";
+  return cjs;
+}
+
 function toStockShieldSecurityGateCJS(esmCode) {
   let cjs = esmCode
+    .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/stockshield-liquidity-policy\.mjs['"];?/gm, "const { classifyLiquidity } = require('./stockshield-liquidity-policy.cjs');")
     .replace(/^export\s+function\s+([a-zA-Z0-9_$]+)/gm, 'function $1')
     .replace(/^export\s+const\s+([a-zA-Z0-9_$]+)/gm, 'const $1');
   cjs += "\nmodule.exports = { evaluateStockShieldSecurityGate };\n";
@@ -327,6 +341,7 @@ function toZeroExSwapCJS(esmCode) {
     .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/zeroex-settler-abi\.mjs['"];?/gm, "const { decodeZeroExSettlerExecute } = require('./zeroex-settler-abi.cjs');")
     .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/zeroex-settler-registry\.mjs['"];?/gm, "const { verifyZeroExSettlerTarget } = require('./zeroex-settler-registry.cjs');")
     .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/stockshield-security-gate\.mjs['"];?/gm, "const { evaluateStockShieldSecurityGate } = require('./stockshield-security-gate.cjs');")
+    .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/stockshield-liquidity-policy\.mjs['"];?/gm, "const { appendLiquidityTierChecks, quoteSlippageBps, readLiquidityPolicy } = require('./stockshield-liquidity-policy.cjs');")
     .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/stockshield-market-closed-buy\.mjs['"];?/gm, "const { evaluateMarketClosedBuyPrice } = require('./stockshield-market-closed-buy.cjs');")
     .replace(/^export\s+async\s+function\s+([a-zA-Z0-9_$]+)/gm, 'async function $1')
     .replace(/^export\s+function\s+([a-zA-Z0-9_$]+)/gm, 'function $1')
@@ -349,6 +364,7 @@ await writeFile(destZeroExSwapCjs, toZeroExSwapCJS(zeroExSwapContent), 'utf8');
 await writeFile(destZeroExSettlerAbiCjs, toZeroExSettlerAbiCJS(zeroExSettlerAbiContent), 'utf8');
 await writeFile(destZeroExSettlerRegistryCjs, toZeroExSettlerRegistryCJS(zeroExSettlerRegistryContent), 'utf8');
 await writeFile(destStockShieldSecurityGateCjs, toStockShieldSecurityGateCJS(stockShieldSecurityGateContent), 'utf8');
+await writeFile(destStockShieldLiquidityPolicyCjs, toStockShieldLiquidityPolicyCJS(stockShieldLiquidityPolicyContent), 'utf8');
 await writeFile(destStockShieldMarketClosedBuyCjs, toStockShieldMarketClosedBuyCJS(stockShieldMarketClosedBuyContent), 'utf8');
 await writeFile(destUrlhausCjs, toUrlhausCJS(urlhausContent), 'utf8');
 

@@ -48,14 +48,14 @@ function inspection(status = "VERIFIED") {
   };
 }
 
-function quote(overrides = {}) {
+function quote(overrides = {}, minOut = "49000000") {
   const normalized = {
     liquidityAvailable: true,
     sellToken: STOCK,
     buyToken: USDC,
     sellAmount: "125000000",
     buyAmount: "50000000",
-    minBuyAmount: "49000000",
+    minBuyAmount: minOut,
     transaction: { to: ALLOWANCE_HOLDER, value: "0", data: "0x1234" },
     allowanceTarget: ALLOWANCE_HOLDER,
     allowanceIssueSpender: ALLOWANCE_HOLDER,
@@ -75,7 +75,7 @@ function quote(overrides = {}) {
         token: STOCK,
         amount: "125000000",
         target: SETTLER,
-        settlerExecute: { recipient: WALLET, buyToken: USDC, minAmountOut: "49000000" }
+        settlerExecute: { recipient: WALLET, buyToken: USDC, minAmountOut: normalized.minBuyAmount }
       }
     }
   };
@@ -416,4 +416,72 @@ test("safetyProof is explicitly false on every sell-preparation exit path", asyn
     );
     assert.equal(result.body.safetyProof, false, scenario.name);
   }
+});
+
+test("sell uses the same liquidity tiers, cap, slippage lock and confirmation", async () => {
+  const policy = {
+    normal_min_usd: 200000,
+    low_min_usd: 100000,
+    low_tier_max_usdc: 100,
+    normal_max_slippage_bps: 300,
+    low_tier_max_slippage_bps: 50
+  };
+  const inspected = inspection();
+  inspected.body.evidence.liquidity = {
+    status: "LIQUIDITY_LOW_TIER",
+    eligible_total_liquidity_usd: 150000,
+    policy,
+    evidence: ["LIQUIDITY_TIER_LOW"]
+  };
+  const min = "49750000";
+  let quotes = 0;
+  const deps = {
+    proxy: async args => args.operation === "contractSecurity" ? contractAudit() : inspected,
+    quoteInspector: async () => { quotes += 1; return quote({ minBuyAmount: min }, min); },
+    settlerVerifier: async target => registryEvidence(target)
+  };
+  const pending = await prepareStockSellQuote(
+    { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25", slippageBps: 50 }, deps
+  );
+  assert.equal(pending.body.quoteReady, false);
+  assert.equal(pending.body.decision, "WARNING");
+  assert.deepEqual(pending.body.requiredAcknowledgements, ["LOW_LIQUIDITY_WARNING"]);
+  assert.equal(pending.body.transaction, null);
+  assert.equal(pending.body.quote.minBuyAmount, min);
+  assert.equal(pending.body.lowLiquidity.slippageBps, 50);
+  assert.equal(pending.body.lowLiquidity.capUsdc, 100);
+  assert.match(pending.body.lowLiquidity.warning, /Low liquidity/);
+
+  const ready = await prepareStockSellQuote(
+    { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25", slippageBps: 50, lowLiquidityAcknowledged: true }, deps
+  );
+  assert.equal(ready.body.quoteReady, true, JSON.stringify(ready.body.checks.filter(item => item.status !== "PASS" && item.status !== "LOW")));
+  assert.equal(ready.body.lowLiquidity.acknowledged, true);
+
+  const loose = await prepareStockSellQuote(
+    { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25", slippageBps: 100, lowLiquidityAcknowledged: true }, deps
+  );
+  assert.equal(loose.body.quoteReady, false);
+  assert.ok(loose.body.blockedBy.includes("low_liquidity_slippage"));
+
+  const tooBig = await prepareStockSellQuote(
+    { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25", slippageBps: 50, lowLiquidityAcknowledged: true },
+    { ...deps, quoteInspector: async () => quote({ buyAmount: "150000000", minBuyAmount: "149250000" }, "149250000") }
+  );
+  assert.equal(tooBig.body.quoteReady, false);
+  assert.ok(tooBig.body.blockedBy.includes("low_liquidity_cap"));
+
+  const shallow = inspection();
+  shallow.body.evidence.liquidity = {
+    status: "LOW_LIQUIDITY", eligible_total_liquidity_usd: 99999, policy, evidence: ["REPORTED_LIQUIDITY_BELOW_CONFIGURED_MINIMUM"]
+  };
+  let shallowQuotes = 0;
+  const blocked = await prepareStockSellQuote(
+    { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25", slippageBps: 50, lowLiquidityAcknowledged: true },
+    { ...deps, proxy: async args => args.operation === "contractSecurity" ? contractAudit() : shallow, quoteInspector: async () => { shallowQuotes += 1; return quote(); } }
+  );
+  assert.equal(blocked.body.quoteReady, false);
+  assert.ok(blocked.body.blockedBy.includes("stock_liquidity"));
+  assert.equal(shallowQuotes, 0);
+  assert.ok(quotes > 0);
 });
