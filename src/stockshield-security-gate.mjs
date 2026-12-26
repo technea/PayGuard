@@ -91,7 +91,11 @@ export function evaluateStockShieldSecurityGate({ stockAddress, inspection, cont
     ["market_manipulation", "market-manipulation"]
   ]) {
     const status = typeof evidence[key]?.status === "string" ? evidence[key].status : "NOT_CHECKED";
-    if (CLEAN[key].has(status)) add("stock_" + key, "PASS", "StockShield " + label + " status is " + status + ".");
+    const cachedLiquidity = key === "liquidity" && evidence.liquidity?.evidence_freshness === "CACHED_LAST_GOOD";
+    const cachedNote = cachedLiquidity
+      ? " Labelled cache of the last good result (" + (evidence.liquidity.cache_age_seconds ?? "unknown") + "s old, live read " + (evidence.liquidity.live_status || "UNVERIFIED") + "). This is not a conversion of the live UNKNOWN into PASS."
+      : "";
+    if (CLEAN[key].has(status)) add("stock_" + key, "PASS", "StockShield " + label + " status is " + status + "." + cachedNote);
     else if (RISK.has(status)) add("stock_" + key, "FAIL", "StockShield detected " + label + " risk: " + status + ".");
     else add("stock_" + key, "UNKNOWN", "StockShield " + label + " evidence is " + status + "; unknown evidence blocks the trade.");
   }

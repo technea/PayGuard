@@ -1,0 +1,65 @@
+[
+  {
+    "label": "001",
+    "sellAmount": "10000",
+    "minBuyAmount": "2854",
+    "buyAmount": "2883",
+    "recipient": "0x0000000000000000000000000000000000000000",
+    "buyToken": "0x0000000000000000000000000000000000000000",
+    "minAmountOut": "0",
+    "actions": [
+      "0xc1fb425e",
+      "0x38c9c147",
+      "0x8d68a156"
+    ],
+    "reasonCodes": [
+      "ALLOWANCE_HOLDER_EXEC_DECODED",
+      "QUOTE_PARAM_MISMATCH"
+    ],
+    "sources": [
+      "Uniswap_V3"
+    ]
+  },
+  {
+    "label": "002",
+    "sellAmount": "20000",
+    "minBuyAmount": "5709",
+    "buyAmount": "5767",
+    "recipient": "0x0000000000000000000000000000000000000000",
+    "buyToken": "0x0000000000000000000000000000000000000000",
+    "minAmountOut": "0",
+    "actions": [
+      "0xc1fb425e",
+      "0x38c9c147",
+      "0x8d68a156"
+    ],
+    "reasonCodes": [
+      "ALLOWANCE_HOLDER_EXEC_DECODED",
+      "QUOTE_PARAM_MISMATCH"
+    ],
+    "sources": [
+      "Uniswap_V3"
+    ]
+  },
+  {
+    "label": "100",
+    "sellAmount": "1000000",
+    "minBuyAmount": "286872",
+    "buyAmount": "289770",
+    "recipient": "0x0881e4c7b81dc36fc4fc1c82ce0e97bbb0134f93",
+    "buyToken": "0xb200000000000000000000c2e324d24d7eecd1fb",
+    "minAmountOut": "286872",
+    "actions": [
+      "0xc1fb425e",
+      "0x38c9c147",
+      "0x38c9c147"
+    ],
+    "reasonCodes": [
+      "INSUFFICIENT_TAKER_BALANCE",
+      "ALLOWANCE_HOLDER_EXEC_DECODED"
+    ],
+    "sources": [
+      "Aerodrome_V3_1"
+    ]
+  }
+]

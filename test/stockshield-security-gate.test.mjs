@@ -119,3 +119,27 @@ test("missing and unknown inspection evidence remains UNKNOWN, never PASS", () =
   assert.deepEqual(result.blockedBy, ["stock_liquidity", "stock_oracle", "stock_market_manipulation"]);
   assert.ok(result.checks.filter(item => item.status === "UNKNOWN").every(item => item.detail.includes("unknown evidence blocks")));
 });
+
+test("a labelled last-good liquidity cache can pass, and a live UNVERIFIED read cannot", () => {
+  const cached = evaluateStockShieldSecurityGate({
+    stockAddress: STOCK,
+    inspection: inspection({
+      liquidity: {
+        status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS",
+        evidence_freshness: "CACHED_LAST_GOOD",
+        cache_age_seconds: 90,
+        live_status: "UNVERIFIED"
+      }
+    }),
+    contractSecurity: contractAudit()
+  });
+  assert.equal(cached.checks.find(item => item.id === "stock_liquidity").status, "PASS");
+  assert.match(cached.checks.find(item => item.id === "stock_liquidity").detail, /not a conversion of the live UNKNOWN into PASS/);
+
+  const live = evaluateStockShieldSecurityGate({
+    stockAddress: STOCK,
+    inspection: inspection({ liquidity: { status: "UNVERIFIED", evidence_freshness: "LIVE" } }),
+    contractSecurity: contractAudit()
+  });
+  assert.equal(live.checks.find(item => item.id === "stock_liquidity").status, "UNKNOWN");
+});
