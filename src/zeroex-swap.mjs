@@ -17,7 +17,7 @@ import { decodeZeroExTransaction, ZEROEX_ALLOWANCE_HOLDER_BASE } from "./zeroex-
 import { decodeZeroExSettlerExecute } from "./zeroex-settler-abi.mjs";
 import { evaluateStockShieldSecurityGate } from "./stockshield-security-gate.mjs";
 import { verifyZeroExSettlerTarget, ZEROEX_SETTLER_REGISTRY_BASE, ZEROEX_SETTLER_OWNER_OF_SELECTOR, ZEROEX_SETTLER_PREV_SELECTOR } from "./zeroex-settler-registry.mjs";
-import { evaluateMarketClosedBuyPrice } from "./stockshield-market-closed-buy.mjs";
+import { evaluateMarketClosedBuyPrice, evaluateOpenMarketBuyPrice, isHeldMarketClosedNav } from "./stockshield-market-closed-buy.mjs";
 
 export const ZEROEX_API_BASE_URL = "https://api.0x.org";
 export const ZEROEX_API_VERSION = "v2";
@@ -1378,6 +1378,12 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
     "0x pre-flight must not report an insufficient taker balance.");
   const simulationOk = n.issues?.present && n.issues.simulationIncomplete === false;
   check("simulation", simulationOk ? "PASS" : "UNKNOWN", "0x pre-flight simulation must be complete.");
+
+  // A held (market-closed) NAV has its own comparison below; every other case is open market.
+  if (!isHeldMarketClosedNav(inspection)) {
+    const navPrice = evaluateOpenMarketBuyPrice({ inspection, quote: q, stockAddress, now });
+    check("open_market_nav_price", navPrice.status, navPrice.detail);
+  }
 
   if (marketClosedOracleOnly) {
     check("market_closed_nav_price_confirmation",
