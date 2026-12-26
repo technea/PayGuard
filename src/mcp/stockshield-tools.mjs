@@ -2375,7 +2375,15 @@ function freezeTool(def) {
     input_schema: def.inputSchema,
     outputSchema: { type: "object" },
     output_schema: { type: "object" },
-    annotations: Object.freeze({ readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }),
+    // Trade preparation issues a short-lived one-time review record in durable KV.
+    // It still never signs, approves, submits or broadcasts, but repeated calls create
+    // distinct review links, so these two tools are not read-only or idempotent.
+    annotations: Object.freeze({
+      readOnlyHint: !["prepare_stock_buy_intent", "prepare_stock_sell_quote"].includes(def.name),
+      destructiveHint: false,
+      idempotentHint: !["prepare_stock_buy_intent", "prepare_stock_sell_quote"].includes(def.name),
+      openWorldHint: true
+    }),
     handler: run,
     execute: run,
     run
