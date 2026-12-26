@@ -14,7 +14,7 @@
  */
 
 import { decodeZeroExTransaction, ZEROEX_ALLOWANCE_HOLDER_BASE } from "./zeroex-decoder.mjs";
-import { decodeZeroExSettlerExecute } from "./zeroex-settler-abi.mjs";
+import { decodeZeroExSettlerExecute, proveZeroSlippageUniswapV3DirectPayout } from "./zeroex-settler-abi.mjs";
 import { evaluateStockShieldSecurityGate } from "./stockshield-security-gate.mjs";
 import { verifyZeroExSettlerTarget, ZEROEX_SETTLER_REGISTRY_BASE, ZEROEX_SETTLER_OWNER_OF_SELECTOR, ZEROEX_SETTLER_PREV_SELECTOR } from "./zeroex-settler-registry.mjs";
 import { evaluateMarketClosedBuyPrice } from "./stockshield-market-closed-buy.mjs";
@@ -1050,6 +1050,19 @@ export function normalizeZeroExQuoteResponse(payload, requestParams = {}) {
         requestParams.taker ? { expectedTaker: requestParams.taker } : undefined
       );
       decodedTransaction.decoded.settlerExecute = settlerEnvelope.ok ? settlerEnvelope.decoded : null;
+      if (settlerEnvelope.ok) {
+        const directPayout = proveZeroSlippageUniswapV3DirectPayout(
+          decodedTransaction.decoded.innerData,
+          {
+            settler: decodedTransaction.decoded.target,
+            taker: requestParams.taker,
+            buyToken: requestParams.buyToken || buyToken,
+            minBuyAmount
+          }
+        );
+        decodedTransaction.decoded.settlerExecute.directPayout =
+          directPayout.reason === "NOT_ZERO_TUPLE" ? null : directPayout;
+      }
       if (!settlerEnvelope.ok) {
         const finding = {
           code: "SETTLER_EXECUTION_ENVELOPE_UNVERIFIED",
@@ -1097,7 +1110,11 @@ export function normalizeZeroExQuoteResponse(payload, requestParams = {}) {
 
       const settler = decodedTransaction.decoded.settlerExecute;
       if (settler) {
-        if (requestParams.taker && settler.recipient !== requestParams.taker) {
+        const proved = settler.directPayout?.ok === true ? settler.directPayout : null;
+        const recipient = proved ? proved.recipient : settler.recipient;
+        const settledBuyToken = proved ? proved.buyToken : settler.buyToken;
+        const settledMin = proved ? proved.amountOutMin : settler.minAmountOut;
+        if (requestParams.taker && recipient !== requestParams.taker) {
           addFinding(
             "QUOTE_PARAM_MISMATCH",
             "high",
@@ -1105,7 +1122,7 @@ export function normalizeZeroExQuoteResponse(payload, requestParams = {}) {
           );
         }
         const expectedBuyToken = requestParams.buyToken || buyToken;
-        if (expectedBuyToken && settler.buyToken !== expectedBuyToken) {
+        if (expectedBuyToken && settledBuyToken !== expectedBuyToken) {
           addFinding(
             "QUOTE_PARAM_MISMATCH",
             "high",
@@ -1113,8 +1130,8 @@ export function normalizeZeroExQuoteResponse(payload, requestParams = {}) {
           );
         }
         if (/^[1-9]\d*$/.test(String(minBuyAmount || "")) &&
-            /^(0|[1-9]\d*)$/.test(String(settler.minAmountOut ?? "")) &&
-            BigInt(settler.minAmountOut) < BigInt(minBuyAmount)) {
+            /^(0|[1-9]\d*)$/.test(String(settledMin ?? "")) &&
+            BigInt(settledMin) < BigInt(minBuyAmount)) {
           addFinding(
             "QUOTE_PARAM_MISMATCH",
             "high",
@@ -1373,11 +1390,17 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
   check("settler_registry", registryStatus, "The quoted Settler target must match current or previous feature-2 address in the live Base registry; RPC and registry errors block buying.");
   const trailingSenderOk = !settler?.allowanceHolderSenderAppendix ||
     (typeof settler.trailingSender === "string" && settler.trailingSender === takerAddress);
-  check("settler_output", settler && settler.recipient === takerAddress && settler.buyToken === stock &&
+  const proved = settler?.directPayout?.ok === true ? settler.directPayout : null;
+  const settledRecipient = proved ? proved.recipient : settler?.recipient;
+  const settledBuyToken = proved ? proved.buyToken : settler?.buyToken;
+  const settledMin = proved ? proved.amountOutMin : settler?.minAmountOut;
+  check("settler_output", settler && settledRecipient === takerAddress && settledBuyToken === stock &&
     trailingSenderOk &&
-    /^[1-9]\d*$/.test(String(settler.minAmountOut ?? "")) &&
-    BigInt(settler.minAmountOut) >= BigInt(n.minBuyAmount || "0") ? "PASS" : "FAIL",
-    "Settler AllowedSlippage must pay the connected wallet, deliver the requested stock, enforce at least the 0x minimum output, and match the taker on any AllowanceHolder sender appendix.");
+    /^[1-9]\d*$/.test(String(settledMin ?? "")) &&
+    BigInt(settledMin) >= BigInt(n.minBuyAmount || "0") ? "PASS" : "FAIL",
+    proved
+      ? "AllowedSlippage is the zero skip-sentinel. The last action is allowlisted UNISWAPV3: it pays the connected wallet, the path ends in the requested stock, and its minimum is at least the 0x minimum."
+      : "Settler AllowedSlippage must pay the connected wallet, deliver the requested stock, enforce at least the 0x minimum output, and match the taker on any AllowanceHolder sender appendix.");
   check("allowance_target", n.allowanceTarget === ZEROEX_ALLOWANCE_HOLDER_BASE && (!n.allowanceIssueSpender || n.allowanceIssueSpender === ZEROEX_ALLOWANCE_HOLDER_BASE) ? "PASS" : "FAIL",
     "Any USDC approval must be to the canonical AllowanceHolder only.");
   check("taker_balance", n.issues?.present && n.issues.balance === null ? "PASS" : (n.issues?.present ? "FAIL" : "UNKNOWN"),
@@ -1428,7 +1451,7 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
     quotedAt: new Date(now).toISOString(),
     expiresAt: new Date(now + BUY_QUOTE_VALIDITY_SECONDS * 1000).toISOString(),
     limitations: [
-      "0x DEX-specific action payloads are structurally checked but not interpreted; the stable Settler output constraint is independently verified.",
+      "The stable Settler output constraint is verified on AllowedSlippage, or, only when that tuple is all-zero, on an allowlisted final UNISWAPV3 direct payout. Every other action layout stays unverified.",
       "This is an advisory risk gate, not an audit or proof of safety.",
       "PayGuard never signs or sends transactions; the user's own wallet signs after reviewing."
     ],

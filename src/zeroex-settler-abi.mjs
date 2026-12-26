@@ -151,3 +151,105 @@ export function decodeZeroExSettlerExecute(data, options = {}) {
     }
   };
 }
+
+const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
+const UNISWAP_V3_BASIS = 1000000n;
+
+/**
+ * Settlers whose final-hop UNISWAPV3(address,uint256,bytes,uint256) layout was
+ * checked against 0x-settler. A new Settler address stays blocked until that
+ * layout is verified for it. Fork 0 is Uniswap V3. Fork 49 (Nami) is not listed.
+ */
+export const UNISWAP_V3_ACTION_SELECTOR = "0x8d68a156";
+export const UNISWAP_V3_DIRECT_PAYOUT_PAYLOAD_BYTES = 228;
+export const UNISWAP_V3_DIRECT_PAYOUT_PATH_BYTES = 64;
+export const DIRECT_PAYOUT_SETTLER_ALLOWLIST = Object.freeze(new Set([
+  "0x7130a552999c7e2cae6b38f9336e90c457abd47d"
+]));
+export const DIRECT_PAYOUT_FORK_ALLOWLIST = Object.freeze(new Set([0]));
+
+function failedProof(reason) {
+  return { ok: false, reason };
+}
+
+function lastActionPayload(data) {
+  const decoded = decodeZeroExSettlerExecute(data);
+  if (!decoded.ok) return { decoded, payload: null };
+  const normalized = data.toLowerCase();
+  const params = normalized.slice(10);
+  const actionsOffset = Number(uintAt(params, 96));
+  const count = Number(uintAt(params, actionsOffset));
+  const headStart = actionsOffset + 32;
+  const relative = Number(uintAt(params, headStart + (count - 1) * 32));
+  const actionStart = headStart + relative;
+  const actionLength = Number(uintAt(params, actionStart));
+  const payload = "0x" + params.slice((actionStart + 32) * 2, (actionStart + 32 + actionLength) * 2);
+  return { decoded, payload };
+}
+
+/**
+ * When AllowedSlippage is exactly (address(0), address(0), 0), Settler skips
+ * its final transfer. Accept that shape only for one layout: the last action is
+ * UNISWAPV3 on an allowlisted Settler and fork, the recipient is the taker, the
+ * minimum is at least the 0x minBuyAmount, the 64-byte path ends in the stock,
+ * and the action is exactly 228 bytes. Anything else fails closed.
+ */
+export function proveZeroSlippageUniswapV3DirectPayout(data, { settler, taker, buyToken, minBuyAmount } = {}) {
+  const { decoded, payload } = lastActionPayload(data);
+  if (!decoded.ok) return failedProof(decoded.code || "ENVELOPE_UNVERIFIED");
+  const tuple = decoded.decoded;
+  if (tuple.recipient !== ZERO_ADDRESS || tuple.buyToken !== ZERO_ADDRESS || tuple.minAmountOut !== "0") {
+    return failedProof("NOT_ZERO_TUPLE");
+  }
+  const settlerAddress = typeof settler === "string" && ADDRESS_RE.test(settler) ? settler.toLowerCase() : null;
+  if (!settlerAddress || !DIRECT_PAYOUT_SETTLER_ALLOWLIST.has(settlerAddress)) {
+    return failedProof("SETTLER_NOT_ALLOWLISTED");
+  }
+  const expectedTaker = typeof taker === "string" && ADDRESS_RE.test(taker) ? taker.toLowerCase() : null;
+  const expectedBuyToken = typeof buyToken === "string" && ADDRESS_RE.test(buyToken) ? buyToken.toLowerCase() : null;
+  if (!expectedTaker || !expectedBuyToken) return failedProof("RECIPIENT_MISMATCH");
+  if (!/^[1-9]\d*$/.test(String(minBuyAmount ?? ""))) return failedProof("MIN_OUTPUT_BELOW_QUOTE");
+
+  const last = tuple.actions[tuple.actions.length - 1];
+  if (!last || last.selector !== UNISWAP_V3_ACTION_SELECTOR) return failedProof("LAST_ACTION_NOT_UNISWAP_V3");
+  if (last.payloadLengthBytes !== UNISWAP_V3_DIRECT_PAYOUT_PAYLOAD_BYTES || !payload ||
+      payload.length !== 2 + UNISWAP_V3_DIRECT_PAYOUT_PAYLOAD_BYTES * 2) {
+    return failedProof("PAYLOAD_LENGTH_NOT_EXACT");
+  }
+  if (payload.slice(0, 10) !== UNISWAP_V3_ACTION_SELECTOR) return failedProof("LAST_ACTION_NOT_UNISWAP_V3");
+
+  const params = payload.slice(10);
+  if (params.length !== 224 * 2) return failedProof("PAYLOAD_LENGTH_NOT_EXACT");
+  const recipient = addressAt(params, 0);
+  const ppm = uintAt(params, 32);
+  const pathOffset = uintAt(params, 64);
+  const amountOutMin = uintAt(params, 96);
+  if (!recipient || ppm === null || pathOffset !== 128n || amountOutMin === null) {
+    return failedProof("NON_CANONICAL_ENCODING");
+  }
+  if (ppm < 1n || ppm > UNISWAP_V3_BASIS) return failedProof("PPM_OUT_OF_RANGE");
+  const pathLength = uintAt(params, 128);
+  if (pathLength !== BigInt(UNISWAP_V3_DIRECT_PAYOUT_PATH_BYTES)) return failedProof("PATH_LENGTH_NOT_EXACT");
+  const path = params.slice(160 * 2, (160 + UNISWAP_V3_DIRECT_PAYOUT_PATH_BYTES) * 2);
+  if (path.length !== UNISWAP_V3_DIRECT_PAYOUT_PATH_BYTES * 2) return failedProof("PATH_LENGTH_NOT_EXACT");
+  const forkId = Number.parseInt(path.slice(40, 42), 16);
+  if (!DIRECT_PAYOUT_FORK_ALLOWLIST.has(forkId)) return failedProof("FORK_NOT_ALLOWLISTED");
+  const outputToken = "0x" + path.slice(-40);
+  if (!ADDRESS_RE.test(outputToken)) return failedProof("BUY_TOKEN_MISMATCH");
+  if (recipient !== expectedTaker) return failedProof("RECIPIENT_MISMATCH");
+  if (outputToken !== expectedBuyToken) return failedProof("BUY_TOKEN_MISMATCH");
+  if (amountOutMin < BigInt(minBuyAmount)) return failedProof("MIN_OUTPUT_BELOW_QUOTE");
+
+  return {
+    ok: true,
+    kind: "UNISWAP_V3_DIRECT_PAYOUT",
+    selector: UNISWAP_V3_ACTION_SELECTOR,
+    settler: settlerAddress,
+    forkId,
+    recipient,
+    buyToken: outputToken,
+    amountOutMin: amountOutMin.toString(),
+    payloadBytes: UNISWAP_V3_DIRECT_PAYOUT_PAYLOAD_BYTES,
+    pathBytes: UNISWAP_V3_DIRECT_PAYOUT_PATH_BYTES
+  };
+}
