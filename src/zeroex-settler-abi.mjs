@@ -50,7 +50,12 @@ export function decodeZeroExSettlerExecute(data) {
   const buyToken = addressAt(params, 32);
   const minAmountOut = uintAt(params, 64);
   const actionsOffset = uintAt(params, 96);
-  if (!recipient || !buyToken || minAmountOut === null || minAmountOut <= 0n ||
+  // A zero minAmountOut is a structurally valid AllowedSlippage value on the live
+  // Base Settler: when minAmountOut == 0 and buyToken == address(0), the contract
+  // skips its final slippage transfer. Decode it so the buy gate can compare the
+  // real tuple. The gate still fails settler_output unless minAmountOut is positive
+  // and at least the 0x minBuyAmount, and unless recipient/buyToken match.
+  if (!recipient || !buyToken || minAmountOut === null ||
       actionsOffset === null || actionsOffset < 160n || actionsOffset % 32n !== 0n ||
       actionsOffset > BigInt(Number.MAX_SAFE_INTEGER)) {
     return { ok: false, code: "INVALID_SETTLER_SLIPPAGE_TUPLE", message: "Settler AllowedSlippage recipient, buy token, minimum output or actions offset is invalid." };
@@ -103,7 +108,14 @@ export function decodeZeroExSettlerExecute(data) {
     previousEnd = actionEnd;
   }
 
-  if (previousEnd !== totalBytes) {
+  // AllowanceHolder forwards the taker by appending exactly 20 bytes to the
+  // Settler calldata (ERC-2771 style). Those bytes are not part of the ABI
+  // encoding of execute((address,address,uint256),bytes[],bytes32). Accept only
+  // that exact appendix length, and only after the ABI payload itself decoded
+  // canonically. Any other trailing length stays rejected.
+  const trailingBytes = totalBytes - previousEnd;
+  const allowanceHolderSenderAppendix = trailingBytes === 20;
+  if (trailingBytes !== 0 && !allowanceHolderSenderAppendix) {
     return { ok: false, code: "TRAILING_SETTLER_CALLDATA", message: "Settler execute() contains unexpected trailing bytes." };
   }
 
@@ -116,6 +128,7 @@ export function decodeZeroExSettlerExecute(data) {
       buyToken,
       minAmountOut: minAmountOut.toString(),
       actionsCount: count,
+      allowanceHolderSenderAppendix,
       actions,
       actionPayloadsDecoded: false,
       actionAnalysisStatus: "SELECTORS_ONLY_UNSTABLE_ACTION_ABI"
