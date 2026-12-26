@@ -95,9 +95,12 @@ export function evaluateStockShieldSecurityGate({ stockAddress, inspection, cont
     const cachedNote = cachedLiquidity
       ? " Labelled cache of the last good result (" + (evidence.liquidity.cache_age_seconds ?? "unknown") + "s old, live read " + (evidence.liquidity.live_status || "UNVERIFIED") + "). This is not a conversion of the live UNKNOWN into PASS."
       : "";
+    const failureCode = key === "liquidity" && typeof evidence.liquidity?.failure_code === "string"
+      ? " failure_code=" + evidence.liquidity.failure_code + "."
+      : "";
     if (CLEAN[key].has(status)) add("stock_" + key, "PASS", "StockShield " + label + " status is " + status + "." + cachedNote);
-    else if (RISK.has(status)) add("stock_" + key, "FAIL", "StockShield detected " + label + " risk: " + status + ".");
-    else add("stock_" + key, "UNKNOWN", "StockShield " + label + " evidence is " + status + "; unknown evidence blocks the trade.");
+    else if (RISK.has(status)) add("stock_" + key, "FAIL", "StockShield detected " + label + " risk: " + status + "." + failureCode);
+    else add("stock_" + key, "UNKNOWN", "StockShield " + label + " evidence is " + status + "; unknown evidence blocks the trade." + failureCode);
   }
 
   if (audit.valid && audit.status === "NO_CONTRACT_RISK_SIGNAL_DETECTED") {

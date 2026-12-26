@@ -142,4 +142,14 @@ test("a labelled last-good liquidity cache can pass, and a live UNVERIFIED read 
     contractSecurity: contractAudit()
   });
   assert.equal(live.checks.find(item => item.id === "stock_liquidity").status, "UNKNOWN");
+
+  const coded = evaluateStockShieldSecurityGate({
+    stockAddress: STOCK,
+    inspection: inspection({ liquidity: { status: "UNVERIFIED", failure_code: "MISSING_POOL_DEPTH" } }),
+    contractSecurity: contractAudit()
+  });
+  const liquidity = coded.checks.find(item => item.id === "stock_liquidity");
+  assert.equal(liquidity.status, "UNKNOWN");
+  assert.match(liquidity.detail, /failure_code=MISSING_POOL_DEPTH/);
+  assert.ok(coded.blockedBy.includes("stock_liquidity"));
 });
