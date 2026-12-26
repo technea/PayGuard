@@ -7,6 +7,7 @@
  *
  * This module performs no RPC, quote, simulation, signing, approval or broadcast.
  */
+import { classifyLiquidity } from "./stockshield-liquidity-policy.mjs";
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 const CLEAN = Object.freeze({
   liquidity: new Set(["VERIFIED", "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS"]),
@@ -98,7 +99,9 @@ export function evaluateStockShieldSecurityGate({ stockAddress, inspection, cont
     const failureCode = key === "liquidity" && typeof evidence.liquidity?.failure_code === "string"
       ? " failure_code=" + evidence.liquidity.failure_code + "."
       : "";
-    if (CLEAN[key].has(status)) add("stock_" + key, "PASS", "StockShield " + label + " status is " + status + "." + cachedNote);
+    const tier = key === "liquidity" ? classifyLiquidity(evidence.liquidity) : null;
+    if (tier) add("stock_" + key, tier.stockStatus, tier.detail + cachedNote + failureCode);
+    else if (CLEAN[key].has(status)) add("stock_" + key, "PASS", "StockShield " + label + " status is " + status + "." + cachedNote);
     else if (RISK.has(status)) add("stock_" + key, "FAIL", "StockShield detected " + label + " risk: " + status + "." + failureCode);
     else add("stock_" + key, "UNKNOWN", "StockShield " + label + " evidence is " + status + "; unknown evidence blocks the trade." + failureCode);
   }
@@ -113,7 +116,22 @@ export function evaluateStockShieldSecurityGate({ stockAddress, inspection, cont
       "StockShield contract audit is " + audit.status + " or is not bound to the exact Base address; unknown audit evidence blocks the trade.");
   }
 
-  const blockedBy = checks.filter(item => item.status !== "PASS").map(item => item.id);
+  const restrictions = audit.valid && contractSecurity?.body && typeof contractSecurity.body === "object" ? contractSecurity.body : null;
+  if (restrictions && (restrictions.paused !== undefined || restrictions.buy_tax_pct !== undefined || restrictions.sell_tax_pct !== undefined)) {
+    const buyTax = restrictions.buy_tax_pct;
+    const sellTax = restrictions.sell_tax_pct;
+    const taxNumber = value => typeof value === "number" && Number.isFinite(value) && value >= 0;
+    const complete = restrictions.paused === false && taxNumber(buyTax) && taxNumber(sellTax);
+    if (restrictions.paused === true || (taxNumber(buyTax) && buyTax > 0) || (taxNumber(sellTax) && sellTax > 0)) {
+      add("token_restrictions", "FAIL", "The token is paused or charges a transfer tax. That blocks every liquidity tier.");
+    } else if (complete && buyTax === 0 && sellTax === 0) {
+      add("token_restrictions", "PASS", "The token is not paused and both transfer taxes are zero.");
+    } else {
+      add("token_restrictions", "UNKNOWN", "Pause and transfer-tax evidence is incomplete. Unknown evidence blocks the trade.");
+    }
+  }
+
+  const blockedBy = checks.filter(item => item.status !== "PASS" && item.status !== "LOW").map(item => item.id);
   return {
     status: blockedBy.length ? "BLOCKED" : "PASS",
     checks,

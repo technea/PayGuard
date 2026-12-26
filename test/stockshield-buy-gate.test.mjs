@@ -66,12 +66,12 @@ const contractAudit = (status = "NO_CONTRACT_RISK_SIGNAL_DETECTED", tokenAddress
 async function decide({
   payload = zeroExPayload(), inspection = verifiedInspection(), contractSecurity = contractAudit(),
   ack = false, settlerRegistry = verifiedRegistry(), slippageBps = 100, amount = AMOUNT,
-  marketClosedPriceAcknowledged = false, marketClosedPriceEnv = process.env
+  marketClosedPriceAcknowledged = false, marketClosedPriceEnv = process.env, lowLiquidityAcknowledged = false
 } = {}) {
   return evaluateBuyExecutability({
     stockAddress: STOCK, sellAmount: amount, taker: TAKER, slippageBps,
     inspection, contractSecurity, quote: await quoteFor(payload, amount), settlerRegistry,
-    acknowledgeIncompleteEvidence: ack, marketClosedPriceAcknowledged, marketClosedPriceEnv
+    acknowledgeIncompleteEvidence: ack, marketClosedPriceAcknowledged, marketClosedPriceEnv, lowLiquidityAcknowledged
   });
 }
 const status = (d, id) => d.checks.find(c => c.id === id)?.status;
@@ -389,3 +389,87 @@ test("market closed: stale/risk oracle status is not converted into a warning", 
   assert.equal(result.executable, false);
   assert.ok(result.blockedBy.includes("stock_oracle"));
 });
+
+test("low liquidity buy stays inside the cap, locks the quote minimum, and needs a separate confirmation", async () => {
+  const policy = {
+    normal_min_usd: 200000, low_min_usd: 100000, low_tier_max_usdc: 100,
+    normal_max_slippage_bps: 300, low_tier_max_slippage_bps: 50
+  };
+  const buy = "100000000000000000";
+  const min = "99500000000000000";
+  const inspection = verifiedInspection({
+    liquidity: { status: "LIQUIDITY_LOW_TIER", eligible_total_liquidity_usd: 150000, policy, evidence: ["LIQUIDITY_TIER_LOW"] }
+  });
+  const payload = zeroExPayload({
+    buyAmount: buy,
+    minBuyAmount: min,
+    transaction: { to: ZEROEX_ALLOWANCE_HOLDER_BASE, data: exec(BASE_USDC_ADDRESS, AMOUNT, settlerExecute(TAKER, STOCK, min)), value: "0", gas: "250000" }
+  });
+  const pending = await decide({ payload, inspection, slippageBps: 50 });
+  assert.equal(pending.executable, false);
+  assert.equal(pending.decision, "WARNING");
+  assert.deepEqual(pending.requiredAcknowledgements, ["LOW_LIQUIDITY_WARNING"]);
+  assert.equal(pending.transaction, null);
+  assert.equal(pending.lowLiquidity.slippageBps, 50);
+  assert.equal(pending.lowLiquidity.minAmountOut, min);
+  assert.equal(pending.lowLiquidity.capUsdc, policy.low_tier_max_usdc);
+  assert.match(pending.lowLiquidity.warning, /Low liquidity/);
+
+  const ready = await decide({ payload, inspection, slippageBps: 50, lowLiquidityAcknowledged: true });
+  assert.equal(ready.executable, true, JSON.stringify(ready.checks.filter(item => item.status !== "PASS" && item.status !== "LOW")));
+  assert.equal(ready.decision, "READY_FOR_USER_SIGNATURE");
+  assert.deepEqual(ready.requiredAcknowledgements, []);
+
+  const loose = await decide({ payload, inspection, slippageBps: 100, lowLiquidityAcknowledged: true });
+  assert.equal(loose.executable, false);
+  assert.equal(status(loose, "low_liquidity_slippage"), "FAIL");
+});
+
+test("high depth still blocks a bad price, a paused token and a transfer tax", async () => {
+  const policy = {
+    normal_min_usd: 200000, low_min_usd: 100000, low_tier_max_usdc: 100,
+    normal_max_slippage_bps: 300, low_tier_max_slippage_bps: 50
+  };
+  const deep = verifiedInspection({
+    liquidity: {
+      status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS",
+      eligible_total_liquidity_usd: 900000,
+      policy,
+      evidence: ["REPORTED_LIQUIDITY_MEETS_CONFIGURED_MINIMUMS"]
+    }
+  });
+  const clean = await decide({ inspection: deep, lowLiquidityAcknowledged: true });
+  assert.equal(clean.executable, true, JSON.stringify(clean.checks.filter(item => item.status !== "PASS")));
+  assert.equal(clean.lowLiquidity.tier, "NORMAL");
+
+  const badPrice = verifiedInspection({
+    liquidity: {
+      status: "UNVERIFIED",
+      eligible_total_liquidity_usd: 900000,
+      failure_code: "PRICE_RATIO_ABOVE_THRESHOLD",
+      failure_codes: ["PRICE_RATIO_ABOVE_THRESHOLD"],
+      policy,
+      evidence: ["PRICE_RATIO_ABOVE_THRESHOLD"]
+    }
+  });
+  const priced = await decide({ inspection: badPrice, lowLiquidityAcknowledged: true });
+  assert.equal(priced.executable, false);
+  assert.equal(status(priced, "stock_liquidity"), "UNKNOWN");
+
+  const pausedAudit = contractAudit();
+  pausedAudit.body.paused = true;
+  pausedAudit.body.buy_tax_pct = 0;
+  pausedAudit.body.sell_tax_pct = 0;
+  const paused = await decide({ inspection: deep, contractSecurity: pausedAudit, lowLiquidityAcknowledged: true });
+  assert.equal(paused.executable, false);
+  assert.equal(status(paused, "token_restrictions"), "FAIL");
+
+  const taxed = contractAudit();
+  taxed.body.paused = false;
+  taxed.body.buy_tax_pct = 1;
+  taxed.body.sell_tax_pct = 0;
+  const tax = await decide({ inspection: deep, contractSecurity: taxed, lowLiquidityAcknowledged: true });
+  assert.equal(status(tax, "token_restrictions"), "FAIL");
+  assert.equal(tax.executable, false);
+});
+

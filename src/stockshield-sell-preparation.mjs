@@ -15,6 +15,7 @@ import {
 import { verifyZeroExSettlerTarget } from "./zeroex-settler-registry.mjs";
 import { isVerifiedZeroExSettlerRegistryEvidence } from "./zeroex-swap.mjs";
 import { evaluateStockShieldSecurityGate } from "./stockshield-security-gate.mjs";
+import { appendLiquidityTierChecks, quoteSlippageBps, readLiquidityPolicy } from "./stockshield-liquidity-policy.mjs";
 import { getStockShieldFeatureFlags } from "./stockshield-feature-flags.mjs";
 
 export const SELL_MAX_USDC_NOTIONAL = 1000;
@@ -208,9 +209,41 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
   check("simulation", normalized.issues?.present && normalized.issues.simulationIncomplete === false ? "PASS" : "UNKNOWN",
     "0x preflight simulation must be complete.");
 
+  const liquidity = inspected.body?.evidence?.liquidity;
+  const proceedsUsd = POSITIVE_INTEGER_RE.test(String(normalized.buyAmount || "")) ? Number(normalized.buyAmount) / 1e6 : NaN;
+  const tier = appendLiquidityTierChecks(check, {
+    liquidity,
+    amountUsd: proceedsUsd,
+    slippageBps: slippage,
+    buyAmount: normalized.buyAmount,
+    minBuyAmount: normalized.minBuyAmount,
+    acknowledged: input?.lowLiquidityAcknowledged === true,
+    expiresAt: typeof quote?.expiresAt === "string" ? quote.expiresAt : undefined
+  });
+  const policy = readLiquidityPolicy(liquidity);
+  const lowLiquidity = tier?.tier === "LOW" && policy ? {
+    tier: "LOW",
+    warning: "Low liquidity. Eligible depth is between the low and normal bars. This sale must stay inside the cap, the quote slippage is tighter than a normal sale, the minimum USDC output stays locked, and a separate confirmation is required before the wallet step.",
+    eligibleUsd: liquidity?.eligible_total_liquidity_usd,
+    amountUsd: proceedsUsd,
+    capUsdc: policy.lowTierMaxUsdc,
+    slippageBps: quoteSlippageBps(normalized.buyAmount, normalized.minBuyAmount),
+    requestedSlippageBps: slippage,
+    maxSlippageBps: policy.lowTierMaxSlippageBps,
+    normalMaxSlippageBps: policy.normalMaxSlippageBps,
+    minAmountOut: normalized.minBuyAmount || null,
+    acknowledged: input?.lowLiquidityAcknowledged === true
+  } : tier ? { tier: tier.tier } : null;
+
   const failed = checks.filter(item => item.status === "FAIL");
   const unknown = checks.filter(item => item.status === "UNKNOWN");
-  const quoteReady = failed.length === 0 && unknown.length === 0;
+  const warnings = checks.filter(item => item.status === "WARNING");
+  const quoteReady = failed.length === 0 && unknown.length === 0 && warnings.length === 0;
+  const lowConfirmOnly = !quoteReady && failed.length === 0 && unknown.length === 0 && warnings.length > 0
+    && warnings.every(item => item.id === "low_liquidity_confirmation");
+  const showQuote = quoteReady || lowConfirmOnly;
+  const requiredAcknowledgements = warnings.some(item => item.id === "low_liquidity_confirmation")
+    ? ["LOW_LIQUIDITY_WARNING"] : [];
   const approvalRequired = quoteReady && Boolean(normalized.issues?.allowance);
   return {
     statusCode: 200,
@@ -218,13 +251,15 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
       service: "payguard-sell-quote",
       phase: "quote-and-risk-preflight",
       chainId: 8453,
-      decision: quoteReady ? (executionEnabled ? "READY_FOR_USER_WALLET_REVIEW" : "QUOTE_READY_FOR_SEPARATE_WALLET_REVIEW") : "BLOCKED",
+      decision: quoteReady ? (executionEnabled ? "READY_FOR_USER_WALLET_REVIEW" : "QUOTE_READY_FOR_SEPARATE_WALLET_REVIEW") : (lowConfirmOnly ? "WARNING" : "BLOCKED"),
       quoteReady,
-      blockedBy: [...failed, ...unknown].map(item => item.id),
+      blockedBy: [...failed, ...unknown, ...warnings].map(item => item.id),
       securityGate: stockSecurity,
       checks,
+      requiredAcknowledgements,
+      lowLiquidity,
       stock: { address: stockAddress, symbol: symbol.trim(), decimals, quantity: String(input.stockAmount).trim() },
-      quote: quoteReady ? {
+      quote: showQuote ? {
         sellToken: stockAddress,
         buyToken: BASE_USDC_ADDRESS,
         sellAmount,

@@ -1111,7 +1111,7 @@
     }
   }
 
-  async function fetchFreshBuyGate(stock, amount) {
+  async function fetchFreshBuyGate(stock, amount, extra = {}) {
     const response = await fetch("/api/stockshield/buy-quote", {
       method: "POST",
       headers: { "Content-Type": "application/json", accept: "application/json" },
@@ -1119,7 +1119,8 @@
         stockAddress: stock.contract_address,
         usdcAmount: amount,
         taker: connectedWalletAddress,
-        slippageBps: 100
+        slippageBps: 100,
+        ...extra
       })
     });
     const gate = await response.json();
@@ -1127,7 +1128,7 @@
     return gate;
   }
 
-  async function fetchFreshSellGate(stock, amount) {
+  async function fetchFreshSellGate(stock, amount, extra = {}) {
     const response = await fetch("/api/stockshield/sell-quote", {
       method: "POST",
       headers: { "Content-Type": "application/json", accept: "application/json" },
@@ -1135,7 +1136,8 @@
         stockAddress: stock.contract_address,
         stockAmount: amount,
         taker: connectedWalletAddress,
-        slippageBps: 100
+        slippageBps: 100,
+        ...extra
       })
     });
     const gate = await response.json();
@@ -1186,9 +1188,18 @@
       const gate = await fetchFreshBuyGate(stock, amount);
       const failed = (gate.checks || []).filter(check => check.status !== "PASS")
         .map(check => check.status + " · " + check.id + ": " + check.detail);
+      const low = gate.lowLiquidity?.tier === "LOW" ? gate.lowLiquidity : null;
       $quoteResult.textContent = [
         gate.quote ? "Estimated output: " + formatUnits(gate.quote.buyAmount, Number(stock.decimals)) + " " + stock.symbol +
           " · Minimum output: " + formatUnits(gate.quote.minBuyAmount, Number(stock.decimals)) + " " + stock.symbol : "No executable quote was returned.",
+        ...(low ? [
+          "LOW LIQUIDITY WARNING",
+          low.warning,
+          "Amount cap: " + low.capUsdc + " USDC",
+          "Quote slippage: " + low.slippageBps + " bps · cap " + low.maxSlippageBps + " bps (normal cap " + low.normalMaxSlippageBps + " bps)",
+          "Locked minimum: " + formatUnits(String(gate.quote?.minBuyAmount || low.minAmountOut || ""), Number(stock.decimals)) + " " + stock.symbol,
+          low.acknowledged === true ? "Low-liquidity warning confirmed." : "A separate confirmation is required before the wallet step."
+        ] : []),
         "Spend: " + amount + " USDC",
         "Route: existing 0x Base integration",
         "Settler registry: " + (gate.settlerRegistry?.status || "UNKNOWN"),
@@ -1199,7 +1210,10 @@
           ? (stockBuyFeatureFlags.buyExecutionEnabled ? "All server checks passed. Review & Buy will request a new quote before wallet approval." : "The quote is eligible, but wallet execution is currently disabled by the deployment feature flag.")
           : "Purchase blocked until every critical identity, market, route and transaction check passes."
       ].join("\n");
-      if (gate.executable) {
+      const lowReviewable = Boolean(low) && low.acknowledged !== true
+        && !(gate.checks || []).some(check => check.id === "low_liquidity_cap" && check.status === "FAIL")
+        && !(gate.checks || []).some(check => check.status === "UNKNOWN" || (check.status === "FAIL" && check.id !== "low_liquidity_slippage" && check.id !== "execution_flag"));
+      if (gate.executable || lowReviewable) {
         latestBuyContext = {
           stockAddress: stock.contract_address,
           symbol: stock.symbol,
@@ -1251,6 +1265,29 @@
       if (!stock) throw new Error("This stock is no longer present in the supported Base directory.");
       const spendAtomic = parseUnits(context.usdcAmount, 6);
       let gate = await fetchFreshBuyGate(stock, context.usdcAmount);
+      if (gate.lowLiquidity?.tier === "LOW" && gate.lowLiquidity.acknowledged !== true) {
+        const review = gate.lowLiquidity;
+        if ((gate.checks || []).some(check => check.id === "low_liquidity_cap" && check.status === "FAIL")) {
+          throw new Error("This buy is above the low-liquidity cap. No wallet request was made.");
+        }
+        const minimum = formatUnits(String(gate.quote?.minBuyAmount || review.minAmountOut || ""), context.decimals);
+        if (!window.confirm([
+          "LOW LIQUIDITY WARNING",
+          "",
+          review.warning,
+          "Order: " + context.usdcAmount + " USDC · cap " + review.capUsdc + " USDC",
+          "Quote slippage: " + review.slippageBps + " bps · cap " + review.maxSlippageBps + " bps",
+          "Locked minimum output: " + minimum + " " + context.symbol,
+          "",
+          "Confirm this low-liquidity buy before any wallet approval?"
+        ].join("\n"))) {
+          throw new Error("Low-liquidity confirmation declined. No approval or stock transaction was sent.");
+        }
+        gate = await fetchFreshBuyGate(stock, context.usdcAmount, {
+          slippageBps: review.maxSlippageBps,
+          lowLiquidityAcknowledged: true
+        });
+      }
       helpers.assertReadyBuyGate(gate, {
         walletAddress,
         stockAddress: context.stockAddress,
@@ -1431,11 +1468,20 @@
       const gate = await fetchFreshSellGate(stock, amount);
       const failures = (gate.checks || []).filter(check => check.status !== "PASS")
         .map(check => check.status + " · " + check.id + ": " + check.detail);
+      const low = gate.lowLiquidity?.tier === "LOW" ? gate.lowLiquidity : null;
       $sellResult.textContent = [
         gate.quote
           ? "Expected USDC proceeds: " + formatUnits(gate.quote.buyAmount, 6) +
             " · Minimum USDC proceeds: " + formatUnits(gate.quote.minBuyAmount, 6)
           : "No complete executable quote was returned.",
+        ...(low ? [
+          "LOW LIQUIDITY WARNING",
+          low.warning,
+          "Amount cap: " + low.capUsdc + " USDC",
+          "Quote slippage: " + low.slippageBps + " bps · cap " + low.maxSlippageBps + " bps (normal cap " + low.normalMaxSlippageBps + " bps)",
+          "Locked minimum USDC: " + formatUnits(String(gate.quote?.minBuyAmount || low.minAmountOut || ""), 6),
+          low.acknowledged === true ? "Low-liquidity warning confirmed." : "A separate confirmation is required before the wallet step."
+        ] : []),
         "Sell amount: " + amount + " " + stock.symbol,
         "Network: Base Mainnet · 8453",
         "Settler registry: " + (gate.settlerRegistry?.status || "UNKNOWN"),
@@ -1448,7 +1494,10 @@
               : "Quote is eligible, but sell wallet execution is disabled by the deployment feature flag.")
           : "Sale blocked until every required identity, market, allowance, route and simulation check passes."
       ].join("\n");
-      if (gate.quoteReady) {
+      const lowSellReviewable = Boolean(low) && low.acknowledged !== true
+        && !(gate.checks || []).some(check => check.id === "low_liquidity_cap" && check.status === "FAIL")
+        && !(gate.checks || []).some(check => check.status === "UNKNOWN" || (check.status === "FAIL" && check.id !== "low_liquidity_slippage"));
+      if (gate.quoteReady || lowSellReviewable) {
         latestSellContext = {
           stockAddress: stock.contract_address,
           symbol: stock.symbol,
@@ -1506,6 +1555,29 @@
       if (!stock) throw new Error("This stock is no longer present in the supported Coinbase Base directory.");
       const sellAmountAtomic = String(BigInt(parseUnits(context.stockAmount, context.decimals)));
       let gate = await fetchFreshSellGate(stock, context.stockAmount);
+      if (gate.lowLiquidity?.tier === "LOW" && gate.lowLiquidity.acknowledged !== true) {
+        const review = gate.lowLiquidity;
+        if ((gate.checks || []).some(check => check.id === "low_liquidity_cap" && check.status === "FAIL")) {
+          throw new Error("This sale is above the low-liquidity cap. No wallet request was made.");
+        }
+        if (!window.confirm([
+          "LOW LIQUIDITY WARNING",
+          "",
+          review.warning,
+          "Sell: " + context.stockAmount + " " + context.symbol,
+          "Estimated proceeds: " + review.amountUsd + " USDC · cap " + review.capUsdc + " USDC",
+          "Quote slippage: " + review.slippageBps + " bps · cap " + review.maxSlippageBps + " bps",
+          "Locked minimum USDC: " + formatUnits(String(gate.quote?.minBuyAmount || review.minAmountOut || ""), 6),
+          "",
+          "Confirm this low-liquidity sale before any wallet approval?"
+        ].join("\n"))) {
+          throw new Error("Low-liquidity confirmation declined. No sell transaction was sent.");
+        }
+        gate = await fetchFreshSellGate(stock, context.stockAmount, {
+          slippageBps: review.maxSlippageBps,
+          lowLiquidityAcknowledged: true
+        });
+      }
       helpers.assertReadySellGate(gate, {
         walletAddress, stockAddress: context.stockAddress, sellAmountAtomic
       });
@@ -1567,7 +1639,10 @@
         if (!allowance.exact) {
           throw new Error("Base did not report the exact requested stock-token allowance. Sale blocked.");
         }
-        gate = await fetchFreshSellGate(stock, context.stockAmount);
+        gate = await fetchFreshSellGate(stock, context.stockAmount, gate.lowLiquidity?.tier === "LOW" ? {
+          slippageBps: gate.lowLiquidity.maxSlippageBps,
+          lowLiquidityAcknowledged: gate.lowLiquidity.acknowledged === true
+        } : {});
         helpers.assertReadySellGate(gate, {
           walletAddress, stockAddress: context.stockAddress, sellAmountAtomic
         });

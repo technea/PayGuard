@@ -922,8 +922,9 @@ export function createStockShieldTools({
           stockAddress: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "Exact Base Mainnet (8453) tokenized-stock contract address." },
           taker: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "The user's connected Base wallet address. This tool cannot access its private key." },
           usdcAmount: { type: "string", pattern: "^\\d+(\\.\\d{1,6})?$", description: "Positive USDC amount, up to 6 decimal places; accepts small values such as 0.01 when providers support them. Per-order policy cap: 1000 USDC." },
-          slippageBps: { type: "integer", minimum: 0, maximum: 300, default: 100, description: "Maximum slippage in basis points; the existing policy cap is 300 bps." },
+          slippageBps: { type: "integer", minimum: 0, maximum: 300, default: 100, description: "Maximum slippage in basis points. The normal cap is 300. A low-liquidity tier uses the stricter cap from the backend liquidity policy and still requires a separate confirmation." },
           marketClosedPriceAcknowledged: { type: "boolean", description: "Set true only after reviewing and explicitly confirming the last official Coinbase NAV, the firm 0x quote price, and their displayed percentage difference. All other StockShield checks remain mandatory." },
+          lowLiquidityAcknowledged: { type: "boolean", description: "Set true only after the user separately confirmed the low-liquidity warning, the quote slippage and the locked minimum output. It does not raise the amount cap or bypass a hard failure." },
           detail: { type: "string", enum: ["compact", "full"], default: "compact", description: "full adds every passed check and the raw gate evidence." }
         }
       },
@@ -1013,7 +1014,8 @@ export function createStockShieldTools({
           stockAddress: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "Exact Base Mainnet (8453) tokenized-stock contract address." },
           taker: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "The user's connected Base wallet address; no private key is accessed." },
           stockAmount: { type: "string", pattern: "^\\d+(\\.\\d+)?$", maxLength: 80, description: "Positive stock-token quantity in human units; token decimals are read from the verified issuer record." },
-          slippageBps: { type: "integer", minimum: 0, maximum: 300, default: 100, description: "Maximum slippage in basis points; policy cap 300 bps." }
+          slippageBps: { type: "integer", minimum: 0, maximum: 300, default: 100, description: "Maximum slippage in basis points. The normal cap is 300. A low-liquidity tier uses the stricter cap from the backend liquidity policy and still requires a separate confirmation." },
+          lowLiquidityAcknowledged: { type: "boolean", description: "Set true only after the user separately confirmed the low-liquidity warning, the quote slippage and the locked minimum USDC. It does not raise the amount cap or bypass a hard failure." }
         }
       },
       async run(input) {
