@@ -1240,36 +1240,10 @@ async function requestHandler(req, res) {
             error: inputError
           }, { "cache-control": "no-store" });
         }
-        const flags = getStockShieldFeatureFlags();
-        const x402 = flags.zeroExX402Enabled === true
-          ? await verifyStockShieldX402QuoteProof(input?.x402Proof, {
-              sellToken: BASE_USDC_ADDRESS,
-              buyToken: input?.stockAddress,
-              taker: input?.taker,
-              trustedPayTo: flags.zeroExX402TrustedPayTo
-            })
-          : { verified: false, error: "The server-side x402 paid-quote integration is disabled." };
-        if (x402.verified !== true) {
-          statusCode = 402;
-          return sendJson(res, statusCode, {
-            service: "payguard-buy-gate",
-            decision: "BLOCKED",
-            executable: false,
-            transaction: null,
-            approval: { required: false },
-            signingEnabled: false,
-            transactionBroadcast: false,
-            x402PaymentVerified: false,
-            safetyProof: false,
-            error: x402.error || "A server-verified paid 0x x402 Price + Quote pair is required."
-          }, { "cache-control": "no-store" });
-        }
+        // No x402 fee for buys: the server requests its own firm 0x quote.
         const safeInput = { ...input };
         delete safeInput.x402Proof;
-        const prepared = await prepareStockBuyQuote(safeInput, {
-          clientIp,
-          quoteInspector: async params => normalizeZeroExQuoteResponse(input.x402Proof.quote, params)
-        });
+        const prepared = await prepareStockBuyQuote(safeInput, { clientIp });
         const body = prepared?.body || {
           service: "payguard-buy-gate",
           decision: "BLOCKED",

@@ -53,8 +53,9 @@ const quoteFor = async (payload, amount = AMOUNT) => inspectZeroExQuote(
 const verifiedInspection = (over = {}) => ({
   status: "VERIFIED",
   evidence: {
-    authenticity: { status: "VERIFIED", registered_asset: { address: STOCK, symbol: "TEST", decimals: 8 } },
-    liquidity: { status: "VERIFIED" }, oracle: { status: "VERIFIED" }, market_manipulation: { status: "VERIFIED" },
+    authenticity: { status: "VERIFIED", registered_asset: { address: STOCK, symbol: "TEST", decimals: 18 } },
+    // 25 USDC buys 0.1 token in the fixture quote, so NAV 250 matches it.
+    liquidity: { status: "VERIFIED" }, oracle: { status: "VERIFIED", reference_price_usd: 250, reference_updated_at: "2026-12-24T21:00:00Z", freshness: { classification: "CURRENT" } }, market_manipulation: { status: "VERIFIED" },
     ...over
   }
 });
@@ -247,16 +248,15 @@ test("route validates input before any provider call", async () => {
   }
 });
 
-test("route requires a settled x402 payment before any live StockShield firm quote: BLOCKED, no transaction", async () => {
+test("route needs no x402 payment and still returns no transaction without evidence", async () => {
   const saved = { a: process.env.STOCKSHIELD_BACKEND_URL, b: process.env.STOCKSHIELD_API_KEY, c: process.env.ZEROEX_API_KEY };
   delete process.env.STOCKSHIELD_BACKEND_URL; delete process.env.STOCKSHIELD_API_KEY; delete process.env.ZEROEX_API_KEY;
   try {
     const r = await post({ stockAddress: STOCK, taker: TAKER, usdcAmount: "5", acknowledgeIncompleteEvidence: true });
-    assert.equal(r.status, 402);
+    assert.notEqual(r.status, 402);
     assert.equal(r.body.executable, false);
     assert.equal(r.body.decision, "BLOCKED");
     assert.equal(r.body.transaction, null);
-    assert.equal(r.body.x402PaymentVerified, false);
     assert.equal(r.body.safetyProof, false);
   } finally {
     for (const [k, v] of [["STOCKSHIELD_BACKEND_URL", saved.a], ["STOCKSHIELD_API_KEY", saved.b], ["ZEROEX_API_KEY", saved.c]]) if (v !== undefined) process.env[k] = v;

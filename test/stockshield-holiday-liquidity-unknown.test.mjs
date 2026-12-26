@@ -173,7 +173,7 @@ for (const symbol of ["NVDAc", "AAPLc"]) {
   });
 
   test(`${symbol} market open: verified oracle and liquidity behave as before`, async () => {
-    const open = inspection(symbol, { oracle: { status: "VERIFIED", reference_price_usd: 200,
+    const open = inspection(symbol, { oracle: { status: "VERIFIED", reference_price_usd: 200, reference_updated_at: "2026-12-24T21:00:00Z", freshness: { classification: "CURRENT" },
       freshness: { classification: "CURRENT", blocking_reason: null, open_market_seconds_since_update: 0 } } });
     const d = await decide(symbol, { insp: open });
     assert.equal(d.decision, "READY_FOR_USER_SIGNATURE", JSON.stringify(d.checks.filter(c => c.status !== "PASS")));

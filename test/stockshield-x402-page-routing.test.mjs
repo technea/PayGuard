@@ -5,8 +5,8 @@ import { readFileSync } from "node:fs";
 const stockShieldPage = readFileSync(new URL("../public/stockshield-workstation.html", import.meta.url), "utf8");
 const stockPnlPage = readFileSync(new URL("../public/assets/js/stock-pnl.js", import.meta.url), "utf8");
 
-test("only the StockShield workstation forwards x402 payment proof to the buy/sell quote API", () => {
-  assert.match(stockShieldPage, /x402Proof: verifiedProof/);
+test("only the StockShield workstation forwards x402 payment proof, and only for sells", () => {
+  assert.match(stockShieldPage, /stockAmount: amount[^\n]*x402Proof/);
   assert.match(stockShieldPage, /\/api\/stockshield\/buy-quote/);
   assert.match(stockShieldPage, /\/api\/stockshield\/sell-quote/);
   assert.doesNotMatch(stockPnlPage, /x402Proof/i);

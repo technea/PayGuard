@@ -15,6 +15,8 @@
  * and sample limits. Missing evidence is never treated as zero, clean or safe.
  * Nothing here signs, approves, swaps or transfers.
  */
+import { buildWalletHandoff } from "../stockshield-wallet-handoff.mjs";
+import { getBuyStatus } from "../stockshield-buy-status.mjs";
 import { proxyStockShieldRequest } from "../stockshield-proxy.mjs";
 import { prepareStockBuyQuote } from "../stockshield-buy-preparation.mjs";
 import { prepareStockSellQuote } from "../stockshield-sell-preparation.mjs";
@@ -119,6 +121,12 @@ function badAddress(tool, now) {
 
 const NOT_AN_EXECUTION_QUOTE = "Observed DEX/reference data is not an executable quote and says nothing about price impact for any trade size.";
 
+// Default buy output: the decision and what failed. detail:"full" returns everything.
+function compactGate(data) {
+  const { securityGate, settlerRegistry, limitations, checks, ...rest } = data;
+  return { ...rest, checks: (checks || []).filter(check => check.status !== "PASS") };
+}
+
 function backendTool({ name, title, description, schema, run }) {
   return { name, title, description, inputSchema: schema, run };
 }
@@ -156,6 +164,8 @@ export function createStockShieldTools({
   proxy = proxyStockShieldRequest,
   now = () => new Date(),
   quotePreparer = prepareStockBuyQuote,
+  handoffBuilder = buildWalletHandoff,
+  buyStatusReader = getBuyStatus,
   sellQuotePreparer = prepareStockSellQuote,
   intentCreator = createStockTradeIntent,
   featureFlagsProvider = getStockShieldFeatureFlags,
@@ -903,7 +913,7 @@ export function createStockShieldTools({
     backendTool({
       name: "prepare_stock_buy_intent",
       title: "Prepare a Base stock buy quote",
-      description: "Prepare a Base Mainnet USDC-to-tokenized-stock quote using the existing StockShield inspection, 0x Swap API quote, Settler registry verification and fail-closed buy gate. This is quote preparation only: it never signs, approves, submits or broadcasts. A blocked result is normal when evidence is missing or server execution is disabled. Use for: preparing a user's requested stock purchase for separate wallet review.",
+      description: "Prepare a Base Mainnet USDC-to-tokenized-stock quote using the existing StockShield inspection, 0x Swap API quote, Settler registry verification and fail-closed buy gate. This is quote preparation only: it never signs, approves, submits or broadcasts. Only if wallet_handoff.status is READY: use the address from Coinbase Wallet MCP get_wallets as taker; show the price, amounts and fees and get the user's yes; then prepare again and immediately pass wallet_handoff chain and calls, unchanged, to send_calls once; show the approvalUrl; poll get_request_status; then confirm with get_buy_status. Never report success before get_buy_status returns CONFIRMED. A blocked result is normal when evidence is missing or server execution is disabled. Use for: preparing a user's requested stock purchase for separate wallet review.",
       schema: {
         type: "object",
         additionalProperties: false,
@@ -913,7 +923,8 @@ export function createStockShieldTools({
           taker: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "The user's connected Base wallet address. This tool cannot access its private key." },
           usdcAmount: { type: "string", pattern: "^\\d+(\\.\\d{1,6})?$", description: "Positive USDC amount, up to 6 decimal places; accepts small values such as 0.01 when providers support them. Per-order policy cap: 1000 USDC." },
           slippageBps: { type: "integer", minimum: 0, maximum: 300, default: 100, description: "Maximum slippage in basis points; the existing policy cap is 300 bps." },
-          marketClosedPriceAcknowledged: { type: "boolean", description: "Set true only after reviewing and explicitly confirming the last official Coinbase NAV, the firm 0x quote price, and their displayed percentage difference. All other StockShield checks remain mandatory." }
+          marketClosedPriceAcknowledged: { type: "boolean", description: "Set true only after reviewing and explicitly confirming the last official Coinbase NAV, the firm 0x quote price, and their displayed percentage difference. All other StockShield checks remain mandatory." },
+          detail: { type: "string", enum: ["compact", "full"], default: "compact", description: "full adds every passed check and the raw gate evidence." }
         }
       },
       async run(input) {
@@ -936,9 +947,14 @@ export function createStockShieldTools({
         const resultStatus = isInputError ? "INVALID_INPUT" : isUnavailable ? "UNAVAILABLE" : "OK";
         const tradeReview = await makeTradeReviewLink(intentCreator, "BUY", input,
           data?.decision || resultStatus, resultStatus !== "OK" || data?.executable !== true);
+        let walletHandoff = { status: "UNAVAILABLE", reason: "The buy gate is not ready." };
+        if (resultStatus === "OK" && data.executable === true) {
+          try { walletHandoff = await handoffBuilder(data); }
+          catch { walletHandoff = { status: "UNAVAILABLE", reason: "The wallet handoff could not be built." }; }
+        }
         return envelope("prepare_stock_buy_intent", now, {
           status: resultStatus,
-          data,
+          data: input?.detail === "full" || !data ? data : compactGate(data),
           errors: isInputError && typeof data?.error === "string" ? [data.error] : [],
           sources: [
             { operation: "stockshield_buy_quote", state: isUnavailable ? "UNAVAILABLE" : "OBSERVED", chain_id: 8453 },
@@ -956,8 +972,32 @@ export function createStockShieldTools({
             signing_enabled: false,
             approval_granted: false,
             transaction_broadcast: false,
+            wallet_handoff: walletHandoff,
             trade_review: tradeReview
           }
+        });
+      }
+    }),
+    backendTool({
+      name: "get_buy_status",
+      title: "Confirm a Base stock buy",
+      description: "Read the Base receipt for a submitted buy and report whether the wallet actually paid USDC and received the stock token. Read-only. Use for: confirming a purchase after get_request_status returns a transaction hash.",
+      schema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["transactionHash", "stockAddress", "taker"],
+        properties: {
+          transactionHash: { type: "string", pattern: "^0x[a-fA-F0-9]{64}$" },
+          stockAddress: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$" },
+          taker: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$" }
+        }
+      },
+      async run(input) {
+        const data = await buyStatusReader(input);
+        return envelope("get_buy_status", now, {
+          status: data.status === "INVALID_INPUT" ? "INVALID_INPUT" : "OK",
+          data,
+          sources: [{ operation: "base_rpc_receipt", state: data.status === "UNKNOWN" ? "UNAVAILABLE" : "OBSERVED", chain_id: 8453 }]
         });
       }
     }),
@@ -2393,6 +2433,6 @@ function freezeTool(def) {
 export const STOCKSHIELD_TOOL_NAMES = Object.freeze([
   "search_stocks", "get_stock_details", "get_stock_price", "get_stock_liquidity", "get_stock_market_overview",
   "compare_stock_markets", "verify_stock_contract", "get_stock_nav", "get_stock_risk_report", "analyze_stock_quantitative_risk", "analyze_stock_portfolio_risk", "calculate_position", "calculate_risk",
-  "prepare_stock_buy_intent", "prepare_stock_sell_quote", "calculate_pre_transaction_safety", "calculate_stock_position_with_atr", "calculate_stock_position_with_historical_risk",
+  "prepare_stock_buy_intent", "get_buy_status", "prepare_stock_sell_quote", "calculate_pre_transaction_safety", "calculate_stock_position_with_atr", "calculate_stock_position_with_historical_risk",
   "get_usdc_funding_options", "prepare_usdc_funding_quote"
 ]);
