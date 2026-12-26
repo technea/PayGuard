@@ -71,9 +71,11 @@ test("exposes selector metadata for each action without interpreting unstable DE
   assert.ok(decoded.decoded.actions.every(action => action.payloadDecoded === false));
 });
 
-test("rejects wrong entrypoint, zero minimum output and malformed action offsets", () => {
+test("rejects wrong entrypoint and malformed action offsets, and decodes a zero minimum output", () => {
   assert.equal(decodeZeroExSettlerExecute("0xdeadbeef" + "00".repeat(160)).ok, false);
-  assert.equal(decodeZeroExSettlerExecute(encodeSettlerExecute({ minAmountOut: "0" })).ok, false);
+  const zeroMin = decodeZeroExSettlerExecute(encodeSettlerExecute({ minAmountOut: "0" }));
+  assert.equal(zeroMin.ok, true);
+  assert.equal(zeroMin.decoded.minAmountOut, "0");
   const malformed = encodeSettlerExecute().slice(0, 10) + padAddress(TAKER) + padAddress(STOCK) +
     word(1000) + word(159) + word(0) + encodeSettlerExecute().slice(10 + 64 * 5);
   assert.equal(decodeZeroExSettlerExecute(malformed).ok, false);
