@@ -5,6 +5,15 @@ import { evaluateStockShieldSecurityGate } from "../src/stockshield-security-gat
 const STOCK = "0x1111111111111111111111111111111111111111";
 const OTHER = "0x9999999999999999999999999999999999999999";
 
+function b20State(tokenAddress = STOCK, chainId = 8453, transferStatus = "VERIFIED_CLEAR") {
+  return {
+    status: "READ",
+    chain_id: chainId,
+    token_address: tokenAddress,
+    transfer_state: { status: transferStatus }
+  };
+}
+
 function inspection(overrides = {}) {
   return {
     evidence: {
@@ -12,6 +21,7 @@ function inspection(overrides = {}) {
       liquidity: { status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS" },
       oracle: { status: "NO_DIVERGENCE_DETECTED" },
       market_manipulation: { status: "NO_ABNORMAL_MARKET_SIGNAL" },
+      b20_state: b20State(),
       ...overrides
     }
   };
@@ -24,6 +34,8 @@ function contractAudit(status = "NO_CONTRACT_RISK_SIGNAL_DETECTED", tokenAddress
       status,
       token_address: tokenAddress,
       chain_id: chainId,
+      buy_tax_pct: 0,
+      sell_tax_pct: 0,
       evidence: ["TEST_CONTRACT_AUDIT_EVIDENCE"]
     }
   };
@@ -37,7 +49,8 @@ test("central StockShield gate passes only exact identity and every clean eviden
   });
   assert.equal(result.status, "PASS");
   assert.deepEqual(result.blockedBy, []);
-  assert.deepEqual(result.checks.map(item => item.status), ["PASS", "PASS", "PASS", "PASS", "PASS"]);
+  assert.deepEqual(result.checks.map(item => item.status), ["PASS", "PASS", "PASS", "PASS", "PASS", "PASS"]);
+  assert.equal(result.checks.find(item => item.id === "token_restrictions").status, "PASS");
   assert.equal(result.contractSecurity.status, "NO_CONTRACT_RISK_SIGNAL_DETECTED");
   assert.equal(result.readOnly, true);
   assert.equal(result.safetyProof, false);
@@ -152,4 +165,47 @@ test("a labelled last-good liquidity cache can pass, and a live UNVERIFIED read 
   assert.equal(liquidity.status, "UNKNOWN");
   assert.match(liquidity.detail, /failure_code=MISSING_POOL_DEPTH/);
   assert.ok(coded.blockedBy.includes("stock_liquidity"));
+});
+
+
+test("token restrictions use token-bound Base B20 transfer state and both audit tax values", () => {
+  const paused = evaluateStockShieldSecurityGate({
+    stockAddress: STOCK,
+    inspection: inspection({ b20_state: b20State(STOCK, 8453, "VERIFIED_PAUSED") }),
+    contractSecurity: contractAudit()
+  });
+  assert.equal(paused.checks.find(item => item.id === "token_restrictions").status, "FAIL");
+  assert.ok(paused.blockedBy.includes("token_restrictions"));
+
+  const wrongToken = evaluateStockShieldSecurityGate({
+    stockAddress: STOCK,
+    inspection: inspection({ b20_state: b20State(OTHER, 8453, "VERIFIED_CLEAR") }),
+    contractSecurity: contractAudit()
+  });
+  assert.equal(wrongToken.checks.find(item => item.id === "token_restrictions").status, "UNKNOWN");
+  assert.ok(wrongToken.blockedBy.includes("token_restrictions"));
+
+  const wrongChain = evaluateStockShieldSecurityGate({
+    stockAddress: STOCK,
+    inspection: inspection({ b20_state: b20State(STOCK, 84532, "VERIFIED_CLEAR") }),
+    contractSecurity: contractAudit()
+  });
+  assert.equal(wrongChain.checks.find(item => item.id === "token_restrictions").status, "UNKNOWN");
+
+  const unavailablePause = evaluateStockShieldSecurityGate({
+    stockAddress: STOCK,
+    inspection: inspection({ b20_state: b20State(STOCK, 8453, "UNVERIFIED") }),
+    contractSecurity: contractAudit()
+  });
+  assert.equal(unavailablePause.checks.find(item => item.id === "token_restrictions").status, "UNKNOWN");
+
+  const taxed = evaluateStockShieldSecurityGate({
+    stockAddress: STOCK,
+    inspection: inspection(),
+    contractSecurity: {
+      ...contractAudit(),
+      body: { ...contractAudit().body, buy_tax_pct: 1 }
+    }
+  });
+  assert.equal(taxed.checks.find(item => item.id === "token_restrictions").status, "FAIL");
 });

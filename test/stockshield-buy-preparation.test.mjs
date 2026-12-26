@@ -14,7 +14,7 @@ test("quote preparation fixes Base Mainnet and accepts small real USDC amounts",
       proxy: async args => {
         calls.push({ type: args.operation, args });
         if (args.operation === "contractSecurity") {
-          return { status: 200, body: { status: "NO_CONTRACT_RISK_SIGNAL_DETECTED", token_address: STOCK, chain_id: 8453, evidence: ["TEST_AUDIT"] } };
+          return { status: 200, body: { status: "NO_CONTRACT_RISK_SIGNAL_DETECTED", token_address: STOCK, chain_id: 8453, buy_tax_pct: 0, sell_tax_pct: 0, evidence: ["TEST_AUDIT"] } };
         }
         return {
           status: 200,
@@ -22,7 +22,8 @@ test("quote preparation fixes Base Mainnet and accepts small real USDC amounts",
             authenticity: { status: "VERIFIED", registered_asset: { address: STOCK, symbol: "AAPLc" } },
             liquidity: { status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS" },
             oracle: { status: "NO_DIVERGENCE_DETECTED" },
-            market_manipulation: { status: "NO_ABNORMAL_MARKET_SIGNAL" }
+            market_manipulation: { status: "NO_ABNORMAL_MARKET_SIGNAL" },
+            b20_state: { status: "READ", chain_id: 8453, token_address: STOCK, transfer_state: { status: "VERIFIED_CLEAR" } }
           } }
         };
       },
