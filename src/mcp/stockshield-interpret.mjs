@@ -642,6 +642,15 @@ function usdcFundingQuoteReading(data) {
   return r;
 }
 
+function buyStatusReading(data) {
+  const r = blank();
+  r.headline = data?.status === "CONFIRMED"
+    ? "The receipt shows this wallet paid USDC and received the stock token."
+    : `The purchase is not confirmed: ${data?.status || "UNKNOWN"}.`;
+  if (data?.reason) r.not_confirmed.push(data.reason);
+  return r;
+}
+
 export function interpretResult(tool, { status, data, errors = [], warnings = [] }) {
   try {
     let r;
@@ -656,6 +665,7 @@ export function interpretResult(tool, { status, data, errors = [], warnings = []
     } else {
       r = tool === "prepare_stock_buy_intent" ? buyIntentReading(data)
         : tool === "prepare_stock_sell_quote" ? sellQuoteReading(data)
+        : tool === "get_buy_status" ? buyStatusReading(data)
         : tool === "get_usdc_funding_options" ? usdcFundingOptionsReading(data)
         : tool === "prepare_usdc_funding_quote" ? usdcFundingQuoteReading(data)
         : (READERS[tool]?.(data) ?? blank());
@@ -698,6 +708,7 @@ export const SERVER_INSTRUCTIONS = [
   "- Position size -> calculate_position; use its recommended_position when optional exposure, notional or available-capital caps are supplied. Risk of an existing position -> calculate_risk.",
   "- Before a user decides whether to make a swap, transfer or approval -> gather fresh quote, gas, balance and security observations with the existing tools, then call calculate_pre_transaction_safety. This only calculates and explains; it never executes anything.",
   "- The user explicitly asks to prepare a stock purchase -> resolve the exact contract, run verify_stock_contract, then prepare_stock_buy_intent with the user's wallet address and requested USDC amount. This only prepares and risk-checks a quote; it never executes the purchase.",
+  "- After get_request_status returns a transaction hash for a buy -> get_buy_status. Report success only when it returns CONFIRMED.",
   "- The user wants to buy/fund USDC in their own Base wallet -> call get_usdc_funding_options for the country, then prepare_usdc_funding_quote with the user's fiat amount, payment method and connected wallet address. Return the provider quote and hosted Coinbase checkout URL; the user must separately authorize payment there. This is fiat funding, not x402 and not a stock swap.",
   "- x402 is the separate paid 0x API request used by the browser-connected wallet workflow. It requires two $0.01 Base USDC payments (price and firm quote). Do not confuse it with Coinbase fiat funding or the subsequent stock swap; MCP never signs the x402 authorization.",
   "- For a requested stock sale, resolve the exact contract, run verify_stock_contract, then call prepare_stock_sell_quote with the wallet address and stock-token quantity. When STOCKSHIELD_SELL_EXECUTION_ENABLED is true and every hard check passes, it returns an unsigned transaction intent; otherwise it returns quote/preflight only. The user's connected wallet must review, simulate and sign separately.",

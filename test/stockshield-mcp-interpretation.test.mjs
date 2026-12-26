@@ -603,6 +603,7 @@ test("every tool result carries an interpretation and keeps read-only/advisory f
     calculate_position: { equity: 1000, riskPct: 1, entryPrice: 10, stopLoss: 9 }, calculate_risk: { quantity: 1, entryPrice: 10, currentPrice: 10 },
     prepare_stock_buy_intent: { stockAddress: ADDR, taker: ADDR, usdcAmount: "0.01" },
     prepare_stock_sell_quote: { stockAddress: ADDR, taker: ADDR, stockAmount: "1" },
+    get_buy_status: { transactionHash: "0x" + "1".repeat(64), stockAddress: ADDR, taker: ADDR },
     get_usdc_funding_options: { country: "PK" },
     prepare_usdc_funding_quote: { country: "PK", paymentAmount: "10.50", paymentCurrency: "USD", paymentMethod: "CARD", destinationAddress: ADDR },
     calculate_pre_transaction_safety: { transactionType: "swap", chainId: 8453, inputAmount: 1, inputAssetSymbol: "USDC", inputAssetPriceUsd: 1, tokenIdentityStatus: "VERIFIED", contractAuditStatus: "VERIFIED", spenderStatus: "VERIFIED" }
