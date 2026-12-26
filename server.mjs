@@ -43,6 +43,7 @@ import { runWithClientIp } from "./src/mcp/request-context.mjs";
 import { getStockShieldHistory, StockShieldHistoryError } from "./src/stockshield-history.mjs";
 import { listBaseStocksMarket } from "./src/bstocks-market-directory.mjs";
 import { buildStockShieldRegistryFallback } from "./src/stockshield-registry-fallback.mjs";
+import { claimStockTradeIntent } from "./src/stockshield-intent-store.mjs";
 
 const BASE_ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 
@@ -337,6 +338,7 @@ function routeLabel(path) {
   if (path === "/api/zeroex-quote") return "zeroex_quote";
   if (path === "/api/zeroex-decode") return "zeroex_decode";
   if (path === "/api/stockshield/buy-quote") return "stockshield_buy_quote";
+  if (path === "/api/stockshield/trade-intent/claim") return "stockshield_trade_intent_claim";
   if (path.startsWith("/api/coinbase-onramp/")) return "coinbase_onramp";
   if (path === "/api/assess") return "assess";
   if (path === "/mcp") return "mcp";
@@ -1005,6 +1007,32 @@ async function requestHandler(req, res) {
       if (!checkRateLimit(clientIp)) {
         statusCode = 429;
         return sendJson(res, statusCode, { error: "Rate limit exceeded. Try again later." });
+      }
+      if (req.method === "POST" && parsed.pathname === "/api/stockshield/trade-intent/claim") {
+        const input = await readJson(req);
+        if (typeof input?.intent_id !== "string") {
+          statusCode = 400;
+          return sendJson(res, statusCode, { error: "A valid one-time trade review ID is required." }, {
+            "cache-control": "no-store", "referrer-policy": "no-referrer"
+          });
+        }
+        let intent;
+        try { intent = await claimStockTradeIntent(input.intent_id); } catch {
+          statusCode = 503;
+          return sendJson(res, statusCode, { error: "One-time trade review storage is unavailable." }, {
+            "cache-control": "no-store", "referrer-policy": "no-referrer"
+          });
+        }
+        if (!intent) {
+          statusCode = 404;
+          return sendJson(res, statusCode, { error: "This trade review link is invalid, expired or already used." }, {
+            "cache-control": "no-store", "referrer-policy": "no-referrer"
+          });
+        }
+        statusCode = 200;
+        return sendJson(res, statusCode, { intent }, {
+          "cache-control": "no-store", "referrer-policy": "no-referrer"
+        });
       }
       if (req.method === "GET" && parsed.pathname === "/api/stockshield/tokenized-stocks") {
         try {

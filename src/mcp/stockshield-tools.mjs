@@ -32,6 +32,7 @@ import { checkTokenSecurity } from "../token-security.mjs";
 import {
   OFFICIAL_BASE_TOKENS, formatTokenUnits, readBasePreTransactionState
 } from "../wallet-token-scanner.mjs";
+import { createStockTradeIntent } from "../stockshield-intent-store.mjs";
 
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 const CONTRACT_AUDIT_STATUSES = new Set(["CONTRACT_SECURITY_RISK", "CONTRACT_SECURITY_CAUTION", "NO_CONTRACT_RISK_SIGNAL_DETECTED", "UNVERIFIED"]);
@@ -122,11 +123,41 @@ function backendTool({ name, title, description, schema, run }) {
   return { name, title, description, inputSchema: schema, run };
 }
 
+async function makeTradeReviewLink(intentCreator, direction, input, initialDecision, reviewOnly) {
+  try {
+    const amount = direction === "BUY" ? input?.usdcAmount : input?.stockAmount;
+    const issued = await intentCreator({
+      direction,
+      stockAddress: input?.stockAddress,
+      amount,
+      walletAddress: input?.taker,
+      initialDecision,
+      reviewOnly: reviewOnly === true
+    });
+    return {
+      status: "ISSUED",
+      label: "Review in PayGuard",
+      url: issued.url,
+      expires_at: issued.expiresAt,
+      ttl_seconds: issued.ttlSeconds,
+      review_only: reviewOnly === true
+    };
+  } catch {
+    return {
+      status: "UNAVAILABLE",
+      label: "Review in PayGuard",
+      url: null,
+      message: "A one-time review link could not be issued. Durable trade-intent storage may not be configured."
+    };
+  }
+}
+
 export function createStockShieldTools({
   proxy = proxyStockShieldRequest,
   now = () => new Date(),
   quotePreparer = prepareStockBuyQuote,
   sellQuotePreparer = prepareStockSellQuote,
+  intentCreator = createStockTradeIntent,
   featureFlagsProvider = getStockShieldFeatureFlags,
   onrampService = createCoinbaseOnrampService(),
   priceInspector = inspectZeroExPrice,
@@ -890,10 +921,12 @@ export function createStockShieldTools({
         try {
           prepared = await quotePreparer(input, { proxy, clientIp: currentClientIp() });
         } catch {
+          const tradeReview = await makeTradeReviewLink(intentCreator, "BUY", input, "UNAVAILABLE", true);
           return envelope("prepare_stock_buy_intent", now, {
             status: "UNAVAILABLE",
             errors: ["The buy quote preparation service is unavailable. No transaction was prepared."],
-            limitations: ["This MCP tool never signs, approves, submits or broadcasts."]
+            limitations: ["This MCP tool never signs, approves, submits or broadcasts."],
+            extra: { trade_review: tradeReview }
           });
         }
         // Never trust an upstream or mocked positive proof for this incomplete Settler decoder.
@@ -901,6 +934,8 @@ export function createStockShieldTools({
         const isInputError = prepared?.statusCode === 400;
         const isUnavailable = !data || (Number(prepared?.statusCode) >= 500);
         const resultStatus = isInputError ? "INVALID_INPUT" : isUnavailable ? "UNAVAILABLE" : "OK";
+        const tradeReview = await makeTradeReviewLink(intentCreator, "BUY", input,
+          data?.decision || resultStatus, resultStatus !== "OK" || data?.executable !== true);
         return envelope("prepare_stock_buy_intent", now, {
           status: resultStatus,
           data,
@@ -920,7 +955,8 @@ export function createStockShieldTools({
             executable: data?.executable === true,
             signing_enabled: false,
             approval_granted: false,
-            transaction_broadcast: false
+            transaction_broadcast: false,
+            trade_review: tradeReview
           }
         });
       }
@@ -951,19 +987,23 @@ export function createStockShieldTools({
             featureFlags: currentFeatureFlags
           });
         } catch {
+          const tradeReview = await makeTradeReviewLink(intentCreator, "SELL", input, "UNAVAILABLE", true);
           return envelope("prepare_stock_sell_quote", now, {
             status: "UNAVAILABLE",
             errors: ["The sell quote preflight service is unavailable. No transaction was prepared."],
             limitations: ["This tool returns a quote and checks only. It does not construct calldata or perform stock sales."],
-            extra: { safetyProof: false }
+            extra: { safetyProof: false, trade_review: tradeReview }
           });
         }
         // This Settler version's inner DEX action is not proven. Override any upstream value.
         const data = isObject(prepared?.body) ? { ...prepared.body, safetyProof: false } : null;
         const isInputError = prepared?.statusCode === 400;
         const isUnavailable = !data || Number(prepared?.statusCode) >= 500;
+        const resultStatus = isInputError ? "INVALID_INPUT" : isUnavailable ? "UNAVAILABLE" : "OK";
+        const tradeReview = await makeTradeReviewLink(intentCreator, "SELL", input,
+          data?.decision || resultStatus, resultStatus !== "OK" || data?.quoteReady !== true);
         return envelope("prepare_stock_sell_quote", now, {
-          status: isInputError ? "INVALID_INPUT" : isUnavailable ? "UNAVAILABLE" : "OK",
+          status: resultStatus,
           data,
           errors: isInputError && Array.isArray(data?.errors) ? data.errors : [],
           sources: [
@@ -988,7 +1028,8 @@ export function createStockShieldTools({
             safetyProof: false,
             signing_enabled: false,
             approval_granted: false,
-            transaction_broadcast: false
+            transaction_broadcast: false,
+            trade_review: tradeReview
           }
         });
       }
@@ -2334,7 +2375,15 @@ function freezeTool(def) {
     input_schema: def.inputSchema,
     outputSchema: { type: "object" },
     output_schema: { type: "object" },
-    annotations: Object.freeze({ readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }),
+    // Trade preparation issues a short-lived one-time review record in durable KV.
+    // It still never signs, approves, submits or broadcasts, but repeated calls create
+    // distinct review links, so these two tools are not read-only or idempotent.
+    annotations: Object.freeze({
+      readOnlyHint: !["prepare_stock_buy_intent", "prepare_stock_sell_quote"].includes(def.name),
+      destructiveHint: false,
+      idempotentHint: !["prepare_stock_buy_intent", "prepare_stock_sell_quote"].includes(def.name),
+      openWorldHint: true
+    }),
     handler: run,
     execute: run,
     run

@@ -86,6 +86,10 @@
   let x402InProgress = false;
   let activeX402Intent = null;
   let latestX402PaidContext = null;
+  let pendingMcpTradeIntentId = null;
+  let mcpTradeIntentWalletHash = null;
+  const $mcpTradeIntentPanel = $("mcpTradeIntentPanel");
+  const $loadMcpTradeIntent = $("loadMcpTradeIntentBtn");
 
   let helperModulePromise;
   function getWalletHelpers() {
@@ -98,6 +102,106 @@
     node.textContent = message || "";
     node.classList.remove("ok", "warn", "error");
     if (tone) node.classList.add(tone);
+  }
+
+  function captureMcpTradeIntentFromUrl() {
+    const url = new URL(window.location.href);
+    const id = url.searchParams.get("intent_id");
+    if (id === null) return;
+
+    // Scrub the bearer capability before making any subsequent network request.
+    window.history.replaceState(null, "", url.pathname + url.hash);
+    $mcpTradeIntentPanel.classList.remove("hidden");
+    if (!/^[A-Za-z0-9_-]{43}$/.test(id)) {
+      $("mcpTradeIntentBadge").textContent = "INVALID LINK";
+      $("mcpTradeIntentBadge").className = "status risk";
+      $("mcpTradeIntentStatus").textContent = "This trade review link is not valid. Request a new link from the MCP tool.";
+      $loadMcpTradeIntent.disabled = true;
+      return;
+    }
+    pendingMcpTradeIntentId = id;
+    $("mcpTradeIntentStatus").textContent = "A one-time trade review link is ready. It is consumed only after you click Load trade details.";
+  }
+
+  async function loadMcpTradeIntent() {
+    if (!pendingMcpTradeIntentId) return;
+    $loadMcpTradeIntent.disabled = true;
+    $("mcpTradeIntentBadge").textContent = "LOADING";
+    $("mcpTradeIntentBadge").className = "status warn";
+    $("mcpTradeIntentStatus").textContent = "Loading the official stock directory before claiming…";
+    const id = pendingMcpTradeIntentId;
+    try {
+      if (!tokenizedStockDirectory.length) {
+        await loadTokenizedStockDirectory();
+        if (!tokenizedStockDirectory.length) throw new Error("The official Base tokenized-stock directory is unavailable. This link has not been claimed.");
+      }
+      $("mcpTradeIntentStatus").textContent = "Claiming the one-time context…";
+      const response = await fetch("/api/stockshield/trade-intent/claim", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ intent_id: id }),
+        cache: "no-store",
+        credentials: "same-origin",
+        referrerPolicy: "no-referrer"
+      });
+      pendingMcpTradeIntentId = null;
+      const payload = await response.json();
+      if (!response.ok || !payload?.intent) {
+        throw new Error(payload?.error || "This trade review link is invalid, expired or already used.");
+      }
+
+      const intent = payload.intent;
+      if (intent.chainId !== 8453 || !["BUY", "SELL"].includes(intent.direction) ||
+          !ADDRESS_RE.test(String(intent.stockAddress || "")) ||
+          typeof intent.amount !== "string" || !/^\d+(\.\d+)?$/.test(intent.amount) ||
+          !/^[a-f0-9]{64}$/.test(String(intent.walletAddressHash || ""))) {
+        throw new Error("The stored trade context failed validation. No wallet action is available.");
+      }
+
+      const stock = tokenizedStockDirectory.find(item =>
+        item.contract_address.toLowerCase() === intent.stockAddress.toLowerCase());
+      if (!stock) throw new Error("This stock is no longer in the current official Base tokenized-stock directory.");
+
+      const summary = stock.symbol + " · " + intent.amount +
+        (intent.direction === "BUY" ? " USDC buy" : " " + stock.symbol + " sell");
+      if (intent.reviewOnly === true) {
+        $("mcpTradeIntentBadge").textContent = "REFERENCE ONLY";
+        $("mcpTradeIntentBadge").className = "status warn";
+        $("mcpTradeIntentStatus").textContent = summary + ". Original MCP decision: " +
+          String(intent.initialDecision || "REVIEW_REQUIRED") +
+          ". This result was blocked or not execution-ready, so this link is explanation-only. No trade fields were prefilled and no signing action was enabled.";
+        return;
+      }
+
+      mcpTradeIntentWalletHash = intent.walletAddressHash;
+      $stock.value = stock.contract_address;
+      if (intent.direction === "BUY") $amount.value = intent.amount;
+      else $sellAmount.value = intent.amount;
+      $stock.dispatchEvent(new Event("change", { bubbles: true }));
+      updateControlAvailability();
+      $("mcpTradeIntentBadge").textContent = "DETAILS LOADED";
+      $("mcpTradeIntentBadge").className = "status ok";
+      $("mcpTradeIntentStatus").textContent = summary + " loaded for review. Connect your Base wallet yourself, then click the matching Check quote & risk button. PayGuard will fetch fresh security evidence and a fresh quote; existing x402 payment requirements still apply. Nothing has been signed or submitted.";
+    } catch (error) {
+      pendingMcpTradeIntentId = null;
+      $("mcpTradeIntentBadge").textContent = "UNAVAILABLE";
+      $("mcpTradeIntentBadge").className = "status risk";
+      $("mcpTradeIntentStatus").textContent = error?.message || "The one-time trade review context could not be loaded.";
+    }
+  }
+
+  async function assertMcpTradeIntentWalletMatches(walletAddress = connectedWalletAddress) {
+    if (!mcpTradeIntentWalletHash) return;
+    if (!walletAddress || !ADDRESS_RE.test(String(walletAddress))) {
+      throw new Error("Connect the same Base wallet that initiated this MCP trade request before continuing.");
+    }
+    if (!window.crypto?.subtle) throw new Error("Secure wallet matching is unavailable in this browser. The trade remains blocked.");
+    const encoded = new TextEncoder().encode(String(walletAddress).toLowerCase());
+    const digest = await window.crypto.subtle.digest("SHA-256", encoded);
+    const fingerprint = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+    if (fingerprint !== mcpTradeIntentWalletHash) {
+      throw new Error("This MCP trade review link is bound to a different wallet. Connect the wallet that initiated the request.");
+    }
   }
 
   function shortAddress(value) {
@@ -1063,6 +1167,7 @@
     try {
       await loadFeatureFlags();
       if (!connectedWalletAddress) throw new Error("Connect your Coinbase Wallet through PayGuard Dashboard.");
+      await assertMcpTradeIntentWalletMatches();
       if (!stockBuyFeatureFlags.buyQuoteEnabled) throw new Error("The server-side quote feature is disabled.");
       const stock = selectedStock();
       if (!stock) throw new Error("Select a supported tokenized stock.");
@@ -1137,6 +1242,7 @@
       if (!provider) throw new Error("Connect your Coinbase Wallet through PayGuard Dashboard.");
       const helpers = await getWalletHelpers();
       const walletAddress = await verifyWalletContext(provider);
+      await assertMcpTradeIntentWalletMatches(walletAddress);
       await (await import("/assets/js/wallet-connect.mjs")).assertTradableWallet(provider, walletAddress);
       if (!x402PaidContextMatches("BUY", context.stockAddress, context.usdcAmount)) {
         throw new Error("A matching paid Base x402 price + firm quote pair is required before any buy approval or transaction.");
@@ -1314,6 +1420,7 @@
     try {
       await loadFeatureFlags();
       if (!connectedWalletAddress) throw new Error("Connect your Coinbase Wallet through PayGuard Dashboard.");
+      await assertMcpTradeIntentWalletMatches();
       if (!stockBuyFeatureFlags.buyQuoteEnabled) throw new Error("Server-side quote preparation is disabled.");
       const stock = selectedStock();
       if (!stock) throw new Error("Select a supported Coinbase tokenized stock.");
@@ -1389,6 +1496,7 @@
       if (!provider) throw new Error("Connect your Coinbase Wallet through PayGuard Dashboard.");
       const helpers = await import("/assets/js/stockshield-sell-wallet.mjs");
       const walletAddress = await verifyWalletContext(provider);
+      await assertMcpTradeIntentWalletMatches(walletAddress);
       await (await import("/assets/js/wallet-connect.mjs")).assertTradableWallet(provider, walletAddress);
       if (!x402PaidContextMatches("SELL", context.stockAddress, context.stockAmount)) {
         throw new Error("A matching paid Base x402 price + firm quote pair is required before any stock approval or sale transaction.");
@@ -1688,6 +1796,7 @@
   $connect.addEventListener("click", connectBaseWallet);
   $("connectBaseAccountBtn")?.addEventListener("click", () => connectBaseWallet("base-account"));
   $refresh.addEventListener("click", refreshWalletDashboard);
+  $loadMcpTradeIntent.addEventListener("click", loadMcpTradeIntent);
   $stock.addEventListener("change", () => {
     latestBuyContext = null;
     $buy.classList.add("hidden");
@@ -1770,6 +1879,8 @@
   });
   $moreActivity.addEventListener("click", loadMoreWalletActivity);
   $moreHoldings.addEventListener("click", loadMoreWalletHoldings);
+
+  captureMcpTradeIntentFromUrl();
 
   (async () => {
     await Promise.all([loadFeatureFlags(), loadTokenizedStockDirectory(), loadCoinbaseOnrampConfig()]);
