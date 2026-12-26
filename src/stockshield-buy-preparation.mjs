@@ -118,10 +118,17 @@ export async function prepareStockBuyQuote(input = {}, options = {}) {
   ]);
   const inspection = inspected?.status === 200 ? inspected.body : null;
   const stockSecurity = evaluateStockShieldSecurityGate({ stockAddress, inspection, contractSecurity });
-  const heldMarketClosedOracleOnly = isHeldMarketClosedNav(inspection) &&
+  // A held market-closed NAV may proceed to quote preparation (so the NAV comparison and
+  // explicit user acknowledgement can run) when the oracle is UNKNOWN only for that held
+  // state and every other security check passes, except that stock liquidity may remain
+  // UNKNOWN. Liquidity UNKNOWN is never relaxed: evaluateBuyExecutability keeps the buy
+  // BLOCKED until liquidity independently passes. Any FAIL, or any other UNKNOWN, stops here.
+  const heldMarketClosedOracleReviewable = isHeldMarketClosedNav(inspection) &&
     stockSecurity.checks.some(item => item.id === "stock_oracle" && item.status === "UNKNOWN") &&
-    stockSecurity.checks.every(item => item.id === "stock_oracle" ? item.status === "UNKNOWN" : item.status === "PASS");
-  if (stockSecurity.status !== "PASS" && !heldMarketClosedOracleOnly) {
+    stockSecurity.checks.every(item => item.id === "stock_oracle"
+      ? item.status === "UNKNOWN"
+      : (item.status === "PASS" || (item.id === "stock_liquidity" && item.status === "UNKNOWN")));
+  if (stockSecurity.status !== "PASS" && !heldMarketClosedOracleReviewable) {
     return blockedBySecurityGate(stockSecurity, featureFlags);
   }
 

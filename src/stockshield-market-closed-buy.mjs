@@ -7,6 +7,8 @@ const HELD_MARKET_CLOSED_REASON = "COINBASE_NAV_HELD_MARKET_CLOSED";
 const MAX_ALLOWED_PRICE_DIFF_PCT = 5;
 const BASE_USDC_DECIMALS = 6;
 const BASE_USDC_ADDRESS = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
+const DEFAULT_NAV_HEARTBEAT_SECONDS = 86400;
+const DEFAULT_NAV_GRACE_SECONDS = 300;
 
 export function isHeldMarketClosedNav(inspection) {
   const oracle = inspection?.evidence?.oracle;
@@ -82,6 +84,31 @@ export function evaluateMarketClosedBuyPrice({
     return blocked("MARKET_CLOSED_NAV_TIMESTAMP_UNAVAILABLE", "The last official issuer NAV timestamp is missing, invalid or in the future.");
   }
 
+  // The held NAV must still be fresh relative to the last trading session. The backend
+  // reports open feed-publication seconds since the NAV update; a held value is only
+  // acceptable while that is within the feed heartbeat plus grace. Missing session
+  // evidence, or a feed window reported open, fails closed.
+  const freshness = oracle.freshness && typeof oracle.freshness === "object" ? oracle.freshness : {};
+  const openMarketSeconds = freshness.open_market_seconds_since_update;
+  const heartbeatSeconds = freshness.heartbeat_seconds === undefined ? DEFAULT_NAV_HEARTBEAT_SECONDS : freshness.heartbeat_seconds;
+  const graceSeconds = freshness.grace_seconds === undefined ? DEFAULT_NAV_GRACE_SECONDS : freshness.grace_seconds;
+  if (typeof openMarketSeconds !== "number" || !Number.isFinite(openMarketSeconds) || openMarketSeconds < 0 ||
+      typeof heartbeatSeconds !== "number" || !Number.isFinite(heartbeatSeconds) || heartbeatSeconds <= 0 ||
+      typeof graceSeconds !== "number" || !Number.isFinite(graceSeconds) || graceSeconds < 0) {
+    return blocked("MARKET_CLOSED_NAV_SESSION_FRESHNESS_UNVERIFIED",
+      "The held issuer NAV does not carry verifiable freshness evidence against the last trading session.");
+  }
+  if (freshness.feed_window_open === true) {
+    return blocked("MARKET_CLOSED_NAV_SESSION_FRESHNESS_UNVERIFIED",
+      "The NAV feed publication window is reported open, so the held market-closed state is inconsistent.");
+  }
+  const sessionFreshnessLimitSeconds = heartbeatSeconds + graceSeconds;
+  if (openMarketSeconds > sessionFreshnessLimitSeconds) {
+    return blocked("MARKET_CLOSED_NAV_STALE_SINCE_LAST_SESSION",
+      "The held issuer NAV is older than the last trading session allows (open-market seconds since update exceed the feed heartbeat plus grace).",
+      { openMarketSecondsSinceUpdate: openMarketSeconds, sessionFreshnessLimitSeconds });
+  }
+
   const registered = inspection?.evidence?.authenticity?.registered_asset;
   const decimals = registered?.decimals;
   if (!Number.isInteger(decimals) || decimals < 0 || decimals > 36 ||
@@ -124,6 +151,8 @@ export function evaluateMarketClosedBuyPrice({
     limitSource: configured.source,
     referenceSource: typeof oracle.reference_source === "string" ? oracle.reference_source : "Coinbase issuer NAV",
     referenceUpdatedAt,
+    openMarketSecondsSinceUpdate: openMarketSeconds,
+    sessionFreshnessLimitSeconds,
     stockDecimals: decimals,
     quoteSellAmountAtomic: sellAmount,
     quoteBuyAmountAtomic: buyAmount,

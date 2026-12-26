@@ -1316,9 +1316,15 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
   const marketClosedPriceCheck = evaluateMarketClosedBuyPrice({
     inspection, quote: q, stockAddress, expectedSellAmount: sellAmount, env: marketClosedPriceEnv, now
   });
+  // The holiday NAV exception applies when the held oracle is UNKNOWN and every other
+  // StockShield security check passes, except that stock liquidity may remain UNKNOWN.
+  // Only the oracle check is rewritten; an UNKNOWN liquidity check stays UNKNOWN and keeps
+  // the buy BLOCKED. Liquidity FAIL/risk and any other UNKNOWN or FAIL are not eligible.
   const marketClosedOracleOnly = marketClosedPriceCheck.status === "WARNING" &&
     originalStockSecurity.checks.some(item => item.id === "stock_oracle" && item.status === "UNKNOWN") &&
-    originalStockSecurity.checks.every(item => item.id === "stock_oracle" ? item.status === "UNKNOWN" : item.status === "PASS");
+    originalStockSecurity.checks.every(item => item.id === "stock_oracle"
+      ? item.status === "UNKNOWN"
+      : (item.status === "PASS" || (item.id === "stock_liquidity" && item.status === "UNKNOWN")));
   const stockSecurity = marketClosedOracleOnly
     ? {
         ...originalStockSecurity,
