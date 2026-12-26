@@ -121,13 +121,29 @@ export function evaluateStockShieldSecurityGate({ stockAddress, inspection, cont
     const buyTax = restrictions.buy_tax_pct;
     const sellTax = restrictions.sell_tax_pct;
     const taxNumber = value => typeof value === "number" && Number.isFinite(value) && value >= 0;
-    const complete = restrictions.paused === false && taxNumber(buyTax) && taxNumber(sellTax);
-    if (restrictions.paused === true || (taxNumber(buyTax) && buyTax > 0) || (taxNumber(sellTax) && sellTax > 0)) {
-      add("token_restrictions", "FAIL", "The token is paused or charges a transfer tax. That blocks every liquidity tier.");
+
+    // Pause state is a separate Base RPC evidence stream, not part of the
+    // Binance contract-audit response. Bind it to this exact token and chain.
+    const b20 = evidence.b20_state && typeof evidence.b20_state === "object" ? evidence.b20_state : null;
+    const b20Bound = Boolean(
+      expected &&
+      b20?.status === "READ" &&
+      b20.chain_id === 8453 &&
+      address(b20.token_address) === expected
+    );
+    const transferState = b20Bound && b20.transfer_state && typeof b20.transfer_state === "object"
+      ? b20.transfer_state.status
+      : "UNVERIFIED";
+    const transferPaused = transferState === "VERIFIED_PAUSED";
+    const transferClear = transferState === "VERIFIED_CLEAR";
+    const complete = transferClear && taxNumber(buyTax) && taxNumber(sellTax);
+
+    if (transferPaused || (taxNumber(buyTax) && buyTax > 0) || (taxNumber(sellTax) && sellTax > 0)) {
+      add("token_restrictions", "FAIL", "Base on-chain evidence reports transfers paused or the contract audit reports a positive transfer tax. That blocks every liquidity tier.");
     } else if (complete && buyTax === 0 && sellTax === 0) {
-      add("token_restrictions", "PASS", "The token is not paused and both transfer taxes are zero.");
+      add("token_restrictions", "PASS", "The exact Base token has verified transfers enabled and both reported transfer taxes are zero.");
     } else {
-      add("token_restrictions", "UNKNOWN", "Pause and transfer-tax evidence is incomplete. Unknown evidence blocks the trade.");
+      add("token_restrictions", "UNKNOWN", "Token-bound Base transfer-pause evidence or complete buy/sell tax evidence is missing or unverified. Unknown evidence blocks the trade.");
     }
   }
 
