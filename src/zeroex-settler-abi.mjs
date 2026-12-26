@@ -32,7 +32,7 @@ function addressAt(hex, byteOffset) {
  * Decode execute((address recipient,address buyToken,uint256 minAmountOut),bytes[],bytes32).
  * Selector: 0x1fff991f. Returns no PASS/safety verdict.
  */
-export function decodeZeroExSettlerExecute(data) {
+export function decodeZeroExSettlerExecute(data, options = {}) {
   if (typeof data !== "string" || !/^0x([0-9a-f]{2})+$/i.test(data)) {
     return { ok: false, code: "MALFORMED_SETTLER_CALLDATA", message: "Settler calldata must be even-length 0x-prefixed hex." };
   }
@@ -118,6 +118,21 @@ export function decodeZeroExSettlerExecute(data) {
   if (trailingBytes !== 0 && !allowanceHolderSenderAppendix) {
     return { ok: false, code: "TRAILING_SETTLER_CALLDATA", message: "Settler execute() contains unexpected trailing bytes." };
   }
+  const trailingSender = allowanceHolderSenderAppendix
+    ? "0x" + params.slice(previousEnd * 2, totalBytes * 2)
+    : null;
+  if (allowanceHolderSenderAppendix && options?.expectedTaker !== undefined && options?.expectedTaker !== null) {
+    const expectedTaker = typeof options.expectedTaker === "string" && ADDRESS_RE.test(options.expectedTaker)
+      ? options.expectedTaker.toLowerCase()
+      : null;
+    if (!expectedTaker || trailingSender !== expectedTaker) {
+      return {
+        ok: false,
+        code: "TRAILING_SETTLER_SENDER_MISMATCH",
+        message: "Settler execute() trailing AllowanceHolder sender does not match taker."
+      };
+    }
+  }
 
   return {
     ok: true,
@@ -129,6 +144,7 @@ export function decodeZeroExSettlerExecute(data) {
       minAmountOut: minAmountOut.toString(),
       actionsCount: count,
       allowanceHolderSenderAppendix,
+      trailingSender,
       actions,
       actionPayloadsDecoded: false,
       actionAnalysisStatus: "SELECTORS_ONLY_UNSTABLE_ACTION_ABI"

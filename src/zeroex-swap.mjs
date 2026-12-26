@@ -1045,7 +1045,10 @@ export function normalizeZeroExQuoteResponse(payload, requestParams = {}) {
       expectedAllowanceHolder: ZEROEX_ALLOWANCE_HOLDER_BASE
     });
     if (decodedTransaction.operation === "ZEROEX_ALLOWANCE_HOLDER_EXEC" && decodedTransaction.decoded?.innerData) {
-      const settlerEnvelope = decodeZeroExSettlerExecute(decodedTransaction.decoded.innerData);
+      const settlerEnvelope = decodeZeroExSettlerExecute(
+        decodedTransaction.decoded.innerData,
+        requestParams.taker ? { expectedTaker: requestParams.taker } : undefined
+      );
       decodedTransaction.decoded.settlerExecute = settlerEnvelope.ok ? settlerEnvelope.decoded : null;
       if (!settlerEnvelope.ok) {
         const finding = {
@@ -1110,7 +1113,7 @@ export function normalizeZeroExQuoteResponse(payload, requestParams = {}) {
           );
         }
         if (/^[1-9]\d*$/.test(String(minBuyAmount || "")) &&
-            /^[1-9]\d*$/.test(String(settler.minAmountOut || "")) &&
+            /^(0|[1-9]\d*)$/.test(String(settler.minAmountOut ?? "")) &&
             BigInt(settler.minAmountOut) < BigInt(minBuyAmount)) {
           addFinding(
             "QUOTE_PARAM_MISMATCH",
@@ -1368,10 +1371,13 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
     ? "PASS"
     : settlerRegistry?.status === "BLOCKED" ? "FAIL" : "UNKNOWN";
   check("settler_registry", registryStatus, "The quoted Settler target must match current or previous feature-2 address in the live Base registry; RPC and registry errors block buying.");
+  const trailingSenderOk = !settler?.allowanceHolderSenderAppendix ||
+    (typeof settler.trailingSender === "string" && settler.trailingSender === takerAddress);
   check("settler_output", settler && settler.recipient === takerAddress && settler.buyToken === stock &&
+    trailingSenderOk &&
     /^[1-9]\d*$/.test(String(settler.minAmountOut ?? "")) &&
     BigInt(settler.minAmountOut) >= BigInt(n.minBuyAmount || "0") ? "PASS" : "FAIL",
-    "Settler AllowedSlippage must pay the connected wallet, deliver the requested stock, and enforce at least the 0x minimum output.");
+    "Settler AllowedSlippage must pay the connected wallet, deliver the requested stock, enforce at least the 0x minimum output, and match the taker on any AllowanceHolder sender appendix.");
   check("allowance_target", n.allowanceTarget === ZEROEX_ALLOWANCE_HOLDER_BASE && (!n.allowanceIssueSpender || n.allowanceIssueSpender === ZEROEX_ALLOWANCE_HOLDER_BASE) ? "PASS" : "FAIL",
     "Any USDC approval must be to the canonical AllowanceHolder only.");
   check("taker_balance", n.issues?.present && n.issues.balance === null ? "PASS" : (n.issues?.present ? "FAIL" : "UNKNOWN"),

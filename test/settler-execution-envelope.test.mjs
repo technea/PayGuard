@@ -180,3 +180,70 @@ test("real zero AllowedSlippage envelope decodes but cannot pass the buy proofs"
   assert.equal(decision.decision, "BLOCKED");
   assert.ok(decision.blockedBy.includes("settler_output"));
 });
+
+test("minAmountOut = 0 is BLOCKED when 0x minBuyAmount is higher (even with matching recipient and buyToken)", async () => {
+  const inner = withSlippage(REAL_INNER, { recipient: TAKER, buyToken: AAPLC, minAmountOut: "0" });
+  const decoded = decodeZeroExSettlerExecute(inner);
+  assert.equal(decoded.ok, true, decoded.code);
+  assert.equal(decoded.decoded.recipient, TAKER);
+  assert.equal(decoded.decoded.buyToken, AAPLC);
+  assert.equal(decoded.decoded.minAmountOut, "0");
+  const { quote, decision } = await decide(inner);
+  assert.ok(quote.reasonCodes.includes("QUOTE_PARAM_MISMATCH"));
+  assert.equal(status(decision, "settler_output"), "FAIL");
+  assert.equal(status(decision, "quote_consistency"), "FAIL");
+  assert.equal(decision.executable, false);
+  assert.equal(decision.decision, "BLOCKED");
+  assert.ok(decision.blockedBy.includes("settler_output"));
+  assert.ok(decision.blockedBy.includes("quote_consistency"));
+});
+
+test("exact 20-byte trailing sender equal to taker is accepted on the real quote shape", async () => {
+  const innerWithTaker = passingInner() + TAKER.slice(2);
+  const decoded = decodeZeroExSettlerExecute(innerWithTaker, { expectedTaker: TAKER });
+  assert.equal(decoded.ok, true, decoded.code);
+  assert.equal(decoded.decoded.allowanceHolderSenderAppendix, true);
+  assert.equal(decoded.decoded.trailingSender, TAKER);
+  const { quote, decision } = await decide(innerWithTaker);
+  assert.equal(quote.decodedTransaction.decoded.settlerExecute.trailingSender, TAKER);
+  assert.equal(quote.reasonCodes.includes("SETTLER_EXECUTION_ENVELOPE_UNVERIFIED"), false);
+  assert.equal(status(decision, "settler_output"), "PASS");
+  assert.equal(status(decision, "quote_consistency"), "PASS");
+  assert.equal(decision.executable, true, JSON.stringify(decision.checks.filter(c => c.status !== "PASS")));
+  assert.equal(decision.decision, "READY_FOR_USER_SIGNATURE");
+});
+
+test("20-byte trailing sender that does not match taker is rejected and BLOCKED", async () => {
+  const wrongSender = "0x7777777777777777777777777777777777777777";
+  const innerWithWrongSender = passingInner() + wrongSender.slice(2);
+  const decodedWithCheck = decodeZeroExSettlerExecute(innerWithWrongSender, { expectedTaker: TAKER });
+  assert.equal(decodedWithCheck.ok, false);
+  assert.equal(decodedWithCheck.code, "TRAILING_SETTLER_SENDER_MISMATCH");
+
+  const { quote, decision } = await decide(innerWithWrongSender);
+  assert.ok(quote.reasonCodes.includes("SETTLER_EXECUTION_ENVELOPE_UNVERIFIED"));
+  assert.equal(status(decision, "settler_output"), "FAIL");
+  assert.equal(status(decision, "quote_consistency"), "FAIL");
+  assert.equal(decision.executable, false);
+  assert.equal(decision.decision, "BLOCKED");
+  assert.ok(decision.blockedBy.includes("settler_output"));
+  assert.ok(decision.blockedBy.includes("quote_consistency"));
+});
+
+test("trailing sender appendices of non-20-byte lengths (1, 19, 21, 32 bytes) are rejected and BLOCKED", async () => {
+  for (const byteLen of [1, 19, 21, 32]) {
+    const innerWithBadLen = passingInner() + "aa".repeat(byteLen);
+    const decoded = decodeZeroExSettlerExecute(innerWithBadLen, { expectedTaker: TAKER });
+    assert.equal(decoded.ok, false, `expected length ${byteLen} to fail`);
+    assert.equal(decoded.code, "TRAILING_SETTLER_CALLDATA");
+
+    const { quote, decision } = await decide(innerWithBadLen);
+    assert.ok(quote.reasonCodes.includes("SETTLER_EXECUTION_ENVELOPE_UNVERIFIED"), `expected unverified for ${byteLen} bytes`);
+    assert.equal(status(decision, "settler_output"), "FAIL");
+    assert.equal(status(decision, "quote_consistency"), "FAIL");
+    assert.equal(decision.executable, false);
+    assert.equal(decision.decision, "BLOCKED");
+    assert.ok(decision.blockedBy.includes("settler_output"));
+    assert.ok(decision.blockedBy.includes("quote_consistency"));
+  }
+});
