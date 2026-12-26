@@ -1370,6 +1370,15 @@ async function requestHandler(req, res) {
       });
     }
 
+    // PayGuard Telegram bot webhook (non-custodial buy preparation). Auth is the Telegram secret-token header.
+    if (parsed.pathname === "/api/telegram/webhook") {
+      route = "telegram_webhook";
+      const { default: telegramWebhookHandler } = await import("./api/telegram/webhook.mjs");
+      await telegramWebhookHandler(req, res);
+      statusCode = res.statusCode;
+      return;
+    }
+
     if (req.method !== "POST" || !routes.has(parsed.pathname)) {
       statusCode = 404;
       return sendJson(res, statusCode, { error: "Not found." });
