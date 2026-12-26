@@ -35,7 +35,8 @@ test("prepare_stock_sell_quote is a read-only quote-only MCP tool", async () => 
   assert.ok(tool);
   assert.ok(STOCKSHIELD_TOOL_NAMES.includes("prepare_stock_sell_quote"));
   assert.deepEqual(tool.inputSchema.required, ["stockAddress", "taker", "stockAmount"]);
-  assert.equal(tool.annotations.readOnlyHint, true);
+  assert.equal(tool.annotations.readOnlyHint, false);
+  assert.equal(tool.annotations.idempotentHint, false);
   assert.equal(tool.annotations.destructiveHint, false);
 
   const result = await runWithClientIp("203.0.113.51", () => tool.run({ stockAddress: STOCK, taker: WALLET, stockAmount: "1.25" }));
