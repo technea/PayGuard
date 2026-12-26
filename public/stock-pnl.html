@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="application-name" content="PayGuard Stock P&L">
 <title>Stock P&amp;L | PayGuard</title>
-<meta name="description" content="Connect a Base wallet to buy supported tokenized stocks, review activity and reconcile verified stock P&L.">
+<meta name="description" content="Connect a Base wallet to buy supported tokenized stocks, review activity and reconcile verified stock P&amp;L.">
+<meta name="referrer" content="no-referrer">
 <style>
 @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap");
 :root{color-scheme:light;--blue:#0000ff;--blue-hover:#0000cc;--blue-soft:#f0f2ff;--canvas:#fff;--surface:#fff;--surface-2:#f5f6f8;--surface-3:#f0f2f5;--ink:#0f1b3d;--body:#323b50;--muted:#5b616e;--subtle:#7b8391;--line:#e6e8ec;--green:#009e60;--amber:#d97706;--red:#e11d48;--shadow:0 10px 30px rgba(15,27,61,.045);--display:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,monospace}
@@ -29,7 +30,7 @@
 <link rel="stylesheet" href="/assets/css/payguard-workspace-nav.css?v=workspace-nav-v4">
 <script src="/assets/js/dashboard-shell.js?v=icon-only-theme-20261219" defer></script>
 <link rel="stylesheet" href="/assets/css/payguard-design-system.css?v=icon-only-theme-20261219">
-<script src="/assets/js/stock-pnl.js?v=base-account-v2" defer></script>
+<script src="/assets/js/stock-pnl.js?v=trade-intent-v1" defer></script>
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner">
@@ -43,6 +44,13 @@
   <div class="metric"><span class="metric-label">Wallet network</span><strong class="metric-value" id="metric-network">Base Mainnet · 8453</strong></div>
   <div class="metric"><span class="metric-label">Portfolio scan</span><strong class="metric-value" id="metric-portfolio">NOT CHECKED</strong></div>
   <div class="metric"><span class="metric-label">P&amp;L reconciliation</span><strong class="metric-value accent" id="metric-pnl">NOT CHECKED</strong></div>
+ </section>
+ <section class="panel hidden" id="mcpTradeIntentPanel" aria-labelledby="mcpTradeIntentTitle" style="margin-top:18px;">
+  <div class="panel-head"><div><span class="step-label">MCP · ONE-TIME TRADE REVIEW</span><h2 id="mcpTradeIntentTitle">Review prepared trade</h2><p>The link contains only a short-lived random ID. PayGuard loads its context after your click. Wallet connection and signing remain under your control.</p></div><span class="status warn" id="mcpTradeIntentBadge">NOT LOADED</span></div>
+  <div class="panel-body">
+   <div class="summary-line" id="mcpTradeIntentStatus" role="status" aria-live="polite">Load this one-time context to continue.</div>
+   <div class="actions"><button class="primary-button" id="loadMcpTradeIntentBtn" type="button">Load trade details</button></div>
+  </div>
  </section>
  <main class="workspace" id="stock-pnl-workspace">
   <section class="panel" aria-labelledby="global-activity-title">
