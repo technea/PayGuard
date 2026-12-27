@@ -4,6 +4,7 @@ import { BASE_CHAIN_ID, readBuyRequest, canConnect, buyOnce, followBuy } from ".
 const $ = id => document.getElementById(id);
 const request = readBuyRequest(location.search);
 const connectButtons = [$("connect-base"), $("connect-browser")];
+const announced = new Set();
 let preview = null;
 let shown = null;
 let provider = null;
@@ -119,4 +120,20 @@ $("disconnect").addEventListener("click", () => {
   $("account").textContent = "Not connected";
   say("Disconnected.");
 });
+// EIP-6963: every installed wallet announces itself and gets its own button.
+// Each one still has to support an all-or-nothing batch before anything is sent.
+window.addEventListener("eip6963:announceProvider", event => {
+  const { info, provider: wallet } = event.detail || {};
+  if (!info?.uuid || !wallet?.request || announced.has(info.uuid)) return;
+  announced.add(info.uuid);
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = "Connect " + String(info.name || "browser wallet").slice(0, 40);
+  button.addEventListener("click", () => connectAndBuy(async () => wallet));
+  connectButtons.push(button);
+  $("wallets").append(button);
+  $("connect-browser").hidden = true;
+  update();
+});
+window.dispatchEvent(new Event("eip6963:requestProvider"));
 load();

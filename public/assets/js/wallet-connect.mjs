@@ -17,6 +17,9 @@ export async function loadBaseAccountProvider({
       appName: "PayGuard",
       appLogoUrl: new URL("/assets/payguard-mark.svg", host.location.origin).href,
       appChainIds: [8453],
+      // The SDK defaults to "spend-permissions", which can ask the user to pre-authorize
+      // ongoing withdrawals. PayGuard only ever wants the one transaction it prepared.
+      subAccounts: { creation: "manual", defaultAccount: "universal", funding: "manual" },
       preference: { telemetry: false }
     }).getProvider();
   } catch {

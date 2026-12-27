@@ -12,7 +12,7 @@ test("initializes the official SDK for Base and returns its provider", async () 
   let options;
   const out = await loadBaseAccountProvider({ host, loadSdk: async () => ({ createBaseAccountSDK: o => { options = o; return { getProvider: () => provider }; } }) });
   assert.equal(out, provider);
-  assert.deepEqual(options, { appName: "PayGuard", appLogoUrl: "https://example.test/assets/payguard-mark.svg", appChainIds: [8453], preference: { telemetry: false } });
+  assert.deepEqual(options, { appName: "PayGuard", appLogoUrl: "https://example.test/assets/payguard-mark.svg", appChainIds: [8453], subAccounts: { creation: "manual", defaultAccount: "universal", funding: "manual" }, preference: { telemetry: false } });
 });
 
 test("the shipped SDK bundle exports the initializer", async () => {
