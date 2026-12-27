@@ -89,7 +89,7 @@ const gate = quote => evaluateStockShieldSecurityGate({
     authenticity: { status: "VERIFIED", registered_asset: { address: STOCK, symbol: "AAPLc" } },
     liquidity: { status: "VERIFIED" }, market_manipulation: { status: "VERIFIED" }, oracle: heldOracle
   } },
-  contractSecurity: { status: 200, body: { status: "NO_CONTRACT_RISK_SIGNAL_DETECTED", token_address: STOCK, chain_id: 8453, evidence: ["TEST_CONTRACT_AUDIT_EVIDENCE"] } },
+  contractSecurity: { status: 200, body: { paused: false, buy_tax_pct: 0, sell_tax_pct: 0, status: "NO_CONTRACT_RISK_SIGNAL_DETECTED", token_address: STOCK, chain_id: 8453, evidence: ["TEST_CONTRACT_AUDIT_EVIDENCE"] } },
   quote, sellAmount: "50000000", slippageBps: 50, fallbackAcknowledged: true
 });
 const oracleCheck = result => result.checks.find(check => check.id === "stock_oracle").status;

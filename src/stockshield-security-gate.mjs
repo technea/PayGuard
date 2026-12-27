@@ -116,19 +116,17 @@ export function evaluateStockShieldSecurityGate({ stockAddress, inspection, cont
       "StockShield contract audit is " + audit.status + " or is not bound to the exact Base address; unknown audit evidence blocks the trade.");
   }
 
-  const restrictions = audit.valid && contractSecurity?.body && typeof contractSecurity.body === "object" ? contractSecurity.body : null;
-  if (restrictions && (restrictions.paused !== undefined || restrictions.buy_tax_pct !== undefined || restrictions.sell_tax_pct !== undefined)) {
-    const buyTax = restrictions.buy_tax_pct;
-    const sellTax = restrictions.sell_tax_pct;
-    const taxNumber = value => typeof value === "number" && Number.isFinite(value) && value >= 0;
-    const complete = restrictions.paused === false && taxNumber(buyTax) && taxNumber(sellTax);
-    if (restrictions.paused === true || (taxNumber(buyTax) && buyTax > 0) || (taxNumber(sellTax) && sellTax > 0)) {
-      add("token_restrictions", "FAIL", "The token is paused or charges a transfer tax. That blocks every liquidity tier.");
-    } else if (complete && buyTax === 0 && sellTax === 0) {
-      add("token_restrictions", "PASS", "The token is not paused and both transfer taxes are zero.");
-    } else {
-      add("token_restrictions", "UNKNOWN", "Pause and transfer-tax evidence is incomplete. Unknown evidence blocks the trade.");
-    }
+  // Always reported. A missing value is UNKNOWN, never PASS.
+  const restrictions = audit.valid && audit.status !== "UNVERIFIED" ? contractSecurity.body : null;
+  const taxNumber = value => typeof value === "number" && Number.isFinite(value) && value >= 0;
+  if (!restrictions || typeof restrictions.paused !== "boolean") {
+    add("token_restrictions", "UNKNOWN", "Pause and transfer-tax evidence is incomplete. Unknown evidence blocks the trade.");
+  } else if (restrictions.paused || restrictions.buy_tax_pct > 0 || restrictions.sell_tax_pct > 0) {
+    add("token_restrictions", "FAIL", "The token is paused or charges a transfer tax. That blocks every liquidity tier.");
+  } else if (!taxNumber(restrictions.buy_tax_pct) || !taxNumber(restrictions.sell_tax_pct)) {
+    add("token_restrictions", "UNKNOWN", "Transfer-tax evidence is incomplete. Unknown evidence blocks the trade.");
+  } else {
+    add("token_restrictions", "PASS", "The token is not paused and both transfer taxes are zero.");
   }
 
   const blockedBy = checks.filter(item => item.status !== "PASS" && item.status !== "LOW").map(item => item.id);

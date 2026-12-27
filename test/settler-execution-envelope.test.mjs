@@ -90,7 +90,7 @@ async function decide(innerData) {
         market_manipulation: { status: "VERIFIED" }
       }
     },
-    contractSecurity: { status: 200, body: { status: "NO_CONTRACT_RISK_SIGNAL_DETECTED", token_address: AAPLC, chain_id: 8453, evidence: ["TEST"] } },
+    contractSecurity: { status: 200, body: { paused: false, buy_tax_pct: 0, sell_tax_pct: 0, status: "NO_CONTRACT_RISK_SIGNAL_DETECTED", token_address: AAPLC, chain_id: 8453, evidence: ["TEST"] } },
     quote,
     settlerRegistry: verifiedRegistry()
   });

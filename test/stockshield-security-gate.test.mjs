@@ -24,7 +24,11 @@ function contractAudit(status = "NO_CONTRACT_RISK_SIGNAL_DETECTED", tokenAddress
       status,
       token_address: tokenAddress,
       chain_id: chainId,
-      evidence: ["TEST_CONTRACT_AUDIT_EVIDENCE"]
+      evidence: ["TEST_CONTRACT_AUDIT_EVIDENCE"],
+      paused: false,
+      pause_evidence: { status: "VERIFIED_UNPAUSED", paused_feature_names: [] },
+      buy_tax_pct: 0,
+      sell_tax_pct: 0
     }
   };
 }
@@ -37,7 +41,7 @@ test("central StockShield gate passes only exact identity and every clean eviden
   });
   assert.equal(result.status, "PASS");
   assert.deepEqual(result.blockedBy, []);
-  assert.deepEqual(result.checks.map(item => item.status), ["PASS", "PASS", "PASS", "PASS", "PASS"]);
+  assert.deepEqual(result.checks.map(item => item.status), ["PASS", "PASS", "PASS", "PASS", "PASS", "PASS"]);
   assert.equal(result.contractSecurity.status, "NO_CONTRACT_RISK_SIGNAL_DETECTED");
   assert.equal(result.readOnly, true);
   assert.equal(result.safetyProof, false);
@@ -152,4 +156,53 @@ test("a labelled last-good liquidity cache can pass, and a live UNVERIFIED read 
   assert.equal(liquidity.status, "UNKNOWN");
   assert.match(liquidity.detail, /failure_code=MISSING_POOL_DEPTH/);
   assert.ok(coded.blockedBy.includes("stock_liquidity"));
+});
+
+function restrictionsFor(body = {}, audit = contractAudit()) {
+  Object.assign(audit.body, body);
+  const result = evaluateStockShieldSecurityGate({ stockAddress: STOCK, inspection: inspection(), contractSecurity: audit });
+  return { result, check: result.checks.find(item => item.id === "token_restrictions") };
+}
+
+test("token_restrictions passes a clean, unpaused, zero-tax token", () => {
+  const { result, check } = restrictionsFor();
+  assert.equal(check.status, "PASS");
+  assert.equal(result.status, "PASS");
+});
+
+test("token_restrictions fails a paused token and a taxed token", () => {
+  for (const body of [{ paused: true }, { buy_tax_pct: 1 }, { sell_tax_pct: 0.1 }]) {
+    const { result, check } = restrictionsFor(body);
+    assert.equal(check.status, "FAIL");
+    assert.ok(result.blockedBy.includes("token_restrictions"));
+  }
+});
+
+test("token_restrictions is UNKNOWN when the pause read failed", () => {
+  for (const paused of [null, undefined, "false"]) {
+    const { result, check } = restrictionsFor({ paused });
+    assert.equal(check.status, "UNKNOWN");
+    assert.ok(result.blockedBy.includes("token_restrictions"));
+  }
+});
+
+test("token_restrictions is UNKNOWN when a tax is missing or invalid", () => {
+  for (const body of [{ buy_tax_pct: null }, { sell_tax_pct: undefined }, { buy_tax_pct: "0" }, { sell_tax_pct: -1 }]) {
+    assert.equal(restrictionsFor(body).check.status, "UNKNOWN");
+  }
+});
+
+test("token_restrictions is UNKNOWN for an address or chain mismatch", () => {
+  for (const audit of [
+    contractAudit("NO_CONTRACT_RISK_SIGNAL_DETECTED", OTHER, 8453),
+    contractAudit("NO_CONTRACT_RISK_SIGNAL_DETECTED", STOCK, 84532)
+  ]) {
+    assert.equal(restrictionsFor({}, audit).check.status, "UNKNOWN");
+  }
+});
+
+test("an UNVERIFIED audit stays blocked even with a clean pause read", () => {
+  const { result, check } = restrictionsFor({}, contractAudit("UNVERIFIED"));
+  assert.equal(check.status, "UNKNOWN");
+  assert.equal(result.status, "BLOCKED");
 });

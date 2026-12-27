@@ -14,7 +14,7 @@ test("quote preparation fixes Base Mainnet and accepts small real USDC amounts",
       proxy: async args => {
         calls.push({ type: args.operation, args });
         if (args.operation === "contractSecurity") {
-          return { status: 200, body: { status: "NO_CONTRACT_RISK_SIGNAL_DETECTED", token_address: STOCK, chain_id: 8453, evidence: ["TEST_AUDIT"] } };
+          return { status: 200, body: { paused: false, buy_tax_pct: 0, sell_tax_pct: 0, status: "NO_CONTRACT_RISK_SIGNAL_DETECTED", token_address: STOCK, chain_id: 8453, evidence: ["TEST_AUDIT"] } };
         }
         return {
           status: 200,
@@ -87,7 +87,7 @@ test("buy quote preparation blocks before the 0x quote when contract audit is mi
     { stockAddress: STOCK, taker: TAKER, usdcAmount: "5" },
     {
       proxy: async args => args.operation === "contractSecurity"
-        ? { status: 200, body: { status: "NO_CONTRACT_RISK_SIGNAL_DETECTED", token_address: "0x9999999999999999999999999999999999999999", chain_id: 8453, evidence: ["WRONG_ADDRESS"] } }
+        ? { status: 200, body: { paused: false, buy_tax_pct: 0, sell_tax_pct: 0, status: "NO_CONTRACT_RISK_SIGNAL_DETECTED", token_address: "0x9999999999999999999999999999999999999999", chain_id: 8453, evidence: ["WRONG_ADDRESS"] } }
         : { status: 200, body: { evidence: {
             authenticity: { status: "VERIFIED", registered_asset: { address: STOCK, symbol: "AAPLc" } },
             liquidity: { status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS" },
