@@ -32,7 +32,7 @@ test("prepare_stock_buy_intent is a read-only MCP quote-preparation tool", async
   const tool = definitions.find(item => item.name === "prepare_stock_buy_intent");
   assert.ok(tool);
   assert.ok(STOCKSHIELD_TOOL_NAMES.includes("prepare_stock_buy_intent"));
-  assert.deepEqual(tool.inputSchema.required, ["stockAddress", "taker", "usdcAmount"]);
+  assert.deepEqual(tool.inputSchema.required, ["stockAddress"]);
   assert.equal(tool.annotations.readOnlyHint, false);
   assert.equal(tool.annotations.idempotentHint, false);
   assert.equal(tool.annotations.destructiveHint, false);
@@ -60,7 +60,7 @@ test("prepare_stock_buy_intent reports invalid input without implying execution"
     })
   });
   const tool = definitions.find(item => item.name === "prepare_stock_buy_intent");
-  const result = await tool.run({});
+  const result = await tool.run({ taker: WALLET });
   assert.equal(result.status, "INVALID_INPUT");
   assert.equal(result.executable, false);
   assert.equal(result.data.transaction, null);

@@ -24,6 +24,7 @@
 import { randomUUID, timingSafeEqual, createHash } from "node:crypto";
 import plugin from "../plugin.mjs";
 import { PAYGUARD_WALLET_UI_URI, PAYGUARD_ORIGIN, payGuardWalletConnectTool, payGuardWalletBindTool, payGuardWalletUiResource, PAYGUARD_WALLET_UI_HTML, handlePayGuardWalletTool } from "./wallet-app.mjs";
+import { runWithSessionWallet } from "./request-context.mjs";
 
 export const SUPPORTED_PROTOCOL_VERSIONS = Object.freeze([
   "2025-03-26",
@@ -268,6 +269,7 @@ export function createMcpHttpHandler({
       sseRes: null,
       walletAddress: null,
       walletChainId: null,
+      walletDisconnected: false,
       walletAppEnabled: false
     };
     sessions.set(id, session);
@@ -450,7 +452,7 @@ export function createMcpHttpHandler({
 
       try {
         const walletToolResult = session?.walletAppEnabled ? handlePayGuardWalletTool(toolName, toolArgs, session) : null;
-        const toolRes = walletToolResult !== null ? walletToolResult : await targetPlugin.invokeTool(toolName, toolArgs);
+        const toolRes = walletToolResult !== null ? walletToolResult : await runWithSessionWallet(session, () => targetPlugin.invokeTool(toolName, toolArgs));
         return {
           jsonrpc: "2.0",
           id,

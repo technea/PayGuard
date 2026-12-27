@@ -160,6 +160,7 @@ export function handlePayGuardWalletTool(name, input, session) {
     if (input.address === "") {
       session.walletAddress = null;
       session.walletChainId = null;
+      session.walletDisconnected = true;
       return { status: "CLEARED", walletAddress: null, signingEnabled: false, transactionBroadcast: false };
     }
     if (!/^0x[a-fA-F0-9]{40}$/.test(input.address) || String(input.chainId).toLowerCase() !== "0x2105") {
@@ -167,6 +168,7 @@ export function handlePayGuardWalletTool(name, input, session) {
     }
     session.walletAddress = input.address;
     session.walletChainId = "0x2105";
+    session.walletDisconnected = false;
     return {
       status: "CONNECTED",
       walletAddress: session.walletAddress,
