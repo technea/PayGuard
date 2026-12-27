@@ -71,9 +71,11 @@ test("disconnect stops further buys until the wallet is connected again", async 
   assert.equal((await runWithSessionWallet(session, () => buy(s, {}))).wallet_handoff.status, "READY");
 });
 
-test("no wallet, or a different taker than the connected one, prepares nothing", async () => {
+test("no wallet gives only the review link; a mismatched taker prepares nothing", async () => {
   const s = setup();
-  assert.equal((await buy(s, {})).status, "INVALID_INPUT");
+  const link = await buy(s, {});
+  assert.match(link.trade_review.url, /\/stock-buy\?stock=0x/);
+  assert.equal(link.wallet_handoff.calls, undefined);
   const out = await runWithSessionWallet({ walletAddress: TAKER }, () => buy(s, { taker: OTHER }));
   assert.match(out.wallet_handoff.reason, /does not match/);
   assert.equal(s.seen.length, 0);

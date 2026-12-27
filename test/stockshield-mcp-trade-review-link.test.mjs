@@ -13,7 +13,7 @@ function fakeIntentCreator(captured) {
   };
 }
 
-test("buy MCP result includes an opaque one-time PayGuard review link without the wallet", async () => {
+test("buy MCP result links Review in PayGuard to the approval page without the wallet", async () => {
   const issued = [];
   const tools = createStockShieldTools({
     intentCreator: fakeIntentCreator(issued),
@@ -23,9 +23,8 @@ test("buy MCP result includes an opaque one-time PayGuard review link without th
   const result = await tool.run({ stockAddress: STOCK, taker: WALLET, usdcAmount: "10.5" });
   assert.equal(result.trade_review.status, "ISSUED");
   assert.equal(result.trade_review.label, "Review in PayGuard");
-  assert.equal(result.trade_review.url, URL);
-  assert.equal(result.trade_review.review_only, false);
-  assert.deepEqual(issued[0], { direction: "BUY", stockAddress: STOCK, amount: "10.5", walletAddress: WALLET, initialDecision: "READY_FOR_USER_SIGNATURE", reviewOnly: false });
+  assert.equal(result.trade_review.url, "https://pay-guard-orcin.vercel.app/stock-buy?stock=" + STOCK + "&amount=10.5");
+  assert.equal(issued.length, 0);
   assert.equal(JSON.stringify(result.trade_review).includes(WALLET), false);
 });
 
@@ -46,10 +45,10 @@ test("sell MCP result includes a review link and marks blocked results explanati
 test("trade review storage failure is reported without failing the MCP quote result", async () => {
   const tools = createStockShieldTools({
     intentCreator: async () => { throw new Error("KV unavailable"); },
-    quotePreparer: async () => ({ statusCode: 200, body: { chainId: 8453, decision: "BLOCKED", executable: false } })
+    sellQuotePreparer: async () => ({ statusCode: 200, body: { chainId: 8453, decision: "BLOCKED", quoteReady: false } })
   });
-  const tool = tools.find(item => item.name === "prepare_stock_buy_intent");
-  const result = await tool.run({ stockAddress: STOCK, taker: WALLET, usdcAmount: "1" });
+  const tool = tools.find(item => item.name === "prepare_stock_sell_quote");
+  const result = await tool.run({ stockAddress: STOCK, taker: WALLET, stockAmount: "1" });
   assert.equal(result.status, "OK");
   assert.equal(result.trade_review.status, "UNAVAILABLE");
   assert.equal(result.trade_review.url, null);

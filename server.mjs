@@ -29,6 +29,9 @@ import { ZEROEX_ALLOWANCE_HOLDER_BASE } from "./src/zeroex-decoder.mjs";
 import { getStockShieldFeatureFlags } from "./src/stockshield-feature-flags.mjs";
 import { proxyZeroExX402Request } from "./src/zeroex-x402-proxy.mjs";
 import { prepareStockBuyQuote } from "./src/stockshield-buy-preparation.mjs";
+import { buildWalletHandoff } from "./src/stockshield-wallet-handoff.mjs";
+import { getBuyStatus } from "./src/stockshield-buy-status.mjs";
+import { previewStockBuy } from "./src/stockshield-buy-preview.mjs";
 import { prepareStockSellQuote } from "./src/stockshield-sell-preparation.mjs";
 import { handleCoinbaseOnrampRequest } from "./src/coinbase-onramp.mjs";
 import { fetchBaseWalletActivity } from "./src/base-wallet-dashboard.mjs";
@@ -102,6 +105,22 @@ function loadStockShieldAgentHtml() {
   return "";
 }
 let cachedStockShieldAgentHtml = "";
+
+function loadStockBuyHtml() {
+  const candidates = [
+    new URL("./public/stock-buy.html", import.meta.url),
+    path.join(process.cwd(), "public", "stock-buy.html")
+  ];
+  for (const candidate of candidates) {
+    try {
+      return readFileSync(candidate, "utf8");
+    } catch {
+      // Try the next deployment path.
+    }
+  }
+  return "";
+}
+let cachedStockBuyHtml = "";
 
 function loadStockPnlHtml() {
   const candidates = [
@@ -338,6 +357,8 @@ function routeLabel(path) {
   if (path === "/api/zeroex-quote") return "zeroex_quote";
   if (path === "/api/zeroex-decode") return "zeroex_decode";
   if (path === "/api/stockshield/buy-quote") return "stockshield_buy_quote";
+  if (path === "/api/stockshield/buy-status") return "stockshield_buy_status";
+  if (path === "/api/stockshield/buy-preview") return "stockshield_buy_preview";
   if (path === "/api/stockshield/trade-intent/claim") return "stockshield_trade_intent_claim";
   if (path.startsWith("/api/coinbase-onramp/")) return "coinbase_onramp";
   if (path === "/api/assess") return "assess";
@@ -830,6 +851,20 @@ async function requestHandler(req, res) {
       return res.end(responseHtml);
     }
 
+    if (req.method === "GET" && parsed.pathname === "/stock-buy") {
+      if (!cachedStockBuyHtml) cachedStockBuyHtml = loadStockBuyHtml();
+      const page = cachedStockBuyHtml || "<!doctype html><title>Stock buy unavailable</title><h1>Stock buy page unavailable</h1>";
+      statusCode = 200;
+      res.writeHead(statusCode, {
+        "content-type": "text/html; charset=utf-8",
+        "content-length": Buffer.byteLength(page),
+        "cache-control": "no-cache",
+        "x-frame-options": "DENY",
+        "x-content-type-options": "nosniff"
+      });
+      return res.end(page);
+    }
+
     if (req.method === "GET" && parsed.pathname === "/stock-pnl") {
       if (!cachedStockPnlHtml) cachedStockPnlHtml = loadStockPnlHtml();
       const page = cachedStockPnlHtml || "<!doctype html><title>Stock P&L unavailable</title><h1>Stock P&L workspace unavailable</h1>";
@@ -1252,8 +1287,38 @@ async function requestHandler(req, res) {
           error: "Buy quote preparation returned no result."
         };
         recordVerdict("stockshield_buy_quote", body.executable === true ? "UNVERIFIED" : "BLOCK");
+        // Guard-first call batch for the approval page. Built only for an executable gate.
+        if (body.executable === true) {
+          try { body.wallet_handoff = await buildWalletHandoff(body); }
+          catch { body.wallet_handoff = { status: "UNAVAILABLE", reason: "The wallet handoff could not be built." }; }
+        }
         statusCode = Number.isInteger(prepared?.statusCode) ? prepared.statusCode : 503;
         return sendJson(res, statusCode, body, { "cache-control": "no-store" });
+      }
+      if (req.method === "GET" && parsed.pathname === "/api/stockshield/buy-preview") {
+        if (!checkRateLimit(clientIp)) {
+          statusCode = 429;
+          return sendJson(res, statusCode, { error: "Rate limit exceeded. Try again later." });
+        }
+        const preview = await previewStockBuy({
+          stockAddress: parsed.searchParams.get("stock"),
+          usdcAmount: parsed.searchParams.get("amount")
+        }, { clientIp });
+        statusCode = preview.statusCode;
+        return sendJson(res, statusCode, preview.body, { "cache-control": "no-store" });
+      }
+      if (req.method === "GET" && parsed.pathname === "/api/stockshield/buy-status") {
+        if (!checkRateLimit(clientIp)) {
+          statusCode = 429;
+          return sendJson(res, statusCode, { error: "Rate limit exceeded. Try again later." });
+        }
+        const result = await getBuyStatus({
+          transactionHash: parsed.searchParams.get("transactionHash"),
+          stockAddress: parsed.searchParams.get("stockAddress"),
+          taker: parsed.searchParams.get("taker")
+        });
+        statusCode = result.status === "INVALID_INPUT" ? 400 : 200;
+        return sendJson(res, statusCode, result, { "cache-control": "no-store" });
       }
       if (req.method === "POST" && parsed.pathname === "/api/stockshield/sell-quote") {
         // Browser-only execution preparation. MCP keeps using prepareStockSellQuote
