@@ -25,7 +25,9 @@
   <label hidden><input type="checkbox" data-flag="marketClosedPriceAcknowledged"><span>The market is closed. I checked the official NAV, the quote price and the difference, and I want to buy at this price.</span></label>
   <label hidden><input type="checkbox" data-flag="lowLiquidityAcknowledged"><span>Liquidity is low. I checked the warning and the minimum I receive.</span></label>
   <p>Connecting prepares a fresh quote and sends it to your wallet. Approve there within 30 seconds.</p>
-  <button id="connect-base" class="primary" type="button" disabled>Connect Wallet</button>
+  <p class="warn">PayGuard asks only for the amount above. If your wallet shows "Unlimited" or "Pre-authorize withdrawal", tap Cancel.</p>
+  <button id="connect-base" class="primary" type="button" disabled>Connect Wallet (Base Account)</button>
+  <div id="wallets"></div>
   <button id="connect-browser" type="button" hidden disabled>Connect browser wallet</button>
   <button id="disconnect" type="button">Disconnect</button>
   <p id="status" role="status" aria-live="polite">Loading the price...</p>

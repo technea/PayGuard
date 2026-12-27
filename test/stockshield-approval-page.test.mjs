@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { readBuyRequest, canConnect, buyOnce, followBuy } from "../public/assets/js/stock-buy-flow.mjs";
+import { loadBaseAccountProvider } from "../public/assets/js/wallet-connect.mjs";
 import { createStockShieldTools } from "../src/mcp/stockshield-tools.mjs";
 import { previewStockBuy } from "../src/stockshield-buy-preview.mjs";
 import http from "node:http";
@@ -147,4 +148,13 @@ test("the preview never asks 0x for a price when the gate is blocked, and carrie
   assert.equal(asked, 0);
   assert.doesNotMatch(JSON.stringify(out.body), /calls|transaction|calldata/);
   assert.equal((await previewStockBuy({ stockAddress: "x", usdcAmount: "1" })).statusCode, 400);
+});
+
+test("Base Account is loaded without spend-permission funding", async () => {
+  let options;
+  await loadBaseAccountProvider({
+    loadSdk: async () => ({ createBaseAccountSDK: value => { options = value; return { getProvider: () => ({}) }; } }),
+    host: { location: { origin: "https://example.test" } }
+  });
+  assert.equal(options.subAccounts.funding, "manual");
 });
