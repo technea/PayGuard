@@ -1,0 +1,139 @@
+/**
+ * Stock pool liquidity for the Market list, read from DexScreener for every listed stock.
+ * Display data only: the buy and sell gates keep reading their own liquidity evidence.
+ */
+const API = "https://api.dexscreener.com";
+const SOURCE = "DexScreener Base pools";
+const ADDRESS_RE = /^0x[a-f0-9]{40}$/;
+// Pools against anything else (meme tokens quoted in a stock) are not counted.
+const COUNTER_TOKENS = new Set([
+  "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", // USDC
+  "0x4200000000000000000000000000000000000006", // WETH
+  "0x0000000000000000000000000000000000000000" // ETH
+]);
+const PAIR_CAP = 30;
+const BATCH = PAIR_CAP - 1;
+const TTL_MS = 300_000;
+const cache = new Map(); // address -> { at, value }
+
+const lower = value => String(value || "").toLowerCase();
+
+function summarize(pairs, address) {
+  let total = 0, top = 0, count = 0;
+  for (const pair of pairs) {
+    const base = lower(pair?.baseToken?.address);
+    const quote = lower(pair?.quoteToken?.address);
+    const other = base === address ? quote : quote === address ? base : null;
+    const usd = Number(pair?.liquidity?.usd);
+    if (pair?.chainId !== "base" || !COUNTER_TOKENS.has(other) || !(usd > 0)) continue;
+    total += usd;
+    top = Math.max(top, usd);
+    count += 1;
+  }
+  return count ? { totalUsd: Math.round(total * 100) / 100, topUsd: top, pools: count } : null;
+}
+
+async function getPairs(path, fetchImpl, signal) {
+  const response = await fetchImpl(API + path, { headers: { accept: "application/json" }, signal, redirect: "error" });
+  if (!response.ok) throw new Error("DexScreener " + response.status);
+  const body = await response.json();
+  if (!Array.isArray(body)) throw new Error("DexScreener returned an invalid list.");
+  return body;
+}
+
+async function inParallel(items, limit, task) {
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) await task(items[next++]);
+  }));
+}
+
+/** Map of lowercase address -> pool summary, or null when no counted pool exists. Failed reads are absent. */
+export async function readDexLiquidity(addresses, { fetchImpl = fetch, now = () => Date.now(), timeoutMs = 8000, store = cache } = {}) {
+  const wanted = [...new Set(addresses.map(lower).filter(address => ADDRESS_RE.test(address)))];
+  const stale = wanted.filter(address => !(now() - store.get(address)?.at < TTL_MS));
+  const signal = AbortSignal.timeout(timeoutMs);
+  const listed = [];
+
+  // Batched pass: which stocks have any pool at all. A full response may be cut off, so it is split.
+  const probe = async batch => {
+    try {
+      const pairs = await getPairs("/tokens/v1/base/" + batch.join(","), fetchImpl, signal);
+      if (pairs.length >= PAIR_CAP && batch.length > 1) {
+        const half = Math.ceil(batch.length / 2);
+        await probe(batch.slice(0, half));
+        await probe(batch.slice(half));
+        return;
+      }
+      for (const address of batch) {
+        const seen = pairs.some(pair => lower(pair?.baseToken?.address) === address || lower(pair?.quoteToken?.address) === address);
+        if (seen) listed.push(address);
+        else store.set(address, { at: now(), value: null });
+      }
+    } catch {
+      // Unread stocks keep whatever the list already said.
+    }
+  };
+  const batches = [];
+  for (let i = 0; i < stale.length; i += BATCH) batches.push(stale.slice(i, i + BATCH));
+  await inParallel(batches, 3, probe);
+
+  // Per-stock pass: add up every counted pool.
+  await inParallel(listed, 8, async address => {
+    try {
+      const pairs = await getPairs("/token-pairs/v1/base/" + address, fetchImpl, signal);
+      store.set(address, { at: now(), value: summarize(pairs, address) });
+    } catch {
+      // Not cached, so it is read again next time.
+    }
+  });
+
+  return new Map(wanted.filter(address => store.has(address)).map(address => [address, store.get(address).value]));
+}
+
+/** Returns a copy of the discovery payload with pool liquidity filled in. Never removes existing data. */
+export async function withDexLiquidity(payload, options = {}) {
+  if (!Array.isArray(payload?.stocks)) return payload;
+  let found;
+  try {
+    found = await readDexLiquidity(payload.stocks.map(stock => stock?.contract_address), options);
+  } catch {
+    return payload;
+  }
+  const observedAt = new Date(options.now ? options.now() : Date.now()).toISOString();
+  const stocks = payload.stocks.map(stock => {
+    const value = found.get(lower(stock?.contract_address));
+    if (!value) return stock;
+    const market = stock.market || {};
+    return {
+      ...stock,
+      market: {
+        ...market,
+        status: market.price_usd != null ? market.status : "LIQUIDITY_AVAILABLE",
+        liquidity: {
+          ...market.liquidity,
+          status: "LIQUIDITY_REPORTED",
+          reported_total_liquidity_usd: value.totalUsd,
+          reported_top_pool_liquidity_usd: value.topUsd,
+          eligible_total_liquidity_usd: market.liquidity?.eligible_total_liquidity_usd ?? null,
+          pool_count: value.pools,
+          source: SOURCE,
+          observation_timestamp: observedAt,
+          provider_claim_only: true
+        }
+      }
+    };
+  });
+  const withLiquidity = stocks.filter(stock => stock.market?.liquidity?.reported_total_liquidity_usd > 0).length;
+  const unverified = stocks.filter(stock => stock.market?.price_usd == null && !(stock.market?.liquidity?.reported_total_liquidity_usd > 0)).length;
+  return {
+    ...payload,
+    stocks,
+    market_data_summary: {
+      ...payload.market_data_summary,
+      total: stocks.length,
+      liquidity_available: withLiquidity,
+      unverified
+    }
+  };
+}
