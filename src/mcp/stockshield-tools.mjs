@@ -26,7 +26,7 @@ import { calculateTrade } from "../../public/assets/js/calculators-core.js";
 import { getStockShieldHistory, StockShieldHistoryError } from "../stockshield-history.mjs";
 import { analyzeHistoricalStockRisk, analyzeHistoricalStockPortfolioRisk } from "./stockshield-quantitative-risk.mjs";
 import { interpretResult } from "./stockshield-interpret.mjs";
-import { currentClientIp } from "./request-context.mjs";
+import { currentClientIp, currentSessionWallet } from "./request-context.mjs";
 import { calculatePreTransactionSafety, decidePreTransaction } from "./pre-transaction-calculator.mjs";
 import { inspectZeroExPrice, parseDecimalAmount } from "../zeroex-swap.mjs";
 import { ZEROEX_ALLOWANCE_HOLDER_BASE } from "../zeroex-decoder.mjs";
@@ -110,6 +110,18 @@ async function call(proxy, args, now) {
       ...(ok ? {} : { error: typeof result?.body?.error === "string" ? result.body.error : "StockShield returned no usable response." })
     }
   };
+}
+
+export const DEFAULT_BUY_USDC = "0.01";
+
+/** The wallet a buy is prepared for, or why none may be used. */
+function resolveBuyTaker(explicit, wallet) {
+  if (wallet.disconnected) return { error: "The wallet was disconnected from this session. Connect it again before buying." };
+  if (explicit && wallet.address && String(explicit).toLowerCase() !== wallet.address.toLowerCase()) {
+    return { error: "taker does not match the wallet connected to this session." };
+  }
+  const taker = explicit || wallet.address;
+  return taker ? { taker } : { error: "No wallet is connected. Connect a Base wallet, then pass its address as taker." };
 }
 
 function badAddress(tool, now) {
@@ -913,22 +925,31 @@ export function createStockShieldTools({
     backendTool({
       name: "prepare_stock_buy_intent",
       title: "Prepare a Base stock buy quote",
-      description: "Prepare a Base Mainnet USDC-to-tokenized-stock quote using the existing StockShield inspection, 0x Swap API quote, Settler registry verification and fail-closed buy gate. This is quote preparation only: it never signs, approves, submits or broadcasts. Only if wallet_handoff.status is READY: use the address from Coinbase Wallet MCP get_wallets as taker; show the price, amounts and fees and get the user's yes; then prepare again and immediately pass wallet_handoff chain and calls, unchanged, to send_calls once; show the approvalUrl; poll get_request_status; then confirm with get_buy_status. Never report success before get_buy_status returns CONFIRMED. A blocked result is normal when evidence is missing or server execution is disabled. Use for: preparing a user's requested stock purchase for separate wallet review.",
+      description: "Prepare a Base Mainnet USDC-to-tokenized-stock quote using the existing StockShield inspection, 0x Swap API quote, Settler registry verification and fail-closed buy gate. This is quote preparation only: it never signs, approves, submits or broadcasts. Only if wallet_handoff.status is READY: use the address from Coinbase Wallet MCP get_wallets as taker; show the price, amounts and fees and get the user's yes; then prepare again and immediately pass wallet_handoff chain and calls, unchanged, to send_calls once; show the approvalUrl; poll get_request_status; then confirm with get_buy_status. Send one batch per buy and keep its first (deadline guard) call first. The quote lasts 30 seconds: if it expired, prepare again and never reuse an old transaction. If blocked, show the user the blocking checks and send nothing. Never set marketClosedPriceAcknowledged unless the user saw the official NAV, the quote price and the percentage difference and explicitly confirmed. Never report success before get_buy_status returns CONFIRMED. A blocked result is normal when evidence is missing or server execution is disabled. Use for: preparing a user's requested stock purchase for separate wallet review.",
       schema: {
         type: "object",
         additionalProperties: false,
-        required: ["stockAddress", "taker", "usdcAmount"],
+        required: ["stockAddress"],
         properties: {
           stockAddress: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "Exact Base Mainnet (8453) tokenized-stock contract address." },
-          taker: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "The user's connected Base wallet address. This tool cannot access its private key." },
-          usdcAmount: { type: "string", pattern: "^\\d+(\\.\\d{1,6})?$", description: "Positive USDC amount, up to 6 decimal places; accepts small values such as 0.01 when providers support them. Per-order policy cap: 1000 USDC." },
+          taker: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: "The user's connected Base wallet address. Optional when a wallet is connected to this MCP session. This tool cannot access its private key." },
+          usdcAmount: { type: "string", pattern: "^\\d+(\\.\\d{1,6})?$", default: DEFAULT_BUY_USDC, description: "Positive USDC amount, default 0.01, up to 6 decimal places; accepts small values such as 0.01 when providers support them. Per-order policy cap: 1000 USDC." },
           slippageBps: { type: "integer", minimum: 0, maximum: 300, default: 100, description: "Maximum slippage in basis points. The normal cap is 300. A low-liquidity tier uses the stricter cap from the backend liquidity policy and still requires a separate confirmation." },
           marketClosedPriceAcknowledged: { type: "boolean", description: "Set true only after reviewing and explicitly confirming the last official Coinbase NAV, the firm 0x quote price, and their displayed percentage difference. All other StockShield checks remain mandatory." },
           lowLiquidityAcknowledged: { type: "boolean", description: "Set true only after the user separately confirmed the low-liquidity warning, the quote slippage and the locked minimum output. It does not raise the amount cap or bypass a hard failure." },
           detail: { type: "string", enum: ["compact", "full"], default: "compact", description: "full adds every passed check and the raw gate evidence." }
         }
       },
-      async run(input) {
+      async run(args) {
+        const resolved = resolveBuyTaker(args?.taker, currentSessionWallet());
+        if (resolved.error) {
+          return envelope("prepare_stock_buy_intent", now, {
+            status: "INVALID_INPUT",
+            errors: [resolved.error],
+            extra: { decision: "BLOCKED", executable: false, wallet_handoff: { status: "UNAVAILABLE", reason: resolved.error } }
+          });
+        }
+        const input = { ...args, taker: resolved.taker, usdcAmount: args?.usdcAmount ?? DEFAULT_BUY_USDC };
         let prepared;
         try {
           prepared = await quotePreparer(input, { proxy, clientIp: currentClientIp() });
@@ -998,7 +1019,8 @@ export function createStockShieldTools({
         return envelope("get_buy_status", now, {
           status: data.status === "INVALID_INPUT" ? "INVALID_INPUT" : "OK",
           data,
-          sources: [{ operation: "base_rpc_receipt", state: data.status === "UNKNOWN" ? "UNAVAILABLE" : "OBSERVED", chain_id: 8453 }]
+          sources: [{ operation: "base_rpc_receipt", state: data.status === "UNKNOWN" ? "UNAVAILABLE" : "OBSERVED", chain_id: 8453 }],
+          limitations: data.status === "CONFIRMED" ? [] : ["This buy is not confirmed. Do not tell the user it succeeded."]
         });
       }
     }),

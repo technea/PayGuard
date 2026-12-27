@@ -20,3 +20,17 @@ export function runWithClientIp(clientIp, fn) {
 export function currentClientIp() {
   return storage.getStore()?.clientIp ?? undefined;
 }
+
+const walletStorage = new AsyncLocalStorage();
+
+/** Run fn with the calling MCP session's public wallet link. No keys or signatures are held. */
+export function runWithSessionWallet(session, fn) {
+  return walletStorage.run({
+    address: session?.walletAddress || null,
+    disconnected: session?.walletDisconnected === true
+  }, fn);
+}
+
+export function currentSessionWallet() {
+  return walletStorage.getStore() ?? { address: null, disconnected: false };
+}
