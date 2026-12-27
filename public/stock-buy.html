@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Approve stock buy | PayGuard</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.5 system-ui,sans-serif}body{margin:0;padding:16px}main{max-width:520px;margin:auto}h1{font-size:22px}dl{margin:14px 0}dt{font-size:12px;opacity:.7}dd{margin:0 0 10px;overflow-wrap:anywhere;font-family:ui-monospace,monospace}button{width:100%;min-height:44px;margin:5px 0;border:1px solid #0000ff;border-radius:9px;background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}#buy{background:#0000ff;color:#fff}button:disabled{opacity:.5;cursor:default}[hidden]{display:none!important}label{display:flex;gap:9px;margin:10px 0}#details{white-space:pre-wrap;overflow-wrap:anywhere}.good{color:#009e60}.warn{color:#b86200}.bad{color:#e11d48}
+</style>
+<script src="/assets/js/stock-buy.mjs" type="module"></script>
+</head>
+<body>
+<main>
+  <h1>Approve stock buy</h1>
+  <p>Base Mainnet. Your wallet signs. PayGuard never sees your private key.</p>
+  <dl>
+    <dt>Stock contract</dt><dd id="stock">-</dd>
+    <dt>You spend</dt><dd id="amount">-</dd>
+    <dt>Wallet</dt><dd id="account">Not connected</dd>
+  </dl>
+  <button id="connect-base" type="button">Connect Base Account</button>
+  <button id="connect-browser" type="button" hidden>Connect browser wallet</button>
+  <button id="disconnect" type="button">Disconnect</button>
+  <div id="details"></div>
+  <label hidden><input type="checkbox" data-flag="marketClosedPriceAcknowledged"><span>The market is closed. I checked the official NAV, the quote price and the difference, and I want to buy at this price.</span></label>
+  <label hidden><input type="checkbox" data-flag="lowLiquidityAcknowledged"><span>Liquidity is low. I checked the warning and the minimum I receive.</span></label>
+  <button id="buy" type="button" disabled>Buy</button>
+  <p id="status" role="status" aria-live="polite">Connect a wallet to start.</p>
+  <a id="tx" target="_blank" rel="noopener" hidden>View on BaseScan</a>
+</main>
+</body>
+</html>

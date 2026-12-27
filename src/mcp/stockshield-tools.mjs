@@ -124,6 +124,13 @@ function resolveBuyTaker(explicit, wallet) {
   return taker ? { taker } : { error: "No wallet is connected. Connect a Base wallet, then pass its address as taker." };
 }
 
+/** Link to the PayGuard approval page. Carries no wallet address, quote or secret. */
+function approvalPageUrl(input) {
+  if (!ADDRESS_RE.test(String(input.stockAddress ?? "")) || !/^\d+(\.\d{1,6})?$/.test(String(input.usdcAmount))) return null;
+  return "https://pay-guard-orcin.vercel.app/stock-buy?" +
+    new URLSearchParams({ stock: input.stockAddress, amount: String(input.usdcAmount) });
+}
+
 function badAddress(tool, now) {
   return envelope(tool, now, {
     status: "INVALID_INPUT",
@@ -925,7 +932,7 @@ export function createStockShieldTools({
     backendTool({
       name: "prepare_stock_buy_intent",
       title: "Prepare a Base stock buy quote",
-      description: "Prepare a Base Mainnet USDC-to-tokenized-stock quote using the existing StockShield inspection, 0x Swap API quote, Settler registry verification and fail-closed buy gate. This is quote preparation only: it never signs, approves, submits or broadcasts. Only if wallet_handoff.status is READY: use the address from Coinbase Wallet MCP get_wallets as taker; show the price, amounts and fees and get the user's yes; then prepare again and immediately pass wallet_handoff chain and calls, unchanged, to send_calls once; show the approvalUrl; poll get_request_status; then confirm with get_buy_status. Send one batch per buy and keep its first (deadline guard) call first. The quote lasts 30 seconds: if it expired, prepare again and never reuse an old transaction. If blocked, show the user the blocking checks and send nothing. Never set marketClosedPriceAcknowledged unless the user saw the official NAV, the quote price and the percentage difference and explicitly confirmed. Never report success before get_buy_status returns CONFIRMED. A blocked result is normal when evidence is missing or server execution is disabled. Use for: preparing a user's requested stock purchase for separate wallet review.",
+      description: "Prepare a Base Mainnet USDC-to-tokenized-stock quote using the existing StockShield inspection, 0x Swap API quote, Settler registry verification and fail-closed buy gate. This is quote preparation only: it never signs, approves, submits or broadcasts. Only if wallet_handoff.status is READY: use the address from Coinbase Wallet MCP get_wallets as taker; show the price, amounts and fees and get the user's yes; then prepare again and immediately pass wallet_handoff chain and calls, unchanged, to send_calls once; show the approvalUrl; poll get_request_status; then confirm with get_buy_status. Send one batch per buy and keep its first (deadline guard) call first. The quote lasts 30 seconds: if it expired, prepare again and never reuse an old transaction. If blocked, show the user the blocking checks and send nothing. Never set marketClosedPriceAcknowledged unless the user saw the official NAV, the quote price and the percentage difference and explicitly confirmed. Never report success before get_buy_status returns CONFIRMED. A blocked result is normal when evidence is missing or server execution is disabled. If you have no send_calls tool, do not send anything: give the user approval_url, where they connect a wallet and approve on the PayGuard site. Use for: preparing a user's requested stock purchase for separate wallet review.",
       schema: {
         type: "object",
         additionalProperties: false,
@@ -995,6 +1002,7 @@ export function createStockShieldTools({
             approval_granted: false,
             transaction_broadcast: false,
             wallet_handoff: walletHandoff,
+            approval_url: resultStatus === "OK" ? approvalPageUrl(input) : null,
             trade_review: tradeReview
           }
         });

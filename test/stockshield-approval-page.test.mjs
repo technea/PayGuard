@@ -1,0 +1,127 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { readBuyRequest, buyOnce, followBuy } from "../public/assets/js/stock-buy-flow.mjs";
+import { createStockShieldTools } from "../src/mcp/stockshield-tools.mjs";
+import http from "node:http";
+import requestHandler from "../server.mjs";
+
+const STOCK = "0x" + "b2".repeat(20);
+const TAKER = "0x" + "aa".repeat(20);
+const NOW = Date.parse("2026-12-27T10:00:00Z");
+const request = { stockAddress: STOCK, usdcAmount: "0.01" };
+const calls = [{ to: "0x" + "94".repeat(20), value: "0x0", data: "0x01" }, { to: "0x" + "22".repeat(20), value: "0x0", data: "0x02" }];
+const ready = (extra = {}) => ({ executable: true, decision: "READY_FOR_USER_SIGNATURE",
+  wallet_handoff: { status: "READY", calls, expiresAt: new Date(NOW + 30_000).toISOString() }, ...extra });
+const warning = diff => ({ executable: false, decision: "WARNING",
+  requiredAcknowledgements: ["MARKET_CLOSED_NAV_PRICE_WARNING"], marketClosedPriceCheck: { priceDifferencePct: diff } });
+
+function wallet({ atomic = "supported", statuses = [] } = {}) {
+  const log = [];
+  return { log, provider: { async request({ method, params }) {
+    log.push({ method, params });
+    if (method === "wallet_getCapabilities") return { "0x2105": { atomic: { status: atomic } } };
+    if (method === "eth_chainId") return "0x2105";
+    if (method === "wallet_sendCalls") return { id: "batch-1" };
+    if (method === "wallet_getCallsStatus") return statuses.shift() ?? { status: 100 };
+    throw new Error(method);
+  } } };
+}
+function api(body) {
+  const sent = [];
+  return { sent, fetchImpl: async (url, init) => { sent.push(init ? JSON.parse(init.body) : url); return { json: async () => body }; } };
+}
+const run = (w, a, extra = {}) => buyOnce({ provider: w.provider, account: TAKER, request, fetchImpl: a.fetchImpl, now: () => NOW, ...extra });
+const sends = w => w.log.filter(x => x.method === "wallet_sendCalls");
+
+test("one tap prepares one fresh quote and sends the calls unchanged as an atomic batch", async () => {
+  const w = wallet(), a = api(ready());
+  assert.equal((await run(w, a)).state, "SENT");
+  assert.equal(a.sent.length, 1);
+  assert.deepEqual(a.sent[0], { stockAddress: STOCK, taker: TAKER, usdcAmount: "0.01" });
+  const [batch] = sends(w)[0].params;
+  assert.equal(batch.atomicRequired, true);
+  assert.deepEqual(batch.calls, calls);
+});
+
+test("a wallet without atomic batching gets no quote and nothing is sent", async () => {
+  const w = wallet({ atomic: "unsupported" }), a = api(ready());
+  assert.equal((await run(w, a)).state, "UNSUPPORTED_WALLET");
+  assert.deepEqual([a.sent.length, sends(w).length], [0, 0]);
+});
+
+test("the price confirmation is sent only when the user ticked it after seeing the price", async () => {
+  const w = wallet(), a = api(warning(1));
+  const first = await run(w, a);
+  assert.deepEqual([first.state, first.required], ["NEEDS_CONFIRMATION", ["marketClosedPriceAcknowledged"]]);
+  await run(w, a, { ticked: { marketClosedPriceAcknowledged: true } });
+  assert.ok(a.sent.every(body => !("marketClosedPriceAcknowledged" in body)));
+  await run(w, a, { ticked: { marketClosedPriceAcknowledged: true }, shown: { priceDifferencePct: 1 } });
+  assert.equal(a.sent[2].marketClosedPriceAcknowledged, true);
+  assert.equal(sends(w).length, 0);
+});
+
+test("a price that moved further from NAV needs a new confirmation", async () => {
+  const w = wallet(), a = api(ready({ marketClosedPriceCheck: { priceDifferencePct: 3 } }));
+  const out = await run(w, a, { ticked: { marketClosedPriceAcknowledged: true }, shown: { priceDifferencePct: 1 } });
+  assert.equal(out.state, "NEEDS_CONFIRMATION");
+  assert.equal(sends(w).length, 0);
+});
+
+test("blocked, expired or unconfigured guard sends nothing", async () => {
+  for (const [body, state] of [
+    [{ executable: false, decision: "BLOCKED" }, "BLOCKED"],
+    [ready({ wallet_handoff: { status: "UNAVAILABLE", reason: "No guard." } }), "BLOCKED"],
+    [ready({ wallet_handoff: { status: "READY", calls, expiresAt: new Date(NOW - 1).toISOString() } }), "EXPIRED"]
+  ]) {
+    const w = wallet();
+    assert.equal((await run(w, api(body))).state, state);
+    assert.equal(sends(w).length, 0);
+  }
+});
+
+test("only CONFIRMED from get_buy_status is a success", async () => {
+  const mined = { status: 200, receipts: [{ transactionHash: "0x" + "1".repeat(64) }] };
+  const follow = status => followBuy({ provider: wallet({ statuses: [{ status: 100 }, mined] }).provider, id: "batch-1",
+    account: TAKER, stockAddress: STOCK, fetchImpl: api({ status }).fetchImpl, wait: async () => {}, attempts: 4 });
+  assert.equal((await follow("CONFIRMED")).status, "CONFIRMED");
+  assert.equal((await follow("NOT_FILLED")).status, "NOT_FILLED");
+  assert.equal((await follow("PENDING")).status, "UNKNOWN");
+});
+
+test("the link accepts only a valid address and an amount within the cap", () => {
+  assert.deepEqual(readBuyRequest("?stock=" + STOCK), request);
+  for (const bad of ["?stock=abc", "?stock=" + STOCK + "&amount=0", "?stock=" + STOCK + "&amount=1001"]) {
+    assert.equal(readBuyRequest(bad), null);
+  }
+});
+
+test("page scripts never tick a confirmation or store anything", () => {
+  for (const file of ["stock-buy.mjs", "stock-buy-flow.mjs"]) {
+    const source = readFileSync(new URL("../public/assets/js/" + file, import.meta.url), "utf8");
+    assert.doesNotMatch(source, /checked\s*=\s*true|localStorage|sessionStorage|console\./);
+  }
+});
+
+test("MCP returns an approval link without the wallet address", async () => {
+  const tools = createStockShieldTools({
+    quotePreparer: async () => ({ statusCode: 200, body: { executable: false, decision: "WARNING", checks: [] } }),
+    intentCreator: async () => { throw new Error("off"); }
+  });
+  const out = await tools.find(t => t.name === "prepare_stock_buy_intent").run({ stockAddress: STOCK, taker: TAKER });
+  assert.equal(out.approval_url, "https://pay-guard-orcin.vercel.app/stock-buy?stock=" + STOCK + "&amount=0.01");
+});
+
+test("server serves the page, its scripts and a validating status route", async t => {
+  const server = http.createServer(requestHandler);
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const base = "http://127.0.0.1:" + server.address().port;
+  const page = await fetch(base + "/stock-buy");
+  assert.equal(page.status, 200);
+  assert.match(await page.text(), /Approve stock buy/);
+  for (const file of ["stock-buy.mjs", "stock-buy-flow.mjs"]) {
+    assert.equal((await fetch(base + "/assets/js/" + file)).status, 200);
+  }
+  assert.equal((await fetch(base + "/api/stockshield/buy-status?stockAddress=x")).status, 400);
+});
