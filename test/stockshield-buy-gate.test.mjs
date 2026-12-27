@@ -61,7 +61,7 @@ const verifiedInspection = (over = {}) => ({
 });
 const contractAudit = (status = "NO_CONTRACT_RISK_SIGNAL_DETECTED", tokenAddress = STOCK, chainId = 8453) => ({
   status: 200,
-  body: { status, token_address: tokenAddress, chain_id: chainId, evidence: ["TEST_CONTRACT_AUDIT_EVIDENCE"] }
+  body: { paused: false, buy_tax_pct: 0, sell_tax_pct: 0, status, token_address: tokenAddress, chain_id: chainId, evidence: ["TEST_CONTRACT_AUDIT_EVIDENCE"] }
 });
 async function decide({
   payload = zeroExPayload(), inspection = verifiedInspection(), contractSecurity = contractAudit(),

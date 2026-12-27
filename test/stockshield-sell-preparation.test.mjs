@@ -26,7 +26,7 @@ function registryEvidence(target = SETTLER) {
 function contractAudit(status = "NO_CONTRACT_RISK_SIGNAL_DETECTED", tokenAddress = STOCK, chainId = 8453) {
   return {
     status: 200,
-    body: { status, token_address: tokenAddress, chain_id: chainId, evidence: ["TEST_AUDIT"] }
+    body: { paused: false, buy_tax_pct: 0, sell_tax_pct: 0, status, token_address: tokenAddress, chain_id: chainId, evidence: ["TEST_AUDIT"] }
   };
 }
 
