@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { readBuyRequest, buyOnce, followBuy } from "../public/assets/js/stock-buy-flow.mjs";
+import { readBuyRequest, canConnect, buyOnce, followBuy } from "../public/assets/js/stock-buy-flow.mjs";
 import { createStockShieldTools } from "../src/mcp/stockshield-tools.mjs";
+import { previewStockBuy } from "../src/stockshield-buy-preview.mjs";
 import http from "node:http";
 import requestHandler from "../server.mjs";
 
@@ -86,7 +87,7 @@ test("only CONFIRMED from get_buy_status is a success", async () => {
     account: TAKER, stockAddress: STOCK, fetchImpl: api({ status }).fetchImpl, wait: async () => {}, attempts: 4 });
   assert.equal((await follow("CONFIRMED")).status, "CONFIRMED");
   assert.equal((await follow("NOT_FILLED")).status, "NOT_FILLED");
-  assert.equal((await follow("PENDING")).status, "UNKNOWN");
+  assert.equal((await follow("PENDING")).status, "PENDING");
 });
 
 test("the link accepts only a valid address and an amount within the cap", () => {
@@ -103,13 +104,14 @@ test("page scripts never tick a confirmation or store anything", () => {
   }
 });
 
-test("MCP returns an approval link without the wallet address", async () => {
+test("MCP gives the review link with or without a wallet, without the wallet address", async () => {
   const tools = createStockShieldTools({
     quotePreparer: async () => ({ statusCode: 200, body: { executable: false, decision: "WARNING", checks: [] } }),
     intentCreator: async () => { throw new Error("off"); }
   });
   const out = await tools.find(t => t.name === "prepare_stock_buy_intent").run({ stockAddress: STOCK, taker: TAKER });
-  assert.equal(out.approval_url, "https://pay-guard-orcin.vercel.app/stock-buy?stock=" + STOCK + "&amount=0.01");
+  const url = "https://pay-guard-orcin.vercel.app/stock-buy?stock=" + STOCK + "&amount=0.01";
+  assert.equal(out.trade_review.url, url);
 });
 
 test("server serves the page, its scripts and a validating status route", async t => {
@@ -124,4 +126,25 @@ test("server serves the page, its scripts and a validating status route", async 
     assert.equal((await fetch(base + "/assets/js/" + file)).status, 200);
   }
   assert.equal((await fetch(base + "/api/stockshield/buy-status?stockAddress=x")).status, 400);
+});
+
+test("Connect Wallet stays off until the user ticks the box, and when blocked", () => {
+  const closed = { blockingChecks: [], marketClosed: true, priceCheck: { status: "WARNING" } };
+  assert.equal(canConnect(closed, {}), false);
+  assert.equal(canConnect(closed, { marketClosedPriceAcknowledged: true }), true);
+  assert.equal(canConnect({ ...closed, priceCheck: { status: "BLOCKED" } }, { marketClosedPriceAcknowledged: true }), false);
+  assert.equal(canConnect({ blockingChecks: [{ id: "stock_identity" }], marketClosed: false }), false);
+  assert.equal(canConnect({ blockingChecks: [], marketClosed: false }), true);
+});
+
+test("the preview never asks 0x for a price when the gate is blocked, and carries no calldata", async () => {
+  let asked = 0;
+  const out = await previewStockBuy({ stockAddress: STOCK, usdcAmount: "0.01" }, {
+    proxy: async () => ({ status: 503, body: {} }),
+    priceInspector: async () => { asked += 1; return null; }
+  });
+  assert.ok(out.body.blockingChecks.length > 0);
+  assert.equal(asked, 0);
+  assert.doesNotMatch(JSON.stringify(out.body), /calls|transaction|calldata/);
+  assert.equal((await previewStockBuy({ stockAddress: "x", usdcAmount: "1" })).statusCode, 400);
 });

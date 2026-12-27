@@ -31,6 +31,7 @@ import { proxyZeroExX402Request } from "./src/zeroex-x402-proxy.mjs";
 import { prepareStockBuyQuote } from "./src/stockshield-buy-preparation.mjs";
 import { buildWalletHandoff } from "./src/stockshield-wallet-handoff.mjs";
 import { getBuyStatus } from "./src/stockshield-buy-status.mjs";
+import { previewStockBuy } from "./src/stockshield-buy-preview.mjs";
 import { prepareStockSellQuote } from "./src/stockshield-sell-preparation.mjs";
 import { handleCoinbaseOnrampRequest } from "./src/coinbase-onramp.mjs";
 import { fetchBaseWalletActivity } from "./src/base-wallet-dashboard.mjs";
@@ -357,6 +358,7 @@ function routeLabel(path) {
   if (path === "/api/zeroex-decode") return "zeroex_decode";
   if (path === "/api/stockshield/buy-quote") return "stockshield_buy_quote";
   if (path === "/api/stockshield/buy-status") return "stockshield_buy_status";
+  if (path === "/api/stockshield/buy-preview") return "stockshield_buy_preview";
   if (path === "/api/stockshield/trade-intent/claim") return "stockshield_trade_intent_claim";
   if (path.startsWith("/api/coinbase-onramp/")) return "coinbase_onramp";
   if (path === "/api/assess") return "assess";
@@ -1292,6 +1294,18 @@ async function requestHandler(req, res) {
         }
         statusCode = Number.isInteger(prepared?.statusCode) ? prepared.statusCode : 503;
         return sendJson(res, statusCode, body, { "cache-control": "no-store" });
+      }
+      if (req.method === "GET" && parsed.pathname === "/api/stockshield/buy-preview") {
+        if (!checkRateLimit(clientIp)) {
+          statusCode = 429;
+          return sendJson(res, statusCode, { error: "Rate limit exceeded. Try again later." });
+        }
+        const preview = await previewStockBuy({
+          stockAddress: parsed.searchParams.get("stock"),
+          usdcAmount: parsed.searchParams.get("amount")
+        }, { clientIp });
+        statusCode = preview.statusCode;
+        return sendJson(res, statusCode, preview.body, { "cache-control": "no-store" });
       }
       if (req.method === "GET" && parsed.pathname === "/api/stockshield/buy-status") {
         if (!checkRateLimit(clientIp)) {

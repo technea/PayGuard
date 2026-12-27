@@ -14,6 +14,13 @@ export function readBuyRequest(search) {
   return { stockAddress, usdcAmount };
 }
 
+/** Whether Connect Wallet may be tapped, given the preview and what the user ticked. */
+export function canConnect(preview, ticked = {}) {
+  if (!preview || preview.blockingChecks?.length !== 0) return false;
+  if (!preview.marketClosed) return true;
+  return preview.priceCheck?.status === "WARNING" && ticked.marketClosedPriceAcknowledged === true;
+}
+
 export async function supportsAtomicBatch(provider, address) {
   try {
     const all = await provider.request({ method: "wallet_getCapabilities", params: [address, [BASE_CHAIN_ID]] });
@@ -30,7 +37,7 @@ const acknowledgements = {
 };
 
 /**
- * One tap on Buy: prepare a fresh quote, and send it only if it is executable.
+ * After the wallet connects: prepare a fresh quote, and send it only if it is executable.
  * `ticked` holds only what the user ticked; `shown` is what was on screen when they did.
  */
 export async function buyOnce({ provider, account, request, ticked = {}, shown = null, fetchImpl = fetch, now = () => Date.now() }) {
@@ -39,7 +46,7 @@ export async function buyOnce({ provider, account, request, ticked = {}, shown =
   }
   const chainId = await provider.request({ method: "eth_chainId" });
   if (String(chainId).toLowerCase() !== BASE_CHAIN_ID) {
-    return { state: "WRONG_CHAIN", message: "Switch your wallet to Base and tap Buy again. Nothing was sent." };
+    return { state: "WRONG_CHAIN", message: "Switch your wallet to Base and tap Connect Wallet again. Nothing was sent." };
   }
 
   const body = { stockAddress: request.stockAddress, taker: account, usdcAmount: request.usdcAmount };
@@ -63,7 +70,7 @@ export async function buyOnce({ provider, account, request, ticked = {}, shown =
     const required = (quote.requiredAcknowledgements || []).map(id => acknowledgements[id]).filter(Boolean);
     if (quote.decision === "WARNING" && required.length) {
       return { state: "NEEDS_CONFIRMATION", quote, required,
-        message: "Check the warning, tick the box, then tap Buy again. Nothing was sent." };
+        message: "Check the warning, tick the box, then tap Connect Wallet again. Nothing was sent." };
     }
     return { state: "BLOCKED", quote, message: quote.error || "PayGuard blocked this buy. Nothing was sent." };
   }
@@ -73,7 +80,7 @@ export async function buyOnce({ provider, account, request, ticked = {}, shown =
     return { state: "BLOCKED", quote, message: (handoff?.reason || "No wallet batch was prepared.") + " Nothing was sent." };
   }
   if (!(Date.parse(handoff.expiresAt) > now())) {
-    return { state: "EXPIRED", quote, message: "The quote expired. Tap Buy again. Nothing was sent." };
+    return { state: "EXPIRED", quote, message: "The quote expired. Tap Connect Wallet again. Nothing was sent." };
   }
 
   const sent = await provider.request({
@@ -90,6 +97,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 /** Follow the batch to its receipt. Only get_buy_status CONFIRMED counts as success. */
 export async function followBuy({ provider, id, account, stockAddress, fetchImpl = fetch, wait = sleep, attempts = 40 }) {
   let transactionHash = null;
+  let last = "UNKNOWN";
   for (let i = 0; i < attempts; i += 1) {
     try {
       if (!transactionHash) {
@@ -101,11 +109,12 @@ export async function followBuy({ provider, id, account, stockAddress, fetchImpl
         const query = new URLSearchParams({ transactionHash, stockAddress, taker: account });
         const result = await (await fetchImpl("/api/stockshield/buy-status?" + query)).json();
         if (["CONFIRMED", "FAILED", "NOT_FILLED"].includes(result.status)) return { ...result, transactionHash };
+        last = result.status === "PENDING" ? "PENDING" : "UNKNOWN";
       }
     } catch {
       // A failed read is not a result; try again.
     }
     await wait(3000);
   }
-  return { status: "UNKNOWN", transactionHash };
+  return { status: last, transactionHash };
 }

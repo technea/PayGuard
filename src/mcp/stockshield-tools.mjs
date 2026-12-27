@@ -120,15 +120,21 @@ function resolveBuyTaker(explicit, wallet) {
   if (explicit && wallet.address && String(explicit).toLowerCase() !== wallet.address.toLowerCase()) {
     return { error: "taker does not match the wallet connected to this session." };
   }
-  const taker = explicit || wallet.address;
-  return taker ? { taker } : { error: "No wallet is connected. Connect a Base wallet, then pass its address as taker." };
+  return { taker: explicit || wallet.address || null };
 }
 
-/** Link to the PayGuard approval page. Carries no wallet address, quote or secret. */
+/** "Review in PayGuard" for a buy: the approval page. Carries no wallet address, quote or secret. */
 function approvalPageUrl(input) {
   if (!ADDRESS_RE.test(String(input.stockAddress ?? "")) || !/^\d+(\.\d{1,6})?$/.test(String(input.usdcAmount))) return null;
   return "https://pay-guard-orcin.vercel.app/stock-buy?" +
     new URLSearchParams({ stock: input.stockAddress, amount: String(input.usdcAmount) });
+}
+
+function buyReview(input) {
+  const url = approvalPageUrl(input);
+  return url
+    ? { status: "ISSUED", label: "Review in PayGuard", url }
+    : { status: "UNAVAILABLE", label: "Review in PayGuard", url: null };
 }
 
 function badAddress(tool, now) {
@@ -932,7 +938,7 @@ export function createStockShieldTools({
     backendTool({
       name: "prepare_stock_buy_intent",
       title: "Prepare a Base stock buy quote",
-      description: "Prepare a Base Mainnet USDC-to-tokenized-stock quote using the existing StockShield inspection, 0x Swap API quote, Settler registry verification and fail-closed buy gate. This is quote preparation only: it never signs, approves, submits or broadcasts. Only if wallet_handoff.status is READY: use the address from Coinbase Wallet MCP get_wallets as taker; show the price, amounts and fees and get the user's yes; then prepare again and immediately pass wallet_handoff chain and calls, unchanged, to send_calls once; show the approvalUrl; poll get_request_status; then confirm with get_buy_status. Send one batch per buy and keep its first (deadline guard) call first. The quote lasts 30 seconds: if it expired, prepare again and never reuse an old transaction. If blocked, show the user the blocking checks and send nothing. Never set marketClosedPriceAcknowledged unless the user saw the official NAV, the quote price and the percentage difference and explicitly confirmed. Never report success before get_buy_status returns CONFIRMED. A blocked result is normal when evidence is missing or server execution is disabled. If you have no send_calls tool, do not send anything: give the user approval_url, where they connect a wallet and approve on the PayGuard site. Use for: preparing a user's requested stock purchase for separate wallet review.",
+      description: "Prepare a Base Mainnet USDC-to-tokenized-stock quote using the existing StockShield inspection, 0x Swap API quote, Settler registry verification and fail-closed buy gate. This is quote preparation only: it never signs, approves, submits or broadcasts. Only if wallet_handoff.status is READY: use the address from Coinbase Wallet MCP get_wallets as taker; show the price, amounts and fees and get the user's yes; then prepare again and immediately pass wallet_handoff chain and calls, unchanged, to send_calls once; show the approvalUrl; poll get_request_status; then confirm with get_buy_status. Send one batch per buy and keep its first (deadline guard) call first. The quote lasts 30 seconds: if it expired, prepare again and never reuse an old transaction. If blocked, show the user the blocking checks and send nothing. Never set marketClosedPriceAcknowledged unless the user saw the official NAV, the quote price and the percentage difference and explicitly confirmed. Never report success before get_buy_status returns CONFIRMED. A blocked result is normal when evidence is missing or server execution is disabled. If you have no send_calls tool or no wallet address, omit taker and give the user the trade_review url (Review in PayGuard), where they connect a wallet and approve; send nothing yourself. Use for: preparing a user's requested stock purchase for separate wallet review.",
       schema: {
         type: "object",
         additionalProperties: false,
@@ -957,11 +963,24 @@ export function createStockShieldTools({
           });
         }
         const input = { ...args, taker: resolved.taker, usdcAmount: args?.usdcAmount ?? DEFAULT_BUY_USDC };
+        if (!input.taker) {
+          const review = buyReview(input);
+          return envelope("prepare_stock_buy_intent", now, {
+            status: review.url ? "OK" : "INVALID_INPUT",
+            errors: review.url ? [] : ["A Base stock contract and a positive USDC amount are required."],
+            limitations: ["No quote was prepared. The approval page prepares it after the user connects a wallet."],
+            extra: {
+              decision: "REVIEW_IN_PAYGUARD", executable: false,
+              wallet_handoff: { status: "UNAVAILABLE", reason: "No wallet is connected in this chat. Use the review link." },
+              trade_review: review
+            }
+          });
+        }
         let prepared;
         try {
           prepared = await quotePreparer(input, { proxy, clientIp: currentClientIp() });
         } catch {
-          const tradeReview = await makeTradeReviewLink(intentCreator, "BUY", input, "UNAVAILABLE", true);
+          const tradeReview = buyReview(input);
           return envelope("prepare_stock_buy_intent", now, {
             status: "UNAVAILABLE",
             errors: ["The buy quote preparation service is unavailable. No transaction was prepared."],
@@ -974,8 +993,7 @@ export function createStockShieldTools({
         const isInputError = prepared?.statusCode === 400;
         const isUnavailable = !data || (Number(prepared?.statusCode) >= 500);
         const resultStatus = isInputError ? "INVALID_INPUT" : isUnavailable ? "UNAVAILABLE" : "OK";
-        const tradeReview = await makeTradeReviewLink(intentCreator, "BUY", input,
-          data?.decision || resultStatus, resultStatus !== "OK" || data?.executable !== true);
+        const tradeReview = buyReview(input);
         let walletHandoff = { status: "UNAVAILABLE", reason: "The buy gate is not ready." };
         if (resultStatus === "OK" && data.executable === true) {
           try { walletHandoff = await handoffBuilder(data); }
@@ -1002,7 +1020,6 @@ export function createStockShieldTools({
             approval_granted: false,
             transaction_broadcast: false,
             wallet_handoff: walletHandoff,
-            approval_url: resultStatus === "OK" ? approvalPageUrl(input) : null,
             trade_review: tradeReview
           }
         });
