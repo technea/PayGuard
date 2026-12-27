@@ -32,6 +32,7 @@ import { prepareStockBuyQuote } from "./src/stockshield-buy-preparation.mjs";
 import { buildWalletHandoff } from "./src/stockshield-wallet-handoff.mjs";
 import { getBuyStatus } from "./src/stockshield-buy-status.mjs";
 import { previewStockBuy } from "./src/stockshield-buy-preview.mjs";
+import { withDexLiquidity } from "./src/dex-liquidity-directory.mjs";
 import { prepareStockSellQuote } from "./src/stockshield-sell-preparation.mjs";
 import { handleCoinbaseOnrampRequest } from "./src/coinbase-onramp.mjs";
 import { fetchBaseWalletActivity } from "./src/base-wallet-dashboard.mjs";
@@ -1103,13 +1104,15 @@ async function requestHandler(req, res) {
               listBaseStocksMarket().catch(() => null),
             ]);
             statusCode = 200;
-            return sendJson(res, statusCode, buildStockShieldRegistryFallback(directory, upstream.status, marketDirectory), { "cache-control": "public, max-age=10, stale-while-revalidate=20" });
+            return sendJson(res, statusCode, await withDexLiquidity(buildStockShieldRegistryFallback(directory, upstream.status, marketDirectory)), { "cache-control": "public, max-age=10, stale-while-revalidate=20" });
           } catch {
             // Preserve the precise upstream error if the public registry is also unavailable.
           }
         }
         statusCode = upstream.status;
-        return sendJson(res, statusCode, upstream.body);
+        if (statusCode !== 200) return sendJson(res, statusCode, upstream.body);
+        // s-maxage lets the CDN share one DexScreener pass between visitors.
+        return sendJson(res, statusCode, await withDexLiquidity(upstream.body), { "cache-control": "public, max-age=10, s-maxage=120, stale-while-revalidate=300" });
       }
       if (req.method === "GET" && parsed.pathname === "/api/stockshield/market") {
         const upstream = await proxyStockShieldRequest({ operation: "market", address: parsed.searchParams.get("address"), clientIp });
