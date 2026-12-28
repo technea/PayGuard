@@ -31,6 +31,15 @@
     });
   };
   const sidebarMarkup = '<div class="pg-sidebar-brand"><img class="pg-sidebar-brand-mark" src="/assets/payguard-mark.svg?v=base-blue-20261219" alt="PayGuard" width="36" height="36"><span><strong>PAYGUARD</strong><small>WEB3 SECURITY CHECKS</small></span><div class="pg-sidebar-brand-actions"></div></div><div class="pg-sidebar-label">WORKSPACES</div>';
+  const sidebarBrandSubtitles = Object.freeze({
+    "/dashboard": "PHISHING & URL INTELLIGENCE",
+    "/stock-url-analysis": "ISSUER DOMAIN VERIFICATION"
+  });
+  const applySidebarBrandSubtitle = (sidebar, activePath) => {
+    const subtitle = sidebarBrandSubtitles[activePath];
+    const label = sidebar?.querySelector(".pg-sidebar-brand small");
+    if (subtitle && label) label.textContent = subtitle;
+  };
   const workspaceLinks = [
     ["/dashboard", "URL Analysis", '<a class="pg-sidebar-link pg-workspace-link" href="/dashboard"><span>URL Analysis</span></a>'],
     ["/stockshield", "StockShield", '<a class="pg-sidebar-link pg-workspace-link" href="/stockshield"><span>StockShield</span></a>'],
@@ -52,6 +61,7 @@
     aside.innerHTML = sidebarMarkup +
       '<nav class="pg-sidebar-route-links pg-workspace-nav" aria-label="Workspaces">' + links + '</nav>' +
       '<div class="pg-sidebar-foot"><strong>BASE MAINNET · 8453</strong>Read-only security checks. No signing or transaction execution.</div>';
+    applySidebarBrandSubtitle(aside, activePath);
     return aside;
   };
   const addThemeButton = (host) => {
@@ -67,7 +77,22 @@
     button.addEventListener("click", () => applyTheme(root.dataset.theme === "dark" ? "light" : "dark"));
     button.dataset.themeToggleBound = "true";
   };
+  const addMobileWorkspaceSwitcher = (sidebar) => {
+    if (!sidebar || sidebar.querySelector(".pg-mobile-workspace-switcher")) return;
+    const activePath = location.pathname.replace(/\/+$/, "") || "/";
+    const active = workspaceLinks.find(([href]) => href === activePath) || workspaceLinks[0];
+    const links = workspaceLinks.map(([href, , markup]) => {
+      let item = markup.replace("pg-sidebar-link pg-workspace-link", "pg-sidebar-link pg-mobile-workspace-link");
+      if (href === active[0]) item = item.replace("<a ", '<a aria-current="page" ');
+      return item;
+    }).join("");
+    const selector = document.createElement("details");
+    selector.className = "pg-mobile-workspace-switcher";
+    selector.innerHTML = '<summary aria-label="Switch workspace"><span class="pg-mobile-workspace-caption">WORKSPACE</span><strong>' + active[1].replace("&", "&amp;") + '</strong><span class="pg-mobile-workspace-chevron" aria-hidden="true"></span></summary><nav class="pg-mobile-workspace-menu" aria-label="Choose workspace">' + links + '</nav>';
+    sidebar.appendChild(selector);
+  };
   const addSidebarThemeButton = (sidebar) => {
+    addMobileWorkspaceSwitcher(sidebar);
     const brand = sidebar?.querySelector(".pg-sidebar-brand");
     if (!brand) return;
     let actions = brand.querySelector(".pg-sidebar-brand-actions");
@@ -95,6 +120,7 @@
       aside = createWorkspaceSidebar("/dashboard");
       header.after(aside);
     }
+    applySidebarBrandSubtitle(aside, "/dashboard");
     if (!main) {
       main = document.createElement("main");
       main.className = "pg-main-column";
@@ -152,6 +178,7 @@
       sidebar = createWorkspaceSidebar("/stock-url-analysis");
       rail.replaceWith(sidebar);
     }
+    applySidebarBrandSubtitle(sidebar, "/stock-url-analysis");
     addSidebarThemeButton(sidebar);
   };
   const makeAgentShell = () => {

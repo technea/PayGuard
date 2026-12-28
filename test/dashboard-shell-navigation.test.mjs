@@ -28,6 +28,41 @@ test("shared workspace navigation contains every supported module destination", 
   }
 });
 
+test("analysis workspaces use clear route-specific brand descriptions", () => {
+  assert.match(shell, /"\/dashboard": "PHISHING & URL INTELLIGENCE"/);
+  assert.match(shell, /"\/stock-url-analysis": "ISSUER DOMAIN VERIFICATION"/);
+  assert.match(shell, /applySidebarBrandSubtitle\(aside, "\/dashboard"\)/);
+  assert.match(shell, /applySidebarBrandSubtitle\(sidebar, "\/stock-url-analysis"\)/);
+  assert.ok(dashboard.includes("<small>PHISHING &amp; URL INTELLIGENCE</small>"));
+  assert.match(stockUrlPage, /<h1>Stock URL Analysis<\/h1>/);
+  assert.match(stockUrlPage, /ISSUER DOMAIN VERIFICATION/);
+  assert.match(shell, /"\/agent"|\["\/agent"/);
+  assert.match(shell, /WEB3 SECURITY CHECKS/);
+});
+
+
+
+
+test("mobile workspace selector is shared, closed by default, and available on every workspace", () => {
+  assert.ok(shell.includes("const addMobileWorkspaceSwitcher = (sidebar) =>"));
+  assert.ok(shell.includes('document.createElement("details")'));
+  assert.ok(shell.includes('selector.className = "pg-mobile-workspace-switcher"'));
+  assert.ok(shell.includes("selector.innerHTML = '<summary aria-label=\"Switch workspace\""));
+  assert.ok(shell.includes("sidebar.appendChild(selector)"));
+  assert.ok(shell.includes("addMobileWorkspaceSwitcher(sidebar)"));
+  assert.doesNotMatch(shell, /selector\.open\s*=/);
+  for (const [path, label] of [["/dashboard", "URL Analysis"], ["/stockshield", "StockShield"], ["/stock-url-analysis", "Stock URL Analysis"], ["/agent", "Agent"], ["/stock-pnl", "Stock P&L"]]) {
+    assert.ok(shell.includes(path), "Mobile selector is missing " + path);
+    assert.ok(shell.includes(label), "Mobile selector is missing " + label);
+  }
+  assert.ok(navigationCss.includes("Mobile workspace navigation: one compact selector"));
+  assert.ok(navigationCss.includes(".pg-workspace-sidebar .pg-sidebar-route-links.pg-workspace-nav {\n    display:none !important;"));
+  assert.ok(navigationCss.includes(".pg-workspace-sidebar .pg-mobile-workspace-switcher {\n    display:block !important;"));
+  for (const page of [dashboard, stockShieldPage, stockUrlPage, agentPage, stockPnlPage]) {
+    assert.ok(page.includes("dashboard-shell.js?v=workspace-mobile-switcher-20261228"));
+    assert.ok(page.includes("payguard-workspace-nav.css?v=workspace-mobile-switcher-20261228"));
+  }
+});
 
 const dashboard = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
 const navigationCss = readFileSync(new URL("../public/assets/css/payguard-workspace-nav.css", import.meta.url), "utf8");
@@ -45,8 +80,8 @@ test("dashboard menu and global theme control are present in server-rendered HTM
   assert.doesNotMatch(dashboard, /pg-theme-label|>Dark mode<\/span>/);
   assert.equal([...dashboard.matchAll(/class="pg-theme-toggle"/g)].length, 1);
   assert.match(dashboard, /<main class="pg-main-column">/);
-  assert.match(dashboard, /dashboard-shell\.js\?v=unified-workspace-menu-20261228/);
-  assert.match(dashboard, /payguard-workspace-nav\.css\?v=workspace-nav-v5/);
+  assert.match(dashboard, /dashboard-shell\.js\?v=workspace-mobile-switcher-20261228/);
+  assert.match(dashboard, /payguard-workspace-nav\.css\?v=workspace-mobile-switcher-20261228/);
   for (const path of ["/dashboard", "/stockshield", "/stock-url-analysis", "/agent", "/stock-pnl"]) {
     assert.ok(dashboard.includes('href="' + path + '"'), "Dashboard HTML is missing " + path);
   }
@@ -133,7 +168,7 @@ test("Agent shell is route-scoped and cannot constrain or relabel the URL dashbo
 
 test("each dashboard section uses one shared left menu and an icon-only theme switch", () => {
   for (const page of [dashboard, stockShieldPage, stockUrlPage, agentPage, stockPnlPage]) {
-    assert.ok(page.includes("dashboard-shell.js?v=unified-workspace-menu-20261228"));
+    assert.ok(page.includes("dashboard-shell.js?v=workspace-mobile-switcher-20261228"));
     assert.ok(page.includes("payguard-design-system.css?v=workspace-unified-20261228"));
   }
   assert.ok(shell.includes("pg-sidebar-brand-actions"));
@@ -149,7 +184,7 @@ test("each dashboard section uses one shared left menu and an icon-only theme sw
 });
 test("all five workspaces load the same route-invariant sidebar stylesheet", () => {
   for (const page of [dashboard, stockShieldPage, stockUrlPage, agentPage, stockPnlPage]) {
-    assert.match(page, /payguard-workspace-nav\.css\?v=workspace-nav-v5/);
+    assert.match(page, /payguard-workspace-nav\.css\?v=workspace-mobile-switcher-20261228/);
   }
   assert.match(navigationCss, /\.pg-workspace-sidebar \.pg-sidebar-route-links\.pg-workspace-nav/);
   assert.ok(navigationCss.includes(".ss-shell:has(>.pg-workspace-sidebar){display:grid;grid-template-columns:252px minmax(0,1fr);column-gap:22px"));
