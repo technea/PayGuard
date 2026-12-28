@@ -68,7 +68,7 @@ body.pg-agent-workspace .footer-note{font-size:11px;line-height:1.55}
 body.pg-agent-workspace .badge{font-size:10px;line-height:1.4}
 
 @media(max-width:760px){
- body.pg-agent-workspace{grid-template-columns:minmax(0,1fr);row-gap:10px;padding:0 12px}
+ body.pg-agent-workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);row-gap:10px;padding:0 12px}
  body.pg-agent-workspace>.topbar{grid-column:1;grid-row:1;margin-inline:-12px}
  body.pg-agent-workspace>.pg-workspace-sidebar{grid-column:1;position:static;max-height:none;flex-direction:row;align-items:center;gap:8px;margin:0;padding:8px;overflow-x:auto;overflow-y:hidden}
  body.pg-agent-workspace .pg-sidebar-brand,body.pg-agent-workspace .pg-sidebar-label,body.pg-agent-workspace .pg-sidebar-foot{display:none}
