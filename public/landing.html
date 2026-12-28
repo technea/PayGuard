@@ -1630,6 +1630,199 @@
       .hud-threat-sub, .hud-safe-sub { display: none; }
       .hero-title { font-size: clamp(1.9rem, 10vw, 2.35rem) !important; }
     }
+
+    .pg-coverage, .pg-mcp {
+      position: relative;
+      z-index: 10;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 1.5rem 2rem 2.5rem;
+    }
+    .pg-coverage-head, .pg-mcp-copy h2 {
+      max-width: 40rem;
+      margin: 0 0 0.7rem;
+      color: #fff;
+      font-size: clamp(1.8rem, 3vw, 2.5rem);
+      font-weight: 500;
+      letter-spacing: -0.032em;
+      line-height: 1.08;
+    }
+    .pg-coverage-head { margin-inline: auto; text-align: center; }
+    .pg-lede {
+      max-width: 38rem;
+      margin: 0 auto 1.6rem;
+      color: #94a3b8;
+      text-align: center;
+      font-size: 1rem;
+      line-height: 1.55;
+      letter-spacing: -0.011em;
+    }
+    .pg-coverage-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.85rem;
+    }
+    .pg-cap {
+      display: flex;
+      min-width: 0;
+      flex-direction: column;
+      padding: 1.15rem 1.05rem 1.05rem;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 14px;
+      background: rgba(8, 12, 16, 0.78);
+    }
+    .pg-cap-index {
+      margin-bottom: 0.85rem;
+      color: #6fcfc2;
+      font: 500 0.68rem/1 "Geist Mono", ui-monospace, monospace;
+      letter-spacing: 0.08em;
+    }
+    .pg-cap h3 {
+      margin: 0 0 0.5rem;
+      color: #f8fafc;
+      font-size: 1.05rem;
+      font-weight: 500;
+      letter-spacing: -0.03em;
+      line-height: 1.25;
+    }
+    .pg-cap p {
+      margin: 0 0 1rem;
+      color: #a3afbc;
+      font-size: 0.9rem;
+      line-height: 1.55;
+    }
+    .pg-cap .card-btn { margin-top: auto; }
+
+    .pg-mcp {
+      display: grid;
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+      gap: 2.5rem;
+      align-items: center;
+      padding-top: 2rem;
+      padding-bottom: 4.5rem;
+    }
+    .pg-mcp .status-pill { margin-bottom: 1rem; }
+    .pg-mcp-copy p { color: #94a3b8; line-height: 1.55; }
+    .pg-mcp-steps {
+      margin: 1.2rem 0 1.4rem;
+      padding: 0;
+      list-style: none;
+    }
+    .pg-mcp-steps li {
+      display: grid;
+      grid-template-columns: 1.6rem minmax(0, 1fr);
+      gap: 0.65rem;
+      margin-bottom: 0.85rem;
+      color: #cbd5e1;
+      font-size: 0.92rem;
+      line-height: 1.45;
+    }
+    .pg-mcp-steps span {
+      color: #6fcfc2;
+      font: 500 0.72rem/1.4 "Geist Mono", ui-monospace, monospace;
+    }
+    .mcp-endpoint {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      width: fit-content;
+      max-width: 100%;
+      margin-bottom: 1.2rem;
+      padding: 0.55rem 0.7rem;
+      border: 1px solid rgba(0, 245, 212, 0.22);
+      border-radius: 10px;
+      background: rgba(0, 245, 212, 0.05);
+      color: #d9fffb;
+      font: 500 0.78rem/1.3 "Geist Mono", ui-monospace, monospace;
+      overflow-wrap: anywhere;
+    }
+    .mcp-stage {
+      padding: 1.25rem 1.1rem 1.1rem;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 16px;
+      background: rgba(5, 8, 12, 0.9);
+    }
+    .mcp-flow {
+      display: flex;
+      align-items: stretch;
+      gap: 0;
+    }
+    .mcp-node {
+      flex: 1 1 0;
+      min-width: 0;
+      padding: 0.85rem 0.7rem;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 12px;
+      background: #0b1117;
+    }
+    .mcp-node strong, .mcp-boundary strong {
+      display: block;
+      margin: 0.35rem 0 0.2rem;
+      color: #f8fafc;
+      font-size: 0.92rem;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+    }
+    .mcp-node em, .mcp-boundary em {
+      display: block;
+      color: #94a3b8;
+      font-size: 0.75rem;
+      font-style: normal;
+      line-height: 1.4;
+    }
+    .mcp-k {
+      color: #6fcfc2;
+      font: 500 0.64rem/1 "Geist Mono", ui-monospace, monospace;
+      letter-spacing: 0.08em;
+    }
+    .mcp-rail {
+      position: relative;
+      flex: 0 0 28px;
+      align-self: center;
+      height: 2px;
+      background: rgba(0, 245, 212, 0.28);
+    }
+    .mcp-packet {
+      position: absolute;
+      top: 50%;
+      left: 0;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #00f5d4;
+      box-shadow: 0 0 10px #00f5d4;
+      transform: translate(-50%, -50%);
+    }
+    .mcp-caption {
+      min-height: 2.6em;
+      margin: 0.9rem 0 0.85rem;
+      color: #e2e8f0;
+      font-size: 0.92rem;
+      line-height: 1.4;
+    }
+    .mcp-boundary {
+      padding: 0.85rem 0.9rem;
+      border: 1px dashed rgba(255, 51, 95, 0.45);
+      border-radius: 12px;
+      background: rgba(255, 51, 95, 0.05);
+    }
+    @media (max-width: 1100px) {
+      .pg-coverage-grid { grid-template-columns: 1fr 1fr; }
+      .pg-mcp { grid-template-columns: 1fr; gap: 1.5rem; padding-inline: 1.25rem; }
+      .pg-coverage { padding-inline: 1.25rem; }
+    }
+    @media (max-width: 760px) {
+      .pg-coverage, .pg-mcp { padding-inline: 1rem; }
+      .pg-coverage-grid { grid-template-columns: 1fr; }
+      .mcp-flow { flex-direction: column; align-items: center; }
+      .mcp-node { width: min(100%, 280px); }
+      .mcp-rail { flex: 0 0 22px; width: 2px; height: 22px; }
+      .mcp-packet { top: 0; left: 50%; }
+      .mcp-endpoint { width: 100%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .mcp-packet { display: none; }
+    }
   </style>
 
 </head>
@@ -1719,6 +1912,61 @@
     </div>
   </section>
 
+  <section class="pg-coverage" id="coverage" aria-labelledby="coverage-title">
+    <h2 class="pg-coverage-head" id="coverage-title">What you can run</h2>
+    <p class="pg-lede">The same checks, in the app or through an agent. None of them can sign for you.</p>
+    <div class="pg-coverage-grid">
+      <article class="pg-cap">
+        <span class="pg-cap-index">01</span>
+        <h3>StockShield</h3>
+        <p>Validate supported Base tokenized stocks using issuer references, exact contract identity, reference NAV, pool liquidity and contract-security checks.</p>
+        <a href="/stockshield" class="card-btn">Open StockShield &rarr;</a>
+      </article>
+      <article class="pg-cap">
+        <span class="pg-cap-index">02</span>
+        <h3>Buy and sell with your wallet</h3>
+        <p>Review a fresh USDC quote alongside the required security checks, then buy or sell through your connected wallet. You approve every transaction.</p>
+        <a href="/stock-pnl" class="card-btn">Open Stock P&L &rarr;</a>
+      </article>
+      <article class="pg-cap">
+        <span class="pg-cap-index">03</span>
+        <h3>URL Analysis</h3>
+        <p>Check URLs for lookalike domains, Unicode spoofing, suspicious redirects and phishing or malware signals—without opening the destination.</p>
+        <a href="/dashboard" class="card-btn">Check a URL &rarr;</a>
+      </article>
+      <article class="pg-cap">
+        <span class="pg-cap-index">04</span>
+        <h3>MCP for AI agents</h3>
+        <p>Connect Claude or another MCP-compatible client to run structured StockShield and URL checks. Wallet approvals remain yours.</p>
+        <a href="#mcp" class="card-btn">See the MCP flow &rarr;</a>
+      </article>
+      <article class="pg-cap">
+        <span class="pg-cap-index">05</span>
+        <h3>Exact contract identity</h3>
+        <p>A ticker is not an identity. PayGuard matches a Base tokenized stock to its contract address before a check can pass.</p>
+        <a href="/stockshield" class="card-btn">Browse stocks &rarr;</a>
+      </article>
+      <article class="pg-cap">
+        <span class="pg-cap-index">06</span>
+        <h3>Evidence, with a status</h3>
+        <p>Results keep their source and time. UNVERIFIED, NOT_CHECKED, stale or missing data stays unknown. It is not treated as a pass.</p>
+        <a href="/whitepaper" class="card-btn">Read the boundary &rarr;</a>
+      </article>
+      <article class="pg-cap">
+        <span class="pg-cap-index">07</span>
+        <h3>Read-only session</h3>
+        <p>A check does not ask for a signature. PayGuard never holds your keys or your funds.</p>
+        <a href="/faq" class="card-btn">Read the FAQ &rarr;</a>
+      </article>
+      <article class="pg-cap">
+        <span class="pg-cap-index">08</span>
+        <h3>You approve the transaction</h3>
+        <p>A buy link is only a handoff. Your wallet shows the transaction, and you approve it or reject it.</p>
+        <a href="/stock-pnl" class="card-btn">Open Stock P&L &rarr;</a>
+      </article>
+    </div>
+  </section>
+
   <!-- How a purchase works -->
   <section class="pg-timeline" id="features">
     <!-- Continuous glowing vertical spine -->
@@ -1794,6 +2042,48 @@
           loop
           autoplay>
         </dotlottie-player>
+      </div>
+    </div>
+  </section>
+
+  <section class="pg-mcp" id="mcp" aria-labelledby="mcp-title">
+    <div class="pg-mcp-copy">
+      <div class="status-pill"><span class="status-dot"></span><span>Model Context Protocol</span></div>
+      <h2 id="mcp-title">Claude asks. PayGuard answers. You still sign.</h2>
+      <p>Connect Claude to the remote MCP server. The agent can check a URL, a token or a tokenized stock. It cannot approve a transaction, and it never receives your keys.</p>
+      <code class="mcp-endpoint">https://pay-guard-orcin.vercel.app/mcp</code>
+      <ol class="pg-mcp-steps">
+        <li><span>01</span><div>In Claude Desktop, open Settings, then Connectors. Add a custom connector and choose a remote MCP server.</div></li>
+        <li><span>02</span><div>Paste the endpoint above. When the client asks, use Streamable HTTP. No token or account is required.</div></li>
+        <li><span>03</span><div>Save, refresh the chat, and ask Claude to inspect a stock or a URL. Cursor, Claude Code and Codex use the same endpoint.</div></li>
+      </ol>
+      <a href="/agentic" class="btn-primary">Open agent setup <span>&rarr;</span></a>
+    </div>
+    <div class="mcp-stage" aria-hidden="false">
+      <div class="mcp-flow" id="mcp-flow">
+        <article class="mcp-node" data-mcp-node>
+          <span class="mcp-k">CLIENT</span>
+          <strong>Claude</strong>
+          <em>Sends a check request</em>
+        </article>
+        <div class="mcp-rail" data-mcp-rail><i class="mcp-packet"></i></div>
+        <article class="mcp-node" data-mcp-node>
+          <span class="mcp-k">SERVER</span>
+          <strong>PayGuard MCP</strong>
+          <em>Streamable HTTP</em>
+        </article>
+        <div class="mcp-rail" data-mcp-rail><i class="mcp-packet"></i></div>
+        <article class="mcp-node" data-mcp-node>
+          <span class="mcp-k">TOOLS</span>
+          <strong>Checks</strong>
+          <em>URL, token, StockShield</em>
+        </article>
+      </div>
+      <p class="mcp-caption" id="mcp-caption">Claude sends a check. Nothing is signed.</p>
+      <div class="mcp-boundary" data-mcp-boundary>
+        <span class="mcp-k">OUTSIDE THE SESSION</span>
+        <strong>Your wallet</strong>
+        <em>The agent can hand you a PayGuard link. It cannot sign, and you should never paste a key into the chat.</em>
       </div>
     </div>
   </section>
@@ -1992,6 +2282,48 @@
 
   </script>
   
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
+  <script>
+    (function () {
+      var caption = document.getElementById("mcp-caption");
+      var nodes = document.querySelectorAll("[data-mcp-node]");
+      var packets = document.querySelectorAll(".mcp-packet");
+      var boundary = document.querySelector("[data-mcp-boundary]");
+      var lines = [
+        "Claude sends a check. Nothing is signed.",
+        "PayGuard MCP routes it over Streamable HTTP.",
+        "Evidence comes back. Unknown stays unknown.",
+        "Your wallet is outside the session. No signature is requested."
+      ];
+      var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (!caption || !window.gsap || reduced || !packets.length) {
+        if (caption) caption.textContent = lines[3];
+        return;
+      }
+      function vertical() {
+        return window.matchMedia("(max-width: 760px)").matches;
+      }
+      var timeline = gsap.timeline({ repeat: -1, repeatDelay: 0.35 });
+      packets.forEach(function (packet, index) {
+        timeline.call(function () { caption.textContent = lines[index]; }, null, index * 1.15);
+        timeline.fromTo(packet,
+          { left: "0%", top: "0%" },
+          {
+            left: function () { return vertical() ? "50%" : "100%"; },
+            top: function () { return vertical() ? "100%" : "50%"; },
+            duration: 0.85,
+            ease: "power1.inOut"
+          },
+          index * 1.15
+        );
+        timeline.to(nodes[index], { borderColor: "rgba(0,245,212,0.7)", duration: 0.25 }, index * 1.15);
+        timeline.to(nodes[Math.min(index + 1, nodes.length - 1)], { borderColor: "rgba(0,245,212,0.7)", duration: 0.25 }, index * 1.15 + 0.7);
+        timeline.to(nodes, { borderColor: "rgba(148,163,184,0.2)", duration: 0.25 }, index * 1.15 + 1);
+      });
+      timeline.call(function () { caption.textContent = lines[3]; }, null, 2.5);
+      timeline.fromTo(boundary, { opacity: 0.72 }, { opacity: 1, duration: 0.35, yoyo: true, repeat: 1 }, 2.5);
+    })();
+  </script>
   <script src="/assets/site-navigation.js?v=20261228" defer></script>
 </body>
 </html>
