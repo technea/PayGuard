@@ -44,18 +44,19 @@ test("analysis workspaces use clear route-specific brand descriptions", () => {
 
 
 test("mobile workspace selector is shared, closed by default, and available on every workspace", () => {
-  assert.match(shell, /const addMobileWorkspaceSwitcher = \\(sidebar\\) =>/);
-  assert.match(shell, /document.createElement\\("details"\\)/);
-  assert.match(shell, /pg-mobile-workspace-switcher/);
-  assert.match(shell, /selector.appendChild/);
-  assert.match(shell, /sidebar.appendChild\\(selector\\)/);
+  assert.ok(shell.includes("const addMobileWorkspaceSwitcher = (sidebar) =>"));
+  assert.ok(shell.includes('document.createElement("details")'));
+  assert.ok(shell.includes('selector.className = "pg-mobile-workspace-switcher"'));
+  assert.ok(shell.includes("selector.innerHTML = '<summary aria-label=\"Switch workspace\""));
+  assert.ok(shell.includes("sidebar.appendChild(selector)"));
+  assert.doesNotMatch(shell, /selector\.open\s*=/);
   for (const [path, label] of [["/dashboard", "URL Analysis"], ["/stockshield", "StockShield"], ["/stock-url-analysis", "Stock URL Analysis"], ["/agent", "Agent"], ["/stock-pnl", "Stock P&L"]]) {
     assert.ok(shell.includes(path), "Mobile selector is missing " + path);
     assert.ok(shell.includes(label), "Mobile selector is missing " + label);
   }
-  assert.match(navigationCss, /Mobile workspace navigation: one compact selector/);
-  assert.match(navigationCss, /pg-workspace-sidebar \\.pg-sidebar-route-links\\.pg-workspace-nav \\{[\\s\\S]*?display:none !important/);
-  assert.match(navigationCss, /pg-mobile-workspace-switcher \\{[\\s\\S]*?display:block !important/);
+  assert.ok(navigationCss.includes("Mobile workspace navigation: one compact selector"));
+  assert.ok(navigationCss.includes(".pg-workspace-sidebar .pg-sidebar-route-links.pg-workspace-nav {\n    display:none !important;"));
+  assert.ok(navigationCss.includes(".pg-workspace-sidebar .pg-mobile-workspace-switcher {\n    display:block !important;"));
   for (const page of [dashboard, stockShieldPage, stockUrlPage, agentPage, stockPnlPage]) {
     assert.ok(page.includes("dashboard-shell.js?v=workspace-mobile-switcher-20261228"));
     assert.ok(page.includes("payguard-workspace-nav.css?v=workspace-mobile-switcher-20261228"));
