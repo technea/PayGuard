@@ -1323,21 +1323,29 @@ body.whitepaper-page header.sec-header {
 /* Whitepaper-only appearance control. This selector never applies to Docs, FAQ or app pages. */
 .whitepaper-theme-toggle {
   display:none;
-  min-height:42px;
+  width:40px;
+  min-width:40px;
+  height:40px;
+  min-height:40px;
   align-items:center;
   justify-content:center;
-  gap:.45rem;
-  padding:.55rem .85rem;
+  padding:0;
   border:1px solid var(--wp-line);
-  border-radius:8px;
+  border-radius:9px;
   background:var(--wp-paper);
   color:var(--wp-ink);
-  font-family:"Inter",sans-serif;
-  font-size:.82rem;
-  font-weight:650;
-  white-space:nowrap;
   cursor:pointer;
   transition:background .18s ease,border-color .18s ease,color .18s ease;
+}
+.whitepaper-theme-toggle .pg-theme-icon {
+  display:block;
+  width:18px;
+  height:18px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.8;
+  stroke-linecap:round;
+  stroke-linejoin:round;
 }
 .whitepaper-page .whitepaper-theme-toggle { display:inline-flex!important; }
 .whitepaper-page .whitepaper-theme-toggle:hover { border-color:var(--wp-blue); color:var(--wp-blue); }
@@ -1558,7 +1566,7 @@ body.whitepaper-page[data-theme="dark"] .whitepaper-theme-toggle:hover {
 }
 @media(max-width:600px) {
   body.whitepaper-page .nav-actions { gap:.45rem; }
-  body.whitepaper-page .whitepaper-theme-toggle { min-height:40px; padding:.48rem .62rem; font-size:.76rem; }
+  body.whitepaper-page .whitepaper-theme-toggle { width:40px; min-width:40px; min-height:40px; height:40px; padding:0; }
 }
 
 </style>
@@ -2006,7 +2014,7 @@ body.whitepaper-page[data-theme="dark"] .whitepaper-theme-toggle:hover {
   </ul>
   <div class="nav-actions">
     <div class="nav-status"><span class="nav-pulse"></span><span>Base Mainnet</span></div>
-    <button type="button" id="whitepaper-theme-toggle" class="whitepaper-theme-toggle" aria-label="Switch to dark mode" aria-pressed="false">Dark mode</button>
+    <button type="button" id="whitepaper-theme-toggle" class="whitepaper-theme-toggle pg-theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="pg-theme-icon pg-theme-icon-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l-1.42 1.42m11.3-11.3 1.42-1.42"></path></svg></button>
     <a href="/dashboard" id="whitepaper-launch-app" class="nav-cta">Launch App <span aria-hidden="true">→</span></a>
   </div>
 </nav>
@@ -2128,9 +2136,13 @@ body.whitepaper-page[data-theme="dark"] .whitepaper-theme-toggle:hover {
         const nextTheme = theme === 'dark' ? 'dark' : 'light';
         document.body.dataset.theme = nextTheme;
         if (themeToggle) {
-          const nextLabel = nextTheme === 'dark' ? 'Light mode' : 'Dark mode';
-          themeToggle.textContent = nextLabel;
-          themeToggle.setAttribute('aria-label', 'Switch to ' + nextLabel.toLowerCase());
+          const icon = nextTheme === 'dark'
+            ? '<svg class="pg-theme-icon pg-theme-icon-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"></path></svg>'
+            : '<svg class="pg-theme-icon pg-theme-icon-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l-1.42 1.42m11.3-11.3 1.42-1.42"></path></svg>';
+          themeToggle.innerHTML = icon;
+          const label = 'Switch to ' + (nextTheme === 'dark' ? 'light' : 'dark') + ' mode';
+          themeToggle.setAttribute('aria-label', label);
+          themeToggle.setAttribute('title', label);
           themeToggle.setAttribute('aria-pressed', String(nextTheme === 'dark'));
         }
         if (persist) {
