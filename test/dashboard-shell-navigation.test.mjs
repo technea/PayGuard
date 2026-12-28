@@ -28,6 +28,18 @@ test("shared workspace navigation contains every supported module destination", 
   }
 });
 
+test("analysis workspaces use clear route-specific brand descriptions", () => {
+  assert.match(shell, /"\/dashboard": "PHISHING & URL INTELLIGENCE"/);
+  assert.match(shell, /"\/stock-url-analysis": "ISSUER DOMAIN VERIFICATION"/);
+  assert.match(shell, /applySidebarBrandSubtitle\(aside, "\/dashboard"\)/);
+  assert.match(shell, /applySidebarBrandSubtitle\(sidebar, "\/stock-url-analysis"\)/);
+  assert.ok(dashboard.includes("<small>PHISHING &amp; URL INTELLIGENCE</small>"));
+  assert.match(stockUrlPage, /<h1>Stock URL Analysis<\/h1>/);
+  assert.match(stockUrlPage, /ISSUER DOMAIN VERIFICATION/);
+  assert.match(shell, /"\/agent"|\["\/agent"/);
+  assert.match(shell, /WEB3 SECURITY CHECKS/);
+});
+
 
 const dashboard = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
 const navigationCss = readFileSync(new URL("../public/assets/css/payguard-workspace-nav.css", import.meta.url), "utf8");
@@ -133,7 +145,7 @@ test("Agent shell is route-scoped and cannot constrain or relabel the URL dashbo
 
 test("each dashboard section uses one shared left menu and an icon-only theme switch", () => {
   for (const page of [dashboard, stockShieldPage, stockUrlPage, agentPage, stockPnlPage]) {
-    assert.ok(page.includes("dashboard-shell.js?v=unified-workspace-menu-20261228"));
+    assert.ok(page.includes("dashboard-shell.js?v=analysis-brand-descriptors-20261228"));
     assert.ok(page.includes("payguard-design-system.css?v=workspace-unified-20261228"));
   }
   assert.ok(shell.includes("pg-sidebar-brand-actions"));
