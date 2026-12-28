@@ -2212,6 +2212,16 @@ body.whitepaper-page[data-theme="dark"] .whitepaper-theme-toggle:hover {
   </style>
 
   <link rel="stylesheet" href="/assets/site-navigation.css?v=brand-logo-theme-20261228">
+  <style>
+    /* Two-column docs tables stack on phones so no column is cut off. */
+    @media (max-width: 600px) {
+      .doc-content .table-scroll table:has(tr > :nth-child(2):last-child) { display: block !important; width: 100% !important; min-width: 0 !important; }
+      .doc-content .table-scroll table:has(tr > :nth-child(2):last-child) :is(thead, tbody) { display: block; }
+      .doc-content .table-scroll table:has(tr > :nth-child(2):last-child) thead { display: none; }
+      .doc-content .table-scroll table:has(tr > :nth-child(2):last-child) tr { display: block; border-bottom: 1px solid rgba(127, 140, 160, .25); padding: .25rem 0; }
+      .doc-content .table-scroll table:has(tr > :nth-child(2):last-child) td { display: block; width: auto !important; min-width: 0 !important; border: 0 !important; padding: .3rem .75rem !important; background: transparent !important; }
+    }
+  </style>
 </head>
 <body>
 
