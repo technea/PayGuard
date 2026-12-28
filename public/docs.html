@@ -1811,6 +1811,127 @@ body.whitepaper-page[data-theme="dark"] .whitepaper-theme-toggle:hover {
       body.whitepaper-page #whitepaper-launch-app { display: none !important; }
     }
   </style>
+
+  <style id="payguard-docs-mobile-viewport-fix">
+    /* Docs/API reference: prevent the desktop three-column shell from squeezing mobile viewports. */
+    html.docs-route, html.docs-route body { width:100%; max-width:100%; overflow-x:clip; }
+    html.docs-route body { min-width:0; }
+    html.docs-route body .sec-header { width:100%; }
+    html.docs-route body .nav-container { min-width:0; width:100%; max-width:100%; }
+    html.docs-route body .doc-layout {
+      display:grid !important;
+      grid-template-columns:minmax(0,1fr) !important;
+      width:100% !important; max-width:100% !important;
+      min-width:0 !important; gap:1rem !important;
+      padding:clamp(12px,3vw,28px) clamp(12px,3.5vw,28px) 36px !important;
+    }
+    html.docs-route body .doc-layout > aside:first-child {
+      position:static !important; display:flex !important;
+      width:100% !important; max-width:100% !important; height:auto !important;
+      min-width:0 !important; overflow-x:auto !important; overflow-y:hidden !important;
+      flex-direction:row !important; align-items:center !important;
+      gap:6px !important; padding:0 0 10px !important; margin:0 !important;
+      border:0 !important; border-bottom:1px solid #26364a !important;
+      scrollbar-width:thin !important; -webkit-overflow-scrolling:touch;
+    }
+    html.docs-route body .doc-layout > aside:first-child .sidebar-heading { display:none !important; }
+    html.docs-route body .doc-layout > aside:first-child .doc-nav-item {
+      flex:0 0 auto !important; min-height:42px !important;
+      white-space:nowrap !important; padding:9px 12px !important;
+      border:1px solid #26364a !important; border-radius:9px !important;
+    }
+    html.docs-route body .doc-layout > aside.forta-toc-sidebar { display:none !important; }
+    html.docs-route body .doc-layout > main { min-width:0 !important; width:100% !important; }
+    html.docs-route body #docViewer,
+    html.docs-route body .doc-content {
+      box-sizing:border-box !important; min-width:0 !important; width:100% !important;
+      max-width:100% !important; padding:clamp(16px,3.5vw,32px) !important;
+      overflow-wrap:anywhere !important; word-break:normal !important;
+    }
+    html.docs-route body .doc-content :is(img,video,iframe,svg) {
+      max-width:100% !important; height:auto;
+    }
+    html.docs-route body .doc-content :is(pre,.table-scroll) {
+      display:block !important; width:100% !important; max-width:100% !important;
+      min-width:0 !important; overflow-x:auto !important;
+      overscroll-behavior-inline:contain; -webkit-overflow-scrolling:touch;
+    }
+    html.docs-route body .doc-content pre { white-space:pre !important; }
+    html.docs-route body .doc-content table {
+      display:table !important; width:max-content !important;
+      min-width:100% !important; max-width:none !important;
+      margin:0 !important; border-collapse:separate !important;
+    }
+    html.docs-route body .doc-content :is(th,td) {
+      max-width: min(72vw, 360px); overflow-wrap:anywhere;
+    }
+    html.docs-route body .doc-content :is(h1,h2,h3,h4) {
+      max-width:100% !important; overflow-wrap:anywhere !important;
+      scroll-margin-top:5.5rem;
+    }
+    html.docs-route body .doc-content h1 { font-size:clamp(1.75rem,6vw,2.6rem) !important; line-height:1.15 !important; }
+    html.docs-route body .doc-content h2 { font-size:clamp(1.3rem,4.8vw,1.8rem) !important; }
+    html.docs-route body .doc-content p,
+    html.docs-route body .doc-content li { overflow-wrap:anywhere; }
+    html.docs-route body footer { width:100%; min-width:0; padding:28px clamp(14px,4vw,28px) !important; }
+    html.docs-route body .footer-links-grid {
+      grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+      gap:22px !important; min-width:0;
+    }
+    html.docs-route body .footer-col, html.docs-route body .footer-bottom { min-width:0; }
+    html.docs-route body .footer-bottom { flex-wrap:wrap; gap:12px; }
+    @media (max-width:1080px) {
+      html.docs-route body .nav-container {
+        display:flex !important; flex-wrap:nowrap !important;
+        justify-content:space-between !important; gap:10px !important;
+        padding:10px clamp(12px,3vw,22px) !important;
+      }
+      html.docs-route body .docs-desktop-nav { display:none !important; }
+      html.docs-route body #docs-menu-toggle {
+        display:inline-flex !important; flex:0 0 44px !important;
+        width:44px !important; min-width:44px !important; min-height:44px !important;
+      }
+      html.docs-route body #docs-mobile-nav:not([hidden]) {
+        position:absolute !important; top:100% !important; left:12px !important; right:12px !important;
+        z-index:150 !important; display:grid !important;
+        grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+        gap:8px !important; padding:12px !important;
+        background:#0e1928 !important; border:1px solid #30445b !important;
+        border-radius:0 0 12px 12px !important; box-shadow:0 16px 38px rgba(0,0,0,.4) !important;
+      }
+      html.docs-route body #docs-mobile-nav a { min-width:0; min-height:44px; }
+      html.docs-route body .nav-status { display:none !important; }
+      html.docs-route body .nav-actions { flex:0 0 auto !important; gap:8px !important; }
+      html.docs-route body #whitepaper-launch-app { min-height:42px; padding:8px 12px; white-space:nowrap; }
+    }
+    @media (max-width:600px) {
+      html.docs-route body .brand-link { min-width:0; gap:8px; }
+      html.docs-route body .brand-title-wrap { min-width:0; gap:5px; }
+      html.docs-route body .brand-title-text { font-size:1.05rem; }
+      html.docs-route body .brand-tag { font-size:.58rem; }
+      html.docs-route body .nav-container { gap:7px !important; padding:9px 10px !important; }
+      html.docs-route body #whitepaper-launch-app { padding:8px 9px; font-size:.75rem; }
+      html.docs-route body .doc-layout { padding:12px 10px 26px !important; gap:12px !important; }
+      html.docs-route body #docViewer,
+      html.docs-route body .doc-content { padding:17px 14px !important; border-radius:12px !important; }
+      html.docs-route body .doc-content p,
+      html.docs-route body .doc-content li { font-size:.96rem !important; line-height:1.7 !important; }
+      html.docs-route body .doc-content th,
+      html.docs-route body .doc-content td { padding:9px 10px !important; font-size:.78rem !important; }
+      html.docs-route body .doc-content pre { padding:12px !important; }
+      html.docs-route body .doc-content pre code { font-size:.76rem !important; }
+      html.docs-route body #docs-mobile-nav:not([hidden]) { grid-template-columns:minmax(0,1fr) !important; }
+      html.docs-route body .footer-links-grid { grid-template-columns:minmax(0,1fr) !important; }
+      html.docs-route body .footer-bottom { font-size:.76rem; }
+    }
+    @media (max-width:360px) {
+      html.docs-route body .brand-tag { display:none !important; }
+      html.docs-route body #whitepaper-launch-app { display:none !important; }
+      html.docs-route body #docs-menu-toggle { flex-basis:42px !important; width:42px !important; min-width:42px !important; }
+      html.docs-route body .doc-content { padding:14px 11px !important; }
+    }
+  </style>
+
 </head>
 <body>
 
