@@ -1140,3 +1140,71 @@ html body .workspace > section.panel.hero .stock-url-heading-row {
   }
 }
 
+/* Shared Back to Home link inside the workspace brand actions bar. */
+body.pg-unified-workspace .pg-sidebar-brand-actions {
+  gap: 6px !important;
+}
+body.pg-unified-workspace .pg-back-home-link {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  width: 38px !important;
+  min-width: 38px !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  padding: 0 !important;
+  border: 1px solid var(--pg-border, #e2e8f0) !important;
+  border-radius: 9px !important;
+  background: var(--pg-surface, #ffffff) !important;
+  color: var(--pg-ink, #142033) !important;
+  font: 600 12.5px/1 "Inter", system-ui, sans-serif !important;
+  text-decoration: none !important;
+  white-space: nowrap !important;
+  box-sizing: border-box !important;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease !important;
+}
+body.pg-unified-workspace .pg-back-home-link:hover,
+body.pg-unified-workspace .pg-back-home-link:focus-visible {
+  border-color: var(--pg-accent, #1f4fe0) !important;
+  background: var(--pg-accent-soft, #eff6ff) !important;
+  color: var(--pg-accent, #1f4fe0) !important;
+  outline: none !important;
+}
+body.pg-unified-workspace .pg-back-home-link .pg-home-icon {
+  display: block !important;
+  width: 16px !important;
+  height: 16px !important;
+  flex: 0 0 16px !important;
+  fill: none !important;
+  stroke: currentColor !important;
+  stroke-width: 2 !important;
+  stroke-linecap: round !important;
+  stroke-linejoin: round !important;
+}
+body.pg-unified-workspace .pg-back-home-link .pg-home-label {
+  display: none !important;
+}
+:root[data-theme="dark"] body.pg-unified-workspace .pg-back-home-link {
+  border-color: rgba(255, 255, 255, 0.18) !important;
+  background: #111923 !important;
+  color: #e8eef5 !important;
+}
+:root[data-theme="dark"] body.pg-unified-workspace .pg-back-home-link:hover,
+:root[data-theme="dark"] body.pg-unified-workspace .pg-back-home-link:focus-visible {
+  border-color: rgba(115, 164, 224, 0.42) !important;
+  background: rgba(59, 130, 246, 0.16) !important;
+  color: #93c5fd !important;
+}
+@media (max-width: 760px) {
+  body.pg-unified-workspace .pg-back-home-link {
+    width: auto !important;
+    min-width: 0 !important;
+    padding: 0 11px 0 9px !important;
+  }
+  body.pg-unified-workspace .pg-back-home-link .pg-home-label {
+    display: inline !important;
+  }
+}
+
+
