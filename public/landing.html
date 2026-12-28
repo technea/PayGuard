@@ -1421,6 +1421,7 @@
       color-scheme: dark !important;
     }
   </style>
+  <link rel="stylesheet" href="/assets/site-navigation.css?v=20261228">
 </head>
 <body>
 
@@ -1428,7 +1429,7 @@
   <canvas id="matrix-canvas"></canvas>
 
   <!-- Navigation Bar -->
-  <nav>
+  <nav class="pg-site-nav" aria-label="Primary navigation">
     <a href="/" class="brand-link">
       <div class="logo-badge">
         <img src="/assets/payguard-mark.svg" alt="PayGuard Logo" width="25" height="25" />
@@ -1437,10 +1438,10 @@
         <span class="brand-title-text">PayGuard</span>
       </div>
     </a>
-    <button class="mobile-menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="landingNavLinks">
+    <button class="mobile-menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="siteNavLinks">
       <span></span><span></span><span></span>
     </button>
-    <ul class="nav-links" id="landingNavLinks">
+    <ul class="nav-links" id="siteNavLinks">
       <li><a href="#products">Products</a></li>
       <li><a href="/agentic">Connect an AI agent</a></li>
       <li><a href="#features">How it works</a></li>
@@ -1816,22 +1817,7 @@
     // Step 2 uses the self-contained PayGuard transaction-monitor animation.
 
   </script>
-  <script>
-    (() => {
-      const nav = document.querySelector('body > nav');
-      const toggle = document.querySelector('.mobile-menu-toggle');
-      if (!nav || !toggle) return;
-      toggle.addEventListener('click', () => {
-        const open = nav.classList.toggle('menu-open');
-        toggle.setAttribute('aria-expanded', String(open));
-        toggle.setAttribute('aria-label', open ? 'Close navigation menu' : 'Open navigation menu');
-      });
-      nav.querySelectorAll('.nav-links a').forEach(link => link.addEventListener('click', () => {
-        nav.classList.remove('menu-open');
-        toggle.setAttribute('aria-expanded', 'false');
-        toggle.setAttribute('aria-label', 'Open navigation menu');
-      }));
-    })();
-  </script>
+  
+  <script src="/assets/site-navigation.js?v=20261228" defer></script>
 </body>
 </html>
