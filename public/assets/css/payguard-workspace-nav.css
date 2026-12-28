@@ -292,3 +292,12 @@ body.pg-stockshield-workspace .pg-site-nav .mobile-menu-toggle {
 body.pg-stockshield-workspace .pg-site-nav {
   justify-content:flex-start !important;
 }
+
+
+/* StockShield workspace content sits flush below the shared dashboard header. */
+body.pg-stockshield-workspace .ss-main {
+  padding-block-start: 0 !important;
+}
+body.pg-stockshield-workspace .ss-main > .ss-intro {
+  padding-block-start: 0 !important;
+}
