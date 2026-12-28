@@ -25,14 +25,14 @@
 /* Agent shares the same dashboard frame and navigation. */
 body.pg-agent-workspace{display:grid;grid-template-columns:252px minmax(0,1fr);grid-template-rows:64px minmax(0,1fr);align-items:start;column-gap:22px;padding:0 clamp(16px,2vw,30px)}
 body.pg-agent-workspace>.topbar{grid-column:1/-1;grid-row:1;width:auto;margin-inline:calc(-1 * clamp(16px,2vw,30px))}
-body.pg-agent-workspace>.pg-workspace-sidebar{grid-column:1;grid-row:2;position:sticky;top:80px;align-self:start;max-height:calc(100vh - 96px);overflow:auto;margin-top:16px}
+body.pg-agent-workspace>.pg-workspace-sidebar{grid-column:1;position:sticky;top:80px;align-self:start;max-height:calc(100vh - 96px);overflow:auto;margin-top:16px}
 body.pg-agent-workspace>.page-wrap{grid-column:2;grid-row:2;width:100%;max-width:none;min-width:0;margin:0;padding:0 0 54px}
 
 /* StockShield joins the same sidebar/content layout. */
-.ss-shell:has(>.pg-workspace-sidebar){display:grid;grid-template-columns:252px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);column-gap:22px;align-items:start;max-width:none;padding:0 clamp(16px,2vw,30px) 36px}
-.ss-shell:has(>.pg-workspace-sidebar)>.ss-topbar{grid-column:1/-1;grid-row:1}
-.ss-shell:has(>.pg-workspace-sidebar)>.pg-workspace-sidebar{grid-column:1;grid-row:2;position:sticky;top:16px;align-self:start}
-.ss-shell:has(>.pg-workspace-sidebar)>.ss-main{grid-column:2;grid-row:2;min-width:0}
+.ss-shell:has(>.pg-workspace-sidebar){display:grid;grid-template-columns:252px minmax(0,1fr);column-gap:22px;align-items:start;max-width:none;padding:0 clamp(16px,2vw,30px) 36px}
+.ss-shell:has(>.pg-workspace-sidebar)>.ss-topbar{grid-column:1/-1}
+.ss-shell:has(>.pg-workspace-sidebar)>.pg-workspace-sidebar{grid-column:1;position:sticky;top:16px;align-self:start}
+.ss-shell:has(>.pg-workspace-sidebar)>.ss-main{grid-column:2;min-width:0}
 
 /* Calculators uses the same single locked workspace sidebar without changing its content layout. */
 .calc-app:has(>.pg-workspace-sidebar){grid-template-columns:252px minmax(0,1fr);column-gap:22px}
@@ -68,17 +68,17 @@ body.pg-agent-workspace .footer-note{font-size:11px;line-height:1.55}
 body.pg-agent-workspace .badge{font-size:10px;line-height:1.4}
 
 @media(max-width:760px){
- body.pg-agent-workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);row-gap:10px;padding:0 12px}
+ body.pg-agent-workspace{grid-template-columns:minmax(0,1fr);row-gap:10px;padding:0 12px}
  body.pg-agent-workspace>.topbar{grid-column:1;grid-row:1;margin-inline:-12px}
- body.pg-agent-workspace>.pg-workspace-sidebar{grid-column:1;grid-row:2;position:static;max-height:none;flex-direction:row;align-items:center;gap:8px;margin:0;padding:8px;overflow-x:auto;overflow-y:hidden}
+ body.pg-agent-workspace>.pg-workspace-sidebar{grid-column:1;position:static;max-height:none;flex-direction:row;align-items:center;gap:8px;margin:0;padding:8px;overflow-x:auto;overflow-y:hidden}
  body.pg-agent-workspace .pg-sidebar-brand,body.pg-agent-workspace .pg-sidebar-label,body.pg-agent-workspace .pg-sidebar-foot{display:none}
  body.pg-agent-workspace .pg-workspace-nav{display:flex;flex:0 0 auto;width:max-content;gap:6px}
  body.pg-agent-workspace .pg-workspace-link{flex:0 0 auto;width:auto;min-height:40px;padding:8px 12px;white-space:nowrap}
  body.pg-agent-workspace>.page-wrap{grid-column:1;grid-row:3;padding:0 0 40px}
- .ss-shell:has(>.pg-workspace-sidebar){grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);row-gap:10px;padding:0 12px 28px}
- .ss-shell:has(>.pg-workspace-sidebar)>.ss-topbar{grid-column:1;grid-row:1}
- .ss-shell:has(>.pg-workspace-sidebar)>.pg-workspace-sidebar{grid-column:1;grid-row:2;position:static;margin:0;flex-direction:row;align-items:center;padding:8px;overflow-x:auto}
- .ss-shell:has(>.pg-workspace-sidebar)>.ss-main{grid-column:1;grid-row:3;padding-top:18px}
+ .ss-shell:has(>.pg-workspace-sidebar){grid-template-columns:minmax(0,1fr);row-gap:10px;padding:0 12px 28px}
+ .ss-shell:has(>.pg-workspace-sidebar)>.ss-topbar{grid-column:1}
+ .ss-shell:has(>.pg-workspace-sidebar)>.pg-workspace-sidebar{grid-column:1;position:static;margin:0;flex-direction:row;align-items:center;padding:8px;overflow-x:auto}
+ .ss-shell:has(>.pg-workspace-sidebar)>.ss-main{grid-column:1;padding-top:18px}
  .calc-app:has(>.pg-workspace-sidebar){grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);row-gap:10px}
  .calc-app:has(>.pg-workspace-sidebar)>.pg-workspace-sidebar{grid-column:1;grid-row:1;position:static;height:auto;min-height:0;margin:10px 0 0;flex-direction:row;align-items:center;padding:8px;overflow-x:auto}
  .calc-app:has(>.pg-workspace-sidebar)>.calc-main{grid-column:1;grid-row:2}
@@ -279,4 +279,16 @@ body.pg-agent-workspace .badge{font-size:10px;line-height:1.4}
     padding: 0 14px !important;
     font-size: 14px !important;
   }
+}
+
+
+/* StockShield is a dashboard workspace, not a public-site landing route.
+   Keep its PayGuard brand header, but hide marketing navigation/actions. */
+body.pg-stockshield-workspace .pg-site-nav .nav-links,
+body.pg-stockshield-workspace .pg-site-nav .nav-actions,
+body.pg-stockshield-workspace .pg-site-nav .mobile-menu-toggle {
+  display:none !important;
+}
+body.pg-stockshield-workspace .pg-site-nav {
+  justify-content:flex-start !important;
 }
