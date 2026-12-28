@@ -77,7 +77,24 @@
     button.addEventListener("click", () => applyTheme(root.dataset.theme === "dark" ? "light" : "dark"));
     button.dataset.themeToggleBound = "true";
   };
+  const addMobileWorkspaceSwitcher = (sidebar) => {
+    if (!sidebar || sidebar.querySelector(".pg-mobile-workspace-switcher")) return;
+    const activePath = location.pathname.replace(/\\/+$/, "") || "/";
+    const active = workspaceLinks.find(([href]) => href === activePath) || workspaceLinks[0];
+    const links = workspaceLinks.map(([href, label, markup]) => {
+      let item = markup
+        .replace("pg-sidebar-link pg-workspace-link", "pg-sidebar-link pg-mobile-workspace-link")
+        .replace("<span>" + label.replace("&", "&amp;") + "</span>", "<span>" + label.replace("&", "&amp;") + "</span>");
+      if (href === active[0]) item = item.replace("<a ", '<a aria-current="page" ');
+      return item;
+    }).join("");
+    const selector = document.createElement("details");
+    selector.className = "pg-mobile-workspace-switcher";
+    selector.innerHTML = '<summary aria-label="Switch workspace"><span class="pg-mobile-workspace-caption">WORKSPACE</span><strong>' + active[1].replace("&", "&amp;") + '</strong><span class="pg-mobile-workspace-chevron" aria-hidden="true"></span></summary><nav class="pg-mobile-workspace-menu" aria-label="Choose workspace">' + links + '</nav>';
+    sidebar.appendChild(selector);
+  };
   const addSidebarThemeButton = (sidebar) => {
+    addMobileWorkspaceSwitcher(sidebar);
     const brand = sidebar?.querySelector(".pg-sidebar-brand");
     if (!brand) return;
     let actions = brand.querySelector(".pg-sidebar-brand-actions");
