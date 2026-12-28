@@ -688,7 +688,6 @@
     let walletEventsBound = new WeakSet();
     let latestBuyContext = null;
     let latestSellContext = null;
-    let latestX402PaymentSummary = null;
     let buyInProgress = false;
     let stockBuyFeatureFlags = { buyQuoteEnabled: true, buyExecutionEnabled: false, sellExecutionEnabled: false, walletDashboardEnabled: false, productionReady: false };
     let walletActivityCursor = null;
@@ -927,14 +926,12 @@
           buyQuoteEnabled: flags.buyQuoteEnabled === true,
           buyExecutionEnabled: flags.buyExecutionEnabled === true,
           sellExecutionEnabled: flags.sellExecutionEnabled === true,
-          zeroExX402Enabled: flags.zeroExX402Enabled === true,
-          zeroExX402TrustedPayTo: Array.isArray(flags.zeroExX402TrustedPayTo) ? flags.zeroExX402TrustedPayTo : [],
           walletDashboardEnabled: flags.walletDashboardEnabled === true,
           productionReady: false
         };
       } catch {
         // A missing feature-flags response must never enable signing or wallet dashboard reads.
-        stockBuyFeatureFlags = { buyQuoteEnabled: true, buyExecutionEnabled: false, sellExecutionEnabled: false, zeroExX402Enabled: false, zeroExX402TrustedPayTo: [], walletDashboardEnabled: false, productionReady: false };
+        stockBuyFeatureFlags = { buyQuoteEnabled: true, buyExecutionEnabled: false, sellExecutionEnabled: false, walletDashboardEnabled: false, productionReady: false };
       }
       return stockBuyFeatureFlags;
     }
@@ -1054,48 +1051,6 @@
       return fraction ? whole.toString() + "." + fraction : whole.toString();
     }
 
-    async function requestPaidZeroExX402Quote({ sellToken, buyToken, sellAmount }) {
-      if (stockBuyFeatureFlags.zeroExX402Enabled !== true ||
-          !Array.isArray(stockBuyFeatureFlags.zeroExX402TrustedPayTo) ||
-          stockBuyFeatureFlags.zeroExX402TrustedPayTo.length === 0) {
-        throw new Error("PayGuard x402 paid-quote integration is disabled or has no trusted 0x payment recipient. No swap quote was requested.");
-      }
-      const provider = getWalletProvider();
-      if (!provider) throw new Error("Connect your Coinbase Wallet through PayGuard Dashboard.");
-      const walletAddress = await verifyWalletContext(provider);
-      await (await import("/assets/js/wallet-connect.mjs")).assertTradableWallet(provider, walletAddress);
-      const x402 = await import("/assets/js/zeroex-x402-wallet.mjs");
-      swapQuoteStatus.textContent = "Confirming the separate 0.02 USDC x402 fee for a paid 0x Price + firm Quote...";
-      const proof = await x402.requestZeroExX402PriceAndQuote({
-        provider,
-        walletAddress,
-        sellToken,
-        buyToken,
-        sellAmount,
-        trustedPayTo: stockBuyFeatureFlags.zeroExX402TrustedPayTo,
-        confirmPayment: async details => window.confirm([
-          "Pay the separate 0x x402 quote-service fee?",
-          "",
-          "Total: " + details.totalUsd + " USDC",
-          "Price request: " + details.perRequestUsd + " USDC",
-          "Firm Quote request: " + details.perRequestUsd + " USDC",
-          "Network: Base Mainnet (8453)",
-          "Payment asset: USDC",
-          "",
-          "This pays for API responses only. It does not buy or sell the stock. You will review the EIP-3009 wallet signatures separately."
-        ].join("\n"))
-      });
-      latestX402PaymentSummary = {
-        totalPaidUsdc: proof.totalPaidUsdc,
-        settlementTransactions: [
-          proof.settlements?.price?.transaction,
-          proof.settlements?.quote?.transaction
-        ].filter(Boolean),
-        quoteGeneratedAt: proof.quoteGeneratedAt
-      };
-      return proof;
-    }
-
     async function fetchFreshBuyGate(stock, amount, extra = {}) {
       const response = await fetch("/api/stockshield/buy-quote", {
         method: "POST",
@@ -1196,22 +1151,17 @@
     }
 
     async function fetchFreshSellGate(stock, amount, extra = {}) {
-      const x402Proof = await requestPaidZeroExX402Quote({
-        sellToken: stock.contract_address,
-        buyToken: USDC_BASE,
-        sellAmount: parseUnits(amount, stock.decimals)
-      });
       const response = await fetch("/api/stockshield/sell-quote", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(Object.assign({ stockAddress: stock.contract_address, stockAmount: amount, taker: connectedWalletAddress, slippageBps: 100, x402Proof }, extra))
+        body: JSON.stringify(Object.assign({ stockAddress: stock.contract_address, stockAmount: amount, taker: connectedWalletAddress, slippageBps: 100 }, extra))
       });
       const gate = await response.json();
       if (!response.ok) throw new Error(gate.error || "Sell risk gate unavailable.");
       return gate;
     }
 
-    function renderBuyGate(gate, stock, x402Proof) {
+    function renderBuyGate(gate, stock) {
       const failing = (gate.checks || []).filter(item => item.status !== "PASS" && item.status !== "WARNING")
         .map(item => item.status + " · " + item.id + ": " + item.detail);
       const executionEnabled = stockBuyFeatureFlags.buyExecutionEnabled === true;
@@ -1265,7 +1215,6 @@
         usdcAmount: swapAmount.value.trim(),
         decimals: stock.decimals,
         preparedGate: gate,
-        x402Proof,
         expiresAt: gate.expiresAt
       } : null;
       executeBuyBtn.hidden = !canReviewBuy || !executionEnabled;
@@ -1305,8 +1254,7 @@
         ...(gate.approval?.required ? ["An exact stock-token approval to the canonical 0x AllowanceHolder will be required first."] : []),
         ...failing,
         ...(gate.limitations || []),
-        ...(latestX402PaymentSummary ? ["Paid 0x x402 Price + firm Quote fee: " + latestX402PaymentSummary.totalPaidUsdc + " USDC (separate from the swap)."] : []),
-        quoteReady ? (executionEnabled ? "Review & Sell will fetch a fresh paid quote before any wallet request." : "The quote is available, but wallet sell execution is disabled by the server feature flag.") : lowNeedsConfirmation ? "A separate low-liquidity confirmation is required before the wallet step." : "Selling is blocked until every security, balance, quote and transaction check passes."
+        quoteReady ? (executionEnabled ? "Review & Sell will fetch a fresh 0x quote and re-run the security gate before any wallet request." : "The quote is available, but wallet sell execution is disabled by the server feature flag.") : lowNeedsConfirmation ? "A separate low-liquidity confirmation is required before the wallet step." : "Selling is blocked until every security, balance, quote and transaction check passes."
       ].filter(Boolean).join("\n");
       latestBuyContext = null;
       latestSellContext = (quoteReady || lowNeedsConfirmation) && executionEnabled ? {
@@ -1327,7 +1275,6 @@
 
     async function requestStockSwapQuote() {
       swapQuoteResult.textContent = "";
-      latestX402PaymentSummary = null;
       executeBuyBtn.hidden = true;
       latestBuyContext = null;
       latestSellContext = null;
@@ -1355,13 +1302,9 @@
         }
         swapQuoteStatus.textContent = "Stock contract verified. Running the StockShield buy security gate and Base quote...";
         const prepared = await fetchFreshBuyGate(stock, amount);
-        renderBuyGate(prepared.gate, stock, prepared.x402Proof);
+        renderBuyGate(prepared.gate, stock);
       } catch (error) {
-        swapQuoteStatus.textContent = (error.message || "Unable to obtain a swap quote.") +
-          (latestX402PaymentSummary ? " · The " + latestX402PaymentSummary.totalPaidUsdc + " USDC x402 quote fee was already settled; review wallet history before requesting another quote." : "");
-        if (latestX402PaymentSummary?.settlementTransactions?.length) {
-          swapQuoteResult.textContent = "x402 quote-payment transaction(s): " + latestX402PaymentSummary.settlementTransactions.join(", ");
-        }
+        swapQuoteStatus.textContent = error.message || "Unable to obtain a swap quote.";
       } finally {
         getSwapQuoteBtn.disabled = false;
       }
@@ -2078,7 +2021,7 @@
         if (!stock) throw new Error("Stock is no longer available in the official directory.");
         const sellAmountAtomic = parseUnits(context.usdcAmount, 6);
         let prepared = context.preparedGate && Date.parse(context.expiresAt) > Date.now()
-          ? { gate: context.preparedGate, x402Proof: context.x402Proof }
+          ? { gate: context.preparedGate }
           : await fetchFreshBuyGate(stock, context.usdcAmount);
         prepared = await confirmMarketClosedBuyPrice(stock, context.usdcAmount, prepared);
         prepared = await confirmLowLiquidity(stock, context.usdcAmount, prepared);

@@ -14,6 +14,9 @@ test("StockShield workstation routes both directions through dedicated risk gate
   assert.match(html, /\/api\/stockshield\/sell-quote/);
   assert.doesNotMatch(html, /Sell quotes remain preview-only/);
   assert.doesNotMatch(html, /\/api\/zeroex-quote/);
+  const sellGate = html.slice(html.indexOf("async function fetchFreshSellGate"), html.indexOf("function renderBuyGate"));
+  assert.doesNotMatch(sellGate, /x402|paid|0\.02/i);
+  assert.doesNotMatch(html, /requestPaidZeroExX402Quote|0\.02 USDC x402/i);
 });
 
 test("StockShield workstation wires the existing fail-closed sell wallet helper", () => {

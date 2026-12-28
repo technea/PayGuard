@@ -90,11 +90,14 @@ test("MCP tool returns the handoff only for a ready gate and is compact by defau
   assert.equal((await run(false, "full")).data.checks.length, 2);
 });
 
-test("the buy route no longer asks for an x402 payment", () => {
+test("buy and sell browser quote routes do not require paid x402 quote proofs", () => {
   const server = readFileSync(new URL("../server.mjs", import.meta.url), "utf8");
-  const route = server.slice(server.indexOf('"/api/stockshield/buy-quote") {'), server.indexOf('"/api/stockshield/sell-quote") {'));
-  assert.doesNotMatch(route, /verifyStockShieldX402QuoteProof|402;/);
+  const buy = server.slice(server.indexOf('parsed.pathname === "/api/stockshield/buy-quote"'), server.indexOf('parsed.pathname === "/api/stockshield/sell-quote"'));
+  const sell = server.slice(server.indexOf('parsed.pathname === "/api/stockshield/sell-quote"'), server.indexOf('parsed.pathname === "/api/stockshield/chat"'));
+  assert.doesNotMatch(buy, /verifyStockShieldX402QuoteProof|statusCode = 402/);
+  assert.doesNotMatch(sell, /verifyStockShieldX402QuoteProof|x402Proof|statusCode = 402/);
   const page = readFileSync(new URL("../public/stockshield-workstation.html", import.meta.url), "utf8");
-  const buy = page.slice(page.indexOf("async function fetchFreshBuyGate"), page.indexOf("async function fetchFreshSellGate"));
-  assert.doesNotMatch(buy, /requestPaidZeroExX402Quote|x402Proof/);
+  const buyClient = page.slice(page.indexOf("async function fetchFreshBuyGate"), page.indexOf("function marketClosedPriceConfirmationText"));
+  const sellClient = page.slice(page.indexOf("async function fetchFreshSellGate"), page.indexOf("function renderBuyGate"));
+  assert.doesNotMatch(buyClient + sellClient, /requestPaidZeroExX402Quote|x402Proof|0\.02/i);
 });
