@@ -741,7 +741,7 @@ test("StockShield Agent autocomplete uses the bounded suggestions endpoint and o
   assert.match(proxy, /suggest: query => `\/stockshield\/agent\/suggest\?q=/);
   assert.doesNotMatch(dashboard, /id="themeToggle"/);
   assert.match(dashboard, /class="url-analysis-prototype-frame pg-stockshield-frame"/);
-  assert.match(shell, /addThemeButton\(header\.querySelector\("\.telemetry-bar"\)\)/);
+  assert.match(shell, /addSidebarThemeButton\\(sidebar\\)/);
 });
 
 test("Inspect token accepts company names/tickers, resolves matches, and inspects only the selected Base address", async () => {
