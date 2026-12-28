@@ -39,10 +39,10 @@ test("a failed read keeps the existing value and is not cached", async () => {
 
 
 test("backend DexScreener and Aerodrome liquidity is preserved without a browser-only overwrite", async () => {
-  const address = addressFn(9);
+  const stockAddress = address(9);
   let fetchCalls = 0;
   const backendStock = {
-    contract_address: address,
+    contract_address: stockAddress,
     market: {
       price_usd: 10,
       status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS",
