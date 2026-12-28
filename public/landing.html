@@ -521,67 +521,41 @@
 
     .section-title {
       max-width: 760px;
-      margin: 0 auto 0.8rem;
-      color: #fff;
+      margin: 0 auto 2.4rem;
+      color: #ffffff;
       text-align: center;
-      font-size: clamp(2rem, 3.3vw, 2.8rem);
-      font-weight: 800;
-      line-height: 1.12;
-      letter-spacing: -0.045em;
+      font-size: clamp(2rem, 3.4vw, 2.8rem);
+      font-weight: 750;
+      line-height: 1.15;
+      letter-spacing: -0.04em;
       word-spacing: normal;
       text-wrap: balance;
-    }
-
-    .section-intro {
-      max-width: 720px;
-      margin: 0 auto 2.65rem;
-      color: #94a3b8;
-      text-align: center;
-      font-size: 0.98rem;
-      line-height: 1.7;
-      letter-spacing: 0;
-      word-spacing: normal;
-      text-wrap: pretty;
     }
 
     .product-grid {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
       align-items: stretch;
-      gap: 1.2rem;
+      gap: 1.15rem;
     }
 
     .product-card {
-      position: relative;
       display: flex;
       min-width: 0;
-      min-height: 344px;
+      min-height: 318px;
       flex-direction: column;
-      justify-content: flex-start;
-      gap: 1.45rem;
-      overflow: hidden;
-      padding: 1.75rem 1.4rem 1.3rem;
-      border: 1px solid rgba(0, 245, 212, 0.16);
-      border-radius: 17px;
-      background: linear-gradient(155deg, rgba(14, 23, 30, 0.96), rgba(6, 11, 16, 0.98));
-      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.28);
-      transition: border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
-    }
-
-    .product-card::before {
-      position: absolute;
-      top: 0;
-      right: 1.4rem;
-      left: 1.4rem;
-      height: 2px;
-      background: linear-gradient(90deg, transparent, rgba(0, 245, 212, 0.72), rgba(56, 189, 248, 0.48), transparent);
-      content: "";
-      opacity: 0.7;
+      justify-content: space-between;
+      padding: 1.55rem 1.45rem 1.35rem;
+      border: 1px solid rgba(148, 163, 184, 0.17);
+      border-radius: 14px;
+      background: #0b1117;
+      box-shadow: none;
+      transition: border-color 0.22s ease, background-color 0.22s ease, transform 0.22s ease;
     }
 
     .product-card:hover {
       border-color: rgba(0, 245, 212, 0.38);
-      box-shadow: 0 18px 38px rgba(0, 0, 0, 0.36);
+      background: #0d151c;
       transform: translateY(-3px);
     }
 
@@ -589,35 +563,29 @@
       min-width: 0;
     }
 
-    .product-kicker {
-      display: inline-flex;
-      align-items: center;
-      min-height: 25px;
-      padding: 0.28rem 0.52rem;
-      border: 1px solid rgba(0, 245, 212, 0.18);
-      border-radius: 5px;
-      background: rgba(0, 245, 212, 0.055);
-      color: #7ddfd0;
-      font: 600 0.62rem/1.2 'JetBrains Mono', monospace;
-      letter-spacing: 0.075em;
-      text-transform: uppercase;
+    .product-card-index {
+      display: inline-block;
+      margin-bottom: 1.3rem;
+      color: #6fcfc2;
+      font: 600 0.67rem/1.2 'JetBrains Mono', monospace;
+      letter-spacing: 0.09em;
     }
 
     .product-card h3 {
       min-height: 2.45em;
-      margin: 1rem 0 0.72rem;
+      margin: 0 0 0.8rem;
       color: #f8fafc;
-      font-size: clamp(1.08rem, 1.25vw, 1.24rem);
-      font-weight: 750;
-      line-height: 1.23;
-      letter-spacing: -0.03em;
+      font-size: clamp(1.08rem, 1.25vw, 1.22rem);
+      font-weight: 700;
+      line-height: 1.28;
+      letter-spacing: -0.025em;
       word-spacing: normal;
       text-wrap: balance;
     }
 
     .product-card p {
       margin: 0;
-      color: #a6b3c2;
+      color: #a3afbc;
       font-size: 0.9rem;
       line-height: 1.68;
       letter-spacing: 0;
@@ -626,33 +594,33 @@
     }
 
     .card-btn {
-      display: flex;
-      width: 100%;
-      min-height: 45px;
+      display: inline-flex;
+      width: fit-content;
+      max-width: 100%;
+      min-height: 42px;
       align-items: center;
-      justify-content: space-between;
-      gap: 0.65rem;
-      margin-top: auto;
-      padding: 0.7rem 0.85rem;
-      border: 1px solid rgba(0, 245, 212, 0.27);
-      border-radius: 9px;
-      background: rgba(0, 245, 212, 0.065);
-      color: #72e3d2;
-      font-size: 0.81rem;
-      font-weight: 650;
-      line-height: 1.3;
+      gap: 0.55rem;
+      margin-top: 1.65rem;
+      padding: 0.65rem 1.15rem;
+      border: 1px solid rgba(0, 245, 212, 0.28);
+      border-radius: 999px;
+      background: rgba(0, 245, 212, 0.055);
+      color: #79dfd1;
+      font-size: 0.82rem;
+      font-weight: 600;
+      line-height: 1.25;
       letter-spacing: 0;
       word-spacing: normal;
       text-decoration: none;
       cursor: pointer;
       box-shadow: none;
-      transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
     }
 
     .card-btn:hover {
-      border-color: rgba(0, 245, 212, 0.58);
-      background: rgba(0, 245, 212, 0.13);
-      box-shadow: 0 0 20px rgba(0, 245, 212, 0.1);
+      border-color: rgba(0, 245, 212, 0.62);
+      background: rgba(0, 245, 212, 0.12);
+      color: #a2f5ea;
       transform: translateY(-1px);
     }
 
@@ -1177,7 +1145,7 @@
       }
       .section-container { padding: 5rem 1.5rem 4rem; }
       .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .product-card { min-height: 330px; padding: 1.65rem 1.25rem 1.2rem; }
+      .product-card { min-height: 300px; padding: 1.45rem 1.25rem 1.2rem; }
       .timeline-row, .timeline-row.reverse {
         grid-template-columns: minmax(0, 1fr) 48px minmax(0, 1fr);
         gap: 1.25rem;
@@ -1298,9 +1266,8 @@
         margin-bottom: 2rem;
       }
       .product-grid { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
-      .section-intro { margin-bottom: 1.8rem; font-size: 0.92rem; }
-      .product-card { min-width: 0; min-height: 0; padding: 1.4rem 1.2rem 1.15rem; border-radius: 15px; gap: 1.15rem; }
-      .product-card h3 { min-height: 0; font-size: 1.28rem; word-spacing: normal; }
+      .product-card { min-width: 0; min-height: 0; padding: 1.4rem 1.2rem 1.2rem; border-radius: 14px; }
+      .product-card h3 { min-height: 0; font-size: 1.22rem; word-spacing: normal; }
       .product-card p { font-size: 0.92rem; word-spacing: normal; margin-bottom: 0; }
       .card-btn { max-width: 100%; white-space: normal; }
 
@@ -1575,43 +1542,42 @@
 
   <!-- Products -->
   <section class="section-container" id="products">
-    <h2 class="section-title">Four focused ways to manage risk</h2>
-    <p class="section-intro">Verify a supported stock, review a wallet trade, inspect a URL or connect an AI agent. Each PayGuard tool has a clear role in your decision process.</p>
+    <h2 class="section-title">What you can do</h2>
     <div class="product-grid">
       <article class="product-card">
         <div class="product-card-content">
-          <span class="product-kicker">Stock security</span>
+          <span class="product-card-index">01 / 04</span>
           <h3>StockShield</h3>
           <p>Validate supported Base tokenized stocks using issuer references, exact contract identity, reference NAV, pool liquidity and contract-security checks.</p>
         </div>
-        <a href="/stockshield" class="card-btn">Review stock security <span aria-hidden="true">&rarr;</span></a>
+        <a href="/stockshield" class="card-btn">Open StockShield &rarr;</a>
       </article>
 
       <article class="product-card">
         <div class="product-card-content">
-          <span class="product-kicker">Wallet trading</span>
-          <h3>Buy &amp; sell with your wallet</h3>
+          <span class="product-card-index">02 / 04</span>
+          <h3>Buy and sell with your wallet</h3>
           <p>Review a fresh USDC quote alongside the required security checks, then buy or sell through your connected wallet. You approve every transaction.</p>
         </div>
-        <a href="/stock-pnl" class="card-btn">Open trading workspace <span aria-hidden="true">&rarr;</span></a>
+        <a href="/stock-pnl" class="card-btn">Open Stock P&amp;L &rarr;</a>
       </article>
 
       <article class="product-card">
         <div class="product-card-content">
-          <span class="product-kicker">URL threat analysis</span>
+          <span class="product-card-index">03 / 04</span>
           <h3>URL Analysis</h3>
-          <p>Inspect URLs for lookalike domains, Unicode spoofing, suspicious redirects and available phishing or malware signals—without visiting the destination.</p>
+          <p>Check URLs for lookalike domains, Unicode spoofing, suspicious redirects and phishing or malware signals—without opening the destination.</p>
         </div>
-        <a href="/dashboard" class="card-btn">Analyze a URL <span aria-hidden="true">&rarr;</span></a>
+        <a href="/dashboard" class="card-btn">Check a URL &rarr;</a>
       </article>
 
       <article class="product-card">
         <div class="product-card-content">
-          <span class="product-kicker">AI agent access</span>
+          <span class="product-card-index">04 / 04</span>
           <h3>MCP for AI agents</h3>
-          <p>Connect Claude or another MCP-compatible client to discover supported stocks and run structured URL, token and StockShield checks. Wallet approvals remain yours.</p>
+          <p>Connect Claude or another MCP-compatible client to discover supported stocks and run structured StockShield and URL checks. Wallet approvals remain yours.</p>
         </div>
-        <a href="/agentic" class="card-btn">Explore MCP tools <span aria-hidden="true">&rarr;</span></a>
+        <a href="/agentic" class="card-btn">Connect your agent &rarr;</a>
       </article>
     </div>
   </section>
