@@ -6,7 +6,7 @@
   <title>PayGuard — Tokenized stock and URL checks on Base</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <!-- DotLottie and Rive Player Libraries for Interactive Security Visuals -->
   <script src="https://unpkg.com/@dotlottie/player-component@latest/dist/dotlottie-player.mjs" type="module"></script>
   <script src="https://unpkg.com/@rive-app/canvas@2.9.1"></script>
@@ -1452,6 +1452,65 @@
     }
   </style>
   <link rel="stylesheet" href="/assets/site-navigation.css?v=brand-logo-theme-20261228">
+
+  <style id="base-type-align">
+    /* Base.org rhythm only: Geist, medium headlines, normal word-spacing. Layout unchanged. */
+    html, body, button, a, p, li, h1, h2, h3, h4, nav, .pg-site-nav {
+      font-family: "Geist", ui-sans-serif, system-ui, sans-serif !important;
+    }
+    .hero-title, .section-title, .timeline-content h3, .brand-title-text, footer h4 {
+      font-weight: 500;
+      letter-spacing: -0.032em;
+      word-spacing: normal;
+      line-height: 1.08;
+    }
+    .hero-title .gradient-text { word-spacing: normal; font-weight: 500; }
+    .hero-subtitle, .timeline-content p, .footer-bottom, footer li {
+      word-spacing: normal;
+      letter-spacing: -0.011em;
+      line-height: 1.55;
+    }
+    .status-pill, .nav-status, .product-card-index, .hud-threat-title, .hud-threat-sub {
+      font-family: "Geist Mono", ui-monospace, monospace;
+    }
+    @media (max-width: 1024px) and (min-width: 761px) {
+      nav.pg-site-nav { flex-wrap: wrap; }
+      .nav-links {
+        display: flex !important;
+        flex-wrap: wrap;
+        gap: 0.75rem 1rem;
+        justify-content: flex-end;
+      }
+    }
+    @media (max-width: 900px) and (min-width: 761px) {
+      .hero-section {
+        display: grid !important;
+        grid-template-columns: 1fr !important;
+        justify-items: center;
+        text-align: center;
+        padding: 2.75rem 1.25rem 2rem !important;
+      }
+      .hero-content { width: min(100%, 40rem); }
+      .hero-subtitle { margin-left: auto; margin-right: auto; }
+      .cta-group { justify-content: center; }
+      .visual-container { width: min(100%, 420px); height: auto; min-height: 340px; }
+      .timeline-spine, .timeline-node { display: none !important; }
+      .timeline-row, .timeline-row.reverse {
+        grid-template-columns: 1fr !important;
+        gap: 1.25rem;
+        margin-bottom: 3.5rem;
+      }
+      .timeline-row.reverse .timeline-content,
+      .timeline-row.reverse .timeline-visual {
+        grid-column: 1 !important;
+        grid-row: auto !important;
+      }
+      .timeline-visual dotlottie-player { width: min(100%, 420px); height: 280px; }
+      .footer-links-grid { grid-template-columns: 1fr 1fr; }
+      .footer-bottom { flex-wrap: wrap; gap: 0.75rem; padding: 0 1rem; }
+    }
+  </style>
+
 </head>
 <body>
 
@@ -1472,7 +1531,6 @@
       <span></span><span></span><span></span>
     </button>
     <ul class="nav-links" id="siteNavLinks">
-      <li><a href="#products">Products</a></li>
       <li><a href="/agentic">Connect an AI agent</a></li>
       <li><a href="#features">How it works</a></li>
       <li><a href="/dashboard">Dashboard</a></li>
@@ -1537,48 +1595,6 @@
           <div class="hud-safe-sub">Evidence-Based Results</div>
         </div>
       </div>
-    </div>
-  </section>
-
-  <!-- Products -->
-  <section class="section-container" id="products">
-    <h2 class="section-title">What you can do</h2>
-    <div class="product-grid">
-      <article class="product-card">
-        <div class="product-card-content">
-          <span class="product-card-index">01 / 04</span>
-          <h3>StockShield</h3>
-          <p>Validate supported Base tokenized stocks using issuer references, exact contract identity, reference NAV, pool liquidity and contract-security checks.</p>
-        </div>
-        <a href="/stockshield" class="card-btn">Open StockShield &rarr;</a>
-      </article>
-
-      <article class="product-card">
-        <div class="product-card-content">
-          <span class="product-card-index">02 / 04</span>
-          <h3>Buy and sell with your wallet</h3>
-          <p>Review a fresh USDC quote alongside the required security checks, then buy or sell through your connected wallet. You approve every transaction.</p>
-        </div>
-        <a href="/stock-pnl" class="card-btn">Open Stock P&amp;L &rarr;</a>
-      </article>
-
-      <article class="product-card">
-        <div class="product-card-content">
-          <span class="product-card-index">03 / 04</span>
-          <h3>URL Analysis</h3>
-          <p>Check URLs for lookalike domains, Unicode spoofing, suspicious redirects and phishing or malware signals—without opening the destination.</p>
-        </div>
-        <a href="/dashboard" class="card-btn">Check a URL &rarr;</a>
-      </article>
-
-      <article class="product-card">
-        <div class="product-card-content">
-          <span class="product-card-index">04 / 04</span>
-          <h3>MCP for AI agents</h3>
-          <p>Connect Claude or another MCP-compatible client to discover supported stocks and run structured StockShield and URL checks. Wallet approvals remain yours.</p>
-        </div>
-        <a href="/agentic" class="card-btn">Connect your agent &rarr;</a>
-      </article>
     </div>
   </section>
 
@@ -1670,7 +1686,7 @@
         <h4>Security Platform</h4>
         <ul>
           <li><a href="/dashboard#agent">StockShield</a></li>
-          <li><a href="#products">Connect an AI agent</a></li>
+          <li><a href="/agentic">Connect an AI agent</a></li>
           <li><a href="/dashboard">Stock P&amp;L</a></li>
           <li><a href="/dashboard#agent">URL Analysis</a></li>
         </ul>
