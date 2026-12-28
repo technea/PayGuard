@@ -114,12 +114,15 @@
   };
   const makeStockShieldShell = () => {
     const shell = document.querySelector(".ss-shell");
-    const header = shell?.querySelector(".ss-topbar");
     const main = shell?.querySelector(".ss-main");
-    if (!shell || !header || !main || shell.querySelector(".pg-sidebar")) return;
+    if (!shell || !main) return;
+    document.body.classList.add("pg-stockshield-workspace");
+    if (shell.querySelector(".pg-workspace-sidebar")) return;
+    // The current StockShield template has no legacy .ss-topbar. Mount the
+    // shared five-workspace menu directly before the main content.
     const aside = createWorkspaceSidebar("/stockshield");
-    shell.insertBefore(aside, header);
-    const topNav = header.querySelector(".ss-topnav");
+    shell.insertBefore(aside, main);
+    const topNav = shell.querySelector(".ss-topbar .ss-topnav");
     topNav?.querySelectorAll("a").forEach((link) => link.remove());
     addThemeButton(topNav);
   };
