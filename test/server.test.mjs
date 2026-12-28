@@ -605,7 +605,7 @@ test("FAQ is embedded on the landing page and legacy FAQ URLs redirect there", a
 
   const resLanding = await fetch(baseUrl + "/", { headers: { accept: "text/html" } });
   assert.equal(resLanding.status, 200);
-  assert.match(resLanding.headers.get("content-type") || "", /text\\/html/);
+  assert.ok((resLanding.headers.get("content-type") || "").includes("text/html"));
   const textLanding = await resLanding.text();
   assert.ok(textLanding.includes('id="faq"'));
   assert.ok(textLanding.includes("Frequently Asked Questions"));
