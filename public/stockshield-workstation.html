@@ -419,7 +419,8 @@
     body[data-theme="dark"] .agent-core { background:radial-gradient(circle at 35% 28%,#d9ffff 0 10%,#42d8e8 34%,#164c83 100%); color:#06232b; box-shadow:0 0 34px rgba(66,216,232,.2), inset 0 1px 2px rgba(255,255,255,.8); }
     body[data-theme="dark"] .agent-node { background:#0d1727; border-color:#2a4568; color:#b9c8df; box-shadow:0 8px 24px rgba(0,0,0,.32); }
 
-    .theme-toggle { display:inline-flex; align-items:center; gap:8px; min-height:34px; padding:6px 10px; border:1px solid var(--border); border-radius:999px; background:var(--panel); color:var(--text); box-shadow:none; font-family:'Space Grotesk',sans-serif; font-size:12px; font-weight:600; letter-spacing:0; text-transform:none; }
+    .theme-toggle { display:inline-flex; align-items:center; justify-content:center; flex:0 0 40px; width:40px; min-width:40px; height:40px; min-height:40px; padding:0; border:1px solid var(--border); border-radius:9px; background:var(--panel); color:var(--text); box-shadow:none; cursor:pointer; transition:background .16s ease,border-color .16s ease,color .16s ease; }
+    .theme-toggle svg { display:block; width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
     .theme-toggle:hover { background:var(--base-blue-soft); border-color:var(--base-blue); }
     
     .type-display { font-family:'Space Grotesk',sans-serif; letter-spacing:-.035em; }
@@ -478,7 +479,7 @@
       <div class="badges">
         <span class="badge blue">Base Mainnet (8453)</span>
         <span id="rpcBadge" class="badge">RPC: checking...</span>
-        <button id="themeToggle" class="theme-toggle" type="button" aria-label="Switch theme" aria-pressed="false"><span>Light mode</span></button>
+        <button id="themeToggle" class="theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="pg-theme-icon pg-theme-icon-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg></button>
         <span class="badge">Wallet signs · User approval required</span>
         <a class="badge" href="/workspace">Security Workspace</a>
       </div>
@@ -632,7 +633,8 @@
       if (themeToggle && typeof themeToggle.setAttribute === "function") {
         themeToggle.setAttribute("aria-pressed", String(next === "dark"));
         themeToggle.setAttribute("aria-label", next === "dark" ? "Switch to light mode" : "Switch to dark mode");
-        const label = typeof themeToggle.querySelector === "function" ? themeToggle.querySelector("span") : null; if (label) label.textContent = next === "dark" ? "Light mode" : "Dark mode";
+        themeToggle.innerHTML = next === "dark" ? '<svg class="pg-theme-icon pg-theme-icon-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"></path></svg>' : '<svg class="pg-theme-icon pg-theme-icon-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg>';
+        themeToggle.setAttribute("title", next === "dark" ? "Switch to light mode" : "Switch to dark mode");
         }
     }
     function readTheme() {
