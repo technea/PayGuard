@@ -1771,7 +1771,7 @@
   captureMcpTradeIntentFromUrl();
 
   (async () => {
-    await Promise.all([loadFeatureFlags(), loadTokenizedStockDirectory(), loadCoinbaseOnrampConfig()]);
+    await Promise.all([loadFeatureFlags(), loadTokenizedStockDirectory()]);
     updateControlAvailability();
     if (!window.ethereum) {
       $walletStatus.textContent = "No injected wallet is detected. Connect a Base-compatible wallet when you are ready; no wallet is accessed before you click Connect.";
