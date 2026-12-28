@@ -178,7 +178,6 @@ HTTP/1.1 microservice running with native Node.js ESM and zero external HTTP fra
 | Wallet token scanner | Partially Supported | Full discovery depends on the public indexer |
 | `paybox.mjs` x402 gate and Bazaar metadata | Partially Supported | Challenge format tested; live settlement not verified |
 | Threat-intelligence feeds, passive scanner | Planned for main | Exists on an unmerged branch |
-| AI Security Agent | Planned | See [AI Security Agent](ai-security-agent.md) |
 
 ---
 
@@ -198,10 +197,10 @@ HTTP/1.1 microservice running with native Node.js ESM and zero external HTTP fra
 `npm run build` compiles the Tailwind stylesheet (`scripts/build-tailwind.mjs`) and then bundles ESM, CommonJS, type declarations and the stdio MCP server into `dist/` (`scripts/build.mjs`). The Vercel entry point is `api/index.mjs`, which loads `server.mjs`.
 
 > [!NOTE]
-> At the time of this documentation update the CommonJS output (`dist/index.cjs`) is a known build issue and fails the CI CommonJS syntax check. ES module use is unaffected. See [Limitations and Roadmap](limitations-roadmap.md).
+> At the time of this documentation update the CommonJS output (`dist/index.cjs`) is a known build issue and fails the CI CommonJS syntax check. ES module use is unaffected. See .
 
 ---
 
 ## Related Pages
 
-[API Reference](api-reference.md), [Security Model](security-model.md), [MCP Tools](mcp-tools.md), [Whitepaper](whitepaper.md), [AI Security Agent (planned)](ai-security-agent.md).
+[API Reference](api-reference.md), [Security Model](security-model.md), [MCP Tools](mcp-tools.md), [Whitepaper](whitepaper.md).

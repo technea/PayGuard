@@ -179,13 +179,9 @@ console.log(calldataResult.verdict); // "PASS"
 - [Security Model & Threat Landscape](docs/security-model.md)
 - [MCP Tools Reference (7 Tools)](docs/mcp-tools.md)
 - [API Reference](docs/api-reference.md)
-- [AI Security Agent (planned design)](docs/ai-security-agent.md)
 - [Getting Started Guide](docs/getting-started.md)
 - [Technical Whitepaper](docs/whitepaper.md)
 - [Frequently Asked Questions (FAQ)](docs/faq.md)
-- [Limitations & Roadmap](docs/limitations-roadmap.md)
-- [Vibeathon Judge Brief](docs/judge-brief.md)
-- [Demo Script](docs/demo-script.md)
 
 ---
 

@@ -213,11 +213,7 @@ export function renderDocPage(docSlug, templateHtml) {
     "security-model": "docs/security-model.md",
     "mcp-tools": "docs/mcp-tools.md",
     "api-reference": "docs/api-reference.md",
-    "ai-security-agent": "docs/ai-security-agent.md",
     "getting-started": "docs/getting-started.md",
-    "limitations-roadmap": "docs/limitations-roadmap.md",
-    "judge-brief": "docs/judge-brief.md",
-    "demo-script": "docs/demo-script.md",
     index: "README.md",
     overview: "README.md"
   };

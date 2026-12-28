@@ -1173,6 +1173,13 @@
     <script src="/assets/js/dashboard-shell.js?v=icon-only-theme-20261219" defer></script>
   <link rel="stylesheet" href="/assets/css/payguard-design-system.css?v=icon-only-theme-20261219">
   <style id="stock-url-analysis-theme-icon-control">#agent-theme-toggle{width:40px;min-width:40px;padding:8px;gap:0}</style>
+  <style>
+    @media (min-width: 961px) {
+      .workspace-shell:has(.agent-sidebar) > .control-matrix { grid-column: 2 !important; grid-row: 2 !important; width: 100% !important; }
+    }
+    .control-matrix .module-nav-bar { display: flex; flex-wrap: wrap; gap: 8px; }
+    .control-matrix .module-nav-btn { flex: 0 0 auto; width: auto; }
+  </style>
 </head>
 
 <body>
@@ -1206,10 +1213,6 @@
             <div class="brand-title-wrap">
                 <div class="brand-title-row">
                     <h1 class="brand-title">PAYGUARD</h1>
-                    <span class="kernel-pill">
-                        <span class="kernel-pulse" id="kernelStatusBeacon"></span>
-                        KERNEL // v2.4.0-PROD
-                    </span>
                 </div>
                 <div class="brand-subtitle">Check websites, tokens, wallets and transactions before you trust or interact.</div>
             </div>
@@ -1227,20 +1230,10 @@
                 <span>CHAIN:</span>
                 <strong>BASE [8453]</strong>
             </div>
-            <div class="tele-stat-pill">
-                
-                <span>BLOCK:</span>
-                <strong id="blockHeightDisplay">—</strong>
-            </div>
-            <div class="tele-stat-pill">
-                
-                <span>STATUS:</span>
-                <strong style="color: var(--accent-green);" id="consensusDisplay">NOT MEASURED</strong>
-            </div>
             <a href="/stockshield" class="tele-stat-pill" style="text-decoration:none;border-color:rgba(0,242,255,0.4);" title="Open Base Tokenized Stock AI Security Agent">
                 
                 <span>STOCKSHIELD:</span>
-                <strong style="color: var(--accent-cyan);">B20 AI AGENT</strong>
+                <strong style="color: var(--accent-cyan);">TOKENIZED STOCKS</strong>
             </a>
             <button class="theme-toggle pg-theme-toggle" id="agent-theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false" title="Switch to dark mode"><svg class="pg-theme-icon pg-theme-icon-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg></button>
         </div>
@@ -1258,74 +1251,6 @@
 
     <!-- 3D Layered Modular Grid -->
     <div class="control-matrix">
-        <!-- Module 1: Threat indicators -->
-        <div class="module-card module-span-3" id="threatCard">
-            <div class="module-header">
-                <div class="header-label">
-                    
-                    <span>Threat indicators</span>
-                </div>
-                <span class="header-tag" id="threatTag">AWAITING CHECK</span>
-            </div>
-            <div class="metric-readout critical" id="activeThreatCount">—</div>
-            <div class="metric-caption" id="threatSummaryText">No live threat feed is connected. Run a check to see evidence for a submitted target.</div>
-            <div class="metric-footer">
-                <span>DRAIN INDICATORS: <strong style="color: var(--text-primary);">NOT MEASURED</strong></span>
-                <span>INTERCEPT RATE: <strong style="color: var(--text-primary);">NOT MEASURED</strong></span>
-            </div>
-        </div>
-
-        <!-- Module 2: Service connectivity -->
-        <div class="module-card module-span-3">
-            <div class="module-header">
-                <div class="header-label">
-                    
-                    <span>Service connectivity</span>
-                </div>
-                <span class="header-tag" id="healthTag">NOT MONITORED</span>
-            </div>
-            <div class="metric-readout pass" id="nodeHealthValue">NOT MONITORED</div>
-            <div class="metric-caption">This page does not monitor regional peers or global RPC health.</div>
-            <div class="metric-footer">
-                <span>LATENCY: <strong style="color: var(--text-primary);">NOT MEASURED</strong></span>
-                <span>PEERS: <strong style="color: var(--text-primary);">NOT REPORTED</strong></span>
-            </div>
-        </div>
-
-        <!-- Module 3: Security checks -->
-        <div class="module-card module-span-3">
-            <div class="module-header">
-                <div class="header-label">
-                    
-                    <span>Security checks</span>
-                </div>
-                <span class="header-tag">USAGE METRICS NOT PUBLISHED</span>
-            </div>
-            <div class="metric-readout cyan" id="totalScansCount">—</div>
-            <div class="metric-caption">No independently measured scan total is published.</div>
-            <div class="metric-footer">
-                <span>EXECUTION: <strong style="color: var(--text-primary);">DISABLED</strong></span>
-                <span>ACCURACY: <strong style="color: var(--text-primary);">NOT BENCHMARKED</strong></span>
-            </div>
-        </div>
-
-        <!-- Module 4: Threat intelligence status -->
-        <div class="module-card module-span-3">
-            <div class="module-header">
-                <div class="header-label">
-                    
-                    <span>Threat intelligence status</span>
-                </div>
-                <span class="header-tag">PROVIDER STATUS</span>
-            </div>
-            <div class="metric-readout" style="color: var(--text-secondary);">NOT ASSESSED</div>
-            <div class="metric-caption">PayGuard does not monitor the global mempool.</div>
-            <div class="metric-footer">
-                <span>INTEL SOURCE: <strong style="color: var(--text-primary);">PER-CHECK</strong></span>
-                <span>ZERO-DAY: <strong style="color: var(--text-primary);">NOT MONITORED</strong></span>
-            </div>
-        </div>
-
         <!-- Module 5: Shifted Interactive Security Engine (12-Column Span) -->
         <div class="module-card module-span-12">
             <div class="module-header">
@@ -1494,52 +1419,6 @@
                     <iframe id="stockUrlAnalysisFrame" src="/stock-url-analysis?embedded=1" title="Stock URL Analysis detailed checker" loading="lazy"></iframe>
                 </section>
 
-        <!-- Module 6: Live Autonomous Agent Telemetry (12-Column Span) -->
-        <div class="module-card module-span-12">
-            <div class="module-header">
-                <div class="header-label">
-                    
-                    <span>Illustrative event examples · not live telemetry</span>
-                </div>
-                <div class="telemetry-console-head">
-                    <button type="button" class="console-tab-btn active" id="btnFilterAll" onclick="setLogFilter('ALL')">ALL</button>
-                    <button type="button" class="console-tab-btn" id="btnFilterCrit" onclick="setLogFilter('CRIT')">CRIT ONLY</button>
-                    <button type="button" class="console-tab-btn" id="btnFilterWarn" onclick="setLogFilter('WARN')">WARN</button>
-                    <button type="button" class="console-tab-btn" id="btnFilterPass" onclick="setLogFilter('PASS')">PASS</button>
-                    <button type="button" class="console-tab-btn" onclick="toggleStream()" id="pauseToggleBtn">PAUSE</button>
-                    <button type="button" class="console-tab-btn" onclick="clearLogs()">CLEAR</button>
-                </div>
-            </div>
-
-            <div class="telemetry-console" id="logStream" role="log" aria-live="polite">
-                <!-- Pre-populated logs -->
-                <div class="log-line" data-type="PASS">
-                    <span class="log-timestamp">[20:00:12]</span>
-                    <span class="log-tag tag-pass">PASS</span>
-                    <span class="log-body">Example only: a test case returned no credential-exposure signal.</span>
-                </div>
-                <div class="log-line" data-type="CRIT">
-                    <span class="log-timestamp">[20:00:19]</span>
-                    <span class="log-tag tag-crit">CRIT</span>
-                    <span class="log-body">Example only: a honeypot indicator was present in a controlled test case.</span>
-                </div>
-                <div class="log-line" data-type="WARN">
-                    <span class="log-timestamp">[20:00:27]</span>
-                    <span class="log-tag tag-warn">WARN</span>
-                    <span class="log-body">Example only: a gas-anomaly indicator was present in a controlled test case.</span>
-                </div>
-                <div class="log-line" data-type="PASS">
-                    <span class="log-timestamp">[20:00:36]</span>
-                    <span class="log-tag tag-pass">PASS</span>
-                    <span class="log-body">Example only: an advisory check returned no risk signal in a controlled test case.</span>
-                </div>
-                <div class="log-line" data-type="AGENT">
-                    <span class="log-timestamp">[20:00:44]</span>
-                    <span class="log-tag tag-agent">AGENT</span>
-                    <span class="log-body">Example only: base.org matched a local Base ecosystem directory reference; this is not website-safety verification.</span>
-                </div>
-            </div>
-        </div>
     </div>
 </div>
 
@@ -1557,12 +1436,6 @@
     ];
 
     let currentModuleIndex = 0;
-    let currentFilter = 'ALL';
-    let isStreamPaused = false;
-    let streamTimer = null;
-    let activeThreats = 1;
-    let totalScans = 1448;
-    let currentBlock = 22481948;
 
     // SVG Icons
 
@@ -1590,18 +1463,6 @@
         }
     };
 
-    // Simulated Autonomous Agent Telemetry Pool
-    const TELEMETRY_POOL = [
-        { type: 'PASS', body: 'Base RPC Consensus: Block verification clean. 0 reorg anomalies detected.' },
-        { type: 'CRIT', body: 'Permit2 Drain Radar: Intercepted batch permit targeting victim wallet <code>0x892a...19ef</code>.' },
-        { type: 'WARN', body: 'Token Inspector: Contract <code>0x388c...90bb</code> displays unverified proxy delegatecall pattern.' },
-        { type: 'PASS', body: 'Address Sentinel: Counterparty <code>0x4200...0006</code> verified as Base canonical WETH bridge.' },
-        { type: 'CRIT', body: 'Phishing Intercept: Newly indexed domain <code>coinbase-wallet-sync-claim.xyz</code> blocked.' },
-        { type: 'AGENT', body: 'Autonomous Inspector: Calldata selector <code>0x23b872dd</code> (transferFrom) verified against user policy.' },
-        { type: 'WARN', body: 'Gas Anomaly: Spurious gas spike (410,000 units) on standard ERC-20 transfer.' },
-        { type: 'PASS', body: 'Domain Lexical Audit: Zero homoglyph or zero-width character manipulation detected.' }
-    ];
-
     // Select Active Module
     function selectModule(modId) {
         const idx = MODULES.findIndex(m => m.id === modId);
@@ -1616,7 +1477,6 @@
         currentModuleIndex = (currentModuleIndex + 1) % MODULES.length;
         applyCurrentModule();
         const mod = MODULES[currentModuleIndex];
-        appendLog('AGENT', `Hotkey <code>Shift + M</code> triggered: Switched active engine mode to <strong>[${mod.name.toUpperCase()}]</strong>.`);
     }
 
     function switchUrlAnalysisTab(tab) {
@@ -1660,83 +1520,6 @@
         } else {
             subRow.style.display = 'none';
         }
-    }
-
-    // Append Log Line to Telemetry Feed
-    function appendLog(type, message) {
-        const feed = document.getElementById('logStream');
-        if (!feed) return;
-
-        const time = new Date().toTimeString().split(' ')[0];
-        const line = document.createElement('div');
-        line.className = 'log-line';
-        line.dataset.type = type;
-
-        let tagClass = 'tag-pass';
-        if (type === 'CRIT') tagClass = 'tag-crit';
-        else if (type === 'WARN') tagClass = 'tag-warn';
-        else if (type === 'AGENT') tagClass = 'tag-agent';
-
-        line.innerHTML = `
-            <span class="log-timestamp">[${time}]</span>
-            <span class="log-tag ${tagClass}">${type}</span>
-            <span class="log-body">${message}</span>
-        `;
-
-        if (currentFilter !== 'ALL' && type !== currentFilter) {
-            line.style.display = 'none';
-        }
-
-        feed.insertBefore(line, feed.firstChild);
-
-        // Keep buffer bounded
-        if (feed.children.length > 150) {
-            feed.removeChild(feed.lastChild);
-        }
-    }
-
-    // Set Log Filter
-    function setLogFilter(filter) {
-        currentFilter = filter;
-        document.querySelectorAll('.console-tab-btn').forEach(btn => {
-            if (btn.id.startsWith('btnFilter')) {
-                btn.classList.remove('active');
-            }
-        });
-
-        if (filter === 'ALL') document.getElementById('btnFilterAll').classList.add('active');
-        else if (filter === 'CRIT') document.getElementById('btnFilterCrit').classList.add('active');
-        else if (filter === 'WARN') document.getElementById('btnFilterWarn').classList.add('active');
-        else if (filter === 'PASS') document.getElementById('btnFilterPass').classList.add('active');
-
-        const lines = document.querySelectorAll('#logStream .log-line');
-        lines.forEach(line => {
-            if (filter === 'ALL' || line.dataset.type === filter) {
-                line.style.display = 'flex';
-            } else {
-                line.style.display = 'none';
-            }
-        });
-    }
-
-    // Toggle Stream Pause
-    function toggleStream() {
-        isStreamPaused = !isStreamPaused;
-        const btn = document.getElementById('pauseToggleBtn');
-        if (isStreamPaused) {
-            btn.textContent = 'RESUME';
-            btn.classList.add('active');
-        } else {
-            btn.textContent = 'PAUSE';
-            btn.classList.remove('active');
-        }
-    }
-
-    // Clear Logs
-    function clearLogs() {
-        const feed = document.getElementById('logStream');
-        feed.innerHTML = '';
-        appendLog('AGENT', 'Telemetry buffer reset. Live mempool monitoring is not connected.');
     }
 
     // Load Preset Sample
@@ -1792,10 +1575,6 @@
         // Loading State
         scanBtn.disabled = true;
         scanBtnText.textContent = 'CHECKING...';
-
-        // Increment Scans Counter
-        totalScans++;
-        document.getElementById('totalScansCount').textContent = totalScans.toLocaleString();
 
         const activeMod = MODULES[currentModuleIndex].id;
 
@@ -1878,26 +1657,9 @@
             const evaluation = evaluateTarget(query, activeMod, apiResult);
             renderScanResult(evaluation);
 
-            // Log event to autonomous feed
-            appendLog(
-                evaluation.verdict === 'CRITICAL' ? 'CRIT' : (evaluation.verdict === 'WARNING' ? 'WARN' : 'PASS'),
-                `Audit [${evaluation.type}]: <code>${escapeHtml(query.slice(0, 36))}${query.length > 36 ? '...' : ''}</code> → <strong>${evaluation.verdict}</strong> (${evaluation.score}/100)`
-            );
-
-            // Update Threat Metric
-            if (evaluation.verdict === 'CRITICAL') {
-                activeThreats++;
-                const countDisplay = document.getElementById('activeThreatCount');
-                countDisplay.textContent = String(activeThreats).padStart(2, '0');
-                countDisplay.className = 'metric-readout critical';
-                document.getElementById('threatTag').textContent = 'CRITICAL ALERT';
-                document.getElementById('threatSummaryText').textContent = evaluation.summary;
-                document.getElementById('threatCard').classList.add('status-critical');
-            }
 
         } catch (err) {
             console.error('Scan Error:', err);
-            appendLog('WARN', `Scan Warning: Incomplete telemetry for target. Failed-closed for security.`);
         } finally {
             scanBtn.disabled = false;
             scanBtnText.textContent = 'CHECK SECURITY';
@@ -2113,41 +1875,6 @@
             .replace(/'/g, '&#039;');
     }
 
-    // Autonomous Background Telemetry Simulator
-    function startTelemetryStream() {
-        if (streamTimer) clearInterval(streamTimer);
-
-        streamTimer = setInterval(() => {
-            if (isStreamPaused) return;
-
-            const randomEvent = TELEMETRY_POOL[Math.floor(Math.random() * TELEMETRY_POOL.length)];
-            appendLog(randomEvent.type, randomEvent.body);
-
-            // Dynamically increment block height occasionally
-            if (Math.random() > 0.4) {
-                currentBlock++;
-                const display = document.getElementById('blockHeightDisplay');
-                if (display) {
-                    display.textContent = '#' + currentBlock.toLocaleString();
-                }
-            }
-        }, 3200);
-    }
-
-    // Real-Time Health & Metrics Poller
-    async function checkHealthAndMetrics() {
-        if (window.location.protocol.startsWith('http')) {
-            try {
-                const res = await fetch('/health');
-                if (res.ok) {
-                    const data = await res.json();
-                    document.getElementById('nodeHealthValue').textContent = '200 OK';
-                    document.getElementById('healthTag').textContent = 'SERVICE: ONLINE';
-                }
-            } catch (e) {}
-        }
-    }
-
     // Global Keyboard Shortcut: Shift + M to cycle security modules
     document.addEventListener('keydown', (e) => {
         if (e.shiftKey && (e.key === 'M' || e.key === 'm')) {
@@ -2179,8 +1906,6 @@
         };
         applyDashboardTheme(initialTheme);
         themeButton?.addEventListener('click', () => applyDashboardTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
-        startTelemetryStream();
-        checkHealthAndMetrics();
     });
 </script>
 </body>

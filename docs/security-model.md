@@ -163,4 +163,4 @@ The code reviewed for this page does not write submitted inputs to disk. Operato
 
 ## Status Labels
 
-Documentation across this site labels capabilities as **Implemented**, **Partially Supported** or **Planned**. The AI Security Agent is **Planned**; see [AI Security Agent](ai-security-agent.md). Provider reputation results are not an independent smart-contract audit.
+Documentation across this site labels capabilities as **Implemented**, **Partially Supported** or **Planned**.

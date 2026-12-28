@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PayGuard — Read-only security agent for Base</title>
+  <title>PayGuard — Tokenized stock and URL checks on Base</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -1435,7 +1435,6 @@
       </div>
       <div class="brand-title-wrap">
         <span class="brand-title-text">PayGuard</span>
-        <span class="brand-tag">v0.1.0</span>
       </div>
     </a>
     <button class="mobile-menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="landingNavLinks">
@@ -1443,8 +1442,8 @@
     </button>
     <ul class="nav-links" id="landingNavLinks">
       <li><a href="#products">Products</a></li>
-      <li><a href="/agentic">PayGuard Security MCP</a></li>
-      <li><a href="#features">Agent flow</a></li>
+      <li><a href="/agentic">Connect an AI agent</a></li>
+      <li><a href="#features">How it works</a></li>
       <li><a href="/dashboard">Dashboard</a></li>
       <li><a href="/whitepaper">Whitepaper</a></li>
       <li><a href="/faq">FAQ</a></li>
@@ -1465,16 +1464,16 @@
     <div class="hero-content">
       <div class="status-pill">
         <span class="status-dot"></span>
-        <span>BASE-FIRST SECURITY INTELLIGENCE</span>
+        <span>TOKENIZED STOCKS AND URL CHECKS ON BASE</span>
       </div>
 
       <h1 class="hero-title">
-        Check website URLs and Base tokenized stocks
-        <span class="gradient-text">before you trust them.</span>
+        Check a website or a Base tokenized stock
+        <span class="gradient-text">before you act.</span>
       </h1>
 
       <p class="hero-subtitle">
-        PayGuard analyzes submitted URLs for phishing and domain-risk signals, and reviews Base tokenized-stock addresses against issuer references, available contract-security checks, and provider-reported pool liquidity. Each result shows its evidence and what remains unverified. All checks are read-only—no wallet connection, signatures, or transactions.
+        PayGuard checks website addresses for phishing signals and Base tokenized stocks for contract, price and liquidity risks. You can buy or sell a supported stock from your own wallet after you review the checks. PayGuard never holds your keys or funds.
       </p>
 
       <div class="cta-group">
@@ -1482,7 +1481,7 @@
           Launch App <span>&rarr;</span>
         </a>
         <a href="/whitepaper" class="btn-secondary">
-          Read Technical Whitepaper
+          Read the whitepaper
         </a>
       </div>
     </div>
@@ -1494,7 +1493,7 @@
         </div>
         <div>
           <div class="hud-threat-title">&bull; URL CHECK COMPLETE</div>
-          <div class="hud-threat-sub" id="tx-hash">Local URL analysis</div>
+          <div class="hud-threat-sub" >Local URL analysis</div>
         </div>
       </div>
 
@@ -1510,76 +1509,52 @@
     </div>
   </section>
 
-  <!-- Current network support -->
-  <div class="trust-bar">
-    <div class="trust-item">
-      <img src="/assets/logo_base.svg" alt="Base Logo" width="28" height="28" />
-      <span class="trust-name">Base</span>
-    </div>
-    <div class="trust-item">
-      <img src="/assets/logo_bnb.svg" alt="BNB Chain Logo" width="28" height="28" />
-      <span class="trust-name">Not supported</span>
-    </div>
-    <div class="trust-item">
-      <img src="/assets/logo_near.svg" alt="NEAR Logo" width="28" height="28" />
-      <span class="trust-name">Not supported</span>
-    </div>
-    <div class="trust-item">
-      <img src="/assets/logo_robinhood.svg" alt="Robinhood Logo" width="28" height="28" />
-      <span class="trust-name">Not supported</span>
-    </div>
-  </div>
-
-  <!-- Institutional Products Section -->
+  <!-- Products -->
   <section class="section-container" id="products">
-    <h2 class="section-title">One agent. Evidence before action.</h2>
-    <div class="product-grid">
+    <h2 class="section-title">What you can do</h2>
+    <div class="product-grid" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr));">
       <div class="product-card">
         <div>
-          <h3>StockShield Agent</h3>
-          <p>The dashboard agent checks issuer identity, exact Base contract details, pool liquidity, market freshness, and policy outcomes for tokenized stocks. Missing evidence remains visible.</p>
+          <h3>StockShield</h3>
+          <p>Review a Base tokenized stock: issuer reference, exact contract, price against reference NAV, pool liquidity and contract security.</p>
         </div>
-        <a href="/dashboard#agent" class="card-btn">Open StockShield Agent &rarr;</a>
+        <a href="/stockshield" class="card-btn">Open StockShield &rarr;</a>
       </div>
       <div class="product-card">
         <div>
-          <h3>x402 payment preflight</h3>
-          <p>The agent compares network, asset, payee, amount, cumulative spend, and approval thresholds before a payment payload is created. It never signs or settles.</p>
+          <h3>Buy and sell with your wallet</h3>
+          <p>Get a fresh quote, see the checks, then approve in your own wallet. A blocked check sends nothing.</p>
         </div>
-        <a href="/dashboard" class="card-btn">Inspect the Agent &rarr;</a>
+        <a href="/stock-pnl" class="card-btn">Open Stock P&amp;L &rarr;</a>
+      </div>
+      <div class="product-card">
+        <div>
+          <h3>URL Analysis</h3>
+          <p>Check a website address for lookalike domains, phishing and malware signals without opening it.</p>
+        </div>
+        <a href="/dashboard" class="card-btn">Check a URL &rarr;</a>
+      </div>
+      <div class="product-card">
+        <div>
+          <h3>MCP for AI agents</h3>
+          <p>Connect Claude or another MCP client to search stocks, run checks and prepare a buy link that you approve yourself.</p>
+        </div>
+        <a href="/agentic" class="card-btn">Connect your agent &rarr;</a>
       </div>
     </div>
   </section>
 
-  <!-- StockShield Agent Showcase -->
-  <section class="agent-showcase-section" id="agent" aria-labelledby="agent-showcase-title">
-    <div>
-      <div class="agent-showcase-kicker">STOCKSHIELD AGENT · BASE 8453</div>
-      <h2 class="agent-showcase-title" id="agent-showcase-title">A security Agent that <span>shows its work.</span></h2>
-      <p class="agent-showcase-copy">The PayGuard Agent connects AI clients to Base-first security intelligence through MCP. Explore its tools, connect your preferred AI client, and learn how to use the evidence safely. PayGuard remains read-only: it cannot sign, settle, transfer, or trade.</p>
-      <ul class="agent-showcase-points">
-        <li><strong>Input</strong>Base observations</li>
-        <li><strong>Policy</strong>Deterministic checks</li>
-        <li><strong>Output</strong>Advisory evidence</li>
-      </ul>
-      <div class="cta-group" style="margin-top:1.7rem;"><a href="/agentic" class="btn-primary">Explore the Agent &amp; Install MCP <span>&rarr;</span></a><a href="/whitepaper#agent-security-shipped-boundary-and-future-coordination" class="btn-secondary">Read the boundary</a></div>
-    </div>
-    <div class="agent-stage-3d" aria-label="Decorative 3D visualization of evidence flowing through the StockShield Agent">
-      <span class="stage-grid" aria-hidden="true"></span><span class="agent-orbit-3d" aria-hidden="true"></span><span class="agent-orbit-3d orbit-b" aria-hidden="true"></span><span class="agent-orbit-3d orbit-c" aria-hidden="true"></span><span class="agent-core-3d">AGENT</span><span class="agent-node-3d evidence">evidence</span><span class="agent-node-3d policy">policy</span><span class="agent-node-3d advisory">advisory only</span><span class="agent-stage-caption">execution disabled</span>
-    </div>
-  </section>
-
-  <!-- 3-Step Agent Review Flow -->
+  <!-- How a purchase works -->
   <section class="pg-timeline" id="features">
     <!-- Continuous glowing vertical spine -->
     <div class="timeline-spine"></div>
 
-    <!-- Step 1: Receives a security request -->
+    <!-- Step 1 -->
     <div class="timeline-row">
       <div class="timeline-content">
-        <h3>Receives a security request</h3>
-        <p>The agent accepts a tokenized-stock or payment request and keeps the request read-only. It does not open links, sign transactions, or take custody.</p>
-        <a href="/dashboard" class="card-btn">Launch Tool &rarr;</a>
+        <h3>Choose a stock</h3>
+        <p>Pick a Base tokenized stock and the USDC amount. PayGuard identifies it by its exact contract address, not only its ticker.</p>
+        <a href="/stockshield" class="card-btn">Browse stocks &rarr;</a>
       </div>
 
       <div class="timeline-node">
@@ -1600,12 +1575,12 @@
       </div>
     </div>
 
-    <!-- Step 2: Checks Base evidence -->
+    <!-- Step 2 -->
     <div class="timeline-row reverse">
       <div class="timeline-content">
-        <h3>Checks Base evidence</h3>
-        <p>StockShield compares issuer references, contract addresses, market observations, liquidity, and freshness. Missing or incomplete evidence is reported as UNVERIFIED.</p>
-        <a href="/dashboard" class="card-btn">Launch Tool &rarr;</a>
+        <h3>Review the checks</h3>
+        <p>StockShield checks issuer reference, price, liquidity and contract security. A failed or unknown check blocks the trade.</p>
+        <a href="/stockshield" class="card-btn">Open StockShield &rarr;</a>
       </div>
 
       <div class="timeline-node">
@@ -1623,9 +1598,9 @@
     <!-- Step 3: Explains the boundary -->
     <div class="timeline-row">
       <div class="timeline-content">
-        <h3>Explains before you act</h3>
-        <p>The Agent section shows the latest policy event, allowed capabilities, and blocked error code. It remains advisory-only with execution disabled.</p>
-        <a href="/dashboard" class="card-btn">Launch Tool &rarr;</a>
+        <h3>Approve in your wallet</h3>
+        <p>Your wallet shows the transaction and you approve or reject it. PayGuard cannot sign for you.</p>
+        <a href="/stock-pnl" class="card-btn">Open Stock P&amp;L &rarr;</a>
       </div>
 
       <div class="timeline-node">
@@ -1648,44 +1623,18 @@
     </div>
   </section>
 
-  <section class="walkthrough-section" id="walkthrough">
-    <div class="walkthrough-heading">
-      <h2>See PayGuard in action</h2>
-      <p>A short walkthrough of the PayGuard security workspace and its review flow.</p>
-    </div>
-    <div class="walkthrough-frame">
-      <video controls playsinline preload="metadata" poster="/assets/css/download.png" aria-label="PayGuard product walkthrough">
-        <source src="/assets/videos/payguard-walkthrough.mp4" type="video/mp4">
-        Your browser does not support HTML5 video. <a href="/assets/videos/payguard-walkthrough.mp4">Open the PayGuard walkthrough.</a>
-      </video>
-    </div>
-  </section>
-
-  <!-- Footer & Newsletter -->
+  <!-- Footer -->
   <footer>
-    <div class="newsletter-box">
-      <div style="display:inline-flex; align-items:center; gap:0.6rem; margin-bottom:1.2rem;">
-        <div class="logo-badge" style="width:34px; height:34px;">
-          <img src="/assets/payguard-mark.svg" alt="PayGuard Logo" width="20" height="20" />
-        </div>
-        <span style="font-weight:800; font-size:1.3rem; letter-spacing:-0.02em; color:#fff;">PayGuard</span>
-      </div>
-      <h3>Get PayGuard Project Updates</h3>
-      <p>Follow product updates, documentation improvements, and new Base-first security capabilities.</p>
-      <form class="newsletter-form" onsubmit="event.preventDefault(); alert('Subscription signup is not connected yet.');">
-        <input type="email" placeholder="Enter your email..." required />
-        <button type="button" class="btn-primary" style="padding: 0.9rem 1.6rem;" disabled>Email signup unavailable</button>
-      </form>
-    </div>
+
 
     <div class="footer-links-grid">
       <div class="footer-col">
         <h4>Security Platform</h4>
         <ul>
-          <li><a href="/dashboard#agent">StockShield Agent</a></li>
-          <li><a href="#products">x402 payment preflight</a></li>
-          <li><a href="/dashboard">Agent dashboard</a></li>
-          <li><a href="/dashboard#agent">Evidence trail</a></li>
+          <li><a href="/dashboard#agent">StockShield</a></li>
+          <li><a href="#products">Connect an AI agent</a></li>
+          <li><a href="/dashboard">Stock P&amp;L</a></li>
+          <li><a href="/dashboard#agent">URL Analysis</a></li>
         </ul>
       </div>
       <div class="footer-col">
@@ -1708,8 +1657,8 @@
         <h4>Security Commitment</h4>
         <ul style="color:var(--text-muted); font-size:0.86rem; line-height:1.7;">
           <li>Verify Before You Trust</li>
-          <li>Read-Only, Evidence-Based Security</li>
-          <li>Provider-Backed Threat Signals</li>
+          <li>Your Wallet, Your Keys</li>
+          <li>You Approve Every Transaction</li>
         </ul>
       </div>
     </div>
@@ -1719,42 +1668,9 @@
         <img src="/assets/payguard-mark.svg" alt="" width="18" height="18" style="opacity:0.8;" />
         <span>&copy; 2026 PayGuard Platform. All rights reserved.</span>
       </div>
-      <span>Verify Before You Trust &bull; Free Base Ecosystem Security Platform</span>
+      <span>Verify Before You Trust &bull; Base Mainnet</span>
     </div>
   </footer>
-
-  <!-- Demo Onboarding Modal -->
-  <div class="modal-overlay" id="demo-modal">
-    <div class="modal-content">
-      <button class="modal-close" onclick="closeModal()">&times;</button>
-      <h3>Explore PayGuard</h3>
-      <p>Explore the read-only tools and documentation for assessing URLs, Base tokens, wallet addresses, calldata, and x402 payment requests.</p>
-      <form onsubmit="event.preventDefault(); closeModal(); alert('This demo form is a preview and is not connected to a submission service yet.');">
-        <div class="form-group">
-          <label>Full Name</label>
-          <input type="text" placeholder="Your name" required />
-        </div>
-        <div class="form-group">
-          <label>Email Address</label>
-          <input type="email" placeholder="you@example.com" required />
-        </div>
-        <div class="form-group">
-          <label>What would you like to explore?</label>
-          <input type="text" placeholder="Optional" required />
-        </div>
-        <div class="form-group">
-          <label>Primary Focus</label>
-          <select>
-            <option>URL and Domain Analysis</option>
-            <option>Payment Gateway Security</option>
-            <option>DeFi Protocol Risk</option>
-            <option>Blockchain Infrastructure</option>
-          </select>
-        </div>
-        <button type="submit" class="btn-primary" style="width: 100%; justify-content: center; margin-top: 1rem;">Submit Request</button>
-      </form>
-    </div>
-  </div>
 
   <script>
     // 1. Matrix Background Canvas
@@ -1899,20 +1815,6 @@
 
     // Step 2 uses the self-contained PayGuard transaction-monitor animation.
 
-    // Dynamic Tx Hash Updater
-    const txEl = document.getElementById('tx-hash');
-    setInterval(() => {
-      const hex = () => Math.floor(Math.random() * 65535).toString(16).padStart(4, '0');
-      txEl.textContent = `Tx #0x${hex()}...${hex()}`;
-    }, 3500);
-
-    // Modal Handlers
-    function openModal() {
-      document.getElementById('demo-modal').style.display = 'flex';
-    }
-    function closeModal() {
-      document.getElementById('demo-modal').style.display = 'none';
-    }
   </script>
   <script>
     (() => {

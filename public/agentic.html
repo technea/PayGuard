@@ -80,7 +80,7 @@
   <nav class="site-nav" aria-label="Main navigation">
     <a class="brand-link" href="/" aria-label="PayGuard home">
       <span class="logo-badge"><img src="/assets/payguard-mark.svg" alt="" width="25" height="25"></span>
-      <span class="brand-title-wrap"><span class="brand-title-text">PayGuard</span><span class="brand-tag">v0.1.0</span></span>
+      <span class="brand-title-wrap"><span class="brand-title-text">PayGuard</span></span>
     </a>
     <button class="mobile-menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="agenticNavLinks">
       <span></span><span></span><span></span>
@@ -88,7 +88,7 @@
     <ul class="nav-links" id="agenticNavLinks">
       <li><a href="/#products">Products</a></li>
       <li><a href="/agentic" aria-current="page">Agent</a></li>
-      <li><a href="/#features">Agent flow</a></li>
+      <li><a href="/#features">How it works</a></li>
       <li><a href="/dashboard">Dashboard</a></li>
       <li><a href="/whitepaper">Whitepaper</a></li>
       <li><a href="/docs">Docs</a></li>
@@ -103,9 +103,9 @@
     <section class="hero">
       <div class="eyebrow">AI client setup</div>
       <h1>Bring Base security intelligence into your AI agent.</h1>
-      <p class="lead">Connect Claude and other MCP-compatible clients to PayGuard's remote Model Context Protocol server. Your agent can call existing URL, address, token, payment-policy and StockShield tools and inspect their structured evidence.</p>
+      <p class="lead">Connect Claude and other MCP-compatible clients to PayGuard's remote Model Context Protocol server. Your agent can check websites, tokens and tokenized stocks, and prepare a buy link that you review and approve in your own wallet.</p>
       <div class="endpoint"><div><small style="display:block;color:var(--muted)">REMOTE MCP SERVER · STREAMABLE HTTP</small><code id="mcp-url">https://pay-guard-orcin.vercel.app/mcp</code></div><button class="copy" id="copy-url" type="button">Copy endpoint</button></div>
-      <p><strong>26 tools when StockShield tools are enabled:</strong> 15 core PayGuard tools and 11 StockShield tools.</p>
+      <p><strong>43 tools</strong> for security checks, stock research, risk calculators and trade preparation.</p>
     </section>
     <section class="grid" aria-label="Agent capabilities">
       <article class="card"><strong>URL &amp; domain checks</strong>Analyze phishing, look-alike and impersonation signals without opening the submitted URL.</article>
@@ -118,20 +118,18 @@
       <div class="steps">
         <article class="step"><div><h3>Open connector settings</h3><p>In Claude Desktop, open <strong>Settings → Connectors</strong>, choose the option to add a custom connector, and select a remote MCP server.</p></div></article>
         <article class="step"><div><h3>Enter the PayGuard endpoint</h3><p>Paste <code>https://pay-guard-orcin.vercel.app/mcp</code> as the server URL. Use the remote HTTP / Streamable HTTP transport option when the client asks.</p></div></article>
-        <article class="step"><div><h3>Set authentication</h3><p>Choose Bearer token authentication and enter the access token issued to you by the PayGuard operator. The request must send <code>Authorization: Bearer YOUR_TOKEN</code>.</p></div></article>
         <article class="step"><div><h3>Save and discover tools</h3><p>Save the connector, reopen or refresh the chat, and confirm that PayGuard tools are listed as available to Claude.</p></div></article>
         <article class="step"><div><h3>Ask the agent to inspect something</h3><p>Try: “Search the Base tokenized-stock directory for AAPLc, then inspect its issuer identity, price, liquidity and NAV. Keep every unavailable field explicit.”</p></div></article>
       </div>
     </section>
     <section>
       <h2>Connect from another MCP client</h2>
-      <p>In Cursor, Claude Code, Codex or another client, add a remote MCP server with the same endpoint and configure the same Bearer authorization header using the client's secure credential store or environment-variable support.</p>
+      <p>In Cursor, Claude Code, Codex or another client, add a remote MCP server with the same endpoint. No token or account is needed.</p>
       <span class="code">Server URL: https://pay-guard-orcin.vercel.app/mcp
-Transport: Streamable HTTP
-Header: Authorization: Bearer &lt;access-token-issued-to-you&gt;</span>
-      <p>Do not commit credentials to source control, paste them into shared prompts, or expose them in browser-side code. If your client only supports local stdio MCP and not remote HTTP MCP, use a supported remote connector or run the open-source server locally following the repository's developer instructions.</p>
+Transport: Streamable HTTP</span>
+      <p>If your client supports only local stdio MCP, run the server locally by following the instructions in the repository.</p>
     </section>
-    <div class="notice warn"><strong>Access is authenticated.</strong> PayGuard's production MCP endpoint requires a valid token. A missing token returns HTTP 401 by design. The server's <code>MCP_AUTH_TOKEN</code> is an operator secret; it is not published here. Request an individual access token from the PayGuard operator before connecting. Never share a server secret publicly.</div>
+    <div class="notice warn"><strong>No login needed.</strong> The connector never signs or sends a transaction. Never paste a private key or seed phrase into a chat.</div>
     <section>
       <h2>Example prompts</h2>
       <span class="code">Search the Base stock directory for NVDAc and return the exact matched contract address.</span>
@@ -141,7 +139,7 @@ Header: Authorization: Bearer &lt;access-token-issued-to-you&gt;</span>
     </section>
     <section style="margin:38px 0">
       <h2>Security boundary</h2>
-      <p>PayGuard MCP is read-only and advisory. It does not connect to your wallet, request a signature, approve tokens, submit transactions, transfer assets, trade or settle payments. Calculator outputs are based on your supplied assumptions. Provider-reported price and liquidity are observations, not guaranteed executable depth. A successful tool call is not proof that an asset, domain or transaction is safe.</p>
+      <p>PayGuard MCP never signs or sends anything. To buy a stock it gives you a PayGuard link, and you approve the transaction in your own wallet. Calculator outputs are based on your supplied assumptions. Provider-reported price and liquidity are observations, not guaranteed executable depth. A successful tool call is not proof that an asset, domain or transaction is safe.</p>
       <p>Always inspect the evidence source, timestamp, status and limitations. Treat <code>UNVERIFIED</code>, <code>NOT_CHECKED</code>, stale or missing data as unknown—not as a pass.</p>
     </section>
   </main>
