@@ -1858,9 +1858,15 @@ body.whitepaper-page[data-theme="dark"] .whitepaper-theme-toggle:hover {
     }
     html.docs-route body .doc-content pre { white-space:pre !important; }
     html.docs-route body .doc-content table {
+      display:block !important; width:100% !important;
+      min-width:0 !important; max-width:100% !important;
+      overflow-x:auto !important; margin:0 !important;
+    }
+    html.docs-route body .doc-content .table-scroll table {
       display:table !important; width:max-content !important;
       min-width:100% !important; max-width:none !important;
-      margin:0 !important; border-collapse:separate !important;
+      overflow:visible !important; margin:0 !important;
+      border-collapse:separate !important;
     }
     html.docs-route body .doc-content :is(th,td) {
       max-width: min(72vw, 360px); overflow-wrap:anywhere;
