@@ -339,6 +339,57 @@ body.pg-stockshield-workspace .ss-main > .ss-intro {
   .pg-workspace-sidebar .pg-sidebar-route-links.pg-workspace-nav {
     display:none !important;
   }
+  html body .pg-workspace-sidebar .pg-sidebar-route-links,
+  html body .pg-workspace-sidebar .pg-sidebar-route-links.pg-workspace-nav,
+  html body.pg-unified-workspace .pg-workspace-sidebar .pg-sidebar-route-links.pg-workspace-nav,
+  html body .pg-workspace-sidebar .pg-sidebar-route-links > .pg-sidebar-link,
+  html body.pg-unified-workspace .pg-workspace-sidebar .pg-sidebar-route-links.pg-workspace-nav > .pg-sidebar-link.pg-workspace-link,
+  html body .agent-sidebar.pg-workspace-sidebar .pg-sidebar-route-links,
+  html body .agent-sidebar.pg-workspace-sidebar .pg-sidebar-route-links .pg-sidebar-link {
+    display:none !important;
+    visibility:hidden !important;
+    height:0 !important;
+    min-height:0 !important;
+    margin:0 !important;
+    padding:0 !important;
+    overflow:hidden !important;
+    pointer-events:none !important;
+  }
+  /* Keep the light/dark mode toggle visible on every workspace, including StockShield. */
+  html body .pg-workspace-sidebar .pg-theme-toggle,
+  html body .workspace-shell .pg-theme-toggle,
+  html body .ss-shell .pg-theme-toggle {
+    display:inline-flex !important;
+    visibility:visible !important;
+  }
+  html body .ss-shell:has(>.pg-workspace-sidebar) > .pg-workspace-sidebar {
+    display:flex !important;
+    flex-direction:row !important;
+    align-items:center !important;
+    gap:8px !important;
+  }
+  html body .ss-shell:has(>.pg-workspace-sidebar) > .pg-workspace-sidebar > .pg-sidebar-brand {
+    display:flex !important;
+    order:2 !important;
+    flex:0 0 auto !important;
+    margin:0 !important;
+    padding:0 !important;
+    border:0 !important;
+    background:transparent !important;
+  }
+  html body .ss-shell:has(>.pg-workspace-sidebar) > .pg-workspace-sidebar > .pg-sidebar-brand > img,
+  html body .ss-shell:has(>.pg-workspace-sidebar) > .pg-workspace-sidebar > .pg-sidebar-brand > span {
+    display:none !important;
+  }
+  html body .ss-shell:has(>.pg-workspace-sidebar) > .pg-workspace-sidebar > .pg-sidebar-brand > .pg-sidebar-brand-actions {
+    display:flex !important;
+    margin:0 !important;
+    padding:0 !important;
+  }
+  html body .ss-shell:has(>.pg-workspace-sidebar) > .pg-workspace-sidebar > .pg-mobile-workspace-switcher {
+    order:1 !important;
+    flex:1 1 auto !important;
+  }
   .pg-workspace-sidebar .pg-mobile-workspace-switcher {
     display:block !important;
     position:relative !important;
