@@ -307,7 +307,7 @@ button:active:not(:disabled), [role="button"]:active { transform: translateY(1px
   .agent-sidebar .pg-sidebar-label,
   .agent-sidebar .pg-sidebar-foot { display: none !important; }
   .agent-sidebar .module-nav-bar,
-  .agent-sidebar .pg-sidebar-route-links,
+  .agent-sidebar:not(.pg-workspace-sidebar) .pg-sidebar-route-links,
   .agent-sidebar .pg-stockshield-group {
     display: contents !important;
   }

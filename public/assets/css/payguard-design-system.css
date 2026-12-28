@@ -925,27 +925,8 @@ body.pg-unified-workspace .pg-stock-url-layout > .workspace {
     height: 38px !important;
     min-height: 38px !important;
   }
-  body.pg-unified-workspace .pg-sidebar-route-links.pg-workspace-nav {
-    display: flex !important;
-    flex: 0 0 auto !important;
-    align-items: center !important;
-    gap: 6px !important;
-    width: max-content !important;
-    min-width: max-content !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    overflow: visible !important;
-  }
+  body.pg-unified-workspace .pg-sidebar-route-links.pg-workspace-nav,
   body.pg-unified-workspace .pg-sidebar-route-links.pg-workspace-nav > .pg-sidebar-link.pg-workspace-link {
-    display: flex !important;
-    flex: 0 0 auto !important;
-    width: auto !important;
-    min-width: max-content !important;
-    min-height: 40px !important;
-    height: 40px !important;
-    max-height: 40px !important;
-    padding: 0 12px !important;
-    white-space: nowrap !important;
-    font-size: 12px !important;
+    display: none !important;
   }
 }
