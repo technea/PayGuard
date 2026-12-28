@@ -13,10 +13,33 @@
   <link rel="stylesheet" href="/assets/css/calculators.css">
   <script type="module" src="/assets/js/calculators-ui.js"></script>
   <link rel="stylesheet" href="/assets/css/payguard-design-system.css?v=icon-only-theme-20261219">
+  <link rel="stylesheet" href="/assets/site-navigation.css?v=20261228">
 </head>
 
 <body>
   <a class="skip-link" href="#calculator-main">Skip to calculators</a>
+  <nav class="pg-site-nav" aria-label="Primary navigation">
+  <a href="/" class="brand-link" aria-label="PayGuard home">
+    <span class="logo-badge"><img src="/assets/payguard-mark.svg" alt="PayGuard" width="25" height="25"></span>
+    <span class="brand-title-wrap"><span class="brand-title-text">PayGuard</span></span>
+  </a>
+  <button class="mobile-menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="siteNavLinks">
+    <span></span><span></span><span></span>
+  </button>
+  <ul class="nav-links" id="siteNavLinks">
+    <li><a href="/#products">Products</a></li>
+    <li><a href="/agentic">Connect an AI agent</a></li>
+    <li><a href="/#features">How it works</a></li>
+    <li><a href="/dashboard">Dashboard</a></li>
+    <li><a href="/whitepaper">Whitepaper</a></li>
+    <li><a href="/faq">FAQ</a></li>
+  </ul>
+  <div class="nav-actions">
+    <div class="nav-status"><span class="nav-pulse"></span><span>Base Mainnet</span></div>
+    
+    <a href="/dashboard" id="site-nav-launch-app" class="nav-cta">Launch App <span aria-hidden="true">→</span></a>
+  </div>
+</nav>
   <div class="calc-app">
 
     <main id="calculator-main" class="calc-main">
@@ -244,5 +267,6 @@
       <footer class="page-footer"><span>StockShield prices and liquidity are indicative reference observations, not executable quotes.</span><span>PayGuard provides scenario estimates only. It does not connect to wallets, place orders, sign transactions or submit transactions. Outputs are not investment recommendations.</span></footer>
     </main>
   </div>
+  <script src="/assets/site-navigation.js?v=20261228" defer></script>
 </body>
 </html>
