@@ -86,7 +86,7 @@ function initializeShellAt(pathname) {
   const document = {
     readyState: "complete",
     documentElement: { dataset: { theme: "light" }, classList: { toggle() {} } },
-    body: { classList: { add: (name) => bodyClasses.add(name) } },
+    body: { classList: { add: (...names) => names.forEach((name) => bodyClasses.add(name)) } },
     querySelector(selector) {
       if (selector === ".workspace-shell" || selector === "body > .workspace-shell") {
         return pathname === "/dashboard" ? workspaceShell : null;
@@ -113,7 +113,7 @@ test("Agent shell is route-scoped and cannot constrain or relabel the URL dashbo
   assert.equal(dashboard.insertedSidebars.length, 0);
 
   const agent = initializeShellAt("/agent");
-  assert.equal(agent.bodyClasses.has("pg-agent-workspace"), true);
+  assert.equal(agent.bodyClasses.has("pg-unified-workspace"), true);\n  assert.equal(agent.bodyClasses.has("pg-agent-workspace"), true);
   assert.equal(agent.insertedSidebars.length, 1);
 
   const stockPnl = initializeShellAt("/stock-pnl");
