@@ -51,3 +51,21 @@
   .pg-site-nav .brand-title-text { font-size:1rem !important; }
 }
 @media(prefers-reduced-motion:reduce) { .pg-site-nav *, .pg-site-nav *::before, .pg-site-nav *::after { transition:none !important; animation:none !important; } }
+
+/* Keep the exact landing-page mark treatment on documentation routes too. */
+body.whitepaper-page .pg-site-nav .logo-badge {
+  background:linear-gradient(135deg,rgba(0,245,212,.2),rgba(59,130,246,.2)) !important;
+  border:1px solid rgba(0,245,212,.35) !important;
+  box-shadow:0 0 20px rgba(0,245,212,.25) !important;
+}
+body.whitepaper-page .pg-site-nav .logo-badge img,
+body.faq-page .pg-site-nav .logo-badge img { filter:none !important; }
+body.whitepaper-page[data-theme="dark"] .pg-site-nav .logo-badge {
+  background:linear-gradient(135deg,rgba(0,245,212,.2),rgba(59,130,246,.2)) !important;
+  border-color:rgba(0,245,212,.35) !important;
+}
+body.faq-page .pg-site-nav .logo-badge {
+  background:linear-gradient(135deg,rgba(0,245,212,.2),rgba(59,130,246,.2)) !important;
+  border-color:rgba(0,245,212,.35) !important;
+  box-shadow:0 0 20px rgba(0,245,212,.25) !important;
+}
