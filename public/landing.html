@@ -11,6 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700;750;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/css/payguard-design-system.css?v=light-institutional-20261228" />
   <link rel="stylesheet" href="/assets/site-navigation.css?v=brand-logo-theme-20261228" />
   <style>
     :root {
@@ -40,6 +41,15 @@
 
     *, *::before, *::after { box-sizing: border-box; }
     html { scroll-behavior: smooth; scroll-padding-top: 90px; background: var(--canvas); }
+    html:has(body.payguard-landing), body.payguard-landing {
+      background-color: var(--canvas) !important;
+      background-image: none !important;
+      color: var(--navy) !important;
+      font-family: var(--font-ui) !important;
+    }
+    html body.payguard-landing *:not(code):not(pre):not(kbd):not(samp) { font-family: var(--font-ui) !important; }
+    html body.payguard-landing :where(code,pre,kbd,samp) { font-family: var(--font-mono) !important; }
+    body.payguard-landing main { width: 100% !important; max-width: none !important; margin: 0 auto !important; padding: 0 !important; gap: 0 !important; }
     body.payguard-landing {
       margin: 0;
       min-width: 320px;
