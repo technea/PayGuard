@@ -55,7 +55,7 @@ test("Stock URL status cards and inputs remain full-width and unclipped on phone
 
 test("the public landing route uses a scoped institutional light theme", () => {
   assert.match(landing, /<html lang="en" data-theme="light">/);
-  assert.match(landing, /payguard-design-system\\.css\\?v=[a-z0-9-]+/);
+  assert.match(landing, /payguard-design-system\.css\?v=[a-z0-9-]+/);
   assert.match(landing, /payguard-landing/);
   assert.match(landing, /--canvas:\\s*#ffffff/i);
   assert.match(landing, /--surface:\\s*#f7f9fc/i);
