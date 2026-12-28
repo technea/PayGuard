@@ -113,7 +113,8 @@ test("Agent shell is route-scoped and cannot constrain or relabel the URL dashbo
   assert.equal(dashboard.insertedSidebars.length, 0);
 
   const agent = initializeShellAt("/agent");
-  assert.equal(agent.bodyClasses.has("pg-unified-workspace"), true);\n  assert.equal(agent.bodyClasses.has("pg-agent-workspace"), true);
+  assert.equal(agent.bodyClasses.has("pg-unified-workspace"), true);
+  assert.equal(agent.bodyClasses.has("pg-agent-workspace"), true);
   assert.equal(agent.insertedSidebars.length, 1);
 
   const stockPnl = initializeShellAt("/stock-pnl");
