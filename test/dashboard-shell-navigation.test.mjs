@@ -49,6 +49,7 @@ test("mobile workspace selector is shared, closed by default, and available on e
   assert.ok(shell.includes('selector.className = "pg-mobile-workspace-switcher"'));
   assert.ok(shell.includes("selector.innerHTML = '<summary aria-label=\"Switch workspace\""));
   assert.ok(shell.includes("sidebar.appendChild(selector)"));
+  assert.ok(shell.includes("addMobileWorkspaceSwitcher(sidebar)"));
   assert.doesNotMatch(shell, /selector\.open\s*=/);
   for (const [path, label] of [["/dashboard", "URL Analysis"], ["/stockshield", "StockShield"], ["/stock-url-analysis", "Stock URL Analysis"], ["/agent", "Agent"], ["/stock-pnl", "Stock P&L"]]) {
     assert.ok(shell.includes(path), "Mobile selector is missing " + path);
