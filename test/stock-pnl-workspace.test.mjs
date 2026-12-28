@@ -35,17 +35,15 @@ test("Stock P&L contains wallet, purchase, holdings, activity and verified P&L s
   for (const id of [
     "connectWalletBtn", "walletStatus", "swapStock", "swapAmount",
     "getSwapQuoteBtn", "executeBuyBtn", "getSellQuoteBtn", "executeSellBtn",
-    "getX402BuyQuoteBtn", "getX402SellQuoteBtn", "walletDashboardStatus",
+    "walletDashboardStatus",
     "portfolioHoldings", "walletActivity", "walletPnlSummary", "walletPnlRows"
   ]) assert.match(page, new RegExp('id="' + id + '"'));
   assert.match(page, /Connect your Base wallet/);
   assert.match(page, /Buy a tokenized stock/);
   assert.match(page, /Sell a tokenized stock/);
-  assert.match(page, /price \+ firm quote pair/);
   assert.match(page, /My portfolio &amp; transaction activity/);
   assert.match(page, /Stock P&amp;L/);
-  assert.match(page, /0x x402 payment verification/);
-  assert.match(page, /REQUIRED BEFORE WALLET TRADE/);
+  assert.doesNotMatch(page, /x402|0\.02|Pay \$/i);
 });
 
 test("purchase path keeps wallet approval, Base checks and exact allowance safeguards", () => {
@@ -66,11 +64,10 @@ test("purchase path keeps wallet approval, Base checks and exact allowance safeg
   assert.match(script, /assertReadySellGate/);
   assert.match(script, /buildExactStockApprovalTransaction/);
   assert.match(script, /extractVerifiedSellFill/);
-  assert.match(script, /requestZeroExX402PriceAndQuote/);
-  assert.match(script, /requestX402PriceAndQuote\("BUY"\)/);
-  assert.match(script, /requestX402PriceAndQuote\("SELL"\)/);
-  assert.match(script, /x402PaidContextMatches\("BUY"/);
-  assert.match(script, /x402PaidContextMatches\("SELL"/);
+  assert.match(server, /prepareStockSellQuote\(input, \{/);
+  const sellRoute = server.slice(server.indexOf('parsed.pathname === "/api/stockshield/sell-quote"'), server.indexOf('parsed.pathname === "/api/stockshield/buy-status"'));
+  assert.doesNotMatch(sellRoute, /verifyStockShieldX402QuoteProof|x402Proof|statusCode = 402/);
+  assert.doesNotMatch(script, /x402|0\.02/i);
   assert.doesNotMatch(script, /privateKey|mnemonic|seedPhrase/i);
   assert.doesNotMatch(stockShield, /eth_sendTransaction|Buy stock|Review &amp; Buy/i);
 });
