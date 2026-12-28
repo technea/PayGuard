@@ -81,10 +81,8 @@
     if (!sidebar || sidebar.querySelector(".pg-mobile-workspace-switcher")) return;
     const activePath = location.pathname.replace(/\/+$/, "") || "/";
     const active = workspaceLinks.find(([href]) => href === activePath) || workspaceLinks[0];
-    const links = workspaceLinks.map(([href, label, markup]) => {
-      let item = markup
-        .replace("pg-sidebar-link pg-workspace-link", "pg-sidebar-link pg-mobile-workspace-link")
-        ;
+    const links = workspaceLinks.map(([href, , markup]) => {
+      let item = markup.replace("pg-sidebar-link pg-workspace-link", "pg-sidebar-link pg-mobile-workspace-link");
       if (href === active[0]) item = item.replace("<a ", '<a aria-current="page" ');
       return item;
     }).join("");
