@@ -1694,40 +1694,46 @@
     .pg-cap .card-btn { margin-top: auto; }
 
     .pg-mcp {
-      display: grid;
-      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-      gap: 2.5rem;
-      align-items: center;
-      padding-top: 2rem;
-      padding-bottom: 4.5rem;
+      display: block;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 2.25rem 2rem 4.5rem;
     }
+    .pg-mcp-head { max-width: 44rem; }
     .pg-mcp .status-pill { margin-bottom: 1rem; }
-    .pg-mcp-copy p { color: #94a3b8; line-height: 1.55; }
+    .pg-mcp-copy h2 { margin: 0 0 0.65rem; }
+    .pg-mcp-copy > p { margin: 0 0 1rem; color: #94a3b8; line-height: 1.55; }
+    .mcp-endpoint { margin-bottom: 0; }
     .pg-mcp-steps {
-      margin: 1.2rem 0 1.4rem;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.75rem;
+      margin: 1.15rem 0;
       padding: 0;
       list-style: none;
     }
     .pg-mcp-steps li {
-      display: grid;
-      grid-template-columns: 1.6rem minmax(0, 1fr);
-      gap: 0.65rem;
-      margin-bottom: 0.85rem;
+      display: block;
+      margin: 0;
+      padding: 0.9rem 0.95rem;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 12px;
+      background: rgba(8, 12, 16, 0.72);
       color: #cbd5e1;
-      font-size: 0.92rem;
+      font-size: 0.9rem;
       line-height: 1.45;
     }
     .pg-mcp-steps span {
+      display: block;
+      margin-bottom: 0.35rem;
       color: #6fcfc2;
-      font: 500 0.72rem/1.4 "Geist Mono", ui-monospace, monospace;
+      font: 500 0.68rem/1 "Geist Mono", ui-monospace, monospace;
+      letter-spacing: 0.08em;
     }
     .mcp-endpoint {
       display: flex;
-      align-items: center;
-      gap: 0.6rem;
       width: fit-content;
       max-width: 100%;
-      margin-bottom: 1.2rem;
       padding: 0.55rem 0.7rem;
       border: 1px solid rgba(0, 245, 212, 0.22);
       border-radius: 10px;
@@ -1737,50 +1743,59 @@
       overflow-wrap: anywhere;
     }
     .mcp-stage {
-      padding: 1.25rem 1.1rem 1.1rem;
+      margin-top: 0.35rem;
+      padding: 0.9rem;
       border: 1px solid rgba(148, 163, 184, 0.16);
       border-radius: 16px;
       background: rgba(5, 8, 12, 0.9);
     }
-    .mcp-flow {
+    .mcp-stage-bar {
       display: flex;
-      align-items: stretch;
-      gap: 0;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 0.8rem;
+      color: #94a3b8;
+      font: 500 0.72rem/1.4 "Geist Mono", ui-monospace, monospace;
     }
-    .mcp-node {
-      flex: 1 1 0;
+    .mcp-stage-bar strong { color: #e2e8f0; font-weight: 500; }
+    .mcp-session {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 32px minmax(0, 1.15fr) 32px minmax(0, 0.95fr);
+      align-items: stretch;
+    }
+    .mcp-card {
       min-width: 0;
-      padding: 0.85rem 0.7rem;
+      padding: 0.8rem 0.75rem;
       border: 1px solid rgba(148, 163, 184, 0.2);
       border-radius: 12px;
       background: #0b1117;
-    }
-    .mcp-node strong, .mcp-boundary strong {
-      display: block;
-      margin: 0.35rem 0 0.2rem;
-      color: #f8fafc;
-      font-size: 0.92rem;
-      font-weight: 500;
-      letter-spacing: -0.02em;
-    }
-    .mcp-node em, .mcp-boundary em {
-      display: block;
-      color: #94a3b8;
-      font-size: 0.75rem;
-      font-style: normal;
-      line-height: 1.4;
     }
     .mcp-k {
       color: #6fcfc2;
       font: 500 0.64rem/1 "Geist Mono", ui-monospace, monospace;
       letter-spacing: 0.08em;
     }
-    .mcp-rail {
+    .mcp-card p { margin: 0.45rem 0 0; color: #e2e8f0; font-size: 0.88rem; line-height: 1.4; }
+    .mcp-log { margin: 0.45rem 0 0; padding: 0; list-style: none; }
+    .mcp-log li {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.6rem;
+      padding: 0.38rem 0;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      color: #94a3b8;
+      font-size: 0.78rem;
+      opacity: 0.4;
+    }
+    .mcp-log li.is-on { opacity: 1; color: #e2e8f0; }
+    .mcp-log b { font-weight: 500; }
+    .mcp-log em { font-style: normal; color: #6fcfc2; }
+    .mcp-log em.held { color: #fda4af; }
+    .mcp-link {
       position: relative;
-      flex: 0 0 28px;
       align-self: center;
       height: 2px;
-      background: rgba(0, 245, 212, 0.28);
+      background: rgba(0, 245, 212, 0.35);
     }
     .mcp-packet {
       position: absolute;
@@ -1793,35 +1808,41 @@
       box-shadow: 0 0 10px #00f5d4;
       transform: translate(-50%, -50%);
     }
-    .mcp-caption {
-      min-height: 2.6em;
-      margin: 0.9rem 0 0.85rem;
-      color: #e2e8f0;
-      font-size: 0.92rem;
-      line-height: 1.4;
-    }
     .mcp-boundary {
-      padding: 0.85rem 0.9rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-top: 0.75rem;
+      padding: 0.75rem 0.85rem;
       border: 1px dashed rgba(255, 51, 95, 0.45);
       border-radius: 12px;
       background: rgba(255, 51, 95, 0.05);
     }
+    .mcp-boundary strong { color: #f8fafc; font-size: 0.92rem; font-weight: 500; }
+    .mcp-boundary p { margin: 0.15rem 0 0; color: #cbd5e1; font-size: 0.8rem; line-height: 1.4; }
+    .pg-mcp .btn-primary { margin-top: 1rem; }
     @media (max-width: 1100px) {
       .pg-coverage-grid { grid-template-columns: 1fr 1fr; }
-      .pg-mcp { grid-template-columns: 1fr; gap: 1.5rem; padding-inline: 1.25rem; }
       .pg-coverage { padding-inline: 1.25rem; }
+      .pg-mcp { padding-inline: 1.25rem; }
+    }
+    @media (max-width: 900px) {
+      .pg-mcp-steps { grid-template-columns: 1fr; }
+      .mcp-session { grid-template-columns: 1fr; justify-items: center; gap: 0; }
+      .mcp-card { width: min(100%, 28rem); }
+      .mcp-link { width: 2px; height: 16px; }
+      .mcp-stage-bar { flex-direction: column; gap: 0.25rem; }
+      .mcp-boundary { flex-direction: column; align-items: flex-start; }
     }
     @media (max-width: 760px) {
       .pg-coverage, .pg-mcp { padding-inline: 1rem; }
       .pg-coverage-grid { grid-template-columns: 1fr; }
-      .mcp-flow { flex-direction: column; align-items: center; }
-      .mcp-node { width: min(100%, 280px); }
-      .mcp-rail { flex: 0 0 22px; width: 2px; height: 22px; }
-      .mcp-packet { top: 0; left: 50%; }
       .mcp-endpoint { width: 100%; }
     }
     @media (prefers-reduced-motion: reduce) {
       .mcp-packet { display: none; }
+      .mcp-log li { opacity: 1; }
     }
   </style>
 
@@ -2048,44 +2069,56 @@
 
   <section class="pg-mcp" id="mcp" aria-labelledby="mcp-title">
     <div class="pg-mcp-copy">
-      <div class="status-pill"><span class="status-dot"></span><span>Model Context Protocol</span></div>
-      <h2 id="mcp-title">Claude asks. PayGuard answers. You still sign.</h2>
-      <p>Connect Claude to the remote MCP server. The agent can check a URL, a token or a tokenized stock. It cannot approve a transaction, and it never receives your keys.</p>
-      <code class="mcp-endpoint">https://pay-guard-orcin.vercel.app/mcp</code>
+      <div class="pg-mcp-head">
+        <div class="status-pill"><span class="status-dot"></span><span>Model Context Protocol</span></div>
+        <h2 id="mcp-title">Claude asks. PayGuard answers. You still sign.</h2>
+        <p>Connect Claude to the remote MCP server. The agent can check a URL, a token or a tokenized stock. It cannot approve a transaction, and it never receives your keys.</p>
+        <code class="mcp-endpoint">https://pay-guard-orcin.vercel.app/mcp</code>
+      </div>
       <ol class="pg-mcp-steps">
-        <li><span>01</span><div>In Claude Desktop, open Settings, then Connectors. Add a custom connector and choose a remote MCP server.</div></li>
-        <li><span>02</span><div>Paste the endpoint above. When the client asks, use Streamable HTTP. No token or account is required.</div></li>
-        <li><span>03</span><div>Save, refresh the chat, and ask Claude to inspect a stock or a URL. Cursor, Claude Code and Codex use the same endpoint.</div></li>
+        <li><span>01</span>In Claude Desktop, open Settings, then Connectors. Add a custom connector and choose a remote MCP server.</li>
+        <li><span>02</span>Paste the endpoint. When the client asks, use Streamable HTTP. No token or account is required.</li>
+        <li><span>03</span>Save, refresh the chat, and ask Claude to inspect a stock or a URL. Cursor, Claude Code and Codex use the same endpoint.</li>
       </ol>
-      <a href="/agentic" class="btn-primary">Open agent setup <span>&rarr;</span></a>
     </div>
-    <div class="mcp-stage" aria-hidden="false">
-      <div class="mcp-flow" id="mcp-flow">
-        <article class="mcp-node" data-mcp-node>
-          <span class="mcp-k">CLIENT</span>
-          <strong>Claude</strong>
-          <em>Sends a check request</em>
+    <div class="mcp-stage">
+      <div class="mcp-stage-bar">
+        <span>SESSION</span>
+        <strong id="mcp-caption">Claude sends a check. Nothing is signed.</strong>
+      </div>
+      <div class="mcp-session">
+        <article class="mcp-card">
+          <span class="mcp-k">CLAUDE</span>
+          <p>Inspect AAPLc. Keep unknown fields explicit. Do not sign.</p>
         </article>
-        <div class="mcp-rail" data-mcp-rail><i class="mcp-packet"></i></div>
-        <article class="mcp-node" data-mcp-node>
-          <span class="mcp-k">SERVER</span>
-          <strong>PayGuard MCP</strong>
-          <em>Streamable HTTP</em>
+        <div class="mcp-link"><i class="mcp-packet"></i></div>
+        <article class="mcp-card">
+          <span class="mcp-k">PAYGUARD MCP</span>
+          <ul class="mcp-log">
+            <li data-mcp-tool><b>stock.search</b><em>matched</em></li>
+            <li data-mcp-tool><b>stock.inspect</b><em>issuer, price</em></li>
+            <li data-mcp-tool><b>url.check</b><em>not called</em></li>
+          </ul>
         </article>
-        <div class="mcp-rail" data-mcp-rail><i class="mcp-packet"></i></div>
-        <article class="mcp-node" data-mcp-node>
-          <span class="mcp-k">TOOLS</span>
-          <strong>Checks</strong>
-          <em>URL, token, StockShield</em>
+        <div class="mcp-link"><i class="mcp-packet"></i></div>
+        <article class="mcp-card">
+          <span class="mcp-k">EVIDENCE</span>
+          <ul class="mcp-log">
+            <li data-mcp-evidence><b>Contract</b><em>verified</em></li>
+            <li data-mcp-evidence><b>Liquidity</b><em>observed</em></li>
+            <li data-mcp-evidence><b>Signature</b><em class="held">not requested</em></li>
+          </ul>
         </article>
       </div>
-      <p class="mcp-caption" id="mcp-caption">Claude sends a check. Nothing is signed.</p>
       <div class="mcp-boundary" data-mcp-boundary>
-        <span class="mcp-k">OUTSIDE THE SESSION</span>
+        <div>
+          <span class="mcp-k">OUTSIDE THE SESSION</span>
+          <p>Your wallet is outside the session. No signature is requested.</p>
+        </div>
         <strong>Your wallet</strong>
-        <em>The agent can hand you a PayGuard link. It cannot sign, and you should never paste a key into the chat.</em>
       </div>
     </div>
+    <a href="/agentic" class="btn-primary">Open agent setup <span>&rarr;</span></a>
   </section>
 
   <!-- Footer -->
@@ -2286,7 +2319,8 @@
   <script>
     (function () {
       var caption = document.getElementById("mcp-caption");
-      var nodes = document.querySelectorAll("[data-mcp-node]");
+      var tools = document.querySelectorAll("[data-mcp-tool]");
+      var evidence = document.querySelectorAll("[data-mcp-evidence]");
       var packets = document.querySelectorAll(".mcp-packet");
       var boundary = document.querySelector("[data-mcp-boundary]");
       var lines = [
@@ -2295,33 +2329,47 @@
         "Evidence comes back. Unknown stays unknown.",
         "Your wallet is outside the session. No signature is requested."
       ];
+      if (!caption) return;
       var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (!caption || !window.gsap || reduced || !packets.length) {
-        if (caption) caption.textContent = lines[3];
+      function mark(list, on) {
+        list.forEach(function (el) { el.classList.toggle("is-on", on); });
+      }
+      if (!window.gsap || reduced || !packets.length) {
+        caption.textContent = lines[3];
+        mark(tools, true);
+        mark(evidence, true);
         return;
       }
-      function vertical() {
-        return window.matchMedia("(max-width: 760px)").matches;
+      var timeline;
+      function build() {
+        if (timeline) timeline.kill();
+        gsap.set(packets, { x: 0, y: 0 });
+        mark(tools, false);
+        mark(evidence, false);
+        var narrow = window.matchMedia("(max-width: 900px)").matches;
+        timeline = gsap.timeline({ repeat: -1, repeatDelay: 0.45 });
+        timeline.call(function () { caption.textContent = lines[0]; });
+        timeline.to(packets[0], { x: narrow ? 0 : 24, y: narrow ? 12 : 0, duration: 0.5, ease: "power1.inOut" });
+        timeline.call(function () { caption.textContent = lines[1]; });
+        tools.forEach(function (el) {
+          timeline.call(function () { el.classList.add("is-on"); }, null, "+=0.14");
+        });
+        timeline.to(packets[1], { x: narrow ? 0 : 24, y: narrow ? 12 : 0, duration: 0.5, ease: "power1.inOut" });
+        timeline.call(function () { caption.textContent = lines[2]; });
+        evidence.forEach(function (el) {
+          timeline.call(function () { el.classList.add("is-on"); }, null, "+=0.12");
+        });
+        timeline.call(function () { caption.textContent = lines[3]; });
+        if (boundary) timeline.fromTo(boundary, { opacity: 0.7 }, { opacity: 1, duration: 0.3, yoyo: true, repeat: 1 });
+        timeline.set(packets, { x: 0, y: 0 });
+        timeline.call(function () { mark(tools, false); mark(evidence, false); });
       }
-      var timeline = gsap.timeline({ repeat: -1, repeatDelay: 0.35 });
-      packets.forEach(function (packet, index) {
-        timeline.call(function () { caption.textContent = lines[index]; }, null, index * 1.15);
-        timeline.fromTo(packet,
-          { left: "0%", top: "0%" },
-          {
-            left: function () { return vertical() ? "50%" : "100%"; },
-            top: function () { return vertical() ? "100%" : "50%"; },
-            duration: 0.85,
-            ease: "power1.inOut"
-          },
-          index * 1.15
-        );
-        timeline.to(nodes[index], { borderColor: "rgba(0,245,212,0.7)", duration: 0.25 }, index * 1.15);
-        timeline.to(nodes[Math.min(index + 1, nodes.length - 1)], { borderColor: "rgba(0,245,212,0.7)", duration: 0.25 }, index * 1.15 + 0.7);
-        timeline.to(nodes, { borderColor: "rgba(148,163,184,0.2)", duration: 0.25 }, index * 1.15 + 1);
+      build();
+      var timer;
+      window.addEventListener("resize", function () {
+        clearTimeout(timer);
+        timer = setTimeout(build, 180);
       });
-      timeline.call(function () { caption.textContent = lines[3]; }, null, 2.5);
-      timeline.fromTo(boundary, { opacity: 0.72 }, { opacity: 1, duration: 0.35, yoyo: true, repeat: 1 }, 2.5);
     })();
   </script>
   <script src="/assets/site-navigation.js?v=20261228" defer></script>
