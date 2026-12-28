@@ -1,1823 +1,704 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PayGuard — Tokenized stock and URL checks on Base</title>
+  <meta name="theme-color" content="#ffffff" />
+  <meta name="color-scheme" content="light" />
+  <title>PayGuard — Verify Before You Trust</title>
+  <meta name="description" content="Evidence-first URL security and Base tokenized-stock checks. Review the risks before you approve, with your wallet and keys always under your control." />
+  <link rel="icon" type="image/svg+xml" href="/assets/payguard-mark.svg?v=base-blue-20261219" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <!-- DotLottie and Rive Player Libraries for Interactive Security Visuals -->
-  <script src="https://unpkg.com/@dotlottie/player-component@latest/dist/dotlottie-player.mjs" type="module"></script>
-  <script src="https://unpkg.com/@rive-app/canvas@2.9.1"></script>
-
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700;750;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/css/payguard-design-system.css?v=light-institutional-20261228" />
+  <link rel="stylesheet" href="/assets/site-navigation.css?v=brand-logo-theme-20261228" />
   <style>
     :root {
-      color-scheme: dark;
-      --bg-void: #000000;
-      --bg-surface: #0a0a0a;
-      --cyan-neon: #00f5d4;
-      --cyan-soft: #22d3ee;
-      --blue-glow: #3b82f6;
-      --crimson-alert: #ff335f;
-      --text-primary: #f8fafc;
-      --text-muted: #94a3b8;
-      --border-color: rgba(0, 245, 212, 0.15);
+      color-scheme: light;
+      --canvas: #ffffff;
+      --surface: #f7f9fc;
+      --surface-strong: #ffffff;
+      --navy: #0f1b3d;
+      --body-copy: #334155;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #3b6fa0;
+      --accent-hover: #2f5a82;
+      --accent-soft: #eaf1f8;
+      --safe: #0f766e;
+      --safe-bg: #f0fdfa;
+      --warning: #b45309;
+      --warning-bg: #fffbeb;
+      --blocked: #be123c;
+      --blocked-bg: #fff1f2;
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --shadow-card: 0 12px 32px rgba(15, 27, 61, 0.055);
+      --font-ui: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
     }
 
-    * {
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 90px; background: var(--canvas); }
+    html:has(body.payguard-landing), body.payguard-landing {
+      background-color: var(--canvas) !important;
+      background-image: none !important;
+      color: var(--navy) !important;
+      font-family: var(--font-ui) !important;
+    }
+    html body.payguard-landing *:not(code):not(pre):not(kbd):not(samp) { font-family: var(--font-ui) !important; }
+    html body.payguard-landing :where(code,pre,kbd,samp) { font-family: var(--font-mono) !important; }
+    body.payguard-landing main { width: 100% !important; max-width: none !important; margin: 0 auto !important; padding: 0 !important; gap: 0 !important; }
+    body.payguard-landing {
       margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-      scroll-behavior: smooth;
-    }
-
-    body {
-      background-color: var(--bg-void);
-      color: var(--text-primary);
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      min-width: 320px;
       overflow-x: hidden;
-      position: relative;
+      background: var(--canvas);
+      color: var(--navy);
+      font-family: var(--font-ui);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+    body.payguard-landing a { color: inherit; }
+    body.payguard-landing a:focus-visible,
+    body.payguard-landing button:focus-visible {
+      outline: 3px solid rgba(59, 111, 160, .35);
+      outline-offset: 3px;
     }
 
-    /* Background Grid & Matrix */
-    .bg-grid {
-      position: fixed;
-      inset: 0;
-      background-image: 
-        linear-gradient(to right, rgba(0, 245, 212, 0.025) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(0, 245, 212, 0.025) 1px, transparent 1px);
-      background-size: 48px 48px;
-      pointer-events: none;
-      z-index: 0;
+    /* Scoped light treatment for the shared PayGuard navigation. */
+    body.payguard-landing .pg-site-nav {
+      min-height: 64px;
+      padding: .65rem clamp(1rem, 3vw, 2rem) !important;
+      background: rgba(255,255,255,.94) !important;
+      border-bottom: 1px solid var(--border) !important;
+      box-shadow: 0 3px 16px rgba(15,27,61,.035) !important;
+      color: var(--navy) !important;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      flex-wrap: nowrap !important;
     }
-
-    #matrix-canvas {
-      position: fixed;
-      inset: 0;
-      opacity: 0.1;
-      pointer-events: none;
-      z-index: 0;
+    body.payguard-landing .pg-site-nav .brand-link { color: var(--navy) !important; }
+    body.payguard-landing .pg-site-nav .logo-badge {
+      background: #eef3ff !important;
+      border: 1px solid #cddaff !important;
+      box-shadow: none !important;
+      border-radius: 10px !important;
     }
-
-    /* Navbar */
-    nav {
-      position: sticky;
-      top: 0;
-      z-index: 100;
-      background: rgba(5, 8, 10, 0.88);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 1.1rem 4rem;
+    body.payguard-landing .pg-site-nav .brand-title-text {
+      background: none !important;
+      -webkit-background-clip: initial !important;
+      background-clip: initial !important;
+      -webkit-text-fill-color: #0000ff !important;
+      color: #0000ff !important;
     }
-
-    .brand-link {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      text-decoration: none;
-      color: #fff;
+    body.payguard-landing .pg-site-nav .nav-links a {
+      color: #475569 !important;
+      font-family: var(--font-ui) !important;
+      font-size: .84rem !important;
+      font-weight: 600 !important;
     }
-
-    .logo-badge {
-      width: 40px;
-      height: 40px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, rgba(0, 245, 212, 0.2), rgba(59, 130, 246, 0.2));
-      border: 1px solid rgba(0, 245, 212, 0.35);
-      display: flex;
+    body.payguard-landing .pg-site-nav .nav-links a:hover,
+    body.payguard-landing .pg-site-nav .nav-links a[aria-current="page"] { color: var(--accent) !important; }
+    body.payguard-landing .pg-site-nav .nav-status {
+      background: #f7f9fc !important;
+      border: 1px solid var(--border) !important;
+      color: var(--muted) !important;
+    }
+    body.payguard-landing .pg-site-nav .nav-pulse {
+      background: var(--safe) !important;
+      box-shadow: none !important;
+      animation: none !important;
+    }
+    body.payguard-landing .pg-site-nav .nav-cta {
+      min-height: 40px;
+      border: 1px solid var(--accent) !important;
+      border-radius: 8px !important;
+      background: var(--accent) !important;
+      color: #ffffff !important;
+      box-shadow: none !important;
+      font: 650 .84rem/1.2 var(--font-ui) !important;
+    }
+    body.payguard-landing .pg-site-nav .nav-cta:hover {
+      background: var(--accent-hover) !important;
+      border-color: var(--accent-hover) !important;
+      transform: translateY(-1px);
+    }
+    body.payguard-landing .pg-site-nav .nav-docs {
+      display: inline-flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 0 20px rgba(0, 245, 212, 0.25);
-      transition: all 0.25s ease;
-    }
-
-    .brand-link:hover .logo-badge {
-      border-color: var(--cyan-neon);
-      box-shadow: 0 0 26px rgba(0, 245, 212, 0.5);
-      transform: scale(1.04);
-    }
-
-    .logo-badge img {
-      width: 25px;
-      height: 25px;
-      object-fit: contain;
-    }
-
-    .brand-title-wrap {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
-
-    .brand-title-text {
-      font-weight: 800;
-      font-size: 1.28rem;
-      letter-spacing: -0.02em;
-      background: linear-gradient(135deg, #ffffff 40%, var(--cyan-neon) 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-
-    .brand-tag {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.68rem;
-      font-weight: 700;
-      color: var(--cyan-neon);
-      background: rgba(0, 245, 212, 0.1);
-      border: 1px solid rgba(0, 245, 212, 0.25);
-      padding: 0.15rem 0.45rem;
-      border-radius: 4px;
-    }
-
-    .nav-links {
-      display: flex;
-      gap: 2.2rem;
-      list-style: none;
-      font-size: 0.92rem;
-      font-weight: 500;
-    }
-
-    .nav-links a {
-      color: var(--text-muted);
+      min-height: 40px;
+      padding: .55rem .85rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #ffffff;
+      color: var(--body-copy);
       text-decoration: none;
-      transition: color 0.2s ease;
+      font-size: .84rem;
+      font-weight: 650;
+    }
+    body.payguard-landing .pg-site-nav .nav-docs:hover { color: var(--accent); border-color: #94a3b8; background: var(--surface); }
+    body.payguard-landing .pg-site-nav .mobile-menu-toggle {
+      border: 1px solid var(--border) !important;
+      background: var(--surface) !important;
+      color: var(--navy) !important;
+    }
+    body.payguard-landing .pg-site-nav.menu-open .nav-links {
+      background: #ffffff !important;
+      border-top: 1px solid var(--border) !important;
+    }
+    body.payguard-landing .pg-site-nav.menu-open .nav-links a {
+      color: var(--body-copy) !important;
+    }
+
+    .page-container { width: min(100% - 3rem, 1200px); margin-inline: auto; }
+    .eyebrow {
       display: inline-flex;
       align-items: center;
-      gap: 0.4rem;
-    }
-
-    .nav-links a:hover {
-      color: var(--cyan-neon);
-    }
-
-    .nav-actions {
-      display: flex;
-      align-items: center;
-      gap: 1rem;
-    }
-
-    .nav-status {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.72rem;
-      color: #94a3b8;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      padding: 0.35rem 0.75rem;
+      gap: .55rem;
+      width: fit-content;
+      padding: .42rem .7rem;
+      border: 1px solid #d7e3ef;
       border-radius: 6px;
+      background: #f4f8fc;
+      color: #365f86;
+      font: 600 .68rem/1.35 var(--font-mono);
+      letter-spacing: .055em;
+      text-transform: uppercase;
     }
-
-    .nav-pulse {
+    .eyebrow-mark {
       width: 7px;
       height: 7px;
+      flex: 0 0 7px;
       border-radius: 50%;
-      background: #00f5d4;
-      box-shadow: 0 0 8px #00f5d4;
-      animation: pulseDot 2s infinite;
+      background: var(--safe);
     }
 
-    .nav-cta {
-      padding: 0.6rem 1.35rem;
-      border-radius: 8px;
-      background: linear-gradient(135deg, rgba(0, 245, 212, 0.12) 0%, rgba(56, 189, 248, 0.12) 100%);
-      border: 1px solid rgba(0, 245, 212, 0.38);
-      color: var(--cyan-neon);
-      font-weight: 600;
-      font-size: 0.88rem;
-      cursor: pointer;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.45rem;
-      transition: all 0.25s ease;
-    }
-
-    .nav-cta:hover {
-      background: linear-gradient(135deg, rgba(0, 245, 212, 0.22) 0%, rgba(56, 189, 248, 0.22) 100%);
-      border-color: var(--cyan-neon);
-      box-shadow: 0 0 22px rgba(0, 245, 212, 0.35);
-      transform: translateY(-1px);
-    }
-
-    /* Hero Section */
-    .hero-section {
+    .hero {
       position: relative;
-      z-index: 10;
-      max-width: 1320px;
-      margin: 0 auto;
-      padding: 5rem 3rem 4rem 3rem;
       display: grid;
-      grid-template-columns: 1.15fr 0.85fr;
-      align-items: center;
-      gap: 4rem;
-    }
-
-    .status-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.65rem;
-      padding: 0.45rem 1rem;
-      border-radius: 999px;
-      background: rgba(0, 245, 212, 0.06);
-      border: 1px solid rgba(0, 245, 212, 0.22);
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.72rem;
-      font-weight: 600;
-      letter-spacing: 0.1em;
-      word-spacing: 0.28em;
-      color: var(--cyan-neon);
-      text-transform: uppercase;
-      margin-bottom: 1.8rem;
-    }
-
-    .status-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--cyan-neon);
-      box-shadow: 0 0 10px var(--cyan-neon);
-      animation: pulseDot 2s infinite;
-    }
-
-    .hero-title {
-      font-size: clamp(2.8rem, 5vw, 4.4rem);
-      font-weight: 800;
-      line-height: 1.16;
-      letter-spacing: -0.015em;
-      word-spacing: 0.16em;
-      margin-bottom: 1.6rem;
-      color: #ffffff;
-    }
-
-    .hero-title .gradient-text {
-      display: block;
-      margin: 0.15rem 0;
-      background: linear-gradient(90deg, #00f5d4 0%, #38bdf8 55%, #818cf8 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      word-spacing: 0.22em;
-    }
-
-    .hero-subtitle {
-      font-size: 1.08rem;
-      line-height: 1.8;
-      word-spacing: 0.14em;
-      letter-spacing: 0.01em;
-      color: var(--text-muted);
-      max-width: 560px;
-      margin-bottom: 2.6rem;
-    }
-
-    .cta-group {
-      display: flex;
-      align-items: center;
-      gap: 1.25rem;
-      flex-wrap: wrap;
-    }
-
-    .btn-primary {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.65rem;
-      padding: 0.95rem 2rem;
-      border-radius: 12px;
-      background: linear-gradient(135deg, #00f5d4 0%, #38bdf8 100%);
-      color: #030712;
-      font-weight: 700;
-      font-size: 0.96rem;
-      word-spacing: 0.14em;
-      text-decoration: none;
-      border: none;
-      cursor: pointer;
-      box-shadow: 0 0 28px rgba(0, 245, 212, 0.35);
-      transition: transform 0.2s ease, box-shadow 0.2s ease;
-    }
-
-    .btn-primary:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 0 40px rgba(0, 245, 212, 0.55);
-    }
-
-    .btn-secondary {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.95rem 1.9rem;
-      border-radius: 12px;
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      color: #f8fafc;
-      font-weight: 600;
-      font-size: 0.96rem;
-      word-spacing: 0.14em;
-      text-decoration: none;
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
-
-    .btn-secondary:hover {
-      border-color: rgba(0, 245, 212, 0.45);
-      background: rgba(0, 245, 212, 0.06);
-    }
-
-    /* Right Column Visual Sphere */
-    .visual-container {
-      position: relative;
-      width: 100%;
-      height: 480px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    #sphere-canvas {
-      width: 100%;
-      height: 100%;
-      max-width: 480px;
-      max-height: 480px;
-    }
-
-    .hud-card {
-      position: absolute;
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border-radius: 12px;
-      padding: 0.75rem 1.1rem;
-      display: flex;
-      align-items: center;
-      gap: 0.8rem;
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
-      z-index: 20;
-    }
-
-    .hud-threat {
-      top: 10%;
-      right: 2%;
-      background: rgba(28, 12, 18, 0.82);
-      border: 1px solid rgba(255, 51, 95, 0.45);
-      box-shadow: 0 0 25px rgba(255, 51, 95, 0.18);
-      animation: floatSlow 4.5s ease-in-out infinite;
-    }
-
-    .threat-icon {
-      width: 30px;
-      height: 30px;
-      border-radius: 8px;
-      background: rgba(255, 51, 95, 0.15);
-      border: 1px solid rgba(255, 51, 95, 0.4);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: var(--crimson-alert);
-    }
-
-    .hud-threat-title {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.72rem;
-      font-weight: 700;
-      color: var(--crimson-alert);
-      letter-spacing: 0.06em;
-      word-spacing: 0.15em;
-    }
-
-    .hud-threat-sub {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.7rem;
-      color: #cbd5e1;
-      margin-top: 2px;
-    }
-
-    .hud-safe {
-      bottom: 8%;
-      left: 6%;
-      background: rgba(10, 22, 26, 0.85);
-      border: 1px solid rgba(0, 245, 212, 0.3);
-      animation: floatSlow 5s ease-in-out infinite reverse;
-    }
-
-    .safe-icon {
-      width: 28px;
-      height: 28px;
-      border-radius: 8px;
-      background: rgba(0, 245, 212, 0.12);
-      border: 1px solid rgba(0, 245, 212, 0.35);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: var(--cyan-neon);
-      font-size: 0.85rem;
-    }
-
-    .hud-safe-title {
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: #f8fafc;
-      word-spacing: 0.12em;
-    }
-
-    .hud-safe-sub {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.68rem;
-      color: var(--cyan-neon);
-      word-spacing: 0.12em;
-      margin-top: 2px;
-    }
-
-    /* Ecosystem Trust Bar (Base, BNB Chain, NEAR, Robinhood) */
-    .trust-bar {
-      border-top: 1px solid rgba(255, 255, 255, 0.06);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-      padding: 2.5rem 2rem;
-      background: rgba(0, 0, 0, 0.7);
-      display: flex;
-      justify-content: center;
+      grid-template-columns: minmax(0, 1.04fr) minmax(390px, .86fr);
       align-items: center;
       gap: clamp(2.5rem, 6vw, 5.5rem);
-      flex-wrap: wrap;
-      z-index: 10;
-      position: relative;
+      padding-top: clamp(4.25rem, 7vw, 6.25rem);
+      padding-bottom: clamp(4rem, 6vw, 5.5rem);
     }
-
-    .trust-item {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.75rem;
-      text-decoration: none;
-      opacity: 0.75;
-      transition: opacity 0.25s ease, transform 0.25s ease;
-      cursor: default;
+    .hero-copy { min-width: 0; }
+    .hero h1 {
+      max-width: 690px;
+      margin: 1.25rem 0 1.2rem;
+      color: var(--navy);
+      font-size: clamp(2.55rem, 5vw, 4.35rem);
+      font-weight: 800;
+      line-height: 1.065;
+      letter-spacing: -.055em;
+      text-wrap: balance;
     }
-
-    .trust-item:hover {
-      opacity: 1;
-      transform: translateY(-2px);
-    }
-
-    .trust-item img,
-    .trust-item svg {
-      width: 26px;
-      height: 26px;
-      object-fit: contain;
-    }
-
-    .trust-name {
-      font-family: 'Inter', sans-serif;
-      font-weight: 700;
-      font-size: 1.05rem;
-      letter-spacing: -0.01em;
-      color: #f8fafc;
-    }
-
-    /* Institutional Products Section */
-    .section-container {
-      max-width: 1200px;
-      margin: 0 auto;
-      padding: 7rem 2rem 5rem 2rem;
-      position: relative;
-      z-index: 10;
-    }
-    .walkthrough-section {
-      max-width: 1200px;
-      margin: 0 auto;
-      padding: 2rem 2rem 7rem;
-      position: relative;
-      z-index: 10;
-    }
-    .walkthrough-heading {
-      max-width: 680px;
-      margin: 0 auto 2.25rem;
-      text-align: center;
-    }
-    .walkthrough-heading h2 {
-      margin: 0 0 .85rem;
-      color: #fff;
-      font-size: clamp(2rem, 3.8vw, 3.1rem);
-      letter-spacing: -0.035em;
-    }
-    .walkthrough-heading p {
+    .hero h1 span { color: var(--accent); }
+    .hero-description {
+      max-width: 620px;
       margin: 0;
-      color: var(--text-muted);
-      line-height: 1.7;
+      color: var(--body-copy);
+      font-size: clamp(1rem, 1.35vw, 1.12rem);
+      line-height: 1.75;
+      text-wrap: pretty;
     }
-    .walkthrough-frame {
-      overflow: hidden;
-      border: 1px solid rgba(0, 245, 212, 0.24);
-      border-radius: 18px;
-      background: #070d11;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.42), inset 0 0 30px rgba(0, 245, 212, 0.04);
-    }
-    .walkthrough-frame video {
-      display: block;
-      width: 100%;
-      aspect-ratio: 16 / 9;
-      background: #030507;
-    }
-
-    .section-title {
-      text-align: center;
-      font-size: clamp(2rem, 3.5vw, 3rem);
-      font-weight: 800;
-      letter-spacing: -0.02em;
-      word-spacing: 0.15em;
-      margin-bottom: 4rem;
-      color: #fff;
-    }
-
-    .product-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-      gap: 2rem;
-    }
-
-    .product-card {
-      background: linear-gradient(145deg, rgba(13, 20, 26, 0.8) 0%, rgba(7, 11, 15, 0.9) 100%);
-      border: 1px solid var(--border-color);
-      border-radius: 20px;
-      padding: 3rem 2.5rem;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      box-shadow: 0 20px 40px rgba(0,0,0,0.4);
-      transition: border-color 0.3s, transform 0.3s;
-    }
-
-    .product-card:hover {
-      border-color: rgba(0, 245, 212, 0.45);
-      transform: translateY(-4px);
-    }
-
-    .product-card h3 {
-      font-size: 1.6rem;
-      font-weight: 700;
-      word-spacing: 0.15em;
-      margin-bottom: 1rem;
-      color: #fff;
-    }
-
-    .product-card p {
-      font-size: 1rem;
-      line-height: 1.7;
-      word-spacing: 0.12em;
-      color: var(--text-muted);
-      margin-bottom: 2.5rem;
-    }
-
-    .card-btn {
+    .hero-actions { display: flex; flex-wrap: wrap; gap: .8rem; margin-top: 2rem; }
+    .button {
       display: inline-flex;
+      justify-content: center;
       align-items: center;
-      gap: 0.5rem;
-      padding: 0.75rem 1.7rem;
-      border-radius: 999px;
-      background: rgba(0, 245, 212, 0.06);
-      border: 1px solid rgba(0, 245, 212, 0.35);
-      color: #00f5d4;
-      font-weight: 600;
-      font-size: 0.92rem;
-      word-spacing: 0.1em;
+      gap: .6rem;
+      min-height: 48px;
+      padding: .8rem 1.2rem;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      font-size: .92rem;
+      font-weight: 700;
       text-decoration: none;
-      width: fit-content;
-      cursor: pointer;
-      box-shadow: 0 0 15px rgba(0, 245, 212, 0.08);
-      transition: all 0.3s ease;
+      transition: background .18s ease, border-color .18s ease, transform .18s ease;
     }
+    .button-primary { color: #ffffff !important; background: var(--accent); }
+    .button-primary:hover { background: var(--accent-hover); transform: translateY(-1px); }
+    .button-secondary { color: var(--navy) !important; background: #ffffff; border-color: #cbd5e1; }
+    .button-secondary:hover { background: var(--surface); border-color: #94a3b8; }
+    .hero-footnote { display: flex; flex-wrap: wrap; gap: .55rem 1.2rem; margin-top: 1.4rem; color: var(--muted); font-size: .8rem; }
+    .hero-footnote span { display: inline-flex; align-items: center; gap: .42rem; }
+    .hero-footnote svg { width: 15px; height: 15px; color: var(--safe); }
 
-    .card-btn:hover {
-      background: rgba(0, 245, 212, 0.18);
-      border-color: #00f5d4;
-      box-shadow: 0 0 25px rgba(0, 245, 212, 0.25);
-      transform: translateY(-1px);
-    }
-
-    /* -------------------------------------------------------------
-       PAYGUARD TIMELINE & ANIMATION SYSTEM
-       ------------------------------------------------------------- */
-    .pg-timeline {
-      position: relative;
-      max-width: 1200px;
-      margin: 0 auto;
-      padding: 3rem 1rem 6rem 1rem;
-    }
-
-    /* Continuous glowing spine */
-    .timeline-spine {
-      position: absolute;
-      top: 60px;
-      bottom: 60px;
-      left: 50%;
-      width: 2px;
-      transform: translateX(-50%);
-      background: linear-gradient(180deg, 
-        rgba(0, 245, 212, 0.1) 0%, 
-        rgba(0, 245, 212, 0.6) 20%, 
-        rgba(56, 189, 248, 0.6) 60%, 
-        rgba(0, 245, 212, 0.1) 100%);
-      box-shadow: 0 0 16px rgba(0, 245, 212, 0.3);
-      z-index: 1;
-      pointer-events: none;
-    }
-
-    .timeline-row {
-      position: relative;
-      display: grid;
-      grid-template-columns: 1fr 60px 1fr;
-      align-items: center;
-      gap: 2.5rem;
-      margin-bottom: 7rem;
-      z-index: 2;
-    }
-
-    .timeline-row:last-child {
-      margin-bottom: 2rem;
-    }
-
-    .timeline-row.reverse {
-      grid-template-columns: 1fr 60px 1fr;
-    }
-
-    .timeline-row.reverse .timeline-content {
-      grid-column: 3;
-    }
-
-    .timeline-row.reverse .timeline-visual {
-      grid-column: 1;
-      grid-row: 1;
-    }
-
-    /* PayGuard Security Node */
-    .timeline-node {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      grid-column: 2;
-      z-index: 5;
-    }
-
-    .timeline-badge {
-      width: 42px;
-      height: 42px;
-      border-radius: 50%;
-      background: #03070a;
-      border: 1.5px solid #00f5d4;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 0 20px rgba(0, 245, 212, 0.45);
-      transition: transform 0.3s ease, box-shadow 0.3s ease;
-    }
-
-    .timeline-badge:hover {
-      transform: scale(1.12);
-      box-shadow: 0 0 30px rgba(0, 245, 212, 0.7);
-    }
-
-    .timeline-badge svg {
-      width: 22px;
-      height: 22px;
-      color: #00f5d4;
-      filter: drop-shadow(0 0 6px rgba(0, 245, 212, 0.6));
-    }
-
-    /* Typography */
-    .timeline-content {
-      padding: 1rem 0;
-    }
-
-    .timeline-content h3 {
-      font-size: clamp(2rem, 3.2vw, 2.75rem);
-      font-weight: 800;
-      letter-spacing: -0.025em;
-      line-height: 1.15;
-      margin-bottom: 1.2rem;
-      color: #ffffff;
-    }
-
-    .timeline-content p {
-      font-size: 1.08rem;
-      line-height: 1.85;
-      color: #94a3b8;
-      margin-bottom: 2.2rem;
-      max-width: 460px;
-    }
-
-    /* Seamless PayGuard Visual Containers (Floating, No Box/Borders) */
-    .timeline-visual {
-      position: relative;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 440px;
-    }
-
-    /* PayGuard Radial Atmosphere & Glows */
-    .timeline-visual .radial-glow {
-      position: absolute;
-      width: 480px;
-      height: 480px;
-      border-radius: 50%;
-      background: radial-gradient(circle at center, rgba(0, 245, 212, 0.22) 0%, rgba(34, 211, 238, 0.08) 45%, transparent 70%);
-      filter: blur(40px);
-      pointer-events: none;
-      z-index: 1;
-      animation: breatheGlow 6s ease-in-out infinite;
-    }
-
-    .timeline-visual .radial-glow.blue-glow {
-      background: radial-gradient(circle at center, rgba(56, 189, 248, 0.28) 0%, rgba(99, 102, 241, 0.1) 45%, transparent 70%);
-    }
-
-    /* Original PayGuard threat-analysis visual */
-    .timeline-visual .protects-animation-wrap {
-      position: relative;
-      z-index: 2;
-      width: min(100%, 510px);
-      min-height: 430px;
-      display: grid;
-      place-items: center;
-      animation: floatSmooth 8s ease-in-out infinite;
-    }
-    .security-visual {
-      position: relative;
-      width: 100%;
-      min-height: 410px;
-      padding: 26px;
-      overflow: hidden;
-      border: 1px solid rgba(111, 226, 218, .16);
-      border-radius: 26px;
-      background:
-        radial-gradient(circle at 50% 42%, rgba(0, 245, 212, .12), transparent 42%),
-        linear-gradient(145deg, rgba(13, 28, 34, .97), rgba(5, 12, 18, .98) 68%);
-      box-shadow: 0 28px 90px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.045);
-      isolation: isolate;
-    }
-    .security-visual::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      z-index: -1;
-      opacity: .22;
-      background-image: linear-gradient(rgba(99, 220, 210, .12) 1px, transparent 1px), linear-gradient(90deg, rgba(99, 220, 210, .12) 1px, transparent 1px);
-      background-size: 30px 30px;
-      mask-image: linear-gradient(to bottom, black, transparent 86%);
-    }
-    .security-visual-top, .security-visual-bottom {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-    .security-visual-top { color: #dce9ec; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
-    .security-live { display: inline-flex; align-items: center; gap: 7px; color: #8ce8d9; font-size: 10px; letter-spacing: .08em; }
-    .security-live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #45e0bb; box-shadow: 0 0 12px #45e0bb; animation: securityPulse 1.8s ease-in-out infinite; }
-    .security-core {
-      position: relative;
-      width: 190px;
-      height: 190px;
-      margin: 32px auto 25px;
-      display: grid;
-      place-items: center;
-      border: 1px solid rgba(66, 226, 210, .28);
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(15, 72, 72, .46), rgba(5, 18, 24, .15) 68%);
-      box-shadow: 0 0 55px rgba(0, 245, 212, .09), inset 0 0 36px rgba(0, 245, 212, .07);
-    }
-    .security-core::before, .security-core::after {
-      content: "";
-      position: absolute;
-      inset: 12px;
-      border: 1px dashed rgba(99, 226, 213, .32);
-      border-radius: 50%;
-      animation: securityOrbit 18s linear infinite;
-    }
-    .security-core::after { inset: 27px; border-style: solid; border-color: rgba(99, 226, 213, .13); animation-direction: reverse; animation-duration: 12s; }
-    .security-shield { width: 76px; height: 88px; color: #7af0df; filter: drop-shadow(0 0 18px rgba(0,245,212,.36)); }
-    .security-scan {
-      position: absolute;
-      left: 12%; right: 12%; top: 15%;
-      height: 1px;
-      background: linear-gradient(90deg, transparent, rgba(94,255,231,.9), transparent);
-      box-shadow: 0 0 14px rgba(94,255,231,.8);
-      animation: securitySweep 3.8s ease-in-out infinite;
-    }
-    .security-signals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
-    .security-signal {
+    .preview-card {
       min-width: 0;
-      padding: 12px 9px;
-      border: 1px solid rgba(131, 187, 194, .13);
-      border-radius: 12px;
-      background: rgba(8, 20, 27, .78);
-      text-align: center;
+      padding: clamp(1.15rem, 2.5vw, 1.65rem);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      box-shadow: var(--shadow-card);
     }
-    .security-signal strong { display: block; color: #e2f4f1; font: 600 11px 'JetBrains Mono', monospace; }
-    .security-signal span { display: block; margin-top: 5px; color: #82999e; font-size: 9px; line-height: 1.35; }
-    .security-visual-bottom { margin-top: 17px; padding-top: 14px; border-top: 1px solid rgba(131,187,194,.12); color: #8ca5aa; font-size: 10px; }
-    .security-result { color: #7de8d4; font: 600 10px 'JetBrains Mono', monospace; }
-    @keyframes securityPulse { 50% { opacity: .45; transform: scale(.78); } }
-    @keyframes securityOrbit { to { transform: rotate(360deg); } }
-    @keyframes securitySweep { 0%,100% { top: 17%; opacity: 0; } 15%,80% { opacity: 1; } 55% { top: 82%; } }
-    @media (max-width: 600px) {
-      .timeline-visual .protects-animation-wrap { min-height: 350px; }
-      .security-visual { min-height: 350px; padding: 18px; border-radius: 20px; }
-      .security-core { width: 154px; height: 154px; margin: 25px auto 20px; }
-      .security-shield { width: 62px; height: 72px; }
-      .security-signal { padding: 10px 5px; }
-      .security-signal strong { font-size: 9px; }
-      .security-signal span { font-size: 8px; }
+    .preview-header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1.25rem; }
+    .preview-heading { display: flex; align-items: center; gap: .65rem; min-width: 0; }
+    .preview-heading-icon {
+      display: grid;
+      place-items: center;
+      width: 38px;
+      height: 38px;
+      flex: 0 0 38px;
+      border: 1px solid #d7e3ef;
+      border-radius: 10px;
+      background: #ffffff;
+      color: var(--accent);
     }
-    @media (prefers-reduced-motion: reduce) {
-      .security-visual *, .security-visual::before, .security-visual::after { animation: none !important; }
+    .preview-heading-icon svg { width: 19px; height: 19px; }
+    .preview-title { margin: 0; color: var(--navy); font-size: .94rem; font-weight: 750; }
+    .preview-caption { margin-top: .2rem; color: var(--muted); font-size: .72rem; }
+    .sample-tag {
+      flex: 0 0 auto;
+      padding: .32rem .48rem;
+      border: 1px solid #d6e1ed;
+      border-radius: 5px;
+      background: #ffffff;
+      color: #64748b;
+      font: 600 .61rem/1.2 var(--font-mono);
+      letter-spacing: .04em;
+      text-transform: uppercase;
     }
-
-    .timeline-visual .rive-container {
-      position: relative;
-      z-index: 2;
-      width: 100%;
-      max-width: 520px;
-      height: 420px;
+    .target-field {
       display: flex;
       align-items: center;
-      justify-content: center;
-      animation: floatSmooth 8s ease-in-out infinite reverse;
+      gap: .7rem;
+      min-width: 0;
+      padding: .85rem .9rem;
+      border: 1px solid #d6e1ed;
+      border-radius: 9px;
+      background: #ffffff;
     }
-
-    .timeline-visual canvas.rive-canvas {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      filter: drop-shadow(0 0 30px rgba(0, 245, 212, 0.25));
+    .target-field svg { width: 17px; height: 17px; flex: 0 0 17px; color: var(--accent); }
+    .target-field strong { overflow: hidden; color: var(--navy); font: 600 .79rem/1.4 var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
+    .target-field span { margin-left: auto; color: var(--muted); font: 500 .65rem/1.3 var(--font-mono); white-space: nowrap; }
+    .report-list { display: grid; gap: .72rem; margin: 1.15rem 0 0; }
+    .report-row { display: flex; justify-content: space-between; align-items: center; gap: .8rem; padding-bottom: .72rem; border-bottom: 1px solid #e7edf4; }
+    .report-row:last-child { padding-bottom: 0; border-bottom: 0; }
+    .report-label { display: flex; align-items: center; gap: .6rem; min-width: 0; color: #334155; font-size: .8rem; font-weight: 600; }
+    .report-label svg { width: 16px; height: 16px; flex: 0 0 16px; color: #64748b; }
+    .report-value {
+      flex: 0 0 auto;
+      padding: .28rem .48rem;
+      border-radius: 5px;
+      background: var(--safe-bg);
+      color: var(--safe);
+      font: 700 .62rem/1.25 var(--font-mono);
+      letter-spacing: .025em;
     }
+    .preview-footer { display: flex; align-items: flex-start; gap: .55rem; margin-top: 1.2rem; padding-top: .9rem; border-top: 1px solid #e2e8f0; color: var(--muted); font-size: .72rem; line-height: 1.5; }
+    .preview-footer svg { width: 15px; height: 15px; flex: 0 0 15px; margin-top: 1px; color: var(--accent); }
 
-    /* Floating Keyframes */
-    @keyframes floatSmooth {
-      0%, 100% {
-        transform: translateY(0px) rotate(0deg);
-      }
-      50% {
-        transform: translateY(-14px) rotate(0.4deg);
-      }
-    }
+    .proof-band { border-block: 1px solid var(--border); background: #fbfcfe; }
+    .proof-inner { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .proof-item { display: flex; align-items: center; gap: .85rem; min-width: 0; padding: 1.3rem 1.25rem; }
+    .proof-item + .proof-item { border-left: 1px solid var(--border); }
+    .proof-icon { display: grid; place-items: center; width: 38px; height: 38px; flex: 0 0 38px; border-radius: 9px; background: var(--accent-soft); color: var(--accent); }
+    .proof-icon svg { width: 19px; height: 19px; }
+    .proof-item strong { display: block; color: var(--navy); font-size: .82rem; font-weight: 750; }
+    .proof-item small { display: block; margin-top: .22rem; color: var(--muted); font-size: .72rem; line-height: 1.45; }
 
-    @keyframes breatheGlow {
-      0%, 100% {
-        opacity: 0.7;
-        transform: scale(0.96);
-      }
-      50% {
-        opacity: 1;
-        transform: scale(1.08);
-      }
-    }
+    .section { padding-block: clamp(4.5rem, 7vw, 6.5rem); }
+    .section-heading { max-width: 690px; margin: 0 auto 2.5rem; text-align: center; }
+    .section-heading .eyebrow { margin-inline: auto; }
+    .section-heading h2 { margin: 1rem 0 .75rem; color: var(--navy); font-size: clamp(2rem, 3.5vw, 2.8rem); font-weight: 800; letter-spacing: -.045em; line-height: 1.12; text-wrap: balance; }
+    .section-heading p { margin: 0; color: var(--body-copy); font-size: .98rem; line-height: 1.7; }
 
-    /* Footer Newsletter & Links */
-    footer {
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
-      background: #030507;
-      padding: 5rem 2rem 3rem 2rem;
-      position: relative;
-      z-index: 10;
-    }
-
-    .newsletter-box {
-      max-width: 700px;
-      margin: 0 auto 5rem auto;
-      text-align: center;
-    }
-
-    .newsletter-box h3 {
-      font-size: 1.5rem;
-      font-weight: 700;
-      word-spacing: 0.12em;
-      margin-bottom: 0.8rem;
-    }
-
-    .newsletter-box p {
-      color: var(--text-muted);
-      font-size: 0.95rem;
-      word-spacing: 0.1em;
-      margin-bottom: 2rem;
-    }
-
-    .newsletter-form {
-      display: flex;
-      gap: 1rem;
-      justify-content: center;
-    }
-
-    .newsletter-form input {
-      padding: 0.9rem 1.2rem;
-      border-radius: 10px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      color: #fff;
-      font-size: 0.95rem;
-      width: 320px;
-      outline: none;
-    }
-
-    .newsletter-form input:focus {
-      border-color: var(--cyan-neon);
-    }
-
-    .footer-links-grid {
-      max-width: 1200px;
-      margin: 0 auto;
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 2rem;
-      padding-bottom: 3rem;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-    }
-
-    .footer-col h4 {
-      font-size: 0.9rem;
-      font-weight: 700;
-      letter-spacing: 0.1em;
-      word-spacing: 0.15em;
-      text-transform: uppercase;
-      color: #fff;
-      margin-bottom: 1.2rem;
-    }
-
-    .footer-col ul {
-      list-style: none;
+    .feature-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.1rem; align-items: stretch; }
+    .feature-card {
       display: flex;
       flex-direction: column;
-      gap: 0.8rem;
+      min-width: 0;
+      min-height: 100%;
+      padding: 1.35rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      transition: border-color .18s ease, transform .18s ease, box-shadow .18s ease;
     }
+    .feature-card:hover { border-color: #c3d2e1; transform: translateY(-2px); box-shadow: 0 12px 26px rgba(15,27,61,.055); }
+    .feature-icon { display: grid; place-items: center; width: 42px; height: 42px; margin-bottom: 1.15rem; border-radius: 10px; background: var(--accent-soft); color: var(--accent); }
+    .feature-icon svg { width: 21px; height: 21px; }
+    .feature-card h3 { margin: 0 0 .65rem; color: var(--navy); font-size: 1rem; font-weight: 750; letter-spacing: -.02em; line-height: 1.3; }
+    .feature-card p { min-height: 4.95em; margin: 0 0 1.25rem; color: var(--body-copy); font-size: .84rem; line-height: 1.65; }
+    .feature-link { display: inline-flex; align-items: center; gap: .4rem; width: fit-content; margin-top: auto; color: var(--accent) !important; font-size: .83rem; font-weight: 750; text-decoration: none; }
+    .feature-link:hover { color: var(--accent-hover) !important; text-decoration: underline; text-underline-offset: 3px; }
+    .feature-link svg { width: 15px; height: 15px; }
 
-    .footer-col ul a {
-      color: var(--text-muted);
-      text-decoration: none;
-      font-size: 0.9rem;
-      word-spacing: 0.1em;
-      transition: color 0.2s;
+    .process-band { background: var(--surface); border-block: 1px solid var(--border); }
+    .step-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.15rem; }
+    .step-card { min-width: 0; padding: 1.5rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: #ffffff; }
+    .step-number { display: inline-flex; align-items: center; justify-content: center; min-width: 42px; height: 32px; margin-bottom: 1.1rem; padding: 0 .55rem; border: 1px solid #d7e3ef; border-radius: 6px; background: #f4f8fc; color: var(--accent); font: 700 .68rem/1 var(--font-mono); letter-spacing: .04em; }
+    .step-card h3 { margin: 0 0 .55rem; color: var(--navy); font-size: 1.06rem; font-weight: 750; letter-spacing: -.02em; }
+    .step-card p { margin: 0; color: var(--body-copy); font-size: .88rem; line-height: 1.7; }
+
+    .trust-section { padding-block: clamp(3.5rem, 6vw, 5rem); }
+    .trust-panel { overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-lg); background: #ffffff; }
+    .trust-panel-head { padding: 1.6rem 1.7rem 1.25rem; border-bottom: 1px solid var(--border); background: #fbfcfe; }
+    .trust-panel-head .eyebrow { margin-bottom: .85rem; }
+    .trust-panel-head h2 { margin: 0; color: var(--navy); font-size: clamp(1.55rem, 2.7vw, 2.1rem); font-weight: 800; letter-spacing: -.04em; }
+    .trust-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .trust-item { display: flex; align-items: flex-start; gap: .9rem; min-width: 0; padding: 1.55rem 1.65rem; }
+    .trust-item + .trust-item { border-left: 1px solid var(--border); }
+    .trust-item .feature-icon { flex: 0 0 42px; margin: 0; }
+    .trust-item h3 { margin: .1rem 0 .45rem; color: var(--navy); font-size: .94rem; font-weight: 750; }
+    .trust-item p { margin: 0; color: var(--body-copy); font-size: .8rem; line-height: 1.65; }
+
+    .site-footer { background: #fbfcfe; border-top: 1px solid var(--border); }
+    .footer-brand-row { display: flex; justify-content: space-between; align-items: center; gap: 2rem; padding-top: 2.5rem; }
+    .footer-brand { max-width: 420px; }
+    .footer-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2rem; padding-block: 2rem 3.25rem; }
+    .footer-brand-lockup { display: flex; align-items: center; gap: .65rem; color: var(--navy); text-decoration: none; font-size: 1.02rem; font-weight: 800; letter-spacing: -.025em; }
+    .footer-brand-lockup img { display: block; width: 26px; height: 26px; }
+    .footer-brand p { margin: .9rem 0 0; color: var(--muted); font-size: .79rem; line-height: 1.65; }
+    .footer-column h3 { margin: .15rem 0 1rem; color: var(--navy); font-size: .7rem; font-weight: 800; letter-spacing: .095em; text-transform: uppercase; }
+    .footer-column ul { display: grid; gap: .65rem; margin: 0; padding: 0; list-style: none; }
+    .footer-column a { color: #475569 !important; font-size: .82rem; line-height: 1.45; text-decoration: none; }
+    .footer-column a:hover { color: var(--accent) !important; text-decoration: underline; text-underline-offset: 3px; }
+    .footer-bottom { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding-block: 1.15rem; border-top: 1px solid var(--border); color: var(--muted); font-size: .73rem; }
+    .footer-bottom-brand { display: inline-flex; align-items: center; gap: .5rem; }
+    .footer-bottom-brand img { width: 17px; height: 17px; }
+    .footer-bottom-note { font-family: var(--font-mono); font-size: .65rem; letter-spacing: .02em; }
+
+    @media (max-width: 1050px) {
+      .hero { grid-template-columns: minmax(0, 1fr) minmax(340px, .9fr); gap: 2.3rem; }
+      .feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .feature-card p { min-height: 0; }
+      .footer-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.4rem; }
     }
-
-    .footer-col ul a:hover {
-      color: var(--cyan-neon);
+    @media (max-width: 780px) {
+      .page-container { width: min(100% - 2rem, 1200px); }
+      body.payguard-landing .pg-site-nav { flex-wrap: wrap !important; }
+      body.payguard-landing .pg-site-nav .nav-actions { margin-left: auto !important; }
+      .hero { grid-template-columns: minmax(0, 1fr); padding-top: 3.4rem; gap: 2.4rem; }
+      .hero-copy { max-width: 720px; }
+      .preview-card { width: min(100%, 620px); margin-inline: auto; }
+      .proof-inner { grid-template-columns: 1fr; }
+      .proof-item { padding: 1rem 0; }
+      .proof-item + .proof-item { border-left: 0; border-top: 1px solid var(--border); }
+      .step-grid { grid-template-columns: 1fr; }
+      .trust-grid { grid-template-columns: 1fr; }
+      .trust-item + .trust-item { border-left: 0; border-top: 1px solid var(--border); }
+      .footer-brand-row { align-items: flex-start; flex-direction: column; gap: .7rem; }
+      .footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
-
-    .footer-bottom {
-      max-width: 1200px;
-      margin: 2rem auto 0 auto;
-      display: flex;
-      justify-content: space-between;
-      color: var(--text-muted);
-      font-size: 0.85rem;
-      word-spacing: 0.1em;
+    @media (max-width: 520px) {
+      .hero { padding-top: 2.8rem; }
+      .hero h1 { font-size: clamp(2.35rem, 11vw, 3.35rem); }
+      .hero-actions { align-items: stretch; flex-direction: column; }
+      .hero-actions .button { width: 100%; }
+      .preview-header { align-items: flex-start; }
+      .target-field { flex-wrap: wrap; }
+      .target-field span { margin-left: 1.65rem; }
+      .feature-grid { grid-template-columns: 1fr; }
+      .feature-card { padding: 1.25rem; }
+      .footer-grid { gap: 1.8rem 1rem; }
+      .footer-bottom { align-items: flex-start; flex-direction: column; }
+      .trust-panel-head { padding: 1.25rem; }
+      .trust-item { padding: 1.25rem; }
     }
-
-    /* Demo Modal */
-    .modal-overlay {
-      position: fixed;
-      inset: 0;
-      background: rgba(3, 5, 7, 0.8);
-      backdrop-filter: blur(8px);
-      z-index: 1000;
-      display: none;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .modal-content {
-      background: #0a0f14;
-      border: 1px solid var(--border-color);
-      border-radius: 20px;
-      padding: 3rem;
-      width: 100%;
-      max-width: 500px;
-      position: relative;
-      box-shadow: 0 25px 50px rgba(0,0,0,0.7);
-    }
-
-    .modal-close {
-      position: absolute;
-      top: 1.5rem;
-      right: 1.5rem;
-      background: none;
-      border: none;
-      color: var(--text-muted);
-      font-size: 1.2rem;
-      cursor: pointer;
-    }
-
-    .modal-close:hover {
-      color: #fff;
-    }
-
-    .modal-content h3 {
-      font-size: 1.8rem;
-      font-weight: 800;
-      word-spacing: 0.15em;
-      margin-bottom: 0.5rem;
-    }
-
-    .modal-content p {
-      color: var(--text-muted);
-      font-size: 0.95rem;
-      word-spacing: 0.1em;
-      margin-bottom: 2rem;
-    }
-
-    .form-group {
-      margin-bottom: 1.2rem;
-    }
-
-    .form-group label {
-      display: block;
-      font-size: 0.85rem;
-      font-weight: 600;
-      word-spacing: 0.1em;
-      margin-bottom: 0.5rem;
-      color: #fff;
-    }
-
-    .form-group input, .form-group select {
-      width: 100%;
-      padding: 0.85rem 1rem;
-      border-radius: 10px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      color: #fff;
-      font-size: 0.95rem;
-      outline: none;
-    }
-
-    .form-group input:focus, .form-group select:focus {
-      border-color: var(--cyan-neon);
-    }
-
-    @keyframes pulseDot {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.4; transform: scale(0.85); }
-    }
-
-    @keyframes floatSlow {
-      0%, 100% { transform: translateY(0px); }
-      50% { transform: translateY(-7px); }
-    }
-
-    /* Responsive Queries */
-    @media (max-width: 960px) {
-      nav {
-        padding: 1.2rem 1.5rem;
-      }
-      .hero-section {
-        grid-template-columns: 1fr;
-        padding: 3rem 1.5rem;
-        text-align: center;
-      }
-      .hero-content {
-        align-items: center;
-      }
-      .nav-links {
-        display: none;
-      }
-      .timeline-spine {
-        display: none;
-      }
-      .timeline-row, .timeline-row.reverse {
-        grid-template-columns: 1fr;
-        gap: 2rem;
-        margin-bottom: 4.5rem;
-      }
-      .timeline-node {
-        display: none;
-      }
-      .timeline-row.reverse .timeline-content {
-        grid-column: 1;
-      }
-      .timeline-row.reverse .timeline-visual {
-        grid-column: 1;
-        grid-row: auto;
-      }
-      .footer-links-grid {
-        grid-template-columns: repeat(2, 1fr);
-      }
-      .walkthrough-section {
-        padding: 1rem 1.5rem 5rem;
-      }
-    }
-  
-    /* Mobile-first responsive refinements: preserve existing desktop visuals and animations. */
-    @media (max-width: 1024px) {
-      nav { padding: 1rem 1.5rem; gap: 1rem; }
-      .nav-links { gap: 1.25rem; }
-      .hero-section {
-        grid-template-columns: minmax(0, 1fr) minmax(300px, 0.9fr);
-        gap: 2rem;
-        padding: 4rem 2rem 3rem;
-      }
-      .section-container { padding: 5rem 1.5rem 4rem; }
-      .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .product-card { padding: 2.25rem 1.75rem; }
-      .timeline-row, .timeline-row.reverse {
-        grid-template-columns: minmax(0, 1fr) 48px minmax(0, 1fr);
-        gap: 1.25rem;
-      }
-      .timeline-visual { min-height: 360px; }
-      .timeline-visual dotlottie-player { height: 360px; }
-      .timeline-visual .rive-container { height: 360px; }
-    }
-
-    @media (max-width: 760px) {
-      html, body { width: 100%; max-width: 100%; overflow-x: hidden; }
-      nav {
-        padding: 0.85rem 1rem;
-        flex-wrap: wrap;
-        row-gap: 0.75rem;
-      }
-      .brand-link { gap: 0.55rem; min-width: 0; }
-      .logo-badge { width: 36px; height: 36px; flex: 0 0 36px; }
-      .brand-title-text { font-size: 1.1rem; }
-      .brand-tag { font-size: 0.58rem; }
-      .nav-actions { gap: 0.55rem; margin-left: auto; }
-      .nav-status { display: none; }
-      .nav-cta { padding: 0.55rem 0.8rem; font-size: 0.78rem; }
-      .nav-links {
-        order: 3;
-        flex: 0 0 100%;
-        width: 100%;
-        gap: 1.25rem;
-        padding: 0.15rem 0 0.35rem;
-        overflow-x: auto;
-        overflow-y: hidden;
-        white-space: nowrap;
-        scrollbar-width: none;
-        -webkit-overflow-scrolling: touch;
-      }
-      .nav-links::-webkit-scrollbar { display: none; }
-      .nav-links a { font-size: 0.82rem; }
-
-      .hero-section {
-        display: flex;
-        flex-direction: column;
-        align-items: stretch;
-        gap: 1.25rem;
-        padding: 3.25rem 1.15rem 2.5rem;
-      }
-      .hero-content { width: 100%; }
-      .status-pill {
-        max-width: 100%;
-        width: fit-content;
-        font-size: 0.59rem;
-        letter-spacing: 0.055em;
-        word-spacing: 0.08em;
-        padding: 0.42rem 0.7rem;
-        margin-bottom: 1.2rem;
-      }
-      .hero-title {
-        font-size: clamp(2.25rem, 10vw, 3.25rem);
-        line-height: 1.08;
-        letter-spacing: -0.045em;
-        word-spacing: normal;
-        margin-bottom: 1.1rem;
-      }
-      .hero-title .gradient-text { word-spacing: normal; margin: 0.08rem 0; }
-      .hero-subtitle {
-        max-width: 100%;
-        font-size: 0.96rem;
-        line-height: 1.65;
-        word-spacing: normal;
-        margin-bottom: 1.5rem;
-      }
-      .cta-group { align-items: stretch; gap: 0.7rem; }
-      .btn-primary, .btn-secondary {
-        min-height: 48px;
-        justify-content: center;
-        padding: 0.85rem 1rem;
-        font-size: 0.9rem;
-        word-spacing: normal;
-      }
-      .visual-container {
-        width: 100%;
-        height: auto;
-        min-height: 300px;
-        max-height: 390px;
-        margin: 0 auto;
-      }
-      #sphere-canvas {
-        display: block;
-        width: min(100%, 360px);
-        height: auto;
-        aspect-ratio: 1 / 1;
-        max-width: 360px;
-        max-height: none;
-      }
-      .hud-card { padding: 0.55rem 0.7rem; gap: 0.55rem; }
-      .hud-threat { top: 5%; right: 0; }
-      .hud-safe { bottom: 4%; left: 0; }
-      .hud-threat-title { font-size: 0.59rem; }
-      .hud-threat-sub, .hud-safe-sub { font-size: 0.58rem; }
-      .hud-safe-title { font-size: 0.68rem; }
-      .threat-icon, .safe-icon { width: 26px; height: 26px; }
-
-      .trust-bar {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        justify-items: center;
-        gap: 1.1rem 0.75rem;
-        padding: 1.5rem 1rem;
-      }
-      .trust-item { gap: 0.5rem; }
-      .trust-item img, .trust-item svg { width: 22px; height: 22px; }
-      .trust-name { font-size: 0.88rem; }
-
-      .section-container { padding: 4rem 1.1rem 3rem; }
-      .section-title {
-        font-size: clamp(1.75rem, 7vw, 2.35rem);
-        line-height: 1.15;
-        word-spacing: normal;
-        margin-bottom: 2rem;
-      }
-      .product-grid { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
-      .product-card { min-width: 0; padding: 1.5rem 1.25rem; border-radius: 16px; }
-      .product-card h3 { font-size: 1.35rem; word-spacing: normal; }
-      .product-card p { font-size: 0.94rem; word-spacing: normal; margin-bottom: 1.5rem; }
-      .card-btn { max-width: 100%; white-space: normal; }
-
-      .pg-timeline {
-        padding: 1.5rem 1rem 3rem 0.85rem;
-        overflow: hidden;
-      }
-      .timeline-spine {
-        left: 21px;
-        top: 35px;
-        bottom: 35px;
-        transform: none;
-      }
-      .timeline-row, .timeline-row.reverse {
-        display: grid;
-        grid-template-columns: 42px minmax(0, 1fr);
-        grid-template-rows: auto auto;
-        column-gap: 0.75rem;
-        row-gap: 0.8rem;
-        align-items: start;
-        margin-bottom: 3.5rem;
-      }
-      .timeline-row .timeline-content,
-      .timeline-row.reverse .timeline-content {
-        grid-column: 2;
-        grid-row: 1;
-        padding: 0.15rem 0 0;
-        min-width: 0;
-      }
-      .timeline-row .timeline-node,
-      .timeline-row.reverse .timeline-node {
-        grid-column: 1;
-        grid-row: 1;
-        align-self: start;
-        padding-top: 0.15rem;
-      }
-      .timeline-badge { width: 38px; height: 38px; }
-      .timeline-row .timeline-visual,
-      .timeline-row.reverse .timeline-visual {
-        grid-column: 2;
-        grid-row: 2;
-        min-height: 230px;
-        width: 100%;
-        min-width: 0;
-        overflow: hidden;
-      }
-      .timeline-content h3 {
-        font-size: clamp(1.55rem, 6vw, 2rem);
-        line-height: 1.12;
-        margin-bottom: 0.75rem;
-      }
-      .timeline-content p {
-        font-size: 0.94rem;
-        line-height: 1.65;
-        margin-bottom: 1.1rem;
-      }
-      .timeline-visual .radial-glow { width: 280px; height: 280px; filter: blur(28px); }
-      .timeline-visual dotlottie-player { width: 100%; height: 240px; max-width: 320px; }
-      .timeline-visual .rive-container { width: 100%; height: 240px; max-width: 320px; }
-      .timeline-visual canvas.rive-canvas { max-width: 100%; }
-
-      .walkthrough-section { padding: 1rem 1rem 4rem; }
-      .walkthrough-heading { margin-bottom: 1.4rem; }
-      .walkthrough-heading h2 { font-size: clamp(1.7rem, 7vw, 2.2rem); line-height: 1.15; }
-      .walkthrough-frame { border-radius: 12px; }
-      .walkthrough-frame video { width: 100%; height: auto; }
-
-      footer { padding-left: 1rem; padding-right: 1rem; }
-      .newsletter-box { width: 100%; max-width: 100%; }
-      .newsletter-form { display: flex; flex-direction: column; gap: 0.7rem; }
-      .newsletter-form input, .newsletter-form button { width: 100%; min-width: 0; }
-      .footer-links-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 1rem; }
-      .footer-col { min-width: 0; }
-      .footer-col a { overflow-wrap: anywhere; }
-      .footer-bottom {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 0.65rem;
-        line-height: 1.5;
-      }
-      .modal-content {
-        width: calc(100% - 2rem);
-        max-width: 440px;
-        max-height: calc(100dvh - 2rem);
-        overflow-y: auto;
-        padding: 1.4rem;
-      }
-    }
-
-    @media (max-width: 420px) {
-      nav { padding-left: 0.8rem; padding-right: 0.8rem; }
-      .brand-title-text { font-size: 1rem; }
-      .brand-tag { display: none; }
-      .nav-cta { font-size: 0.73rem; padding: 0.5rem 0.65rem; }
-      .hero-section { padding-left: 0.9rem; padding-right: 0.9rem; }
-      .hero-title { font-size: clamp(2.05rem, 10vw, 2.65rem); }
-      .visual-container { min-height: 270px; }
-      .hud-card { transform: scale(0.9); transform-origin: center; }
-      .footer-links-grid { grid-template-columns: minmax(0, 1fr); }
-      .timeline-row, .timeline-row.reverse { column-gap: 0.55rem; }
-      .timeline-spine { left: 19px; }
-    }
-
     @media (prefers-reduced-motion: reduce) {
-      .nav-pulse, .status-dot, .hud-threat, .hud-safe,
-      .timeline-visual dotlottie-player, .timeline-visual .rive-container {
-        animation: none !important;
-      }
-    }
-
-
-    .mobile-menu-toggle { display: none; }
-    @media (max-width: 760px) {
-      nav { position: relative; }
-      .mobile-menu-toggle {
-        display: inline-flex; flex-direction: column; justify-content: center;
-        gap: 5px; width: 42px; height: 42px; padding: 9px;
-        border: 1px solid rgba(0,245,212,.28); border-radius: 10px;
-        background: rgba(0,245,212,.06); color: var(--cyan-neon);
-        cursor: pointer; margin-left: auto;
-      }
-      .mobile-menu-toggle span { display: block; height: 2px; width: 100%; border-radius: 2px; background: currentColor; transition: transform .2s, opacity .2s; }
-      nav.menu-open .mobile-menu-toggle span:first-child { transform: translateY(7px) rotate(45deg); }
-      nav.menu-open .mobile-menu-toggle span:nth-child(2) { opacity: 0; }
-      nav.menu-open .mobile-menu-toggle span:last-child { transform: translateY(-7px) rotate(-45deg); }
-      nav .nav-links { display: none; }
-      nav.menu-open .nav-links {
-        display: flex; flex: 0 0 100%; width: 100%; order: 4;
-        flex-direction: column; align-items: stretch; gap: 0;
-        padding: .4rem 0 .2rem; white-space: normal; overflow: visible;
-        border-top: 1px solid rgba(0,245,212,.14);
-      }
-      nav.menu-open .nav-links li { width: 100%; }
-      nav.menu-open .nav-links a { display: flex; padding: .8rem .35rem; font-size: .92rem; }
-      nav .nav-actions { margin-left: 0; }
-    }
-
-
-    /* StockShield Agent showcase: presentation-only 3D visual using the landing page type system. */
-    .agent-showcase-section { position:relative; z-index:10; max-width:1320px; margin:0 auto; padding:4.5rem 3rem 5rem; display:grid; grid-template-columns:minmax(0,1fr) minmax(420px,.9fr); gap:4rem; align-items:center; }
-    .agent-showcase-kicker { display:inline-flex; align-items:center; gap:.55rem; color:var(--cyan-neon); font:600 .7rem/1 'JetBrains Mono',monospace; letter-spacing:.12em; text-transform:uppercase; }
-    .agent-showcase-kicker::before { content:""; width:7px; height:7px; border-radius:50%; background:var(--cyan-neon); box-shadow:0 0 10px var(--cyan-neon); }
-    .agent-showcase-title { margin:1rem 0 1.1rem; color:#fff; font-size:clamp(2rem,4vw,3.35rem); line-height:1.08; letter-spacing:-.045em; }
-    .agent-showcase-title span { display:block; background:linear-gradient(90deg,#00f5d4,#38bdf8 60%,#818cf8); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
-    .agent-showcase-copy { max-width:58ch; color:var(--text-muted); font-size:1rem; line-height:1.8; }
-    .agent-showcase-points { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.7rem; margin:1.7rem 0 0; padding:0; list-style:none; }
-    .agent-showcase-points li { padding:.8rem .75rem; border:1px solid rgba(0,245,212,.14); border-radius:8px; background:rgba(255,255,255,.025); color:#cbd5e1; font:500 .68rem/1.45 'JetBrains Mono',monospace; }
-    .agent-showcase-points strong { display:block; margin-bottom:.25rem; color:var(--cyan-neon); font-size:.62rem; letter-spacing:.08em; text-transform:uppercase; }
-    .agent-stage-3d { position:relative; min-height:370px; display:grid; place-items:center; perspective:1100px; }
-    .agent-stage-3d::before { content:""; position:absolute; width:280px; height:280px; border-radius:50%; background:rgba(0,245,212,.1); filter:blur(44px); }
-    .agent-stage-3d .stage-grid { position:absolute; width:410px; height:220px; border:1px solid rgba(0,245,212,.13); transform:rotateX(64deg) rotateZ(-12deg); background-image:linear-gradient(rgba(0,245,212,.09) 1px,transparent 1px),linear-gradient(90deg,rgba(0,245,212,.09) 1px,transparent 1px); background-size:28px 28px; mask-image:linear-gradient(to bottom,transparent,#000 25%,#000 75%,transparent); }
-    .agent-orbit-3d { position:absolute; width:280px; height:120px; border:1px solid rgba(0,245,212,.35); border-radius:50%; transform-style:preserve-3d; transform:rotateX(66deg) rotateZ(-18deg); animation:landingAgentOrbit 13s linear infinite; }
-    .agent-orbit-3d::after { content:""; position:absolute; top:-5px; left:50%; width:9px; height:9px; border-radius:50%; background:var(--cyan-neon); box-shadow:0 0 18px var(--cyan-neon); }
-    .agent-orbit-3d.orbit-b { width:350px; height:150px; transform:rotateX(66deg) rotateZ(58deg); animation-duration:17s; animation-direction:reverse; border-color:rgba(56,189,248,.3); }
-    .agent-orbit-3d.orbit-c { width:420px; height:180px; transform:rotateX(66deg) rotateZ(120deg); animation-duration:21s; border-color:rgba(129,140,248,.28); }
-    .agent-core-3d { position:relative; z-index:3; display:grid; place-items:center; width:106px; height:106px; border:1px solid rgba(255,255,255,.55); border-radius:30px; color:#031516; background:radial-gradient(circle at 30% 24%,#fff 0 8%,#00f5d4 34%,#1474ba 100%); box-shadow:0 0 46px rgba(0,245,212,.34),inset 0 2px 4px rgba(255,255,255,.9); transform:rotateX(8deg) rotateZ(-6deg); font:800 .78rem/1 'JetBrains Mono',monospace; letter-spacing:.12em; }
-    .agent-core-3d::before { content:""; position:absolute; inset:18px; border:1px solid rgba(255,255,255,.7); border-radius:22px; clip-path:polygon(50% 0,94% 18%,88% 73%,50% 100%,12% 73%,6% 18%); }
-    .agent-node-3d { position:absolute; z-index:4; padding:.48rem .65rem; border:1px solid rgba(0,245,212,.28); border-radius:6px; background:rgba(5,8,10,.84); color:#d9fffb; font:500 .63rem/1 'JetBrains Mono',monospace; letter-spacing:.04em; box-shadow:0 8px 22px rgba(0,0,0,.3); }
-    .agent-node-3d.evidence { top:2%; left:2%; } .agent-node-3d.policy { top:44%; right:-2%; } .agent-node-3d.advisory { bottom:3%; left:11%; }
-    .agent-stage-caption { position:absolute; bottom:-.2rem; right:0; color:#64748b; font:500 .62rem/1 'JetBrains Mono',monospace; letter-spacing:.07em; text-transform:uppercase; }
-    @keyframes landingAgentOrbit { from { transform:rotateX(66deg) rotateZ(0deg); } to { transform:rotateX(66deg) rotateZ(360deg); } }
-    @media (prefers-reduced-motion:reduce) { .agent-orbit-3d { animation:none; } }
-    @media(max-width:900px) { .agent-showcase-section { grid-template-columns:1fr; gap:2rem; padding-top:3.5rem; } .agent-stage-3d { min-height:330px; } }
-    @media(max-width:560px) { .agent-showcase-section { padding:3rem 1.1rem 4rem; } .agent-showcase-points { grid-template-columns:1fr; } .agent-stage-3d { min-height:280px; transform:scale(.86); margin:-1rem 0; } .agent-stage-3d .stage-grid { width:330px; } .agent-orbit-3d.orbit-c { width:360px; } }
-
-  </style>
-  <link rel="stylesheet" href="/assets/css/payguard-design-system.css?v=geist-type-20261228">
-  <style id="payguard-landing-black-theme">
-    :root {
-      color-scheme: dark;
-      --bg-void: #000000;
-      --bg-surface: #0a0a0a;
-      --pg-design-canvas: #000000;
-      --pg-design-surface: #0a0a0a;
-      --pg-design-raised: #111111;
-      --pg-design-inset: #050505;
-    }
-    html, body {
-      background-color: #000000 !important;
-      color-scheme: dark !important;
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
     }
   </style>
-  <link rel="stylesheet" href="/assets/site-navigation.css?v=brand-logo-theme-20261228">
 </head>
-<body>
-
-  <div class="bg-grid"></div>
-  <canvas id="matrix-canvas"></canvas>
-
-  <!-- Navigation Bar -->
+<body class="payguard-landing">
   <nav class="pg-site-nav" aria-label="Primary navigation">
-    <a href="/" class="brand-link">
+    <a href="/" class="brand-link" aria-label="PayGuard home">
       <div class="logo-badge">
-        <img src="/assets/payguard-mark.svg" alt="PayGuard Logo" width="25" height="25" />
+        <img src="/assets/payguard-mark.svg" alt="" width="25" height="25" />
       </div>
-      <div class="brand-title-wrap">
-        <span class="brand-title-text">PayGuard</span>
-      </div>
+      <div class="brand-title-wrap"><span class="brand-title-text">PayGuard</span></div>
     </a>
+
     <button class="mobile-menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="siteNavLinks">
       <span></span><span></span><span></span>
     </button>
+
     <ul class="nav-links" id="siteNavLinks">
-      <li><a href="#products">Products</a></li>
-      <li><a href="/agentic">Connect an AI agent</a></li>
-      <li><a href="#features">How it works</a></li>
-      <li><a href="/dashboard">Dashboard</a></li>
+      <li><a href="/stockshield">StockShield</a></li>
+      <li><a href="/dashboard">URL Check</a></li>
+      <li><a href="/agentic">MCP Server</a></li>
       <li><a href="/whitepaper">Whitepaper</a></li>
-      <li><a href="/faq">FAQ</a></li>
     </ul>
+
     <div class="nav-actions">
-      <div class="nav-status">
-        <span class="nav-pulse"></span>
-        <span>Base Mainnet</span>
-      </div>
-      <a href="/dashboard" class="nav-cta">
-        Launch App &rarr;
-      </a>
+      <a class="nav-docs" href="/docs">Docs</a>
+      <a href="/dashboard" class="nav-cta">Launch App <span aria-hidden="true">→</span></a>
     </div>
   </nav>
 
-  <!-- Hero Section -->
-  <section class="hero-section">
-    <div class="hero-content">
-      <div class="status-pill">
-        <span class="status-dot"></span>
-        <span>TOKENIZED STOCKS AND URL CHECKS ON BASE</span>
-      </div>
-
-      <h1 class="hero-title">
-        Check a website or a Base tokenized stock
-        <span class="gradient-text">before you act.</span>
-      </h1>
-
-      <p class="hero-subtitle">
-        PayGuard checks website addresses for phishing signals and Base tokenized stocks for contract, price and liquidity risks. You can buy or sell a supported stock from your own wallet after you review the checks. PayGuard never holds your keys or funds.
-      </p>
-
-      <div class="cta-group">
-        <a href="/dashboard" class="btn-primary">
-          Launch App <span>&rarr;</span>
-        </a>
-        <a href="/whitepaper" class="btn-secondary">
-          Read the whitepaper
-        </a>
-      </div>
-    </div>
-
-    <div class="visual-container">
-      <div class="hud-card hud-threat">
-        <div class="threat-icon">
-          
+  <main>
+    <section class="hero page-container" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="eyebrow-mark" aria-hidden="true"></span> Non-custodial · Base Mainnet · Evidence-first checks</div>
+        <h1 id="hero-title">Verify a website or Base tokenized stock <span>before you sign.</span></h1>
+        <p class="hero-description">
+          Review phishing and domain signals, inspect tokenized-stock contract and liquidity evidence, and check a wallet trade before approval. Your wallet remains in control of every signature.
+        </p>
+        <div class="hero-actions">
+          <a href="/dashboard" class="button button-primary">Launch App <span aria-hidden="true">→</span></a>
+          <a href="/whitepaper" class="button button-secondary">Read the whitepaper</a>
         </div>
-        <div>
-          <div class="hud-threat-title">&bull; URL CHECK COMPLETE</div>
-          <div class="hud-threat-sub" >Local URL analysis</div>
+        <div class="hero-footnote">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3 19 6v5c0 4.7-2.8 8-7 10-4.2-2-7-5.3-7-10V6l7-3Z"/><path d="m9 12 2 2 4-4"/></svg>
+            No private-key custody
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="9"/></svg>
+            Review before approval
+          </span>
         </div>
       </div>
 
-      <canvas id="sphere-canvas"></canvas>
+      <aside class="preview-card" aria-label="Illustrative security preflight report">
+        <div class="preview-header">
+          <div class="preview-heading">
+            <div class="preview-heading-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 20 7v5c0 4.6-3.1 7.5-8 9-4.9-1.5-8-4.4-8-9V7l8-4Z"/><path d="m8.5 12 2.2 2.2 4.8-4.8"/></svg>
+            </div>
+            <div>
+              <h2 class="preview-title">Security preflight</h2>
+              <div class="preview-caption">Example review snapshot</div>
+            </div>
+          </div>
+          <span class="sample-tag">Illustrative</span>
+        </div>
 
-      <div class="hud-card hud-safe">
-        <div class="safe-icon">&#10003;</div>
-        <div>
-          <div class="hud-safe-title">Read-Only Analysis</div>
-          <div class="hud-safe-sub">Evidence-Based Results</div>
+        <div class="target-field">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3 20 7v5c0 4.6-3.1 7.5-8 9-4.9-1.5-8-4.4-8-9V7l8-4Z"/><path d="M9 12h6M12 9v6"/></svg>
+          <strong>AAPLc · Base Mainnet</strong>
+          <span>EXAMPLE TARGET</span>
+        </div>
+
+        <div class="report-list">
+          <div class="report-row">
+            <div class="report-label">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg>
+              Contract identity
+            </div>
+            <span class="report-value">MATCHED</span>
+          </div>
+          <div class="report-row">
+            <div class="report-label">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 17 8 12l4 3 8-9"/><path d="M15 6h5v5"/></svg>
+              Price &amp; issuer reference
+            </div>
+            <span class="report-value">REVIEWED</span>
+          </div>
+          <div class="report-row">
+            <div class="report-label">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 19V5M4 19h16"/><path d="m7 15 4-4 3 2 5-6"/></svg>
+              Liquidity evidence
+            </div>
+            <span class="report-value">CHECKED</span>
+          </div>
+          <div class="report-row">
+            <div class="report-label">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4M8 11h6M11 8v6"/></svg>
+              URL threat signals
+            </div>
+            <span class="report-value">ANALYZED</span>
+          </div>
+        </div>
+
+        <div class="preview-footer">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+          Illustrative preview only, not a live scan. Read-only inspection requires no wallet permissions.
+        </div>
+      </aside>
+    </section>
+
+    <section class="proof-band" aria-label="PayGuard security principles">
+      <div class="proof-inner page-container">
+        <div class="proof-item">
+          <span class="proof-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 20 7v5c0 4.6-3.1 7.5-8 9-4.9-1.5-8-4.4-8-9V7l8-4Z"/></svg>
+          </span>
+          <div><strong>Non-custodial by design</strong><small>Your wallet and private keys stay yours.</small></div>
+        </div>
+        <div class="proof-item">
+          <span class="proof-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4M8 11h6"/></svg>
+          </span>
+          <div><strong>Evidence before action</strong><small>Review the checks and their available evidence.</small></div>
+        </div>
+        <div class="proof-item">
+          <span class="proof-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 7h8M8 12h8M8 17h5"/><rect x="4" y="3" width="16" height="18" rx="2"/></svg>
+          </span>
+          <div><strong>Human-controlled approval</strong><small>PayGuard does not sign transactions for you.</small></div>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- Products -->
-  <section class="section-container" id="products">
-    <h2 class="section-title">What you can do</h2>
-    <div class="product-grid" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr));">
-      <div class="product-card">
-        <div>
+    <section class="section page-container" id="products" aria-labelledby="features-title">
+      <div class="section-heading">
+        <div class="eyebrow"><span class="eyebrow-mark" aria-hidden="true"></span> PayGuard platform</div>
+        <h2 id="features-title">Security checks for every step before you act.</h2>
+        <p>Inspect a website, a Base tokenized stock, or a proposed wallet action in one evidence-first workflow.</p>
+      </div>
+
+      <div class="feature-grid">
+        <article class="feature-card">
+          <span class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 20 7v5c0 4.6-3.1 7.5-8 9-4.9-1.5-8-4.4-8-9V7l8-4Z"/><path d="m8.5 12 2.2 2.2 4.8-4.8"/></svg>
+          </span>
           <h3>StockShield</h3>
-          <p>Review a Base tokenized stock: issuer reference, exact contract, price against reference NAV, pool liquidity and contract security.</p>
-        </div>
-        <a href="/stockshield" class="card-btn">Open StockShield &rarr;</a>
-      </div>
-      <div class="product-card">
-        <div>
-          <h3>Buy and sell with your wallet</h3>
-          <p>Get a fresh quote, see the checks, then approve in your own wallet. A blocked check sends nothing.</p>
-        </div>
-        <a href="/stock-pnl" class="card-btn">Open Stock P&amp;L &rarr;</a>
-      </div>
-      <div class="product-card">
-        <div>
+          <p>Verify issuer reference, exact contract identity, reference NAV, liquidity and token security for supported Base stocks.</p>
+          <a class="feature-link" href="/stockshield" aria-label="Explore StockShield">Explore <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        </article>
+
+        <article class="feature-card">
+          <span class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/><path d="m4 4 16 16"/></svg>
+          </span>
           <h3>URL Analysis</h3>
-          <p>Check a website address for lookalike domains, phishing and malware signals without opening it.</p>
-        </div>
-        <a href="/dashboard" class="card-btn">Check a URL &rarr;</a>
+          <p>Check lookalike domains, Unicode tricks, suspicious URL structure and available threat-intelligence signals without opening the URL.</p>
+          <a class="feature-link" href="/dashboard" aria-label="Explore URL Analysis">Explore <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        </article>
+
+        <article class="feature-card">
+          <span class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 7h13l-3-3M17 17H4l3 3"/><path d="M20 7a8 8 0 0 1-14 5M4 17a8 8 0 0 1 14-5"/></svg>
+          </span>
+          <h3>Wallet Trade Flow</h3>
+          <p>Review a fresh quote and security checks, then approve or reject the transaction in your own wallet.</p>
+          <a class="feature-link" href="/stock-pnl" aria-label="Explore Wallet Trade Flow">Explore <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        </article>
+
+        <article class="feature-card">
+          <span class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 8 4 12l4 4M16 8l4 4-4 4M14 5l-4 14"/></svg>
+          </span>
+          <h3>MCP for AI Agents</h3>
+          <p>Run structured URL, token, wallet and StockShield checks through a compatible MCP client. Signing stays with the user.</p>
+          <a class="feature-link" href="/agentic" aria-label="Explore MCP for AI Agents">Explore <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        </article>
       </div>
-      <div class="product-card">
-        <div>
-          <h3>MCP for AI agents</h3>
-          <p>Connect Claude or another MCP client to search stocks, run checks and prepare a buy link that you approve yourself.</p>
+    </section>
+
+    <section class="process-band" id="how-it-works" aria-labelledby="process-title">
+      <div class="section page-container">
+        <div class="section-heading">
+          <div class="eyebrow"><span class="eyebrow-mark" aria-hidden="true"></span> A clear review path</div>
+          <h2 id="process-title">How PayGuard works</h2>
+          <p>Move from a target to an informed decision without handing over control of your wallet.</p>
         </div>
-        <a href="/agentic" class="card-btn">Connect your agent &rarr;</a>
+        <div class="step-grid">
+          <article class="step-card">
+            <span class="step-number">01</span>
+            <h3>Choose a target</h3>
+            <p>Paste a website address or select a supported Base tokenized stock and the amount you want to review.</p>
+          </article>
+          <article class="step-card">
+            <span class="step-number">02</span>
+            <h3>Review the checks</h3>
+            <p>Inspect domain signals, contract identity, issuer reference, price and liquidity evidence. Missing data remains visible as unknown.</p>
+          </article>
+          <article class="step-card">
+            <span class="step-number">03</span>
+            <h3>Approve in your wallet</h3>
+            <p>Review the transaction details in your wallet, then sign or reject. PayGuard does not hold your keys or funds.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="trust-section page-container" id="trust" aria-labelledby="trust-title">
+      <div class="trust-panel">
+        <div class="trust-panel-head">
+          <div class="eyebrow"><span class="eyebrow-mark" aria-hidden="true"></span> Security model</div>
+          <h2 id="trust-title">Built around clear security boundaries.</h2>
+        </div>
+        <div class="trust-grid">
+          <article class="trust-item">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 20 7v5c0 4.6-3.1 7.5-8 9-4.9-1.5-8-4.4-8-9V7l8-4Z"/><path d="M9 12h6"/></svg>
+            </span>
+            <div><h3>Non-custodial by design</h3><p>No private-key custody or autonomous signing. Wallet approval remains under your control.</p></div>
+          </article>
+          <article class="trust-item">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5M8 17h3"/></svg>
+            </span>
+            <div><h3>Evidence-first checks</h3><p>Uses contract, issuer, market and threat-intelligence signals. Unavailable evidence is not presented as safe.</p></div>
+          </article>
+          <article class="trust-item">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 8 4 12l4 4M16 8l4 4-4 4M14 5l-4 14"/></svg>
+            </span>
+            <div><h3>AI-agent compatible</h3><p>MCP exposes structured advisory checks. It does not independently authorize, sign or execute a transaction.</p></div>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-brand-row page-container">
+      <div class="footer-brand">
+        <a class="footer-brand-lockup" href="/">
+          <img src="/assets/payguard-mark.svg" alt="" width="26" height="26" />
+          <span>PayGuard</span>
+        </a>
+        <p>Verify before you trust. Evidence-first security checks for websites, Base assets and wallet actions.</p>
       </div>
     </div>
-  </section>
 
-  <!-- How a purchase works -->
-  <section class="pg-timeline" id="features">
-    <!-- Continuous glowing vertical spine -->
-    <div class="timeline-spine"></div>
-
-    <!-- Step 1 -->
-    <div class="timeline-row">
-      <div class="timeline-content">
-        <h3>Choose a stock</h3>
-        <p>Pick a Base tokenized stock and the USDC amount. PayGuard identifies it by its exact contract address, not only its ticker.</p>
-        <a href="/stockshield" class="card-btn">Browse stocks &rarr;</a>
-      </div>
-
-      <div class="timeline-node">
-        <div class="timeline-badge">
-          
-        </div>
-      </div>
-
-      <div class="timeline-visual">
-        <div class="radial-glow"></div>
-        <dotlottie-player
-          src="/assets/lottie_maps.lottie"
-          background="transparent"
-          speed="1"
-          loop
-          autoplay>
-        </dotlottie-player>
-      </div>
-    </div>
-
-    <!-- Step 2 -->
-    <div class="timeline-row reverse">
-      <div class="timeline-content">
-        <h3>Review the checks</h3>
-        <p>StockShield checks issuer reference, price, liquidity and contract security. A failed or unknown check blocks the trade.</p>
-        <a href="/stockshield" class="card-btn">Open StockShield &rarr;</a>
-      </div>
-
-      <div class="timeline-node">
-        <div class="timeline-badge">
-          
-        </div>
-      </div>
-
-      <div class="timeline-visual">
-        <div class="radial-glow"></div>
-
-      </div>
-    </div>
-
-    <!-- Step 3: Explains the boundary -->
-    <div class="timeline-row">
-      <div class="timeline-content">
-        <h3>Approve in your wallet</h3>
-        <p>Your wallet shows the transaction and you approve or reject it. PayGuard cannot sign for you.</p>
-        <a href="/stock-pnl" class="card-btn">Open Stock P&amp;L &rarr;</a>
-      </div>
-
-      <div class="timeline-node">
-        <div class="timeline-badge">
-          
-        </div>
-      </div>
-
-      <div class="timeline-visual">
-        <div class="radial-glow blue-glow"></div>
-        <dotlottie-player
-          class="protects-animation"
-          src="/assets/lottie_protects.lottie"
-          background="transparent"
-          speed="1"
-          loop
-          autoplay>
-        </dotlottie-player>
-      </div>
-    </div>
-  </section>
-
-  <!-- Footer -->
-  <footer>
-
-
-    <div class="footer-links-grid">
-      <div class="footer-col">
-        <h4>Security Platform</h4>
+    <div class="footer-grid page-container">
+      <div class="footer-column">
+        <h3>Platform</h3>
         <ul>
-          <li><a href="/dashboard#agent">StockShield</a></li>
-          <li><a href="#products">Connect an AI agent</a></li>
-          <li><a href="/dashboard">Stock P&amp;L</a></li>
-          <li><a href="/dashboard#agent">URL Analysis</a></li>
+          <li><a href="/stockshield">StockShield</a></li>
+          <li><a href="/dashboard">URL Analysis</a></li>
+          <li><a href="/stock-pnl">Wallet Trade Flow</a></li>
+          <li><a href="/agentic">MCP Server</a></li>
         </ul>
       </div>
-      <div class="footer-col">
-        <h4>Intelligence & Docs</h4>
+
+      <div class="footer-column">
+        <h3>Security &amp; Docs</h3>
         <ul>
           <li><a href="/whitepaper">Whitepaper</a></li>
+          <li><a href="/docs">Documentation</a></li>
           <li><a href="/docs/api-reference">API Reference</a></li>
-          <li><a href="/faq">Frequently Asked Questions</a></li>
+          <li><a href="/faq">FAQ</a></li>
         </ul>
       </div>
-      <div class="footer-col">
-        <h4>Ecosystem</h4>
+
+      <div class="footer-column">
+        <h3>Ecosystem</h3>
         <ul>
-          <li><a href="https://base.org" target="_blank">Base Ecosystem</a></li>
-          <li><a href="/health" target="_blank">System Health</a></li>
-          <li><a href="https://github.com/technea/PayGuard" target="_blank">GitHub Repository</a></li>
+          <li><a href="https://base.org" target="_blank" rel="noopener noreferrer">Base</a></li>
+          <li><a href="/health">System Health</a></li>
+          <li><a href="https://github.com/technea/PayGuard" target="_blank" rel="noopener noreferrer">GitHub Repository</a></li>
         </ul>
       </div>
-      <div class="footer-col">
-        <h4>Security Commitment</h4>
-        <ul style="color:var(--text-muted); font-size:0.86rem; line-height:1.7;">
-          <li>Verify Before You Trust</li>
-          <li>Your Wallet, Your Keys</li>
-          <li>You Approve Every Transaction</li>
+
+      <div class="footer-column">
+        <h3>Legal</h3>
+        <ul>
+          <li><a href="/docs/security-model">Security Model</a></li>
+          <li><a href="#trust">Advisory-only scope</a></li>
+          <li><a href="#trust">Non-custodial design</a></li>
         </ul>
       </div>
     </div>
-
-    <div class="footer-bottom">
-      <div style="display:flex; align-items:center; gap:0.6rem;">
-        <img src="/assets/payguard-mark.svg" alt="" width="18" height="18" style="opacity:0.8;" />
-        <span>&copy; 2026 PayGuard Platform. All rights reserved.</span>
+    <div class="footer-bottom page-container">
+      <div class="footer-bottom-brand">
+        <img src="/assets/payguard-mark.svg" alt="" width="17" height="17" />
+        <span>© 2026 PayGuard. All rights reserved.</span>
       </div>
-      <span>Verify Before You Trust &bull; Base Mainnet</span>
+      <span class="footer-bottom-note">VERIFY BEFORE YOU TRUST · BASE MAINNET</span>
     </div>
   </footer>
 
-  <script>
-    // 1. Matrix Background Canvas
-    const mCanvas = document.getElementById('matrix-canvas');
-    const mCtx = mCanvas.getContext('2d');
-    function resizeMatrix() {
-      mCanvas.width = window.innerWidth;
-      mCanvas.height = window.innerHeight;
-    }
-    resizeMatrix();
-    window.addEventListener('resize', resizeMatrix);
-
-    const chars = '0123456789ABCDEF';
-    const fontSize = 13;
-    let columns = Math.floor(mCanvas.width / fontSize);
-    let drops = Array(columns).fill(1);
-
-    function drawMatrix() {
-      mCtx.fillStyle = 'rgba(5, 8, 10, 0.18)';
-      mCtx.fillRect(0, 0, mCanvas.width, mCanvas.height);
-      mCtx.fillStyle = '#00f5d4';
-      mCtx.font = fontSize + 'px JetBrains Mono, monospace';
-
-      for (let i = 0; i < drops.length; i++) {
-        if (Math.random() > 0.96) {
-          const text = chars[Math.floor(Math.random() * chars.length)];
-          mCtx.fillText(text, i * fontSize, drops[i] * fontSize);
-        }
-        if (drops[i] * fontSize > mCanvas.height && Math.random() > 0.985) {
-          drops[i] = 0;
-        }
-        drops[i]++;
-      }
-    }
-    setInterval(drawMatrix, 70);
-
-    // 2. 3D Security Sphere Canvas
-    const sCanvas = document.getElementById('sphere-canvas');
-    const ctx = sCanvas.getContext('2d');
-    const dpr = window.devicePixelRatio || 1;
-    const size = 480;
-    sCanvas.width = size * dpr;
-    sCanvas.height = size * dpr;
-    ctx.scale(dpr, dpr);
-
-    const centerX = size / 2;
-    const centerY = size / 2;
-    const radius = 140;
-    const numPoints = 350;
-    const points = [];
-
-    const goldenRatio = (1 + Math.sqrt(5)) / 2;
-    for (let i = 0; i < numPoints; i++) {
-      const theta = (2 * Math.PI * i) / goldenRatio;
-      const phi = Math.acos(1 - (2 * (i + 0.5)) / numPoints);
-      points.push({
-        x: Math.sin(phi) * Math.cos(theta),
-        y: Math.sin(phi) * Math.sin(theta),
-        z: Math.cos(phi)
-      });
-    }
-
-    let angleY = 0;
-    let angleX = 0.25;
-
-    function renderSphere() {
-      ctx.clearRect(0, 0, size, size);
-
-      const glow = ctx.createRadialGradient(centerX - 20, centerY, 10, centerX, centerY, radius * 1.15);
-      glow.addColorStop(0, 'rgba(0, 245, 212, 0.22)');
-      glow.addColorStop(0.55, 'rgba(0, 245, 212, 0.05)');
-      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.arc(centerX, centerY, radius * 1.15, 0, Math.PI * 2);
-      ctx.fill();
-
-      [165, 185, 200].forEach((r, idx) => {
-        ctx.beginPath();
-        ctx.arc(centerX, centerY, r, 0, Math.PI * 2);
-        ctx.strokeStyle = idx === 1 ? 'rgba(0, 245, 212, 0.28)' : 'rgba(0, 245, 212, 0.1)';
-        ctx.lineWidth = idx === 1 ? 1.4 : 1;
-        if (idx === 2) ctx.setLineDash([6, 10]);
-        else ctx.setLineDash([]);
-        ctx.stroke();
-      });
-      ctx.setLineDash([]);
-
-      const sectorGrad = ctx.createRadialGradient(centerX, centerY, 20, centerX, centerY, radius);
-      sectorGrad.addColorStop(0, 'rgba(255, 51, 95, 0.02)');
-      sectorGrad.addColorStop(1, 'rgba(255, 51, 95, 0.25)');
-      ctx.fillStyle = sectorGrad;
-      ctx.beginPath();
-      ctx.moveTo(centerX, centerY);
-      ctx.arc(centerX, centerY, radius, -Math.PI * 0.42, -Math.PI * 0.08);
-      ctx.closePath();
-      ctx.fill();
-
-      angleY += 0.005;
-      const sinY = Math.sin(angleY);
-      const cosY = Math.cos(angleY);
-      const sinX = Math.sin(angleX);
-      const cosX = Math.cos(angleX);
-
-      const projected = points.map(p => {
-        const x1 = p.x * cosY - p.z * sinY;
-        const z1 = p.z * cosY + p.x * sinY;
-        const y2 = p.y * cosX - z1 * sinX;
-        const z2 = z1 * cosX + p.y * sinX;
-
-        const scale = 340 / (340 - z2 * radius);
-        const px = centerX + x1 * radius * scale;
-        const py = centerY + y2 * radius * scale;
-
-        return { px, py, z: z2, scale };
-      });
-
-      projected.sort((a, b) => a.z - b.z);
-
-      projected.forEach(pt => {
-        const alpha = Math.max(0.15, (pt.z + 1.2) / 2.2);
-        const dotSize = Math.max(1.2, pt.scale * 2.1);
-
-        const dx = pt.px - centerX;
-        const dy = pt.py - centerY;
-        const dotAngle = Math.atan2(dy, dx);
-        const inThreatZone = pt.z > 0 && dotAngle > -Math.PI * 0.42 && dotAngle < -Math.PI * 0.08;
-
-        ctx.beginPath();
-        ctx.arc(pt.px, pt.py, inThreatZone ? dotSize * 1.35 : dotSize, 0, Math.PI * 2);
-        if (inThreatZone) {
-          ctx.fillStyle = `rgba(255, 51, 95, ${Math.min(1, alpha + 0.35)})`;
-        } else {
-          ctx.fillStyle = `rgba(0, 245, 212, ${alpha * 0.85})`;
-        }
-        ctx.fill();
-      });
-
-      requestAnimationFrame(renderSphere);
-    }
-    renderSphere();
-
-    // Step 2 uses the self-contained PayGuard transaction-monitor animation.
-
-  </script>
-  
   <script src="/assets/site-navigation.js?v=20261228" defer></script>
 </body>
 </html>
