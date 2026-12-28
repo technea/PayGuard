@@ -1822,6 +1822,23 @@
     .mcp-boundary strong { color: #f8fafc; font-size: 0.92rem; font-weight: 500; }
     .mcp-boundary p { margin: 0.15rem 0 0; color: #cbd5e1; font-size: 0.8rem; line-height: 1.4; }
     .pg-mcp .btn-primary { margin-top: 1rem; }
+    .pg-faq { position:relative; z-index:10; max-width:1040px; margin:0 auto; padding:2rem 2rem 6rem; }
+    .pg-faq-header { max-width:700px; margin:0 auto 2rem; text-align:center; }
+    .pg-faq-kicker { display:inline-block; margin-bottom:.8rem; color:var(--cyan-neon); font:600 .68rem/1 'JetBrains Mono',monospace; letter-spacing:.13em; text-transform:uppercase; }
+    .pg-faq-title { margin:0 0 .8rem; color:#fff; font-size:clamp(2rem,3.4vw,2.8rem); font-weight:700; letter-spacing:-.04em; line-height:1.15; }
+    .pg-faq-intro { margin:0; color:var(--text-muted); line-height:1.7; }
+    .pg-faq-list { display:grid; gap:.7rem; }
+    .pg-faq-item { min-width:0; overflow:hidden; border:1px solid rgba(148,163,184,.16); border-radius:12px; background:rgba(8,12,16,.78); transition:border-color .2s ease,background-color .2s ease; }
+    .pg-faq-item[open] { border-color:rgba(0,245,212,.34); background:rgba(10,18,22,.92); }
+    .pg-faq-item summary { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:1.1rem 1.25rem; color:#f8fafc; font-size:.98rem; font-weight:600; line-height:1.45; cursor:pointer; list-style:none; }
+    .pg-faq-item summary::-webkit-details-marker { display:none; }
+    .pg-faq-item summary::after { flex:0 0 auto; color:var(--cyan-neon); content:"+"; font:400 1.35rem/1 'Geist Mono',monospace; }
+    .pg-faq-item[open] summary::after { content:"−"; }
+    .pg-faq-answer { padding:0 1.25rem 1.15rem; color:#a3afbc; font-size:.91rem; line-height:1.72; overflow-wrap:anywhere; }
+    .pg-faq-answer p { margin:0; }
+    .pg-faq-answer a,.pg-faq-related a { color:#79dfd1; text-decoration:underline; text-decoration-color:rgba(121,223,209,.4); text-underline-offset:3px; }
+    .pg-faq-answer a:hover,.pg-faq-related a:hover { color:#b4fff4; }
+    .pg-faq-related { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:.55rem; margin:1.4rem 0 0; color:var(--text-muted); font-size:.86rem; }
     @media (max-width: 1100px) {
       .pg-coverage-grid { grid-template-columns: 1fr 1fr; }
       .pg-coverage { padding-inline: 1.25rem; }
@@ -1837,6 +1854,9 @@
     }
     @media (max-width: 760px) {
       .pg-coverage, .pg-mcp { padding-inline: 1rem; }
+      .pg-faq { padding:1.5rem 1rem 4rem; }
+      .pg-faq-item summary { padding:1rem; }
+      .pg-faq-answer { padding:0 1rem 1rem; }
       .pg-coverage-grid { grid-template-columns: 1fr; }
       .mcp-endpoint { width: 100%; }
     }
@@ -1870,7 +1890,7 @@
       <li><a href="#features">How it works</a></li>
       <li><a href="/dashboard">Dashboard</a></li>
       <li><a href="/whitepaper">Whitepaper</a></li>
-      <li><a href="/faq">FAQ</a></li>
+      <li><a href="#faq">FAQ</a></li>
     </ul>
     <div class="nav-actions">
       <div class="nav-status">
@@ -1977,7 +1997,7 @@
         <span class="pg-cap-index">07</span>
         <h3>Read-only session</h3>
         <p>A check does not ask for a signature. PayGuard never holds your keys or your funds.</p>
-        <a href="/faq" class="card-btn">Read the FAQ &rarr;</a>
+        <a href="#faq" class="card-btn">Read the FAQ &rarr;</a>
       </article>
       <article class="pg-cap">
         <span class="pg-cap-index">08</span>
@@ -2121,6 +2141,29 @@
     <a href="/agentic" class="btn-primary">Open agent setup <span>&rarr;</span></a>
   </section>
 
+  <section class="pg-faq" id="faq" aria-labelledby="faq-title">
+    <div class="pg-faq-header">
+      <span class="pg-faq-kicker">Help &amp; Guidance</span>
+      <h2 class="pg-faq-title" id="faq-title">Frequently Asked Questions</h2>
+      <p class="pg-faq-intro">Clear answers about wallet control, stock checks, URL analysis and supported networks.</p>
+    </div>
+    <div class="pg-faq-list">
+      <details class="pg-faq-item"><summary>What is PayGuard?</summary><div class="pg-faq-answer"><p>PayGuard checks websites, tokens and Base tokenized stocks before you act. It also supports buying and selling supported stock tokens from your own wallet.</p></div></details>
+      <details class="pg-faq-item"><summary>Can PayGuard access or move my funds?</summary><div class="pg-faq-answer"><p>No. PayGuard never requests your private key or recovery phrase. Your wallet remains in your control, and you approve each transaction.</p></div></details>
+      <details class="pg-faq-item"><summary>How do I buy a tokenized stock?</summary><div class="pg-faq-answer"><p>Open Stock P&amp;L or use a connected AI agent. PayGuard retrieves a quote and runs its required security checks. If the checks pass, your wallet presents the transaction for your approval.</p></div></details>
+      <details class="pg-faq-item"><summary>Why was my purchase blocked?</summary><div class="pg-faq-answer"><p>A required check failed or could not be verified. This can include insufficient liquidity, stale market data or a risk signal. PayGuard explains the blocking checks and does not submit the transaction.</p></div></details>
+      <details class="pg-faq-item"><summary>What happens when the stock market is closed?</summary><div class="pg-faq-answer"><p>PayGuard displays the reference NAV, quote price and price difference. Review the values and confirm before proceeding.</p></div></details>
+      <details class="pg-faq-item"><summary>Why is a stock's price or liquidity unavailable?</summary><div class="pg-faq-answer"><p>A trusted data source did not return a usable value. PayGuard shows it as unavailable rather than estimating.</p></div></details>
+      <details class="pg-faq-item"><summary>Does HTTPS prove a website is legitimate?</summary><div class="pg-faq-answer"><p>No. HTTPS encrypts the connection, but phishing websites can use HTTPS too.</p></div></details>
+      <details class="pg-faq-item"><summary>Does PayGuard open a URL I submit?</summary><div class="pg-faq-answer"><p>No. URL Analysis evaluates the address text. Optional checks query reputation, registration, DNS and certificate data.</p></div></details>
+      <details class="pg-faq-item"><summary>Does a token name or symbol prove it is authentic?</summary><div class="pg-faq-answer"><p>No. Names and symbols can be copied. Verify the exact token contract address on Base.</p></div></details>
+      <details class="pg-faq-item"><summary>Can PayGuard detect every scam?</summary><div class="pg-faq-answer"><p>No security service can guarantee that. New or unindexed threats may be missed, and an unverified result must not be treated as safe.</p></div></details>
+      <details class="pg-faq-item"><summary>How do I connect an AI agent?</summary><div class="pg-faq-answer"><p>Add <code>https://pay-guard-orcin.vercel.app/mcp</code> as a remote MCP server or custom connector. See the <a href="/agentic">setup guide</a>.</p></div></details>
+      <details class="pg-faq-item"><summary>Which network does PayGuard support?</summary><div class="pg-faq-answer"><p>Trading and provider-backed token checks use Base Mainnet (chain ID 8453).</p></div></details>
+    </div>
+    <p class="pg-faq-related">See also: <a href="/whitepaper">Whitepaper</a><span aria-hidden="true">·</span><a href="/docs/security-model">Security Model</a></p>
+  </section>
+
   <!-- Footer -->
   <footer>
 
@@ -2140,7 +2183,7 @@
         <ul>
           <li><a href="/whitepaper">Whitepaper</a></li>
           <li><a href="/docs/api-reference">API Reference</a></li>
-          <li><a href="/faq">Frequently Asked Questions</a></li>
+          <li><a href="#faq">Frequently Asked Questions</a></li>
         </ul>
       </div>
       <div class="footer-col">
