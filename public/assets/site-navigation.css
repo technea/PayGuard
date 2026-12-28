@@ -11,7 +11,24 @@
 }
 .pg-site-nav .brand-link { display:flex !important; align-items:center !important; gap:.75rem !important; color:#fff !important; text-decoration:none !important; flex:0 0 auto; }
 .pg-site-nav .logo-badge { width:40px !important; height:40px !important; flex:0 0 40px; display:flex !important; align-items:center !important; justify-content:center !important; border-radius:10px !important; background:linear-gradient(135deg,rgba(0,245,212,.2),rgba(59,130,246,.2)) !important; border:1px solid rgba(0,245,212,.35) !important; box-shadow:0 0 20px rgba(0,245,212,.25) !important; }
-.pg-site-nav .logo-badge img { display:block; width:25px !important; height:25px !important; object-fit:contain; filter:none !important; }
+.pg-site-nav .logo-badge img { display:block; width:25px !important; height:25px !important; object-fit:contain; }
+/* The official mark is blue in light mode and white in dark mode. */
+:root:not([data-theme="dark"]) .pg-site-nav .logo-badge img { filter:none!important; }
+:root[data-theme="dark"] .pg-site-nav .logo-badge img,
+body.whitepaper-page[data-theme="dark"] .pg-site-nav .logo-badge img,
+body.faq-page:not([data-theme="light"]) .pg-site-nav .logo-badge img { filter:brightness(0) invert(1)!important; }
+body.whitepaper-page[data-theme="light"] .pg-site-nav .logo-badge img,
+body.faq-page[data-theme="light"] .pg-site-nav .logo-badge img { filter:none!important; }
+:root:not([data-theme="dark"]) .pg-site-nav .logo-badge { background:#eef3ff!important; border:1px solid #cddaff!important; box-shadow:none!important; }
+:root[data-theme="dark"] .pg-site-nav .logo-badge,
+body.whitepaper-page[data-theme="dark"] .pg-site-nav .logo-badge,
+body.faq-page:not([data-theme="light"]) .pg-site-nav .logo-badge { background:rgba(255,255,255,.045)!important; border:1px solid rgba(255,255,255,.14)!important; box-shadow:none!important; }
+:root:not([data-theme="dark"]) .pg-site-nav .brand-title-text,
+body.whitepaper-page[data-theme="light"] .pg-site-nav .brand-title-text,
+body.faq-page[data-theme="light"] .pg-site-nav .brand-title-text { background:none!important; -webkit-text-fill-color:#0000FF!important; color:#0000FF!important; }
+:root[data-theme="dark"] .pg-site-nav .brand-title-text,
+body.whitepaper-page[data-theme="dark"] .pg-site-nav .brand-title-text,
+body.faq-page:not([data-theme="light"]) .pg-site-nav .brand-title-text { background:none!important; -webkit-text-fill-color:#fff!important; color:#fff!important; }
 .pg-site-nav .brand-title-wrap { display:flex !important; align-items:center !important; gap:.5rem !important; }
 .pg-site-nav .brand-title-text { font-weight:800 !important; font-size:1.28rem !important; letter-spacing:-.02em !important; background:linear-gradient(135deg,#fff 40%,#00f5d4 100%) !important; -webkit-background-clip:text !important; background-clip:text !important; -webkit-text-fill-color:transparent !important; color:transparent !important; }
 .pg-site-nav .nav-links { display:flex !important; align-items:center !important; gap:clamp(1rem,2vw,2.2rem) !important; margin:0 !important; padding:0 !important; list-style:none !important; font-size:.92rem !important; font-weight:500 !important; }
@@ -58,8 +75,8 @@ body.whitepaper-page .pg-site-nav .logo-badge {
   border:1px solid rgba(0,245,212,.35) !important;
   box-shadow:0 0 20px rgba(0,245,212,.25) !important;
 }
-body.whitepaper-page .pg-site-nav .logo-badge img,
-body.faq-page .pg-site-nav .logo-badge img { filter:none !important; }
+body.whitepaper-page[data-theme="light"] .pg-site-nav .logo-badge img,
+body.faq-page[data-theme="light"] .pg-site-nav .logo-badge img { filter:none!important; }
 body.whitepaper-page[data-theme="dark"] .pg-site-nav .logo-badge {
   background:linear-gradient(135deg,rgba(0,245,212,.2),rgba(59,130,246,.2)) !important;
   border-color:rgba(0,245,212,.35) !important;
