@@ -332,8 +332,9 @@
     .trust-item p { margin: 0; color: var(--body-copy); font-size: .8rem; line-height: 1.65; }
 
     .site-footer { background: #fbfcfe; border-top: 1px solid var(--border); }
-    .footer-grid { display: grid; grid-template-columns: 1.15fr repeat(4, minmax(0, 1fr)); gap: 2rem; padding-block: 3.25rem; }
-    .footer-brand { max-width: 245px; }
+    .footer-brand-row { display: flex; justify-content: space-between; align-items: center; gap: 2rem; padding-top: 2.5rem; }
+    .footer-brand { max-width: 420px; }
+    .footer-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2rem; padding-block: 2rem 3.25rem; }
     .footer-brand-lockup { display: flex; align-items: center; gap: .65rem; color: var(--navy); text-decoration: none; font-size: 1.02rem; font-weight: 800; letter-spacing: -.025em; }
     .footer-brand-lockup img { display: block; width: 26px; height: 26px; }
     .footer-brand p { margin: .9rem 0 0; color: var(--muted); font-size: .79rem; line-height: 1.65; }
@@ -351,7 +352,6 @@
       .feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .feature-card p { min-height: 0; }
       .footer-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.4rem; }
-      .footer-brand { grid-column: 1 / -1; max-width: 420px; }
     }
     @media (max-width: 780px) {
       .page-container { width: min(100% - 2rem, 1200px); }
@@ -366,8 +366,8 @@
       .step-grid { grid-template-columns: 1fr; }
       .trust-grid { grid-template-columns: 1fr; }
       .trust-item + .trust-item { border-left: 0; border-top: 1px solid var(--border); }
+      .footer-brand-row { align-items: flex-start; flex-direction: column; gap: .7rem; }
       .footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .footer-brand { grid-column: 1 / -1; }
     }
     @media (max-width: 520px) {
       .hero { padding-top: 2.8rem; }
@@ -624,7 +624,7 @@
   </main>
 
   <footer class="site-footer">
-    <div class="footer-grid page-container">
+    <div class="footer-brand-row page-container">
       <div class="footer-brand">
         <a class="footer-brand-lockup" href="/">
           <img src="/assets/payguard-mark.svg" alt="" width="26" height="26" />
@@ -632,7 +632,9 @@
         </a>
         <p>Verify before you trust. Evidence-first security checks for websites, Base assets and wallet actions.</p>
       </div>
+    </div>
 
+    <div class="footer-grid page-container">
       <div class="footer-column">
         <h3>Platform</h3>
         <ul>
@@ -671,7 +673,6 @@
         </ul>
       </div>
     </div>
-
     <div class="footer-bottom page-container">
       <div class="footer-bottom-brand">
         <img src="/assets/payguard-mark.svg" alt="" width="17" height="17" />
