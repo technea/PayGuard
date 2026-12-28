@@ -65,7 +65,7 @@ test("purchase path keeps wallet approval, Base checks and exact allowance safeg
   assert.match(script, /buildExactStockApprovalTransaction/);
   assert.match(script, /extractVerifiedSellFill/);
   assert.match(server, /prepareStockSellQuote\(input, \{/);
-  const sellRoute = server.slice(server.indexOf('parsed.pathname === "/api/stockshield/sell-quote"'), server.indexOf('parsed.pathname === "/api/stockshield/buy-status"'));
+  const sellRoute = server.slice(server.indexOf('parsed.pathname === "/api/stockshield/sell-quote"'), server.indexOf('parsed.pathname === "/api/stockshield/chat"'));
   assert.doesNotMatch(sellRoute, /verifyStockShieldX402QuoteProof|x402Proof|statusCode = 402/);
   assert.doesNotMatch(script, /x402|0\.02/i);
   assert.doesNotMatch(script, /privateKey|mnemonic|seedPhrase/i);
