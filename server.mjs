@@ -364,7 +364,8 @@ function routeLabel(path) {
   if (path === "/api/assess") return "assess";
   if (path === "/mcp") return "mcp";
   if (path === "/api/capabilities") return "capabilities";
-  if (path === "/whitepaper" || path === "/faq" || path.startsWith("/docs/")) return "docs";
+  if (path === "/whitepaper" || path.startsWith("/docs/")) return "docs";
+  if (path === "/faq") return "landing";
   if (path === "/health") return "health";
   if (path === "/.well-known/x402-bazaar.json" || path === "/api/bazaar") return "bazaar";
   return "other";
@@ -768,14 +769,20 @@ async function requestHandler(req, res) {
       return res.end(req.method === "HEAD" ? undefined : page);
     }
 
+    // FAQ lives on the landing page; redirect legacy URLs to its section.
+    if ((req.method === "GET" || req.method === "HEAD") && (parsed.pathname === "/faq" || parsed.pathname === "/docs/faq")) {
+      res.writeHead(308, { location: "/#faq", "cache-control": "public, max-age=86400" });
+      return res.end();
+    }
+
     // Retire the legacy documentation landing page while preserving linked technical references.
     if ((req.method === "GET" || req.method === "HEAD") && parsed.pathname === "/docs") {
       res.writeHead(308, { location: "/whitepaper", "cache-control": "public, max-age=86400" });
       return res.end();
     }
 
-    // Canonical Whitepaper, FAQ and supporting technical references.
-    if (req.method === "GET" && (parsed.pathname === "/whitepaper" || parsed.pathname === "/faq" || parsed.pathname.startsWith("/docs/"))) {
+    // Canonical Whitepaper and supporting technical references.
+    if (req.method === "GET" && (parsed.pathname === "/whitepaper" || parsed.pathname.startsWith("/docs/"))) {
       statusCode = 200;
       if (!cachedDocsHtml) {
         cachedDocsHtml = loadDocsHtml();
@@ -783,8 +790,6 @@ async function requestHandler(req, res) {
       let docSlug = "overview";
       if (parsed.pathname === "/whitepaper") {
         docSlug = "whitepaper";
-      } else if (parsed.pathname === "/faq") {
-        docSlug = "faq";
       } else if (parsed.pathname.startsWith("/docs/")) {
         docSlug = parsed.pathname.replace(/^\/docs\/?/, "") || "overview";
       }
@@ -940,7 +945,7 @@ async function requestHandler(req, res) {
           landing: "/",
           dashboard: "/dashboard",
           whitepaper: "/whitepaper",
-          faq: "/faq",
+          faq: "/#faq",
           health: "/health",
           mcp: "/mcp",
           analyzeUrl: "/api/analyze-url",
