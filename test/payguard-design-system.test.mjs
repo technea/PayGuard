@@ -31,8 +31,8 @@ test("every first-party product route loads the shared PayGuard design system", 
 test("light and dark modes share one canvas and typography palette", () => {
   assert.match(css, /--pg-design-canvas:#f5f7fb/);
   assert.match(css, /--pg-design-canvas:#080c14/);
-  assert.match(css, /--pg-design-font:"Inter"/);
-  assert.match(css, /--pg-design-mono:"JetBrains Mono"/);
+  assert.match(css, /--pg-design-font:"Geist"/);
+  assert.match(css, /--pg-design-mono:"Geist Mono"/);
   assert.match(css, /html,body\s*\{[^}]*background-color:var\(--pg-design-canvas\) !important/s);
   assert.match(css, /background-image:none !important/);
   assert.match(css, /:root\[data-theme="dark"\]/);

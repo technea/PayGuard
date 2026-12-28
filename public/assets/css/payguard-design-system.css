@@ -1,13 +1,13 @@
 /* PayGuard shared design system — loaded last on every first-party product route. */
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Geist+Mono:wght@400..700&display=swap");
 
 :root {
   color-scheme: light;
   --pg-design-canvas:#f5f7fb; --pg-design-surface:#ffffff; --pg-design-raised:#f1f5f9; --pg-design-inset:#f8fafc;
   --pg-design-border:#dce3ed; --pg-design-border-strong:#c4cfdd; --pg-design-ink:#0f172a; --pg-design-body:#334155;
   --pg-design-muted:#64748b; --pg-design-subtle:#7c8ca0; --pg-design-accent:#2563eb; --pg-design-accent-strong:#1d4ed8;
-  --pg-design-accent-soft:#eff6ff; --pg-design-font:"Inter",ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-  --pg-design-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --pg-design-accent-soft:#eff6ff; --pg-design-font:"Geist",ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --pg-design-mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
 
   --pg-canvas:var(--pg-design-canvas); --pg-bg:var(--pg-design-canvas); --pg-surface:var(--pg-design-surface);
   --pg-surface-2:var(--pg-design-raised); --pg-surface-raised:var(--pg-design-raised); --pg-surface-hover:#eef4fb;
@@ -405,21 +405,21 @@ body[data-theme="light"]:has(.workstation-sidebar) a {
   --line-strong:#B1B7C3;
   --accent:#0000FF;
   --accent-soft:#EEF0F3;
-  --display:"Inter",ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --display:"Geist",ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   --shadow:0 1px 2px rgba(10,11,13,.04);
 }
 
 :root:not([data-theme="dark"]):has(.calc-app) .calc-app {
   color:#0A0B0D !important;
   background:#FFFFFF !important;
-  font-family:"Inter",ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif !important;
+  font-family:"Geist",ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif !important;
   font-weight:500;
   line-height:1.6;
 }
 :root:not([data-theme="dark"]):has(.calc-app) .calc-app :is(h1,h2,h3,h4,h5,h6) {
   color:#0A0B0D !important;
-  font-family:"Inter",ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif !important;
+  font-family:"Geist",ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif !important;
   font-weight:650 !important;
   letter-spacing:-.025em;
 }
@@ -626,4 +626,88 @@ body[data-theme="light"] img[src*="payguard-mark.svg"] {
 :root[data-theme="dark"] img[src*="payguard-mark.svg"],
 body[data-theme="dark"] img[src*="payguard-mark.svg"] {
   filter:brightness(0) invert(1)!important;
+}
+
+
+/* PayGuard typography refresh: technical, precise and spacious without changing layout or color. */
+:root {
+  --pg-type-display: "Geist", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --pg-type-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --pg-type-reading: 68ch;
+  --pg-type-heading-tight: -0.04em;
+  --pg-type-heading: -0.03em;
+  --pg-type-body: 1.66;
+  --pg-type-section-gap: clamp(2.25rem, 4vw, 3.75rem);
+}
+
+html, body {
+  font-family: var(--pg-type-display) !important;
+  font-optical-sizing: auto;
+}
+
+html body *:not(code):not(pre):not(kbd):not(samp) {
+  font-family: var(--pg-type-display) !important;
+}
+
+html body :is(h1, h2, h3, h4, h5, h6) {
+  font-family: var(--pg-type-display) !important;
+  font-weight: 650;
+  line-height: 1.14;
+  text-wrap: balance;
+  font-optical-sizing: auto;
+}
+
+html body h1 {
+  letter-spacing: var(--pg-type-heading-tight);
+  line-height: 1.08;
+}
+
+html body h2 {
+  letter-spacing: var(--pg-type-heading);
+  line-height: 1.16;
+}
+
+html body :is(h3, h4, h5, h6) {
+  letter-spacing: -0.02em;
+  line-height: 1.24;
+}
+
+html body :is(p, li, dd, figcaption) {
+  line-height: var(--pg-type-body);
+}
+
+html body :is(.ss-lede, .hero-subtitle, .hero-description, .page-intro p, .workspace-intro p, .doc-content p) {
+  max-width: var(--pg-type-reading);
+  line-height: 1.72;
+}
+
+html body :is(code, pre, kbd, samp, .mono, .font-mono, .code-pill, .tech-value, .metric-mono,
+  .wallet-address, .contract-address, .tx-hash, .risk-score, .metric-value, .ss-overview-value) {
+  font-family: var(--pg-type-mono) !important;
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: -0.025em;
+}
+
+html body :is(.ss-kicker, .eyebrow, .section-kicker, .workspace-kicker, .metric-label, .ss-overview-label) {
+  letter-spacing: 0.075em;
+  line-height: 1.4;
+}
+
+html body :is(.btn, button, .nav-links a, .pg-sidebar-link, .ws-nav a, .doc-nav-item) {
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+
+@media (max-width: 640px) {
+  html body h1 {
+    letter-spacing: -0.035em;
+    line-height: 1.1;
+  }
+  html body h2 {
+    letter-spacing: -0.025em;
+    line-height: 1.18;
+  }
+  html body :is(p, li, dd) {
+    line-height: 1.68;
+  }
 }
