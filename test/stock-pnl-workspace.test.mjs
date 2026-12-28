@@ -21,8 +21,8 @@ test("Stock P&L is a fifth workspace and follows Agent in the shared navigation"
 
 test("Stock P&L uses the existing PayGuard workspace shell and theme", () => {
   assert.match(page, /payguard-workspace-nav\.css\?v=workspace-mobile-switcher-20261228/);
-  assert.match(page, /payguard-design-system\.css\?v=header-unified-v3-20261228/);
-  assert.match(page, /dashboard-shell\.js\?v=header-unified-v3-20261228/);
+  assert.match(page, /payguard-design-system\.css\?v=back-home-20261228/);
+  assert.match(page, /dashboard-shell\.js\?v=back-home-20261228/);
   assert.match(page, /class="topbar"/);
   assert.match(page, /class="page-wrap"/);
   assert.match(page, /class="editorial(?:\s+[^"]*)?"/);

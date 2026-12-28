@@ -101,6 +101,15 @@
       actions.className = "pg-sidebar-brand-actions";
       brand.appendChild(actions);
     }
+    if (!actions.querySelector(".pg-back-home-link")) {
+      const homeLink = document.createElement("a");
+      homeLink.className = "pg-back-home-link";
+      homeLink.href = "/";
+      homeLink.setAttribute("aria-label", "Back to home");
+      homeLink.setAttribute("title", "Back to home");
+      homeLink.innerHTML = '<svg class="pg-home-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M15 18l-6-6 6-6"></path></svg><span class="pg-home-label">Home</span>';
+      actions.prepend(homeLink);
+    }
     addThemeButton(actions);
     actions.querySelector(".pg-theme-toggle")?.classList.add("pg-sidebar-theme-toggle");
   };
