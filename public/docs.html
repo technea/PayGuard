@@ -1717,7 +1717,7 @@ body.whitepaper-page[data-theme="dark"] .whitepaper-theme-toggle:hover {
     }
 
   </style>
-  <link rel="stylesheet" href="/assets/css/payguard-design-system.css?v=design-system-20261219">
+  <link rel="stylesheet" href="/assets/css/payguard-design-system.css?v=brand-logo-theme-20261228">
   <style id="payguard-docs-dark-readability">
     /* The Docs routes use a dedicated dark palette. Whitepaper and FAQ remain independent. */
     html.docs-route {
@@ -2106,7 +2106,8 @@ body.whitepaper-page[data-theme="dark"] .whitepaper-theme-toggle:hover {
     body.faq-page .brand-link, body.faq-page .brand-title-text { color:#f1f6fc!important; }
     body.faq-page .brand-title-text { -webkit-text-fill-color:#f1f6fc!important; background:none!important; }
     /* Reuse the existing PayGuard mark; only its FAQ-page display treatment is white. */
-    body.faq-page .logo-badge img, body.faq-page .footer-bottom > div > img { filter:brightness(0) invert(1)!important; }
+    body.faq-page:not([data-theme="light"]) .logo-badge img, body.faq-page:not([data-theme="light"]) .footer-bottom > div > img { filter:brightness(0) invert(1)!important; }
+    body.faq-page[data-theme="light"] .logo-badge img, body.faq-page[data-theme="light"] .footer-bottom > div > img { filter:none!important; }
     body.faq-page .logo-badge { background:#142033!important; border:1px solid #30445b!important; box-shadow:none!important; }
     /* FAQ uses the exact landing-page footer markup and visual system. */
     body.faq-page footer {
@@ -2207,7 +2208,7 @@ body.whitepaper-page[data-theme="dark"] .whitepaper-theme-toggle:hover {
 
   </style>
 
-  <link rel="stylesheet" href="/assets/site-navigation.css?v=20261228">
+  <link rel="stylesheet" href="/assets/site-navigation.css?v=brand-logo-theme-20261228">
 </head>
 <body>
 

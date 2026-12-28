@@ -616,3 +616,14 @@ body[data-theme="light"]:has(.workstation-sidebar) a {
   grid-column:auto !important;
   justify-self:end;
 }
+
+
+/* PayGuard brand mark: one-color logo treatment across every page and theme. */
+:root:not([data-theme="dark"]) img[src*="payguard-mark.svg"],
+body[data-theme="light"] img[src*="payguard-mark.svg"] {
+  filter:none!important;
+}
+:root[data-theme="dark"] img[src*="payguard-mark.svg"],
+body[data-theme="dark"] img[src*="payguard-mark.svg"] {
+  filter:brightness(0) invert(1)!important;
+}
