@@ -1982,51 +1982,34 @@ body.whitepaper-page[data-theme="dark"] .whitepaper-theme-toggle:hover {
 
   </style>
 
+  <link rel="stylesheet" href="/assets/site-navigation.css?v=20261228">
 </head>
 <body>
 
   <!-- Top Header Navigation -->
     <!-- Unified PayGuard Header Navigation -->
-  <header class="sec-header" id="mainHeader">
-    <div class="nav-container">
-      <a href="/" class="brand-link">
-        <div class="logo-badge">
-          <img src="/assets/payguard-mark.svg" alt="PayGuard Logo" width="25" height="25" />
-        </div>
-        <div class="brand-title-wrap">
-          <span class="brand-title-text">PayGuard</span>
-          <span class="brand-tag">v0.1.0</span>
-        </div>
-      </a>
-
-      <!-- Primary navigation links -->
-      <nav class="nav-links docs-primary-nav docs-desktop-nav" aria-label="Primary navigation">
-        <a href="/#products" class="nav-link">Products</a>
-        <a href="/#features" class="nav-link">How it works</a>
-        <a href="/dashboard" class="nav-link">Dashboard</a>
-        <a href="/whitepaper" class="nav-link" id="nav-whitepaper">Whitepaper</a>
-        <a href="/faq" class="nav-link" id="nav-faq">FAQ</a>
-      </nav>
-      <button id="docs-menu-toggle" class="docs-menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="docs-mobile-nav">Menu</button>
-      <nav id="docs-mobile-nav" class="docs-mobile-nav" aria-label="Mobile navigation" hidden>
-        <a href="/#products">Products</a>
-        <a href="/#features">How it works</a>
-        <a href="/dashboard">Dashboard</a>
-        <a href="/whitepaper">Whitepaper</a>
-        <a href="/faq">FAQ</a>
-      </nav>
-
-      <!-- Documentation navigation actions -->
-      <div class="nav-actions">
-        <div class="nav-status">
-          <span class="nav-pulse"></span>
-          <span>Base Mainnet</span>
-        </div>
-        <button type="button" id="whitepaper-theme-toggle" class="whitepaper-theme-toggle" aria-label="Switch to dark mode" aria-pressed="false">Dark mode</button>
-        <a href="/dashboard" id="whitepaper-launch-app" class="nav-cta">Launch App</a>
-      </div>
-    </div>
-  </header>
+  <nav class="pg-site-nav" aria-label="Primary navigation">
+  <a href="/" class="brand-link" aria-label="PayGuard home">
+    <span class="logo-badge"><img src="/assets/payguard-mark.svg" alt="PayGuard" width="25" height="25"></span>
+    <span class="brand-title-wrap"><span class="brand-title-text">PayGuard</span></span>
+  </a>
+  <button class="mobile-menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="siteNavLinks">
+    <span></span><span></span><span></span>
+  </button>
+  <ul class="nav-links" id="siteNavLinks">
+    <li><a href="/#products">Products</a></li>
+    <li><a href="/agentic">Connect an AI agent</a></li>
+    <li><a href="/#features">How it works</a></li>
+    <li><a href="/dashboard">Dashboard</a></li>
+    <li><a href="/whitepaper">Whitepaper</a></li>
+    <li><a href="/faq">FAQ</a></li>
+  </ul>
+  <div class="nav-actions">
+    <div class="nav-status"><span class="nav-pulse"></span><span>Base Mainnet</span></div>
+    <button type="button" id="whitepaper-theme-toggle" class="whitepaper-theme-toggle" aria-label="Switch to dark mode" aria-pressed="false">Dark mode</button>
+    <a href="/dashboard" id="whitepaper-launch-app" class="nav-cta">Launch App <span aria-hidden="true">→</span></a>
+  </div>
+</nav>
 
   <div class="doc-layout">
     <!-- Sidebar Navigation -->
@@ -2173,39 +2156,7 @@ body.whitepaper-page[data-theme="dark"] .whitepaper-theme-toggle:hover {
     }
   </script>
 
-  <script>
-    (function initDocsMobileNavigation() {
-      const toggle = document.getElementById("docs-menu-toggle");
-      const panel = document.getElementById("docs-mobile-nav");
-      if (!toggle || !panel) return;
-
-      const setOpen = (open, restoreFocus = false) => {
-        panel.hidden = !open;
-        toggle.setAttribute("aria-expanded", String(open));
-        toggle.setAttribute("aria-label", open ? "Close navigation menu" : "Open navigation menu");
-        toggle.textContent = open ? "Close" : "Menu";
-        if (!open && restoreFocus) toggle.focus();
-      };
-
-      toggle.addEventListener("click", () => {
-        setOpen(toggle.getAttribute("aria-expanded") !== "true");
-      });
-      panel.querySelectorAll("a").forEach(link => {
-        link.addEventListener("click", () => setOpen(false));
-      });
-      document.addEventListener("keydown", event => {
-        if (event.key === "Escape" && !panel.hidden) setOpen(false, true);
-      });
-      document.addEventListener("click", event => {
-        if (!panel.hidden && !panel.contains(event.target) && !toggle.contains(event.target)) {
-          setOpen(false);
-        }
-      });
-      window.addEventListener("resize", () => {
-        if (window.innerWidth > 1080 && !panel.hidden) setOpen(false);
-      }, { passive: true });
-    })();
-  </script>
+  
 
 
   <!-- Dynamic Forta Table of Contents Generator -->
@@ -2277,5 +2228,6 @@ body.whitepaper-page[data-theme="dark"] .whitepaper-theme-toggle:hover {
     }
   </script>
 
+  <script src="/assets/site-navigation.js?v=20261228" defer></script>
 </body>
 </html>
