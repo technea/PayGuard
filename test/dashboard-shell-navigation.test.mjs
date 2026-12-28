@@ -139,6 +139,8 @@ test("all five workspaces load the same route-invariant sidebar stylesheet", () 
   assert.ok(navigationCss.includes(".ss-shell:has(>.pg-workspace-sidebar)>.ss-main{grid-column:2;min-width:0"));
   assert.ok(navigationCss.includes("body.pg-stockshield-workspace .pg-site-nav .nav-links"));
   assert.ok(navigationCss.includes("body.pg-stockshield-workspace .pg-site-nav .nav-actions"));
+  assert.ok(navigationCss.includes("body.pg-agent-workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);row-gap:10px"));
+
   assert.match(navigationCss, /grid-template-columns:\s*minmax\(0,\s*1fr\)\s*!important/);
   assert.match(navigationCss, /min-height:\s*48px\s*!important/);
   assert.match(navigationCss, /background:\s*var\(--pg-nav-item-bg\)\s*!important/);
