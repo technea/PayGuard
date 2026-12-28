@@ -8,6 +8,7 @@ const script = readFileSync(new URL("../public/assets/js/stockshield.js", import
 const css = readFileSync(new URL("../public/assets/css/stockshield.css", import.meta.url), "utf8");
 const theme = readFileSync(new URL("../public/assets/css/afterbook-stockshield.css", import.meta.url), "utf8");
 const shell = readFileSync(new URL("../public/assets/js/dashboard-shell.js", import.meta.url), "utf8");
+const workspaceNavCss = readFileSync(new URL("../public/assets/css/payguard-workspace-nav.css", import.meta.url), "utf8");
 
 test("Market retains URL Analysis and token analysis routes", () => {
   assert.match(html, /<h1 id="page-title">Base tokenized stocks<\/h1>/);
@@ -161,4 +162,10 @@ test("URL Analysis, StockShield and Agent are separate top-level dashboards", ()
   assert.match(agent, /href="\/dashboard"/);
   assert.match(agent, /href="\/stockshield"/);
   assert.match(agent, /href="\/agent" aria-current="page"/);
+});
+
+
+test("StockShield dashboard content has no extra top gap or top padding", () => {
+  assert.match(workspaceNavCss, /body\\.pg-stockshield-workspace \\.ss-main\\s*\\{[^}]*padding-block-start:\\s*0\\s*!important/);
+  assert.match(workspaceNavCss, /body\\.pg-stockshield-workspace \\.ss-main > \\.ss-intro\\s*\\{[^}]*padding-block-start:\\s*0\\s*!important/);
 });
