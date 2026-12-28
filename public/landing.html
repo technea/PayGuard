@@ -1473,41 +1473,162 @@
     .status-pill, .nav-status, .product-card-index, .hud-threat-title, .hud-threat-sub {
       font-family: "Geist Mono", ui-monospace, monospace;
     }
-    @media (max-width: 1024px) and (min-width: 761px) {
-      nav.pg-site-nav { flex-wrap: wrap; }
-      .nav-links {
-        display: flex !important;
-        flex-wrap: wrap;
-        gap: 0.75rem 1rem;
-        justify-content: flex-end;
+
+    /* One responsive system. Desktop above 1100px stays the original two-column layout. */
+    @media (max-width: 1280px) {
+      .hero-section {
+        padding: 3.5rem 2rem 3rem;
+        gap: 2.25rem;
       }
     }
-    @media (max-width: 900px) and (min-width: 761px) {
+
+    @media (max-width: 1100px) {
       .hero-section {
         display: grid !important;
-        grid-template-columns: 1fr !important;
+        grid-template-columns: minmax(0, 1fr) !important;
         justify-items: center;
         text-align: center;
-        padding: 2.75rem 1.25rem 2rem !important;
+        gap: 0.5rem !important;
+        padding: 2.75rem 1.5rem 1.5rem !important;
       }
-      .hero-content { width: min(100%, 40rem); }
-      .hero-subtitle { margin-left: auto; margin-right: auto; }
+      .hero-content {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        width: min(100%, 40rem);
+      }
+      .hero-subtitle { margin-inline: auto; }
       .cta-group { justify-content: center; }
-      .visual-container { width: min(100%, 420px); height: auto; min-height: 340px; }
-      .timeline-spine, .timeline-node { display: none !important; }
-      .timeline-row, .timeline-row.reverse {
-        grid-template-columns: 1fr !important;
-        gap: 1.25rem;
-        margin-bottom: 3.5rem;
+      .visual-container {
+        width: min(100%, 440px);
+        height: auto;
+        min-height: 320px;
+        max-height: none;
+        margin-inline: auto;
       }
+      #sphere-canvas {
+        width: min(100%, 400px);
+        height: auto;
+        aspect-ratio: 1;
+        max-height: none;
+      }
+      .hud-card { max-width: 52%; }
+      .hud-threat { top: 8%; right: 0; }
+      .hud-safe { bottom: 8%; left: 0; }
+
+      .pg-timeline {
+        max-width: 44rem;
+        padding: 1.5rem 1.25rem 4rem;
+        overflow: hidden;
+      }
+      .timeline-spine,
+      .timeline-node { display: none !important; }
+      .timeline-row,
+      .timeline-row.reverse {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) !important;
+        gap: 0.25rem !important;
+        margin-bottom: 3rem !important;
+      }
+      .timeline-row .timeline-content,
       .timeline-row.reverse .timeline-content,
+      .timeline-row .timeline-visual,
       .timeline-row.reverse .timeline-visual {
         grid-column: 1 !important;
         grid-row: auto !important;
+        width: 100%;
+        min-width: 0;
+        max-width: none;
       }
-      .timeline-visual dotlottie-player { width: min(100%, 420px); height: 280px; }
-      .footer-links-grid { grid-template-columns: 1fr 1fr; }
-      .footer-bottom { flex-wrap: wrap; gap: 0.75rem; padding: 0 1rem; }
+      .timeline-content { text-align: left; }
+      .timeline-content p { max-width: none; }
+      .timeline-visual {
+        min-height: 0 !important;
+        overflow: hidden;
+      }
+      .timeline-visual .radial-glow { width: min(100%, 320px); height: 220px; }
+      .timeline-visual dotlottie-player,
+      .timeline-visual .protects-animation-wrap,
+      .timeline-visual .rive-container {
+        width: min(100%, 420px);
+        height: 260px;
+        min-height: 0;
+        margin-inline: auto;
+      }
+
+      footer { padding: 3.5rem 1.25rem 2rem; }
+      .footer-links-grid {
+        grid-template-columns: 1fr 1fr;
+        gap: 1.75rem 1.25rem;
+      }
+      .footer-bottom {
+        flex-wrap: wrap;
+        gap: 0.75rem;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .pg-site-nav { flex-wrap: nowrap !important; align-items: center !important; }
+      .pg-site-nav .nav-actions {
+        order: 0 !important;
+        flex: 0 1 auto !important;
+        width: auto !important;
+        margin-left: auto !important;
+        gap: 0.4rem !important;
+      }
+      .pg-site-nav .nav-status { display: none !important; }
+      .pg-site-nav .nav-cta {
+        min-height: 40px;
+        padding: 0.5rem 0.75rem !important;
+        font-size: 0.78rem !important;
+      }
+      .pg-site-nav .mobile-menu-toggle { margin-left: 0.4rem !important; }
+      .pg-site-nav.menu-open { flex-wrap: wrap !important; }
+      .pg-site-nav.menu-open .nav-links { order: 4; }
+
+      .hero-section { padding: 1.6rem 1.05rem 1.25rem !important; }
+      .status-pill {
+        max-width: 100%;
+        font-size: 0.62rem;
+        letter-spacing: 0.04em;
+        word-spacing: normal;
+        text-wrap: balance;
+      }
+      .hero-title { font-size: clamp(2rem, 9.2vw, 2.65rem) !important; }
+      .hero-subtitle { font-size: 0.98rem; }
+      .cta-group {
+        flex-direction: column;
+        align-items: stretch;
+        width: 100%;
+      }
+      .btn-primary, .btn-secondary { width: 100%; }
+      .visual-container { width: min(100%, 340px); min-height: 280px; }
+      #sphere-canvas { width: min(100%, 320px); }
+      .hud-card {
+        max-width: 58%;
+        padding: 0.45rem 0.55rem;
+        transform: none;
+      }
+      .hud-threat-title, .hud-safe-title, .hud-threat-sub, .hud-safe-sub {
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+
+      .pg-timeline { padding: 0.5rem 1rem 3rem; }
+      .timeline-content h3 { font-size: clamp(1.65rem, 7vw, 2.05rem) !important; }
+      .timeline-content p { font-size: 0.96rem; margin-bottom: 1.1rem; }
+      .card-btn { max-width: 100%; }
+      .footer-links-grid { gap: 1.4rem 1rem; }
+      .footer-bottom {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+
+    @media (max-width: 420px) {
+      .footer-links-grid { grid-template-columns: minmax(0, 1fr) !important; }
+      .hud-threat-sub, .hud-safe-sub { display: none; }
+      .hero-title { font-size: clamp(1.9rem, 10vw, 2.35rem) !important; }
     }
   </style>
 
