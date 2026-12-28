@@ -2136,10 +2136,24 @@ body.whitepaper-page[data-theme="dark"] .whitepaper-theme-toggle:hover {
         const nextTheme = theme === 'dark' ? 'dark' : 'light';
         document.body.dataset.theme = nextTheme;
         if (themeToggle) {
-          const icon = nextTheme === 'dark'
-            ? '<svg class="pg-theme-icon pg-theme-icon-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"></path></svg>'
-            : '<svg class="pg-theme-icon pg-theme-icon-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l-1.42 1.42m11.3-11.3 1.42-1.42"></path></svg>';
-          themeToggle.innerHTML = icon;
+          const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          icon.setAttribute('class', 'pg-theme-icon ' + (nextTheme === 'dark' ? 'pg-theme-icon-moon' : 'pg-theme-icon-sun'));
+          icon.setAttribute('viewBox', '0 0 24 24');
+          icon.setAttribute('width', '18'); icon.setAttribute('height', '18');
+          icon.setAttribute('aria-hidden', 'true'); icon.setAttribute('focusable', 'false');
+          if (nextTheme === 'dark') {
+            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            path.setAttribute('d', 'M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z');
+            icon.appendChild(path);
+          } else {
+            const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            circle.setAttribute('cx', '12'); circle.setAttribute('cy', '12'); circle.setAttribute('r', '4');
+            icon.appendChild(circle);
+            const rays = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            rays.setAttribute('d', 'M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l-1.42-1.42m11.3-11.3 1.42-1.42');
+            icon.appendChild(rays);
+          }
+          themeToggle.replaceChildren(icon);
           const label = 'Switch to ' + (nextTheme === 'dark' ? 'light' : 'dark') + ' mode';
           themeToggle.setAttribute('aria-label', label);
           themeToggle.setAttribute('title', label);
