@@ -59,7 +59,7 @@ test("mobile workspace selector is shared, closed by default, and available on e
   assert.ok(navigationCss.includes(".pg-workspace-sidebar .pg-sidebar-route-links.pg-workspace-nav {\n    display:none !important;"));
   assert.ok(navigationCss.includes(".pg-workspace-sidebar .pg-mobile-workspace-switcher {\n    display:block !important;"));
   for (const page of [dashboard, stockShieldPage, stockUrlPage, agentPage, stockPnlPage]) {
-    assert.ok(page.includes("dashboard-shell.js?v=workspace-mobile-switcher-20261228"));
+    assert.ok(page.includes("dashboard-shell.js?v=header-unified-v3-20261228"));
     assert.ok(page.includes("payguard-workspace-nav.css?v=workspace-mobile-switcher-20261228"));
   }
 });
@@ -80,7 +80,7 @@ test("dashboard menu and global theme control are present in server-rendered HTM
   assert.doesNotMatch(dashboard, /pg-theme-label|>Dark mode<\/span>/);
   assert.equal([...dashboard.matchAll(/class="pg-theme-toggle"/g)].length, 1);
   assert.match(dashboard, /<main class="pg-main-column">/);
-  assert.match(dashboard, /dashboard-shell\.js\?v=workspace-mobile-switcher-20261228/);
+  assert.match(dashboard, /dashboard-shell\.js\?v=header-unified-v3-20261228/);
   assert.match(dashboard, /payguard-workspace-nav\.css\?v=workspace-mobile-switcher-20261228/);
   for (const path of ["/dashboard", "/stockshield", "/stock-url-analysis", "/agent", "/stock-pnl"]) {
     assert.ok(dashboard.includes('href="' + path + '"'), "Dashboard HTML is missing " + path);
@@ -168,8 +168,8 @@ test("Agent shell is route-scoped and cannot constrain or relabel the URL dashbo
 
 test("each dashboard section uses one shared left menu and an icon-only theme switch", () => {
   for (const page of [dashboard, stockShieldPage, stockUrlPage, agentPage, stockPnlPage]) {
-    assert.ok(page.includes("dashboard-shell.js?v=workspace-mobile-switcher-20261228"));
-    assert.ok(page.includes("payguard-design-system.css?v=header-mobile-fix-20261228"));
+    assert.ok(page.includes("dashboard-shell.js?v=header-unified-v3-20261228"));
+    assert.ok(page.includes("payguard-design-system.css?v=header-unified-v3-20261228"));
   }
   assert.ok(shell.includes("pg-sidebar-brand-actions"));
   assert.ok(shell.includes('src="/assets/payguard-mark.svg?v=base-blue-20261219"'));
