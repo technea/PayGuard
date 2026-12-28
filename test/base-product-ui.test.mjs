@@ -116,3 +116,16 @@ test("the whitepaper describes only shipped features and states its limits", () 
 test("Markdown horizontal rules receive the whitepaper-scoped divider class", () => {
   assert.match(markdownToHtml("---"), /<hr class="doc-divider">/);
 });
+
+test("whitepaper feature cards are limited to tablet and mobile; desktop keeps the original table", () => {
+  const featureStart = docsTemplate.indexOf("/* Whitepaper feature table:");
+  const footerStart = docsTemplate.indexOf("/* Match the landing page footer", featureStart);
+  assert.ok(featureStart >= 0 && footerStart > featureStart, "whitepaper feature-table rules must remain scoped");
+  const featureStyles = docsTemplate.slice(featureStart, footerStart);
+  assert.match(featureStyles, /^\s*\*\/\s*@media\s*\(max-width:\s*900px\)\s*\{/);
+  assert.match(featureStyles, /table thead \{ display:none!important; \}/);
+  assert.match(featureStyles, /table tbody \{[\s\S]*?grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+  assert.match(docsTemplate, /@media\(max-width:600px\)\s*\{[\s\S]*?doc-content table tbody \{ grid-template-columns:minmax\(0,1fr\)!important; \}/);
+  assert.match(docsTemplate, /\.doc-content table \{[\s\S]*?overflow-x:\s*auto/);
+  assert.match(docsTemplate, /\.doc-content \.table-scroll table \{[\s\S]*?display:\s*table/);
+});
