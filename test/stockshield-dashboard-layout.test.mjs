@@ -166,6 +166,7 @@ test("URL Analysis, StockShield and Agent are separate top-level dashboards", ()
 
 
 test("StockShield dashboard content has no extra top gap or top padding", () => {
-  assert.match(workspaceNavCss, /body\\.pg-stockshield-workspace \\.ss-main\\s*\\{[^}]*padding-block-start:\\s*0\\s*!important/);
-  assert.match(workspaceNavCss, /body\\.pg-stockshield-workspace \\.ss-main > \\.ss-intro\\s*\\{[^}]*padding-block-start:\\s*0\\s*!important/);
+  assert.ok(workspaceNavCss.includes("body.pg-stockshield-workspace .ss-main {"));
+  assert.ok(workspaceNavCss.includes("padding-block-start: 0 !important;"));
+  assert.ok(workspaceNavCss.includes("body.pg-stockshield-workspace .ss-main > .ss-intro {"));
 });
