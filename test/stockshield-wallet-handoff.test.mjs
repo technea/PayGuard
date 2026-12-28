@@ -93,7 +93,7 @@ test("MCP tool returns the handoff only for a ready gate and is compact by defau
 test("buy and sell browser quote routes do not require paid x402 quote proofs", () => {
   const server = readFileSync(new URL("../server.mjs", import.meta.url), "utf8");
   const buy = server.slice(server.indexOf('parsed.pathname === "/api/stockshield/buy-quote"'), server.indexOf('parsed.pathname === "/api/stockshield/sell-quote"'));
-  const sell = server.slice(server.indexOf('parsed.pathname === "/api/stockshield/sell-quote"'), server.indexOf('parsed.pathname === "/api/stockshield/buy-status"'));
+  const sell = server.slice(server.indexOf('parsed.pathname === "/api/stockshield/sell-quote"'), server.indexOf('parsed.pathname === "/api/stockshield/chat"'));
   assert.doesNotMatch(buy, /verifyStockShieldX402QuoteProof|statusCode = 402/);
   assert.doesNotMatch(sell, /verifyStockShieldX402QuoteProof|x402Proof|statusCode = 402/);
   const page = readFileSync(new URL("../public/stockshield-workstation.html", import.meta.url), "utf8");
