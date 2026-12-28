@@ -35,7 +35,7 @@ test("analysis workspaces use clear route-specific brand descriptions", () => {
   assert.match(shell, /applySidebarBrandSubtitle\(sidebar, "\/stock-url-analysis"\)/);
   assert.ok(dashboard.includes("<small>PHISHING &amp; URL INTELLIGENCE</small>"));
   assert.match(stockUrlPage, /<h1>Stock URL Analysis<\/h1>/);
-  assert.match(stockUrlPage, /ISSUER DOMAIN VERIFICATION/);
+  assert.match(stockUrlPage, /ISSUER VERIFICATION/);
   assert.match(shell, /"\/agent"|\["\/agent"/);
   assert.match(shell, /WEB3 SECURITY CHECKS/);
 });
@@ -169,7 +169,7 @@ test("Agent shell is route-scoped and cannot constrain or relabel the URL dashbo
 test("each dashboard section uses one shared left menu and an icon-only theme switch", () => {
   for (const page of [dashboard, stockShieldPage, stockUrlPage, agentPage, stockPnlPage]) {
     assert.ok(page.includes("dashboard-shell.js?v=workspace-mobile-switcher-20261228"));
-    assert.ok(page.includes("payguard-design-system.css?v=workspace-unified-20261228"));
+    assert.ok(page.includes("payguard-design-system.css?v=header-unified-20261228"));
   }
   assert.ok(shell.includes("pg-sidebar-brand-actions"));
   assert.ok(shell.includes('src="/assets/payguard-mark.svg?v=base-blue-20261219"'));

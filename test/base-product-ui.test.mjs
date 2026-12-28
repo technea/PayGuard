@@ -42,15 +42,15 @@ test("URL Analysis uses the requested evidence-first phishing analysis wording",
   assert.match(dashboard, /Check a website before you open it/);
   assert.match(dashboard, /URL ANALYSIS/);
   assert.match(dashboard, /URL Phishing Analysis\./);
-  assert.match(urlAnalysis, /URL <span class="g">Phishing Analysis\.<\/span>/);
-  assert.match(urlAnalysis, /Missing or unavailable evidence is never treated as safe/);
+  assert.match(urlAnalysis, /<h1>URL Phishing Analysis<\/h1>/);
+  assert.match(urlAnalysis, /Missing evidence is never treated as safe/);
 });
 
 test("Stock URL Analysis uses clear issuer-domain verification wording", () => {
-  assert.match(stockUrl, /ISSUER DOMAIN VERIFICATION/);
+  assert.match(stockUrl, /ISSUER VERIFICATION/);
   assert.match(stockUrl, /<h1>Stock URL Analysis<\/h1>/);
-  assert.match(stockUrl, /official-domain matches and lookalike signals/);
-  assert.match(stockUrl, /does not authenticate a Base token/);
+  assert.match(stockUrl, /official issuer records and flag lookalikes/);
+  assert.match(stockUrl, /The target website is never opened/);
   assert.match(stockUrl, /StockShield/);
   assert.match(stockUrl, /Agent/);
 });

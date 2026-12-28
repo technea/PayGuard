@@ -88,7 +88,7 @@ test("dedicated StockShield Agent page uses existing deterministic inspection an
   assert.match(agent, /\/api\/stockshield\/inspect\?address=/);
   assert.match(agent, /\/api\/stockshield\/chat/);
   assert.match(agent, /DETERMINISTIC VERDICT/);
-  assert.match(agent, /NO SIGNING/);
+  assert.match(agent, /READ-ONLY/);
   assert.match(agent, /key==="liquidity"\?"":" · "\+provenance\(value\)/);
   assert.match(agent, /Base pool liquidity matched to the token address/);
   assert.doesNotMatch(agent, /eth_sendTransaction|personal_sign|wallet\.request/);
