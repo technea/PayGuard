@@ -36,7 +36,7 @@ const stockUrlPage = readFileSync(new URL("../public/stock-url-analysis.html", i
 const agentPage = readFileSync(new URL("../public/assets/stockshield-agent.html", import.meta.url), "utf8");
 const stockPnlPage = readFileSync(new URL("../public/stock-pnl.html", import.meta.url), "utf8");
 const securityWorkspace = readFileSync(new URL("../public/security-workspace.html", import.meta.url), "utf8");
-const designSystemCss = readFileSync(new URL("../public/assets/css/payguard-design-system.css", import.meta.url), "utf8");
+const designSystemCss = readFileSync(new URL("../public/assets/css/payguard-design-system.css", import.meta.url), "utf8");\nconst cssUnified = designSystemCss;
 
 test("dashboard menu and global theme control are present in server-rendered HTML", () => {
   assert.match(dashboard, /<aside class="pg-sidebar agent-sidebar pg-workspace-sidebar"/);
@@ -128,6 +128,22 @@ test("Agent shell is route-scoped and cannot constrain or relabel the URL dashbo
   assert.match(stockShield.insertedSidebars[0].innerHTML, /aria-current="page"/);
 });
 
+
+test("each dashboard section uses one shared left menu and an icon-only theme switch", () => {
+  for (const page of [dashboard, stockShieldPage, stockUrlPage, agentPage, stockPnlPage]) {
+    assert.match(page, /dashboard-shell\\.js\\?v=unified-workspace-menu-20261228/);
+    assert.match(page, /payguard-design-system\\.css\\?v=workspace-unified-20261228/);
+  }
+  assert.match(shell, /pg-sidebar-brand-actions/);
+  assert.match(shell, /src="\\/assets\\/payguard-mark\\.svg\\?v=base-blue-20261219"/);
+  assert.match(shell, /addSidebarThemeButton\\(sidebar\\)/);
+  assert.match(cssUnified, /body\\.pg-unified-workspace \\.brand-header/);
+  assert.match(cssUnified, /body\\.pg-unified-workspace \\.ss-topbar/);
+  assert.match(cssUnified, /body\\.pg-unified-workspace > \\.topbar/);
+  assert.match(cssUnified, /pg-sidebar-theme-toggle/);
+  assert.match(cssUnified, /font-size: 0 !important/);
+  assert.match(stockUrlPage, /id="stock-url-theme-toggle"/);
+});
 
 test("all five workspaces load the same route-invariant sidebar stylesheet", () => {
   for (const page of [dashboard, stockShieldPage, stockUrlPage, agentPage, stockPnlPage]) {
