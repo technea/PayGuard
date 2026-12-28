@@ -116,13 +116,20 @@
       transform: translateY(-1px);
     }
     body.payguard-landing .pg-site-nav .nav-docs {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 40px;
+      padding: .55rem .85rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #ffffff;
       color: var(--body-copy);
       text-decoration: none;
       font-size: .84rem;
-      font-weight: 600;
-      padding: .55rem .2rem;
+      font-weight: 650;
     }
-    body.payguard-landing .pg-site-nav .nav-docs:hover { color: var(--accent); }
+    body.payguard-landing .pg-site-nav .nav-docs:hover { color: var(--accent); border-color: #94a3b8; background: var(--surface); }
     body.payguard-landing .pg-site-nav .mobile-menu-toggle {
       border: 1px solid var(--border) !important;
       background: var(--surface) !important;
@@ -307,7 +314,7 @@
     .feature-icon { display: grid; place-items: center; width: 42px; height: 42px; margin-bottom: 1.15rem; border-radius: 10px; background: var(--accent-soft); color: var(--accent); }
     .feature-icon svg { width: 21px; height: 21px; }
     .feature-card h3 { margin: 0 0 .65rem; color: var(--navy); font-size: 1rem; font-weight: 750; letter-spacing: -.02em; line-height: 1.3; }
-    .feature-card p { min-height: 6.2em; margin: 0 0 1.25rem; color: var(--body-copy); font-size: .84rem; line-height: 1.65; }
+    .feature-card p { min-height: 4.95em; margin: 0 0 1.25rem; color: var(--body-copy); font-size: .84rem; line-height: 1.65; }
     .feature-link { display: inline-flex; align-items: center; gap: .4rem; width: fit-content; margin-top: auto; color: var(--accent) !important; font-size: .83rem; font-weight: 750; text-decoration: none; }
     .feature-link:hover { color: var(--accent-hover) !important; text-decoration: underline; text-underline-offset: 3px; }
     .feature-link svg { width: 15px; height: 15px; }
@@ -533,8 +540,8 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 20 7v5c0 4.6-3.1 7.5-8 9-4.9-1.5-8-4.4-8-9V7l8-4Z"/><path d="m8.5 12 2.2 2.2 4.8-4.8"/></svg>
           </span>
           <h3>StockShield</h3>
-          <p>Review issuer references, exact contract identity, price against reference NAV, pool liquidity and contract security for supported Base tokenized stocks.</p>
-          <a class="feature-link" href="/stockshield">Explore StockShield <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          <p>Verify issuer reference, exact contract identity, reference NAV, liquidity and token security for supported Base stocks.</p>
+          <a class="feature-link" href="/stockshield"aria-label="Explore StockShield">Explore <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
         </article>
 
         <article class="feature-card">
@@ -542,8 +549,8 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/><path d="m4 4 16 16"/></svg>
           </span>
           <h3>URL Analysis</h3>
-          <p>Inspect lookalike domains, Unicode deception, suspicious URL structure and available threat-intelligence signals without opening the target URL.</p>
-          <a class="feature-link" href="/dashboard">Check a URL <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          <p>Check lookalike domains, Unicode tricks, suspicious URL structure and available threat-intelligence signals without opening the URL.</p>
+          <a class="feature-link" href="/dashboard"aria-label="Explore URL Analysis">Explore <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
         </article>
 
         <article class="feature-card">
@@ -551,8 +558,8 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 7h13l-3-3M17 17H4l3 3"/><path d="M20 7a8 8 0 0 1-14 5M4 17a8 8 0 0 1 14-5"/></svg>
           </span>
           <h3>Wallet Trade Flow</h3>
-          <p>Review a fresh quote and the applicable security checks, then approve or reject the transaction in your own wallet. PayGuard never signs for you.</p>
-          <a class="feature-link" href="/stock-pnl">Review trade flow <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          <p>Review a fresh quote and security checks, then approve or reject the transaction in your own wallet.</p>
+          <a class="feature-link" href="/stock-pnl"aria-label="Explore Wallet Trade Flow">Explore <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
         </article>
 
         <article class="feature-card">
@@ -560,8 +567,8 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 8 4 12l4 4M16 8l4 4-4 4M14 5l-4 14"/></svg>
           </span>
           <h3>MCP for AI Agents</h3>
-          <p>Give compatible MCP clients structured access to PayGuard's advisory URL, token, wallet and StockShield checks. Signing stays with the user.</p>
-          <a class="feature-link" href="/agentic">Connect an AI agent <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          <p>Run structured URL, token, wallet and StockShield checks through a compatible MCP client. Signing stays with the user.</p>
+          <a class="feature-link" href="/agentic"aria-label="Explore MCP for AI Agents">Explore <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
         </article>
       </div>
     </section>
