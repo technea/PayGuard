@@ -1,59 +1,72 @@
 # PayGuard API Reference
 
-PayGuard exposes read-only security checks and transaction-inspection APIs. The endpoints below return analysis only; they do not sign transactions, transfer funds, or execute payments.
+Check websites, tokens, addresses and transactions over HTTP. Every endpoint below is read-only: it never signs, sends or pays.
 
-For tool-level schemas, see [MCP Tools](mcp-tools.md). For trust boundaries and limitations, see [Security Model](security-model.md).
+**Base URL:** `https://pay-guard-orcin.vercel.app`
 
-## Core endpoints
+## Quick start
 
-| Method | Endpoint | Purpose |
-|---|---|---|
-| POST | `/api/analyze-url` | URL phishing, impersonation and reputation analysis |
-| POST | `/api/scan-website-snapshot` | Passive analysis of HTML and headers supplied by the caller |
-| POST | `/api/check-payment` | Check x402 payment requirements against an explicit policy |
-| POST | `/api/inspect-calldata` | Inspect transaction calldata and ERC-20 approvals |
-| POST | `/api/token-security` | Token risk screening |
-| POST | `/api/address-security` | Address reputation screening |
-| POST | `/api/scan-wallet-tokens` | Scan tokens held by a wallet |
-| POST | `/api/zeroex-price` | Read-only 0x price and liquidity inspection |
-| POST | `/api/zeroex-quote` | Read-only 0x quote and transaction inspection |
-| POST | `/api/zeroex-decode` | Decode Base AllowanceHolder calldata |
-| POST | `/api/stock-url-analysis` | Tokenized-stock URL analysis |
-| POST | `/api/threat-intelligence/address` | Threat-intelligence address lookup |
-| GET | `/api/threat-intelligence/status` | Threat-intelligence source status |
-| POST | `/api/threat-report` | Create a redacted report draft; it is **not submitted** |
-| POST | `/api/assess` | Run a unified, read-only security assessment |
+No API key is needed. Send JSON and read the result:
 
-The website snapshot endpoint is listed once. It analyzes only caller-supplied evidence; it does not fetch or visit the target website.
+```bash
+curl -X POST https://pay-guard-orcin.vercel.app/api/analyze-url \
+  -H "Content-Type: application/json" \
+  -d '{"url":"https://base.org"}'
+```
 
-## General endpoints
+## Websites
 
-| Method | Endpoint | Purpose |
-|---|---|---|
-| GET | `/api/capabilities` | Service and provider configuration |
-| GET | `/health` | Service health |
-| GET | `/metrics` | Prometheus metrics |
-| GET | `/.well-known/x402-bazaar.json` | x402 discovery metadata |
-| GET | `/api/bazaar` | x402 discovery metadata |
+| Endpoint | What you get |
+|---|---|
+| `POST /api/analyze-url` | Phishing, impersonation and reputation verdict. Send `url` |
+| `POST /api/stock-url-analysis` | Whether a company website matches a recorded official domain. Send `url` |
+| `POST /api/threat-intelligence` | Matches in public threat feeds. Send `url` |
+| `POST /api/scan-website-snapshot` | Findings in page content you supply. The site is not visited. Send `targetUrl`, `html` |
 
-## Request conventions
+## Tokens and addresses
 
-- Default local URL: `http://localhost:8080` (configurable with `HOST` and `PORT`).
-- Send JSON requests with `Content-Type: application/json`.
-- Request body limit: 64 KB.
-- Default rate limit: 120 requests per client IP per 60 seconds.
-- Default concurrency limit: 100 in-flight requests.
-- Provider-backed security checks use Base Mainnet, chain ID `8453`.
+| Endpoint | What you get |
+|---|---|
+| `POST /api/token-security` | Token risk screening. Send `contractAddress` |
+| `POST /api/address-security` | Address reputation screening. Send `address` |
+| `POST /api/threat-intelligence/address` | Matches in public threat feeds. Send `address` |
 
-## Responses and safety
+## Transactions and prices
 
-- Invalid input and unavailable providers fail closed, commonly returning `UNVERIFIED`; this does not mean safe.
-- A missing reputation result is not proof that a URL, token, address, or wallet is legitimate.
-- `/api/scan-website-snapshot` never makes network requests. Its findings apply only to the snapshot supplied by the caller.
-- `/api/threat-report` creates a local draft only. It does not submit or transmit a report.
-- 0x price and quote responses are inspection data, not proof that a transaction is safe. They do not execute trades.
-- `/api/check-payment` evaluates supplied payment requirements against supplied policy. It does not authenticate the merchant or execute payment.
+| Endpoint | What you get |
+|---|---|
+| `POST /api/zeroex-price` | Indicative 0x price and liquidity. Send `chainId`, `sellToken`, `buyToken`, `sellAmount` |
+| `POST /api/zeroex-decode` | Decoded 0x transaction data. Send `to`, `data`, `value` |
 
-## Optional x402 gate
+## Combined check and reports
 
-Set `PAYGUARD_REQUIRE_X402=true` to require a payment proof for POST check endpoints. Without a valid proof, the server returns HTTP `402`. Live settlement requires the configured facilitator and `X402_LIVE_SETTLEMENT=true`. This gate is optional and is not enabled by default.
+| Endpoint | What you get |
+|---|---|
+| `POST /api/assess` | One report that combines the relevant checks. Send `url`, `contractAddress` or `address` |
+| `POST /api/threat-report` | A redacted report draft. It is not submitted anywhere. Send `url` |
+
+## Status
+
+| Endpoint | You get |
+|---|---|
+| `GET /health` | Whether the service is up |
+| `GET /api/capabilities` | Which providers are configured |
+| `GET /api/threat-intelligence/status` | Freshness of each threat feed |
+
+## Reading results
+
+- `UNVERIFIED` or `UNKNOWN` means the check could not confirm the result. It does not mean safe.
+- No reputation match is not proof that something is legitimate.
+- A price or decoded transaction is information only, not approval to sign.
+
+## Limits
+
+| Limit | Value |
+|---|---|
+| Request body | 64 KB |
+| Requests | 120 per minute per IP address |
+| Network | Base Mainnet (chain ID `8453`) |
+
+Errors return JSON with an `error` message. A `429` status means you should wait and retry.
+
+See also: [MCP Tools](mcp-tools.md) and [Security Model](security-model.md).

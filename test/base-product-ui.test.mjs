@@ -84,8 +84,8 @@ test("the scoped product stylesheet has balanced rules and honours reduced motio
 });
 
 test("the whitepaper uses the scoped Base editorial design system", () => {
-  assert.match(docsTemplate, /family=Inter\+Tight/);
-  assert.match(docsTemplate, /family=Roboto\+Mono/);
+  assert.match(docsTemplate, /family=Geist:/);
+  assert.match(docsTemplate, /family=Geist\+Mono/);
   assert.match(docsTemplate, /body\.whitepaper-page/);
   assert.match(docsTemplate, /--wp-blue:#0000ff/);
   assert.match(docsTemplate, /--wp-line:#dee1e7/);
