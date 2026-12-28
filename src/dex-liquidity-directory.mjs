@@ -18,6 +18,21 @@ const cache = new Map(); // address -> { at, value }
 
 const lower = value => String(value || "").toLowerCase();
 
+// A current StockShield response carries the shared DexScreener + Aerodrome
+// assessment here. Do not replace it with the older display-only DexScreener
+// estimate, even when Aerodrome itself was unavailable for this observation.
+function hasBackendMultiSourceLiquidity(stock) {
+  const liquidity = stock?.market?.liquidity;
+  const sources = liquidity?.sources_checked;
+  return Boolean(
+    liquidity &&
+    sources &&
+    typeof sources === "object" &&
+    typeof sources.dexscreener === "string" &&
+    typeof sources.aerodrome === "string"
+  );
+}
+
 function summarize(pairs, address) {
   let total = 0, top = 0, count = 0;
   for (const pair of pairs) {
@@ -94,14 +109,18 @@ export async function readDexLiquidity(addresses, { fetchImpl = fetch, now = () 
 /** Returns a copy of the discovery payload with pool liquidity filled in. Never removes existing data. */
 export async function withDexLiquidity(payload, options = {}) {
   if (!Array.isArray(payload?.stocks)) return payload;
+  const fallbackStocks = payload.stocks.filter(stock => !hasBackendMultiSourceLiquidity(stock));
+  if (fallbackStocks.length === 0) return payload;
+
   let found;
   try {
-    found = await readDexLiquidity(payload.stocks.map(stock => stock?.contract_address), options);
+    found = await readDexLiquidity(fallbackStocks.map(stock => stock?.contract_address), options);
   } catch {
     return payload;
   }
   const observedAt = new Date(options.now ? options.now() : Date.now()).toISOString();
   const stocks = payload.stocks.map(stock => {
+    if (hasBackendMultiSourceLiquidity(stock)) return stock;
     const value = found.get(lower(stock?.contract_address));
     if (!value) return stock;
     const market = stock.market || {};
