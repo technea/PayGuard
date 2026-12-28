@@ -84,7 +84,8 @@
     const header = shell?.querySelector(".brand-header");
     const intro = shell?.querySelector(".workspace-intro");
     const matrix = shell?.querySelector(".control-matrix");
-    if (!shell || !header || !intro || !matrix) return;\n    document.body.classList.add("pg-unified-workspace");
+    if (!shell || !header || !intro || !matrix) return;
+    document.body.classList.add("pg-unified-workspace");
     // Support both the server-rendered dashboard shell and legacy pages that
     // still need their navigation and main-column wrappers mounted at runtime.
     matrix.querySelectorAll(".module-nav-bar").forEach((nav) => nav.remove());
