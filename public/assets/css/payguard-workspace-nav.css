@@ -425,12 +425,64 @@ body.pg-stockshield-workspace .ss-main > .ss-intro {
   }
   .pg-mobile-workspace-switcher > summary::-webkit-details-marker { display:none !important; }
   html body .pg-workspace-sidebar .pg-mobile-workspace-caption {
+    display:none !important;
+  }
+  /* Unified single-row mobile header across URL Analysis and sibling workspaces. */
+  html body .workspace-shell > .brand-header {
+    display:flex !important;
+    flex-direction:row !important;
+    align-items:center !important;
+    justify-content:space-between !important;
+    gap:12px !important;
+    width:100% !important;
+    min-height:58px !important;
+    margin:0 0 10px !important;
+    padding:10px 0 !important;
+    border-bottom:1px solid var(--pg-nav-border, #e2e8f0) !important;
+    box-sizing:border-box !important;
+  }
+  html body .workspace-shell > .brand-header .brand-identity {
+    display:flex !important;
+    flex-direction:row !important;
+    align-items:center !important;
+    gap:10px !important;
+    min-width:0 !important;
+    flex:1 1 auto !important;
+  }
+  html body .workspace-shell > .brand-header .payguard-logo-box {
+    width:36px !important;
+    height:36px !important;
+    min-width:36px !important;
+    flex:0 0 36px !important;
+    padding:0 !important;
+  }
+  html body .workspace-shell > .brand-header .payguard-logo-box img {
+    width:32px !important;
+    height:32px !important;
+  }
+  html body .workspace-shell > .brand-header .brand-subtitle,
+  html body .workspace-shell > .brand-header .telemetry-bar .tele-stat-pill {
+    display:none !important;
+  }
+  html body .workspace-shell > .brand-header .telemetry-bar {
+    display:flex !important;
+    align-items:center !important;
+    justify-content:flex-end !important;
     flex:0 0 auto !important;
-    color:var(--pg-nav-muted) !important;
-    font:600 10px/1.2 "Roboto Mono",ui-monospace,monospace !important;
-    letter-spacing:.08em !important;
-    text-transform:uppercase !important;
-    white-space:nowrap !important;
+    width:auto !important;
+    margin:0 !important;
+    padding:0 !important;
+    gap:0 !important;
+  }
+  html body .workspace-shell > .brand-header .telemetry-bar .pg-theme-toggle {
+    grid-column:auto !important;
+    width:40px !important;
+    min-width:40px !important;
+    max-width:40px !important;
+    height:40px !important;
+    min-height:40px !important;
+    padding:0 !important;
+    margin:0 !important;
   }
   html body .pg-workspace-sidebar .pg-mobile-workspace-switcher > summary strong {
     flex:1 1 auto !important;

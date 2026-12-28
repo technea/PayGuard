@@ -88,7 +88,7 @@
     }).join("");
     const selector = document.createElement("details");
     selector.className = "pg-mobile-workspace-switcher";
-    selector.innerHTML = '<summary aria-label="Switch workspace"><span class="pg-mobile-workspace-caption">WORKSPACE</span><strong>' + active[1].replace("&", "&amp;") + '</strong><span class="pg-mobile-workspace-chevron" aria-hidden="true"></span></summary><nav class="pg-mobile-workspace-menu" aria-label="Choose workspace">' + links + '</nav>';
+    selector.innerHTML = '<summary aria-label="Switch workspace"><strong>' + active[1].replace("&", "&amp;") + '</strong><span class="pg-mobile-workspace-chevron" aria-hidden="true"></span></summary><nav class="pg-mobile-workspace-menu" aria-label="Choose workspace">' + links + '</nav>';
     sidebar.appendChild(selector);
   };
   const addSidebarThemeButton = (sidebar) => {
