@@ -23,7 +23,6 @@ import { runSecurityAssessment } from "./src/agent/orchestrator.mjs";
 import { BAZAAR_DISCOVERY_METADATA, build402Challenge, verifyPaymentProof } from "./paybox.mjs";
 import { proxyStockShieldRequest } from "./src/stockshield-proxy.mjs";
 import { BASE_USDC_ADDRESS, normalizeZeroExQuoteResponse, parseDecimalAmount, BUY_MAX_SLIPPAGE_BPS } from "./src/zeroex-swap.mjs";
-import { verifyStockShieldX402QuoteProof } from "./src/stockshield-x402-quote-proof.mjs";
 import { fetchBaseTransactionReceipt } from "./src/zeroex-settler-registry.mjs";
 import { ZEROEX_ALLOWANCE_HOLDER_BASE } from "./src/zeroex-decoder.mjs";
 import { getStockShieldFeatureFlags } from "./src/stockshield-feature-flags.mjs";
@@ -1347,35 +1346,10 @@ async function requestHandler(req, res) {
           }, { "cache-control": "no-store" });
         }
         const flags = getStockShieldFeatureFlags();
-        const x402 = flags.zeroExX402Enabled === true
-          ? await verifyStockShieldX402QuoteProof(input?.x402Proof, {
-              sellToken: input?.stockAddress,
-              buyToken: BASE_USDC_ADDRESS,
-              taker: input?.taker,
-              trustedPayTo: flags.zeroExX402TrustedPayTo
-            })
-          : { verified: false, error: "The server-side x402 paid-quote integration is disabled." };
-        if (x402.verified !== true) {
-          statusCode = 402;
-          return sendJson(res, statusCode, {
-            service: "payguard-sell-quote",
-            decision: "BLOCKED",
-            quoteReady: false,
-            transaction: null,
-            signingEnabled: false,
-            transactionBroadcast: false,
-            x402PaymentVerified: false,
-            safetyProof: false,
-            error: x402.error || "A server-verified paid 0x x402 Price + Quote pair is required."
-          }, { "cache-control": "no-store" });
-        }
-        const safeInput = { ...input };
-        delete safeInput.x402Proof;
-        const prepared = await prepareStockSellQuote(safeInput, {
+        const prepared = await prepareStockSellQuote(input, {
           clientIp,
           includeExecution: true,
-          featureFlags: flags,
-          quoteInspector: async params => normalizeZeroExQuoteResponse(input.x402Proof.quote, params)
+          featureFlags: flags
         });
         const body = prepared?.body || {
           service: "payguard-sell-quote",
