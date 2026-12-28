@@ -715,11 +715,13 @@ html body :is(.btn, button, .nav-links a, .pg-sidebar-link, .ws-nav a, .doc-nav-
 
 /* Unified PayGuard dashboard shell: the Stock URL Analysis menu is the one
    navigation surface used on every workspace route. */
-body.pg-unified-workspace .brand-header,
-body.pg-unified-workspace > .topbar,
-body.pg-unified-workspace .ss-topbar,
-body.pg-unified-workspace .pg-site-nav,
-body.pg-unified-workspace .stock-url-theme-toggle {
+html body.pg-unified-workspace .workspace-shell:has(.agent-sidebar) > .brand-header,
+html body.pg-unified-workspace .workspace-shell > .brand-header,
+html body.pg-unified-workspace .brand-header,
+html body.pg-unified-workspace > .topbar,
+html body.pg-unified-workspace .ss-topbar,
+html body.pg-unified-workspace .pg-site-nav,
+html body.pg-unified-workspace .stock-url-theme-toggle {
   display: none !important;
 }
 body.pg-unified-workspace .pg-workspace-sidebar {
@@ -881,39 +883,45 @@ body.pg-unified-workspace .pg-stock-url-layout > .workspace {
     position: static !important;
     margin: 0 0 12px !important;
   }
-  body.pg-unified-workspace .pg-workspace-sidebar {
-    display: block !important;
+  html body.pg-unified-workspace .pg-workspace-sidebar {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
     width: 100% !important;
     height: auto !important;
     min-height: 0 !important;
     max-height: none !important;
-    padding: 0 !important;
+    padding: 4px 0 0 !important;
     overflow: visible !important;
     border: 0 !important;
     border-radius: 0 !important;
     background: transparent !important;
     box-shadow: none !important;
   }
-  body.pg-unified-workspace .pg-sidebar-brand {
+  html body.pg-unified-workspace .pg-sidebar-brand {
     display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
     flex: 0 0 auto !important;
-    width: auto !important;
-    gap: 6px !important;
-    padding: 0 8px 0 2px !important;
+    width: 100% !important;
+    gap: 10px !important;
+    padding: 0 2px !important;
     border: 0 !important;
   }
-  body.pg-unified-workspace .pg-sidebar-brand-mark {
+  html body.pg-unified-workspace .pg-sidebar-brand-mark {
     width: 30px !important;
     height: 30px !important;
     min-width: 30px !important;
   }
-  body.pg-unified-workspace .pg-sidebar-brand > span,
-  body.pg-unified-workspace .pg-sidebar-label,
-  body.pg-unified-workspace .pg-sidebar-foot {
+  html body.pg-unified-workspace .pg-sidebar-brand > span,
+  html body.pg-unified-workspace .pg-sidebar-label,
+  html body.pg-unified-workspace .pg-sidebar-foot {
     display: none !important;
   }
-  body.pg-unified-workspace .pg-sidebar-brand-actions {
-    margin-left: 0 !important;
+  html body.pg-unified-workspace .pg-sidebar-brand-actions {
+    margin-left: auto !important;
   }
   body.pg-unified-workspace .pg-sidebar-theme-toggle,
   body.pg-unified-workspace .pg-sidebar-theme-toggle:hover {

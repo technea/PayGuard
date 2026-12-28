@@ -169,7 +169,7 @@ test("Agent shell is route-scoped and cannot constrain or relabel the URL dashbo
 test("each dashboard section uses one shared left menu and an icon-only theme switch", () => {
   for (const page of [dashboard, stockShieldPage, stockUrlPage, agentPage, stockPnlPage]) {
     assert.ok(page.includes("dashboard-shell.js?v=workspace-mobile-switcher-20261228"));
-    assert.ok(page.includes("payguard-design-system.css?v=header-unified-20261228"));
+    assert.ok(page.includes("payguard-design-system.css?v=header-mobile-fix-20261228"));
   }
   assert.ok(shell.includes("pg-sidebar-brand-actions"));
   assert.ok(shell.includes('src="/assets/payguard-mark.svg?v=base-blue-20261219"'));
