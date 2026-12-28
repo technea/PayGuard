@@ -471,14 +471,11 @@ test("GET /workspace serves single-file Web3 security workspace", async () => {
   assert.ok(response.headers.get("content-type")?.includes("text/html"));
   const html = await response.text();
   assert.ok(html.includes("PAYGUARD"), "workspace should render the PayGuard brand");
-  assert.ok(html.includes("Threat indicators"));
-  assert.ok(html.includes("Service connectivity"));
-  assert.ok(html.includes("NOT BENCHMARKED"));
-  assert.ok(html.includes("Illustrative event examples · not live telemetry"));
+  assert.doesNotMatch(html, /Illustrative event examples|TELEMETRY_POOL|NOT MEASURED/);
   assert.ok(html.includes("AWAITING ANALYSIS"));
   assert.ok(html.includes("REVIEW BEFORE SIGNING"));
   assert.doesNotMatch(html, /99\\.4%|SYNCHRONIZED \\(14ms\\)|64 ACTIVE|DEFCON 2/);
-  assert.ok(html.includes("logStream"));
+  assert.doesNotMatch(html, /logStream/);
 });
 
 test("GET / with Accept: text/html serves interactive web dashboard to browsers", async () => {

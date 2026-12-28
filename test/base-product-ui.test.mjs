@@ -39,8 +39,8 @@ test("the actual StockShield and Agent pages do not load the analysis-only style
 });
 
 test("URL Analysis uses the requested evidence-first phishing analysis wording", () => {
-  assert.match(dashboard, /Web3 Security Intelligence Cockpit/);
-  assert.match(dashboard, /URL SENTINEL · EVIDENCE-FIRST SECURITY/);
+  assert.match(dashboard, /Check a website before you open it/);
+  assert.match(dashboard, /URL ANALYSIS/);
   assert.match(dashboard, /URL Phishing Analysis\./);
   assert.match(urlAnalysis, /URL <span class="g">Phishing Analysis\.<\/span>/);
   assert.match(urlAnalysis, /Missing or unavailable evidence is never treated as safe/);
@@ -105,19 +105,12 @@ test("light and dark themes are available only on the Whitepaper route", () => {
   assert.doesNotMatch(dashboard, /whitepaper-theme-toggle|payguard-whitepaper-theme/);
 });
 
-test("the whitepaper distinguishes shipped capabilities from incomplete roadmap work", () => {
-  assert.match(whitepaper, /Version 1\.5\.0/);
-  assert.match(whitepaper, /Node\.js \(JavaScript ES modules\)/);
-  assert.match(whitepaper, /does not yet contain a root `LICENSE` file/);
-  assert.match(whitepaper, /general REST API does not yet have built-in API-key or JWT authentication/);
-  assert.match(whitepaper, /14\.1 Verified implementation checkpoint/);
-  assert.match(whitepaper, /\*\*Incomplete\*\*/);
-  assert.match(whitepaper, /\*\*Partial\*\*/);
-  assert.match(whitepaper, /commit-specific CI run/);
-  assert.doesNotMatch(whitepaper, /710 tests passed/);
-  assert.ok(whitepaper.indexOf("### 11.4 What to ask your AI agent") < whitepaper.indexOf("### 11.5 Using the tools safely"));
-  assert.match(whitepaper, /\[PR #15\]/);
-  assert.match(whitepaper, /\[PR #16\]/);
+test("the whitepaper describes only shipped features and states its limits", () => {
+  assert.match(whitepaper, /Version 2\.0/);
+  assert.match(whitepaper, /cannot sign a transaction/);
+  assert.match(whitepaper, /reported as unverified, never as safe/);
+  assert.match(whitepaper, /has not had an independent security audit/);
+  assert.doesNotMatch(whitepaper, /Roadmap|grant|PR #\d+|tests passed/i);
 });
 
 test("Markdown horizontal rules receive the whitepaper-scoped divider class", () => {
