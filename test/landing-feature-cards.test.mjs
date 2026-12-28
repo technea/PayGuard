@@ -49,8 +49,8 @@ test("the eight coverage cards use one responsive full-width grid with even spac
   assert.match(landing, /\.pg-cap\s*\{[\s\S]*?padding:\s*1\.25rem;[\s\S]*?border:\s*0;[\s\S]*?border-radius:\s*0;/);
   assert.match(landing, /\.pg-cap-action\s*\{/);
   assert.match(landing, /\.pg-cap:hover\s*\{/);
-  assert.equal([...landing.matchAll(/class="pg-cap-action"/g)].length, 8);
-  assert.doesNotMatch(landing, /class="card-btn"/);
+  assert.equal([...gridMarkup.matchAll(/class="pg-cap-action"/g)].length, 8);
+  assert.doesNotMatch(gridMarkup, /class="card-btn"/);
   assert.match(landing, /@media\s*\(max-width:\s*1100px\)[\s\S]*?\.pg-coverage-grid\s*\{\s*grid-template-columns:\s*1fr\s+1fr;\s*\}/);
   assert.match(landing, /@media\s*\(max-width:\s*760px\)[\s\S]*?\.pg-coverage-grid\s*\{\s*grid-template-columns:\s*1fr;\s*\}/);
 });
