@@ -22,20 +22,19 @@
   <script src="/assets/js/stockshield.js" defer></script>
   <script src="/assets/js/dashboard-shell.js?v=icon-only-theme-20261219" defer></script>
   <link rel="stylesheet" href="/assets/css/payguard-design-system.css?v=icon-only-theme-20261219">
+  <link rel="stylesheet" href="/assets/site-navigation.css?v=20261228">
 </head>
 
 <body>
   <a class="ss-skip" href="#main">Skip to StockShield</a>
-  <div class="ss-shell">
-    <header class="ss-topbar">
-      <a class="ss-brand" href="/dashboard" aria-label="PayGuard dashboard">
-        <img class="ss-brand-mark" src="/assets/payguard-mark.svg" alt="PayGuard" width="28" height="28">
-        <span>PayGuard <span class="ss-brand-divider">/</span> StockShield</span>
-      </a>
-      <nav class="ss-topnav" aria-label="Product navigation">
-        <a href="/dashboard">URL Analysis</a>
-      </nav>
-    </header>
+  <nav class="pg-site-nav" aria-label="Primary navigation">
+  <a href="/" class="brand-link" aria-label="PayGuard home"><span class="logo-badge"><img src="/assets/payguard-mark.svg" alt="PayGuard" width="25" height="25"></span><span class="brand-title-wrap"><span class="brand-title-text">PayGuard</span></span></a>
+  <button class="mobile-menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="siteNavLinks"><span></span><span></span><span></span></button>
+  <ul class="nav-links" id="siteNavLinks"><li><a href="/#products">Products</a></li><li><a href="/agentic">Connect an AI agent</a></li><li><a href="/#features">How it works</a></li><li><a href="/dashboard">Dashboard</a></li><li><a href="/whitepaper">Whitepaper</a></li><li><a href="/faq">FAQ</a></li></ul>
+  <div class="nav-actions"><div class="nav-status"><span class="nav-pulse"></span><span>Base Mainnet</span></div><a href="/dashboard" class="nav-cta">Launch App <span aria-hidden="true">→</span></a></div>
+</nav>
+<div class="ss-shell">
+    
 
     <main id="main" class="ss-main" tabindex="-1">
       <section class="ss-intro" aria-labelledby="page-title">
@@ -268,5 +267,6 @@
     <footer class="ss-footer"><span>PayGuard StockShield</span><span>Read-only security intelligence for Base</span></footer>
   </div>
 
+  <script src="/assets/site-navigation.js?v=20261228" defer></script>
 </body>
 </html>
