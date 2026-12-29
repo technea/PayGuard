@@ -45,7 +45,7 @@ test("a missing quote stays fail-closed and is never reported as safe", async ()
   assert.equal(result.execution_performed, false);
   assert.equal(result.live_observations.zeroExPrice.dataStatus, "UNAVAILABLE");
   assert.equal(result.decision, "BLOCK");
-  assert.ok(result.blocking_reasons.includes("OUTPUT_QUOTE_NOT_PROVIDED"));
+  assert.ok(result.extra.blocking_reasons.includes("OUTPUT_QUOTE_NOT_PROVIDED"));
   assert.ok(result.sources.some(source => source.operation === "zeroex_live_price" && source.state !== "OBSERVED"));
 });
 
@@ -68,7 +68,7 @@ test("missing GoPlus coverage is labelled unknown and forces REVIEW", async () =
   assert.equal(aapl.missingEvidenceIsNotSafe, true);
   assert.equal(aapl.verdict, "UNVERIFIED");
   assert.equal(result.safety_assessment, "REVIEW");
-  assert.ok(result.warnings.includes("TOKEN_SECURITY_EVIDENCE_INCOMPLETE"));
+  assert.ok(result.extra.warnings.includes("TOKEN_SECURITY_EVIDENCE_INCOMPLETE"));
   assert.ok(result.limitations.some(text => /missing security evidence is unknown, not safe/.test(text)));
 });
 
@@ -116,7 +116,7 @@ test("Coinbase tokenized-stock swaps require a current clean issuer NAV oracle",
   assert.equal(result.live_observations.stockOracle.status, "NO_DIVERGENCE_DETECTED");
   assert.equal(result.live_observations.stockOracle.classification, "CURRENT");
   assert.equal(result.live_observations.stockOracle.verified, true);
-  assert.ok(!result.warnings.includes("STOCK_ORACLE_NOT_VERIFIED"));
+  assert.ok(!result.extra.warnings.includes("STOCK_ORACLE_NOT_VERIFIED"));
 });
 
 test("overdue Coinbase NAV is a warning while the missing executable quote still blocks", async () => {
@@ -126,8 +126,8 @@ test("overdue Coinbase NAV is a warning while the missing executable quote still
   }});
   const result = await tool.run(swap);
   assert.equal(result.decision, "BLOCK");
-  assert.ok(result.warnings.includes("STOCK_ORACLE_STALE"));
-  assert.ok(!result.blocking_reasons.includes("STOCK_ORACLE_STALE"));
+  assert.ok(result.extra.warnings.includes("STOCK_ORACLE_STALE"));
+  assert.ok(!result.extra.blocking_reasons.includes("STOCK_ORACLE_STALE"));
   assert.equal(result.live_observations.stockOracle.verified, false);
 });
 
@@ -138,16 +138,16 @@ test("market-closed held NAV is a warning while the missing executable quote sti
   }});
   const result = await tool.run(swap);
   assert.equal(result.decision, "BLOCK");
-  assert.ok(result.warnings.includes("STOCK_ORACLE_NOT_VERIFIED"));
-  assert.ok(!result.blocking_reasons.includes("STOCK_ORACLE_NOT_VERIFIED"));
+  assert.ok(result.extra.warnings.includes("STOCK_ORACLE_NOT_VERIFIED"));
+  assert.ok(!result.extra.blocking_reasons.includes("STOCK_ORACLE_NOT_VERIFIED"));
 });
 
 test("missing StockShield oracle response is a warning while the missing quote blocks", async () => {
   const { tool } = build({ searchFor: stockSearch, inspectStatus: 503 });
   const result = await tool.run(swap);
   assert.equal(result.decision, "BLOCK");
-  assert.ok(result.warnings.includes("STOCK_ORACLE_EVIDENCE_UNAVAILABLE"));
-  assert.ok(!result.blocking_reasons.includes("STOCK_ORACLE_EVIDENCE_UNAVAILABLE"));
+  assert.ok(result.extra.warnings.includes("STOCK_ORACLE_EVIDENCE_UNAVAILABLE"));
+  assert.ok(!result.extra.blocking_reasons.includes("STOCK_ORACLE_EVIDENCE_UNAVAILABLE"));
 });
 
 
@@ -159,8 +159,8 @@ test("legacy ORACLE_STALE response maps read marker to COINBASE_NAV_STALE and de
   const result = await tool.run(swap);
   const oracle = result.live_observations.stockOracle;
   assert.equal(result.decision, "BLOCK"); // The missing executable 0x quote remains a hard block.
-  assert.ok(result.warnings.includes("STOCK_ORACLE_STALE"));
-  assert.ok(!result.blocking_reasons.includes("STOCK_ORACLE_STALE"));
+  assert.ok(result.extra.warnings.includes("STOCK_ORACLE_STALE"));
+  assert.ok(!result.extra.blocking_reasons.includes("STOCK_ORACLE_STALE"));
   assert.equal(oracle.status, "ORACLE_STALE");
   assert.equal(oracle.classification, "UNKNOWN");
   assert.equal(oracle.freshnessMetadataStatus, "MISSING");
@@ -179,8 +179,8 @@ test("missing schedule freshness never turns a nominal clean oracle into a PASS"
   const result = await tool.run(swap);
   const oracle = result.live_observations.stockOracle;
   assert.equal(result.decision, "BLOCK"); // The missing executable 0x quote remains a hard block.
-  assert.ok(result.warnings.includes("STOCK_ORACLE_NOT_VERIFIED"));
-  assert.ok(!result.blocking_reasons.includes("STOCK_ORACLE_NOT_VERIFIED"));
+  assert.ok(result.extra.warnings.includes("STOCK_ORACLE_NOT_VERIFIED"));
+  assert.ok(!result.extra.blocking_reasons.includes("STOCK_ORACLE_NOT_VERIFIED"));
   assert.equal(oracle.classification, "UNKNOWN");
   assert.equal(oracle.freshnessMetadataStatus, "MISSING");
   assert.equal(oracle.verified, false);
