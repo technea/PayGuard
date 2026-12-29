@@ -16,6 +16,7 @@ export const WETH = "0x4200000000000000000000000000000000000006";
 export const FACTORIES = Object.freeze({
   "0x33128a8fc17869897dce68ed026d694621f6fdfd": { dex: "uniswap", label: "Uniswap v3", kind: "v3" },
   "0x420dd381b31aef6683db6b902084cb0ffece40da": { dex: "aerodrome", label: "Aerodrome", kind: "classic" },
+  "0x9cb220581b91b0c83223012fe69688b92ad07a76": { dex: "aerodrome", label: "Aero Slipstream", kind: "cl" },
   "0x5e7bb104d84c7cb9b682aac2f3d509f5f406809a": { dex: "aerodrome", label: "Aerodrome Slipstream", kind: "cl" },
   "0xade65c38cd4849adba595a4323a8c7ddfe89716a": { dex: "aerodrome", label: "Aerodrome Slipstream", kind: "cl" },
   "0xf8f2eb4940cfe7d13603dddd87f123820fc061ef": { dex: "aerodrome", label: "Aerodrome Slipstream", kind: "cl" }
