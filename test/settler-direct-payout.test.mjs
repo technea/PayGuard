@@ -86,6 +86,7 @@ async function decide(inner, { sellAmount, minBuyAmount, settler = SETTLER } = {
         liquidity: {
   status: "VERIFIED",
   eligible_total_liquidity_usd: 250_000,
+  source: "Aerodrome Base on-chain", verification_status: "ON_CHAIN_VERIFIED",
   policy: {
     normal_min_usd: 200_000,
     low_min_usd: 0,
