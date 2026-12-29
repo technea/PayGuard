@@ -1220,6 +1220,7 @@ async function requestHandler(req, res) {
         const upstream = await proxyStockShieldRequest({
           operation: readOnlyOperation,
           address: parsed.searchParams.get("address"),
+          query: parsed.searchParams.get("symbol"),
           clientIp
         });
         statusCode = upstream.status;

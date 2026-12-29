@@ -126,18 +126,20 @@ const REAL_LIQUIDITY = {
   warning: "DEX-reported liquidity is an estimate, not guaranteed executable depth. Low liquidity does not prove a token is fake."
 };
 
-test("liquidity: compact default returns only amount, currency, source, and verification_status", async () => {
+test("liquidity: compact default returns amount, source, verification and risk category", async () => {
   const call = tools({ liquidity: ok(REAL_LIQUIDITY) });
   const r = await call("get_stock_liquidity", { address: ADDR });
   assert.deepEqual(r.data, {
     amount: 800000.4,
     currency: "USD",
     source: "DexScreener Base token pairs",
-    verification_status: "AGGREGATOR_REPORTED"
+    verification_status: "AGGREGATOR_REPORTED",
+    risk_category: "UNVERIFIED"
   });
   assert.match(r.interpretation.headline, /\$800,000 USD/);
   assert.match(r.interpretation.headline, /DexScreener Base token pairs/);
   assert.match(r.interpretation.headline, /AGGREGATOR_REPORTED/);
+  assert.match(r.interpretation.headline, /UNVERIFIED/);
   assert.ok(!all(r.interpretation).includes("0xaa"), "pool addresses are omitted on normal requests");
 });
 
@@ -159,7 +161,7 @@ test("liquidity: counts only eligible pools and explains the gap to the reported
 test("liquidity: no countable pools is unknown, never $0, and keeps evidence codes", async () => {
   const call = tools({ liquidity: ok({ status: "UNVERIFIED", evidence: ["NO_VALID_POOL_LIQUIDITY_DATA"], pools_total: 2, pools_with_liquidity: 0, pools_missing_liquidity: 2, eligible_total_liquidity_usd: 0, reported_total_liquidity_usd: 0, excluded_pools: [], advisory_only: true, source_status: "POOL_RECORDS_WITHOUT_VALID_LIQUIDITY", market_source: "DexScreener Base token pairs" }) });
   const compact = await call("get_stock_liquidity", { address: ADDR });
-  assert.deepEqual(compact.data, { amount: null, currency: "USD", source: "UNKNOWN", verification_status: "UNKNOWN" });
+  assert.deepEqual(compact.data, { amount: null, currency: "USD", source: "UNKNOWN", verification_status: "UNKNOWN", risk_category: "UNVERIFIED" });
   const i = (await call("get_stock_liquidity", { address: ADDR, includePoolBreakdown: true })).interpretation;
   assert.match(i.headline, /No pool liquidity could be counted \(liquidity status UNKNOWN, source status POOL_RECORDS_WITHOUT_VALID_LIQUIDITY\)/);
   assert.ok(!/\$/.test(i.headline), "an eligible total of 0 from the backend is not presented as a dollar figure");

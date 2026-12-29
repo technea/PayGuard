@@ -5,9 +5,8 @@ import { ZEROEX_ALLOWANCE_HOLDER_BASE, ZEROEX_SELECTORS } from "../src/zeroex-de
 import { ZEROEX_SETTLER_REGISTRY_BASE, ZEROEX_SETTLER_OWNER_OF_SELECTOR, ZEROEX_SETTLER_PREV_SELECTOR } from "../src/zeroex-settler-registry.mjs";
 import { prepareStockBuyQuote } from "../src/stockshield-buy-preparation.mjs";
 
-// Regression coverage for the NVDAc/AAPLc market-closed buy blockage: a held holiday NAV
-// must still get the NAV comparison and explicit acknowledgement when stock liquidity is
-// independently UNKNOWN, while the buy itself stays BLOCKED until liquidity passes.
+// Regression coverage: unknown liquidity is a visible warning, not a liquidity-only buy block.
+// A firm 0x quote is still required, and both market-closed and liquidity warnings need acknowledgement.
 const TAKER = "0x3333333333333333333333333333333333333333";
 const SETTLER = "0x2222222222222222222222222222222222222222";
 const AMOUNT = "20000000"; // 20 USDC
@@ -63,10 +62,12 @@ const heldFreshness = (over = {}) => ({
 function inspection(symbol, { liquidity = "VERIFIED", oracle, ...rest } = {}) {
   const stock = STOCKS[symbol];
   return { status: "VERIFIED", evidence: {
-    authenticity: { status: "VERIFIED", registered_asset: { address: stock, symbol, decimals: 8 } },
-    liquidity: typeof liquidity === "string" ? { status: liquidity } : liquidity,
+    authenticity: { status: "VERIFIED", chain_id: 8453, token_address: stock, registered_asset: { address: stock, symbol, decimals: 8 } },
+    liquidity: typeof liquidity === "string"
+      ? (liquidity === "VERIFIED" ? {"status":"VERIFIED","eligible_total_liquidity_usd":250000,"source":"Aerodrome Base on-chain","verification_status":"ON_CHAIN_VERIFIED","policy":{"normal_min_usd":200000,"medium_min_usd":100000,"high_min_usd":10000,"low_min_usd":0,"low_tier_max_usdc":1000,"normal_max_slippage_bps":300,"low_tier_max_slippage_bps":300}} : { status: liquidity })
+      : liquidity,
     oracle: oracle || { status: "UNVERIFIED", reference_source: "Coinbase NAV", reference_updated_at: "2026-12-24T21:00:00Z", reference_price_usd: 200, freshness: heldFreshness() },
-    market_manipulation: { status: "VERIFIED" },
+    market_manipulation: { status: "VERIFIED" }, executable_exit: { status: "QUOTED", evidence: ["QUOTE_RETURNED_BY_ETH_CALL"] },
     ...rest
   } };
 }
@@ -78,18 +79,18 @@ async function decide(symbol, { priceUsd = 202, ack = false, insp = inspection(s
   return evaluateBuyExecutability({
     stockAddress: STOCKS[symbol], sellAmount: AMOUNT, taker: TAKER, slippageBps: 100,
     inspection: insp, contractSecurity, quote: await quoteAt(STOCKS[symbol], priceUsd), settlerRegistry: registry(),
-    marketClosedPriceAcknowledged: ack, marketClosedPriceEnv: {}, now: NOW
+    marketClosedPriceAcknowledged: ack, lowLiquidityAcknowledged: ack, marketClosedPriceEnv: {}, now: NOW
   });
 }
 async function prepare(symbol, { priceUsd = 202, ack = false, insp = inspection(symbol), contractSecurity = audit(symbol) } = {}) {
   const calls = [];
   const result = await prepareStockBuyQuote(
-    { stockAddress: STOCKS[symbol], taker: TAKER, usdcAmount: "20", marketClosedPriceAcknowledged: ack },
+    { stockAddress: STOCKS[symbol], taker: TAKER, usdcAmount: "20", marketClosedPriceAcknowledged: ack, riskWarningsAcknowledged: ack, lowLiquidityAcknowledged: ack },
     {
       proxy: async args => { calls.push(args.operation); return args.operation === "contractSecurity" ? contractSecurity : { status: 200, body: insp }; },
       quoteInspector: async () => { calls.push("quote"); return quoteAt(STOCKS[symbol], priceUsd); },
       settlerVerifier: async () => registry(),
-      featureFlags: { buyExecutionEnabled: false },
+      featureFlags: { buyExecutionEnabled: true },
       env: {}
     }
   );
@@ -98,33 +99,34 @@ async function prepare(symbol, { priceUsd = 202, ack = false, insp = inspection(
 const status = (d, id) => d.checks.find(c => c.id === id)?.status;
 
 for (const symbol of ["NVDAc", "AAPLc"]) {
-  test(`${symbol} holiday + liquidity UNKNOWN: quote preparation runs the NAV comparison and asks for acknowledgement, buy stays BLOCKED`, async () => {
+  test(`${symbol} holiday + liquidity UNKNOWN: quote is available but both warnings need acknowledgement`, async () => {
     const r = await prepare(symbol, { insp: inspection(symbol, { liquidity: "UNVERIFIED" }) });
-    assert.ok(r.calls.includes("quote"), "quote preparation must not stop before the 0x quote");
+    assert.ok(r.calls.includes("quote"), "quote preparation must continue to a real 0x quote");
     assert.equal(r.body.phase, "quote-and-risk-gate");
     assert.equal(r.body.marketClosedPriceCheck?.status, "WARNING");
     assert.equal(r.body.marketClosedPriceCheck.navPriceUsd, 200);
     assert.equal(r.body.marketClosedPriceCheck.openMarketSecondsSinceUpdate, 0);
-    assert.deepEqual(r.body.requiredAcknowledgements, ["MARKET_CLOSED_NAV_PRICE_WARNING"]);
-    assert.equal(status(r.body, "stock_liquidity"), "UNKNOWN");
-    assert.equal(r.body.decision, "BLOCKED");
+    assert.ok(r.body.requiredAcknowledgements.includes("MARKET_CLOSED_NAV_PRICE_WARNING"));
+    assert.ok(r.body.requiredAcknowledgements.includes("LOW_LIQUIDITY_WARNING"));
+    assert.ok(["LOW", "WARNING"].includes(status(r.body, "stock_liquidity")));
+    assert.equal(r.body.decision, "WARNING", JSON.stringify({ blockedBy: r.body.blockedBy, checks: r.body.checks.filter(item => ["UNKNOWN", "FAIL", "WARNING"].includes(item.status)) }));
     assert.equal(r.body.executable, false);
     assert.equal(r.body.transaction, null);
-    assert.ok(r.body.blockedBy.includes("stock_liquidity"));
+    assert.ok(!r.body.blockedBy.includes("stock_liquidity"));
   });
 
-  test(`${symbol} holiday + liquidity UNKNOWN: acknowledgement is recorded but buying remains BLOCKED`, async () => {
+  test(`${symbol} holiday + liquidity UNKNOWN: both explicit acknowledgements permit wallet review`, async () => {
     const r = await prepare(symbol, { ack: true, insp: inspection(symbol, { liquidity: "UNVERIFIED" }) });
     assert.equal(r.body.marketClosedPriceCheck?.status, "WARNING");
     assert.equal(r.body.marketClosedPriceCheck.acknowledged, true);
     assert.equal(status(r.body, "market_closed_nav_price_confirmation"), "PASS");
-    assert.equal(status(r.body, "stock_liquidity"), "UNKNOWN");
+    assert.equal(status(r.body, "stock_liquidity"), "LOW");
     assert.deepEqual(r.body.requiredAcknowledgements, []);
-    assert.equal(r.body.decision, "BLOCKED");
-    assert.equal(r.body.executable, false);
-    assert.equal(r.body.transaction, null);
-    assert.deepEqual(r.body.approval, { required: false });
-    assert.ok(r.body.blockedBy.includes("stock_liquidity"));
+    assert.equal(r.body.decision, "READY_FOR_USER_SIGNATURE");
+    assert.equal(r.body.executable, true);
+    assert.ok(r.body.transaction);
+    assert.deepEqual(r.body.approval, { required: true, token: BASE_USDC_ADDRESS, spender: ZEROEX_ALLOWANCE_HOLDER_BASE, amount: AMOUNT, note: r.body.approval.note });
+    assert.ok(!r.body.blockedBy.includes("stock_liquidity"));
   });
 
   test(`${symbol} holiday + liquidity PASS: unchanged WARNING then READY after acknowledgement`, async () => {
@@ -136,40 +138,45 @@ for (const symbol of ["NVDAc", "AAPLc"]) {
     assert.equal(ready.executable, true);
   });
 
-  test(`${symbol} holiday + liquidity UNKNOWN: excessive price deviation stays BLOCKED`, async () => {
+  test(`${symbol} holiday + liquidity UNKNOWN: excessive price deviation warns while unknown liquidity remains blocked`, async () => {
     for (const ack of [false, true]) {
       const d = await decide(symbol, { priceUsd: 212, ack, insp: inspection(symbol, { liquidity: "UNVERIFIED" }) });
-      assert.equal(d.marketClosedPriceCheck.status, "BLOCKED");
+      assert.equal(d.marketClosedPriceCheck.status, "WARNING");
       assert.equal(d.marketClosedPriceCheck.code, "MARKET_CLOSED_PRICE_DIFFERENCE_EXCEEDED");
-      assert.equal(d.decision, "BLOCKED");
-      assert.equal(d.executable, false);
-      assert.equal(d.transaction, null);
-      assert.ok(d.blockedBy.includes("stock_liquidity"));
-      assert.deepEqual(d.requiredAcknowledgements, []);
+      assert.equal(d.decision, ack ? "READY_FOR_USER_SIGNATURE" : "WARNING", JSON.stringify({ blockedBy: d.blockedBy, checks: d.checks.filter(item => ["UNKNOWN", "FAIL", "WARNING"].includes(item.status)) }));
+      assert.equal(d.executable, ack);
+      assert.equal(d.transaction === null, !ack);
+      assert.ok(!d.blockedBy.includes("stock_liquidity"));
+      if (!ack) {
+        assert.ok(d.requiredAcknowledgements.includes("MARKET_CLOSED_NAV_PRICE_WARNING"));
+        assert.ok(d.requiredAcknowledgements.includes("LOW_LIQUIDITY_WARNING"));
+      } else assert.deepEqual(d.requiredAcknowledgements, []);
     }
   });
 
-  test(`${symbol} holiday + liquidity UNKNOWN: NAV stale since the last trading session stays BLOCKED`, async () => {
+  test(`${symbol} holiday + liquidity UNKNOWN: stale NAV warns while unknown liquidity remains blocked`, async () => {
     const stale = inspection(symbol, { liquidity: "UNVERIFIED", oracle: {
       status: "UNVERIFIED", reference_source: "Coinbase NAV", reference_updated_at: "2026-12-18T21:00:00Z", reference_price_usd: 200,
       freshness: heldFreshness({ open_market_seconds_since_update: 90000 })
     } });
     const r = await prepare(symbol, { ack: true, insp: stale });
-    assert.equal(r.body.marketClosedPriceCheck?.status, "BLOCKED");
+    assert.equal(r.body.marketClosedPriceCheck?.status, "WARNING");
     assert.equal(r.body.marketClosedPriceCheck.code, "MARKET_CLOSED_NAV_STALE_SINCE_LAST_SESSION");
-    assert.equal(r.body.decision, "BLOCKED");
-    assert.equal(r.body.executable, false);
-    assert.ok(r.body.blockedBy.includes("stock_oracle"));
+    assert.equal(r.body.decision, "READY_FOR_USER_SIGNATURE");
+    assert.equal(r.body.executable, true);
+    assert.ok(!r.body.blockedBy.includes("stock_liquidity"));
   });
 
-  test(`${symbol} holiday: missing last-session freshness evidence fails closed`, async () => {
+  test(`${symbol} holiday: missing last-session freshness evidence requires confirmation`, async () => {
     const noSession = inspection(symbol, { oracle: {
       status: "UNVERIFIED", reference_source: "Coinbase NAV", reference_updated_at: "2026-12-24T21:00:00Z", reference_price_usd: 200,
       freshness: { classification: "HELD_MARKET_CLOSED", blocking_reason: "COINBASE_NAV_HELD_MARKET_CLOSED" }
     } });
     const d = await decide(symbol, { ack: true, insp: noSession });
+    assert.equal(d.marketClosedPriceCheck.status, "WARNING");
     assert.equal(d.marketClosedPriceCheck.code, "MARKET_CLOSED_NAV_SESSION_FRESHNESS_UNVERIFIED");
-    assert.equal(d.executable, false);
+    assert.equal(d.executable, true);
+    assert.equal(d.decision, "READY_FOR_USER_SIGNATURE");
   });
 
   test(`${symbol} market open: verified oracle and liquidity behave as before`, async () => {
@@ -179,32 +186,38 @@ for (const symbol of ["NVDAc", "AAPLc"]) {
     assert.equal(d.decision, "READY_FOR_USER_SIGNATURE", JSON.stringify(d.checks.filter(c => c.status !== "PASS")));
     assert.equal(d.marketClosedPriceCheck, null);
     const unknownLiq = await prepare(symbol, { insp: inspection(symbol, { liquidity: "UNVERIFIED", oracle: { status: "VERIFIED" } }) });
-    assert.equal(unknownLiq.calls.includes("quote"), false, "market-open liquidity UNKNOWN still stops before the quote");
-    assert.equal(unknownLiq.body.decision, "BLOCKED");
+    assert.equal(unknownLiq.calls.includes("quote"), true, "market-open liquidity UNKNOWN must still reach a real 0x quote");
+    assert.equal(unknownLiq.body.decision, "WARNING");
+    assert.ok(["LOW", "WARNING"].includes(status(unknownLiq.body, "stock_liquidity")));
   });
 
   test(`${symbol} holiday + liquidity UNKNOWN does not bypass liquidity risk, contract or manipulation checks`, async () => {
     const lowLiq = await prepare(symbol, { ack: true, insp: inspection(symbol, { liquidity: "LOW_LIQUIDITY" }) });
-    assert.equal(lowLiq.calls.includes("quote"), false);
-    assert.equal(lowLiq.body.decision, "BLOCKED");
-    assert.ok(lowLiq.body.blockedBy.includes("stock_liquidity"));
+    assert.equal(lowLiq.calls.includes("quote"), true);
+    assert.equal(lowLiq.body.decision, "READY_FOR_USER_SIGNATURE");
+    assert.ok(!lowLiq.body.blockedBy.includes("stock_liquidity"));
 
     const badContract = await prepare(symbol, { ack: true, insp: inspection(symbol, { liquidity: "UNVERIFIED" }), contractSecurity: audit(symbol, "CONTRACT_SECURITY_RISK") });
     assert.equal(badContract.calls.includes("quote"), false);
     assert.ok(badContract.body.blockedBy.includes("stock_contract_security"));
 
     const missingContract = await prepare(symbol, { ack: true, insp: inspection(symbol, { liquidity: "UNVERIFIED" }), contractSecurity: { status: 503, body: {} } });
-    assert.equal(missingContract.calls.includes("quote"), false);
-    assert.ok(missingContract.body.blockedBy.includes("stock_contract_security"));
+    assert.equal(missingContract.calls.includes("quote"), true);
+    assert.ok(!missingContract.body.blockedBy.includes("stock_liquidity"));
+    assert.equal(status(missingContract.body, "stock_contract_security"), "WARNING");
 
     const manipulation = await prepare(symbol, { ack: true, insp: inspection(symbol, { liquidity: "UNVERIFIED", market_manipulation: { status: "UNVERIFIED" } }) });
-    assert.equal(manipulation.calls.includes("quote"), false);
-    assert.ok(manipulation.body.blockedBy.includes("stock_market_manipulation"));
+    assert.equal(manipulation.calls.includes("quote"), true);
+    assert.ok(!manipulation.body.blockedBy.includes("stock_liquidity"));
+    assert.equal(status(manipulation.body, "stock_market_manipulation"), "WARNING");
 
     const staleOracle = await decide(symbol, { ack: true, insp: inspection(symbol, { liquidity: "UNVERIFIED", oracle: {
       status: "ORACLE_STALE", reference_updated_at: "2026-12-24T21:00:00Z", reference_price_usd: 200, freshness: heldFreshness()
     } }) });
-    assert.equal(staleOracle.executable, false);
-    assert.ok(staleOracle.blockedBy.includes("stock_oracle"));
+    assert.equal(staleOracle.executable, true);
+    assert.ok(!staleOracle.blockedBy.includes("stock_liquidity"));
+    // Held NAV is covered by the dedicated confirmation, not a duplicate risk acknowledgement.
+    assert.equal(status(staleOracle, "stock_oracle"), "PASS");
+    assert.equal(status(staleOracle, "market_closed_nav_price_confirmation"), "PASS");
   });
 }

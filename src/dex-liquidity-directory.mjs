@@ -134,70 +134,135 @@ export async function readDexLiquidity(addresses, { fetchImpl = fetch, now = () 
 /** Returns a copy of the discovery payload with pool liquidity filled in. Never mixes BStocks with DEX liquidity. */
 export async function withDexLiquidity(payload, options = {}) {
   if (!Array.isArray(payload?.stocks)) return payload;
-  const fallbackStocks = payload.stocks.filter(stock => !hasBackendMultiSourceLiquidity(stock));
-  if (fallbackStocks.length === 0) return payload;
+  const allStocks = payload.stocks;
+  let found = new Map();
+  if (allStocks.length) {
+    try {
+      // Discover additional candidate pools even when backend sources are already present;
+      // factory + reserve checks decide whether they count, not the indexer label.
+      found = await readDexLiquidity(allStocks.map(stock => stock?.contract_address), options);
+    } catch {
+      // Keep backend and previous provider values when the indexer is unavailable.
+    }
+  }
 
-  let found;
-  try {
-    found = await readDexLiquidity(fallbackStocks.map(stock => stock?.contract_address), options);
-  } catch {
-    return payload;
-  }
-  const observedAt = new Date(options.now ? options.now() : Date.now()).toISOString();
-  // Injected fetches (tests) stay offline unless they also inject the chain reader.
-  const chainReader = options.onChainReader ?? (options.fetchImpl ? null : readOnChainLiquidity);
+  // Verify candidate pools from BOTH the backend multi-source assessment and the
+  // browser fallback. A populated backend sources_checked object must not bypass
+  // independent factory + reserve verification.
+  const chainCandidates = payload.stocks.map(stock => {
+    const address = lower(stock?.contract_address);
+    const liquidity = stock?.market?.liquidity || {};
+    const fallback = found.get(address);
+    const indexedPools = Array.isArray(liquidity.pool_evidence)
+      ? liquidity.pool_evidence.map(pool => pool?.pair_address || pool?.pool_address)
+      : [];
+    const pools = [...new Set([...indexedPools, ...(fallback?.poolAddresses || [])].map(lower).filter(pool => ADDRESS_RE.test(pool)))];
+    return {
+      address,
+      pools,
+      referencePriceUsd: stock?.market?.price_usd ?? stock?.reference_price_usd ?? fallback?.referencePriceUsd
+    };
+  }).filter(stock => ADDRESS_RE.test(stock.address) && stock.pools.length);
   let chain = new Map();
+  const chainReader = options.onChainReader ?? (options.fetchImpl ? null : readOnChainLiquidity);
   try {
-    if (chainReader) chain = await chainReader([...found].filter(([, value]) => value)
-      .map(([address, value]) => ({ address, pools: value.poolAddresses, referencePriceUsd: value.referencePriceUsd })));
+    if (chainReader && chainCandidates.length) chain = await chainReader(chainCandidates);
   } catch {
-    // Without the chain read the indexed figures stay, labelled as such.
+    // Provider observations remain available but are not relabelled as on-chain verified.
   }
+
+  const observedAt = new Date(options.now ? options.now() : Date.now()).toISOString();
   const stocks = payload.stocks.map(stock => {
-    if (hasBackendMultiSourceLiquidity(stock)) return stock;
-    const value = found.get(lower(stock?.contract_address));
-    if (!value) return stock;
+    const address = lower(stock?.contract_address);
+    const value = found.get(address);
     const market = stock.market || {};
     const existingLiquidity = market.liquidity || {};
-    // Replace BStocks fallback liquidity cleanly instead of merging fields from it.
     const existingIsBStocks = lower(existingLiquidity.source).includes("bstocks") ||
       existingLiquidity.verification_status === VERIFICATION_STATUS.BSTOCKS_FALLBACK_UNVERIFIED;
-    const baseLiquidity = existingIsBStocks ? {} : existingLiquidity;
-    const sourceLabel = value.primaryDexLabel ? `${SOURCE} (${value.primaryDexLabel})` : SOURCE;
-    const venue = primaryVenue(chain.get(lower(stock?.contract_address)), value.totalUsd);
+    let liquidity = { ...existingLiquidity };
+
+    if (!hasBackendMultiSourceLiquidity(stock) && value) {
+      const baseLiquidity = existingIsBStocks ? {} : liquidity;
+      const sourceLabel = value.primaryDexLabel ? `${SOURCE} (${value.primaryDexLabel})` : SOURCE;
+      liquidity = {
+        ...baseLiquidity,
+        status: "LIQUIDITY_REPORTED",
+        reported_total_liquidity_usd: value.totalUsd,
+        reported_top_pool_liquidity_usd: value.topUsd,
+        eligible_total_liquidity_usd: baseLiquidity.eligible_total_liquidity_usd ?? null,
+        pool_count: value.pools,
+        currency: "USD",
+        source: sourceLabel,
+        source_tier: value.primaryDexTier ?? 4,
+        verification_status: VERIFICATION_STATUS.AGGREGATOR_REPORTED,
+        observation_timestamp: observedAt,
+        provider_claim_only: true,
+        pool_evidence: value.poolAddresses.map(pair_address => ({ pair_address, on_chain_verified: false, source: SOURCE }))
+      };
+    }
+
+    const eligibleIndexedUsd = Number(liquidity.eligible_total_liquidity_usd);
+    const reportedIndexedUsd = Number(liquidity.reported_total_liquidity_usd);
+    const indexedUsd = eligibleIndexedUsd > 0 ? eligibleIndexedUsd : reportedIndexedUsd > 0 ? reportedIndexedUsd : Number(value?.totalUsd || 0);
+    const venue = primaryVenue(chain.get(address), indexedUsd);
+    if (venue) {
+      liquidity = {
+        ...liquidity,
+        status: venue.liquidity_usd >= 200_000 ? "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS" : "LIQUIDITY_LOW_TIER",
+        reported_total_liquidity_usd: venue.liquidity_usd,
+        eligible_total_liquidity_usd: venue.liquidity_usd,
+        reported_top_pool_liquidity_usd: Math.max(...venue.pools.map(pool => pool.liquidity_usd)),
+        pool_count: venue.pool_count,
+        source: venue.source,
+        source_tier: venue.dex === "aerodrome" ? 1 : 2,
+        verification_status: VERIFICATION_STATUS.ON_CHAIN_VERIFIED,
+        provider_claim_only: false,
+        observation_timestamp: venue.checked_at,
+        pool_evidence: venue.pools.map(pool => ({
+          pair_address: pool.pool_address,
+          dex_id: pool.dex,
+          liquidity_usd: pool.liquidity_usd,
+          quote_address: pool.quote_token,
+          on_chain_verified: true
+        })),
+        onchain_verification: {
+          status: "VERIFIED",
+          source: venue.source,
+          liquidity_usd: venue.liquidity_usd,
+          pool_count: venue.pool_count,
+          checked_at: venue.checked_at
+        },
+        failure_code: null,
+        failure_codes: []
+      };
+    } else if (Number(liquidity.reported_total_liquidity_usd) > 0 &&
+        ["", "UNKNOWN", "UNVERIFIED", VERIFICATION_STATUS.ON_CHAIN_VERIFIED].includes(String(liquidity.verification_status || "").toUpperCase()) &&
+        typeof liquidity.source === "string" && /(aerodrome|dexscreener|uniswap|dexpaprika|coinmarketcap)/i.test(liquidity.source)) {
+      liquidity.eligible_total_liquidity_usd = Number(liquidity.eligible_total_liquidity_usd) > 0 ? liquidity.eligible_total_liquidity_usd : Number(liquidity.reported_total_liquidity_usd);
+      liquidity.verification_status = VERIFICATION_STATUS.AGGREGATOR_REPORTED;
+      liquidity.provider_claim_only = true;
+      liquidity.onchain_verification = { status: "UNVERIFIED", reason: "NO_VERIFIED_VENUE_COVERS_MOST_INDEXED_DEPTH" };
+    } else if (liquidity.verification_status === VERIFICATION_STATUS.ON_CHAIN_VERIFIED) {
+      liquidity.verification_status = VERIFICATION_STATUS.UNKNOWN;
+      liquidity.provider_claim_only = true;
+      liquidity.onchain_verification = { status: "UNVERIFIED", reason: "ON_CHAIN_CLAIM_NOT_REPRODUCED" };
+    }
+
+    if (!venue && (!value || hasBackendMultiSourceLiquidity(stock))) return stock;
     return {
       ...stock,
       market: {
         ...market,
-        status: market.price_usd != null ? market.status : "LIQUIDITY_AVAILABLE",
-        liquidity: {
-          ...baseLiquidity,
-          status: "LIQUIDITY_REPORTED",
-          reported_total_liquidity_usd: value.totalUsd,
-          reported_top_pool_liquidity_usd: value.topUsd,
-          eligible_total_liquidity_usd: baseLiquidity.eligible_total_liquidity_usd ?? null,
-          pool_count: value.pools,
-          currency: "USD",
-          source: sourceLabel,
-          source_tier: value.primaryDexTier ?? 4,
-          verification_status: VERIFICATION_STATUS.AGGREGATOR_REPORTED,
-          observation_timestamp: observedAt,
-          provider_claim_only: true,
-          ...(venue ? {
-            reported_total_liquidity_usd: venue.liquidity_usd,
-            reported_top_pool_liquidity_usd: Math.max(...venue.pools.map(pool => pool.liquidity_usd)),
-            pool_count: venue.pool_count,
-            source: venue.source,
-            source_tier: venue.dex === "aerodrome" ? 1 : 2,
-            verification_status: VERIFICATION_STATUS.ON_CHAIN_VERIFIED,
-            provider_claim_only: false
-          } : {})
-        }
+        status: market.price_usd != null ? market.status : (Number(liquidity.reported_total_liquidity_usd) > 0 ? "LIQUIDITY_AVAILABLE" : market.status),
+        liquidity
       }
     };
   });
-  const withLiquidity = stocks.filter(stock => stock.market?.liquidity?.reported_total_liquidity_usd > 0).length;
-  const unverified = stocks.filter(stock => stock.market?.price_usd == null && !(stock.market?.liquidity?.reported_total_liquidity_usd > 0)).length;
+  const withLiquidity = stocks.filter(stock => Number(stock.market?.liquidity?.reported_total_liquidity_usd) > 0).length;
+  const onChainVerified = stocks.filter(stock => stock.market?.liquidity?.verification_status === VERIFICATION_STATUS.ON_CHAIN_VERIFIED).length;
+  const aggregatorReported = stocks.filter(stock => stock.market?.liquidity?.verification_status === VERIFICATION_STATUS.AGGREGATOR_REPORTED).length;
+  const unverified = stocks.filter(stock => !(Number(stock.market?.liquidity?.reported_total_liquidity_usd) > 0) ||
+    ["UNKNOWN", "UNVERIFIED"].includes(stock.market?.liquidity?.verification_status)).length;
   return {
     ...payload,
     stocks,
@@ -205,6 +270,8 @@ export async function withDexLiquidity(payload, options = {}) {
       ...payload.market_data_summary,
       total: stocks.length,
       liquidity_available: withLiquidity,
+      on_chain_verified: onChainVerified,
+      aggregator_reported: aggregatorReported,
       unverified
     }
   };

@@ -61,7 +61,7 @@ test("backend DexScreener and Aerodrome liquidity is preserved without a browser
     fetchImpl: async () => { fetchCalls += 1; throw new Error("must not fetch"); },
     store: new Map()
   });
-  assert.equal(fetchCalls, 0);
+  assert.ok(fetchCalls > 0, "supplementary pool candidates are discovered for backend rows too");
   assert.equal(out.stocks[0].market.liquidity.reported_total_liquidity_usd, 375000);
   assert.equal(out.stocks[0].market.liquidity.eligible_total_liquidity_usd, 320000);
   assert.equal(out.stocks[0].market.liquidity.source, backendStock.market.liquidity.source);

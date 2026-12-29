@@ -15,7 +15,7 @@ const OPERATIONS = {
   authenticity: address => `/stockshield/authenticity/${encodeURIComponent(address)}`,
   top10: () => "/stockshield/discovery/top10",
   afterbookTape: () => "/stockshield/afterbook/tape",
-  afterbookBasisStats: () => "/stockshield/afterbook/basis-stats",
+  afterbookBasisStats: query => `/stockshield/afterbook/basis-stats?symbol=${encodeURIComponent(query)}`,
   contractSecurity: address => `/stockshield/contract-security/${encodeURIComponent(address)}`,
   chat: () => "/stockshield/agent/chat",
   search: query => `/stockshield/agent/search?q=${encodeURIComponent(query)}`,
@@ -249,6 +249,8 @@ export async function proxyStockShieldRequest({ operation, address, query, body,
     return { status: 400, body: { error: "A company name, ticker, or Base contract address is required (maximum 100 characters)." } };
   }
 
+  if (operation === "afterbookBasisStats" && (!isString(query) || !/^[A-Za-z0-9]{1,16}c?$/i.test(query.trim()))) return { status: 400, body: { error: "A valid stock symbol is required for Afterbook basis statistics." } };
+
   const backend = String(env.STOCKSHIELD_BACKEND_URL || "").trim().replace(/\/+$/, "");
   const apiKey = String(env.STOCKSHIELD_API_KEY || "");
   if (!backend || !apiKey) {
@@ -257,7 +259,7 @@ export async function proxyStockShieldRequest({ operation, address, query, body,
 
   let upstreamUrl;
   try {
-    upstreamUrl = new URL(pathForOperation(operation === "search" || operation === "suggest" ? query.trim() : address), backend);
+    upstreamUrl = new URL(pathForOperation(operation === "search" || operation === "suggest" || operation === "afterbookBasisStats" ? query.trim() : address), backend);
     if (upstreamUrl.protocol !== "https:" && upstreamUrl.hostname !== "localhost" && upstreamUrl.hostname !== "127.0.0.1") {
       return { status: 503, body: { error: "StockShield service configuration is invalid." } };
     }

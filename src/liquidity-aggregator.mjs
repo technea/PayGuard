@@ -607,6 +607,14 @@ export function formatMcpLiquidityResponse(liquidity, { includePoolBreakdown = f
     ? null
     : readReliableAmount(liquidity);
   const finalStatus = reliableAmount === null ? VERIFICATION_STATUS.UNKNOWN : verificationStatus;
+  const eligibleDepth = typeof liquidity?.eligible_total_liquidity_usd === "number" &&
+    Number.isFinite(liquidity.eligible_total_liquidity_usd) && liquidity.eligible_total_liquidity_usd >= 0
+    ? liquidity.eligible_total_liquidity_usd : null;
+  const riskCategory = finalStatus === VERIFICATION_STATUS.ON_CHAIN_VERIFIED && eligibleDepth !== null
+    ? eligibleDepth >= 200000 ? "LOW_RISK"
+      : eligibleDepth >= 100000 ? "MEDIUM_RISK"
+      : eligibleDepth >= 10000 ? "HIGH_RISK" : "VERY_HIGH_RISK"
+    : "UNVERIFIED";
   const rawSource = typeof liquidity?.source === "string" && liquidity.source.trim()
     ? liquidity.source.trim()
     : typeof liquidity?.market_source === "string" && liquidity.market_source.trim()
@@ -619,7 +627,8 @@ export function formatMcpLiquidityResponse(liquidity, { includePoolBreakdown = f
       amount: reliableAmount,
       currency: "USD",
       source: finalSource,
-      verification_status: finalStatus
+      verification_status: finalStatus,
+      risk_category: riskCategory
     };
   }
 
@@ -629,6 +638,7 @@ export function formatMcpLiquidityResponse(liquidity, { includePoolBreakdown = f
     currency: "USD",
     source: finalSource,
     verification_status: finalStatus,
+    risk_category: riskCategory,
     ...(finalStatus === VERIFICATION_STATUS.UNKNOWN ? { status: "UNKNOWN" } : {})
   };
 }
@@ -643,16 +653,87 @@ export async function resolveStockLiquidity(address, backendBody, {
   bstocksReader = null
 } = {}) {
   const token = lower(address);
+  const backendLiquidity = backendBody?.liquidity && typeof backendBody.liquidity === "object"
+    ? backendBody.liquidity
+    : backendBody?.data?.liquidity && typeof backendBody.data.liquidity === "object"
+      ? backendBody.data.liquidity
+      : backendBody || {};
   let indexed = null;
-  try { indexed = await fetchDexScreenerLiquidity(token, { fetchImpl }); } catch { /* no index, no candidates */ }
+  try { indexed = await fetchDexScreenerLiquidity(token, { fetchImpl }); } catch { /* retain other providers */ }
+  const backendPools = Array.isArray(backendLiquidity.pool_evidence)
+    ? backendLiquidity.pool_evidence.map(pool => pool?.pair_address || pool?.pool_address)
+    : [];
+  const dexPools = Array.isArray(indexed?.pools) ? indexed.pools.map(pool => pool.pool_address) : [];
+  const pools = [...new Set([...backendPools, ...dexPools].map(lower).filter(pool => ADDRESS_RE.test(pool)))];
   let venue = null;
-  if (indexed) {
+  if (pools.length) {
     try {
-      const chain = await chainReader([{ address: token, pools: indexed.pools.map(pool => pool.pool_address) }], { fetchImpl });
-      venue = primaryVenue(chain.get(token), indexed.liquidity_usd);
-    } catch { /* fall through to the indexed figures */ }
+      const chain = await chainReader([{
+        address: token,
+        pools,
+        referencePriceUsd: Number(backendLiquidity.reference_price_usd ?? backendBody?.reference_price_usd)
+      }], { fetchImpl });
+      const eligible = Number(backendLiquidity.eligible_total_liquidity_usd);
+      const reported = Number(backendLiquidity.reported_total_liquidity_usd);
+      const indexedUsd = eligible > 0 ? eligible : reported > 0 ? reported : Number(indexed?.liquidity_usd);
+      venue = primaryVenue(chain.get(token), indexedUsd);
+    } catch { /* fall through to the indexed/provider figures */ }
   }
-  if (!venue && formatMcpLiquidityResponse(backendBody).verification_status !== VERIFICATION_STATUS.UNKNOWN) return backendBody;
+  if (venue) {
+    const verified = {
+      ...backendLiquidity,
+      amount: venue.liquidity_usd,
+      currency: "USD",
+      status: venue.liquidity_usd >= 200000 ? "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS" : "LIQUIDITY_LOW_TIER",
+      eligible_total_liquidity_usd: venue.liquidity_usd,
+      reported_total_liquidity_usd: venue.liquidity_usd,
+      pool_count: venue.pool_count,
+      pools: venue.pools,
+      pool_evidence: venue.pools.map(pool => ({
+        pair_address: pool.pool_address, dex_id: pool.dex, liquidity_usd: pool.liquidity_usd,
+        quote_address: pool.quote_token, on_chain_verified: true
+      })),
+      source: venue.source,
+      verification_status: VERIFICATION_STATUS.ON_CHAIN_VERIFIED,
+      on_chain_verified: true,
+      provider_claim_only: false,
+      checked_at: venue.checked_at,
+      onchain_verification: {
+        status: "VERIFIED", source: venue.source, liquidity_usd: venue.liquidity_usd,
+        pool_count: venue.pool_count, checked_at: venue.checked_at
+      },
+      failure_code: null,
+      failure_codes: []
+    };
+    return backendBody?.liquidity
+      ? { ...backendBody, liquidity: verified }
+      : backendBody?.data?.liquidity
+        ? { ...backendBody, data: { ...backendBody.data, liquidity: verified } }
+        : verified;
+  }
+
+  const formattedBackend = formatMcpLiquidityResponse(backendLiquidity);
+  if (formattedBackend.verification_status !== VERIFICATION_STATUS.UNKNOWN) {
+    const positive = formattedBackend.amount !== null && formattedBackend.amount > 0;
+    const provider = typeof backendLiquidity.source === "string" && /(aerodrome|dexscreener|uniswap|dexpaprika|coinmarketcap)/i.test(backendLiquidity.source);
+    if (positive && provider) {
+      const normalized = {
+        ...backendLiquidity,
+        eligible_total_liquidity_usd: Number(backendLiquidity.eligible_total_liquidity_usd) > 0
+          ? backendLiquidity.eligible_total_liquidity_usd : formattedBackend.amount,
+        verification_status: VERIFICATION_STATUS.AGGREGATOR_REPORTED,
+        provider_claim_only: true,
+        onchain_verification: { status: "UNVERIFIED", reason: "NO_VERIFIED_VENUE_COVERS_MOST_INDEXED_DEPTH" }
+      };
+      return backendBody?.liquidity
+        ? { ...backendBody, liquidity: normalized }
+        : backendBody?.data?.liquidity
+          ? { ...backendBody, data: { ...backendBody.data, liquidity: normalized } }
+          : normalized;
+    }
+    return backendBody;
+  }
+
   const resolved = await aggregateBaseStockLiquidity(token, {
     fetchImpl,
     bstocksReader,
@@ -660,6 +741,5 @@ export async function resolveStockLiquidity(address, backendBody, {
     uniswapReader: venue?.dex === "uniswap" ? async () => venue : null,
     dexScreenerReader: async () => indexed
   });
-  // With nothing found anywhere, the backend's own reasons are the useful answer.
   return resolved.amount === null && backendBody ? backendBody : resolved;
 }

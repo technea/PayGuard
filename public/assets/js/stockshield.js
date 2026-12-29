@@ -122,7 +122,18 @@
     setStatus($("liquidity-status"), pools.status || "UNVERIFIED");
     const fields = $("liquidity-fields");
     fields.replaceChildren();
-    appendPair(fields, "Total Base pool liquidity", money(pools.reported_total_liquidity_usd));
+    const riskLabels = {
+      LOW_RISK: "Low Risk",
+      MEDIUM_RISK: "Medium Risk",
+      HIGH_RISK: "High Risk",
+      VERY_HIGH_RISK: "Very High Risk",
+      UNVERIFIED: "Liquidity Unverified"
+    };
+    appendPair(fields, "Liquidity risk category", riskLabels[pools.liquidity_tier] || "Liquidity Unverified");
+    appendPair(fields, "Eligible verified Base liquidity", money(pools.eligible_total_liquidity_usd));
+    appendPair(fields, "Provider-reported pool liquidity (not independently verified)", money(pools.reported_total_liquidity_usd));
+    appendPair(fields, "Liquidity source", pools.market_source || pools.source);
+    appendPair(fields, "Liquidity verification", pools.verification_status || "UNVERIFIED");
     appendPair(fields, "Largest Base pool", money(pools.reported_top_pool_liquidity_usd));
     appendPair(fields, "Largest pool share", Number.isFinite(pools.top_pool_share_pct) ? `${number(pools.top_pool_share_pct, 2)}%` : null);
     appendPair(fields, "Pools with available liquidity", pools.pool_count);

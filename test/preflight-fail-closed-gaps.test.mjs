@@ -119,32 +119,35 @@ test("Coinbase tokenized-stock swaps require a current clean issuer NAV oracle",
   assert.ok(!result.warnings.includes("STOCK_ORACLE_NOT_VERIFIED"));
 });
 
-test("overdue Coinbase NAV blocks a tokenized-stock swap", async () => {
+test("overdue Coinbase NAV is a warning while the missing executable quote still blocks", async () => {
   const { tool } = build({ searchFor: stockSearch, oracle: {
     status: "ORACLE_STALE", reference_source: "Coinbase NAV", reference_updated_at: "2026-12-20T10:00:00Z",
     freshness: { classification: "OVERDUE", blocking_reason: "COINBASE_NAV_STALE", age_seconds: 259200, open_market_seconds_since_update: 172800, heartbeat_seconds: 86400, grace_seconds: 300 }
   }});
   const result = await tool.run(swap);
   assert.equal(result.decision, "BLOCK");
-  assert.ok(result.blocking_reasons.includes("STOCK_ORACLE_STALE"));
+  assert.ok(result.warnings.includes("STOCK_ORACLE_STALE"));
+  assert.ok(!result.blocking_reasons.includes("STOCK_ORACLE_STALE"));
   assert.equal(result.live_observations.stockOracle.verified, false);
 });
 
-test("market-closed held NAV remains unverified and blocks live stock swaps", async () => {
+test("market-closed held NAV is a warning while the missing executable quote still blocks", async () => {
   const { tool } = build({ searchFor: stockSearch, oracle: {
     status: "UNVERIFIED", reference_source: "Coinbase NAV", reference_updated_at: "2026-12-22T10:00:00Z",
     freshness: { classification: "HELD_MARKET_CLOSED", blocking_reason: "COINBASE_NAV_HELD_MARKET_CLOSED", age_seconds: 3600, open_market_seconds_since_update: 0, heartbeat_seconds: 86400, grace_seconds: 300 }
   }});
   const result = await tool.run(swap);
   assert.equal(result.decision, "BLOCK");
-  assert.ok(result.blocking_reasons.includes("STOCK_ORACLE_NOT_VERIFIED"));
+  assert.ok(result.warnings.includes("STOCK_ORACLE_NOT_VERIFIED"));
+  assert.ok(!result.blocking_reasons.includes("STOCK_ORACLE_NOT_VERIFIED"));
 });
 
-test("missing StockShield oracle response blocks tokenized-stock swaps", async () => {
+test("missing StockShield oracle response is a warning while the missing quote blocks", async () => {
   const { tool } = build({ searchFor: stockSearch, inspectStatus: 503 });
   const result = await tool.run(swap);
   assert.equal(result.decision, "BLOCK");
-  assert.ok(result.blocking_reasons.includes("STOCK_ORACLE_EVIDENCE_UNAVAILABLE"));
+  assert.ok(result.warnings.includes("STOCK_ORACLE_EVIDENCE_UNAVAILABLE"));
+  assert.ok(!result.blocking_reasons.includes("STOCK_ORACLE_EVIDENCE_UNAVAILABLE"));
 });
 
 
@@ -155,7 +158,9 @@ test("legacy ORACLE_STALE response maps read marker to COINBASE_NAV_STALE and de
   }});
   const result = await tool.run(swap);
   const oracle = result.live_observations.stockOracle;
-  assert.equal(result.decision, "BLOCK");
+  assert.equal(result.decision, "BLOCK"); // The missing executable 0x quote remains a hard block.
+  assert.ok(result.warnings.includes("STOCK_ORACLE_STALE"));
+  assert.ok(!result.blocking_reasons.includes("STOCK_ORACLE_STALE"));
   assert.equal(oracle.status, "ORACLE_STALE");
   assert.equal(oracle.classification, "UNKNOWN");
   assert.equal(oracle.freshnessMetadataStatus, "MISSING");
@@ -163,7 +168,7 @@ test("legacy ORACLE_STALE response maps read marker to COINBASE_NAV_STALE and de
   assert.equal(oracle.ageSecondsSource, "REFERENCE_TIMESTAMP_DELTA");
   assert.equal(oracle.blockingReason, "COINBASE_NAV_STALE");
   assert.equal(oracle.verified, false);
-  assert.ok(result.blocking_reasons.includes("STOCK_ORACLE_STALE"));
+  assert.ok(result.review_reasons.includes("STOCK_ORACLE_STALE"));
 });
 
 test("missing schedule freshness never turns a nominal clean oracle into a PASS", async () => {
@@ -173,10 +178,12 @@ test("missing schedule freshness never turns a nominal clean oracle into a PASS"
   }});
   const result = await tool.run(swap);
   const oracle = result.live_observations.stockOracle;
-  assert.equal(result.decision, "BLOCK");
+  assert.equal(result.decision, "BLOCK"); // The missing executable 0x quote remains a hard block.
+  assert.ok(result.warnings.includes("STOCK_ORACLE_NOT_VERIFIED"));
+  assert.ok(!result.blocking_reasons.includes("STOCK_ORACLE_NOT_VERIFIED"));
   assert.equal(oracle.classification, "UNKNOWN");
   assert.equal(oracle.freshnessMetadataStatus, "MISSING");
   assert.equal(oracle.verified, false);
   assert.equal(oracle.ageSeconds, 3600);
-  assert.ok(result.blocking_reasons.includes("STOCK_ORACLE_NOT_VERIFIED"));
+  assert.ok(result.review_reasons.includes("STOCK_ORACLE_NOT_VERIFIED"));
 });

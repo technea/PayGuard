@@ -4,9 +4,11 @@ import { createStockShieldTools } from "../src/mcp/stockshield-tools.mjs";
 import { inspectZeroExPrice } from "../src/zeroex-swap.mjs";
 import { ZEROEX_ALLOWANCE_HOLDER_BASE } from "../src/zeroex-decoder.mjs";
 import { evaluateStockShieldSecurityGate } from "../src/stockshield-security-gate.mjs";
+import { evaluateMarketClosedBuyPrice } from "../src/stockshield-market-closed-buy.mjs";
 
-// A held (market-closed) NAV must block. #325 added a fallback that needed per-pool address,
-// price and liquidity, which a 0x Swap API v2 quote does not carry: each route fill is only
+// A held (market-closed) NAV requires explicit acknowledgement; missing NAV remains a warning
+// when a firm 0x quote price is available. 0x route fills do not supply per-pool address,
+// price or liquidity: each route fill is only
 // { from, to, source, proportionBps }. These tests feed quotes of that shape through the real
 // 0x response normalizer.
 const USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
@@ -61,9 +63,9 @@ function calculator(priceInspector) {
 
 const swap = { transactionType: "swap", chainId: 8453, inputAmount: 50, inputAssetSymbol: "USDC", outputAssetSymbol: "AAPLc", fallbackAcknowledged: true };
 
-function assertHeldBlocks(result) {
-  assert.equal(result.decision, "BLOCK");
-  assert.ok(result.blocking_reasons.includes("STOCK_ORACLE_NOT_VERIFIED"), result.blocking_reasons.join(","));
+function assertHeldReview(result) {
+  assert.equal(result.decision, "REVIEW");
+  assert.ok(result.warnings.includes("STOCK_ORACLE_NOT_VERIFIED"), result.warnings.join(","));
   assert.equal(result.live_observations.stockOracle.verified, false);
   assert.equal(result.live_observations.stockOracle.marketClosedFallback, undefined);
 }
@@ -75,34 +77,98 @@ for (const [label, input] of [
   ["50 USDC with slippage omitted", { slippageBps: undefined }]
 ]) {
   test(`market closed: ${label} with a real-shape 0x quote is blocked as an unverified oracle`, async () => {
-    assertHeldBlocks(await calculator(zeroExPrice()).run({ ...swap, ...input }));
+    assertHeldReview(await calculator(zeroExPrice()).run({ ...swap, ...input }));
   });
 }
 
 test("market closed: a rejected 0x quote still blocks on the oracle, even with a caller-supplied output", async () => {
-  assertHeldBlocks(await calculator(zeroExPrice(422)).run({ ...swap, quotedOutputAmount: 0.25 }));
+  assertHeldReview(await calculator(zeroExPrice(422)).run({ ...swap, quotedOutputAmount: 0.25 }));
+});
+
+test("market closed with missing NAV shows the firm 0x quote price and requires acknowledgement", () => {
+  const inspection = {
+    evidence: {
+      oracle: {
+        status: "UNVERIFIED",
+        reference_source: "Coinbase issuer NAV",
+        reference_updated_at: "2026-12-29T12:00:00Z",
+        reference_price_usd: null,
+        freshness: {
+          classification: "HELD_MARKET_CLOSED",
+          blocking_reason: "COINBASE_NAV_HELD_MARKET_CLOSED",
+          open_market_seconds_since_update: 0,
+          heartbeat_seconds: 86400,
+          grace_seconds: 300,
+          feed_window_open: false
+        }
+      },
+      authenticity: { registered_asset: { address: STOCK, decimals: 8 } }
+    }
+  };
+  const result = evaluateMarketClosedBuyPrice({
+    inspection,
+    stockAddress: STOCK,
+    expectedSellAmount: "200000000",
+    quote: { normalized: {
+      sellToken: USDC, buyToken: STOCK, sellAmount: "200000000", buyAmount: "100000000"
+    } },
+    now: Date.parse("2026-12-29T13:00:00Z")
+  });
+  assert.equal(result.status, "WARNING");
+  assert.equal(result.code, "MARKET_CLOSED_NAV_PRICE_UNAVAILABLE");
+  assert.equal(result.navPriceUsd, null);
+  assert.equal(result.quotePriceUsd, 200);
+  assert.equal(result.priceDifferencePct, null);
+  assert.equal(result.routePoolDataUsed, false);
+});
+
+test("market closed without a valid firm 0x quote remains blocked even when NAV is missing", () => {
+  const inspection = {
+    evidence: {
+      oracle: { status: "UNVERIFIED", reference_price_usd: null,
+        freshness: { classification: "HELD_MARKET_CLOSED", blocking_reason: "COINBASE_NAV_HELD_MARKET_CLOSED", open_market_seconds_since_update: 0,
+          heartbeat_seconds: 86400, grace_seconds: 300, feed_window_open: false } },
+      authenticity: { registered_asset: { address: STOCK, decimals: 8 } }
+    }
+  };
+  const result = evaluateMarketClosedBuyPrice({
+    inspection, stockAddress: STOCK, quote: { normalized: {} }, now: Date.parse("2026-12-29T13:00:00Z")
+  });
+  assert.equal(result.status, "BLOCKED");
+  assert.equal(result.code, "MARKET_CLOSED_FIRM_QUOTE_PRICE_UNAVAILABLE");
 });
 
 const gate = quote => evaluateStockShieldSecurityGate({
   stockAddress: STOCK,
   inspection: { evidence: {
-    authenticity: { status: "VERIFIED", registered_asset: { address: STOCK, symbol: "AAPLc" } },
-    liquidity: { status: "VERIFIED" }, market_manipulation: { status: "VERIFIED" }, oracle: heldOracle
+    authenticity: { status: "VERIFIED", chain_id: 8453, token_address: STOCK, registered_asset: { address: STOCK, symbol: "AAPLc" } },
+    liquidity: {
+  status: "VERIFIED",
+  eligible_total_liquidity_usd: 250_000,
+  source: "Aerodrome Base on-chain", verification_status: "ON_CHAIN_VERIFIED",
+  policy: {
+    normal_min_usd: 200_000,
+    low_min_usd: 0,
+    low_tier_max_usdc: 100,
+    normal_max_slippage_bps: 300,
+    low_tier_max_slippage_bps: 50
+  }
+}, market_manipulation: { status: "VERIFIED" }, executable_exit: { status: "QUOTED", evidence: ["QUOTE_RETURNED_BY_ETH_CALL"] }, oracle: heldOracle
   } },
   contractSecurity: { status: 200, body: { paused: false, buy_tax_pct: 0, sell_tax_pct: 0, status: "NO_CONTRACT_RISK_SIGNAL_DETECTED", token_address: STOCK, chain_id: 8453, evidence: ["TEST_CONTRACT_AUDIT_EVIDENCE"] } },
   quote, sellAmount: "50000000", slippageBps: 50, fallbackAcknowledged: true
 });
 const oracleCheck = result => result.checks.find(check => check.id === "stock_oracle").status;
 
-test("market closed: the trade gate leaves the held oracle UNKNOWN for a real-shape quote", async () => {
+test("market closed: the trade gate marks the held oracle as an acknowledgement warning", async () => {
   const result = gate(await zeroExPrice()({ chainId: "8453", sellToken: USDC, buyToken: STOCK, sellAmount: "50000000" }));
-  assert.equal(result.status, "BLOCKED");
-  assert.equal(oracleCheck(result), "UNKNOWN");
+  assert.equal(result.status, "WARNING");
+  assert.equal(oracleCheck(result), "WARNING");
 });
 
-test("market closed: pool figures placed on a quote cannot open the trade gate", () => {
+test("market closed: pool figures placed on a quote do not suppress the NAV warning", () => {
   const fill = source => ({ source, liquidityUsd: 100_000, priceUsd: 200 });
   const result = gate({ dataStatus: "AVAILABLE", normalized: { route: { fills: [fill("a"), fill("b")] } } });
-  assert.equal(result.status, "BLOCKED");
-  assert.deepEqual(result.blockedBy, ["stock_oracle"]);
+  assert.equal(result.status, "WARNING");
+  assert.deepEqual(result.warningIds, ["stock_oracle"]);
 });

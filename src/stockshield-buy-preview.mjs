@@ -5,6 +5,8 @@
 import { proxyStockShieldRequest } from "./stockshield-proxy.mjs";
 import { inspectZeroExPrice, parseDecimalAmount, BASE_USDC_ADDRESS } from "./zeroex-swap.mjs";
 import { evaluateStockShieldSecurityGate } from "./stockshield-security-gate.mjs";
+import { verifyLiquidityEvidenceOnChain } from "./onchain-liquidity.mjs";
+import { fetchDexScreenerLiquidity } from "./liquidity-aggregator.mjs";
 import { evaluateMarketClosedBuyPrice, isHeldMarketClosedNav } from "./stockshield-market-closed-buy.mjs";
 
 export async function previewStockBuy({ stockAddress, usdcAmount } = {}, options = {}) {
@@ -21,10 +23,43 @@ export async function previewStockBuy({ stockAddress, usdcAmount } = {}, options
     .then(() => proxy({ operation, address: stockAddress, ...(clientIp ? { clientIp } : {}) }))
     .catch(() => null);
   const [inspected, contractSecurity] = await Promise.all([read("inspect"), read("contractSecurity")]);
-  const inspection = inspected?.status === 200 ? inspected.body : null;
+  let inspection = inspected?.status === 200 ? inspected.body : null;
+  if (proxy === proxyStockShieldRequest && inspection?.evidence?.liquidity) {
+    const evidence = inspection.evidence;
+    let liquidityInput = evidence.liquidity;
+    try {
+      const indexed = await fetchDexScreenerLiquidity(stockAddress, { fetchImpl: options.onChainFetchImpl || fetch });
+      if (indexed) {
+        const existing = Array.isArray(liquidityInput.pool_evidence) ? liquidityInput.pool_evidence : [];
+        const bstocksPools = Array.isArray(evidence.bstocks?.pools) ? evidence.bstocks.pools : [];
+        liquidityInput = {
+          ...liquidityInput,
+          source: liquidityInput.source || indexed.source,
+          reported_total_liquidity_usd: Number(liquidityInput.reported_total_liquidity_usd) > 0
+            ? liquidityInput.reported_total_liquidity_usd : indexed.liquidity_usd,
+          eligible_total_liquidity_usd: Number(liquidityInput.eligible_total_liquidity_usd) > 0
+            ? liquidityInput.eligible_total_liquidity_usd : null,
+          pool_evidence: [
+            ...existing,
+            ...bstocksPools.map(pool => ({
+              pair_address: pool.address, dex_id: pool.dex, liquidity_usd: pool.liquidityUsd, source: "BStocks public API"
+            })),
+            ...indexed.pools.map(pool => ({ pair_address: pool.pool_address, dex_id: pool.dex, liquidity_usd: pool.liquidity_usd }))
+          ]
+        };
+      }
+    } catch { /* preserve backend evidence; missing provider data stays unverified */ }
+    const liquidity = await verifyLiquidityEvidenceOnChain(
+      stockAddress,
+      liquidityInput,
+      evidence.oracle?.reference_price_usd ?? evidence.authenticity?.registered_asset?.nav_price,
+      { ...(options.onChainOptions || {}), ...(options.onChainLiquidityReader ? { reader: options.onChainLiquidityReader } : {}) }
+    );
+    inspection = { ...inspection, evidence: { ...evidence, liquidity } };
+  }
   const gate = evaluateStockShieldSecurityGate({ stockAddress, inspection, contractSecurity });
   const heldClosed = isHeldMarketClosedNav(inspection);
-  const blocking = gate.checks.filter(check => check.status !== "PASS" && check.status !== "LOW" &&
+  const blocking = gate.checks.filter(check => check.status !== "PASS" && check.status !== "LOW" && check.status !== "WARNING" &&
     !(heldClosed && check.id === "stock_oracle" && check.status === "UNKNOWN"));
 
   const asset = inspection?.evidence?.authenticity?.registered_asset || {};

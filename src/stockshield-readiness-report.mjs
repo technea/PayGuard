@@ -5,12 +5,39 @@
  * ERC-20 resolver, no ticker guessing). Each asset runs the SAME central gate and
  * 0x quote evaluation used by the buy flow with a probe amount; nothing is signed,
  * approved or broadcast and unsigned calldata is never copied into the report.
- * Any missing/unavailable evidence yields UNVERIFIED or BLOCKED, never READY.
+ * Any missing/unavailable evidence yields BLOCKED with an explicit check-not-completed reason, never READY.
  */
 import { listBaseTokenizedStocks } from "./tokenized-stock-directory.mjs";
 import { prepareStockBuyQuote } from "./stockshield-buy-preparation.mjs";
 
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
+const CORE_STOCKSHIELD_CHECKS = Object.freeze([
+  "stock_identity",
+  "stock_liquidity",
+  "stock_oracle",
+  "stock_market_manipulation",
+  "stock_contract_security",
+  "stock_executable_exit",
+  "token_restrictions"
+]);
+const REQUIRED_BUY_CHECKS = Object.freeze([
+  ...CORE_STOCKSHIELD_CHECKS,
+  "inputs",
+  "quote_data",
+  "quote_liquidity",
+  "quote_consistency",
+  "quote_tokens",
+  "min_buy_amount",
+  "transaction_target",
+  "transaction_value",
+  "transaction_decoded",
+  "settler_registry",
+  "settler_output",
+  "allowance_target",
+  "taker_balance",
+  "simulation",
+  "liquidity_hard_stop"
+]);
 
 export async function buildStockReadinessReport({
   taker,
@@ -21,15 +48,19 @@ export async function buildStockReadinessReport({
   concurrency = 2,
   now = () => new Date()
 } = {}) {
-  if (typeof taker !== "string" || !ADDRESS_RE.test(taker)) {
+  if (typeof taker !== "string" || !ADDRESS_RE.test(taker) || taker.toLowerCase() === "0x0000000000000000000000000000000000000000") {
     throw new Error("A real Base taker address is required for a firm-quote probe; none is invented.");
+  }
+  const probeText = String(probeUsdc);
+  if (!/^(?:0|[1-9]\d*)(?:\.\d{1,6})?$/.test(probeText) || !(Number(probeText) > 0)) {
+    throw new Error("probeUsdc must be a positive USDC amount with at most six decimal places.");
   }
   const generatedAt = now().toISOString();
   let listing;
   try {
     listing = await directory();
   } catch (error) {
-    return { status: "UNVERIFIED", generatedAt, reason: "Coinbase directory unavailable: " + String(error?.message || error).slice(0, 120), assets: [], summary: { total: 0, ready: 0, blocked: 0, unverified: 0 } };
+    return { status: "BLOCKED", mode: "READ_ONLY", walletConnected: false, signingPerformed: false, broadcastPerformed: false, generatedAt, reason: "Coinbase directory unavailable: " + String(error?.message || error).slice(0, 120), assets: [], summary: { total: 0, allowed: 0, allowed_with_warnings: 0, blocked: 0 } };
   }
   const wanted = Array.isArray(symbols) && symbols.length ? new Set(symbols.map(s => String(s).toUpperCase())) : null;
   const tokens = (listing?.tokens || []).filter(token => !wanted || wanted.has(String(token.symbol).toUpperCase()));
@@ -54,28 +85,81 @@ export async function buildStockReadinessReport({
       const body = result?.body || {};
       const checks = Array.isArray(body.checks) ? body.checks.map(c => ({ id: c.id, status: c.status })) : [];
       const hasChecks = checks.length > 0;
-      const allPass = hasChecks && checks.every(c => c.status === "PASS");
-      const ready = body.executable === true && body.decision === "READY_FOR_USER_SIGNATURE" && allPass && body.settlerRegistry?.status === "VERIFIED";
+      const checkIds = new Set(checks.map(check => check.id).filter(id => typeof id === "string"));
+      const missingCoreChecks = REQUIRED_BUY_CHECKS.filter(id => !checkIds.has(id));
+      const hasNavPriceCheck = ["open_market_nav_price", "market_closed_nav_price_confirmation", "market_closed_nav_price_comparison"]
+        .some(id => checkIds.has(id));
+      if (!hasNavPriceCheck) missingCoreChecks.push("issuer_nav_price_comparison");
+      const requireCheck = id => { if (!checkIds.has(id)) missingCoreChecks.push(id); };
+      if (checks.some(check => check.id === "stock_liquidity" && check.status === "LOW")) {
+        requireCheck("low_liquidity_confirmation");
+      }
+      const marketClosedConfirmationPresent = checkIds.has("market_closed_nav_price_confirmation");
+      const riskWarningNeedsAcknowledgement = checks.some(check =>
+        check.status === "WARNING" &&
+        ["stock_oracle", "stock_market_manipulation", "stock_contract_security", "stock_executable_exit",
+          "token_restrictions", "open_market_nav_price"].includes(check.id) &&
+        !(check.id === "stock_oracle" && marketClosedConfirmationPresent)
+      );
+      if (riskWarningNeedsAcknowledgement) requireCheck("risk_evidence_confirmation");
+      const blockedBy = Array.isArray(body.blockedBy) ? body.blockedBy : [];
+      const checkById = new Map(checks.map(check => [check.id, check]));
+      const hardFailure = checks.some(check => ["FAIL", "BLOCKED", "UNKNOWN", "UNVERIFIED"].includes(check.status)) ||
+        blockedBy.some(id => {
+          const check = checkById.get(id);
+          return !check || !["WARNING", "LOW"].includes(check.status);
+        });
+      const allPass = hasChecks && missingCoreChecks.length === 0 && checks.every(check => check.status === "PASS");
+      const warningDecision = ["WARNING", "REVIEW", "ACKNOWLEDGEMENT_REQUIRED"].includes(String(body.decision ?? "").toUpperCase());
+      const requiredAcknowledgements = Array.isArray(body.requiredAcknowledgements) ? body.requiredAcknowledgements : null;
+      const noOutstandingAcknowledgements = Array.isArray(requiredAcknowledgements) && requiredAcknowledgements.length === 0;
+      const hasPendingAcknowledgement = Array.isArray(requiredAcknowledgements) && requiredAcknowledgements.length > 0;
+      const readyWithLowLiquidity = body.executable === true && body.decision === "READY_FOR_USER_SIGNATURE" &&
+        noOutstandingAcknowledgements &&
+        checks.some(check => check.status === "LOW") &&
+        checks.every(check => ["PASS", "LOW"].includes(check.status));
+      const warningOnly = hasChecks && missingCoreChecks.length === 0 && !hardFailure &&
+        body.settlerRegistry?.status === "VERIFIED" &&
+        ((warningDecision && body.executable !== true && hasPendingAcknowledgement) || readyWithLowLiquidity) &&
+        checks.some(check => ["WARNING", "LOW"].includes(check.status)) &&
+        checks.every(check => ["PASS", "WARNING", "LOW"].includes(check.status));
+      const ready = body.executable === true && body.decision === "READY_FOR_USER_SIGNATURE" &&
+        noOutstandingAcknowledgements && allPass && !hardFailure && blockedBy.length === 0 &&
+        body.settlerRegistry?.status === "VERIFIED";
+      const status = ready ? "ALLOWED" : warningOnly ? "ALLOWED_WITH_WARNINGS" : "BLOCKED";
       return {
         ...base,
-        status: ready ? "READY" : hasChecks || Array.isArray(body.blockedBy) ? "BLOCKED" : "UNVERIFIED",
+        status,
         decision: body.decision ?? null,
-        blockedBy: Array.isArray(body.blockedBy) ? body.blockedBy : [],
-        checks,
+        blockedBy,
+        checks: Array.isArray(body.checks) ? body.checks.map(c => ({ id: c.id, status: c.status, detail: c.detail ?? null })) : [],
+        reasons: [
+          ...(Array.isArray(body.checks) ? body.checks.filter(c => c.status !== "PASS").map(c => ({ id: c.id, status: c.status, detail: c.detail ?? "Check not completed." })) : []),
+          ...missingCoreChecks.map(id => ({ id, status: "UNVERIFIED", detail: "Check not completed: required StockShield gate evidence was not returned." }))
+        ],
+        checkedAt: now().toISOString(),
         settlerRegistry: body.settlerRegistry?.status ?? null,
         quoteRecipientAndTransactionConsistency: ["quote_tokens", "transaction_target", "transaction_decoded", "settler_output", "allowance_target"]
           .map(id => ({ id, status: checks.find(c => c.id === id)?.status ?? "UNKNOWN" })),
         safetyProof: false
       };
     } catch (error) {
-      return { ...base, status: "UNVERIFIED", decision: null, blockedBy: ["PROBE_ERROR"], checks: [], error: String(error?.message || error).slice(0, 120), safetyProof: false };
+      return { ...base, status: "BLOCKED", decision: null, blockedBy: ["PROBE_ERROR"], checks: [], reasons: [{ id: "probe", status: "UNVERIFIED", detail: "Check not completed: probe failed." }], error: String(error?.message || error).slice(0, 120), safetyProof: false };
     }
   }
   await Promise.all(Array.from({ length: Math.max(1, Math.min(4, concurrency)) }, worker));
 
-  const summary = { total: assets.length, ready: 0, blocked: 0, unverified: 0 };
-  for (const asset of assets) summary[asset.status.toLowerCase()]++;
+  const summary = { total: assets.length, allowed: 0, allowed_with_warnings: 0, blocked: 0 };
+  for (const asset of assets) {
+    if (asset.status === "ALLOWED") summary.allowed++;
+    else if (asset.status === "ALLOWED_WITH_WARNINGS") summary.allowed_with_warnings++;
+    else summary.blocked++;
+  }
   return {
+    mode: "READ_ONLY",
+    walletConnected: false,
+    signingPerformed: false,
+    broadcastPerformed: false,
     status: assets.length ? "COMPLETE" : "EMPTY",
     generatedAt,
     chainId: 8453,
@@ -94,10 +178,10 @@ export async function buildStockReadinessReport({
 
 export function renderStockReadinessMarkdown(report) {
   const lines = [`# Stock readiness (${report.generatedAt})`, "", `Status: ${report.status}` + (report.reason ? ` — ${report.reason}` : "")];
-  if (report.summary) lines.push(`Ready ${report.summary.ready} · Blocked ${report.summary.blocked} · Unverified ${report.summary.unverified} of ${report.summary.total}`);
+  if (report.summary) lines.push(`Allowed ${report.summary.allowed} · Allowed with warnings ${report.summary.allowed_with_warnings} · Blocked ${report.summary.blocked} · Unverified ${report.summary.unverified} of ${report.summary.total}`);
   if (report.requestedSymbolsNotInDirectory?.length) lines.push("Not in Coinbase directory: " + report.requestedSymbolsNotInDirectory.join(", "));
-  lines.push("", "| Symbol | Address | Status | Blocked by |", "|---|---|---|---|");
-  for (const a of report.assets) lines.push(`| ${a.symbol} | ${a.address} | ${a.status} | ${a.blockedBy.join(", ") || "—"} |`);
+  lines.push("", "| Symbol | Address | Status | Reasons |", "|---|---|---|---|");
+  for (const a of report.assets) lines.push(`| ${a.symbol} | ${a.address} | ${a.status} | ${(a.reasons || []).map(r => r.id + ": " + r.status).join(", ") || "—"} |`);
   lines.push("", ...(report.notes || []).map(n => "- " + n));
   return lines.join("\n") + "\n";
 }

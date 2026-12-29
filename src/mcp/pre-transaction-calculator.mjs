@@ -9,8 +9,7 @@ const nonNegative = value => finite(value) && value >= 0;
 
 const BLOCKING_WARNINGS = new Set([
   "INSUFFICIENT_INPUT_TOKEN_BALANCE", "INSUFFICIENT_NATIVE_TOKEN_FOR_GAS", "CONTRACT_AUDIT_RISK_DETECTED",
-  "TOKEN_SECURITY_RISK_DETECTED", "TOKEN_ADDRESS_RESOLUTION_FAILED", "TOKEN_SECURITY_EVIDENCE_INCOMPLETE",
-  "STOCK_ORACLE_STALE", "STOCK_ORACLE_RISK_DETECTED", "STOCK_ORACLE_NOT_VERIFIED", "STOCK_ORACLE_EVIDENCE_UNAVAILABLE",
+  "TOKEN_SECURITY_RISK_DETECTED", "TOKEN_ADDRESS_RESOLUTION_FAILED",
   "OUTPUT_QUOTE_NOT_PROVIDED", "POSITION_EXCEEDS_RISK_BUDGET"
 ]);
 
@@ -21,7 +20,8 @@ export function decidePreTransaction(warnings, assessment) {
   return {
     decision: blocking.length ? "BLOCK" : review.length || assessment !== "PASS" ? "REVIEW" : "PASS",
     blocking_reasons: blocking,
-    review_reasons: review
+    review_reasons: review,
+    warnings: review,
   };
 }
 

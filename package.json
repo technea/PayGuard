@@ -33,7 +33,8 @@
     "demo": "node examples/url-sentinel-demo.mjs",
     "start": "node server.mjs",
     "build:css": "node scripts/build-tailwind.mjs",
-    "build:wallet": "esbuild scripts/base-account-entry.mjs --bundle --format=esm --platform=browser --minify --outfile=public/assets/js/vendor/base-account.mjs --log-level=warning"
+    "build:wallet": "esbuild scripts/base-account-entry.mjs --bundle --format=esm --platform=browser --minify --outfile=public/assets/js/vendor/base-account.mjs --log-level=warning",
+    "stockshield:readiness": "node scripts/verify-stock-readiness.mjs"
   },
   "engines": {
     "node": ">=20"

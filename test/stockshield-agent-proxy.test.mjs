@@ -867,3 +867,26 @@ test("StockShield Agent chat proxy timeout fits inside the Vercel function durat
   assert.match(proxy, /const REQUEST_TIMEOUT_MS = 50_000;/);
   assert.match(apiEntry, /maxDuration:\s*60/);
 });
+
+
+test("Afterbook basis stats requires and forwards a symbol argument", async () => {
+  let requested;
+  const result = await proxyStockShieldRequest({
+    operation: "afterbookBasisStats",
+    query: "AAPLc",
+    env: ENV,
+    fetchImpl: async url => {
+      requested = new URL(url);
+      return jsonResponse({ status: "REFERENCE_AVAILABLE", provider: "Afterbook MCP" });
+    }
+  });
+  assert.equal(result.status, 200);
+  assert.equal(requested.pathname, "/stockshield/afterbook/basis-stats");
+  assert.equal(requested.searchParams.get("symbol"), "AAPLc");
+
+  const invalid = await proxyStockShieldRequest({
+    operation: "afterbookBasisStats", query: "../bad", env: ENV,
+    fetchImpl: async () => { throw new Error("must not fetch"); }
+  });
+  assert.equal(invalid.status, 400);
+});

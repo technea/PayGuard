@@ -15,6 +15,8 @@ import {
 import { verifyZeroExSettlerTarget } from "./zeroex-settler-registry.mjs";
 import { isVerifiedZeroExSettlerRegistryEvidence } from "./zeroex-swap.mjs";
 import { evaluateStockShieldSecurityGate } from "./stockshield-security-gate.mjs";
+import { verifyLiquidityEvidenceOnChain } from "./onchain-liquidity.mjs";
+import { fetchDexScreenerLiquidity } from "./liquidity-aggregator.mjs";
 import { appendLiquidityTierChecks, quoteSlippageBps, readLiquidityPolicy } from "./stockshield-liquidity-policy.mjs";
 import { getStockShieldFeatureFlags } from "./stockshield-feature-flags.mjs";
 
@@ -43,6 +45,7 @@ function blocked(message, statusCode = 400, errors = []) {
       chainId: 8453,
       decision: "BLOCKED",
       quoteReady: false,
+      error: message,
       blockedBy: [...errors],
       quote: null,
       approval: { required: false },
@@ -66,7 +69,7 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
     ? options.featureFlags
     : getStockShieldFeatureFlags(options.env || process.env);
   const executionEnabled = options.includeExecution === true && featureFlags.sellExecutionEnabled === true;
-  const expiresAt = new Date(Date.now() + 15_000).toISOString();
+  const expiresAt = new Date(Date.now() + 30_000).toISOString();
   const stockAddress = normalizeAddress(input?.stockAddress);
   const taker = normalizeAddress(input?.taker);
   const slippageBps = input?.slippageBps === undefined ? 100 : input.slippageBps;
@@ -87,6 +90,38 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
   if (inspected?.status !== 200 || !inspected?.body || typeof inspected.body !== "object") {
     return blocked("StockShield inspection is unavailable. No sell quote was prepared.", 503);
   }
+  let inspection = inspected.body;
+  if (proxy === proxyStockShieldRequest && inspection?.evidence?.liquidity) {
+    const evidence = inspection.evidence;
+    let liquidityInput = evidence.liquidity;
+    try {
+      const indexed = await fetchDexScreenerLiquidity(stockAddress, { fetchImpl: options.onChainFetchImpl || fetch });
+      if (indexed) {
+        const existing = Array.isArray(liquidityInput.pool_evidence) ? liquidityInput.pool_evidence : [];
+        const bstocksPools = Array.isArray(evidence.bstocks?.pools) ? evidence.bstocks.pools : [];
+        const pool_evidence = [...existing,
+          ...bstocksPools.map(pool => ({ pair_address: pool.address, dex_id: pool.dex, liquidity_usd: pool.liquidityUsd, source: "BStocks public API" })),
+          ...indexed.pools.map(pool => ({ pair_address: pool.pool_address, dex_id: pool.dex, liquidity_usd: pool.liquidity_usd }))
+        ];
+        liquidityInput = {
+          ...liquidityInput,
+          source: liquidityInput.source || indexed.source,
+          reported_total_liquidity_usd: Number(liquidityInput.reported_total_liquidity_usd) > 0
+            ? liquidityInput.reported_total_liquidity_usd : indexed.liquidity_usd,
+          eligible_total_liquidity_usd: Number(liquidityInput.eligible_total_liquidity_usd) > 0
+            ? liquidityInput.eligible_total_liquidity_usd : null,
+          pool_evidence
+        };
+      }
+    } catch { /* keep backend pool evidence and provider fallback */ }
+    const liquidity = await verifyLiquidityEvidenceOnChain(
+      stockAddress,
+      liquidityInput,
+      evidence.oracle?.reference_price_usd ?? evidence.authenticity?.registered_asset?.nav_price,
+      { ...(options.onChainOptions || {}), ...(options.onChainLiquidityReader ? { reader: options.onChainLiquidityReader } : {}) }
+    );
+    inspection = { ...inspection, evidence: { ...evidence, liquidity } };
+  }
 
   const contractAuditArgs = { operation: "contractSecurity", address: stockAddress };
   if (clientIp) contractAuditArgs.clientIp = clientIp;
@@ -98,16 +133,34 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
   }
   const stockSecurity = evaluateStockShieldSecurityGate({
     stockAddress,
-    inspection: inspected.body,
+    inspection,
     contractSecurity
   });
-  if (stockSecurity.status !== "PASS") {
+  const liquidityCheck = stockSecurity.checks.find(item => item.id === "stock_liquidity");
+  const liquidityIntegrityFailure = liquidityCheck?.status === "UNKNOWN" &&
+    /hard quote-integrity check failed/i.test(liquidityCheck.detail || "");
+  const blockingIds = stockSecurity.blockedBy.filter(id =>
+    id !== "stock_liquidity" || liquidityIntegrityFailure
+  );
+  const normalizedSecurity = {
+    ...stockSecurity,
+    blockedBy: blockingIds,
+    checks: stockSecurity.checks.map(item =>
+      item.id === "stock_liquidity" && item.status === "UNKNOWN" && !liquidityIntegrityFailure
+        ? { ...item, status: "WARNING", detail: item.detail + " Liquidity uncertainty is warning-only; a firm executable 0x quote is still required." }
+        : item
+    )
+  };
+  if (blockingIds.length > 0) {
+    const identityRejected = stockSecurity.checks.some(item => item.id === "stock_identity" && item.status === "FAIL");
     const result = blocked(
-      "The central StockShield security gate did not pass. Missing, unavailable, or risk evidence blocks the sell quote.",
+      identityRejected
+        ? "This token is not in the verified list"
+        : "The central StockShield security gate did not pass. Contract, identity and quote-integrity failures remain blocking.",
       200,
-      stockSecurity.blockedBy
+      blockingIds
     );
-    result.body.securityGate = stockSecurity;
+    result.body.securityGate = normalizedSecurity;
     result.body.checks = stockSecurity.checks;
     return result;
   }
@@ -159,7 +212,14 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
   const checks = [];
   const check = (id, status, detail) => checks.push({ id, status, detail });
 
-  checks.push(...stockSecurity.checks);
+  const riskWarningIds = normalizedSecurity.checks.filter(item => item.status === "WARNING").map(item => item.id);
+  checks.push(...normalizedSecurity.checks.map(item => item.status === "WARNING" && input?.riskWarningsAcknowledged === true
+    ? { ...item, acknowledged: true, detail: item.detail + " User acknowledgement received." }
+    : item));
+  if (riskWarningIds.length) check("risk_evidence_confirmation", input?.riskWarningsAcknowledged === true ? "PASS" : "WARNING",
+    input?.riskWarningsAcknowledged === true
+      ? "The user acknowledged every displayed StockShield incomplete/caution evidence item."
+      : "Review each StockShield check-not-completed or caution warning and explicitly acknowledge before wallet review.");
 
   check("quote_data", quote?.dataStatus === "AVAILABLE" && quote?.provider === "0x-v2" ? "PASS" : "FAIL",
     "A complete 0x Base Mainnet quote is required.");
@@ -218,32 +278,34 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
     buyAmount: normalized.buyAmount,
     minBuyAmount: normalized.minBuyAmount,
     acknowledged: input?.lowLiquidityAcknowledged === true,
+    riskAcknowledged: input?.riskWarningsAcknowledged === true,
     expiresAt: typeof quote?.expiresAt === "string" ? quote.expiresAt : undefined
   });
   const policy = readLiquidityPolicy(liquidity);
-  const lowLiquidity = tier?.tier === "LOW" && policy ? {
-    tier: "LOW",
-    warning: "Low liquidity. Eligible depth is between the low and normal bars. This sale must stay inside the cap, the quote slippage is tighter than a normal sale, the minimum USDC output stays locked, and a separate confirmation is required before the wallet step.",
-    eligibleUsd: liquidity?.eligible_total_liquidity_usd,
-    amountUsd: proceedsUsd,
-    capUsdc: policy.lowTierMaxUsdc,
+  const lowLiquidity = tier && tier.tier !== "LOW_RISK" && tier.tier !== "BLOCKED" ? {
+    tier: tier.tier,
+    riskLabel: ({ MEDIUM_RISK: "Medium Risk", HIGH_RISK: "High Risk", VERY_HIGH_RISK: "Very High Risk", UNVERIFIED: "Liquidity Unverified" })[tier.tier] || "Liquidity Unverified",
+    warning: "Liquidity tier is a risk disclosure, not a sell-gate rejection. The actual 0x quote and its normal slippage limit still apply. Acknowledge the displayed liquidity evidence before wallet review.",
+    eligibleUsd: typeof liquidity?.eligible_total_liquidity_usd === "number" ? liquidity.eligible_total_liquidity_usd : null,
+    source: liquidity?.source || null,
+    verificationStatus: liquidity?.verification_status || "UNVERIFIED",
     slippageBps: quoteSlippageBps(normalized.buyAmount, normalized.minBuyAmount),
     requestedSlippageBps: slippage,
-    maxSlippageBps: policy.lowTierMaxSlippageBps,
-    normalMaxSlippageBps: policy.normalMaxSlippageBps,
+    maxSlippageBps: policy?.normalMaxSlippageBps ?? 300,
     minAmountOut: normalized.minBuyAmount || null,
     acknowledged: input?.lowLiquidityAcknowledged === true
-  } : tier ? { tier: tier.tier } : null;
+  } : tier ? { tier: tier.tier } : { tier: "UNVERIFIED", riskLabel: "Liquidity Unverified", eligibleUsd: null, acknowledged: input?.lowLiquidityAcknowledged === true };
 
   const failed = checks.filter(item => item.status === "FAIL");
   const unknown = checks.filter(item => item.status === "UNKNOWN");
-  const warnings = checks.filter(item => item.status === "WARNING");
+  const warnings = checks.filter(item => item.status === "WARNING" && item.acknowledged !== true);
   const quoteReady = failed.length === 0 && unknown.length === 0 && warnings.length === 0;
-  const lowConfirmOnly = !quoteReady && failed.length === 0 && unknown.length === 0 && warnings.length > 0
-    && warnings.every(item => item.id === "low_liquidity_confirmation");
-  const showQuote = quoteReady || lowConfirmOnly;
-  const requiredAcknowledgements = warnings.some(item => item.id === "low_liquidity_confirmation")
-    ? ["LOW_LIQUIDITY_WARNING"] : [];
+  const acknowledgementOnly = !quoteReady && failed.length === 0 && unknown.length === 0 && warnings.length > 0
+    && warnings.every(item => ["low_liquidity_confirmation", "risk_evidence_confirmation", "stock_liquidity", "stock_oracle", "stock_market_manipulation", "stock_contract_security", "token_restrictions", "stock_executable_exit", "liquidity_price_gap"].includes(item.id));
+  const showQuote = quoteReady || acknowledgementOnly;
+  const requiredAcknowledgements = [];
+  if (warnings.some(item => item.id === "low_liquidity_confirmation")) requiredAcknowledgements.push("LOW_LIQUIDITY_WARNING");
+  if (warnings.some(item => ["risk_evidence_confirmation", "liquidity_price_gap"].includes(item.id))) requiredAcknowledgements.push("STOCKSHIELD_RISK_WARNINGS");
   const approvalRequired = quoteReady && Boolean(normalized.issues?.allowance);
   return {
     statusCode: 200,
@@ -251,10 +313,10 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
       service: "payguard-sell-quote",
       phase: "quote-and-risk-preflight",
       chainId: 8453,
-      decision: quoteReady ? (executionEnabled ? "READY_FOR_USER_WALLET_REVIEW" : "QUOTE_READY_FOR_SEPARATE_WALLET_REVIEW") : (lowConfirmOnly ? "WARNING" : "BLOCKED"),
+      decision: quoteReady ? (executionEnabled ? "READY_FOR_USER_WALLET_REVIEW" : "QUOTE_READY_FOR_SEPARATE_WALLET_REVIEW") : (acknowledgementOnly ? "WARNING" : "BLOCKED"),
       quoteReady,
       blockedBy: [...failed, ...unknown, ...warnings].map(item => item.id),
-      securityGate: stockSecurity,
+      securityGate: normalizedSecurity,
       checks,
       requiredAcknowledgements,
       lowLiquidity,

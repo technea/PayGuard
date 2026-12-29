@@ -16,6 +16,8 @@ import {
 import { verifyZeroExSettlerTarget } from "./zeroex-settler-registry.mjs";
 import { evaluateStockShieldSecurityGate } from "./stockshield-security-gate.mjs";
 import { isHeldMarketClosedNav } from "./stockshield-market-closed-buy.mjs";
+import { verifyLiquidityEvidenceOnChain } from "./onchain-liquidity.mjs";
+import { fetchDexScreenerLiquidity } from "./liquidity-aggregator.mjs";
 import {
   getStockShieldFeatureFlags,
   gateBuyExecutionByFeatureFlag
@@ -42,6 +44,7 @@ function invalid(message, statusCode = 400) {
 }
 
 function blockedBySecurityGate(securityGate, featureFlags) {
+  const identityRejected = securityGate.checks.some(item => item.id === "stock_identity" && item.status === "FAIL");
   return {
     statusCode: 200,
     body: {
@@ -63,7 +66,7 @@ function blockedBySecurityGate(securityGate, featureFlags) {
       transactionBroadcast: false,
       readOnly: true,
       safetyProof: false,
-      error: "The central StockShield security gate did not pass. No 0x quote or transaction was prepared."
+      error: identityRejected ? "This token is not in the verified list" : "The central StockShield security gate did not pass. No 0x quote or transaction was prepared."
     }
   };
 }
@@ -116,20 +119,55 @@ export async function prepareStockBuyQuote(input = {}, options = {}) {
     Promise.resolve().then(() => proxy(inspectArgs)).catch(() => null),
     Promise.resolve().then(() => proxy(contractAuditArgs)).catch(() => null)
   ]);
-  const inspection = inspected?.status === 200 ? inspected.body : null;
+  let inspection = inspected?.status === 200 ? inspected.body : null;
+  if (proxy === proxyStockShieldRequest && inspection?.evidence?.liquidity) {
+    const evidence = inspection.evidence;
+    let liquidityInput = evidence.liquidity;
+    try {
+      const indexed = await fetchDexScreenerLiquidity(stockAddress, { fetchImpl: options.onChainFetchImpl || fetch });
+      if (indexed) {
+        const existing = Array.isArray(liquidityInput.pool_evidence) ? liquidityInput.pool_evidence : [];
+        const bstocksPools = Array.isArray(evidence.bstocks?.pools) ? evidence.bstocks.pools : [];
+        const pool_evidence = [...existing, ...bstocksPools.map(pool => ({ pair_address: pool.address, dex_id: pool.dex, liquidity_usd: pool.liquidityUsd, source: "BStocks public API" })), ...indexed.pools.map(pool => ({
+          pair_address: pool.pool_address, dex_id: pool.dex, liquidity_usd: pool.liquidity_usd
+        }))];
+        liquidityInput = {
+          ...liquidityInput,
+          source: liquidityInput.source || indexed.source,
+          reported_total_liquidity_usd: Number(liquidityInput.reported_total_liquidity_usd) > 0
+            ? liquidityInput.reported_total_liquidity_usd : indexed.liquidity_usd,
+          eligible_total_liquidity_usd: Number(liquidityInput.eligible_total_liquidity_usd) > 0
+            ? liquidityInput.eligible_total_liquidity_usd : null,
+          pool_evidence
+        };
+      }
+    } catch { /* keep backend pool evidence and its provider fallback */ }
+    const liquidity = await verifyLiquidityEvidenceOnChain(
+      stockAddress,
+      liquidityInput,
+      evidence.oracle?.reference_price_usd ?? evidence.authenticity?.registered_asset?.nav_price,
+      { ...(options.onChainOptions || {}), ...(options.onChainLiquidityReader ? { reader: options.onChainLiquidityReader } : {}) }
+    );
+    inspection = { ...inspection, evidence: { ...evidence, liquidity } };
+  }
   const stockSecurity = evaluateStockShieldSecurityGate({ stockAddress, inspection, contractSecurity });
   // A held market-closed NAV may proceed to quote preparation (so the NAV comparison and
   // explicit user acknowledgement can run) when the oracle is UNKNOWN only for that held
   // state and every other security check passes, except that stock liquidity may remain
-  // UNKNOWN. Liquidity UNKNOWN is never relaxed: evaluateBuyExecutability keeps the buy
-  // BLOCKED until liquidity independently passes. Any FAIL, or any other UNKNOWN, stops here.
+  // UNKNOWN. Liquidity UNKNOWN is surfaced as an explicit warning and acknowledgement;
+  // only hard quote-integrity failures and unrelated security gates block before 0x.
+  const liquidityCheck = stockSecurity.checks.find(item => item.id === "stock_liquidity");
+  const liquidityIntegrityFailure = liquidityCheck?.status === "UNKNOWN" &&
+    /hard quote-integrity check failed/i.test(liquidityCheck.detail || "");
   const heldMarketClosedOracleReviewable = isHeldMarketClosedNav(inspection) &&
-    stockSecurity.checks.some(item => item.id === "stock_oracle" && item.status === "UNKNOWN") &&
-    stockSecurity.checks.every(item => item.id === "stock_oracle"
-      ? item.status === "UNKNOWN"
-      : (item.status === "PASS" || (item.id === "stock_liquidity" && (item.status === "UNKNOWN" || item.status === "LOW"))));
-  if (stockSecurity.status !== "PASS" && !heldMarketClosedOracleReviewable) {
-    return blockedBySecurityGate(stockSecurity, featureFlags);
+    stockSecurity.checks.some(item => item.id === "stock_oracle" && ["UNKNOWN", "WARNING"].includes(item.status));
+  const blockingIds = stockSecurity.blockedBy.filter(id => {
+    if (id === "stock_liquidity" && !liquidityIntegrityFailure) return false;
+    if (id === "stock_oracle" && heldMarketClosedOracleReviewable) return false;
+    return true;
+  });
+  if (blockingIds.length > 0) {
+    return blockedBySecurityGate({ ...stockSecurity, blockedBy: blockingIds }, featureFlags);
   }
 
   const quote = await quoteInspector({
@@ -153,7 +191,8 @@ export async function prepareStockBuyQuote(input = {}, options = {}) {
     settlerRegistry,
     marketClosedPriceAcknowledged: input?.marketClosedPriceAcknowledged === true,
     lowLiquidityAcknowledged: input?.lowLiquidityAcknowledged === true,
-    marketClosedPriceEnv: options.env || process.env
+    marketClosedPriceEnv: options.env || process.env,
+    riskWarningsAcknowledged: input?.riskWarningsAcknowledged === true
   });
   const gatedDecision = gateBuyExecutionByFeatureFlag(decision, featureFlags);
 

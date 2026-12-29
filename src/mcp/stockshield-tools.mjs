@@ -87,6 +87,10 @@ function envelope(tool, now, { status, data = null, sources = [], limitations = 
     data,
     limitations,
     errors,
+    decision: extra.decision,
+    warnings,
+    review_reasons: Array.isArray(extra.review_reasons) && extra.review_reasons.length ? extra.review_reasons : warnings,
+    blocking_reasons: Array.isArray(extra.blocking_reasons) ? extra.blocking_reasons : [],
     ...extra
   };
 }
@@ -250,7 +254,7 @@ export function createStockShieldTools({
     backendTool({
       name: "get_stock_liquidity",
       title: "Pool liquidity assessment",
-      description: "Returns Base tokenized-stock liquidity using the fallback order: Aerodrome (including Slipstream), Uniswap v3/v4, other supported Base DEXs, DexScreener/CoinMarketCap discovery and cross-checking, and BStocks only as final fallback. Normal requests return only amount, currency, source, and verification_status. Set includePoolBreakdown=true to include pool addresses, reserves, exclusions, and full pool breakdowns. When no source provides a reliable figure, returns UNKNOWN (amount null), never zero. Use for: \"is there enough liquidity?\".",
+      description: "Returns Base tokenized-stock liquidity from factory- and reserve-verified Aerodrome Classic/Slipstream or Uniswap v3 pools when available. DexScreener and CoinMarketCap are provider observations and candidate discovery backups; BStocks pool addresses are candidate hints only and count only after Base factory verification. Normal requests return only amount, currency, source and verification_status. Set includePoolBreakdown=true for pool evidence, reserves, exclusions and timestamps. When no valid source provides a reliable figure, returns UNKNOWN (amount null), never zero. Use for: \"is there enough liquidity?\".",
       schema: {
         type: "object",
         additionalProperties: false,
@@ -270,7 +274,8 @@ export function createStockShieldTools({
         const r = await call(proxy, { operation: "liquidity", address: input.address }, now);
         let body = r.ok ? r.body : null;
         try { body = await liquidityResolver(input.address, body); } catch { /* keep the backend's answer */ }
-        const data = formatMcpLiquidityResponse(body, { includePoolBreakdown });
+        const liquidityData = body?.liquidity && typeof body.liquidity === "object" ? body.liquidity : body?.data?.liquidity && typeof body.data.liquidity === "object" ? body.data.liquidity : body;
+        const data = formatMcpLiquidityResponse(liquidityData, { includePoolBreakdown });
         return envelope("get_stock_liquidity", now, {
           status: r.ok || data.amount !== null ? "OK" : "UNAVAILABLE",
           data,
@@ -2465,13 +2470,20 @@ function preTransactionCalculatorTools(now, {
           ...sources,
           { operation: "deterministic_pre_transaction_calculation", state: "COMPUTED" }
         ],
+        extra: {
+          decision: data.decision,
+          warnings: data.warnings || [],
+          review_reasons: [...new Set([...(Array.isArray(data.warnings) ? data.warnings : []), ...(Array.isArray(data.security?.warnings) ? data.security.warnings : [])])]
+            .filter(reason => !(data.blocking_reasons || []).includes(reason)),
+          blocking_reasons: data.blocking_reasons || []
+        },
         limitations: [
           ...result.limitations,
           ...(liveObservations.priceImpact ? liveObservations.priceImpact.limitations : []),
           ...(input.contractAuditStatus !== undefined ? ["Contract-audit status is caller-supplied and was not independently verified by PayGuard; GoPlus token-risk findings are not an audit."] : []),
           ...(canObserveSwap && securityResults.some(item => ["EMPTY_RESULT", "INCOMPLETE"].includes(String(item?.dataStatus || "").toUpperCase()))
             ? ["GoPlus has no complete security record for at least one token; missing security evidence is unknown, not safe."] : []),
-          ...(stockOracleRequired ? ["Coinbase tokenized-stock swaps require a freshly inspected StockShield issuer NAV oracle with status NO_DIVERGENCE_DETECTED and freshness CURRENT; stale, held, missing or unverified references block the decision."] : []),
+          ...(stockOracleRequired ? ["Coinbase tokenized-stock NAV is reported as a measured warning when stale, held, missing or unverified; explicit acknowledgement is required. Missing executable quotes and confirmed safety violations remain hard blocks."] : []),
           "Independent Coinbase spot and StockShield market prices are USD references, not executable swap prices.",
           "The 0x /price endpoint is indicative and is not a firm quote, transaction simulation or guarantee of execution output.",
           "NO_CONTRACT_RISK_SIGNAL_DETECTED means only the configured StockShield contract checks observed no signal; it is not a complete source-code audit or proof of legal backing or custody.",

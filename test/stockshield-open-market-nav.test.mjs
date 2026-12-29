@@ -45,11 +45,24 @@ const current = (over = {}) => ({
 async function buy({ price = 200, oracle = current(), ack = false, decimals = 18 } = {}) {
   const tokens = 10n ** 18n * 1000n / BigInt(Math.round(price * 1000)); // 1 USDC at `price`
   const min = tokens * 99n / 100n;
-  const { body } = await prepareStockBuyQuote({ stockAddress: STOCK, taker: TAKER, usdcAmount: "1", marketClosedPriceAcknowledged: ack }, {
+  const { body } = await prepareStockBuyQuote({ stockAddress: STOCK, taker: TAKER, usdcAmount: "1", marketClosedPriceAcknowledged: ack, riskWarningsAcknowledged: ack }, {
     env: {}, featureFlags: { buyExecutionEnabled: true },
     proxy: async args => args.operation === "inspect"
-      ? { status: 200, body: { evidence: { authenticity: { status: "VERIFIED", registered_asset: { address: STOCK, symbol: "TEST", decimals } },
-          liquidity: { status: "VERIFIED" }, market_manipulation: { status: "VERIFIED" }, oracle } } }
+      ? { status: 200, body: { evidence: { authenticity: { status: "VERIFIED", chain_id: 8453, token_address: STOCK, registered_asset: { address: STOCK, symbol: "TEST", decimals } },
+          liquidity: {
+  status: "VERIFIED",
+  eligible_total_liquidity_usd: 250_000,
+  source: "Aerodrome Base on-chain", verification_status: "ON_CHAIN_VERIFIED",
+  policy: {
+    normal_min_usd: 200_000,
+    medium_min_usd: 100_000,
+    high_min_usd: 10_000,
+    low_min_usd: 0,
+    low_tier_max_usdc: 1_000,
+    normal_max_slippage_bps: 300,
+    low_tier_max_slippage_bps: 300
+  }
+}, market_manipulation: { status: "VERIFIED" }, executable_exit: { status: "QUOTED", evidence: ["QUOTE_RETURNED_BY_ETH_CALL"] }, oracle } } }
       : { status: 200, body: { paused: false, buy_tax_pct: 0, sell_tax_pct: 0, status: "NO_CONTRACT_RISK_SIGNAL_DETECTED", token_address: STOCK, chain_id: 8453, evidence: ["TEST_CONTRACT_AUDIT_EVIDENCE"] } },
     quoteInspector: async params => {
       const payload = {
@@ -77,17 +90,18 @@ for (const price of [200, 209.9, 190.1]) {
 }
 
 for (const price of [210.1, 189.9, 300, 100]) {
-  test(`open market: a quote price of ${price} is blocked, with no transaction`, async () => {
+  test(`open market: a quote price of ${price} requires explicit acknowledgement`, async () => {
     const body = await buy({ price });
-    assert.equal(body.decision, "BLOCKED");
-    assert.deepEqual(body.blockedBy, ["open_market_nav_price"]);
+    assert.equal(body.decision, "WARNING");
+    assert.ok(body.requiredAcknowledgements.includes("STOCKSHIELD_RISK_WARNINGS"));
+    assert.ok(body.blockedBy.includes("open_market_nav_price"));
     assert.equal(body.transaction, null);
     assert.equal(body.approval.required, false);
   });
 }
 
-test("open market: an acknowledgement cannot bypass the limit", async () => {
-  assert.equal((await buy({ price: 300, ack: true })).decision, "BLOCKED");
+test("open market: explicit acknowledgement permits review of a price-gap warning", async () => {
+  assert.equal((await buy({ price: 300, ack: true })).decision, "READY_FOR_USER_SIGNATURE");
 });
 
 for (const [label, options] of [
@@ -99,15 +113,16 @@ for (const [label, options] of [
   ["old NAV without a freshness verdict", { oracle: current({ freshness: undefined, reference_updated_at: new Date(Date.now() - 3 * 86400_000).toISOString() }) }],
   ["unknown token decimals", { decimals: null }]
 ]) {
-  test(`open market: ${label} blocks`, async () => {
+  test(`open market: ${label} requires acknowledgement`, async () => {
     const body = await buy(options);
-    assert.equal(body.decision, "BLOCKED");
-    assert.equal(navCheck(body).status, "FAIL");
+    assert.equal(body.decision, "WARNING");
+    assert.equal(navCheck(body).status, "WARNING");
   });
 }
 
-test("open market: a stale oracle status blocks", async () => {
+test("open market: a stale oracle status is a warning requiring acknowledgement", async () => {
   const body = await buy({ oracle: current({ status: "ORACLE_STALE", freshness: { classification: "OVERDUE" } }) });
-  assert.equal(body.decision, "BLOCKED");
+  assert.equal(body.decision, "WARNING");
+  assert.equal(navCheck(body).status, "WARNING");
   assert.equal(body.transaction, null);
 });

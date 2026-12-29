@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  decodeAggregate3, encodeAggregate3, readOnChainLiquidity, coversMostLiquidity,
+  decodeAggregate3, encodeAggregate3, readOnChainLiquidity, coversMostLiquidity, verifyLiquidityEvidenceOnChain,
   ETH_USD_FEED, FACTORIES, USDC
 } from "../src/onchain-liquidity.mjs";
 import { resolveStockLiquidity, formatMcpLiquidityResponse } from "../src/liquidity-aggregator.mjs";
@@ -83,4 +83,56 @@ test("directory rows take the verified figure and keep the indexed one if the ch
   assert.equal(verified.stocks[0].market.liquidity.verification_status, "ON_CHAIN_VERIFIED");
   const failed = await withDexLiquidity(payload, { fetchImpl, onChainReader: async () => { throw new Error("rpc down"); }, store: new Map() });
   assert.equal(failed.stocks[0].market.liquidity.verification_status, "AGGREGATOR_REPORTED");
+});
+
+test("shared liquidity normalizer upgrades indexed depth only after factory and reserve verification", async () => {
+  const indexed = {
+    status: "UNVERIFIED",
+    eligible_total_liquidity_usd: 990000,
+    reported_total_liquidity_usd: 990000,
+    policy: { normal_min_usd: 200000, low_min_usd: 0 },
+    pool_evidence: [{ pair_address: POOL, liquidity_usd: 990000 }]
+  };
+  const verified = await verifyLiquidityEvidenceOnChain(STOCK, indexed, 100, { reader: async stocks => read(stocks[0].pools) });
+  assert.equal(verified.verification_status, "ON_CHAIN_VERIFIED");
+  assert.equal(verified.status, "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS");
+  assert.ok(Math.abs(verified.eligible_total_liquidity_usd - 1000000) < 1);
+  assert.equal(verified.provider_claim_only, false);
+});
+
+test("CoinMarketCap reported-only fallback never becomes eligible liquidity", async () => {
+  const result = await verifyLiquidityEvidenceOnChain(STOCK, {
+    status: "UNVERIFIED",
+    source: "CoinMarketCap Base market discovery",
+    reported_total_liquidity_usd: 990000,
+    eligible_total_liquidity_usd: null,
+    pool_evidence: []
+  }, 100);
+  assert.equal(result.eligible_total_liquidity_usd, null);
+  assert.notEqual(result.verification_status, "AGGREGATOR_REPORTED");
+  assert.equal(result.onchain_verification.status, "UNVERIFIED");
+});
+
+test("backend multi-source directory rows are also checked against on-chain factories", async () => {
+  const payload = { stocks: [{
+    contract_address: STOCK,
+    market: { price_usd: 100, liquidity: {
+      status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS",
+      reported_total_liquidity_usd: 990000,
+      eligible_total_liquidity_usd: 990000,
+      pool_evidence: [{ pair_address: POOL }],
+      sources_checked: { dexscreener: "OK", aerodrome: "OK" }
+    } }
+  }] };
+  const verified = await withDexLiquidity(payload, {
+    fetchImpl: async () => { throw new Error("backend rows must not need browser DexScreener lookup"); },
+    onChainReader: async stocks => {
+      assert.equal(stocks[0].address, STOCK);
+      assert.deepEqual(stocks[0].pools, [POOL]);
+      return read(stocks[0].pools);
+    },
+    store: new Map()
+  });
+  assert.equal(verified.stocks[0].market.liquidity.verification_status, "ON_CHAIN_VERIFIED");
+  assert.equal(verified.market_data_summary.on_chain_verified, 1);
 });

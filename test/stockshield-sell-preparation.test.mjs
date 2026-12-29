@@ -37,11 +37,14 @@ function inspection(status = "VERIFIED") {
       evidence: {
         authenticity: {
           status,
+          chain_id: 8453,
+          token_address: STOCK,
           registered_asset: { address: STOCK, symbol: "AAPLc", decimals: 8 }
         },
-        liquidity: { status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS" },
+        liquidity: {"status":"LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS","eligible_total_liquidity_usd":250000,"source":"Aerodrome Base on-chain","verification_status":"ON_CHAIN_VERIFIED","policy":{"normal_min_usd":200000,"medium_min_usd":100000,"high_min_usd":10000,"low_min_usd":0,"low_tier_max_usdc":1000,"normal_max_slippage_bps":300,"low_tier_max_slippage_bps":300}},
         oracle: { status: "NO_DIVERGENCE_DETECTED" },
         market_manipulation: { status: "NO_ABNORMAL_MARKET_SIGNAL" },
+        executable_exit: { status: "QUOTED", evidence: ["QUOTE_RETURNED_BY_ETH_CALL"] },
         contract_security: { status: "NO_CONTRACT_RISK_SIGNAL_DETECTED" }
       }
     }
@@ -80,6 +83,29 @@ function quote(overrides = {}, minOut = "49000000") {
     }
   };
 }
+
+test("unknown issuer identity returns the exact verified-list rejection before a sell quote", async () => {
+  let quoteCalled = false;
+  const result = await prepareStockSellQuote(
+    { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25" },
+    {
+      proxy: async args => args.operation === "contractSecurity"
+        ? contractAudit()
+        : { status: 200, body: { evidence: {
+            authenticity: { status: "UNVERIFIED", chain_id: 8453, token_address: STOCK, registered_asset: null },
+            liquidity: { status: "UNVERIFIED" },
+            oracle: { status: "UNVERIFIED" },
+            market_manipulation: { status: "UNVERIFIED" }
+          } } },
+      quoteInspector: async () => { quoteCalled = true; return quote(); },
+      settlerVerifier: async target => registryEvidence(target)
+    }
+  );
+  assert.equal(result.body.decision, "BLOCKED");
+  assert.equal(result.body.error, "This token is not in the verified list");
+  assert.equal(result.body.transaction, null);
+  assert.equal(quoteCalled, false);
+});
 
 test("sell quote preparation fixes Base Mainnet and maps exact stock units to USDC", async () => {
   const calls = [];
@@ -166,10 +192,10 @@ test("sell quote preparation blocks unverified identity before calling 0x", asyn
   assert.equal(quoteCalled, false);
 });
 
-test("sell quote preparation blocks unknown market evidence before requesting a 0x quote", async () => {
+test("sell quote preparation obtains a real quote when liquidity evidence is unavailable and asks for acknowledgement", async () => {
   let quoteCalled = false;
   const result = await prepareStockSellQuote(
-    { stockAddress: STOCK, taker: WALLET, stockAmount: "1" },
+    { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25" },
     {
       proxy: async args => {
         if (args.operation === "contractSecurity") return contractAudit();
@@ -182,9 +208,12 @@ test("sell quote preparation blocks unknown market evidence before requesting a 
     }
   );
   assert.equal(result.body.quoteReady, false);
-  assert.ok(result.body.blockedBy.includes("stock_liquidity"));
+  assert.equal(result.body.decision, "WARNING", JSON.stringify({ blockedBy: result.body.blockedBy, checks: result.body.checks.filter(item => ["UNKNOWN", "FAIL", "WARNING"].includes(item.status)) }));
+  assert.ok(result.body.requiredAcknowledgements.includes("LOW_LIQUIDITY_WARNING"));
+  assert.ok(["LOW", "WARNING"].includes(result.body.checks.find(item => item.id === "stock_liquidity").status));
+  assert.ok(!result.body.blockedBy.includes("stock_liquidity"));
   assert.equal(result.body.transaction, null);
-  assert.equal(quoteCalled, false);
+  assert.equal(quoteCalled, true);
 });
 
 test("sell quote preparation blocks an insufficient stock-token balance after clean security", async () => {
@@ -291,7 +320,7 @@ test("sell execution flag alone cannot expose transaction data to read-only call
   assert.equal(result.body.transaction, null);
 });
 
-test("sell quote blocks actual FastAPI stale, risk and unavailable statuses", async () => {
+test("sell quote blocks zero liquidity and requires acknowledgement for stale or incomplete risk evidence", async () => {
   for (const [key, status] of [
     ["liquidity", "ZERO_LIQUIDITY_REPORTED"],
     ["oracle", "ORACLE_STALE"],
@@ -304,6 +333,7 @@ test("sell quote blocks actual FastAPI stale, risk and unavailable statuses", as
           if (args.operation === "contractSecurity") return contractAudit();
           const response = inspection();
           response.body.evidence[key].status = status;
+          if (key === "liquidity") response.body.evidence[key].eligible_total_liquidity_usd = 0;
           return response;
         },
         quoteInspector: async () => quote(),
@@ -311,7 +341,15 @@ test("sell quote blocks actual FastAPI stale, risk and unavailable statuses", as
       }
     );
     assert.equal(result.body.quoteReady, false);
-    assert.ok(result.body.blockedBy.includes("stock_" + key));
+    if (key === "liquidity") {
+      assert.equal(result.body.decision, "WARNING");
+      assert.equal(result.body.checks.find(item => item.id === "stock_liquidity").status, "LOW");
+      assert.ok(result.body.requiredAcknowledgements.includes("LOW_LIQUIDITY_WARNING"));
+    } else {
+      assert.ok(result.body.blockedBy.includes("stock_" + key));
+      assert.equal(result.body.decision, "WARNING");
+      assert.ok(result.body.requiredAcknowledgements.includes("STOCKSHIELD_RISK_WARNINGS"));
+    }
     assert.equal(result.body.transaction, null);
   }
 });
@@ -418,20 +456,16 @@ test("safetyProof is explicitly false on every sell-preparation exit path", asyn
   }
 });
 
-test("sell uses the same liquidity tiers, cap, slippage lock and confirmation", async () => {
+test("sell uses the same four liquidity risk bands without a tier cap", async () => {
   const policy = {
-    normal_min_usd: 200000,
-    low_min_usd: 100000,
-    low_tier_max_usdc: 100,
-    normal_max_slippage_bps: 300,
-    low_tier_max_slippage_bps: 50
+    normal_min_usd: 200000, medium_min_usd: 100000, high_min_usd: 10000, low_min_usd: 0,
+    low_tier_max_usdc: 1000, normal_max_slippage_bps: 300, low_tier_max_slippage_bps: 300
   };
   const inspected = inspection();
   inspected.body.evidence.liquidity = {
-    status: "LIQUIDITY_LOW_TIER",
-    eligible_total_liquidity_usd: 150000,
-    policy,
-    evidence: ["LIQUIDITY_TIER_LOW"]
+    status: "LOW_LIQUIDITY", eligible_total_liquidity_usd: 150000,
+    source: "Aerodrome Base on-chain", verification_status: "ON_CHAIN_VERIFIED",
+    policy, evidence: ["LIQUIDITY_RISK_MEDIUM"]
   };
   const min = "49750000";
   let quotes = 0;
@@ -448,9 +482,9 @@ test("sell uses the same liquidity tiers, cap, slippage lock and confirmation", 
   assert.deepEqual(pending.body.requiredAcknowledgements, ["LOW_LIQUIDITY_WARNING"]);
   assert.equal(pending.body.transaction, null);
   assert.equal(pending.body.quote.minBuyAmount, min);
-  assert.equal(pending.body.lowLiquidity.slippageBps, 50);
-  assert.equal(pending.body.lowLiquidity.capUsdc, 100);
-  assert.match(pending.body.lowLiquidity.warning, /Low liquidity/);
+  assert.equal(pending.body.lowLiquidity.tier, "MEDIUM_RISK");
+  assert.equal(pending.body.lowLiquidity.capUsdc, undefined);
+  assert.match(pending.body.lowLiquidity.warning, /risk disclosure/);
 
   const ready = await prepareStockSellQuote(
     { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25", slippageBps: 50, lowLiquidityAcknowledged: true }, deps
@@ -458,30 +492,69 @@ test("sell uses the same liquidity tiers, cap, slippage lock and confirmation", 
   assert.equal(ready.body.quoteReady, true, JSON.stringify(ready.body.checks.filter(item => item.status !== "PASS" && item.status !== "LOW")));
   assert.equal(ready.body.lowLiquidity.acknowledged, true);
 
-  const loose = await prepareStockSellQuote(
+  const ordinarySlippage = await prepareStockSellQuote(
     { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25", slippageBps: 100, lowLiquidityAcknowledged: true }, deps
   );
-  assert.equal(loose.body.quoteReady, false);
-  assert.ok(loose.body.blockedBy.includes("low_liquidity_slippage"));
+  assert.equal(ordinarySlippage.body.quoteReady, true);
 
-  const tooBig = await prepareStockSellQuote(
+  const aboveGeneralNotionalCap = await prepareStockSellQuote(
     { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25", slippageBps: 50, lowLiquidityAcknowledged: true },
-    { ...deps, quoteInspector: async () => quote({ buyAmount: "150000000", minBuyAmount: "149250000" }, "149250000") }
+    { ...deps, quoteInspector: async () => quote({ buyAmount: "1500000000", minBuyAmount: "1492500000" }, "1492500000") }
   );
-  assert.equal(tooBig.body.quoteReady, false);
-  assert.ok(tooBig.body.blockedBy.includes("low_liquidity_cap"));
+  assert.equal(aboveGeneralNotionalCap.body.quoteReady, false);
+  assert.ok(aboveGeneralNotionalCap.body.blockedBy.includes("max_usdc_notional"));
 
   const shallow = inspection();
   shallow.body.evidence.liquidity = {
-    status: "LOW_LIQUIDITY", eligible_total_liquidity_usd: 99999, policy, evidence: ["REPORTED_LIQUIDITY_BELOW_CONFIGURED_MINIMUM"]
+    status: "LOW_LIQUIDITY", eligible_total_liquidity_usd: 9999,
+    source: "Aerodrome Base on-chain", verification_status: "ON_CHAIN_VERIFIED",
+    policy, evidence: ["LIQUIDITY_RISK_VERY_HIGH"]
   };
   let shallowQuotes = 0;
-  const blocked = await prepareStockSellQuote(
+  const veryHighRisk = await prepareStockSellQuote(
     { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25", slippageBps: 50, lowLiquidityAcknowledged: true },
     { ...deps, proxy: async args => args.operation === "contractSecurity" ? contractAudit() : shallow, quoteInspector: async () => { shallowQuotes += 1; return quote(); } }
   );
-  assert.equal(blocked.body.quoteReady, false);
-  assert.ok(blocked.body.blockedBy.includes("stock_liquidity"));
-  assert.equal(shallowQuotes, 0);
+  assert.equal(veryHighRisk.body.quoteReady, true);
+  assert.equal(veryHighRisk.body.lowLiquidity.tier, "VERY_HIGH_RISK");
+  assert.equal(shallowQuotes, 1);
   assert.ok(quotes > 0);
+});
+
+test("sell risk-warning acknowledgement unlocks warning-only quotes but never clears hard blocks", async () => {
+  const warningInspection = inspection();
+  warningInspection.body.evidence.oracle.status = "ORACLE_STALE";
+  const warningDeps = {
+    proxy: async args => args.operation === "contractSecurity" ? contractAudit() : warningInspection,
+    quoteInspector: async () => quote(),
+    settlerVerifier: async target => registryEvidence(SETTLER)
+  };
+  const request = { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25" };
+
+  const pending = await prepareStockSellQuote(request, warningDeps);
+  assert.equal(pending.body.quoteReady, false);
+  assert.equal(pending.body.decision, "WARNING");
+  assert.ok(pending.body.requiredAcknowledgements.includes("STOCKSHIELD_RISK_WARNINGS"));
+  assert.equal(pending.body.transaction, null);
+
+  const acknowledged = await prepareStockSellQuote(
+    { ...request, riskWarningsAcknowledged: true },
+    warningDeps
+  );
+  assert.equal(acknowledged.body.quoteReady, true);
+  assert.equal(
+    acknowledged.body.checks.find(item => item.id === "risk_evidence_confirmation").status,
+    "PASS"
+  );
+  assert.equal(acknowledged.body.signingEnabled, false);
+
+  const hardBlocked = await prepareStockSellQuote(
+    { ...request, riskWarningsAcknowledged: true },
+    {
+      ...warningDeps,
+      proxy: async args => args.operation === "contractSecurity" ? contractAudit() : inspection("UNVERIFIED")
+    }
+  );
+  assert.equal(hardBlocked.body.quoteReady, false);
+  assert.ok(hardBlocked.body.blockedBy.length > 0);
 });

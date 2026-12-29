@@ -53,9 +53,22 @@ const quoteFor = async (payload, amount = AMOUNT) => inspectZeroExQuote(
 const verifiedInspection = (over = {}) => ({
   status: "VERIFIED",
   evidence: {
-    authenticity: { status: "VERIFIED", registered_asset: { address: STOCK, symbol: "TEST", decimals: 18 } },
+    authenticity: { status: "VERIFIED", chain_id: 8453, token_address: STOCK, registered_asset: { address: STOCK, symbol: "TEST", decimals: 18 } },
     // 25 USDC buys 0.1 token in the fixture quote, so NAV 250 matches it.
-    liquidity: { status: "VERIFIED" }, oracle: { status: "VERIFIED", reference_price_usd: 250, reference_updated_at: "2026-12-24T21:00:00Z", freshness: { classification: "CURRENT" } }, market_manipulation: { status: "VERIFIED" },
+    liquidity: {
+  status: "VERIFIED",
+  eligible_total_liquidity_usd: 250_000,
+  source: "Aerodrome Base on-chain", verification_status: "ON_CHAIN_VERIFIED",
+  policy: {
+    normal_min_usd: 200_000,
+    medium_min_usd: 100_000,
+    high_min_usd: 10_000,
+    low_min_usd: 0,
+    low_tier_max_usdc: 1_000,
+    normal_max_slippage_bps: 300,
+    low_tier_max_slippage_bps: 300
+  }
+}, oracle: { status: "VERIFIED", reference_price_usd: 250, reference_updated_at: "2026-12-24T21:00:00Z", freshness: { classification: "CURRENT" } }, market_manipulation: { status: "VERIFIED" }, executable_exit: { status: "QUOTED", evidence: ["QUOTE_RETURNED_BY_ETH_CALL"] },
     ...over
   }
 });
@@ -66,12 +79,12 @@ const contractAudit = (status = "NO_CONTRACT_RISK_SIGNAL_DETECTED", tokenAddress
 async function decide({
   payload = zeroExPayload(), inspection = verifiedInspection(), contractSecurity = contractAudit(),
   ack = false, settlerRegistry = verifiedRegistry(), slippageBps = 100, amount = AMOUNT,
-  marketClosedPriceAcknowledged = false, marketClosedPriceEnv = process.env, lowLiquidityAcknowledged = false
+  marketClosedPriceAcknowledged = false, marketClosedPriceEnv = process.env, lowLiquidityAcknowledged = false, riskWarningsAcknowledged
 } = {}) {
   return evaluateBuyExecutability({
     stockAddress: STOCK, sellAmount: amount, taker: TAKER, slippageBps,
     inspection, contractSecurity, quote: await quoteFor(payload, amount), settlerRegistry,
-    acknowledgeIncompleteEvidence: ack, marketClosedPriceAcknowledged, marketClosedPriceEnv, lowLiquidityAcknowledged
+    riskWarningsAcknowledged: riskWarningsAcknowledged ?? ack, marketClosedPriceAcknowledged, marketClosedPriceEnv, lowLiquidityAcknowledged
   });
 }
 const status = (d, id) => d.checks.find(c => c.id === id)?.status;
@@ -125,25 +138,38 @@ test("unverified or mismatching stock contract blocks", async () => {
   }
 });
 
-test("RISK_DETECTED in any StockShield dimension blocks, even with acknowledgement", async () => {
-  for (const dim of ["liquidity", "oracle", "market_manipulation"]) {
-    const d = await decide({ inspection: verifiedInspection({ [dim]: { status: "RISK_DETECTED" } }), ack: true });
-    assert.equal(d.executable, false, dim);
-    assert.ok(d.blockedBy.includes("stock_" + dim));
+test("liquidity evidence is warning-only; NAV and manipulation signals require acknowledgement", async () => {
+  const liquidity = await decide({
+    inspection: verifiedInspection({ liquidity: { status: "RISK_DETECTED" } }),
+    lowLiquidityAcknowledged: true,
+    riskWarningsAcknowledged: true
+  });
+  assert.equal(liquidity.executable, true);
+  assert.equal(status(liquidity, "stock_liquidity"), "LOW");
+  assert.ok(!liquidity.blockedBy.includes("stock_liquidity"));
+  for (const dim of ["oracle", "market_manipulation"]) {
+    const d = await decide({ inspection: verifiedInspection({ [dim]: { status: "RISK_DETECTED" } }), ack: false });
+    assert.equal(d.decision, "WARNING", dim);
+    assert.ok(d.requiredAcknowledgements.includes("STOCKSHIELD_RISK_WARNINGS"));
+    const acknowledged = await decide({ inspection: verifiedInspection({ [dim]: { status: "RISK_DETECTED" } }), ack: true });
+    assert.equal(acknowledged.executable, true, dim);
   }
 });
 
-test("unknown or missing risk evidence blocks buying even when the user acknowledges it", async () => {
+test("missing NAV and manipulation evidence warn; explicit acknowledgement permits wallet review", async () => {
   const inspection = verifiedInspection({ oracle: { status: "UNVERIFIED" }, market_manipulation: undefined });
-  for (const ack of [false, true]) {
-    const result = await decide({ inspection, ack });
-    assert.equal(result.executable, false);
-    assert.equal(result.transaction, null);
-    assert.equal(status(result, "stock_oracle"), "UNKNOWN");
-    assert.equal(status(result, "stock_market_manipulation"), "UNKNOWN");
-    assert.ok(result.blockedBy.includes("stock_oracle"));
-    assert.ok(result.blockedBy.includes("stock_market_manipulation"));
-  }
+  const pending = await decide({ inspection, ack: false });
+  assert.equal(pending.executable, false);
+  assert.equal(pending.decision, "WARNING");
+  assert.equal(pending.transaction, null);
+  assert.equal(status(pending, "stock_oracle"), "WARNING");
+  assert.equal(status(pending, "stock_market_manipulation"), "WARNING");
+  assert.ok(pending.requiredAcknowledgements.includes("STOCKSHIELD_RISK_WARNINGS"));
+
+  const acknowledged = await decide({ inspection, ack: true });
+  assert.equal(acknowledged.executable, true, JSON.stringify(acknowledged.checks.filter(c => c.status !== "PASS")));
+  assert.equal(acknowledged.decision, "READY_FOR_USER_SIGNATURE");
+  assert.equal(status(acknowledged, "risk_evidence_confirmation"), "PASS");
 });
 
 test("quote problems block: no liquidity, incomplete, tampered target, wrong token/amount, ETH value, insufficient balance", async () => {
@@ -265,7 +291,7 @@ test("route needs no x402 payment and still returns no transaction without evide
 
 
 const heldMarketClosedInspection = (over = {}) => verifiedInspection({
-  authenticity: { status: "VERIFIED", registered_asset: { address: STOCK, symbol: "TEST", decimals: 8 } },
+  authenticity: { status: "VERIFIED", chain_id: 8453, token_address: STOCK, registered_asset: { address: STOCK, symbol: "TEST", decimals: 8 } },
   oracle: {
     status: "UNVERIFIED",
     reference_source: "Coinbase NAV",
@@ -328,18 +354,17 @@ test("market closed: a confirmed quote at the 5% boundary can proceed only when 
   assert.equal(status(result, "market_closed_nav_price_confirmation"), "PASS");
 });
 
-test("market closed: a firm quote more than 5% from NAV remains blocked", async () => {
+test("market closed: a firm quote more than 5% from NAV requires explicit confirmation", async () => {
   const result = await decide({
     payload: marketClosedPayload("21100000", "10000000"),
     inspection: heldMarketClosedInspection(),
     amount: "21100000",
     marketClosedPriceAcknowledged: true
   });
-  assert.equal(result.marketClosedPriceCheck.status, "BLOCKED");
+  assert.equal(result.marketClosedPriceCheck.status, "WARNING");
   assert.equal(result.marketClosedPriceCheck.code, "MARKET_CLOSED_PRICE_DIFFERENCE_EXCEEDED");
-  assert.equal(result.executable, false);
-  assert.equal(result.transaction, null);
-  assert.ok(result.blockedBy.includes("stock_oracle"));
+  assert.equal(result.executable, true);
+  assert.equal(result.decision, "READY_FOR_USER_SIGNATURE");
 });
 
 test("market closed: operator may tighten the 5% setting but cannot configure a looser threshold", async () => {
@@ -349,7 +374,7 @@ test("market closed: operator may tighten the 5% setting but cannot configure a 
     payload, inspection, amount: "21000000", marketClosedPriceAcknowledged: true,
     marketClosedPriceEnv: { STOCKSHIELD_MARKET_CLOSED_MAX_PRICE_DIFF_PCT: "4.99" }
   });
-  assert.equal(tighter.marketClosedPriceCheck.status, "BLOCKED");
+  assert.equal(tighter.marketClosedPriceCheck.status, "WARNING");
   const looser = await decide({
     payload, inspection, amount: "21000000", marketClosedPriceAcknowledged: true,
     marketClosedPriceEnv: { STOCKSHIELD_MARKET_CLOSED_MAX_PRICE_DIFF_PCT: "5.01" }
@@ -358,21 +383,25 @@ test("market closed: operator may tighten the 5% setting but cannot configure a 
   assert.equal(looser.marketClosedPriceCheck.code, "MARKET_CLOSED_PRICE_LIMIT_INVALID");
 });
 
-test("market closed: other StockShield failures remain blocking even when the NAV difference is within 5%", async () => {
+test("market closed: hard contract security failures remain blocking after NAV acknowledgement", async () => {
   const result = await decide({
     payload: marketClosedPayload("21000000", "10000000"),
     inspection: heldMarketClosedInspection({ liquidity: { status: "LOW_LIQUIDITY" } }),
+    contractSecurity: contractAudit("CONTRACT_SECURITY_RISK"),
     amount: "21000000",
-    marketClosedPriceAcknowledged: true
+    marketClosedPriceAcknowledged: true,
+    lowLiquidityAcknowledged: true,
+    riskWarningsAcknowledged: true
   });
   assert.equal(result.marketClosedPriceCheck.status, "WARNING");
   assert.equal(result.executable, false);
   assert.equal(result.transaction, null);
-  assert.ok(result.blockedBy.includes("stock_liquidity"));
-  assert.ok(result.blockedBy.includes("stock_oracle"));
+  assert.ok(result.blockedBy.includes("stock_contract_security"));
+  assert.ok(!result.blockedBy.includes("stock_liquidity"));
+  assert.ok(!result.blockedBy.includes("stock_oracle"));
 });
 
-test("market closed: stale/risk oracle status is not converted into a warning", async () => {
+test("market closed: stale/risk oracle status is a warning and explicit confirmation permits review", async () => {
   const result = await decide({
     payload: marketClosedPayload("21000000", "10000000"),
     inspection: heldMarketClosedInspection({ oracle: {
@@ -385,20 +414,20 @@ test("market closed: stale/risk oracle status is not converted into a warning", 
     amount: "21000000",
     marketClosedPriceAcknowledged: true
   });
-  assert.equal(result.marketClosedPriceCheck.status, "BLOCKED");
-  assert.equal(result.executable, false);
-  assert.ok(result.blockedBy.includes("stock_oracle"));
+  assert.equal(result.marketClosedPriceCheck.status, "WARNING");
+  assert.equal(result.executable, true);
+  assert.equal(status(result, "stock_oracle"), "PASS");
 });
 
-test("low liquidity buy stays inside the cap, locks the quote minimum, and needs a separate confirmation", async () => {
+test("medium liquidity buy is warning-only, has no tier cap, and needs acknowledgement", async () => {
   const policy = {
-    normal_min_usd: 200000, low_min_usd: 100000, low_tier_max_usdc: 100,
-    normal_max_slippage_bps: 300, low_tier_max_slippage_bps: 50
+    normal_min_usd: 200000, medium_min_usd: 100000, high_min_usd: 10000, low_min_usd: 0,
+    low_tier_max_usdc: 1000, normal_max_slippage_bps: 300, low_tier_max_slippage_bps: 300
   };
   const buy = "100000000000000000";
   const min = "99500000000000000";
   const inspection = verifiedInspection({
-    liquidity: { status: "LIQUIDITY_LOW_TIER", eligible_total_liquidity_usd: 150000, policy, evidence: ["LIQUIDITY_TIER_LOW"] }
+    liquidity: { status: "LIQUIDITY_LOW_TIER", eligible_total_liquidity_usd: 150000, source: "Aerodrome Base on-chain", verification_status: "ON_CHAIN_VERIFIED", policy, evidence: ["LIQUIDITY_TIER_LOW"] }
   });
   const payload = zeroExPayload({
     buyAmount: buy,
@@ -410,37 +439,39 @@ test("low liquidity buy stays inside the cap, locks the quote minimum, and needs
   assert.equal(pending.decision, "WARNING");
   assert.deepEqual(pending.requiredAcknowledgements, ["LOW_LIQUIDITY_WARNING"]);
   assert.equal(pending.transaction, null);
+  assert.equal(pending.lowLiquidity.tier, "MEDIUM_RISK");
   assert.equal(pending.lowLiquidity.slippageBps, 50);
   assert.equal(pending.lowLiquidity.minAmountOut, min);
-  assert.equal(pending.lowLiquidity.capUsdc, policy.low_tier_max_usdc);
-  assert.match(pending.lowLiquidity.warning, /Low liquidity/);
+  assert.equal(pending.lowLiquidity.capUsdc, undefined);
+  assert.match(pending.lowLiquidity.warning, /Medium Risk/);
 
   const ready = await decide({ payload, inspection, slippageBps: 50, lowLiquidityAcknowledged: true });
   assert.equal(ready.executable, true, JSON.stringify(ready.checks.filter(item => item.status !== "PASS" && item.status !== "LOW")));
   assert.equal(ready.decision, "READY_FOR_USER_SIGNATURE");
   assert.deepEqual(ready.requiredAcknowledgements, []);
 
-  const loose = await decide({ payload, inspection, slippageBps: 100, lowLiquidityAcknowledged: true });
-  assert.equal(loose.executable, false);
-  assert.equal(status(loose, "low_liquidity_slippage"), "FAIL");
+  const largerSlippage = await decide({ payload, inspection, slippageBps: 100, lowLiquidityAcknowledged: true });
+  assert.equal(largerSlippage.executable, true);
+  assert.equal(status(largerSlippage, "low_liquidity_confirmation"), "PASS");
 });
 
-test("high depth still blocks a bad price, a paused token and a transfer tax", async () => {
+test("high depth warns on a bad price but blocks paused tokens and high transfer tax", async () => {
   const policy = {
-    normal_min_usd: 200000, low_min_usd: 100000, low_tier_max_usdc: 100,
-    normal_max_slippage_bps: 300, low_tier_max_slippage_bps: 50
+    normal_min_usd: 200000, medium_min_usd: 100000, high_min_usd: 10000, low_min_usd: 0,
+    low_tier_max_usdc: 1000, normal_max_slippage_bps: 300, low_tier_max_slippage_bps: 300
   };
   const deep = verifiedInspection({
     liquidity: {
       status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS",
       eligible_total_liquidity_usd: 900000,
+      source: "Aerodrome Base on-chain", verification_status: "ON_CHAIN_VERIFIED",
       policy,
       evidence: ["REPORTED_LIQUIDITY_MEETS_CONFIGURED_MINIMUMS"]
     }
   });
   const clean = await decide({ inspection: deep, lowLiquidityAcknowledged: true });
   assert.equal(clean.executable, true, JSON.stringify(clean.checks.filter(item => item.status !== "PASS")));
-  assert.equal(clean.lowLiquidity.tier, "NORMAL");
+  assert.equal(clean.lowLiquidity, null);
 
   const badPrice = verifiedInspection({
     liquidity: {
@@ -454,7 +485,9 @@ test("high depth still blocks a bad price, a paused token and a transfer tax", a
   });
   const priced = await decide({ inspection: badPrice, lowLiquidityAcknowledged: true });
   assert.equal(priced.executable, false);
-  assert.equal(status(priced, "stock_liquidity"), "UNKNOWN");
+  assert.equal(status(priced, "stock_liquidity"), "LOW");
+  assert.ok(!priced.blockedBy.includes("stock_liquidity"));
+  assert.equal(status(priced, "liquidity_price_gap"), "WARNING");
 
   const pausedAudit = contractAudit();
   pausedAudit.body.paused = true;
@@ -466,10 +499,21 @@ test("high depth still blocks a bad price, a paused token and a transfer tax", a
 
   const taxed = contractAudit();
   taxed.body.paused = false;
-  taxed.body.buy_tax_pct = 1;
+  taxed.body.buy_tax_pct = 5;
   taxed.body.sell_tax_pct = 0;
   const tax = await decide({ inspection: deep, contractSecurity: taxed, lowLiquidityAcknowledged: true });
   assert.equal(status(tax, "token_restrictions"), "FAIL");
   assert.equal(tax.executable, false);
+
+  const modestTax = contractAudit();
+  modestTax.body.paused = false;
+  modestTax.body.buy_tax_pct = 1;
+  modestTax.body.sell_tax_pct = 0;
+  const pendingTax = await decide({ inspection: deep, contractSecurity: modestTax, lowLiquidityAcknowledged: true, ack: false });
+  assert.equal(status(pendingTax, "token_restrictions"), "WARNING");
+  assert.ok(pendingTax.requiredAcknowledgements.includes("STOCKSHIELD_RISK_WARNINGS"));
+  const acknowledgedTax = await decide({ inspection: deep, contractSecurity: modestTax, lowLiquidityAcknowledged: true, ack: true });
+  assert.equal(status(acknowledgedTax, "token_restrictions"), "WARNING");
+  assert.equal(acknowledgedTax.executable, true);
 });
 

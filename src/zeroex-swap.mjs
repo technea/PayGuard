@@ -1324,7 +1324,7 @@ export function parseDecimalAmount(value, decimals) {
  * and PayGuard never signs or sends it: the user's own wallet does. Missing or unknown evidence is never a pass.
  * `requiredAcknowledgements` lists limitations the user must accept before signing; they never become a pass.
  */
-export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slippageBps, inspection, contractSecurity, quote, settlerRegistry, marketClosedPriceAcknowledged = false, lowLiquidityAcknowledged = false, marketClosedPriceEnv = process.env, now = Date.now() } = {}) {
+export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slippageBps, inspection, contractSecurity, quote, settlerRegistry, marketClosedPriceAcknowledged = false, lowLiquidityAcknowledged = false, riskWarningsAcknowledged = false, marketClosedPriceEnv = process.env, now = Date.now() } = {}) {
   const stock = normalizeAddress(stockAddress);
   const takerAddress = normalizeAddress(taker);
   const checks = [];
@@ -1336,28 +1336,50 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
   const outer = decoded?.decoded && typeof decoded.decoded === "object" ? decoded.decoded : null;
   const settler = outer?.settlerExecute && typeof outer.settlerExecute === "object" ? outer.settlerExecute : null;
   const originalStockSecurity = evaluateStockShieldSecurityGate({ stockAddress, inspection, contractSecurity });
+  const originalLiquidityCheck = originalStockSecurity.checks.find(item => item.id === "stock_liquidity");
+  const liquidityIntegrityFailure = originalLiquidityCheck?.status === "UNKNOWN" &&
+    /hard quote-integrity check failed/i.test(originalLiquidityCheck.detail || "");
+  // Liquidity coverage/valuation is a disclosure, not an execution gate. The
+  // executable 0x quote below independently proves whether a route exists.
+  const securityChecks = originalStockSecurity.checks.map(item =>
+    item.id === "stock_liquidity" && item.status === "UNKNOWN" && !liquidityIntegrityFailure
+      ? { ...item, status: "WARNING", detail: item.detail + " Liquidity uncertainty is warning-only; a firm executable 0x quote is still required." }
+      : item
+  );
+  const securityBlockedBy = originalStockSecurity.blockedBy.filter(id =>
+    id !== "stock_liquidity" || liquidityIntegrityFailure
+  );
+  const normalizedStockSecurity = { ...originalStockSecurity, checks: securityChecks, blockedBy: securityBlockedBy };
+  const riskWarningIds = securityChecks.filter(item => item.status === "WARNING").map(item => item.id);
   const marketClosedPriceCheck = evaluateMarketClosedBuyPrice({
     inspection, quote: q, stockAddress, expectedSellAmount: sellAmount, env: marketClosedPriceEnv, now
   });
-  // The holiday NAV exception applies when the held oracle is UNKNOWN and every other
-  // StockShield security check passes, except that stock liquidity may remain UNKNOWN.
-  // Only the oracle check is rewritten; an UNKNOWN liquidity check stays UNKNOWN and keeps
-  // the buy BLOCKED. Liquidity FAIL/risk and any other UNKNOWN or FAIL are not eligible.
   const marketClosedOracleOnly = marketClosedPriceCheck.status === "WARNING" &&
-    originalStockSecurity.checks.some(item => item.id === "stock_oracle" && item.status === "UNKNOWN") &&
-    originalStockSecurity.checks.every(item => item.id === "stock_oracle"
-      ? item.status === "UNKNOWN"
-      : (item.status === "PASS" || (item.id === "stock_liquidity" && (item.status === "UNKNOWN" || item.status === "LOW"))));
+    securityChecks.some(item => item.id === "stock_oracle" && ["UNKNOWN", "WARNING"].includes(item.status)) &&
+    securityChecks.every(item => item.id === "stock_oracle"
+      ? ["UNKNOWN", "WARNING"].includes(item.status)
+      : item.id === "stock_liquidity"
+        ? !liquidityIntegrityFailure && ["PASS", "WARNING", "LOW", "UNKNOWN"].includes(item.status)
+        : ["PASS", "WARNING", "LOW"].includes(item.status));
+  const effectiveRiskWarningsAcknowledged = riskWarningsAcknowledged === true;
+  const finalStockSecurity = {
+    ...normalizedStockSecurity,
+    status: securityBlockedBy.length ? "BLOCKED" :
+      (riskWarningIds.length && !effectiveRiskWarningsAcknowledged ? "WARNING" : "PASS"),
+    checks: securityChecks.map(item => item.status === "WARNING" && effectiveRiskWarningsAcknowledged
+      ? { ...item, acknowledged: true, detail: item.detail + " User acknowledgement received." }
+      : item)
+  };
   const stockSecurity = marketClosedOracleOnly
     ? {
-        ...originalStockSecurity,
-        status: "WARNING",
-        blockedBy: [],
-        checks: originalStockSecurity.checks.map(item => item.id === "stock_oracle"
+        ...finalStockSecurity,
+        status: securityBlockedBy.length ? "BLOCKED" : (effectiveRiskWarningsAcknowledged ? "PASS" : "WARNING"),
+        blockedBy: securityBlockedBy,
+        checks: finalStockSecurity.checks.map(item => item.id === "stock_oracle"
           ? { ...item, status: "PASS", detail: "Issuer NAV is held for the exact market-closed state. The firm 0x quote is within the configured NAV difference limit; explicit user confirmation is still required." }
           : item)
       }
-    : originalStockSecurity;
+    : finalStockSecurity;
   const registryTarget = normalizeAddress(settlerRegistry?.registeredSettlerAddress);
   const registryMatchesQuote = Boolean(
     registryTarget &&
@@ -1414,8 +1436,16 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
   // A held (market-closed) NAV has its own comparison below; every other case is open market.
   if (!isHeldMarketClosedNav(inspection)) {
     const navPrice = evaluateOpenMarketBuyPrice({ inspection, quote: q, stockAddress, now });
-    check("open_market_nav_price", navPrice.status, navPrice.detail);
+    if (navPrice.status === "WARNING") riskWarningIds.push("open_market_nav_price");
+    check("open_market_nav_price", navPrice.status === "WARNING" && riskWarningsAcknowledged === true ? "PASS" : navPrice.status,
+      navPrice.detail + (navPrice.status === "WARNING" && riskWarningsAcknowledged === true ? " User acknowledgement received." : ""));
   }
+
+  const riskWarningsNeedAcknowledgement = riskWarningIds.some(id => !(marketClosedOracleOnly && id === "stock_oracle"));
+  if (riskWarningsNeedAcknowledgement) check("risk_evidence_confirmation", effectiveRiskWarningsAcknowledged ? "PASS" : "WARNING",
+    effectiveRiskWarningsAcknowledged
+      ? "The user acknowledged every displayed StockShield incomplete/caution and NAV price warning."
+      : "Review each StockShield check-not-completed, caution or NAV price-gap warning and explicitly acknowledge before wallet review.");
 
   if (marketClosedOracleOnly) {
     check("market_closed_nav_price_confirmation",
@@ -1436,35 +1466,55 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
     buyAmount: n.buyAmount,
     minBuyAmount: n.minBuyAmount,
     acknowledged: lowLiquidityAcknowledged === true,
+    riskAcknowledged: riskWarningsAcknowledged === true,
     expiresAt: q.expiresAt || n.expiresAt,
     now
   });
 
   const failed = checks.filter(c => c.status === "FAIL");
   const unknown = checks.filter(c => c.status === "UNKNOWN");
-  const warnings = checks.filter(c => c.status === "WARNING");
+  const warnings = checks.filter(c => c.status === "WARNING" && c.acknowledged !== true);
   // No acknowledgement bypass exists for missing risk, RPC, simulation, calldata or other checks.
   const executable = failed.length === 0 && unknown.length === 0 && warnings.length === 0;
-  const acknowledgementIds = new Set(["market_closed_nav_price_confirmation", "low_liquidity_confirmation"]);
+  const acknowledgementIds = new Set(["market_closed_nav_price_confirmation", "low_liquidity_confirmation", "risk_evidence_confirmation", "open_market_nav_price", "stock_liquidity", "stock_oracle", "stock_market_manipulation", "stock_contract_security", "token_restrictions", "stock_executable_exit", "liquidity_price_gap"]);
   const onlyAcknowledgements = failed.length === 0 && unknown.length === 0 && warnings.length > 0
     && warnings.every(item => acknowledgementIds.has(item.id));
   const requiredAcknowledgements = [];
   if (warnings.some(item => item.id === "market_closed_nav_price_confirmation")) requiredAcknowledgements.push("MARKET_CLOSED_NAV_PRICE_WARNING");
   if (warnings.some(item => item.id === "low_liquidity_confirmation")) requiredAcknowledgements.push("LOW_LIQUIDITY_WARNING");
+  if (warnings.some(item => ["risk_evidence_confirmation", "liquidity_price_gap"].includes(item.id))) requiredAcknowledgements.push("STOCKSHIELD_RISK_WARNINGS");
   const policy = readLiquidityPolicy(liquidity);
-  const lowLiquidity = tier?.tier === "LOW" && policy ? {
-    tier: "LOW",
-    warning: "Low liquidity. Eligible depth is between the low and normal bars. This order must stay inside the cap, the quote slippage is tighter than a normal order, the minimum output stays locked, and a separate confirmation is required before the wallet step.",
-    eligibleUsd: liquidity.eligible_total_liquidity_usd,
-    amountUsd,
-    capUsdc: policy.lowTierMaxUsdc,
+  const liquidityRisk = tier ? {
+    tier: tier.tier,
+    riskLabel: ({
+      LOW_RISK: "Low Risk",
+      MEDIUM_RISK: "Medium Risk",
+      HIGH_RISK: "High Risk",
+      VERY_HIGH_RISK: "Very High Risk",
+      UNVERIFIED: "Liquidity Unverified",
+      BLOCKED: "Liquidity Evidence Integrity Failure"
+    })[tier.tier] || "Liquidity Unverified",
+    warning: tier.detail || "Liquidity is a risk disclosure, not a buy-gate rejection. Review the actual evidence and acknowledge before wallet review.",
+    eligibleUsd: typeof liquidity?.eligible_total_liquidity_usd === "number"
+      ? liquidity.eligible_total_liquidity_usd : null,
+    source: liquidity?.source || null,
+    verificationStatus: liquidity?.verification_status || "UNVERIFIED",
+    quoteSlippageBps: quoteSlippageBps(n.buyAmount, n.minBuyAmount),
     slippageBps: quoteSlippageBps(n.buyAmount, n.minBuyAmount),
-    requestedSlippageBps: Number.isInteger(slippageBps) ? slippageBps : null,
-    maxSlippageBps: policy.lowTierMaxSlippageBps,
-    normalMaxSlippageBps: policy.normalMaxSlippageBps,
+    ordinaryMaxSlippageBps: policy?.normalMaxSlippageBps ?? 300,
     minAmountOut: n.minBuyAmount || null,
-    acknowledged: lowLiquidityAcknowledged === true
-  } : tier ? { tier: tier.tier } : null;
+    acknowledged: lowLiquidityAcknowledged === true,
+    buyGateEffect: tier.tier === "LOW_RISK" ? "NONE" : "WARNING_REQUIRES_ACKNOWLEDGEMENT"
+  } : {
+    tier: "UNVERIFIED",
+    riskLabel: "Liquidity Unverified",
+    eligibleUsd: null,
+    source: null,
+    verificationStatus: "UNVERIFIED",
+    acknowledged: lowLiquidityAcknowledged === true,
+    buyGateEffect: "WARNING_REQUIRES_ACKNOWLEDGEMENT"
+  };
+  const lowLiquidity = liquidityRisk.tier === "LOW_RISK" ? null : liquidityRisk;
 
   const approval = executable && n.issues?.allowance
     ? { required: true, token: BASE_USDC_ADDRESS, spender: ZEROEX_ALLOWANCE_HOLDER_BASE, amount: String(sellAmount), note: "Approve the exact amount only, never an unlimited allowance." }
@@ -1481,8 +1531,19 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
       ? { ...marketClosedPriceCheck, acknowledged: marketClosedPriceAcknowledged === true }
       : (marketClosedPriceCheck.status === "NOT_APPLICABLE" ? null : marketClosedPriceCheck),
     approval,
-    transaction: executable ? { to: tx.to, data: tx.data, value: "0", gas: tx.gas } : null,
-    quote: { sellToken: n.sellToken || null, buyToken: n.buyToken || null, sellAmount: n.sellAmount || null, buyAmount: n.buyAmount || null, minBuyAmount: n.minBuyAmount || null, slippageBps: Number.isInteger(slippageBps) ? slippageBps : null },
+    transaction: executable ? {
+      to: tx.to, data: tx.data, value: "0", gas: tx.gas, gasPrice: tx.gasPrice || null
+    } : null,
+    quote: {
+      sellToken: n.sellToken || null,
+      buyToken: n.buyToken || null,
+      sellAmount: n.sellAmount || null,
+      buyAmount: n.buyAmount || null,
+      minBuyAmount: n.minBuyAmount || null,
+      slippageBps: Number.isInteger(slippageBps) ? slippageBps : null,
+      gas: tx?.gas || null,
+      gasPrice: tx?.gasPrice || null
+    },
     settlerRegistry: settlerRegistry || { status: "UNKNOWN", verified: false, reason: "No Settler registry validation was supplied." },
     quotedAt: new Date(now).toISOString(),
     expiresAt: new Date(now + BUY_QUOTE_VALIDITY_SECONDS * 1000).toISOString(),

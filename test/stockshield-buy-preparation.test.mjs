@@ -19,10 +19,11 @@ test("quote preparation fixes Base Mainnet and accepts small real USDC amounts",
         return {
           status: 200,
           body: { evidence: {
-            authenticity: { status: "VERIFIED", registered_asset: { address: STOCK, symbol: "AAPLc" } },
-            liquidity: { status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS" },
+            authenticity: { status: "VERIFIED", chain_id: 8453, token_address: STOCK, registered_asset: { address: STOCK, symbol: "AAPLc" } },
+            liquidity: {"status":"LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS","eligible_total_liquidity_usd":250000,"source":"Aerodrome Base on-chain","verification_status":"ON_CHAIN_VERIFIED","policy":{"normal_min_usd":200000,"low_min_usd":0,"low_tier_max_usdc":100,"normal_max_slippage_bps":300,"low_tier_max_slippage_bps":50}},
             oracle: { status: "NO_DIVERGENCE_DETECTED" },
-            market_manipulation: { status: "NO_ABNORMAL_MARKET_SIGNAL" }
+            market_manipulation: { status: "NO_ABNORMAL_MARKET_SIGNAL" },
+            executable_exit: { status: "QUOTED", evidence: ["QUOTE_RETURNED_BY_ETH_CALL"] }
           } }
         };
       },
@@ -81,6 +82,30 @@ test("quote preparation never enables execution when the server feature flag is 
   assert.equal(result.body.executionEnabled, false);
 });
 
+test("unknown or unverified issuer identity returns the exact verified-list rejection", async () => {
+  let quoteCalled = false;
+  const result = await prepareStockBuyQuote(
+    { stockAddress: STOCK, taker: TAKER, usdcAmount: "5" },
+    {
+      proxy: async args => args.operation === "contractSecurity"
+        ? { status: 503, body: null }
+        : { status: 200, body: { evidence: {
+            authenticity: { status: "UNVERIFIED", chain_id: 8453, token_address: STOCK, registered_asset: null },
+            liquidity: { status: "UNVERIFIED" },
+            oracle: { status: "UNVERIFIED" },
+            market_manipulation: { status: "UNVERIFIED" }
+          } } },
+      quoteInspector: async () => { quoteCalled = true; return { provider: "0x-v2", dataStatus: "AVAILABLE" }; },
+      settlerVerifier: async () => ({ status: "VERIFIED", verified: true }),
+      featureFlags: { buyExecutionEnabled: false }
+    }
+  );
+  assert.equal(result.body.decision, "BLOCKED");
+  assert.equal(result.body.error, "This token is not in the verified list");
+  assert.equal(result.body.transaction, null);
+  assert.equal(quoteCalled, false);
+});
+
 test("buy quote preparation blocks before the 0x quote when contract audit is missing or mismatched", async () => {
   let quoteCalled = false;
   const result = await prepareStockBuyQuote(
@@ -89,10 +114,11 @@ test("buy quote preparation blocks before the 0x quote when contract audit is mi
       proxy: async args => args.operation === "contractSecurity"
         ? { status: 200, body: { paused: false, buy_tax_pct: 0, sell_tax_pct: 0, status: "NO_CONTRACT_RISK_SIGNAL_DETECTED", token_address: "0x9999999999999999999999999999999999999999", chain_id: 8453, evidence: ["WRONG_ADDRESS"] } }
         : { status: 200, body: { evidence: {
-            authenticity: { status: "VERIFIED", registered_asset: { address: STOCK, symbol: "AAPLc" } },
-            liquidity: { status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS" },
+            authenticity: { status: "VERIFIED", chain_id: 8453, token_address: STOCK, registered_asset: { address: STOCK, symbol: "AAPLc" } },
+            liquidity: {"status":"LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS","eligible_total_liquidity_usd":250000,"source":"Aerodrome Base on-chain","verification_status":"ON_CHAIN_VERIFIED","policy":{"normal_min_usd":200000,"low_min_usd":0,"low_tier_max_usdc":100,"normal_max_slippage_bps":300,"low_tier_max_slippage_bps":50}},
             oracle: { status: "NO_DIVERGENCE_DETECTED" },
-            market_manipulation: { status: "NO_ABNORMAL_MARKET_SIGNAL" }
+            market_manipulation: { status: "NO_ABNORMAL_MARKET_SIGNAL" },
+            executable_exit: { status: "QUOTED", evidence: ["QUOTE_RETURNED_BY_ETH_CALL"] }
           } } },
       quoteInspector: async () => { quoteCalled = true; return { provider: "0x-v2", dataStatus: "AVAILABLE" }; },
       settlerVerifier: async () => ({ status: "VERIFIED", verified: true }),

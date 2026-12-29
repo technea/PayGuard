@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { readBuyRequest, canConnect, buyOnce, followBuy } from "../public/assets/js/stock-buy-flow.mjs";
+import { readBuyRequest, canConnect, buyOnce, sendPreparedBuy, followBuy } from "../public/assets/js/stock-buy-flow.mjs";
 import { loadBaseAccountProvider } from "../public/assets/js/wallet-connect.mjs";
 import { createStockShieldTools } from "../src/mcp/stockshield-tools.mjs";
 import { previewStockBuy } from "../src/stockshield-buy-preview.mjs";
@@ -24,6 +24,7 @@ function wallet({ atomic = "supported", statuses = [] } = {}) {
     log.push({ method, params });
     if (method === "wallet_getCapabilities") return { "0x2105": { atomic: { status: atomic } } };
     if (method === "eth_chainId") return "0x2105";
+    if (method === "eth_accounts") return [TAKER];
     if (method === "wallet_sendCalls") return { id: "batch-1" };
     if (method === "wallet_getCallsStatus") return statuses.shift() ?? { status: 100 };
     throw new Error(method);
@@ -36,11 +37,17 @@ function api(body) {
 const run = (w, a, extra = {}) => buyOnce({ provider: w.provider, account: TAKER, request, fetchImpl: a.fetchImpl, now: () => NOW, ...extra });
 const sends = w => w.log.filter(x => x.method === "wallet_sendCalls");
 
-test("one tap prepares one fresh quote and sends the calls unchanged as an atomic batch", async () => {
+test("fresh quote is displayed first and calls send only after explicit review", async () => {
   const w = wallet(), a = api(ready());
-  assert.equal((await run(w, a)).state, "SENT");
+  const prepared = await run(w, a);
+  assert.equal(prepared.state, "READY_TO_SIGN");
   assert.equal(a.sent.length, 1);
   assert.deepEqual(a.sent[0], { stockAddress: STOCK, taker: TAKER, usdcAmount: "0.01" });
+  assert.equal(sends(w).length, 0);
+  const sent = await sendPreparedBuy({
+    provider: w.provider, account: TAKER, handoff: prepared.handoff, quote: prepared.quote, now: () => NOW
+  });
+  assert.equal(sent.state, "SENT");
   const [batch] = sends(w)[0].params;
   assert.equal(batch.atomicRequired, true);
   assert.deepEqual(batch.calls, calls);
@@ -122,7 +129,12 @@ test("server serves the page, its scripts and a validating status route", async 
   const base = "http://127.0.0.1:" + server.address().port;
   const page = await fetch(base + "/stock-buy");
   assert.equal(page.status, 200);
-  assert.match(await page.text(), /Approve stock buy/);
+  const html = await page.text();
+  assert.match(html, /Approve stock buy/);
+  assert.match(html, /id="slippage"/);
+  assert.match(html, /id="gas"/);
+  assert.match(html, /id="expiry"/);
+  assert.match(html, /id="sign-buy"/);
   for (const file of ["stock-buy.mjs", "stock-buy-flow.mjs"]) {
     assert.equal((await fetch(base + "/assets/js/" + file)).status, 200);
   }

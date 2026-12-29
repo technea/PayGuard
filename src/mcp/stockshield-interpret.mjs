@@ -144,15 +144,17 @@ function priceReading(body) {
 function liquidityReading(body) {
   const r = blank();
   const keys = isObject(body) ? Object.keys(body) : [];
-  const isCompact = isObject(body) && keys.length <= 4 && "verification_status" in body && "currency" in body;
+  const isCompact = isObject(body) && keys.length <= 5 && "verification_status" in body && "currency" in body && "risk_category" in body;
 
   if (isCompact) {
     const verificationStatus = text(body.verification_status) ?? "UNKNOWN";
     const amount = finite(body.amount);
     const currency = text(body.currency) ?? "USD";
     const source = text(body.source) ?? "UNKNOWN";
+    const riskCategory = text(body.risk_category) ?? "UNVERIFIED";
     if (verificationStatus !== "UNKNOWN" && amount !== null && amount > 0) {
-      r.headline = `Liquidity is ${usd(amount)} ${currency} (${source}, verification status ${verificationStatus}).`;
+      r.headline = `Liquidity is ${usd(amount)} ${currency} (${riskCategory.replaceAll("_", " ")}, ${source}, verification status ${verificationStatus}).`;
+      r.observed.push(`Risk category: ${riskCategory}.`);
       r.observed.push(`Source: ${source}.`);
       r.observed.push(`Verification status: ${verificationStatus}.`);
       if (verificationStatus === "BSTOCKS_FALLBACK_UNVERIFIED") {
@@ -170,6 +172,7 @@ function liquidityReading(body) {
 
   const status = text(body?.status) ?? "NOT_CHECKED";
   const verificationStatus = text(body?.verification_status);
+  const riskCategory = text(body?.liquidity_tier) ?? "UNVERIFIED";
   const sourceStatus = text(body?.source_status);
   const eligible = finite(body?.eligible_total_liquidity_usd);
   const reported = finite(body?.reported_total_liquidity_usd);
@@ -201,6 +204,7 @@ function liquidityReading(body) {
   const sourceLabel = text(body?.market_source) || (text(body?.source) !== "UNKNOWN" ? text(body?.source) : null);
   if (sourceLabel) r.observed.push(`Source: ${sourceLabel}${text(body?.fetched_at) ? `, fetched ${body.fetched_at}` : ""}.`);
   else if (text(body?.fetched_at)) r.observed.push(`Fetched ${body.fetched_at}.`);
+  r.observed.push(`Risk category: ${riskCategory.replaceAll("_", " ")}.`);
   if (verificationStatus) r.observed.push(`Verification status: ${verificationStatus}.`);
   if (text(body?.provider_error_type)) r.observed.push(`The provider call failed with ${body.provider_error_type}.`);
   if (codes(body?.evidence)) r.observed.push(`Evidence codes: ${codes(body.evidence)}.`);

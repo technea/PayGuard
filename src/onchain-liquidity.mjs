@@ -206,3 +206,83 @@ export const coversMostLiquidity = (verifiedUsd, indexedUsd) =>
 /** Aerodrome first, then Uniswap v3; null when neither covers most of the indexed depth. */
 export const primaryVenue = (chain, indexedUsd) =>
   [chain?.aerodrome, chain?.uniswap].find(venue => venue && coversMostLiquidity(venue.liquidity_usd, indexedUsd)) || null;
+
+/**
+ * Prefer independently verified Base reserves when they cover most of the indexed
+ * eligible depth. Otherwise preserve the provider observation as a labelled fallback.
+ * This normalizer is shared by the directory and transaction preflight.
+ */
+export async function verifyLiquidityEvidenceOnChain(tokenAddress, liquidity, referencePriceUsd, options = {}) {
+  const address = lower(tokenAddress);
+  const source = liquidity && typeof liquidity === "object" ? liquidity : {};
+  const evidence = Array.isArray(source.pool_evidence) ? source.pool_evidence : [];
+  const pools = [...new Set(evidence.map(item => lower(item?.pair_address)).filter(pool => ADDRESS_RE.test(pool)))];
+  const providerDepth = Number(source.eligible_total_liquidity_usd);
+  const providerSource = typeof source.source === "string" && /(aerodrome|dexscreener|uniswap|dexpaprika)/i.test(source.source);
+  const providerFallback = reason => ({
+    ...source,
+    ...(providerDepth > 0 && providerSource
+      ? { eligible_total_liquidity_usd: Number(source.eligible_total_liquidity_usd) > 0 ? source.eligible_total_liquidity_usd : providerDepth, verification_status: "AGGREGATOR_REPORTED", provider_claim_only: true }
+      : source.verification_status === "ON_CHAIN_VERIFIED"
+        ? { verification_status: "UNVERIFIED", provider_claim_only: true }
+        : {}),
+    onchain_verification: { status: "UNVERIFIED", reason }
+  });
+  if (!ADDRESS_RE.test(address) || pools.length === 0) {
+    return providerFallback("NO_INDEXED_POOL_CANDIDATES");
+  }
+  try {
+    const reader = typeof options.reader === "function" ? options.reader : readOnChainLiquidity;
+    const readOptions = { ...options };
+    delete readOptions.reader;
+    const chain = await reader([{ address, pools, referencePriceUsd: Number(referencePriceUsd) }], readOptions);
+    const eligibleIndexedUsd = Number(source.eligible_total_liquidity_usd);
+    const reportedIndexedUsd = Number(source.reported_total_liquidity_usd);
+    const indexedUsd = eligibleIndexedUsd > 0 ? eligibleIndexedUsd : reportedIndexedUsd > 0 ? reportedIndexedUsd : 0;
+    const venue = primaryVenue(chain.get(address), indexedUsd);
+    if (!venue || !(venue.liquidity_usd > 0)) {
+      return { ...providerFallback("NO_VERIFIED_VENUE_COVERS_MOST_INDEXED_DEPTH"), onchain_verification: { status: "UNVERIFIED", reason: "NO_VERIFIED_VENUE_COVERS_MOST_INDEXED_DEPTH", checked_at: new Date(options.now ? options.now() : Date.now()).toISOString() } };
+    }
+    const normalMinUsd = Number(source.policy?.normal_min_usd ?? 200_000);
+    const lowMinUsd = Number(source.policy?.low_min_usd ?? 0);
+    const tier = venue.liquidity_usd >= normalMinUsd ? "NORMAL" :
+      venue.liquidity_usd > lowMinUsd ? "LOW" : "BLOCKED";
+    return {
+      ...source,
+      status: tier === "NORMAL" ? "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS" :
+        tier === "LOW" ? "LIQUIDITY_LOW_TIER" : "ZERO_LIQUIDITY_REPORTED",
+      liquidity_tier: tier,
+      reported_total_liquidity_usd: venue.liquidity_usd,
+      eligible_total_liquidity_usd: venue.liquidity_usd,
+      reported_top_pool_liquidity_usd: Math.max(...venue.pools.map(pool => pool.liquidity_usd)),
+      pool_count: venue.pool_count,
+      pools_total: venue.pool_count,
+      pools_with_liquidity: venue.pool_count,
+      pool_evidence: venue.pools.map(pool => ({
+        pair_address: pool.pool_address,
+        dex_id: pool.dex,
+        liquidity_usd: pool.liquidity_usd,
+        eligible_for_aggregate: true,
+        on_chain_verified: true,
+        quote_address: pool.quote_token
+      })),
+      source: venue.source,
+      verification_status: "ON_CHAIN_VERIFIED",
+      source_tier: venue.dex === "aerodrome" ? 1 : 2,
+      provider_claim_only: false,
+      observation_timestamp: venue.checked_at,
+      failure_code: null,
+      failure_codes: [],
+      evidence: [...new Set([...(source.evidence || []), "ON_CHAIN_FACTORY_AND_RESERVE_BALANCES_VERIFIED"])],
+      onchain_verification: {
+        status: "VERIFIED",
+        source: venue.source,
+        liquidity_usd: venue.liquidity_usd,
+        pool_count: venue.pool_count,
+        checked_at: venue.checked_at
+      }
+    };
+  } catch (error) {
+    return providerFallback(error?.name === "AbortError" ? "BASE_RPC_TIMEOUT" : "BASE_RPC_UNAVAILABLE");
+  }
+}
