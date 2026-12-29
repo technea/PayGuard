@@ -80,7 +80,7 @@ export function classifyLiquidity(liquidity) {
     || liquidity.status === "VERIFIED"
     || liquidity.status === "LOW_LIQUIDITY"
     || liquidity.status === "ZERO_LIQUIDITY_REPORTED"
-    || (liquidity.status === "UNVERIFIED" && validSource && typeof eligible === "number" && Number.isFinite(eligible) && eligible > 0);
+    || (["UNVERIFIED", "LIQUIDITY_REPORTED", "AGGREGATOR_REPORTED"].includes(liquidity.status) && validSource && typeof eligible === "number" && Number.isFinite(eligible) && eligible > 0);
   if (!measured) {
     return { tier: "BLOCKED", stockStatus: "UNKNOWN", detail: "Liquidity status " + (liquidity.status || "missing") + " is not a measured depth tier." };
   }
