@@ -144,7 +144,7 @@ function priceReading(body) {
 function liquidityReading(body) {
   const r = blank();
   const keys = isObject(body) ? Object.keys(body) : [];
-  const isCompact = isObject(body) && keys.length <= 4 && "verification_status" in body && "currency" in body;
+  const isCompact = isObject(body) && keys.length <= 5 && "verification_status" in body && "currency" in body && "risk_category" in body;
 
   if (isCompact) {
     const verificationStatus = text(body.verification_status) ?? "UNKNOWN";
