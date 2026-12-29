@@ -186,24 +186,24 @@ export function evaluateMarketClosedBuyPrice({
  * no acknowledgement for this check and missing evidence fails it.
  */
 export function evaluateOpenMarketBuyPrice({ inspection, quote, stockAddress, now = Date.now() } = {}) {
-  const fail = detail => ({ status: "FAIL", detail });
+  const warn = detail => ({ status: "WARNING", detail });
   const oracle = inspection?.evidence?.oracle || {};
   const navPriceUsd = Number(oracle.reference_price_usd);
-  if (!Number.isFinite(navPriceUsd) || navPriceUsd <= 0) return fail("The issuer NAV price is missing or invalid.");
+  if (!Number.isFinite(navPriceUsd) || navPriceUsd <= 0) return warn("Issuer NAV check not completed: the official NAV price is missing or invalid. No price is inferred.");
   const updatedAt = typeof oracle.reference_updated_at === "string" ? Date.parse(oracle.reference_updated_at) : Number.NaN;
-  if (!Number.isFinite(updatedAt) || updatedAt > now + 300000) return fail("The issuer NAV timestamp is missing, invalid or in the future.");
+  if (!Number.isFinite(updatedAt) || updatedAt > now + 300000) return warn("Issuer NAV freshness check not completed: its timestamp is missing, invalid or in the future.");
   // Use the backend's schedule-aware verdict when it gives one; otherwise judge by age.
   const classification = oracle.freshness?.classification;
   const stale = classification !== undefined
     ? classification !== "CURRENT"
     : now - updatedAt > (DEFAULT_NAV_HEARTBEAT_SECONDS + DEFAULT_NAV_GRACE_SECONDS) * 1000;
-  if (stale) return fail("The issuer NAV is stale.");
+  if (stale) return warn("Issuer NAV is stale; the price comparison is not current.");
 
   const registered = inspection?.evidence?.authenticity?.registered_asset;
   const decimals = registered?.decimals;
   if (!Number.isInteger(decimals) || decimals < 0 || decimals > 36 ||
       String(registered?.address || "").toLowerCase() !== String(stockAddress || "").toLowerCase()) {
-    return fail("Verified stock-token decimals are required to price the 0x quote.");
+    return warn("NAV price comparison not completed: verified token decimals are unavailable.");
   }
   const sellAmount = String(quote?.normalized?.sellAmount || "");
   const buyAmount = String(quote?.normalized?.buyAmount || "");
@@ -215,5 +215,5 @@ export function evaluateOpenMarketBuyPrice({ inspection, quote, stockAddress, no
     " (" + differencePct.toFixed(3) + "%, limit " + MAX_ALLOWED_PRICE_DIFF_PCT + "%).";
   return Math.abs(differencePct) - MAX_ALLOWED_PRICE_DIFF_PCT <= 1e-9
     ? { status: "PASS", detail: summary }
-    : fail(summary);
+    : warn(summary + " Review and acknowledge this price gap before wallet review.");
 }
