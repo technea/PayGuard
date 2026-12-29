@@ -138,9 +138,9 @@ export function inferVerificationStatus(liquidity) {
   if (src.includes("aerodrome") || src.includes("slipstream") || src.includes("uniswap")) {
     const amount = readReliableAmount(liquidity);
     if (amount === null) return VERIFICATION_STATUS.UNKNOWN;
-    return liquidity.provider_claim_only === true
-      ? VERIFICATION_STATUS.AGGREGATOR_REPORTED
-      : VERIFICATION_STATUS.ON_CHAIN_VERIFIED;
+    // A DEX name in the label says where the pool is, not that we read it on-chain
+    // (the Aerodrome figures come from the DexPaprika index). on_chain_verified is handled above.
+    return VERIFICATION_STATUS.AGGREGATOR_REPORTED;
   }
 
   return VERIFICATION_STATUS.UNKNOWN;

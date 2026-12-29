@@ -286,8 +286,8 @@ function overviewReading(data) {
   r.headline = `The directory snapshot lists ${data?.directory_total ?? 0} tokenized stocks: ${data?.with_price ?? 0} have an observed price and ${data?.with_reported_liquidity ?? 0} have provider-reported liquidity (directory status ${data?.directory_status ?? "not reported"}).`;
   const rows = list(data?.rows);
   for (const row of rows.slice(0, 5)) {
-    const liq = usd(row?.market?.liquidity?.reported_total_liquidity_usd);
-    const price = usd(row?.market?.price_usd);
+    const liq = usd(row?.liquidity_usd);
+    const price = usd(row?.price_usd);
     r.observed.push(`${row?.symbol ?? "?"}: price ${price ?? "not reported"}, reported liquidity ${liq ?? "not reported"}.`);
   }
   r.meaning.push("Rows are ordered by provider-reported liquidity. Tokens with no reported liquidity come last and are not counted as zero.", NOT_EXECUTABLE);

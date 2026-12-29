@@ -207,3 +207,9 @@ test("withDexLiquidity replaces BStocks fallback cleanly instead of mixing field
   assert.equal(liq.source_tier, 1);
   assert.equal(liq.verification_status, VERIFICATION_STATUS.AGGREGATOR_REPORTED);
 });
+
+test("a DEX name in an index label is not on-chain verification", () => {
+  const figure = { eligible_total_liquidity_usd: 9000, pool_count: 1, source: "Aerodrome/Aero pools (DexPaprika index)" };
+  assert.equal(inferVerificationStatus(figure), "AGGREGATOR_REPORTED");
+  assert.equal(inferVerificationStatus({ ...figure, on_chain_verified: true }), "ON_CHAIN_VERIFIED");
+});

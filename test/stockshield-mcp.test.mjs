@@ -255,6 +255,17 @@ test("get_stock_market_overview: coverage counts, nulls ordered last, rows from 
   assert.equal(all.data.rows.at(-1).symbol, "NVDAc");
 });
 
+test("get_stock_market_overview: short rows, paged by offset until next_offset is null", async () => {
+  const first = await callTool("get_stock_market_overview", { limit: 2 });
+  const rest = await callTool("get_stock_market_overview", { limit: 2, offset: first.data.next_offset });
+  assert.equal(first.data.next_offset, 2);
+  assert.equal(rest.data.next_offset, null);
+  assert.deepEqual([...first.data.rows, ...rest.data.rows].map(s => s.symbol), ["TSLAc", "AAPLc", "NVDAc"]);
+  assert.deepEqual(Object.keys(first.data.rows[0]), ["symbol", "contract_address", "price_usd", "liquidity_usd", "source", "verification_status"]);
+  assert.equal(rest.data.rows[0].liquidity_usd, null);
+  assert.equal(rest.data.rows[0].verification_status, "UNKNOWN");
+});
+
 test("calculate_position equals the existing calculator for equity 5000 and 2% risk", async () => {
   const r = await callTool("calculate_position", { equity: 5000, riskPct: 2, entryPrice: 100, stopLoss: 95 });
   assert.equal(r.status, "OK");
