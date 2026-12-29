@@ -22,8 +22,7 @@ const RISK = new Set([
   "PRICE_ORACLE_RISK",
   "ORACLE_STALE",
   "POSSIBLE_MANIPULATION_SIGNAL",
-  "CONTRACT_SECURITY_RISK",
-  "CONTRACT_SECURITY_CAUTION"
+  "CONTRACT_SECURITY_RISK"
 ]);
 const CONTRACT_AUDIT_STATUSES = new Set([
   "CONTRACT_SECURITY_RISK",
@@ -104,37 +103,41 @@ export function evaluateStockShieldSecurityGate({ stockAddress, inspection, cont
     if (tier) add("stock_" + key, tier.stockStatus, tier.detail + cachedNote + failureCode);
     else if (CLEAN[key].has(status)) add("stock_" + key, "PASS", "StockShield " + label + " status is " + status + "." + cachedNote);
     else if (RISK.has(status)) add("stock_" + key, "FAIL", "StockShield detected " + label + " risk: " + status + "." + failureCode);
-    else add("stock_" + key, "UNKNOWN", "StockShield " + label + " evidence is " + status + "; unknown evidence blocks the trade." + failureCode);
+    else add("stock_" + key, key === "liquidity" ? "UNKNOWN" : "WARNING", "StockShield " + label + " check not completed (" + status + "). Reason: evidence is missing or unavailable; no value is inferred." + failureCode);
   }
 
   if (audit.valid && audit.status === "NO_CONTRACT_RISK_SIGNAL_DETECTED") {
     add("stock_contract_security", "PASS",
       "The separate StockShield contract audit completed for this exact Base address and reported no risk signal; this is not proof of safety.");
+  } else if (audit.valid && audit.status === "CONTRACT_SECURITY_CAUTION") {
+    add("stock_contract_security", "WARNING", "StockShield reported a contract caution (" + audit.status + "). Review the evidence and acknowledge before proceeding.");
   } else if (audit.valid && RISK.has(audit.status)) {
     add("stock_contract_security", "FAIL", "StockShield contract audit detected " + audit.status + ".");
   } else {
-    add("stock_contract_security", "UNKNOWN",
-      "StockShield contract audit is " + audit.status + " or is not bound to the exact Base address; unknown audit evidence blocks the trade.");
+    add("stock_contract_security", "WARNING",
+      "Contract security check not completed (" + audit.status + "). Reason: the audit is unavailable, incomplete or not bound to the exact Base address. Review and acknowledge this unknown evidence before proceeding.");
   }
 
   // Always reported. A missing value is UNKNOWN, never PASS.
   const restrictions = audit.valid && audit.status !== "UNVERIFIED" ? contractSecurity.body : null;
   const taxNumber = value => typeof value === "number" && Number.isFinite(value) && value >= 0;
   if (!restrictions || typeof restrictions.paused !== "boolean") {
-    add("token_restrictions", "UNKNOWN", "Pause and transfer-tax evidence is incomplete. Unknown evidence blocks the trade.");
+    add("token_restrictions", "WARNING", "Pause or transfer-tax check not completed. Reason: required contract evidence is missing; no zero-tax or unpaused claim is made. Review and acknowledge.");
   } else if (restrictions.paused || restrictions.buy_tax_pct > 0 || restrictions.sell_tax_pct > 0) {
     add("token_restrictions", "FAIL", "The token is paused or charges a transfer tax. That blocks every liquidity tier.");
   } else if (!taxNumber(restrictions.buy_tax_pct) || !taxNumber(restrictions.sell_tax_pct)) {
-    add("token_restrictions", "UNKNOWN", "Transfer-tax evidence is incomplete. Unknown evidence blocks the trade.");
+    add("token_restrictions", "WARNING", "Transfer-tax check not completed. Reason: a numeric tax result is unavailable; no zero-tax claim is made. Review and acknowledge.");
   } else {
     add("token_restrictions", "PASS", "The token is not paused and both transfer taxes are zero.");
   }
 
-  const blockedBy = checks.filter(item => item.status !== "PASS" && item.status !== "LOW").map(item => item.id);
+  const blockedBy = checks.filter(item => !["PASS", "LOW", "WARNING"].includes(item.status)).map(item => item.id);
+  const warningIds = checks.filter(item => item.status === "WARNING").map(item => item.id);
   return {
-    status: blockedBy.length ? "BLOCKED" : "PASS",
+    status: blockedBy.length ? "BLOCKED" : warningIds.length ? "WARNING" : "PASS",
     checks,
     blockedBy,
+    warningIds,
     identity: {
       status: authenticity.status || "NOT_CHECKED",
       address: address(registered.address),
