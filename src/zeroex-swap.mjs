@@ -1361,7 +1361,7 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
         ...acknowledgedStockSecurity,
         status: riskWarningsAcknowledged ? "PASS" : "WARNING",
         blockedBy: [],
-        checks: originalStockSecurity.checks.map(item => item.id === "stock_oracle"
+        checks: acknowledgedStockSecurity.checks.map(item => item.id === "stock_oracle"
           ? { ...item, status: "PASS", detail: "Issuer NAV is held for the exact market-closed state. The firm 0x quote is within the configured NAV difference limit; explicit user confirmation is still required." }
           : item)
       }
