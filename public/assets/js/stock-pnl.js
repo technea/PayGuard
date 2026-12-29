@@ -1239,7 +1239,7 @@
           "Difference: " + (typeof price.priceDifferencePct === "number" ? price.priceDifferencePct.toFixed(3) + "%" : "unavailable"),
           "The NAV comparison is incomplete or the market is closed. Other hard safety checks still apply.",
           "Confirm this price evidence before wallet review?"
-        ].join("\\n"))) throw new Error("Market-closed NAV confirmation declined. No wallet request was made.");
+        ].join("\n"))) throw new Error("Market-closed NAV confirmation declined. No wallet request was made.");
         gate = await fetchFreshBuyGate(stock, context.usdcAmount, { marketClosedPriceAcknowledged: true });
       }
       if (gate.lowLiquidity && !["LOW_RISK", "BLOCKED"].includes(gate.lowLiquidity.tier) && gate.lowLiquidity.acknowledged !== true) {
@@ -1272,7 +1272,7 @@
           ...pending.map(check => check.id + ": " + check.detail),
           "These warnings do not by themselves reject the buy. All hard contract, quote and transaction checks remain active.",
           "Acknowledge these warnings before wallet review?"
-        ].join("\\n"))) throw new Error("StockShield risk acknowledgement declined. No wallet request was made.");
+        ].join("\n"))) throw new Error("StockShield risk acknowledgement declined. No wallet request was made.");
         gate = await fetchFreshBuyGate(stock, context.usdcAmount, {
           lowLiquidityAcknowledged: gate.lowLiquidity?.acknowledged === true,
           marketClosedPriceAcknowledged: gate.marketClosedPriceCheck?.acknowledged === true,
@@ -1335,7 +1335,10 @@
           throw new Error("The on-chain USDC allowance does not equal the exact requested amount. Purchase blocked.");
         }
         updateWalletTransaction(walletAddress, approvalHash, "CONFIRMED");
-        gate = await fetchFreshBuyGate(stock, context.usdcAmount);
+        gate = await fetchFreshBuyGate(stock, context.usdcAmount, {
+          marketClosedPriceAcknowledged: gate.marketClosedPriceCheck?.acknowledged === true,
+          lowLiquidityAcknowledged: gate.lowLiquidity?.acknowledged === true
+        });
         helpers.assertReadyBuyGate(gate, {
           walletAddress,
           stockAddress: context.stockAddress,
