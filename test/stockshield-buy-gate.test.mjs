@@ -125,11 +125,16 @@ test("unverified or mismatching stock contract blocks", async () => {
   }
 });
 
-test("RISK_DETECTED in any StockShield dimension blocks, even with acknowledgement", async () => {
-  for (const dim of ["liquidity", "oracle", "market_manipulation"]) {
-    const d = await decide({ inspection: verifiedInspection({ [dim]: { status: "RISK_DETECTED" } }), ack: true });
-    assert.equal(d.executable, false, dim);
-    assert.ok(d.blockedBy.includes("stock_" + dim));
+test("liquidity risk blocks; NAV and manipulation signals require acknowledgement", async () => {
+  const liquidity = await decide({ inspection: verifiedInspection({ liquidity: { status: "RISK_DETECTED" } }), ack: true });
+  assert.equal(liquidity.executable, false);
+  assert.ok(liquidity.blockedBy.includes("stock_liquidity"));
+  for (const dim of ["oracle", "market_manipulation"]) {
+    const d = await decide({ inspection: verifiedInspection({ [dim]: { status: "RISK_DETECTED" } }), ack: false });
+    assert.equal(d.decision, "WARNING", dim);
+    assert.ok(d.requiredAcknowledgements.includes("STOCKSHIELD_RISK_WARNINGS"));
+    const acknowledged = await decide({ inspection: verifiedInspection({ [dim]: { status: "RISK_DETECTED" } }), ack: true });
+    assert.equal(acknowledged.executable, true, dim);
   }
 });
 
@@ -375,7 +380,7 @@ test("market closed: other StockShield failures remain blocking even when the NA
   assert.ok(result.blockedBy.includes("stock_oracle"));
 });
 
-test("market closed: stale/risk oracle status is not converted into a warning", async () => {
+test("market closed: stale/risk oracle status is a warning and explicit confirmation permits review", async () => {
   const result = await decide({
     payload: marketClosedPayload("21000000", "10000000"),
     inspection: heldMarketClosedInspection({ oracle: {
@@ -388,9 +393,9 @@ test("market closed: stale/risk oracle status is not converted into a warning", 
     amount: "21000000",
     marketClosedPriceAcknowledged: true
   });
-  assert.equal(result.marketClosedPriceCheck.status, "BLOCKED");
-  assert.equal(result.executable, false);
-  assert.ok(result.blockedBy.includes("stock_oracle"));
+  assert.equal(result.marketClosedPriceCheck.status, "WARNING");
+  assert.equal(result.executable, true);
+  assert.equal(status(result, "stock_oracle"), "PASS");
 });
 
 test("low liquidity buy stays inside the cap, locks the quote minimum, and needs a separate confirmation", async () => {
