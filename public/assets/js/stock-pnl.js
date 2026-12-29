@@ -1489,11 +1489,13 @@
           ? (gate.executionEnabled && stockBuyFeatureFlags.sellExecutionEnabled
               ? "All quote and security checks passed. The sale still requires separate approval (if needed), simulation, your confirmation and wallet signing."
               : "Quote is eligible, but sell wallet execution is disabled by the deployment feature flag.")
-          : "Sale blocked until every required identity, market, allowance, route and simulation check passes."
+          : (gate.decision === "WARNING"
+              ? "A separate risk acknowledgement is required before wallet review. All hard safety checks remain active."
+              : "Sale blocked until every required identity, market, allowance, route and simulation check passes.")
       ].join("\n");
       const hardBlocked = (gate.checks || []).some(check => check.status === "UNKNOWN" || check.status === "FAIL");
-      const lowSellReviewable = Boolean(low) && low.acknowledged !== true && !hardBlocked;
-      const riskWarningsReviewable = !hardBlocked &&
+      const lowSellReviewable = Boolean(gate.quote) && Boolean(low) && low.acknowledged !== true && !hardBlocked;
+      const riskWarningsReviewable = Boolean(gate.quote) && !hardBlocked &&
         (gate.checks || []).some(check => check.id === "risk_evidence_confirmation" && check.status === "WARNING");
       if (gate.quoteReady || lowSellReviewable || riskWarningsReviewable) {
         latestSellContext = {
