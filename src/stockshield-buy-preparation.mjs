@@ -156,13 +156,18 @@ export async function prepareStockBuyQuote(input = {}, options = {}) {
   // state and every other security check passes, except that stock liquidity may remain
   // UNKNOWN. Liquidity UNKNOWN is surfaced as an explicit warning and acknowledgement;
   // only hard quote-integrity failures and unrelated security gates block before 0x.
+  const liquidityCheck = stockSecurity.checks.find(item => item.id === "stock_liquidity");
+  const liquidityIntegrityFailure = liquidityCheck?.status === "UNKNOWN" &&
+    /hard quote-integrity check failed/i.test(liquidityCheck.detail || "");
   const heldMarketClosedOracleReviewable = isHeldMarketClosedNav(inspection) &&
-    stockSecurity.checks.some(item => item.id === "stock_oracle" && ["UNKNOWN", "WARNING"].includes(item.status)) &&
-    stockSecurity.checks.every(item => item.id === "stock_oracle"
-      ? ["UNKNOWN", "WARNING"].includes(item.status)
-      : (["PASS", "WARNING"].includes(item.status) || (item.id === "stock_liquidity" && (item.status === "UNKNOWN" || item.status === "LOW"))));
-  if (stockSecurity.blockedBy.length > 0 && !heldMarketClosedOracleReviewable) {
-    return blockedBySecurityGate(stockSecurity, featureFlags);
+    stockSecurity.checks.some(item => item.id === "stock_oracle" && ["UNKNOWN", "WARNING"].includes(item.status));
+  const blockingIds = stockSecurity.blockedBy.filter(id => {
+    if (id === "stock_liquidity" && !liquidityIntegrityFailure) return false;
+    if (id === "stock_oracle" && heldMarketClosedOracleReviewable) return false;
+    return true;
+  });
+  if (blockingIds.length > 0) {
+    return blockedBySecurityGate({ ...stockSecurity, blockedBy: blockingIds }, featureFlags);
   }
 
   const quote = await quoteInspector({
