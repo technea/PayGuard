@@ -238,7 +238,7 @@ export async function withDexLiquidity(payload, options = {}) {
       liquidity.provider_claim_only = true;
     }
 
-    if (liquidity === existingLiquidity && !venue) return stock;
+    if (!venue && (!value || hasBackendMultiSourceLiquidity(stock))) return stock;
     return {
       ...stock,
       market: {
