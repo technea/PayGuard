@@ -8,7 +8,7 @@ const OTHER = "0x9999999999999999999999999999999999999999";
 function inspection(overrides = {}) {
   return {
     evidence: {
-      authenticity: { status: "VERIFIED", registered_asset: { address: STOCK, symbol: "AAPLc", decimals: 8 } },
+      authenticity: { status: "VERIFIED", chain_id: 8453, token_address: STOCK, registered_asset: { address: STOCK, symbol: "AAPLc", decimals: 8 } },
       liquidity: { status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS" },
       oracle: { status: "NO_DIVERGENCE_DETECTED" },
       market_manipulation: { status: "NO_ABNORMAL_MARKET_SIGNAL" },
