@@ -102,7 +102,10 @@ test("StockShield visible copy is specific to Base tokenized stocks and verifica
   assert.match(html, /Base pool liquidity/);
   assert.match(html, /BASE LIQUIDITY/);
   assert.match(html, /Base pool liquidity is shown when available/);
-  assert.doesNotMatch(script, /BStocks|DexScreener|provider-reported|Provider source|Pool-source error type|Base pool source status|Total reported Base pool liquidity|liquidity reports/i);
+  assert.doesNotMatch(script, /BStocks|DexScreener|Provider source|Pool-source error type|Base pool source status|Total reported Base pool liquidity|liquidity reports/i);
+  assert.match(script, /Eligible verified Base liquidity/);
+  assert.match(script, /Liquidity risk category/);
+  assert.match(script, /Provider-reported pool liquidity \(not independently verified\)/);
   const calculatorUi = readFileSync(new URL("../public/assets/js/calculators-ui.js", import.meta.url), "utf8");
   assert.match(calculatorUi, /Base pool liquidity is not available/);
   assert.doesNotMatch(calculatorUi, /aggregate reported liquidity|Top reported liquidity observations|Reported liquidity is not available/i);
