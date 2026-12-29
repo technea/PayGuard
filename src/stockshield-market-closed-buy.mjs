@@ -186,6 +186,7 @@ export function evaluateMarketClosedBuyPrice({
  * no acknowledgement for this check and missing evidence fails it.
  */
 export function evaluateOpenMarketBuyPrice({ inspection, quote, stockAddress, now = Date.now() } = {}) {
+  const fail = detail => ({ status: "FAIL", detail });
   const warn = detail => ({ status: "WARNING", detail });
   const oracle = inspection?.evidence?.oracle || {};
   const navPriceUsd = Number(oracle.reference_price_usd);
