@@ -8,6 +8,7 @@ const script = readFileSync(new URL("../public/assets/js/stockshield.js", import
 const css = readFileSync(new URL("../public/assets/css/stockshield.css", import.meta.url), "utf8");
 const theme = readFileSync(new URL("../public/assets/css/afterbook-stockshield.css", import.meta.url), "utf8");
 const shell = readFileSync(new URL("../public/assets/js/dashboard-shell.js", import.meta.url), "utf8");
+const workspaceNavCss = readFileSync(new URL("../public/assets/css/payguard-workspace-nav.css", import.meta.url), "utf8");
 
 test("Market retains URL Analysis and token analysis routes", () => {
   assert.match(html, /<h1 id="page-title">Base tokenized stocks<\/h1>/);
@@ -87,7 +88,7 @@ test("dedicated StockShield Agent page uses existing deterministic inspection an
   assert.match(agent, /\/api\/stockshield\/inspect\?address=/);
   assert.match(agent, /\/api\/stockshield\/chat/);
   assert.match(agent, /DETERMINISTIC VERDICT/);
-  assert.match(agent, /NO SIGNING/);
+  assert.match(agent, /READ-ONLY/);
   assert.match(agent, /key==="liquidity"\?"":" · "\+provenance\(value\)/);
   assert.match(agent, /Base pool liquidity matched to the token address/);
   assert.doesNotMatch(agent, /eth_sendTransaction|personal_sign|wallet\.request/);
@@ -161,4 +162,11 @@ test("URL Analysis, StockShield and Agent are separate top-level dashboards", ()
   assert.match(agent, /href="\/dashboard"/);
   assert.match(agent, /href="\/stockshield"/);
   assert.match(agent, /href="\/agent" aria-current="page"/);
+});
+
+
+test("StockShield dashboard content has no extra top gap or top padding", () => {
+  assert.ok(workspaceNavCss.includes("body.pg-stockshield-workspace .ss-main {"));
+  assert.ok(workspaceNavCss.includes("padding-block-start: 0 !important;"));
+  assert.ok(workspaceNavCss.includes("body.pg-stockshield-workspace .ss-main > .ss-intro {"));
 });

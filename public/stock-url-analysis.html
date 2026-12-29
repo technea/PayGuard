@@ -296,9 +296,9 @@ button,input {font-family:var(--ui)}
 </style>
 
   <link rel="stylesheet" href="/assets/css/base-product-ui.css?v=base-cockpit-v1">
-<link rel="stylesheet" href="/assets/css/payguard-workspace-nav.css?v=workspace-nav-v4">
-<script src="/assets/js/dashboard-shell.js?v=icon-only-theme-20261219" defer></script>
-  <link rel="stylesheet" href="/assets/css/payguard-design-system.css?v=geist-type-20261228">
+<link rel="stylesheet" href="/assets/css/payguard-workspace-nav.css?v=workspace-mobile-switcher-20261228">
+<script src="/assets/js/dashboard-shell.js?v=back-home-20261228" defer></script>
+  <link rel="stylesheet" href="/assets/css/payguard-design-system.css?v=back-home-20261228">
   <style id="stock-url-analysis-page-header-theme">
     .stock-url-heading-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}
     .stock-url-theme-toggle{width:40px;min-width:40px;min-height:40px;padding:8px;gap:0;flex:none}
@@ -320,23 +320,27 @@ button,input {font-family:var(--ui)}
   <div class="rail-card rail-note"><p>Public-information checks only. PayGuard does not sign or send transactions.</p></div>
 </aside>
 <main class="workspace">
-<section class="panel hero">
+<section class="panel hero pg-page-header">
   <div class="hero-copy">
     <div class="stock-url-heading-row">
-    <span class="eyebrow-pill">ISSUER DOMAIN VERIFICATION</span>
+    <span class="eyebrow-pill pg-page-eyebrow">ISSUER VERIFICATION</span>
     <button class="pg-theme-toggle stock-url-theme-toggle" id="stock-url-theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false" title="Switch to dark mode">
       <svg class="pg-theme-icon pg-theme-icon-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg>
     </button>
   </div>
     <h1>Stock URL Analysis</h1>
-    <p>Review a company or issuer website for official-domain matches and lookalike signals. A verified domain alone does not authenticate a Base token, backing, custody, reserves, pool liquidity or an investment offer. Live checks send the registrable domain to RDAP, DNS and certificate sources; configured reputation providers receive a redacted URL with query values withheld. The target website is never opened.</p>
+    <p>Verify company domains against official issuer records and flag lookalikes. The target website is never opened.</p>
   </div>
-  <div class="metrics">
-    <div class="metric"><small>ISSUER REGISTRY</small><strong id="metric-registry" class="pass">AWAITING ANALYSIS</strong></div>
-    <div class="metric"><small>HOST CATEGORY</small><strong id="metric-host">NOT CHECKED</strong></div>
-    <div class="metric"><small>CHECK SET</small><strong>5-STAGE · READ-ONLY</strong></div>
+  <div class="pg-page-meta" aria-label="Workspace mode">
+    <span class="pg-page-pill">BASE · 8453</span>
+    <span class="pg-page-pill">READ-ONLY</span>
   </div>
 </section>
+<div class="metrics pg-stock-url-metrics" aria-label="Issuer analysis summary">
+  <div class="metric"><small>ISSUER REGISTRY</small><strong id="metric-registry" class="pass">AWAITING ANALYSIS</strong></div>
+  <div class="metric"><small>HOST CATEGORY</small><strong id="metric-host">NOT CHECKED</strong></div>
+  <div class="metric"><small>CHECK SET</small><strong>5-STAGE · READ-ONLY</strong></div>
+</div>
 <section class="panel input-panel">
   <label class="field-label" for="target-url-input">COMPANY / ISSUER WEBSITE</label>
   <form id="audit-form" class="input-row">
@@ -490,6 +494,6 @@ paint();postFrameHeight();
 })();
 </script>
 <payguard-footer></payguard-footer>
-<script src="/assets/js/site-footer.js?v=1" defer></script>
+<script src="/assets/js/site-footer.js?v=2" defer></script>
 </body>
 </html>

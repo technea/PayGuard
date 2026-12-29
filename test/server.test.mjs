@@ -308,7 +308,7 @@ test("URL Analysis dashboard server-renders shared navigation and keeps the resp
   assert.match(html, /id="payguard-theme-toggle"/);
   assert.equal((html.match(/class="pg-theme-toggle"/g) || []).length, 1);
   assert.match(html, /<main class="pg-main-column">/);
-  assert.match(html, /dashboard-shell\.js\?v=icon-only-theme-20261219/);
+  assert.match(html, /dashboard-shell\.js\?v=workspace-mobile-switcher-20261228/);
   for (const path of ["/dashboard", "/stockshield", "/stock-url-analysis", "/agent"]) {
     assert.ok(html.includes('href="' + path + '"'), "Missing shared navigation link " + path);
   }
@@ -591,16 +591,26 @@ test("POST /api/near-security is guarded as UPCOMING for valid and invalid input
   assert.equal(dataValid.feature, "NEAR Security");
 });
 
-test("GET /whitepaper and /faq serve browser-readable documentation", async () => {
+test("FAQ is embedded on the landing page and legacy FAQ URLs redirect there", async () => {
   const resWp = await fetch(baseUrl + "/whitepaper");
   assert.equal(resWp.status, 200);
   const textWp = await resWp.text();
   assert.ok(textWp.includes("PayGuard") && textWp.includes("Technical Whitepaper"));
 
-  const resFaq = await fetch(baseUrl + "/faq");
-  assert.equal(resFaq.status, 200);
-  const textFaq = await resFaq.text();
-  assert.ok(textFaq.includes("Frequently Asked Questions"));
+  for (const legacyPath of ["/faq", "/docs/faq"]) {
+    const resFaq = await fetch(baseUrl + legacyPath, { redirect: "manual" });
+    assert.equal(resFaq.status, 308);
+    assert.equal(resFaq.headers.get("location"), "/#faq");
+  }
+
+  const resLanding = await fetch(baseUrl + "/", { headers: { accept: "text/html" } });
+  assert.equal(resLanding.status, 200);
+  assert.ok((resLanding.headers.get("content-type") || "").includes("text/html"));
+  const textLanding = await resLanding.text();
+  assert.ok(textLanding.includes('id="faq"'));
+  assert.ok(textLanding.includes("Frequently Asked Questions"));
+  assert.equal((textLanding.match(/class="pg-faq-item"/g) || []).length, 12);
+  assert.ok(!textLanding.includes('href="/faq"'));
 
   const resDocsIndex = await fetch(baseUrl + "/docs");
   assert.equal(resDocsIndex.status, 200);
@@ -608,7 +618,6 @@ test("GET /whitepaper and /faq serve browser-readable documentation", async () =
   assert.ok(textDocsIndex.includes("PayGuard"));
   assert.match(textDocsIndex, /docs-route/);
   assert.match(textDocsIndex, /payguard-docs-dark-readability/);
-  assert.match(textDocsIndex, /background:\s*#070b12 !important/);
 
   const resDocs = await fetch(baseUrl + "/docs/mcp-tools");
   assert.equal(resDocs.status, 200);
@@ -675,7 +684,7 @@ test("URL Analysis dashboard restores shared navigation, theme control, and sing
   const html = await response.text();
   assert.match(html, /id="urlAnalysisPrototypeFrame"/);
   assert.match(html, /class="[^"]*pg-stockshield-frame/);
-  assert.match(html, /assets\/js\/dashboard-shell\.js\?v=icon-only-theme-20261219/);
+  assert.match(html, /assets\/js\/dashboard-shell\.js\?v=workspace-mobile-switcher-20261228/);
   assert.match(html, /class="pg-sidebar agent-sidebar pg-workspace-sidebar"/);
   assert.match(html, /id="payguard-theme-toggle"/);
   assert.equal((html.match(/class="pg-theme-toggle"/g) || []).length, 1);

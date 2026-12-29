@@ -21,8 +21,8 @@
     </style>
     <footer>
       <div class="grid">
-        ${column("Security Platform", link("/stockshield", "StockShield") + link("/agentic", "Connect an AI agent") + link("/stock-pnl", "Stock P&amp;L") + link("/dashboard", "URL Analysis"))}
-        ${column("Intelligence &amp; Docs", link("/whitepaper", "Whitepaper") + link("/docs/api-reference", "API Reference") + link("/faq", "Frequently Asked Questions"))}
+        ${column("Security Platform", link("/dashboard#agent", "StockShield") + link("/agentic", "Connect an AI agent") + link("/dashboard", "Stock P&amp;L") + link("/dashboard#agent", "URL Analysis"))}
+        ${column("Intelligence &amp; Docs", link("/whitepaper", "Whitepaper") + link("/docs/api-reference", "API Reference") + link("/#faq", "Frequently Asked Questions"))}
         ${column("Ecosystem", link("https://base.org", "Base Ecosystem", true) + link("/health", "System Health", true) + link("https://github.com/technea/PayGuard", "GitHub Repository", true))}
         ${column("Security Commitment", "<li>Verify Before You Trust</li><li>Your Wallet, Your Keys</li><li>You Approve Every Transaction</li>")}
       </div>

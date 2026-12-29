@@ -30,7 +30,16 @@
       if (frame.contentWindow) frame.contentWindow.postMessage({ type: "payguard-theme", theme }, location.origin);
     });
   };
-  const sidebarMarkup = '<div class="pg-sidebar-brand"><img class="pg-sidebar-brand-mark" src="/assets/payguard-mark.svg" alt="PayGuard" width="36" height="36"><span><strong>PAYGUARD</strong><small>WEB3 SECURITY CHECKS</small></span></div><div class="pg-sidebar-label">WORKSPACES</div>';
+  const sidebarMarkup = '<div class="pg-sidebar-brand"><img class="pg-sidebar-brand-mark" src="/assets/payguard-mark.svg?v=base-blue-20261219" alt="PayGuard" width="36" height="36"><span><strong>PAYGUARD</strong><small>WEB3 SECURITY CHECKS</small></span><div class="pg-sidebar-brand-actions"></div></div><div class="pg-sidebar-label">WORKSPACES</div>';
+  const sidebarBrandSubtitles = Object.freeze({
+    "/dashboard": "PHISHING & URL INTELLIGENCE",
+    "/stock-url-analysis": "ISSUER DOMAIN VERIFICATION"
+  });
+  const applySidebarBrandSubtitle = (sidebar, activePath) => {
+    const subtitle = sidebarBrandSubtitles[activePath];
+    const label = sidebar?.querySelector(".pg-sidebar-brand small");
+    if (subtitle && label) label.textContent = subtitle;
+  };
   const workspaceLinks = [
     ["/dashboard", "URL Analysis", '<a class="pg-sidebar-link pg-workspace-link" href="/dashboard"><span>URL Analysis</span></a>'],
     ["/stockshield", "StockShield", '<a class="pg-sidebar-link pg-workspace-link" href="/stockshield"><span>StockShield</span></a>'],
@@ -52,6 +61,7 @@
     aside.innerHTML = sidebarMarkup +
       '<nav class="pg-sidebar-route-links pg-workspace-nav" aria-label="Workspaces">' + links + '</nav>' +
       '<div class="pg-sidebar-foot"><strong>BASE MAINNET · 8453</strong>Read-only security checks. No signing or transaction execution.</div>';
+    applySidebarBrandSubtitle(aside, activePath);
     return aside;
   };
   const addThemeButton = (host) => {
@@ -67,12 +77,49 @@
     button.addEventListener("click", () => applyTheme(root.dataset.theme === "dark" ? "light" : "dark"));
     button.dataset.themeToggleBound = "true";
   };
+  const addMobileWorkspaceSwitcher = (sidebar) => {
+    if (!sidebar || sidebar.querySelector(".pg-mobile-workspace-switcher")) return;
+    const activePath = location.pathname.replace(/\/+$/, "") || "/";
+    const active = workspaceLinks.find(([href]) => href === activePath) || workspaceLinks[0];
+    const links = workspaceLinks.map(([href, , markup]) => {
+      let item = markup.replace("pg-sidebar-link pg-workspace-link", "pg-sidebar-link pg-mobile-workspace-link");
+      if (href === active[0]) item = item.replace("<a ", '<a aria-current="page" ');
+      return item;
+    }).join("");
+    const selector = document.createElement("details");
+    selector.className = "pg-mobile-workspace-switcher";
+    selector.innerHTML = '<summary aria-label="Switch workspace"><strong>' + active[1].replace("&", "&amp;") + '</strong><span class="pg-mobile-workspace-chevron" aria-hidden="true"></span></summary><nav class="pg-mobile-workspace-menu" aria-label="Choose workspace">' + links + '</nav>';
+    sidebar.appendChild(selector);
+  };
+  const addSidebarThemeButton = (sidebar) => {
+    addMobileWorkspaceSwitcher(sidebar);
+    const brand = sidebar?.querySelector(".pg-sidebar-brand");
+    if (!brand) return;
+    let actions = brand.querySelector(".pg-sidebar-brand-actions");
+    if (!actions) {
+      actions = document.createElement("div");
+      actions.className = "pg-sidebar-brand-actions";
+      brand.appendChild(actions);
+    }
+    if (!actions.querySelector(".pg-back-home-link")) {
+      const homeLink = document.createElement("a");
+      homeLink.className = "pg-back-home-link";
+      homeLink.href = "/";
+      homeLink.setAttribute("aria-label", "Back to home");
+      homeLink.setAttribute("title", "Back to home");
+      homeLink.innerHTML = '<svg class="pg-home-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M15 18l-6-6 6-6"></path></svg><span class="pg-home-label">Home</span>';
+      actions.prepend(homeLink);
+    }
+    addThemeButton(actions);
+    actions.querySelector(".pg-theme-toggle")?.classList.add("pg-sidebar-theme-toggle");
+  };
   const makeDashboardShell = () => {
     const shell = document.querySelector(".workspace-shell");
     const header = shell?.querySelector(".brand-header");
     const intro = shell?.querySelector(".workspace-intro");
     const matrix = shell?.querySelector(".control-matrix");
     if (!shell || !header || !intro || !matrix) return;
+    document.body.classList.add("pg-unified-workspace");
     // Support both the server-rendered dashboard shell and legacy pages that
     // still need their navigation and main-column wrappers mounted at runtime.
     matrix.querySelectorAll(".module-nav-bar").forEach((nav) => nav.remove());
@@ -82,6 +129,7 @@
       aside = createWorkspaceSidebar("/dashboard");
       header.after(aside);
     }
+    applySidebarBrandSubtitle(aside, "/dashboard");
     if (!main) {
       main = document.createElement("main");
       main.className = "pg-main-column";
@@ -110,47 +158,65 @@
         urlAnalysisFrame.style.height = Math.max(700, Math.min(18000, Math.ceil(height + 8))) + "px";
       }
     });
-    addThemeButton(header.querySelector(".telemetry-bar"));
+    addSidebarThemeButton(aside);
   };
   const makeStockShieldShell = () => {
     const shell = document.querySelector(".ss-shell");
-    const header = shell?.querySelector(".ss-topbar");
     const main = shell?.querySelector(".ss-main");
-    if (!shell || !header || !main || shell.querySelector(".pg-sidebar")) return;
-    const aside = createWorkspaceSidebar("/stockshield");
-    shell.insertBefore(aside, header);
-    const topNav = header.querySelector(".ss-topnav");
+    if (!shell || !main) return;
+    document.body.classList.add("pg-unified-workspace", "pg-stockshield-workspace");
+    let aside = shell.querySelector(".pg-workspace-sidebar");
+    if (!aside) {
+      // The StockShield section uses the same workspace menu as every other route.
+      aside = createWorkspaceSidebar("/stockshield");
+      shell.insertBefore(aside, main);
+    }
+    const topNav = shell.querySelector(".ss-topbar .ss-topnav");
     topNav?.querySelectorAll("a").forEach((link) => link.remove());
-    addThemeButton(topNav);
+    addSidebarThemeButton(aside);
   };
   const makeStockUrlAnalysisShell = () => {
     const layout = document.querySelector(".app > .layout");
     const rail = layout?.querySelector(":scope > .rail");
     const workspace = layout?.querySelector(":scope > .workspace");
-    if (!layout || !rail || !workspace || layout.querySelector(".pg-sidebar")) return;
+    if (!layout || !workspace) return;
+    document.body.classList.add("pg-unified-workspace");
     layout.classList.add("pg-stock-url-layout");
-    rail.replaceWith(createWorkspaceSidebar("/stock-url-analysis"));
+    let sidebar = layout.querySelector(":scope > .pg-workspace-sidebar");
+    if (!sidebar && rail) {
+      sidebar = createWorkspaceSidebar("/stock-url-analysis");
+      rail.replaceWith(sidebar);
+    }
+    applySidebarBrandSubtitle(sidebar, "/stock-url-analysis");
+    addSidebarThemeButton(sidebar);
   };
   const makeAgentShell = () => {
     const route = location.pathname.replace(/\/+$/, "") || "/";
     if (route !== "/agent") return;
     const workspaceShell = document.querySelector("body > .workspace-shell");
     if (workspaceShell) {
-      document.body.classList.add("pg-agent-workspace");
-      const existing = workspaceShell.querySelector(":scope > .pg-sidebar");
-      if (existing) existing.replaceWith(createWorkspaceSidebar("/agent"));
-      else workspaceShell.prepend(createWorkspaceSidebar("/agent"));
-      addThemeButton(workspaceShell.querySelector(".telemetry-bar"));
+      document.body.classList.add("pg-unified-workspace", "pg-agent-workspace");
+      let sidebar = workspaceShell.querySelector(":scope > .pg-sidebar");
+      if (sidebar) sidebar.replaceWith(createWorkspaceSidebar("/agent"));
+      else {
+        sidebar = createWorkspaceSidebar("/agent");
+        workspaceShell.prepend(sidebar);
+      }
+      addSidebarThemeButton(sidebar);
       return;
     }
     const topbar = document.querySelector("body > .topbar");
     const page = document.querySelector("body > .page-wrap");
     if (!topbar || !page) return;
-    document.body.classList.add("pg-agent-workspace");
+    document.body.classList.add("pg-unified-workspace", "pg-agent-workspace");
     topbar.querySelector(".workspace-nav")?.remove();
-    const existing = document.querySelector("body > .pg-sidebar");
-    if (existing) existing.replaceWith(createWorkspaceSidebar("/agent"));
-    else topbar.after(createWorkspaceSidebar("/agent"));
+    let sidebar = document.querySelector("body > .pg-sidebar");
+    if (sidebar) sidebar.replaceWith(createWorkspaceSidebar("/agent"));
+    else {
+      sidebar = createWorkspaceSidebar("/agent");
+      topbar.after(sidebar);
+    }
+    addSidebarThemeButton(sidebar);
   };
   const makeStockPnlShell = () => {
     const route = location.pathname.replace(/\/+$/, "") || "/";
@@ -158,14 +224,16 @@
     const topbar = document.querySelector("body > .topbar");
     const page = document.querySelector("body > .page-wrap");
     if (!topbar || !page) return;
-    document.body.classList.add("pg-agent-workspace");
-    const existing = document.querySelector("body > .pg-sidebar");
-    if (existing) existing.replaceWith(createWorkspaceSidebar("/stock-pnl"));
-    else topbar.after(createWorkspaceSidebar("/stock-pnl"));
-    const sidebar = document.querySelector("body > .pg-sidebar");
-    const foot = sidebar?.querySelector(".pg-sidebar-foot");
+    document.body.classList.add("pg-unified-workspace", "pg-agent-workspace");
+    let sidebar = document.querySelector("body > .pg-sidebar");
+    if (sidebar) sidebar.replaceWith(createWorkspaceSidebar("/stock-pnl"));
+    else {
+      sidebar = createWorkspaceSidebar("/stock-pnl");
+      topbar.after(sidebar);
+    }
+    const foot = sidebar.querySelector(".pg-sidebar-foot");
     if (foot) foot.innerHTML = "<strong>BASE MAINNET · 8453</strong>Wallet stays non-custodial. Each transaction requires your approval.";
-    addThemeButton(topbar.querySelector(".top-actions"));
+    addSidebarThemeButton(sidebar);
   };
   const makeCalculatorShell = () => {
     const app = document.querySelector(".calc-app");

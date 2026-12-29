@@ -37,6 +37,35 @@ test("a failed read keeps the existing value and is not cached", async () => {
   assert.equal(store.size, 0);
 });
 
+
+test("backend DexScreener and Aerodrome liquidity is preserved without a browser-only overwrite", async () => {
+  const stockAddress = address(9);
+  let fetchCalls = 0;
+  const backendStock = {
+    contract_address: stockAddress,
+    market: {
+      price_usd: 10,
+      status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS",
+      liquidity: {
+        status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS",
+        reported_total_liquidity_usd: 375000,
+        eligible_total_liquidity_usd: 320000,
+        pool_count: 3,
+        source: "DexScreener Base token pairs + Aerodrome pools (DexPaprika index)",
+        sources_checked: { dexscreener: "OK", aerodrome: "AVAILABLE_KEYLESS_LIMITED" }
+      }
+    }
+  };
+  const out = await withDexLiquidity({ stocks: [backendStock] }, {
+    fetchImpl: async () => { fetchCalls += 1; throw new Error("must not fetch"); },
+    store: new Map()
+  });
+  assert.equal(fetchCalls, 0);
+  assert.equal(out.stocks[0].market.liquidity.reported_total_liquidity_usd, 375000);
+  assert.equal(out.stocks[0].market.liquidity.eligible_total_liquidity_usd, 320000);
+  assert.equal(out.stocks[0].market.liquidity.source, backendStock.market.liquidity.source);
+});
+
 test("liquidity is filled into the list and the summary", async () => {
   const api = dex([pool(address(7), 500)]);
   const out = await withDexLiquidity({ stocks: [{ contract_address: address(7), market: {} }, { contract_address: address(8), market: {} }] },
