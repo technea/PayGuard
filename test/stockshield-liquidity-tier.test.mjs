@@ -53,6 +53,12 @@ test("a missing policy or unknown status never passes", () => {
   delete missing.policy;
   assert.equal(classifyLiquidity(missing).stockStatus, "UNKNOWN");
   assert.equal(classifyLiquidity(liquidity(250000, "SOMETHING_ELSE")).stockStatus, "UNKNOWN");
+  const missingSource = liquidity(250000, "VERIFIED");
+  delete missingSource.source;
+  assert.equal(classifyLiquidity(missingSource).stockStatus, "UNKNOWN");
+  const missingVerification = liquidity(250000, "VERIFIED");
+  delete missingVerification.verification_status;
+  assert.equal(classifyLiquidity(missingVerification).stockStatus, "UNKNOWN");
   assert.equal(classifyLiquidity(null), null);
 });
 
