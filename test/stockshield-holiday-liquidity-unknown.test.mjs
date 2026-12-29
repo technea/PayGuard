@@ -65,7 +65,7 @@ function inspection(symbol, { liquidity = "VERIFIED", oracle, ...rest } = {}) {
   return { status: "VERIFIED", evidence: {
     authenticity: { status: "VERIFIED", chain_id: 8453, token_address: stock, registered_asset: { address: stock, symbol, decimals: 8 } },
     liquidity: typeof liquidity === "string"
-      ? (liquidity === "VERIFIED" ? {"status":"VERIFIED","eligible_total_liquidity_usd":250000,"policy":{"normal_min_usd":200000,"low_min_usd":0,"low_tier_max_usdc":100,"normal_max_slippage_bps":300,"low_tier_max_slippage_bps":50}} : { status: liquidity })
+      ? (liquidity === "VERIFIED" ? {"status":"VERIFIED","eligible_total_liquidity_usd":250000,"source":"Aerodrome Base on-chain","verification_status":"ON_CHAIN_VERIFIED","policy":{"normal_min_usd":200000,"low_min_usd":0,"low_tier_max_usdc":100,"normal_max_slippage_bps":300,"low_tier_max_slippage_bps":50}} : { status: liquidity })
       : liquidity,
     oracle: oracle || { status: "UNVERIFIED", reference_source: "Coinbase NAV", reference_updated_at: "2026-12-24T21:00:00Z", reference_price_usd: 200, freshness: heldFreshness() },
     market_manipulation: { status: "VERIFIED" }, executable_exit: { status: "QUOTED", evidence: ["QUOTE_RETURNED_BY_ETH_CALL"] },
