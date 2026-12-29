@@ -55,10 +55,12 @@ async function buy({ price = 200, oracle = current(), ack = false, decimals = 18
   source: "Aerodrome Base on-chain", verification_status: "ON_CHAIN_VERIFIED",
   policy: {
     normal_min_usd: 200_000,
+    medium_min_usd: 100_000,
+    high_min_usd: 10_000,
     low_min_usd: 0,
-    low_tier_max_usdc: 100,
+    low_tier_max_usdc: 1_000,
     normal_max_slippage_bps: 300,
-    low_tier_max_slippage_bps: 50
+    low_tier_max_slippage_bps: 300
   }
 }, market_manipulation: { status: "VERIFIED" }, executable_exit: { status: "QUOTED", evidence: ["QUOTE_RETURNED_BY_ETH_CALL"] }, oracle } } }
       : { status: 200, body: { paused: false, buy_tax_pct: 0, sell_tax_pct: 0, status: "NO_CONTRACT_RISK_SIGNAL_DETECTED", token_address: STOCK, chain_id: 8453, evidence: ["TEST_CONTRACT_AUDIT_EVIDENCE"] } },
