@@ -81,16 +81,19 @@ test("zero and missing liquidity remain warning-only when a valid quote is avail
   }
 });
 
-test("hard quote-integrity failures remain hard stops; price/data gaps are warnings", () => {
+test("pool-liquidity evidence errors warn; actual 0x quote expiry remains a hard stop", () => {
   for (const failure of [
     { failure_code: "BLOCK_SKEW", block_skew: true },
-    { failure_code: "QUOTE_EXPIRED", quote_expired: true }
+    { failure_code: "QUOTE_EXPIRED", quote_expired: true },
+    { failure_code: "DECIMAL_MISMATCH", decimal_mismatch: true }
   ]) {
     const result = classifyLiquidity(liquidity(900000, "UNVERIFIED", failure));
-    assert.equal(result.tier, "BLOCKED");
-    assert.equal(result.stockStatus, "UNKNOWN");
+    assert.equal(result.tier, "UNVERIFIED");
+    assert.equal(result.stockStatus, "LOW");
   }
   for (const warning of [
+    { failure_code: "BLOCK_SKEW", block_skew: true },
+    { failure_code: "QUOTE_EXPIRED", quote_expired: true },
     { failure_code: "DECIMAL_MISMATCH", decimal_mismatch: true },
     { failure_code: "PRICE_RATIO_ABOVE_THRESHOLD" },
     { failure_code: "RPC_UNAVAILABLE", rpc_available: false },
@@ -105,7 +108,15 @@ test("hard quote-integrity failures remain hard stops; price/data gaps are warni
       buyAmount: "1000000", minBuyAmount: "990000", acknowledged: true
     });
     assert.equal(checks.find(item => item.id === "liquidity_price_gap").status, "WARNING");
+    assert.equal(checks.find(item => item.id === "liquidity_hard_stop").status, "PASS");
   }
+  const expired = [];
+  appendLiquidityTierChecks((id, status) => expired.push({ id, status }), {
+    liquidity: liquidity(210000, "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS"),
+    amountUsd: 25, slippageBps: 100, buyAmount: "1000000", minBuyAmount: "990000",
+    acknowledged: true, expiresAt: "2026-01-01T00:00:00Z", now: Date.parse("2026-01-02T00:00:00Z")
+  });
+  assert.equal(expired.find(item => item.id === "quote_expiry").status, "FAIL");
 });
 
 test("security gate treats low, very low and unverified liquidity as warnings, not blocks", () => {
