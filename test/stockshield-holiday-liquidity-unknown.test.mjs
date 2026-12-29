@@ -90,7 +90,7 @@ async function prepare(symbol, { priceUsd = 202, ack = false, insp = inspection(
       proxy: async args => { calls.push(args.operation); return args.operation === "contractSecurity" ? contractSecurity : { status: 200, body: insp }; },
       quoteInspector: async () => { calls.push("quote"); return quoteAt(STOCKS[symbol], priceUsd); },
       settlerVerifier: async () => registry(),
-      featureFlags: { buyExecutionEnabled: false },
+      featureFlags: { buyExecutionEnabled: true },
       env: {}
     }
   );
