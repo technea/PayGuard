@@ -1460,7 +1460,7 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
   const warnings = checks.filter(c => c.status === "WARNING" && c.acknowledged !== true);
   // No acknowledgement bypass exists for missing risk, RPC, simulation, calldata or other checks.
   const executable = failed.length === 0 && unknown.length === 0 && warnings.length === 0;
-  const acknowledgementIds = new Set(["market_closed_nav_price_confirmation", "low_liquidity_confirmation", "risk_evidence_confirmation"]);
+  const acknowledgementIds = new Set(["market_closed_nav_price_confirmation", "low_liquidity_confirmation", "risk_evidence_confirmation", "open_market_nav_price"]);
   const onlyAcknowledgements = failed.length === 0 && unknown.length === 0 && warnings.length > 0
     && warnings.every(item => acknowledgementIds.has(item.id));
   const requiredAcknowledgements = [];
