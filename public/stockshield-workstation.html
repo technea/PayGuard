@@ -1238,7 +1238,7 @@
         .map(item => item.status + " · " + item.id + ": " + item.detail);
       const executionEnabled = stockBuyFeatureFlags.sellExecutionEnabled === true;
       const quoteReady = gate.quoteReady === true;
-      const low = gate.lowLiquidity?.tier === "LOW" ? gate.lowLiquidity : null;
+      const low = gate.lowLiquidity && !["LOW_RISK", "BLOCKED"].includes(gate.lowLiquidity.tier) ? gate.lowLiquidity : null;
       const lowBlockedByOther = (gate.checks || []).some(item => item.status === "UNKNOWN" || item.status === "FAIL");
       const lowNeedsConfirmation = Boolean(low) && !lowBlockedByOther && low.acknowledged !== true;
       swapQuoteStatus.textContent = "Sell gate: " + gate.decision +
@@ -1823,29 +1823,25 @@
         let gate = context.preparedGate && Date.parse(context.expiresAt) > Date.now()
           ? context.preparedGate
           : await fetchFreshSellGate(stock, context.stockAmount);
-        if (gate.lowLiquidity?.tier === "LOW" && gate.lowLiquidity.acknowledged !== true) {
+        if (gate.lowLiquidity && !["LOW_RISK", "BLOCKED"].includes(gate.lowLiquidity.tier) && gate.lowLiquidity.acknowledged !== true) {
           const review = gate.lowLiquidity;
-          if ((gate.checks || []).some(item => item.id === "low_liquidity_cap" && item.status === "FAIL")) {
-            throw new Error("This sale is above the low-liquidity cap. No wallet request was made.");
-          }
           if (!window.confirm([
-            "LOW LIQUIDITY WARNING",
+            "LIQUIDITY RISK WARNING",
             "",
             "Stock: " + context.symbol + " · Sell " + context.stockAmount,
+            "Risk category: " + (review.riskLabel || review.tier),
             review.warning,
-            "Amount cap: " + review.capUsdc + " USDC",
-            "Estimated proceeds: " + review.amountUsd + " USDC",
-            "Quote slippage: " + review.slippageBps + " bps · cap " + review.maxSlippageBps + " bps",
+            "Eligible liquidity: " + (review.eligibleUsd === null ? "Not verified" : "$" + Number(review.eligibleUsd).toLocaleString()),
+            "Source: " + (review.source || "Not reported") + " · " + (review.verificationStatus || "UNVERIFIED"),
+            "Estimated proceeds: " + (review.amountUsd ?? "unavailable") + " USDC",
+            "Quote slippage: " + (review.slippageBps ?? "Unavailable") + " bps · ordinary limit 300 bps",
             "Locked minimum USDC: " + formatUnits(String(gate.quote?.minBuyAmount || review.minAmountOut || ""), 6),
             "",
-            "Confirm this low-liquidity sale before any wallet approval?"
+            "Confirm this liquidity risk before any wallet approval?"
           ].join("\n"))) {
-            throw new Error("Low-liquidity confirmation declined. No sell transaction was sent.");
+            throw new Error("Liquidity risk acknowledgement declined. No sell transaction was sent.");
           }
-          gate = await fetchFreshSellGate(stock, context.stockAmount, {
-            slippageBps: review.maxSlippageBps,
-            lowLiquidityAcknowledged: true
-          });
+          gate = await fetchFreshSellGate(stock, context.stockAmount, { lowLiquidityAcknowledged: true });
         }
         sellWalletHelpers.assertReadySellGate(gate, {
           walletAddress, stockAddress: context.stockAddress, sellAmountAtomic
@@ -1901,8 +1897,7 @@
           if (!allowance.sufficient) throw new Error("On-chain stock-token allowance is still insufficient. Sale blocked.");
           updateWalletTransaction(walletAddress, approvalHash, "CONFIRMED");
           // Approval changes chain state: never reuse the old quote.
-          gate = await fetchFreshSellGate(stock, context.stockAmount, gate.lowLiquidity?.tier === "LOW" ? {
-            slippageBps: gate.lowLiquidity.maxSlippageBps,
+          gate = await fetchFreshSellGate(stock, context.stockAmount, gate.lowLiquidity && !["LOW_RISK", "BLOCKED"].includes(gate.lowLiquidity.tier) ? {
             lowLiquidityAcknowledged: gate.lowLiquidity.acknowledged === true
           } : {});
           sellWalletHelpers.assertReadySellGate(gate, {
@@ -2079,7 +2074,7 @@
           prepared = await fetchFreshBuyGate(stock, context.usdcAmount, {
             marketClosedPriceAcknowledged: gate.marketClosedPriceCheck?.acknowledged === true,
             lowLiquidityAcknowledged: gate.lowLiquidity?.acknowledged === true,
-            ...(gate.lowLiquidity?.tier === "LOW" ? { slippageBps: gate.lowLiquidity.maxSlippageBps } : {})
+            ...(gate.lowLiquidity && !["LOW_RISK", "BLOCKED"].includes(gate.lowLiquidity.tier) ? {} : {})
           });
           prepared = await confirmMarketClosedBuyPrice(stock, context.usdcAmount, prepared);
           prepared = await confirmLowLiquidity(stock, context.usdcAmount, prepared);
