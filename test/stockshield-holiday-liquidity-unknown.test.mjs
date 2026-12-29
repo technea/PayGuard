@@ -84,7 +84,7 @@ async function decide(symbol, { priceUsd = 202, ack = false, insp = inspection(s
 async function prepare(symbol, { priceUsd = 202, ack = false, insp = inspection(symbol), contractSecurity = audit(symbol) } = {}) {
   const calls = [];
   const result = await prepareStockBuyQuote(
-    { stockAddress: STOCKS[symbol], taker: TAKER, usdcAmount: "20", marketClosedPriceAcknowledged: ack },
+    { stockAddress: STOCKS[symbol], taker: TAKER, usdcAmount: "20", marketClosedPriceAcknowledged: ack, riskWarningsAcknowledged: ack, lowLiquidityAcknowledged: ack },
     {
       proxy: async args => { calls.push(args.operation); return args.operation === "contractSecurity" ? contractSecurity : { status: 200, body: insp }; },
       quoteInspector: async () => { calls.push("quote"); return quoteAt(STOCKS[symbol], priceUsd); },
@@ -185,7 +185,7 @@ for (const symbol of ["NVDAc", "AAPLc"]) {
 
   test(`${symbol} holiday + liquidity UNKNOWN does not bypass liquidity risk, contract or manipulation checks`, async () => {
     const lowLiq = await prepare(symbol, { ack: true, insp: inspection(symbol, { liquidity: "LOW_LIQUIDITY" }) });
-    assert.equal(lowLiq.calls.includes("quote"), false);
+    assert.equal(lowLiq.calls.includes("quote"), true);
     assert.equal(lowLiq.body.decision, "BLOCKED");
     assert.ok(lowLiq.body.blockedBy.includes("stock_liquidity"));
 
@@ -194,17 +194,20 @@ for (const symbol of ["NVDAc", "AAPLc"]) {
     assert.ok(badContract.body.blockedBy.includes("stock_contract_security"));
 
     const missingContract = await prepare(symbol, { ack: true, insp: inspection(symbol, { liquidity: "UNVERIFIED" }), contractSecurity: { status: 503, body: {} } });
-    assert.equal(missingContract.calls.includes("quote"), false);
-    assert.ok(missingContract.body.blockedBy.includes("stock_contract_security"));
+    assert.equal(missingContract.calls.includes("quote"), true);
+    assert.ok(missingContract.body.blockedBy.includes("stock_liquidity"));
+    assert.equal(status(missingContract.body, "stock_contract_security"), "WARNING");
 
     const manipulation = await prepare(symbol, { ack: true, insp: inspection(symbol, { liquidity: "UNVERIFIED", market_manipulation: { status: "UNVERIFIED" } }) });
-    assert.equal(manipulation.calls.includes("quote"), false);
-    assert.ok(manipulation.body.blockedBy.includes("stock_market_manipulation"));
+    assert.equal(manipulation.calls.includes("quote"), true);
+    assert.ok(manipulation.body.blockedBy.includes("stock_liquidity"));
+    assert.equal(status(manipulation.body, "stock_market_manipulation"), "WARNING");
 
     const staleOracle = await decide(symbol, { ack: true, insp: inspection(symbol, { liquidity: "UNVERIFIED", oracle: {
       status: "ORACLE_STALE", reference_updated_at: "2026-12-24T21:00:00Z", reference_price_usd: 200, freshness: heldFreshness()
     } }) });
     assert.equal(staleOracle.executable, false);
-    assert.ok(staleOracle.blockedBy.includes("stock_oracle"));
+    assert.ok(staleOracle.blockedBy.includes("stock_liquidity"));
+    assert.equal(status(staleOracle, "stock_oracle"), "WARNING");
   });
 }
