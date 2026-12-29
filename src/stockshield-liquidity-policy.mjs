@@ -11,7 +11,7 @@ const HARD_LIQUIDITY_CODES = new Set([
 const WARNING_LIQUIDITY_CODES = new Set([
   "RPC_UNAVAILABLE", "QUOTE_DIVERGENCE", "PRICE_RATIO_ABOVE_THRESHOLD", "ORACLE_UNAVAILABLE", "MISSING_POOL_DEPTH"
 ]);
-const VALID_LIQUIDITY_SOURCE = /(aerodrome|dexscreener|uniswap|dexpaprika|coinmarketcap|on.?chain)/i;
+const VALID_LIQUIDITY_SOURCE = /(aerodrome|dexscreener|uniswap|dexpaprika|on.?chain)/i;
 
 function sourceDescription(liquidity) {
   const source = typeof liquidity?.source === "string" && liquidity.source.trim() ? liquidity.source.trim() : "source not reported";
