@@ -266,6 +266,45 @@ test("token_restrictions blocks pause and high tax but warns on lower non-zero t
   assert.equal(restricted.check.status, "FAIL");
 });
 
+test("verified transfer pauses and authorization restrictions hard-block even when the contract audit is UNVERIFIED", () => {
+  const audit = contractAudit("UNVERIFIED");
+  audit.body.paused = true;
+  audit.body.pause_evidence = { status: "VERIFIED_PAUSED", paused_feature_names: ["TRANSFER"] };
+  const contractPause = restrictionsFor({}, audit);
+  assert.equal(contractPause.check.status, "FAIL");
+
+  const b20 = {
+    chain_id: 8453,
+    token_address: STOCK,
+    pause_state: { status: "VERIFIED_PAUSED", paused_feature_names: ["TRANSFER"], transfer_paused: true },
+    transfer_state: { status: "VERIFIED_PAUSED" },
+    authorization_state: { status: "UNVERIFIED" }
+  };
+  const b20Pause = evaluateStockShieldSecurityGate({
+    stockAddress: STOCK,
+    inspection: inspection({ b20_state: b20 }),
+    contractSecurity: contractAudit()
+  });
+  assert.equal(b20Pause.checks.find(item => item.id === "token_restrictions").status, "FAIL");
+
+  const restricted = evaluateStockShieldSecurityGate({
+    stockAddress: STOCK,
+    inspection: inspection({ b20_state: { ...b20, pause_state: { status: "VERIFIED_UNPAUSED", paused_feature_names: [], transfer_paused: false },
+      transfer_state: { status: "VERIFIED_CLEAR" }, authorization_state: { status: "VERIFIED_RESTRICTED" } } }),
+    contractSecurity: contractAudit()
+  });
+  assert.equal(restricted.checks.find(item => item.id === "token_restrictions").status, "FAIL");
+});
+
+test("a verified non-transfer B20 pause warns but does not pretend holder transfers are paused", () => {
+  const audit = contractAudit();
+  audit.body.paused = true;
+  audit.body.pause_evidence = { status: "VERIFIED_PAUSED", paused_feature_names: ["MINT"] };
+  const { result, check } = restrictionsFor({}, audit);
+  assert.equal(check.status, "WARNING");
+  assert.ok(!result.blockedBy.includes("token_restrictions"));
+});
+
 test("token_restrictions is UNKNOWN when the pause read failed", () => {
   for (const paused of [null, undefined, "false"]) {
     const { result, check } = restrictionsFor({ paused });
