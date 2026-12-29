@@ -77,6 +77,18 @@ test("acknowledged low liquidity is ALLOWED_WITH_WARNINGS when every required bu
   assert.ok(r.assets[0].reasons.some(reason => reason.id === "stock_liquidity" && reason.status === "LOW"));
 });
 
+test("liquidity price-gap warning uses its dedicated acknowledgement without inventing another check", async () => {
+  const body = {
+    ...readyBody,
+    decision: "WARNING",
+    executable: false,
+    checks: [...readyBody.checks, { id: "liquidity_price_gap", status: "WARNING", detail: "MISSING_POOL_DEPTH" }],
+    blockedBy: ["liquidity_price_gap"]
+  };
+  const r = await buildStockReadinessReport({ taker: TAKER, directory, prepare: async () => ({ body }) });
+  assert.equal(r.assets[0].status, "ALLOWED_WITH_WARNINGS");
+});
+
 test("warning-only readiness still requires every buy-critical check and a verified Settler", async () => {
   const incomplete = {
     ...readyBody,
