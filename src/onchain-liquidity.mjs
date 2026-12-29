@@ -221,7 +221,11 @@ export async function verifyLiquidityEvidenceOnChain(tokenAddress, liquidity, re
   const providerSource = typeof source.source === "string" && /(aerodrome|dexscreener|uniswap|dexpaprika|coinmarketcap)/i.test(source.source);
   const providerFallback = reason => ({
     ...source,
-    ...(providerDepth > 0 && providerSource ? { verification_status: "AGGREGATOR_REPORTED", provider_claim_only: true } : {}),
+    ...(providerDepth > 0 && providerSource
+      ? { verification_status: "AGGREGATOR_REPORTED", provider_claim_only: true }
+      : source.verification_status === "ON_CHAIN_VERIFIED"
+        ? { verification_status: "UNVERIFIED", provider_claim_only: true }
+        : {}),
     onchain_verification: { status: "UNVERIFIED", reason }
   });
   if (!ADDRESS_RE.test(address) || pools.length === 0) {
