@@ -61,7 +61,7 @@ test("central StockShield gate passes only exact identity and every clean eviden
   });
   assert.equal(result.status, "PASS");
   assert.deepEqual(result.blockedBy, []);
-  assert.deepEqual(result.checks.map(item => item.status), ["PASS", "PASS", "PASS", "PASS", "PASS", "PASS"]);
+  assert.deepEqual(result.checks.map(item => item.status), ["PASS", "PASS", "PASS", "PASS", "PASS", "PASS", "PASS"]);
   assert.equal(result.contractSecurity.status, "NO_CONTRACT_RISK_SIGNAL_DETECTED");
   assert.equal(result.readOnly, true);
   assert.equal(result.safetyProof, false);
