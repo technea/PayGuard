@@ -307,6 +307,7 @@ test("sell quote blocks zero liquidity and requires acknowledgement for stale or
           if (args.operation === "contractSecurity") return contractAudit();
           const response = inspection();
           response.body.evidence[key].status = status;
+          if (key === "liquidity") response.body.evidence[key].eligible_total_liquidity_usd = 0;
           return response;
         },
         quoteInspector: async () => quote(),
