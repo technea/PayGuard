@@ -129,3 +129,31 @@ test("the security gate keeps low liquidity reviewable, blocks pause and tax, an
   assert.equal(unverified.checks.find(item => item.id === "stock_contract_security").status, "WARNING");
   assert.equal(unverified.status, "WARNING");
 });
+
+test("positive verified-source depth with MISSING_POOL_DEPTH or price-ratio signals stays usable with warning", () => {
+  for (const failure_code of ["MISSING_POOL_DEPTH", "PRICE_RATIO_ABOVE_THRESHOLD"]) {
+    const value = liquidity(210000, "UNVERIFIED");
+    value.source = "Aerodrome";
+    value.failure_code = failure_code;
+    value.price_ratio_above_threshold = failure_code === "PRICE_RATIO_ABOVE_THRESHOLD";
+    const classified = classifyLiquidity(value);
+    assert.equal(classified.tier, "NORMAL");
+    const checks = [];
+    appendLiquidityTierChecks((id, status, detail) => checks.push({ id, status, detail }), {
+      liquidity: value, amountUsd: 10, slippageBps: 50, buyAmount: "100000", minBuyAmount: "99500",
+      acknowledged: false, riskAcknowledged: false
+    });
+    assert.equal(checks.find(item => item.id === "liquidity_price_gap").status, "WARNING");
+    assert.ok(checks.find(item => item.id === "stock_liquidity") === undefined);
+  }
+});
+
+test("liquidity source and verification are shown in tier details", () => {
+  const value = liquidity(150000, "LIQUIDITY_LOW_TIER");
+  value.source = "Aerodrome";
+  value.verification_status = "ON_CHAIN_VERIFIED";
+  const result = classifyLiquidity(value);
+  assert.equal(result.tier, "LOW");
+  assert.match(result.detail, /Aerodrome/);
+  assert.match(result.detail, /ON_CHAIN_VERIFIED/);
+});
