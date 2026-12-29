@@ -84,7 +84,17 @@ async function decide(innerData) {
       status: "VERIFIED",
       evidence: {
         authenticity: { status: "VERIFIED", chain_id: 8453, token_address: AAPLC, registered_asset: { address: AAPLC, symbol: "AAPLc", decimals: 8 } },
-        liquidity: { status: "VERIFIED" },
+        liquidity: {
+  status: "VERIFIED",
+  eligible_total_liquidity_usd: 250_000,
+  policy: {
+    normal_min_usd: 200_000,
+    low_min_usd: 0,
+    low_tier_max_usdc: 100,
+    normal_max_slippage_bps: 300,
+    low_tier_max_slippage_bps: 50
+  }
+},
         // NAV matches the fixture quote; these tests are about the Settler proofs.
         oracle: { status: "VERIFIED", reference_price_usd: Number(AMOUNT) * 100 / Number("100000000000000000"), reference_updated_at: new Date().toISOString() },
         market_manipulation: { status: "VERIFIED" }, executable_exit: { status: "QUOTED", evidence: ["QUOTE_RETURNED_BY_ETH_CALL"] }
