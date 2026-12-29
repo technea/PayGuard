@@ -473,10 +473,21 @@ test("high depth warns on a bad price but blocks paused tokens and high transfer
 
   const taxed = contractAudit();
   taxed.body.paused = false;
-  taxed.body.buy_tax_pct = 1;
+  taxed.body.buy_tax_pct = 5;
   taxed.body.sell_tax_pct = 0;
   const tax = await decide({ inspection: deep, contractSecurity: taxed, lowLiquidityAcknowledged: true });
   assert.equal(status(tax, "token_restrictions"), "FAIL");
   assert.equal(tax.executable, false);
+
+  const modestTax = contractAudit();
+  modestTax.body.paused = false;
+  modestTax.body.buy_tax_pct = 1;
+  modestTax.body.sell_tax_pct = 0;
+  const pendingTax = await decide({ inspection: deep, contractSecurity: modestTax, lowLiquidityAcknowledged: true, ack: false });
+  assert.equal(status(pendingTax, "token_restrictions"), "WARNING");
+  assert.ok(pendingTax.requiredAcknowledgements.includes("STOCKSHIELD_RISK_WARNINGS"));
+  const acknowledgedTax = await decide({ inspection: deep, contractSecurity: modestTax, lowLiquidityAcknowledged: true, ack: true });
+  assert.equal(status(acknowledgedTax, "token_restrictions"), "WARNING");
+  assert.equal(acknowledgedTax.executable, true);
 });
 
