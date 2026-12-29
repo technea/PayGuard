@@ -201,7 +201,9 @@ export async function withDexLiquidity(payload, options = {}) {
       };
     }
 
-    const indexedUsd = Number(liquidity.eligible_total_liquidity_usd ?? liquidity.reported_total_liquidity_usd ?? value?.totalUsd);
+    const eligibleIndexedUsd = Number(liquidity.eligible_total_liquidity_usd);
+    const reportedIndexedUsd = Number(liquidity.reported_total_liquidity_usd);
+    const indexedUsd = eligibleIndexedUsd > 0 ? eligibleIndexedUsd : reportedIndexedUsd > 0 ? reportedIndexedUsd : Number(value?.totalUsd || 0);
     const venue = primaryVenue(chain.get(address), indexedUsd);
     if (venue) {
       liquidity = {
