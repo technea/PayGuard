@@ -83,7 +83,7 @@ async function decide(innerData) {
     inspection: {
       status: "VERIFIED",
       evidence: {
-        authenticity: { status: "VERIFIED", registered_asset: { address: AAPLC, symbol: "AAPLc", decimals: 8 } },
+        authenticity: { status: "VERIFIED", chain_id: 8453, token_address: AAPLC, registered_asset: { address: AAPLC, symbol: "AAPLc", decimals: 8 } },
         liquidity: { status: "VERIFIED" },
         // NAV matches the fixture quote; these tests are about the Settler proofs.
         oracle: { status: "VERIFIED", reference_price_usd: Number(AMOUNT) * 100 / Number("100000000000000000"), reference_updated_at: new Date().toISOString() },
