@@ -12,6 +12,7 @@ function inspection(overrides = {}) {
       liquidity: { status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS" },
       oracle: { status: "NO_DIVERGENCE_DETECTED" },
       market_manipulation: { status: "NO_ABNORMAL_MARKET_SIGNAL" },
+      executable_exit: { status: "QUOTED", evidence: ["QUOTE_RETURNED_BY_ETH_CALL"] },
       ...overrides
     }
   };
