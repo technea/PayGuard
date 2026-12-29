@@ -71,7 +71,7 @@ async function decide({
   return evaluateBuyExecutability({
     stockAddress: STOCK, sellAmount: amount, taker: TAKER, slippageBps,
     inspection, contractSecurity, quote: await quoteFor(payload, amount), settlerRegistry,
-    acknowledgeIncompleteEvidence: ack, marketClosedPriceAcknowledged, marketClosedPriceEnv, lowLiquidityAcknowledged
+    riskWarningsAcknowledged: ack, marketClosedPriceAcknowledged, marketClosedPriceEnv, lowLiquidityAcknowledged
   });
 }
 const status = (d, id) => d.checks.find(c => c.id === id)?.status;
@@ -133,17 +133,20 @@ test("RISK_DETECTED in any StockShield dimension blocks, even with acknowledgeme
   }
 });
 
-test("unknown or missing risk evidence blocks buying even when the user acknowledges it", async () => {
+test("missing NAV and manipulation evidence warn; explicit acknowledgement permits wallet review", async () => {
   const inspection = verifiedInspection({ oracle: { status: "UNVERIFIED" }, market_manipulation: undefined });
-  for (const ack of [false, true]) {
-    const result = await decide({ inspection, ack });
-    assert.equal(result.executable, false);
-    assert.equal(result.transaction, null);
-    assert.equal(status(result, "stock_oracle"), "UNKNOWN");
-    assert.equal(status(result, "stock_market_manipulation"), "UNKNOWN");
-    assert.ok(result.blockedBy.includes("stock_oracle"));
-    assert.ok(result.blockedBy.includes("stock_market_manipulation"));
-  }
+  const pending = await decide({ inspection, ack: false });
+  assert.equal(pending.executable, false);
+  assert.equal(pending.decision, "WARNING");
+  assert.equal(pending.transaction, null);
+  assert.equal(status(pending, "stock_oracle"), "WARNING");
+  assert.equal(status(pending, "stock_market_manipulation"), "WARNING");
+  assert.ok(pending.requiredAcknowledgements.includes("STOCKSHIELD_RISK_WARNINGS"));
+
+  const acknowledged = await decide({ inspection, ack: true });
+  assert.equal(acknowledged.executable, true, JSON.stringify(acknowledged.checks.filter(c => c.status !== "PASS")));
+  assert.equal(acknowledged.decision, "READY_FOR_USER_SIGNATURE");
+  assert.equal(status(acknowledged, "risk_evidence_confirmation"), "PASS");
 });
 
 test("quote problems block: no liquidity, incomplete, tampered target, wrong token/amount, ETH value, insufficient balance", async () => {
