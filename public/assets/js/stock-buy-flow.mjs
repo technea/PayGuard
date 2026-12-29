@@ -38,7 +38,8 @@ const acknowledgements = {
 };
 
 /**
- * After the wallet connects: prepare a fresh quote, and send it only if it is executable.
+ * After the wallet connects: prepare a fresh quote and return a short-lived handoff.
+ * This function never sends calls; the user reviews the quote and explicitly invokes sendPreparedBuy.
  * `ticked` holds only what the user ticked; `shown` is what was on screen when they did.
  */
 export async function buyOnce({ provider, account, request, ticked = {}, shown = null, fetchImpl = fetch, now = () => Date.now() }) {
