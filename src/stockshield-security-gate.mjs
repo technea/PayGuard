@@ -125,6 +125,19 @@ export function evaluateStockShieldSecurityGate({ stockAddress, inspection, cont
       "Contract security check not completed (" + audit.status + "). Reason: the audit is unavailable, incomplete or not bound to the exact Base address. Review and acknowledge this unknown evidence before proceeding.");
   }
 
+  const exitEvidence = evidence.executable_exit && typeof evidence.executable_exit === "object" ? evidence.executable_exit : null;
+  const exitCodes = Array.isArray(exitEvidence?.evidence) ? exitEvidence.evidence : [];
+  if (["QUOTED", "SIMULATED"].includes(exitEvidence?.status)) {
+    add("stock_executable_exit", "PASS", "A read-only Base exit simulation returned a quote for the configured USDC exit size.");
+  } else if (exitEvidence?.status === "NO_SELL_ROUTE" ||
+      exitEvidence?.route_scan_complete === true && !["QUOTED", "SIMULATED"].includes(exitEvidence?.status) ||
+      exitCodes.some(code => ["NO_SUPPORTED_DIRECT_SELL_POOL_OR_QUOTES_FAILED", "SCAN_WINDOW_EXHAUSTED"].includes(code))) {
+    add("stock_executable_exit", "FAIL", "The read-only Base exit simulation found no executable sell route or could not complete the route scan.");
+  } else {
+    const reason = exitEvidence ? (exitCodes[0] || exitEvidence.status || "UNKNOWN") : "EXIT_SIMULATION_NOT_RETURNED";
+    add("stock_executable_exit", "WARNING", "Exit simulation check not completed (" + reason + "). Reason: no verified exit result is available; review and acknowledge before wallet review.");
+  }
+
   // Always reported. A missing value is UNKNOWN, never PASS.
   const restrictions = audit.valid && audit.status !== "UNVERIFIED" ? contractSecurity.body : null;
   const taxNumber = value => typeof value === "number" && Number.isFinite(value) && value >= 0;
