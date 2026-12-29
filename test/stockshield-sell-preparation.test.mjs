@@ -41,7 +41,7 @@ function inspection(status = "VERIFIED") {
           token_address: STOCK,
           registered_asset: { address: STOCK, symbol: "AAPLc", decimals: 8 }
         },
-        liquidity: {"status":"LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS","eligible_total_liquidity_usd":250000,"source":"Aerodrome Base on-chain","verification_status":"ON_CHAIN_VERIFIED","policy":{"normal_min_usd":200000,"low_min_usd":0,"low_tier_max_usdc":100,"normal_max_slippage_bps":300,"low_tier_max_slippage_bps":50}},
+        liquidity: {"status":"LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS","eligible_total_liquidity_usd":250000,"source":"Aerodrome Base on-chain","verification_status":"ON_CHAIN_VERIFIED","policy":{"normal_min_usd":200000,"medium_min_usd":100000,"high_min_usd":10000,"low_min_usd":0,"low_tier_max_usdc":1000,"normal_max_slippage_bps":300,"low_tier_max_slippage_bps":300}},
         oracle: { status: "NO_DIVERGENCE_DETECTED" },
         market_manipulation: { status: "NO_ABNORMAL_MARKET_SIGNAL" },
         executable_exit: { status: "QUOTED", evidence: ["QUOTE_RETURNED_BY_ETH_CALL"] },
@@ -450,21 +450,16 @@ test("safetyProof is explicitly false on every sell-preparation exit path", asyn
   }
 });
 
-test("sell uses the same liquidity tiers, cap, slippage lock and confirmation", async () => {
+test("sell uses the same four liquidity risk bands without a tier cap", async () => {
   const policy = {
-    normal_min_usd: 200000,
-    low_min_usd: 100000,
-    low_tier_max_usdc: 100,
-    normal_max_slippage_bps: 300,
-    low_tier_max_slippage_bps: 50
+    normal_min_usd: 200000, medium_min_usd: 100000, high_min_usd: 10000, low_min_usd: 0,
+    low_tier_max_usdc: 1000, normal_max_slippage_bps: 300, low_tier_max_slippage_bps: 300
   };
   const inspected = inspection();
   inspected.body.evidence.liquidity = {
-    status: "LIQUIDITY_LOW_TIER",
-    eligible_total_liquidity_usd: 150000,
+    status: "LOW_LIQUIDITY", eligible_total_liquidity_usd: 150000,
     source: "Aerodrome Base on-chain", verification_status: "ON_CHAIN_VERIFIED",
-    policy,
-    evidence: ["LIQUIDITY_TIER_LOW"]
+    policy, evidence: ["LIQUIDITY_RISK_MEDIUM"]
   };
   const min = "49750000";
   let quotes = 0;
@@ -481,9 +476,9 @@ test("sell uses the same liquidity tiers, cap, slippage lock and confirmation", 
   assert.deepEqual(pending.body.requiredAcknowledgements, ["LOW_LIQUIDITY_WARNING"]);
   assert.equal(pending.body.transaction, null);
   assert.equal(pending.body.quote.minBuyAmount, min);
-  assert.equal(pending.body.lowLiquidity.slippageBps, 50);
-  assert.equal(pending.body.lowLiquidity.capUsdc, 100);
-  assert.match(pending.body.lowLiquidity.warning, /Low liquidity/);
+  assert.equal(pending.body.lowLiquidity.tier, "MEDIUM_RISK");
+  assert.equal(pending.body.lowLiquidity.capUsdc, undefined);
+  assert.match(pending.body.lowLiquidity.warning, /risk disclosure/);
 
   const ready = await prepareStockSellQuote(
     { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25", slippageBps: 50, lowLiquidityAcknowledged: true }, deps
@@ -491,30 +486,31 @@ test("sell uses the same liquidity tiers, cap, slippage lock and confirmation", 
   assert.equal(ready.body.quoteReady, true, JSON.stringify(ready.body.checks.filter(item => item.status !== "PASS" && item.status !== "LOW")));
   assert.equal(ready.body.lowLiquidity.acknowledged, true);
 
-  const loose = await prepareStockSellQuote(
+  const ordinarySlippage = await prepareStockSellQuote(
     { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25", slippageBps: 100, lowLiquidityAcknowledged: true }, deps
   );
-  assert.equal(loose.body.quoteReady, false);
-  assert.ok(loose.body.blockedBy.includes("low_liquidity_slippage"));
+  assert.equal(ordinarySlippage.body.quoteReady, true);
 
-  const tooBig = await prepareStockSellQuote(
+  const aboveGeneralNotionalCap = await prepareStockSellQuote(
     { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25", slippageBps: 50, lowLiquidityAcknowledged: true },
-    { ...deps, quoteInspector: async () => quote({ buyAmount: "150000000", minBuyAmount: "149250000" }, "149250000") }
+    { ...deps, quoteInspector: async () => quote({ buyAmount: "1500000000", minBuyAmount: "1492500000" }, "1492500000") }
   );
-  assert.equal(tooBig.body.quoteReady, false);
-  assert.ok(tooBig.body.blockedBy.includes("low_liquidity_cap"));
+  assert.equal(aboveGeneralNotionalCap.body.quoteReady, false);
+  assert.ok(aboveGeneralNotionalCap.body.blockedBy.includes("max_usdc_notional"));
 
   const shallow = inspection();
   shallow.body.evidence.liquidity = {
-    status: "LOW_LIQUIDITY", eligible_total_liquidity_usd: 99999, source: "Aerodrome Base on-chain", verification_status: "ON_CHAIN_VERIFIED", policy, evidence: ["REPORTED_LIQUIDITY_BELOW_CONFIGURED_MINIMUM"]
+    status: "LOW_LIQUIDITY", eligible_total_liquidity_usd: 9999,
+    source: "Aerodrome Base on-chain", verification_status: "ON_CHAIN_VERIFIED",
+    policy, evidence: ["LIQUIDITY_RISK_VERY_HIGH"]
   };
   let shallowQuotes = 0;
-  const blocked = await prepareStockSellQuote(
+  const veryHighRisk = await prepareStockSellQuote(
     { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25", slippageBps: 50, lowLiquidityAcknowledged: true },
     { ...deps, proxy: async args => args.operation === "contractSecurity" ? contractAudit() : shallow, quoteInspector: async () => { shallowQuotes += 1; return quote(); } }
   );
-  assert.equal(blocked.body.quoteReady, false);
-  assert.ok(blocked.body.blockedBy.includes("stock_liquidity"));
-  assert.equal(shallowQuotes, 0);
+  assert.equal(veryHighRisk.body.quoteReady, true);
+  assert.equal(veryHighRisk.body.lowLiquidity.tier, "VERY_HIGH_RISK");
+  assert.equal(shallowQuotes, 1);
   assert.ok(quotes > 0);
 });
