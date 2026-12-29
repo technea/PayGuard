@@ -124,10 +124,10 @@ export async function prepareStockBuyQuote(input = {}, options = {}) {
   // UNKNOWN. Liquidity UNKNOWN is never relaxed: evaluateBuyExecutability keeps the buy
   // BLOCKED until liquidity independently passes. Any FAIL, or any other UNKNOWN, stops here.
   const heldMarketClosedOracleReviewable = isHeldMarketClosedNav(inspection) &&
-    stockSecurity.checks.some(item => item.id === "stock_oracle" && item.status === "UNKNOWN") &&
+    stockSecurity.checks.some(item => item.id === "stock_oracle" && ["UNKNOWN", "WARNING"].includes(item.status)) &&
     stockSecurity.checks.every(item => item.id === "stock_oracle"
-      ? item.status === "UNKNOWN"
-      : (item.status === "PASS" || (item.id === "stock_liquidity" && (item.status === "UNKNOWN" || item.status === "LOW"))));
+      ? ["UNKNOWN", "WARNING"].includes(item.status)
+      : (["PASS", "WARNING"].includes(item.status) || (item.id === "stock_liquidity" && (item.status === "UNKNOWN" || item.status === "LOW"))));
   if (stockSecurity.blockedBy.length > 0 && !heldMarketClosedOracleReviewable) {
     return blockedBySecurityGate(stockSecurity, featureFlags);
   }
