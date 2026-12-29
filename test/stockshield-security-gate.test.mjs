@@ -48,7 +48,7 @@ function contractAudit(status = "NO_CONTRACT_RISK_SIGNAL_DETECTED", tokenAddress
 }
 
 
-test("exit simulation hard-blocks a confirmed no-route result but warns when evidence is missing", () => {
+test("exit simulation hard-blocks a confirmed no-route result and fails closed when evidence is missing", () => {
   const failed = evaluateStockShieldSecurityGate({
     stockAddress: STOCK,
     inspection: inspection({ executable_exit: { status: "UNVERIFIED", chain_id: 8453, evidence: ["NO_SUPPORTED_DIRECT_SELL_POOL_OR_QUOTES_FAILED"] } }),
@@ -62,8 +62,8 @@ test("exit simulation hard-blocks a confirmed no-route result but warns when evi
     inspection: inspection({ executable_exit: undefined }),
     contractSecurity: contractAudit()
   });
-  assert.equal(missing.checks.find(item => item.id === "stock_executable_exit").status, "WARNING");
-  assert.ok(missing.warningIds.includes("stock_executable_exit"));
+  assert.equal(missing.checks.find(item => item.id === "stock_executable_exit").status, "UNKNOWN");
+  assert.ok(missing.blockedBy.includes("stock_executable_exit"));
 });
 
 test("central StockShield gate passes only exact identity and every clean evidence channel", () => {
@@ -164,7 +164,7 @@ test("central StockShield gate blocks contract audit risk but warns on caution",
   }
 });
 
-test("missing contract audit warns; wrong-address and wrong-chain audit responses block", () => {
+test("missing contract audit fails closed as UNKNOWN; wrong-address and wrong-chain audit responses FAIL", () => {
   for (const contractSecurity of [
     null,
     contractAudit("UNVERIFIED"),
@@ -178,8 +178,9 @@ test("missing contract audit warns; wrong-address and wrong-chain audit response
       contractSecurity
     });
     const mismatched = contractSecurity?.body?.token_address === OTHER || contractSecurity?.body?.chain_id === 84532;
-    assert.equal(result.status, mismatched ? "BLOCKED" : "WARNING");
-    assert.equal(result.checks.find(item => item.id === "stock_contract_security").status, mismatched ? "FAIL" : "WARNING");
+    assert.equal(result.status, "BLOCKED");
+    assert.equal(result.checks.find(item => item.id === "stock_contract_security").status, mismatched ? "FAIL" : "UNKNOWN");
+    assert.ok(result.blockedBy.includes("stock_contract_security"));
   }
 });
 
@@ -313,14 +314,16 @@ test("a verified non-transfer B20 pause warns but does not pretend holder transf
 test("token_restrictions is UNKNOWN when the pause read failed", () => {
   for (const paused of [null, undefined, "false"]) {
     const { result, check } = restrictionsFor({ paused });
-    assert.equal(check.status, "WARNING");
-    assert.ok(result.warningIds.includes("token_restrictions"));
+    assert.equal(check.status, "UNKNOWN");
+    assert.ok(result.blockedBy.includes("token_restrictions"));
   }
 });
 
 test("token_restrictions is UNKNOWN when a tax is missing or invalid", () => {
   for (const body of [{ buy_tax_pct: null }, { sell_tax_pct: undefined }, { buy_tax_pct: "0" }, { sell_tax_pct: -1 }]) {
-    assert.equal(restrictionsFor(body).check.status, "WARNING");
+    const { result, check } = restrictionsFor(body);
+    assert.equal(check.status, "UNKNOWN");
+    assert.ok(result.blockedBy.includes("token_restrictions"));
   }
 });
 
@@ -329,12 +332,15 @@ test("token_restrictions is UNKNOWN for an address or chain mismatch", () => {
     contractAudit("NO_CONTRACT_RISK_SIGNAL_DETECTED", OTHER, 8453),
     contractAudit("NO_CONTRACT_RISK_SIGNAL_DETECTED", STOCK, 84532)
   ]) {
-    assert.equal(restrictionsFor({}, audit).check.status, "WARNING");
+    const { result, check } = restrictionsFor({}, audit);
+    assert.equal(check.status, "UNKNOWN");
+    assert.ok(result.blockedBy.includes("token_restrictions"));
   }
 });
 
-test("an UNVERIFIED audit warns even with a clean pause read", () => {
+test("an UNVERIFIED audit blocks even with a clean pause read", () => {
   const { result, check } = restrictionsFor({}, contractAudit("UNVERIFIED"));
-  assert.equal(check.status, "WARNING");
-  assert.equal(result.status, "WARNING");
+  assert.equal(check.status, "UNKNOWN");
+  assert.equal(result.status, "BLOCKED");
+  assert.ok(result.blockedBy.includes("token_restrictions"));
 });

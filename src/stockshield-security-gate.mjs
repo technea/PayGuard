@@ -140,8 +140,8 @@ export function evaluateStockShieldSecurityGate({ stockAddress, inspection, cont
   } else if (audit.valid && RISK.has(audit.status)) {
     add("stock_contract_security", "FAIL", "StockShield contract audit detected " + audit.status + ".");
   } else {
-    add("stock_contract_security", "WARNING",
-      "Contract security check not completed (" + audit.status + "). Reason: " + (typeof audit.body?.reason_detail === "string" ? audit.body.reason_detail : Array.isArray(audit.body?.evidence) ? audit.body.evidence.join(", ") : "the audit is unavailable, incomplete or not bound to the exact Base address") + ". Review and acknowledge this unknown evidence before proceeding.");
+    add("stock_contract_security", "UNKNOWN",
+      "Contract security check not completed (" + audit.status + "). Reason: " + (typeof audit.body?.reason_detail === "string" ? audit.body.reason_detail : Array.isArray(audit.body?.evidence) ? audit.body.evidence.join(", ") : "the audit is unavailable, incomplete or not bound to the exact Base address") + ". Critical contract safety evidence is required before proceeding.");
   }
 
   const exitEvidence = evidence.executable_exit && typeof evidence.executable_exit === "object" ? evidence.executable_exit : null;
@@ -154,7 +154,7 @@ export function evaluateStockShieldSecurityGate({ stockAddress, inspection, cont
     add("stock_executable_exit", "FAIL", "The read-only Base exit simulation found no executable sell route or could not complete the route scan.");
   } else {
     const reason = exitEvidence ? (exitCodes[0] || exitEvidence.status || "UNKNOWN") : "EXIT_SIMULATION_NOT_RETURNED";
-    add("stock_executable_exit", "WARNING", "Exit simulation check not completed (" + reason + "). Reason: no verified exit result is available; review and acknowledge before wallet review.");
+    add("stock_executable_exit", "UNKNOWN", "Exit simulation check not completed (" + reason + "). Reason: no verified exit result is available; trading is blocked until exit evidence is returned.");
   }
 
   // Always reported. A missing value is UNKNOWN, never PASS.
@@ -209,7 +209,7 @@ export function evaluateStockShieldSecurityGate({ stockAddress, inspection, cont
             ? "A confirmed transfer or authorization restriction was reported."
             : "A confirmed buy or sell tax is at or above " + HIGH_TRANSFER_TAX_PCT + "%.");
   } else if (!restrictions || typeof restrictions.paused !== "boolean" || !taxesValid) {
-    add("token_restrictions", "WARNING", "Pause or transfer-tax check not completed. Reason: required contract evidence or numeric tax values are missing; no zero-tax or unpaused claim is made. Review and acknowledge.");
+    add("token_restrictions", "UNKNOWN", "Pause or transfer-tax check not completed. Reason: required contract evidence or numeric tax values are missing; no zero-tax or unpaused claim is made. Trading is blocked until restriction evidence is verified.");
   } else if (nonTransferPause) {
     add("token_restrictions", "WARNING", "A non-transfer B20 feature (such as mint, burn or seize) is paused; verified transfer status is clear. Review the feature-level pause evidence.");
   } else if (lowTax) {

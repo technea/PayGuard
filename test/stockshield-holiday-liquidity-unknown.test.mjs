@@ -202,9 +202,10 @@ for (const symbol of ["NVDAc", "AAPLc"]) {
     assert.ok(badContract.body.blockedBy.includes("stock_contract_security"));
 
     const missingContract = await prepare(symbol, { ack: true, insp: inspection(symbol, { liquidity: "UNVERIFIED" }), contractSecurity: { status: 503, body: {} } });
-    assert.equal(missingContract.calls.includes("quote"), true);
+    assert.equal(missingContract.calls.includes("quote"), false);
     assert.ok(!missingContract.body.blockedBy.includes("stock_liquidity"));
-    assert.equal(status(missingContract.body, "stock_contract_security"), "WARNING");
+    assert.ok(missingContract.body.blockedBy.includes("stock_contract_security"));
+    assert.equal(status(missingContract.body, "stock_contract_security"), "UNKNOWN");
 
     const manipulation = await prepare(symbol, { ack: true, insp: inspection(symbol, { liquidity: "UNVERIFIED", market_manipulation: { status: "UNVERIFIED" } }) });
     assert.equal(manipulation.calls.includes("quote"), true);
