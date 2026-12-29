@@ -134,11 +134,13 @@ export async function readDexLiquidity(addresses, { fetchImpl = fetch, now = () 
 /** Returns a copy of the discovery payload with pool liquidity filled in. Never mixes BStocks with DEX liquidity. */
 export async function withDexLiquidity(payload, options = {}) {
   if (!Array.isArray(payload?.stocks)) return payload;
-  const fallbackStocks = payload.stocks.filter(stock => !hasBackendMultiSourceLiquidity(stock));
+  const allStocks = payload.stocks;
   let found = new Map();
-  if (fallbackStocks.length) {
+  if (allStocks.length) {
     try {
-      found = await readDexLiquidity(fallbackStocks.map(stock => stock?.contract_address), options);
+      // Discover additional candidate pools even when backend sources are already present;
+      // factory + reserve checks decide whether they count, not the indexer label.
+      found = await readDexLiquidity(allStocks.map(stock => stock?.contract_address), options);
     } catch {
       // Keep backend and previous provider values when the indexer is unavailable.
     }
