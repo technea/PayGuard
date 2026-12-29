@@ -62,6 +62,31 @@ test("sends the prepared batch only after the explicit sign action and rechecks 
   assert.equal(send.params[0].calls.length, 2);
 });
 
+test("risk-warning acknowledgement is sent only when the user ticks its checkbox", async () => {
+  const wallet = provider();
+  let posted;
+  const warningQuote = quote({
+    executable: false,
+    decision: "WARNING",
+    requiredAcknowledgements: ["STOCKSHIELD_RISK_WARNINGS"],
+    wallet_handoff: { status: "UNAVAILABLE", reason: "Acknowledgement required" }
+  });
+  const result = await buyOnce({
+    provider: wallet,
+    account: ACCOUNT,
+    request: { stockAddress: STOCK, usdcAmount: "25" },
+    ticked: { riskWarningsAcknowledged: true },
+    fetchImpl: async (_url, options) => {
+      posted = JSON.parse(options.body);
+      return { json: async () => warningQuote };
+    }
+  });
+  assert.equal(posted.riskWarningsAcknowledged, true);
+  assert.equal(result.state, "NEEDS_CONFIRMATION");
+  assert.deepEqual(result.required, ["riskWarningsAcknowledged"]);
+  assert.equal(wallet.calls.some(call => call.method === "wallet_sendCalls"), false);
+});
+
 test("expired prepared quote is never sent", async () => {
   const wallet = provider();
   const result = await sendPreparedBuy({
