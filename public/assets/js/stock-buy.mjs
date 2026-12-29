@@ -32,11 +32,15 @@ const units = atomic => atomic && preview.decimals !== null
 const lines = checks => checks.map(check => check.status + " " + check.id + ": " + (check.detail || "")).join("\n");
 
 function showPrice(price) {
-  shown = price?.navPriceUsd ? price : null;
+  const hasQuotePrice = typeof price?.quotePriceUsd === "number" && Number.isFinite(price.quotePriceUsd) && price.quotePriceUsd > 0;
+  shown = hasQuotePrice ? price : null;
   $("nav").hidden = $("nav-label").hidden = !shown;
   if (shown) {
-    $("nav").textContent = "$" + price.navPriceUsd.toFixed(4) + " / $" + price.quotePriceUsd.toFixed(4) +
-      " / " + price.priceDifferencePct.toFixed(3) + "%";
+    const navText = typeof price.navPriceUsd === "number" && Number.isFinite(price.navPriceUsd)
+      ? "$" + price.navPriceUsd.toFixed(4) : "NAV unavailable";
+    const differenceText = typeof price.priceDifferencePct === "number" && Number.isFinite(price.priceDifferencePct)
+      ? price.priceDifferencePct.toFixed(3) + "%" : "difference unavailable";
+    $("nav").textContent = navText + " / $" + price.quotePriceUsd.toFixed(4) + " / " + differenceText;
   }
 }
 function formatAtomic(value, decimals) {
