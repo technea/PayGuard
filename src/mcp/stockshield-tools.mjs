@@ -270,7 +270,8 @@ export function createStockShieldTools({
         const r = await call(proxy, { operation: "liquidity", address: input.address }, now);
         let body = r.ok ? r.body : null;
         try { body = await liquidityResolver(input.address, body); } catch { /* keep the backend's answer */ }
-        const data = formatMcpLiquidityResponse(body, { includePoolBreakdown });
+        const liquidityData = body?.liquidity && typeof body.liquidity === "object" ? body.liquidity : body?.data?.liquidity && typeof body.data.liquidity === "object" ? body.data.liquidity : body;
+        const data = formatMcpLiquidityResponse(liquidityData, { includePoolBreakdown });
         return envelope("get_stock_liquidity", now, {
           status: r.ok || data.amount !== null ? "OK" : "UNAVAILABLE",
           data,
