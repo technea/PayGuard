@@ -607,6 +607,14 @@ export function formatMcpLiquidityResponse(liquidity, { includePoolBreakdown = f
     ? null
     : readReliableAmount(liquidity);
   const finalStatus = reliableAmount === null ? VERIFICATION_STATUS.UNKNOWN : verificationStatus;
+  const eligibleDepth = typeof liquidity?.eligible_total_liquidity_usd === "number" &&
+    Number.isFinite(liquidity.eligible_total_liquidity_usd) && liquidity.eligible_total_liquidity_usd >= 0
+    ? liquidity.eligible_total_liquidity_usd : null;
+  const riskCategory = finalStatus === VERIFICATION_STATUS.ON_CHAIN_VERIFIED && eligibleDepth !== null
+    ? eligibleDepth >= 200000 ? "LOW_RISK"
+      : eligibleDepth >= 100000 ? "MEDIUM_RISK"
+      : eligibleDepth >= 10000 ? "HIGH_RISK" : "VERY_HIGH_RISK"
+    : "UNVERIFIED";
   const rawSource = typeof liquidity?.source === "string" && liquidity.source.trim()
     ? liquidity.source.trim()
     : typeof liquidity?.market_source === "string" && liquidity.market_source.trim()
@@ -619,7 +627,8 @@ export function formatMcpLiquidityResponse(liquidity, { includePoolBreakdown = f
       amount: reliableAmount,
       currency: "USD",
       source: finalSource,
-      verification_status: finalStatus
+      verification_status: finalStatus,
+      risk_category: riskCategory
     };
   }
 
@@ -629,6 +638,7 @@ export function formatMcpLiquidityResponse(liquidity, { includePoolBreakdown = f
     currency: "USD",
     source: finalSource,
     verification_status: finalStatus,
+    risk_category: riskCategory,
     ...(finalStatus === VERIFICATION_STATUS.UNKNOWN ? { status: "UNKNOWN" } : {})
   };
 }
