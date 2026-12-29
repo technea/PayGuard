@@ -17,6 +17,7 @@
  *   - Advisory/read-only; never weakens existing PayGuard security checks or trade gates.
  */
 import { listBaseStocksMarket } from "./bstocks-market-directory.mjs";
+import { primaryVenue, readOnChainLiquidity } from "./onchain-liquidity.mjs";
 
 const ADDRESS_RE = /^0x[a-f0-9]{40}$/;
 const DEXSCREENER_API = "https://api.dexscreener.com";
@@ -630,4 +631,35 @@ export function formatMcpLiquidityResponse(liquidity, { includePoolBreakdown = f
     verification_status: finalStatus,
     ...(finalStatus === VERIFICATION_STATUS.UNKNOWN ? { status: "UNKNOWN" } : {})
   };
+}
+
+/**
+ * The full order for one stock: Aerodrome, then Uniswap v3, read on-chain (the first that
+ * covers most of the indexed depth), then the backend's figure, then DexScreener and BStocks.
+ */
+export async function resolveStockLiquidity(address, backendBody, {
+  fetchImpl = fetch,
+  chainReader = readOnChainLiquidity,
+  bstocksReader = null
+} = {}) {
+  const token = lower(address);
+  let indexed = null;
+  try { indexed = await fetchDexScreenerLiquidity(token, { fetchImpl }); } catch { /* no index, no candidates */ }
+  let venue = null;
+  if (indexed) {
+    try {
+      const chain = await chainReader([{ address: token, pools: indexed.pools.map(pool => pool.pool_address) }], { fetchImpl });
+      venue = primaryVenue(chain.get(token), indexed.liquidity_usd);
+    } catch { /* fall through to the indexed figures */ }
+  }
+  if (!venue && formatMcpLiquidityResponse(backendBody).verification_status !== VERIFICATION_STATUS.UNKNOWN) return backendBody;
+  const resolved = await aggregateBaseStockLiquidity(token, {
+    fetchImpl,
+    bstocksReader,
+    aerodromeReader: venue?.dex === "aerodrome" ? async () => venue : null,
+    uniswapReader: venue?.dex === "uniswap" ? async () => venue : null,
+    dexScreenerReader: async () => indexed
+  });
+  // With nothing found anywhere, the backend's own reasons are the useful answer.
+  return resolved.amount === null && backendBody ? backendBody : resolved;
 }

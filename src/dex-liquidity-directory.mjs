@@ -3,6 +3,7 @@
  * Display data only: the buy and sell gates keep reading their own liquidity evidence.
  */
 import { classifyLiquidityDexTier, VERIFICATION_STATUS } from "./liquidity-aggregator.mjs";
+import { primaryVenue, readOnChainLiquidity } from "./onchain-liquidity.mjs";
 
 const API = "https://api.dexscreener.com";
 const SOURCE = "DexScreener Base pools";
@@ -39,6 +40,8 @@ function summarize(pairs, address) {
   let total = 0, top = 0, count = 0;
   let bestTier = null;
   let tierLabel = null;
+  const poolAddresses = [];
+  let referencePriceUsd = null, referenceDepth = 0;
   for (const pair of pairs) {
     const base = lower(pair?.baseToken?.address);
     const quote = lower(pair?.quoteToken?.address);
@@ -48,6 +51,11 @@ function summarize(pairs, address) {
     total += usd;
     top = Math.max(top, usd);
     count += 1;
+    poolAddresses.push(pair?.pairAddress);
+    if (base === address && Number(pair?.priceUsd) > 0 && usd > referenceDepth) {
+      referencePriceUsd = Number(pair.priceUsd);
+      referenceDepth = usd;
+    }
     const tierInfo = classifyLiquidityDexTier(pair?.dexId, pair?.labels);
     if (tierInfo && (bestTier === null || tierInfo.tier < bestTier)) {
       bestTier = tierInfo.tier;
@@ -59,6 +67,8 @@ function summarize(pairs, address) {
     totalUsd: Math.round(total * 100) / 100,
     topUsd: top,
     pools: count,
+    poolAddresses,
+    referencePriceUsd,
     ...(bestTier !== null ? { primaryDexTier: bestTier, primaryDexLabel: tierLabel } : {})
   };
 }
@@ -134,6 +144,15 @@ export async function withDexLiquidity(payload, options = {}) {
     return payload;
   }
   const observedAt = new Date(options.now ? options.now() : Date.now()).toISOString();
+  // Injected fetches (tests) stay offline unless they also inject the chain reader.
+  const chainReader = options.onChainReader ?? (options.fetchImpl ? null : readOnChainLiquidity);
+  let chain = new Map();
+  try {
+    if (chainReader) chain = await chainReader([...found].filter(([, value]) => value)
+      .map(([address, value]) => ({ address, pools: value.poolAddresses, referencePriceUsd: value.referencePriceUsd })));
+  } catch {
+    // Without the chain read the indexed figures stay, labelled as such.
+  }
   const stocks = payload.stocks.map(stock => {
     if (hasBackendMultiSourceLiquidity(stock)) return stock;
     const value = found.get(lower(stock?.contract_address));
@@ -145,6 +164,7 @@ export async function withDexLiquidity(payload, options = {}) {
       existingLiquidity.verification_status === VERIFICATION_STATUS.BSTOCKS_FALLBACK_UNVERIFIED;
     const baseLiquidity = existingIsBStocks ? {} : existingLiquidity;
     const sourceLabel = value.primaryDexLabel ? `${SOURCE} (${value.primaryDexLabel})` : SOURCE;
+    const venue = primaryVenue(chain.get(lower(stock?.contract_address)), value.totalUsd);
     return {
       ...stock,
       market: {
@@ -162,7 +182,16 @@ export async function withDexLiquidity(payload, options = {}) {
           source_tier: value.primaryDexTier ?? 4,
           verification_status: VERIFICATION_STATUS.AGGREGATOR_REPORTED,
           observation_timestamp: observedAt,
-          provider_claim_only: true
+          provider_claim_only: true,
+          ...(venue ? {
+            reported_total_liquidity_usd: venue.liquidity_usd,
+            reported_top_pool_liquidity_usd: Math.max(...venue.pools.map(pool => pool.liquidity_usd)),
+            pool_count: venue.pool_count,
+            source: venue.source,
+            source_tier: venue.dex === "aerodrome" ? 1 : 2,
+            verification_status: VERIFICATION_STATUS.ON_CHAIN_VERIFIED,
+            provider_claim_only: false
+          } : {})
         }
       }
     };

@@ -35,7 +35,7 @@ import {
   OFFICIAL_BASE_TOKENS, formatTokenUnits, readBasePreTransactionState
 } from "../wallet-token-scanner.mjs";
 import { createStockTradeIntent } from "../stockshield-intent-store.mjs";
-import { formatMcpLiquidityResponse, inferVerificationStatus } from "../liquidity-aggregator.mjs";
+import { formatMcpLiquidityResponse, inferVerificationStatus, resolveStockLiquidity } from "../liquidity-aggregator.mjs";
 import { withDexLiquidity } from "../dex-liquidity-directory.mjs";
 
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
@@ -203,7 +203,8 @@ export function createStockShieldTools({
   spotPriceFetcher = symbol => fetchCoinbaseSpotPrice(symbol),
   historyFetcher = getStockShieldHistory,
   // The live list gets the same pool figures as the website; injected proxies stay offline.
-  liquidityEnricher = proxy === proxyStockShieldRequest ? withDexLiquidity : async payload => payload
+  liquidityEnricher = proxy === proxyStockShieldRequest ? withDexLiquidity : async payload => payload,
+  liquidityResolver = proxy === proxyStockShieldRequest ? resolveStockLiquidity : async (_address, body) => body
 } = {}) {
   const defs = [
     backendTool({
@@ -267,17 +268,12 @@ export function createStockShieldTools({
         if (!ADDRESS_RE.test(String(input?.address ?? ""))) return badAddress("get_stock_liquidity", now);
         const includePoolBreakdown = input?.includePoolBreakdown === true;
         const r = await call(proxy, { operation: "liquidity", address: input.address }, now);
-        if (!r.ok) {
-          return envelope("get_stock_liquidity", now, {
-            status: "UNAVAILABLE",
-            data: formatMcpLiquidityResponse(null, { includePoolBreakdown: false }),
-            sources: [r.source],
-            limitations: [NOT_AN_EXECUTION_QUOTE, "Price impact is not inferred from aggregate liquidity."]
-          });
-        }
+        let body = r.ok ? r.body : null;
+        try { body = await liquidityResolver(input.address, body); } catch { /* keep the backend's answer */ }
+        const data = formatMcpLiquidityResponse(body, { includePoolBreakdown });
         return envelope("get_stock_liquidity", now, {
-          status: "OK",
-          data: formatMcpLiquidityResponse(r.body, { includePoolBreakdown }),
+          status: r.ok || data.amount !== null ? "OK" : "UNAVAILABLE",
+          data,
           sources: [r.source],
           limitations: [NOT_AN_EXECUTION_QUOTE, "Price impact is not inferred from aggregate liquidity."]
         });
