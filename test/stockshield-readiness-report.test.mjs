@@ -89,3 +89,10 @@ test("evidence-only flag is injected without enabling any signing and markdown r
   assert.equal(seen.featureFlags.buyExecutionEnabled, true);
   assert.match(renderStockReadinessMarkdown(r), /AAPLc/);
 });
+test("the all-stock report is explicitly read-only", async () => {
+  const r = await buildStockReadinessReport({ taker: TAKER, directory, prepare: async () => ({ body: readyBody }) });
+  assert.equal(r.mode, "READ_ONLY");
+  assert.equal(r.walletConnected, false);
+  assert.equal(r.signingPerformed, false);
+  assert.equal(r.broadcastPerformed, false);
+});
