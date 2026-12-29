@@ -33,7 +33,8 @@ export async function supportsAtomicBatch(provider, address) {
 
 const acknowledgements = {
   MARKET_CLOSED_NAV_PRICE_WARNING: "marketClosedPriceAcknowledged",
-  LOW_LIQUIDITY_WARNING: "lowLiquidityAcknowledged"
+  LOW_LIQUIDITY_WARNING: "lowLiquidityAcknowledged",
+  STOCKSHIELD_RISK_WARNINGS: "riskWarningsAcknowledged"
 };
 
 /**
