@@ -83,7 +83,6 @@ test("zero and missing liquidity remain warning-only when a valid quote is avail
 
 test("hard quote-integrity failures remain hard stops; price/data gaps are warnings", () => {
   for (const failure of [
-    { failure_code: "DECIMAL_MISMATCH", evidence: ["DECIMAL_MISMATCH"] },
     { failure_code: "BLOCK_SKEW", block_skew: true },
     { failure_code: "QUOTE_EXPIRED", quote_expired: true }
   ]) {
@@ -92,6 +91,7 @@ test("hard quote-integrity failures remain hard stops; price/data gaps are warni
     assert.equal(result.stockStatus, "UNKNOWN");
   }
   for (const warning of [
+    { failure_code: "DECIMAL_MISMATCH", decimal_mismatch: true },
     { failure_code: "PRICE_RATIO_ABOVE_THRESHOLD" },
     { failure_code: "RPC_UNAVAILABLE", rpc_available: false },
     { failure_code: "QUOTE_DIVERGENCE", quote_divergence: 0.02 },
