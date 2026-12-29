@@ -649,7 +649,11 @@ function renderStockDirectory() {
     liquidityAmount.textContent = liquidity === null ? "Not verified" : formatMoney(liquidity);
     const liquidityRisk = document.createElement("small");
     liquidityRisk.textContent = liquidityRiskLabel(stock);
-    liquidityCell.append(liquidityAmount, liquidityRisk);
+    const liquiditySource = document.createElement("small");
+    const sourceName = market.liquidity?.market_source || market.liquidity?.source || "Source unavailable";
+    const sourceStatus = market.liquidity?.verification_status || "UNVERIFIED";
+    liquiditySource.textContent = sourceStatus + " · " + sourceName;
+    liquidityCell.append(liquidityAmount, liquidityRisk, liquiditySource);
     if (liquidity === null) {
       liquidityCell.className = "market-missing";
       const reported = marketNumber(market.liquidity?.reported_total_liquidity_usd);
