@@ -41,7 +41,7 @@ function inspection(status = "VERIFIED") {
           token_address: STOCK,
           registered_asset: { address: STOCK, symbol: "AAPLc", decimals: 8 }
         },
-        liquidity: { status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS" },
+        liquidity: {"status":"LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS","eligible_total_liquidity_usd":250000,"policy":{"normal_min_usd":200000,"low_min_usd":0,"low_tier_max_usdc":100,"normal_max_slippage_bps":300,"low_tier_max_slippage_bps":50}},
         oracle: { status: "NO_DIVERGENCE_DETECTED" },
         market_manipulation: { status: "NO_ABNORMAL_MARKET_SIGNAL" },
         executable_exit: { status: "QUOTED", evidence: ["QUOTE_RETURNED_BY_ETH_CALL"] },
