@@ -706,10 +706,20 @@ export async function resolveStockLiquidity(address, backendBody, {
   if (formattedBackend.verification_status !== VERIFICATION_STATUS.UNKNOWN) {
     const positive = formattedBackend.amount !== null && formattedBackend.amount > 0;
     const provider = typeof backendLiquidity.source === "string" && /(aerodrome|dexscreener|uniswap|dexpaprika|coinmarketcap)/i.test(backendLiquidity.source);
-    if (backendLiquidity.verification_status === VERIFICATION_STATUS.ON_CHAIN_VERIFIED) {
-      const downgraded = { ...backendLiquidity, verification_status: positive && provider ? VERIFICATION_STATUS.AGGREGATOR_REPORTED : VERIFICATION_STATUS.UNKNOWN, provider_claim_only: true,
-        onchain_verification: { status: "UNVERIFIED", reason: "NO_VERIFIED_VENUE_COVERS_MOST_INDEXED_DEPTH" } };
-      return backendBody?.liquidity ? { ...backendBody, liquidity: downgraded } : downgraded;
+    if (positive && provider) {
+      const normalized = {
+        ...backendLiquidity,
+        eligible_total_liquidity_usd: Number(backendLiquidity.eligible_total_liquidity_usd) > 0
+          ? backendLiquidity.eligible_total_liquidity_usd : formattedBackend.amount,
+        verification_status: VERIFICATION_STATUS.AGGREGATOR_REPORTED,
+        provider_claim_only: true,
+        onchain_verification: { status: "UNVERIFIED", reason: "NO_VERIFIED_VENUE_COVERS_MOST_INDEXED_DEPTH" }
+      };
+      return backendBody?.liquidity
+        ? { ...backendBody, liquidity: normalized }
+        : backendBody?.data?.liquidity
+          ? { ...backendBody, data: { ...backendBody.data, liquidity: normalized } }
+          : normalized;
     }
     return backendBody;
   }
