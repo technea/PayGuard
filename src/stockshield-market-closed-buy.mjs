@@ -166,18 +166,23 @@ export function evaluateMarketClosedBuyPrice({
   };
   // Avoid turning a mathematically exact 5.000% boundary into a rejection due
   // only to IEEE-754 rounding; the tolerance is negligible (1e-9 percentage points).
-  if (absolutePriceDifferencePct - configured.value > 1e-9) {
-    return {
-      status: "BLOCKED",
-      code: "MARKET_CLOSED_PRICE_DIFFERENCE_EXCEEDED",
-      reason: "The 0x firm quote differs from the last official NAV by more than the configured limit.",
-      ...details
-    };
-  }
+  const exceedsLimit = absolutePriceDifferencePct - configured.value > 1e-9;
+  const warningReasons = [
+    ...(oracleStatusWarning ? ["Issuer oracle status is " + String(oracle.status) + "."] : []),
+    ...(timestampWarning ? ["NAV timestamp is missing, invalid or in the future."] : []),
+    ...(sessionFreshnessUnverified ? ["NAV freshness against the last trading session could not be verified."] : []),
+    ...(feedWindowInconsistent ? ["NAV feed publication window is reported open despite market-closed state."] : []),
+    ...(staleSinceLastSession ? ["NAV is stale relative to the last trading session."] : []),
+    ...(exceedsLimit ? ["The 0x quote differs from official NAV by more than the configured " + configured.value + "% limit."] : [])
+  ];
   return {
     status: "WARNING",
-    code: "MARKET_CLOSED_NAV_PRICE_CONFIRMATION_REQUIRED",
-    reason: "The official NAV is held while the underlying market is closed. Review and explicitly confirm the firm 0x quote price before trading.",
+    code: exceedsLimit ? "MARKET_CLOSED_PRICE_DIFFERENCE_EXCEEDED" :
+      staleSinceLastSession ? "MARKET_CLOSED_NAV_STALE_SINCE_LAST_SESSION" :
+      sessionFreshnessUnverified || feedWindowInconsistent ? "MARKET_CLOSED_NAV_SESSION_FRESHNESS_UNVERIFIED" :
+      timestampWarning ? "MARKET_CLOSED_NAV_TIMESTAMP_UNAVAILABLE" :
+      "MARKET_CLOSED_NAV_PRICE_CONFIRMATION_REQUIRED",
+    reason: [...warningReasons, "Explicit user confirmation is required before proceeding."].join(" "),
     ...details
   };
 }
