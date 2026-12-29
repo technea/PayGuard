@@ -154,8 +154,8 @@ export async function prepareStockBuyQuote(input = {}, options = {}) {
   // A held market-closed NAV may proceed to quote preparation (so the NAV comparison and
   // explicit user acknowledgement can run) when the oracle is UNKNOWN only for that held
   // state and every other security check passes, except that stock liquidity may remain
-  // UNKNOWN. Liquidity UNKNOWN is never relaxed: evaluateBuyExecutability keeps the buy
-  // BLOCKED until liquidity independently passes. Any FAIL, or any other UNKNOWN, stops here.
+  // UNKNOWN. Liquidity UNKNOWN is surfaced as an explicit warning and acknowledgement;
+  // only hard quote-integrity failures and unrelated security gates block before 0x.
   const heldMarketClosedOracleReviewable = isHeldMarketClosedNav(inspection) &&
     stockSecurity.checks.some(item => item.id === "stock_oracle" && ["UNKNOWN", "WARNING"].includes(item.status)) &&
     stockSecurity.checks.every(item => item.id === "stock_oracle"
