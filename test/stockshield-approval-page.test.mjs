@@ -112,6 +112,11 @@ test("page scripts never tick a confirmation or store anything", () => {
   }
 });
 
+test("approval page preserves non-liquidity warnings when showing low-liquidity warning", () => {
+  const source = readFileSync(new URL("../public/assets/js/stock-buy.mjs", import.meta.url), "utf8");
+  assert.match(source, /quote\.lowLiquidity\.warning\s*\+\s*"\\n"\s*\+\s*existing/);
+});
+
 test("MCP gives the review link with or without a wallet, without the wallet address", async () => {
   const tools = createStockShieldTools({
     quotePreparer: async () => ({ statusCode: 200, body: { executable: false, decision: "WARNING", checks: [] } }),

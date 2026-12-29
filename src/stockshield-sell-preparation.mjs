@@ -269,7 +269,7 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
   check("simulation", normalized.issues?.present && normalized.issues.simulationIncomplete === false ? "PASS" : "UNKNOWN",
     "0x preflight simulation must be complete.");
 
-  const liquidity = inspected.body?.evidence?.liquidity;
+  const liquidity = inspection?.evidence?.liquidity;
   const proceedsUsd = POSITIVE_INTEGER_RE.test(String(normalized.buyAmount || "")) ? Number(normalized.buyAmount) / 1e6 : NaN;
   const tier = appendLiquidityTierChecks(check, {
     liquidity,

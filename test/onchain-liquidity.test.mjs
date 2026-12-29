@@ -136,3 +136,39 @@ test("backend multi-source directory rows are also checked against on-chain fact
   assert.equal(verified.stocks[0].market.liquidity.verification_status, "ON_CHAIN_VERIFIED");
   assert.equal(verified.market_data_summary.on_chain_verified, 1);
 });
+
+test("verifyLiquidityEvidenceOnChain sums verified Aerodrome and Uniswap v3 reserves and emits 4-band risk tiers", async () => {
+  const indexed = {
+    status: "UNVERIFIED",
+    eligible_total_liquidity_usd: 220000,
+    reported_total_liquidity_usd: 220000,
+    policy: { normal_min_usd: 200000, medium_min_usd: 100000, high_min_usd: 10000, low_min_usd: 0 },
+    pool_evidence: [{ pair_address: POOL, liquidity_usd: 110000 }, { pair_address: FAKE, liquidity_usd: 110000 }]
+  };
+  const multiVenue = await verifyLiquidityEvidenceOnChain(STOCK, indexed, 100, {
+    reader: async () => new Map([[STOCK, {
+      aerodrome: { dex: "aerodrome", source: "Aerodrome Base on-chain", liquidity_usd: 110000, pool_count: 1, pools: [{ pool_address: POOL, dex: "Aerodrome", quote_token: USDC, liquidity_usd: 110000 }], checked_at: "2026-12-29T00:00:00Z" },
+      uniswap: { dex: "uniswap", source: "Uniswap v3 Base on-chain", liquidity_usd: 110000, pool_count: 1, pools: [{ pool_address: FAKE, dex: "Uniswap v3", quote_token: USDC, liquidity_usd: 110000 }], checked_at: "2026-12-29T00:00:01Z" }
+    }]])
+  });
+  assert.equal(multiVenue.eligible_total_liquidity_usd, 220000);
+  assert.equal(multiVenue.pool_count, 2);
+  assert.equal(multiVenue.liquidity_tier, "LOW_RISK");
+  assert.equal(multiVenue.status, "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS");
+  assert.equal(multiVenue.verification_status, "ON_CHAIN_VERIFIED");
+  assert.equal(multiVenue.source, "Aerodrome + Uniswap v3 Base on-chain");
+  assert.equal(multiVenue.source_tier, 1);
+
+  const checkBand = async (usd, expected) => {
+    const out = await verifyLiquidityEvidenceOnChain(STOCK, { ...indexed, eligible_total_liquidity_usd: usd, reported_total_liquidity_usd: usd }, 100, {
+      reader: async () => new Map([[STOCK, {
+        aerodrome: { dex: "aerodrome", source: "Aerodrome Base on-chain", liquidity_usd: usd, pool_count: 1, pools: [{ pool_address: POOL, dex: "Aerodrome", quote_token: USDC, liquidity_usd: usd }], checked_at: "2026-12-29T00:00:00Z" }
+      }]])
+    });
+    assert.equal(out.liquidity_tier, expected);
+    assert.equal(out.status, expected === "LOW_RISK" ? "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS" : "LIQUIDITY_LOW_TIER");
+  };
+  await checkBand(150000, "MEDIUM_RISK");
+  await checkBand(50000, "HIGH_RISK");
+  await checkBand(5000, "VERY_HIGH_RISK");
+});

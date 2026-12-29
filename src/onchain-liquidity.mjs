@@ -239,18 +239,31 @@ export async function verifyLiquidityEvidenceOnChain(tokenAddress, liquidity, re
     const eligibleIndexedUsd = Number(source.eligible_total_liquidity_usd);
     const reportedIndexedUsd = Number(source.reported_total_liquidity_usd);
     const indexedUsd = eligibleIndexedUsd > 0 ? eligibleIndexedUsd : reportedIndexedUsd > 0 ? reportedIndexedUsd : 0;
-    const venue = primaryVenue(chain.get(address), indexedUsd);
+    const chainEntry = chain.get(address);
+    const verifiedVenues = [chainEntry?.aerodrome, chainEntry?.uniswap].filter(item => item && item.liquidity_usd > 0);
+    const totalVerifiedUsd = roundUsd(verifiedVenues.reduce((sum, item) => sum + item.liquidity_usd, 0));
+    const singleVenue = verifiedVenues.length === 1 ? verifiedVenues[0] : null;
+    const allPools = verifiedVenues.flatMap(item => Array.isArray(item.pools) ? item.pools : []);
+    const venue = coversMostLiquidity(totalVerifiedUsd, indexedUsd) && allPools.length > 0 ? {
+      dex: singleVenue ? singleVenue.dex : "aerodrome+uniswap",
+      source: singleVenue ? singleVenue.source : "Aerodrome + Uniswap v3 Base on-chain",
+      liquidity_usd: totalVerifiedUsd,
+      pool_count: verifiedVenues.reduce((sum, item) => sum + (item.pool_count || 0), 0),
+      pools: allPools,
+      checked_at: verifiedVenues.map(item => item.checked_at).filter(Boolean).sort().at(-1) || new Date(options.now ? options.now() : Date.now()).toISOString()
+    } : null;
     if (!venue || !(venue.liquidity_usd > 0)) {
       return { ...providerFallback("NO_VERIFIED_VENUE_COVERS_MOST_INDEXED_DEPTH"), onchain_verification: { status: "UNVERIFIED", reason: "NO_VERIFIED_VENUE_COVERS_MOST_INDEXED_DEPTH", checked_at: new Date(options.now ? options.now() : Date.now()).toISOString() } };
     }
     const normalMinUsd = Number(source.policy?.normal_min_usd ?? 200_000);
-    const lowMinUsd = Number(source.policy?.low_min_usd ?? 0);
-    const tier = venue.liquidity_usd >= normalMinUsd ? "NORMAL" :
-      venue.liquidity_usd > lowMinUsd ? "LOW" : "BLOCKED";
+    const mediumMinUsd = Number(source.policy?.medium_min_usd ?? 100_000);
+    const highMinUsd = Number(source.policy?.high_min_usd ?? 10_000);
+    const tier = venue.liquidity_usd >= normalMinUsd ? "LOW_RISK" :
+      venue.liquidity_usd >= mediumMinUsd ? "MEDIUM_RISK" :
+      venue.liquidity_usd >= highMinUsd ? "HIGH_RISK" : "VERY_HIGH_RISK";
     return {
       ...source,
-      status: tier === "NORMAL" ? "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS" :
-        tier === "LOW" ? "LIQUIDITY_LOW_TIER" : "ZERO_LIQUIDITY_REPORTED",
+      status: tier === "LOW_RISK" ? "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS" : "LIQUIDITY_LOW_TIER",
       liquidity_tier: tier,
       reported_total_liquidity_usd: venue.liquidity_usd,
       eligible_total_liquidity_usd: venue.liquidity_usd,
@@ -268,7 +281,7 @@ export async function verifyLiquidityEvidenceOnChain(tokenAddress, liquidity, re
       })),
       source: venue.source,
       verification_status: "ON_CHAIN_VERIFIED",
-      source_tier: venue.dex === "aerodrome" ? 1 : 2,
+      source_tier: verifiedVenues.some(item => item.dex === "aerodrome") ? 1 : 2,
       provider_claim_only: false,
       observation_timestamp: venue.checked_at,
       failure_code: null,
