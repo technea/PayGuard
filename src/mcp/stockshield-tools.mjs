@@ -2466,6 +2466,12 @@ function preTransactionCalculatorTools(now, {
           ...sources,
           { operation: "deterministic_pre_transaction_calculation", state: "COMPUTED" }
         ],
+        extra: {
+          decision: data.decision,
+          warnings: data.warnings || [],
+          review_reasons: data.review_reasons || [],
+          blocking_reasons: data.blocking_reasons || []
+        },
         limitations: [
           ...result.limitations,
           ...(liveObservations.priceImpact ? liveObservations.priceImpact.limitations : []),
