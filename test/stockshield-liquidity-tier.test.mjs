@@ -5,7 +5,7 @@ import { evaluateStockShieldSecurityGate } from "../src/stockshield-security-gat
 
 const POLICY = {
   normal_min_usd: 200000,
-  low_min_usd: 100000,
+  low_min_usd: 0,
   low_tier_max_usdc: 100,
   normal_max_slippage_bps: 300,
   low_tier_max_slippage_bps: 50
@@ -22,9 +22,13 @@ function liquidity(eligible, status, extra = {}) {
   };
 }
 
-test("eligible depth edges are blocked, low, low, then normal", () => {
-  assert.equal(classifyLiquidity(liquidity(99999, "LOW_LIQUIDITY")).tier, "BLOCKED");
-  assert.equal(classifyLiquidity(liquidity(99999, "LOW_LIQUIDITY")).stockStatus, "FAIL");
+test("every positive depth below $200k is low-liquidity warning; zero remains blocked", () => {
+  assert.equal(classifyLiquidity(liquidity(0, "ZERO_LIQUIDITY_REPORTED")).tier, "BLOCKED");
+  assert.equal(classifyLiquidity(liquidity(0, "ZERO_LIQUIDITY_REPORTED")).stockStatus, "FAIL");
+  assert.equal(classifyLiquidity(liquidity(1, "LIQUIDITY_LOW_TIER")).tier, "LOW");
+  assert.equal(classifyLiquidity(liquidity(1, "LIQUIDITY_LOW_TIER")).stockStatus, "LOW");
+  assert.equal(classifyLiquidity(liquidity(99999, "LOW_LIQUIDITY")).tier, "LOW");
+  assert.equal(classifyLiquidity(liquidity(99999, "LOW_LIQUIDITY")).stockStatus, "LOW");
   assert.equal(classifyLiquidity(liquidity(100000, "LIQUIDITY_LOW_TIER")).tier, "LOW");
   assert.equal(classifyLiquidity(liquidity(100000, "LIQUIDITY_LOW_TIER")).stockStatus, "LOW");
   assert.equal(classifyLiquidity(liquidity(199999, "LIQUIDITY_LOW_TIER")).tier, "LOW");
