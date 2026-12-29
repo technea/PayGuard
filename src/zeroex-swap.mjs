@@ -1436,7 +1436,8 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
       navPrice.detail + (navPrice.status === "WARNING" && riskWarningsAcknowledged === true ? " User acknowledgement received." : ""));
   }
 
-  if (riskWarningIds.length) check("risk_evidence_confirmation", effectiveRiskWarningsAcknowledged ? "PASS" : "WARNING",
+  const riskWarningsNeedAcknowledgement = riskWarningIds.some(id => !(marketClosedOracleOnly && id === "stock_oracle"));
+  if (riskWarningsNeedAcknowledgement) check("risk_evidence_confirmation", effectiveRiskWarningsAcknowledged ? "PASS" : "WARNING",
     effectiveRiskWarningsAcknowledged
       ? "The user acknowledged every displayed StockShield incomplete/caution and NAV price warning."
       : "Review each StockShield check-not-completed, caution or NAV price-gap warning and explicitly acknowledge before wallet review.");
