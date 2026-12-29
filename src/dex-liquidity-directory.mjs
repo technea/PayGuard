@@ -235,9 +235,16 @@ export async function withDexLiquidity(payload, options = {}) {
         failure_code: null,
         failure_codes: []
       };
-    } else if (Number(liquidity.reported_total_liquidity_usd) > 0 && !liquidity.verification_status) {
+    } else if (Number(liquidity.reported_total_liquidity_usd) > 0 &&
+        ["", "UNKNOWN", "UNVERIFIED", VERIFICATION_STATUS.ON_CHAIN_VERIFIED].includes(String(liquidity.verification_status || "").toUpperCase()) &&
+        typeof liquidity.source === "string" && /(aerodrome|dexscreener|uniswap|dexpaprika|coinmarketcap)/i.test(liquidity.source)) {
       liquidity.verification_status = VERIFICATION_STATUS.AGGREGATOR_REPORTED;
       liquidity.provider_claim_only = true;
+      liquidity.onchain_verification = { status: "UNVERIFIED", reason: "NO_VERIFIED_VENUE_COVERS_MOST_INDEXED_DEPTH" };
+    } else if (liquidity.verification_status === VERIFICATION_STATUS.ON_CHAIN_VERIFIED) {
+      liquidity.verification_status = VERIFICATION_STATUS.UNKNOWN;
+      liquidity.provider_claim_only = true;
+      liquidity.onchain_verification = { status: "UNVERIFIED", reason: "ON_CHAIN_CLAIM_NOT_REPRODUCED" };
     }
 
     if (!venue && (!value || hasBackendMultiSourceLiquidity(stock))) return stock;
@@ -254,7 +261,7 @@ export async function withDexLiquidity(payload, options = {}) {
   const onChainVerified = stocks.filter(stock => stock.market?.liquidity?.verification_status === VERIFICATION_STATUS.ON_CHAIN_VERIFIED).length;
   const aggregatorReported = stocks.filter(stock => stock.market?.liquidity?.verification_status === VERIFICATION_STATUS.AGGREGATOR_REPORTED).length;
   const unverified = stocks.filter(stock => !(Number(stock.market?.liquidity?.reported_total_liquidity_usd) > 0) ||
-    stock.market?.liquidity?.verification_status === VERIFICATION_STATUS.UNKNOWN).length;
+    ["UNKNOWN", "UNVERIFIED"].includes(stock.market?.liquidity?.verification_status)).length;
   return {
     ...payload,
     stocks,
