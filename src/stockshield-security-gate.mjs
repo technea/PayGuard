@@ -14,6 +14,8 @@ const CLEAN = Object.freeze({
   oracle: new Set(["VERIFIED", "NO_DIVERGENCE_DETECTED"]),
   market_manipulation: new Set(["VERIFIED", "NO_ABNORMAL_MARKET_SIGNAL"])
 });
+const HIGH_TRANSFER_TAX_PCT = 5;
+
 const RISK = new Set([
   "RISK_DETECTED",
   "LOW_LIQUIDITY",
@@ -141,12 +143,26 @@ export function evaluateStockShieldSecurityGate({ stockAddress, inspection, cont
   // Always reported. A missing value is UNKNOWN, never PASS.
   const restrictions = audit.valid && audit.status !== "UNVERIFIED" ? contractSecurity.body : null;
   const taxNumber = value => typeof value === "number" && Number.isFinite(value) && value >= 0;
-  if (!restrictions || typeof restrictions.paused !== "boolean") {
-    add("token_restrictions", "WARNING", "Pause or transfer-tax check not completed. Reason: required contract evidence is missing; no zero-tax or unpaused claim is made. Review and acknowledge.");
-  } else if (restrictions.paused || restrictions.buy_tax_pct > 0 || restrictions.sell_tax_pct > 0) {
-    add("token_restrictions", "FAIL", "The token is paused or charges a transfer tax. That blocks every liquidity tier.");
-  } else if (!taxNumber(restrictions.buy_tax_pct) || !taxNumber(restrictions.sell_tax_pct)) {
-    add("token_restrictions", "WARNING", "Transfer-tax check not completed. Reason: a numeric tax result is unavailable; no zero-tax claim is made. Review and acknowledge.");
+  const transferRestrictionLabels = [
+    ...(Array.isArray(audit.body?.hit_risks) ? audit.body.hit_risks : []),
+    ...(Array.isArray(audit.body?.hit_cautions) ? audit.body.hit_cautions : [])
+  ];
+  const confirmedTransferRestriction = restrictions && (
+    restrictions.transfer_restricted === true || restrictions.can_transfer === false ||
+    transferRestrictionLabels.some(label => /cannot sell|cannot transfer|transfer restricted|blacklist|whitelist|transfer.*(pause|freeze|restrict)/i.test(String(label)))
+  );
+  const taxesValid = taxNumber(restrictions?.buy_tax_pct) && taxNumber(restrictions?.sell_tax_pct);
+  const highTax = taxesValid && (restrictions.buy_tax_pct >= HIGH_TRANSFER_TAX_PCT || restrictions.sell_tax_pct >= HIGH_TRANSFER_TAX_PCT);
+  const lowTax = taxesValid && (restrictions.buy_tax_pct > 0 || restrictions.sell_tax_pct > 0);
+  if (restrictions?.paused === true || confirmedTransferRestriction || highTax) {
+    add("token_restrictions", "FAIL", restrictions?.paused === true
+      ? "The token is verified paused."
+      : confirmedTransferRestriction ? "A confirmed transfer restriction was reported by the contract audit."
+      : "A confirmed buy or sell tax is at or above " + HIGH_TRANSFER_TAX_PCT + "%.");
+  } else if (!restrictions || typeof restrictions.paused !== "boolean" || !taxesValid) {
+    add("token_restrictions", "WARNING", "Pause or transfer-tax check not completed. Reason: required contract evidence or numeric tax values are missing; no zero-tax or unpaused claim is made. Review and acknowledge.");
+  } else if (lowTax) {
+    add("token_restrictions", "WARNING", "A non-zero transfer tax below " + HIGH_TRANSFER_TAX_PCT + "% was reported. Review the measured tax and acknowledge before wallet review.");
   } else {
     add("token_restrictions", "PASS", "The token is not paused and both transfer taxes are zero.");
   }
