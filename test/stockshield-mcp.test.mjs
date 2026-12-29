@@ -175,13 +175,14 @@ test("get_stock_price: observed values pass through; a missing price stays null,
   assert.equal(none.data.status, "NO_ACTIVE_MARKET");
 });
 
-test("get_stock_liquidity: compact default returns only amount, currency, source, and verification_status; full breakdown only when requested", async () => {
+test("get_stock_liquidity: compact default returns amount, source, verification and risk category; full breakdown only when requested", async () => {
   const compact = await callTool("get_stock_liquidity", { address: AAPL });
   assert.deepEqual(compact.data, {
     amount: null,
     currency: "USD",
     source: "UNKNOWN",
-    verification_status: "UNKNOWN"
+    verification_status: "UNKNOWN",
+    risk_category: "UNVERIFIED"
   });
   assert.ok(!JSON.stringify(compact.data).includes("price_impact"));
   assert.match(compact.limitations.join(" "), /price impact is not inferred/i);
