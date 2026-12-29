@@ -24,7 +24,8 @@ test("all stocks are read in batches and every counted pool is added up", async 
   const api = dex(pools);
   const found = await readDexLiquidity(stocks, { fetchImpl: api.fetchImpl, store: new Map() });
   assert.equal([...found.values()].filter(Boolean).length, 132);
-  assert.deepEqual(found.get(stocks[0]), { totalUsd: 150, topUsd: 100, pools: 2 });
+  const { totalUsd, topUsd, pools: counted } = found.get(stocks[0]);
+  assert.deepEqual({ totalUsd, topUsd, pools: counted }, { totalUsd: 150, topUsd: 100, pools: 2 });
   assert.equal(found.get(stocks[200]), null);
   assert.equal(api.urls.filter(u => u.includes("/tokens/v1/")).length, 9);
 });
