@@ -158,7 +158,9 @@ test("legacy ORACLE_STALE response maps read marker to COINBASE_NAV_STALE and de
   }});
   const result = await tool.run(swap);
   const oracle = result.live_observations.stockOracle;
-  assert.equal(result.decision, "REVIEW");
+  assert.equal(result.decision, "BLOCK"); // The missing executable 0x quote remains a hard block.
+  assert.ok(result.warnings.includes("STOCK_ORACLE_STALE"));
+  assert.ok(!result.blocking_reasons.includes("STOCK_ORACLE_STALE"));
   assert.equal(oracle.status, "ORACLE_STALE");
   assert.equal(oracle.classification, "UNKNOWN");
   assert.equal(oracle.freshnessMetadataStatus, "MISSING");
@@ -176,7 +178,9 @@ test("missing schedule freshness never turns a nominal clean oracle into a PASS"
   }});
   const result = await tool.run(swap);
   const oracle = result.live_observations.stockOracle;
-  assert.equal(result.decision, "REVIEW");
+  assert.equal(result.decision, "BLOCK"); // The missing executable 0x quote remains a hard block.
+  assert.ok(result.warnings.includes("STOCK_ORACLE_NOT_VERIFIED"));
+  assert.ok(!result.blocking_reasons.includes("STOCK_ORACLE_NOT_VERIFIED"));
   assert.equal(oracle.classification, "UNKNOWN");
   assert.equal(oracle.freshnessMetadataStatus, "MISSING");
   assert.equal(oracle.verified, false);
