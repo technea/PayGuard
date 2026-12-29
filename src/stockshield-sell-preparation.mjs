@@ -136,16 +136,22 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
     inspection,
     contractSecurity
   });
-  if (stockSecurity.blockedBy.length > 0) {
+  const liquidityCheck = stockSecurity.checks.find(item => item.id === "stock_liquidity");
+  const liquidityIntegrityFailure = liquidityCheck?.status === "UNKNOWN" &&
+    /hard quote-integrity check failed/i.test(liquidityCheck.detail || "");
+  const blockingIds = stockSecurity.blockedBy.filter(id =>
+    id !== "stock_liquidity" || liquidityIntegrityFailure
+  );
+  if (blockingIds.length > 0) {
     const identityRejected = stockSecurity.checks.some(item => item.id === "stock_identity" && item.status === "FAIL");
     const result = blocked(
       identityRejected
         ? "This token is not in the verified list"
-        : "The central StockShield security gate did not pass. Missing, unavailable, or risk evidence blocks the sell quote.",
+        : "The central StockShield security gate did not pass. Contract, identity and quote-integrity failures remain blocking.",
       200,
-      stockSecurity.blockedBy
+      blockingIds
     );
-    result.body.securityGate = stockSecurity;
+    result.body.securityGate = { ...stockSecurity, blockedBy: blockingIds };
     result.body.checks = stockSecurity.checks;
     return result;
   }
