@@ -136,40 +136,42 @@ for (const symbol of ["NVDAc", "AAPLc"]) {
     assert.equal(ready.executable, true);
   });
 
-  test(`${symbol} holiday + liquidity UNKNOWN: excessive price deviation stays BLOCKED`, async () => {
+  test(`${symbol} holiday + liquidity UNKNOWN: excessive price deviation warns while unknown liquidity remains blocked`, async () => {
     for (const ack of [false, true]) {
       const d = await decide(symbol, { priceUsd: 212, ack, insp: inspection(symbol, { liquidity: "UNVERIFIED" }) });
-      assert.equal(d.marketClosedPriceCheck.status, "BLOCKED");
+      assert.equal(d.marketClosedPriceCheck.status, "WARNING");
       assert.equal(d.marketClosedPriceCheck.code, "MARKET_CLOSED_PRICE_DIFFERENCE_EXCEEDED");
       assert.equal(d.decision, "BLOCKED");
       assert.equal(d.executable, false);
       assert.equal(d.transaction, null);
       assert.ok(d.blockedBy.includes("stock_liquidity"));
-      assert.deepEqual(d.requiredAcknowledgements, []);
+      assert.deepEqual(d.requiredAcknowledgements, ack ? [] : ["MARKET_CLOSED_NAV_PRICE_WARNING"]);
     }
   });
 
-  test(`${symbol} holiday + liquidity UNKNOWN: NAV stale since the last trading session stays BLOCKED`, async () => {
+  test(`${symbol} holiday + liquidity UNKNOWN: stale NAV warns while unknown liquidity remains blocked`, async () => {
     const stale = inspection(symbol, { liquidity: "UNVERIFIED", oracle: {
       status: "UNVERIFIED", reference_source: "Coinbase NAV", reference_updated_at: "2026-12-18T21:00:00Z", reference_price_usd: 200,
       freshness: heldFreshness({ open_market_seconds_since_update: 90000 })
     } });
     const r = await prepare(symbol, { ack: true, insp: stale });
-    assert.equal(r.body.marketClosedPriceCheck?.status, "BLOCKED");
+    assert.equal(r.body.marketClosedPriceCheck?.status, "WARNING");
     assert.equal(r.body.marketClosedPriceCheck.code, "MARKET_CLOSED_NAV_STALE_SINCE_LAST_SESSION");
     assert.equal(r.body.decision, "BLOCKED");
     assert.equal(r.body.executable, false);
-    assert.ok(r.body.blockedBy.includes("stock_oracle"));
+    assert.ok(r.body.blockedBy.includes("stock_liquidity"));
   });
 
-  test(`${symbol} holiday: missing last-session freshness evidence fails closed`, async () => {
+  test(`${symbol} holiday: missing last-session freshness evidence requires confirmation`, async () => {
     const noSession = inspection(symbol, { oracle: {
       status: "UNVERIFIED", reference_source: "Coinbase NAV", reference_updated_at: "2026-12-24T21:00:00Z", reference_price_usd: 200,
       freshness: { classification: "HELD_MARKET_CLOSED", blocking_reason: "COINBASE_NAV_HELD_MARKET_CLOSED" }
     } });
     const d = await decide(symbol, { ack: true, insp: noSession });
+    assert.equal(d.marketClosedPriceCheck.status, "WARNING");
     assert.equal(d.marketClosedPriceCheck.code, "MARKET_CLOSED_NAV_SESSION_FRESHNESS_UNVERIFIED");
-    assert.equal(d.executable, false);
+    assert.equal(d.executable, true);
+    assert.equal(d.decision, "READY_FOR_USER_SIGNATURE");
   });
 
   test(`${symbol} market open: verified oracle and liquidity behave as before`, async () => {
