@@ -106,7 +106,10 @@ export function evaluateStockShieldSecurityGate({ stockAddress, inspection, cont
     else add("stock_" + key, key === "liquidity" ? "UNKNOWN" : "WARNING", "StockShield " + label + " check not completed (" + status + "). Reason: evidence is missing or unavailable; no value is inferred." + failureCode);
   }
 
-  if (audit.valid && audit.status === "NO_CONTRACT_RISK_SIGNAL_DETECTED") {
+  if (!audit.valid && ((audit.tokenAddress && audit.tokenAddress !== expected) ||
+      (audit.chainId !== null && audit.chainId !== 8453))) {
+    add("stock_contract_security", "FAIL", "StockShield contract audit returned a different token address or chain. Mismatched evidence is rejected.");
+  } else if (audit.valid && audit.status === "NO_CONTRACT_RISK_SIGNAL_DETECTED") {
     add("stock_contract_security", "PASS",
       "The separate StockShield contract audit completed for this exact Base address and reported no risk signal; this is not proof of safety.");
   } else if (audit.valid && audit.status === "CONTRACT_SECURITY_CAUTION") {
