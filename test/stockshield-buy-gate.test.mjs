@@ -408,10 +408,10 @@ test("market closed: stale/risk oracle status is a warning and explicit confirma
   assert.equal(status(result, "stock_oracle"), "PASS");
 });
 
-test("low liquidity buy stays inside the cap, locks the quote minimum, and needs a separate confirmation", async () => {
+test("medium liquidity buy is warning-only, has no tier cap, and needs acknowledgement", async () => {
   const policy = {
-    normal_min_usd: 200000, low_min_usd: 0, low_tier_max_usdc: 100,
-    normal_max_slippage_bps: 300, low_tier_max_slippage_bps: 50
+    normal_min_usd: 200000, medium_min_usd: 100000, high_min_usd: 10000, low_min_usd: 0,
+    low_tier_max_usdc: 1000, normal_max_slippage_bps: 300, low_tier_max_slippage_bps: 300
   };
   const buy = "100000000000000000";
   const min = "99500000000000000";
@@ -428,25 +428,26 @@ test("low liquidity buy stays inside the cap, locks the quote minimum, and needs
   assert.equal(pending.decision, "WARNING");
   assert.deepEqual(pending.requiredAcknowledgements, ["LOW_LIQUIDITY_WARNING"]);
   assert.equal(pending.transaction, null);
+  assert.equal(pending.lowLiquidity.tier, "MEDIUM_RISK");
   assert.equal(pending.lowLiquidity.slippageBps, 50);
   assert.equal(pending.lowLiquidity.minAmountOut, min);
-  assert.equal(pending.lowLiquidity.capUsdc, policy.low_tier_max_usdc);
-  assert.match(pending.lowLiquidity.warning, /Low liquidity/);
+  assert.equal(pending.lowLiquidity.capUsdc, undefined);
+  assert.match(pending.lowLiquidity.warning, /Medium Risk/);
 
   const ready = await decide({ payload, inspection, slippageBps: 50, lowLiquidityAcknowledged: true });
   assert.equal(ready.executable, true, JSON.stringify(ready.checks.filter(item => item.status !== "PASS" && item.status !== "LOW")));
   assert.equal(ready.decision, "READY_FOR_USER_SIGNATURE");
   assert.deepEqual(ready.requiredAcknowledgements, []);
 
-  const loose = await decide({ payload, inspection, slippageBps: 100, lowLiquidityAcknowledged: true });
-  assert.equal(loose.executable, false);
-  assert.equal(status(loose, "low_liquidity_slippage"), "FAIL");
+  const largerSlippage = await decide({ payload, inspection, slippageBps: 100, lowLiquidityAcknowledged: true });
+  assert.equal(largerSlippage.executable, true);
+  assert.equal(status(largerSlippage, "low_liquidity_confirmation"), "PASS");
 });
 
 test("high depth warns on a bad price but blocks paused tokens and high transfer tax", async () => {
   const policy = {
-    normal_min_usd: 200000, low_min_usd: 100000, low_tier_max_usdc: 100,
-    normal_max_slippage_bps: 300, low_tier_max_slippage_bps: 50
+    normal_min_usd: 200000, medium_min_usd: 100000, high_min_usd: 10000, low_min_usd: 0,
+    low_tier_max_usdc: 1000, normal_max_slippage_bps: 300, low_tier_max_slippage_bps: 300
   };
   const deep = verifiedInspection({
     liquidity: {
@@ -459,7 +460,7 @@ test("high depth warns on a bad price but blocks paused tokens and high transfer
   });
   const clean = await decide({ inspection: deep, lowLiquidityAcknowledged: true });
   assert.equal(clean.executable, true, JSON.stringify(clean.checks.filter(item => item.status !== "PASS")));
-  assert.equal(clean.lowLiquidity.tier, "NORMAL");
+  assert.equal(clean.lowLiquidity, null);
 
   const badPrice = verifiedInspection({
     liquidity: {
