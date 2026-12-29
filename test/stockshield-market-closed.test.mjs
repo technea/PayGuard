@@ -6,8 +6,9 @@ import { ZEROEX_ALLOWANCE_HOLDER_BASE } from "../src/zeroex-decoder.mjs";
 import { evaluateStockShieldSecurityGate } from "../src/stockshield-security-gate.mjs";
 import { evaluateMarketClosedBuyPrice } from "../src/stockshield-market-closed-buy.mjs";
 
-// A held (market-closed) NAV must block. #325 added a fallback that needed per-pool address,
-// price and liquidity, which a 0x Swap API v2 quote does not carry: each route fill is only
+// A held (market-closed) NAV requires explicit acknowledgement; missing NAV remains a warning
+// when a firm 0x quote price is available. 0x route fills do not supply per-pool address,
+// price or liquidity: each route fill is only
 // { from, to, source, proportionBps }. These tests feed quotes of that shape through the real
 // 0x response normalizer.
 const USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
