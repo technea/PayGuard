@@ -65,15 +65,15 @@ test("unknown checks and an unverified Settler are BLOCKED", async () => {
   assert.ok(unverifiedRegistry.assets.every(a => a.status === "BLOCKED"));
 });
 
-test("partial warning evidence is ALLOWED_WITH_WARNINGS with missing-core reasons", async () => {
+test("partial warning evidence is BLOCKED with missing-core reasons", async () => {
   const r = await buildStockReadinessReport({ taker: TAKER, directory, prepare: async () => ({ body: {
     decision: "WARNING", executable: false, blockedBy: [], checks: [{ id: "stock_oracle", status: "WARNING" }]
   } }) });
-  assert.ok(r.assets.every(asset => asset.status === "ALLOWED_WITH_WARNINGS"));
-  assert.ok(r.assets[0].reasons.some(reason => reason.status === "WARNING"));
+  assert.ok(r.assets.every(asset => asset.status === "BLOCKED"));
+  assert.ok(r.assets[0].reasons.some(reason => reason.status === "UNVERIFIED"));
 });
 
-test("probe errors and empty bodies are UNVERIFIED; symbols outside the directory are reported not resolved", async () => {
+test("probe errors and empty bodies are BLOCKED; symbols outside the directory are reported not resolved", async () => {
   const r = await buildStockReadinessReport({ taker: TAKER, directory, symbols: ["aaplc", "TSLA"],
     prepare: async () => { throw new Error("rpc down"); } });
   assert.equal(r.assets.length, 1);
