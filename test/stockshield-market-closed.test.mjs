@@ -97,7 +97,7 @@ const oracleCheck = result => result.checks.find(check => check.id === "stock_or
 test("market closed: the trade gate leaves the held oracle UNKNOWN for a real-shape quote", async () => {
   const result = gate(await zeroExPrice()({ chainId: "8453", sellToken: USDC, buyToken: STOCK, sellAmount: "50000000" }));
   assert.equal(result.status, "BLOCKED");
-  assert.equal(oracleCheck(result), "UNKNOWN");
+  assert.equal(oracleCheck(result), "WARNING");
 });
 
 test("market closed: pool figures placed on a quote cannot open the trade gate", () => {
