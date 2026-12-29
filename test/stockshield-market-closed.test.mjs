@@ -63,7 +63,7 @@ const swap = { transactionType: "swap", chainId: 8453, inputAmount: 50, inputAss
 
 function assertHeldReview(result) {
   assert.equal(result.decision, "REVIEW");
-  assert.ok(result.warnings.includes("STOCK_ORACLE_NOT_VERIFIED"), result.warnings.join(","));
+  assert.ok(result.extra.warnings.includes("STOCK_ORACLE_NOT_VERIFIED"), result.extra.warnings.join(","));
   assert.equal(result.live_observations.stockOracle.verified, false);
   assert.equal(result.live_observations.stockOracle.marketClosedFallback, undefined);
 }
