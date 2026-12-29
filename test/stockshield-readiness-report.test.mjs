@@ -18,6 +18,7 @@ const CORE_CHECKS = [
   "allowance_target", "taker_balance", "simulation", "liquidity_hard_stop", "open_market_nav_price"
 ];
 const readyBody = { decision: "READY_FOR_USER_SIGNATURE", executable: true, settlerRegistry: { status: "VERIFIED" },
+  requiredAcknowledgements: [],
   checks: pass([...CORE_CHECKS, "quote_tokens", "transaction_target", "settler_output", "allowance_target"]),
   blockedBy: [], transaction: { data: "0xdead" } };
 
