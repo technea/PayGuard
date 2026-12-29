@@ -2057,7 +2057,6 @@
         prepared = await confirmMarketClosedBuyPrice(stock, context.usdcAmount, prepared);
         prepared = await confirmLowLiquidity(stock, context.usdcAmount, prepared);
         prepared = await confirmRiskWarnings(stock, context.usdcAmount, prepared);
-        prepared = await confirmRiskWarnings(stock, context.usdcAmount, prepared);
         let gate = prepared.gate;
         if (!gate.executable) throw new Error("The fresh buy gate is not executable. Review the returned StockShield checks and request a new quote.");
         walletHelpers.assertReadyBuyGate(gate, { walletAddress, stockAddress: context.stockAddress, sellAmountAtomic: sellAmountAtomic.toString() });
@@ -2109,7 +2108,7 @@
           });
           prepared = await confirmMarketClosedBuyPrice(stock, context.usdcAmount, prepared);
           prepared = await confirmLowLiquidity(stock, context.usdcAmount, prepared);
-        prepared = await confirmRiskWarnings(stock, context.usdcAmount, prepared);
+          prepared = await confirmRiskWarnings(stock, context.usdcAmount, prepared);
           gate = prepared.gate;
           if (!gate.executable) throw new Error("The fresh buy gate is not executable after approval. No stock purchase was sent.");
           walletHelpers.assertReadyBuyGate(gate, { walletAddress, stockAddress: context.stockAddress, sellAmountAtomic: sellAmountAtomic.toString() });
