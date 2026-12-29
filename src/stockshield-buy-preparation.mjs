@@ -126,7 +126,8 @@ export async function prepareStockBuyQuote(input = {}, options = {}) {
       const indexed = await fetchDexScreenerLiquidity(stockAddress, { fetchImpl: options.onChainFetchImpl || fetch });
       if (indexed) {
         const existing = Array.isArray(liquidityInput.pool_evidence) ? liquidityInput.pool_evidence : [];
-        const pool_evidence = [...existing, ...indexed.pools.map(pool => ({
+        const bstocksPools = Array.isArray(evidence.bstocks?.pools) ? evidence.bstocks.pools : [];
+        const pool_evidence = [...existing, ...bstocksPools.map(pool => ({ pair_address: pool.address, dex_id: pool.dex, liquidity_usd: pool.liquidityUsd, source: "BStocks public API" })), ...indexed.pools.map(pool => ({
           pair_address: pool.pool_address, dex_id: pool.dex, liquidity_usd: pool.liquidity_usd
         }))];
         liquidityInput = {
