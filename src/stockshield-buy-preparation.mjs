@@ -128,7 +128,7 @@ export async function prepareStockBuyQuote(input = {}, options = {}) {
     stockSecurity.checks.every(item => item.id === "stock_oracle"
       ? item.status === "UNKNOWN"
       : (item.status === "PASS" || (item.id === "stock_liquidity" && (item.status === "UNKNOWN" || item.status === "LOW"))));
-  if (stockSecurity.status !== "PASS" && !heldMarketClosedOracleReviewable) {
+  if (stockSecurity.blockedBy.length > 0 && !heldMarketClosedOracleReviewable) {
     return blockedBySecurityGate(stockSecurity, featureFlags);
   }
 
@@ -153,7 +153,8 @@ export async function prepareStockBuyQuote(input = {}, options = {}) {
     settlerRegistry,
     marketClosedPriceAcknowledged: input?.marketClosedPriceAcknowledged === true,
     lowLiquidityAcknowledged: input?.lowLiquidityAcknowledged === true,
-    marketClosedPriceEnv: options.env || process.env
+    marketClosedPriceEnv: options.env || process.env,
+    riskWarningsAcknowledged: input?.riskWarningsAcknowledged === true
   });
   const gatedDecision = gateBuyExecutionByFeatureFlag(decision, featureFlags);
 
