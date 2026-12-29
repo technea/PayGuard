@@ -75,12 +75,20 @@ export function classifyLiquidity(liquidity) {
   }
   const eligible = liquidity.eligible_total_liquidity_usd;
   const validSource = typeof liquidity.source === "string" && VALID_LIQUIDITY_SOURCE.test(liquidity.source);
-  const measured = liquidity.status === "LIQUIDITY_LOW_TIER"
-    || liquidity.status === "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS"
-    || liquidity.status === "VERIFIED"
-    || liquidity.status === "LOW_LIQUIDITY"
-    || liquidity.status === "ZERO_LIQUIDITY_REPORTED"
-    || (["UNVERIFIED", "LIQUIDITY_REPORTED", "AGGREGATOR_REPORTED"].includes(liquidity.status) && validSource && typeof eligible === "number" && Number.isFinite(eligible) && eligible > 0);
+  const verificationStatus = typeof liquidity.verification_status === "string"
+    ? liquidity.verification_status.toUpperCase() : "";
+  const validVerification = ["ON_CHAIN_VERIFIED", "AGGREGATOR_REPORTED"].includes(verificationStatus);
+  const measuredZero = liquidity.status === "ZERO_LIQUIDITY_REPORTED" && eligible === 0;
+  const measuredPositive = eligible > 0 && validSource && validVerification && [
+    "LIQUIDITY_LOW_TIER",
+    "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS",
+    "VERIFIED",
+    "LOW_LIQUIDITY",
+    "UNVERIFIED",
+    "LIQUIDITY_REPORTED",
+    "AGGREGATOR_REPORTED"
+  ].includes(liquidity.status);
+  const measured = measuredZero || measuredPositive;
   if (!measured) {
     return { tier: "BLOCKED", stockStatus: "UNKNOWN", detail: "Liquidity status " + (liquidity.status || "missing") + " is not a measured depth tier." };
   }
