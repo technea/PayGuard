@@ -63,10 +63,24 @@ export async function buyOnce({ provider, account, request, ticked = {}, shown =
   const quote = await response.json();
   const price = quote.marketClosedPriceCheck || null;
 
-  if (body.marketClosedPriceAcknowledged === true && price &&
-      !(Math.abs(price.priceDifferencePct) <= Math.abs(shown.priceDifferencePct) + PRICE_DRIFT_TOLERANCE_PCT)) {
-    return { state: "NEEDS_CONFIRMATION", quote, required: ["marketClosedPriceAcknowledged"],
-      message: "The price moved since you confirmed. Check the new numbers and tick the box again. Nothing was sent." };
+  if (body.marketClosedPriceAcknowledged === true && price && shown) {
+    const currentDiff = price.priceDifferencePct;
+    const shownDiff = shown.priceDifferencePct;
+    const currentHasDiff = typeof currentDiff === "number" && Number.isFinite(currentDiff);
+    const shownHasDiff = typeof shownDiff === "number" && Number.isFinite(shownDiff);
+    const currentQuote = price.quotePriceUsd;
+    const shownQuote = shown.quotePriceUsd;
+    const currentHasQuote = typeof currentQuote === "number" && Number.isFinite(currentQuote) && currentQuote > 0;
+    const shownHasQuote = typeof shownQuote === "number" && Number.isFinite(shownQuote) && shownQuote > 0;
+    const quoteMoved = currentHasQuote && shownHasQuote &&
+      Math.abs(currentQuote - shownQuote) / shownQuote * 100 > PRICE_DRIFT_TOLERANCE_PCT;
+    const comparisonChanged = currentHasDiff !== shownHasDiff || currentHasQuote !== shownHasQuote ||
+      (currentHasDiff && shownHasDiff && Math.abs(currentDiff) > Math.abs(shownDiff) + PRICE_DRIFT_TOLERANCE_PCT) ||
+      quoteMoved;
+    if (comparisonChanged) {
+      return { state: "NEEDS_CONFIRMATION", quote, required: ["marketClosedPriceAcknowledged"],
+        message: "The NAV or quote comparison changed since you confirmed. Check the new numbers and tick the box again. Nothing was sent." };
+    }
   }
   if (quote.executable !== true) {
     const required = (quote.requiredAcknowledgements || []).map(id => acknowledgements[id]).filter(Boolean);
