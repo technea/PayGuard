@@ -293,7 +293,7 @@ test("sell execution flag alone cannot expose transaction data to read-only call
   assert.equal(result.body.transaction, null);
 });
 
-test("sell quote blocks actual FastAPI stale, risk and unavailable statuses", async () => {
+test("sell quote blocks zero liquidity and requires acknowledgement for stale or incomplete risk evidence", async () => {
   for (const [key, status] of [
     ["liquidity", "ZERO_LIQUIDITY_REPORTED"],
     ["oracle", "ORACLE_STALE"],
@@ -314,6 +314,11 @@ test("sell quote blocks actual FastAPI stale, risk and unavailable statuses", as
     );
     assert.equal(result.body.quoteReady, false);
     assert.ok(result.body.blockedBy.includes("stock_" + key));
+    if (key === "liquidity") assert.equal(result.body.decision, "BLOCKED");
+    else {
+      assert.equal(result.body.decision, "WARNING");
+      assert.ok(result.body.requiredAcknowledgements.includes("STOCKSHIELD_RISK_WARNINGS"));
+    }
     assert.equal(result.body.transaction, null);
   }
 });
