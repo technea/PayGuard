@@ -90,6 +90,20 @@ export async function buildStockReadinessReport({
       const hasNavPriceCheck = ["open_market_nav_price", "market_closed_nav_price_confirmation", "market_closed_nav_price_comparison"]
         .some(id => checkIds.has(id));
       if (!hasNavPriceCheck) missingCoreChecks.push("issuer_nav_price_comparison");
+      const requireCheck = id => { if (!checkIds.has(id)) missingCoreChecks.push(id); };
+      if (checks.some(check => check.id === "stock_liquidity" && check.status === "LOW")) {
+        requireCheck("low_liquidity_cap");
+        requireCheck("low_liquidity_slippage");
+        requireCheck("low_liquidity_confirmation");
+      }
+      const marketClosedConfirmationPresent = checkIds.has("market_closed_nav_price_confirmation");
+      const riskWarningNeedsAcknowledgement = checks.some(check =>
+        check.status === "WARNING" &&
+        ["stock_oracle", "stock_market_manipulation", "stock_contract_security", "stock_executable_exit",
+          "token_restrictions", "open_market_nav_price", "liquidity_price_gap"].includes(check.id) &&
+        !(check.id === "stock_oracle" && marketClosedConfirmationPresent)
+      );
+      if (riskWarningNeedsAcknowledgement) requireCheck("risk_evidence_confirmation");
       const blockedBy = Array.isArray(body.blockedBy) ? body.blockedBy : [];
       const checkById = new Map(checks.map(check => [check.id, check]));
       const hardFailure = checks.some(check => ["FAIL", "BLOCKED", "UNKNOWN", "UNVERIFIED"].includes(check.status)) ||
