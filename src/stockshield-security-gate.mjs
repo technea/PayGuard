@@ -104,7 +104,7 @@ export function evaluateStockShieldSecurityGate({ stockAddress, inspection, cont
     const tier = key === "liquidity" ? classifyLiquidity(evidence.liquidity) : null;
     if (tier) add("stock_" + key, tier.stockStatus, tier.detail + cachedNote + failureCode);
     else if (CLEAN[key].has(status)) add("stock_" + key, "PASS", "StockShield " + label + " status is " + status + "." + cachedNote);
-    else if (key === "liquidity" && status === "LOW_LIQUIDITY" && !(Number.isFinite(Number(liquidity.eligible_total_liquidity_usd)) && Number(liquidity.eligible_total_liquidity_usd) > 0)) {
+    else if (key === "liquidity" && status === "LOW_LIQUIDITY" && !(Number.isFinite(Number(evidence.liquidity?.eligible_total_liquidity_usd)) && Number(evidence.liquidity.eligible_total_liquidity_usd) > 0)) {
       add("stock_liquidity", "UNKNOWN", "Low-liquidity label received without a measured eligible depth; check not completed. No amount is inferred.");
     }
     else if (
