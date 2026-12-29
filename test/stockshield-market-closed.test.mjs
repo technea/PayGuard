@@ -4,6 +4,7 @@ import { createStockShieldTools } from "../src/mcp/stockshield-tools.mjs";
 import { inspectZeroExPrice } from "../src/zeroex-swap.mjs";
 import { ZEROEX_ALLOWANCE_HOLDER_BASE } from "../src/zeroex-decoder.mjs";
 import { evaluateStockShieldSecurityGate } from "../src/stockshield-security-gate.mjs";
+import { evaluateMarketClosedBuyPrice } from "../src/stockshield-market-closed-buy.mjs";
 
 // A held (market-closed) NAV must block. #325 added a fallback that needed per-pool address,
 // price and liquidity, which a 0x Swap API v2 quote does not carry: each route fill is only
@@ -81,6 +82,58 @@ for (const [label, input] of [
 
 test("market closed: a rejected 0x quote still blocks on the oracle, even with a caller-supplied output", async () => {
   assertHeldReview(await calculator(zeroExPrice(422)).run({ ...swap, quotedOutputAmount: 0.25 }));
+});
+
+test("market closed with missing NAV shows the firm 0x quote price and requires acknowledgement", () => {
+  const inspection = {
+    evidence: {
+      oracle: {
+        status: "UNVERIFIED",
+        reference_source: "Coinbase issuer NAV",
+        reference_updated_at: "2026-12-29T12:00:00Z",
+        reference_price_usd: null,
+        freshness: {
+          classification: "HELD_MARKET_CLOSED",
+          open_market_seconds_since_update: 0,
+          heartbeat_seconds: 86400,
+          grace_seconds: 300,
+          feed_window_open: false
+        }
+      },
+      authenticity: { registered_asset: { address: STOCK, decimals: 8 } }
+    }
+  };
+  const result = evaluateMarketClosedBuyPrice({
+    inspection,
+    stockAddress: STOCK,
+    expectedSellAmount: "200000000",
+    quote: { normalized: {
+      sellToken: USDC, buyToken: STOCK, sellAmount: "200000000", buyAmount: "100000000"
+    } },
+    now: Date.parse("2026-12-29T13:00:00Z")
+  });
+  assert.equal(result.status, "WARNING");
+  assert.equal(result.code, "MARKET_CLOSED_NAV_PRICE_UNAVAILABLE");
+  assert.equal(result.navPriceUsd, null);
+  assert.equal(result.quotePriceUsd, 200);
+  assert.equal(result.priceDifferencePct, null);
+  assert.equal(result.routePoolDataUsed, false);
+});
+
+test("market closed without a valid firm 0x quote remains blocked even when NAV is missing", () => {
+  const inspection = {
+    evidence: {
+      oracle: { status: "UNVERIFIED", reference_price_usd: null,
+        freshness: { classification: "HELD_MARKET_CLOSED", open_market_seconds_since_update: 0,
+          heartbeat_seconds: 86400, grace_seconds: 300, feed_window_open: false } },
+      authenticity: { registered_asset: { address: STOCK, decimals: 8 } }
+    }
+  };
+  const result = evaluateMarketClosedBuyPrice({
+    inspection, stockAddress: STOCK, quote: { normalized: {} }, now: Date.parse("2026-12-29T13:00:00Z")
+  });
+  assert.equal(result.status, "BLOCKED");
+  assert.equal(result.code, "MARKET_CLOSED_FIRM_QUOTE_PRICE_UNAVAILABLE");
 });
 
 const gate = quote => evaluateStockShieldSecurityGate({
