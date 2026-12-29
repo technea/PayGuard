@@ -111,7 +111,7 @@ export function appendLiquidityTierChecks(check, {
   const classified = classifyLiquidity(liquidity);
   const source = liquidity && typeof liquidity === "object" ? liquidity : {};
   const sourceCodes = new Set([source.failure_code, ...(Array.isArray(source.failure_codes) ? source.failure_codes : []),
-    ...(Array.isArray(source.evidence) ? source.evidence : [])].filter(item => typeof item === "string" && ""));
+    ...(Array.isArray(source.evidence) ? source.evidence : [])].filter(item => typeof item === "string" && item));
   const hard = classified?.tier === "BLOCKED";
   check("liquidity_hard_stop", hard ? "UNKNOWN" : "PASS",
     hard ? classified.detail : "Liquidity tier itself does not block a buy; hard quote-integrity checks remain separate.");
