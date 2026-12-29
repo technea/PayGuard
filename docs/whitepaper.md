@@ -52,7 +52,7 @@ Every result shows what was checked and what is still unknown. Missing or unavai
 4. Your wallet shows the transaction. Nothing happens unless you approve it.
 5. PayGuard reports success only after the transaction is confirmed on Base.
 
-A purchase prepared through the approval page carries an on-chain deadline check, so a stale quote cannot execute later. A single order is limited to 1,000 USDC. Some quote requests on the Stock P&L page use a small x402 payment for the quote service; the page shows the cost first.
+A purchase prepared through the approval page carries an on-chain deadline check, so a stale quote cannot execute later. A single order is limited to 1,000 USDC.
 
 ## 6. Using PayGuard with an AI agent
 
