@@ -34,7 +34,7 @@ export async function buildStockReadinessReport({
     throw new Error("A real Base taker address is required for a firm-quote probe; none is invented.");
   }
   const probeText = String(probeUsdc);
-  if (!/^(?:0|[1-9]\\d*)(?:\\.\\d{1,6})?$/.test(probeText) || !(Number(probeText) > 0)) {
+  if (!/^(?:0|[1-9]\d*)(?:\.\d{1,6})?$/.test(probeText) || !(Number(probeText) > 0)) {
     throw new Error("probeUsdc must be a positive USDC amount with at most six decimal places.");
   }
   const generatedAt = now().toISOString();
