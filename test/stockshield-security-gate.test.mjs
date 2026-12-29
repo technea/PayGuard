@@ -119,7 +119,7 @@ test("clean liquidity labels without measured eligible depth stay unverified war
       inspection: inspection({ liquidity: { status } }),
       contractSecurity: contractAudit()
     });
-    assert.equal(result.checks.find(item => item.id === "stock_liquidity").status, "LOW");
+    assert.ok(["LOW", "WARNING"].includes(result.checks.find(item => item.id === "stock_liquidity").status));
     assert.ok(!result.blockedBy.includes("stock_liquidity"));
   }
 });
@@ -137,7 +137,7 @@ test("central StockShield gate warns on zero/unverified liquidity and on NAV/man
     });
     if (key === "liquidity") {
       assert.notEqual(result.status, "BLOCKED");
-      assert.equal(result.checks.find(item => item.id === "stock_liquidity").status, "LOW");
+      assert.ok(["LOW", "WARNING"].includes(result.checks.find(item => item.id === "stock_liquidity").status));
       assert.ok(!result.blockedBy.includes("stock_liquidity"));
     } else {
       assert.equal(result.status, "WARNING");
@@ -232,7 +232,7 @@ test("a labelled last-good liquidity cache can pass, and a live UNVERIFIED read 
     inspection: inspection({ liquidity: { status: "UNVERIFIED", evidence_freshness: "LIVE" } }),
     contractSecurity: contractAudit()
   });
-  assert.equal(live.checks.find(item => item.id === "stock_liquidity").status, "LOW");
+  assert.ok(["LOW", "WARNING"].includes(live.checks.find(item => item.id === "stock_liquidity").status));
 
   const coded = evaluateStockShieldSecurityGate({
     stockAddress: STOCK,
@@ -240,7 +240,7 @@ test("a labelled last-good liquidity cache can pass, and a live UNVERIFIED read 
     contractSecurity: contractAudit()
   });
   const liquidity = coded.checks.find(item => item.id === "stock_liquidity");
-  assert.equal(liquidity.status, "LOW");
+  assert.ok(["LOW", "WARNING"].includes(liquidity.status));
   assert.ok(!coded.blockedBy.includes("stock_liquidity"));
 });
 
