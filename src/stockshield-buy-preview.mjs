@@ -24,7 +24,7 @@ export async function previewStockBuy({ stockAddress, usdcAmount } = {}, options
   const inspection = inspected?.status === 200 ? inspected.body : null;
   const gate = evaluateStockShieldSecurityGate({ stockAddress, inspection, contractSecurity });
   const heldClosed = isHeldMarketClosedNav(inspection);
-  const blocking = gate.checks.filter(check => check.status !== "PASS" && check.status !== "LOW" &&
+  const blocking = gate.checks.filter(check => check.status !== "PASS" && check.status !== "LOW" && check.status !== "WARNING" &&
     !(heldClosed && check.id === "stock_oracle" && check.status === "UNKNOWN"));
 
   const asset = inspection?.evidence?.authenticity?.registered_asset || {};
