@@ -17,6 +17,8 @@ function liquidity(eligible, status, extra = {}) {
     status,
     eligible_total_liquidity_usd: eligible,
     policy: POLICY,
+    source: "Aerodrome Base on-chain",
+    verification_status: "ON_CHAIN_VERIFIED",
     evidence: [],
     ...extra
   };
