@@ -87,20 +87,31 @@ test("low tier cap, quote slippage and confirmation are enforced", () => {
   assert.equal(over.find(item => item.id === "low_liquidity_confirmation").status, "PASS");
 });
 
-test("hard failures block a high-depth book and an expired quote", () => {
+test("hard liquidity failures block while price/data gaps remain acknowledgement warnings", () => {
   const deep = 900000;
   for (const failure of [
-    { failure_code: "PRICE_RATIO_ABOVE_THRESHOLD" },
     { failure_code: "DECIMAL_MISMATCH", evidence: ["DECIMAL_MISMATCH"] },
-    { failure_code: "RPC_UNAVAILABLE", rpc_available: false },
     { failure_code: "BLOCK_SKEW", block_skew: true },
-    { failure_code: "QUOTE_DIVERGENCE", quote_divergence: 0.02 },
-    { failure_code: "ORACLE_UNAVAILABLE" },
     { failure_code: "QUOTE_EXPIRED", quote_expired: true }
   ]) {
     const result = classifyLiquidity(liquidity(deep, "UNVERIFIED", failure));
     assert.equal(result.tier, "BLOCKED", failure.failure_code);
     assert.equal(result.stockStatus, "UNKNOWN", failure.failure_code);
+  }
+  for (const warning of [
+    { failure_code: "PRICE_RATIO_ABOVE_THRESHOLD" },
+    { failure_code: "RPC_UNAVAILABLE", rpc_available: false },
+    { failure_code: "QUOTE_DIVERGENCE", quote_divergence: 0.02 },
+    { failure_code: "ORACLE_UNAVAILABLE" },
+    { failure_code: "MISSING_POOL_DEPTH" }
+  ]) {
+    const value = liquidity(deep, "UNVERIFIED", warning);
+    assert.equal(classifyLiquidity(value).tier, "NORMAL", warning.failure_code);
+    const checks = [];
+    appendLiquidityTierChecks((id, status) => checks.push({ id, status }), {
+      liquidity: value, amountUsd: 25, slippageBps: 100, riskAcknowledged: false
+    });
+    assert.equal(checks.find(item => item.id === "liquidity_price_gap").status, "WARNING", warning.failure_code);
   }
   const checks = [];
   appendLiquidityTierChecks((id, status) => checks.push({ id, status }), {
