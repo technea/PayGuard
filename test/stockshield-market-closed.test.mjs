@@ -126,7 +126,7 @@ test("market closed without a valid firm 0x quote remains blocked even when NAV 
   const inspection = {
     evidence: {
       oracle: { status: "UNVERIFIED", reference_price_usd: null,
-        freshness: { classification: "HELD_MARKET_CLOSED", open_market_seconds_since_update: 0,
+        freshness: { classification: "HELD_MARKET_CLOSED", blocking_reason: "COINBASE_NAV_HELD_MARKET_CLOSED", open_market_seconds_since_update: 0,
           heartbeat_seconds: 86400, grace_seconds: 300, feed_window_open: false } },
       authenticity: { registered_asset: { address: STOCK, decimals: 8 } }
     }
