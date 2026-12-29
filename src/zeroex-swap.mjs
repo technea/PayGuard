@@ -1518,8 +1518,8 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
       buyAmount: n.buyAmount || null,
       minBuyAmount: n.minBuyAmount || null,
       slippageBps: Number.isInteger(slippageBps) ? slippageBps : null,
-      gas: tx.gas || null,
-      gasPrice: tx.gasPrice || null
+      gas: tx?.gas || null,
+      gasPrice: tx?.gasPrice || null
     },
     settlerRegistry: settlerRegistry || { status: "UNKNOWN", verified: false, reason: "No Settler registry validation was supplied." },
     quotedAt: new Date(now).toISOString(),
