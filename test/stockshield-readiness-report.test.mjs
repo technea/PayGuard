@@ -27,14 +27,32 @@ test("READY only when every check passes and Settler is registry-verified; trans
   const prepare = async input => ({ body: input.stockAddress === A ? readyBody
     : { decision: "BLOCKED", executable: false, blockedBy: ["liquidity"], checks: [{ id: "liquidity", status: "FAIL" }] } });
   const r = await buildStockReadinessReport({ taker: TAKER, directory, prepare });
-  assert.equal(r.assets[0].status, "READY");
+  assert.equal(r.assets[0].status, "ALLOWED");
   assert.equal(r.assets[1].status, "BLOCKED");
-  assert.deepEqual(r.summary, { total: 2, ready: 1, blocked: 1, unverified: 0 });
+  assert.deepEqual(r.summary, { total: 2, allowed: 1, allowed_with_warnings: 0, blocked: 1, unverified: 0 });
   assert.ok(r.assets.every(a => a.safetyProof === false));
   assert.doesNotMatch(JSON.stringify(r), /0xdead/);
 });
 
-test("a single UNKNOWN check or unverified Settler prevents READY", async () => {
+test("warning-only evidence is ALLOWED_WITH_WARNINGS and includes reasons", async () => {
+  const warningBody = {
+    ...readyBody,
+    decision: "WARNING",
+    executable: false,
+    checks: [...pass(["quote_tokens", "transaction_target", "settler_output", "allowance_target"]),
+      { id: "stock_oracle", status: "WARNING", detail: "NAV check not completed." },
+      { id: "risk_evidence_confirmation", status: "WARNING", detail: "Acknowledgement required." }]
+  };
+  const r = await buildStockReadinessReport({
+    taker: TAKER, directory,
+    prepare: async () => ({ body: warningBody })
+  });
+  assert.equal(r.assets[0].status, "ALLOWED_WITH_WARNINGS");
+  assert.ok(r.assets[0].reasons.some(reason => reason.id === "stock_oracle"));
+  assert.equal(r.summary.allowed_with_warnings, 2);
+});
+
+test("a single UNKNOWN check or unverified Settler prevents ALLOWED", async () => {
   for (const body of [
     { ...readyBody, checks: [...readyBody.checks, { id: "oracle", status: "UNKNOWN" }] },
     { ...readyBody, settlerRegistry: { status: "UNKNOWN" } }
