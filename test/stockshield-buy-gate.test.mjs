@@ -383,17 +383,21 @@ test("market closed: operator may tighten the 5% setting but cannot configure a 
   assert.equal(looser.marketClosedPriceCheck.code, "MARKET_CLOSED_PRICE_LIMIT_INVALID");
 });
 
-test("market closed: other StockShield failures remain blocking even when the NAV difference is within 5%", async () => {
+test("market closed: hard contract security failures remain blocking after NAV acknowledgement", async () => {
   const result = await decide({
     payload: marketClosedPayload("21000000", "10000000"),
     inspection: heldMarketClosedInspection({ liquidity: { status: "LOW_LIQUIDITY" } }),
+    contractSecurity: contractAudit("CONTRACT_SECURITY_RISK"),
     amount: "21000000",
-    marketClosedPriceAcknowledged: true
+    marketClosedPriceAcknowledged: true,
+    lowLiquidityAcknowledged: true,
+    riskWarningsAcknowledged: true
   });
   assert.equal(result.marketClosedPriceCheck.status, "WARNING");
   assert.equal(result.executable, false);
   assert.equal(result.transaction, null);
-  assert.ok(result.blockedBy.includes("stock_liquidity"));
+  assert.ok(result.blockedBy.includes("stock_contract_security"));
+  assert.ok(!result.blockedBy.includes("stock_liquidity"));
   assert.ok(!result.blockedBy.includes("stock_oracle"));
 });
 
