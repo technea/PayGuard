@@ -84,6 +84,29 @@ function quote(overrides = {}, minOut = "49000000") {
   };
 }
 
+test("unknown issuer identity returns the exact verified-list rejection before a sell quote", async () => {
+  let quoteCalled = false;
+  const result = await prepareStockSellQuote(
+    { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25" },
+    {
+      proxy: async args => args.operation === "contractSecurity"
+        ? contractAudit()
+        : { status: 200, body: { evidence: {
+            authenticity: { status: "UNVERIFIED", chain_id: 8453, token_address: STOCK, registered_asset: null },
+            liquidity: { status: "UNVERIFIED" },
+            oracle: { status: "UNVERIFIED" },
+            market_manipulation: { status: "UNVERIFIED" }
+          } } },
+      quoteInspector: async () => { quoteCalled = true; return quote(); },
+      settlerVerifier: async target => registryEvidence(target)
+    }
+  );
+  assert.equal(result.body.decision, "BLOCKED");
+  assert.equal(result.body.error, "This token is not in the verified list");
+  assert.equal(result.body.transaction, null);
+  assert.equal(quoteCalled, false);
+});
+
 test("sell quote preparation fixes Base Mainnet and maps exact stock units to USDC", async () => {
   const calls = [];
   const result = await prepareStockSellQuote(
