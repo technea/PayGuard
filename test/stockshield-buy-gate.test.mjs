@@ -55,7 +55,17 @@ const verifiedInspection = (over = {}) => ({
   evidence: {
     authenticity: { status: "VERIFIED", chain_id: 8453, token_address: STOCK, registered_asset: { address: STOCK, symbol: "TEST", decimals: 18 } },
     // 25 USDC buys 0.1 token in the fixture quote, so NAV 250 matches it.
-    liquidity: { status: "VERIFIED" }, oracle: { status: "VERIFIED", reference_price_usd: 250, reference_updated_at: "2026-12-24T21:00:00Z", freshness: { classification: "CURRENT" } }, market_manipulation: { status: "VERIFIED" }, executable_exit: { status: "QUOTED", evidence: ["QUOTE_RETURNED_BY_ETH_CALL"] },
+    liquidity: {
+  status: "VERIFIED",
+  eligible_total_liquidity_usd: 250_000,
+  policy: {
+    normal_min_usd: 200_000,
+    low_min_usd: 0,
+    low_tier_max_usdc: 100,
+    normal_max_slippage_bps: 300,
+    low_tier_max_slippage_bps: 50
+  }
+}, oracle: { status: "VERIFIED", reference_price_usd: 250, reference_updated_at: "2026-12-24T21:00:00Z", freshness: { classification: "CURRENT" } }, market_manipulation: { status: "VERIFIED" }, executable_exit: { status: "QUOTED", evidence: ["QUOTE_RETURNED_BY_ETH_CALL"] },
     ...over
   }
 });
