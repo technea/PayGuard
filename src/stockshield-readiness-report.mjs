@@ -30,8 +30,12 @@ export async function buildStockReadinessReport({
   concurrency = 2,
   now = () => new Date()
 } = {}) {
-  if (typeof taker !== "string" || !ADDRESS_RE.test(taker)) {
+  if (typeof taker !== "string" || !ADDRESS_RE.test(taker) || taker.toLowerCase() === "0x0000000000000000000000000000000000000000") {
     throw new Error("A real Base taker address is required for a firm-quote probe; none is invented.");
+  }
+  const probeText = String(probeUsdc);
+  if (!/^(?:0|[1-9]\\d*)(?:\\.\\d{1,6})?$/.test(probeText) || !(Number(probeText) > 0)) {
+    throw new Error("probeUsdc must be a positive USDC amount with at most six decimal places.");
   }
   const generatedAt = now().toISOString();
   let listing;
@@ -70,11 +74,12 @@ export async function buildStockReadinessReport({
       const warningOnly = hasChecks && missingCoreChecks.length === 0 && blockedBy.length === 0 &&
         checks.some(check => ["WARNING", "LOW"].includes(check.status)) &&
         checks.every(check => ["PASS", "WARNING", "LOW"].includes(check.status));
-      const hardFailure = blockedBy.length > 0 || checks.some(check => ["FAIL", "BLOCKED", "UNKNOWN", "UNVERIFIED"].includes(check.status));
+      const hardFailure = blockedBy.length > 0 || checks.some(check => ["FAIL", "BLOCKED"].includes(check.status));
+      const unresolvedEvidence = checks.some(check => ["UNKNOWN", "UNVERIFIED"].includes(check.status));
       const ready = body.executable === true && body.decision === "READY_FOR_USER_SIGNATURE" &&
         allPass && blockedBy.length === 0 && body.settlerRegistry?.status === "VERIFIED";
       const status = ready ? "ALLOWED" : warningOnly ? "ALLOWED_WITH_WARNINGS" :
-        hardFailure && missingCoreChecks.length === 0 ? "BLOCKED" : "UNVERIFIED";
+        hardFailure || (missingCoreChecks.length === 0 && unresolvedEvidence) ? "BLOCKED" : "UNVERIFIED";
       return {
         ...base,
         status,
