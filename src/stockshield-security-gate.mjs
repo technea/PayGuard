@@ -80,6 +80,7 @@ export function evaluateStockShieldSecurityGate({ stockAddress, inspection, cont
   const registered = authenticity.registered_asset && typeof authenticity.registered_asset === "object"
     ? authenticity.registered_asset : {};
   const audit = normalizeContractAudit(contractSecurity, expected);
+  const contractBody = contractSecurity?.body && typeof contractSecurity.body === "object" ? contractSecurity.body : {};
   const checks = [];
   const add = (id, status, detail) => checks.push({ id, status, detail });
 
@@ -162,18 +163,18 @@ export function evaluateStockShieldSecurityGate({ stockAddress, inspection, cont
   const b20Pause = b20Bound && b20State.pause_state && typeof b20State.pause_state === "object" ? b20State.pause_state : {};
   const b20Transfer = b20Bound && b20State.transfer_state && typeof b20State.transfer_state === "object" ? b20State.transfer_state : {};
   const b20Authorization = b20Bound && b20State.authorization_state && typeof b20State.authorization_state === "object" ? b20State.authorization_state : {};
-  const pauseEvidence = audit.valid && audit.body.pause_evidence && typeof audit.body.pause_evidence === "object"
-    ? audit.body.pause_evidence : null;
+  const pauseEvidence = audit.valid && contractBody.pause_evidence && typeof contractBody.pause_evidence === "object"
+    ? contractBody.pause_evidence : null;
   const pauseFeatures = Array.isArray(pauseEvidence?.paused_feature_names) ? pauseEvidence.paused_feature_names : null;
   const contractTransferPaused = Boolean(audit.valid && (
     pauseEvidence?.status === "VERIFIED_PAUSED" &&
-      (pauseEvidence.transfer_paused === true || (pauseFeatures ? pauseFeatures.includes("TRANSFER") : audit.body.paused === true)) ||
-    !pauseEvidence && audit.body.paused === true
+      (pauseEvidence.transfer_paused === true || (pauseFeatures ? pauseFeatures.includes("TRANSFER") : contractBody.paused === true)) ||
+    !pauseEvidence && contractBody.paused === true
   ));
   const pauseEvidenceConflict = Boolean(audit.valid && pauseEvidence &&
-    typeof audit.body.paused === "boolean" &&
-    ((pauseEvidence.status === "VERIFIED_PAUSED" && audit.body.paused !== true) ||
-      (pauseEvidence.status === "VERIFIED_UNPAUSED" && audit.body.paused !== false)));
+    typeof contractBody.paused === "boolean" &&
+    ((pauseEvidence.status === "VERIFIED_PAUSED" && contractBody.paused !== true) ||
+      (pauseEvidence.status === "VERIFIED_UNPAUSED" && contractBody.paused !== false)));
   const b20TransferPaused = b20Bound && (
     b20Transfer.status === "VERIFIED_PAUSED" ||
     b20Pause.transfer_paused === true ||
@@ -188,8 +189,8 @@ export function evaluateStockShieldSecurityGate({ stockAddress, inspection, cont
   const legacyPaused = Boolean(restrictions && !pauseEvidence && restrictions.paused === true);
   const taxNumber = value => typeof value === "number" && Number.isFinite(value) && value >= 0;
   const transferRestrictionLabels = [
-    ...(Array.isArray(audit.body?.hit_risks) ? audit.body.hit_risks : []),
-    ...(Array.isArray(audit.body?.hit_cautions) ? audit.body.hit_cautions : [])
+    ...(Array.isArray(audit.body?.hit_risks) ? contractBody.hit_risks : []),
+    ...(Array.isArray(audit.body?.hit_cautions) ? contractBody.hit_cautions : [])
   ];
   const confirmedTransferRestriction = restrictions && (
     restrictions.transfer_restricted === true || restrictions.can_transfer === false ||
