@@ -100,6 +100,19 @@ test("shared liquidity normalizer upgrades indexed depth only after factory and 
   assert.equal(verified.provider_claim_only, false);
 });
 
+test("CoinMarketCap reported-only fallback never becomes eligible liquidity", async () => {
+  const result = await verifyLiquidityEvidenceOnChain(STOCK, {
+    status: "UNVERIFIED",
+    source: "CoinMarketCap Base market discovery",
+    reported_total_liquidity_usd: 990000,
+    eligible_total_liquidity_usd: null,
+    pool_evidence: []
+  }, 100);
+  assert.equal(result.eligible_total_liquidity_usd, null);
+  assert.notEqual(result.verification_status, "AGGREGATOR_REPORTED");
+  assert.equal(result.onchain_verification.status, "UNVERIFIED");
+});
+
 test("backend multi-source directory rows are also checked against on-chain factories", async () => {
   const payload = { stocks: [{
     contract_address: STOCK,
