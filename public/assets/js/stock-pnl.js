@@ -1586,8 +1586,7 @@
         if (!allowance.exact) {
           throw new Error("Base did not report the exact requested stock-token allowance. Sale blocked.");
         }
-        gate = await fetchFreshSellGate(stock, context.stockAmount, gate.lowLiquidity?.tier === "LOW" ? {
-          slippageBps: gate.lowLiquidity.maxSlippageBps,
+        gate = await fetchFreshSellGate(stock, context.stockAmount, gate.lowLiquidity && !["LOW_RISK", "BLOCKED"].includes(gate.lowLiquidity.tier) ? {
           lowLiquidityAcknowledged: gate.lowLiquidity.acknowledged === true
         } : {});
         helpers.assertReadySellGate(gate, {
