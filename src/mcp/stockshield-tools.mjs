@@ -250,7 +250,7 @@ export function createStockShieldTools({
     backendTool({
       name: "get_stock_liquidity",
       title: "Pool liquidity assessment",
-      description: "Returns Base tokenized-stock liquidity from factory- and reserve-verified Aerodrome Classic/Slipstream or Uniswap v3 pools when available. DexScreener and CoinMarketCap are provider observations and candidate discovery backups; BStocks pool addresses are candidate hints only and count only after Base factory verification. Normal requests return amount, currency, source, verification_status and checked_at. Set includePoolBreakdown=true for pool evidence, reserves and exclusions. When no valid source provides a reliable figure, returns UNKNOWN (amount null), never zero. Use for: \"is there enough liquidity?\".",
+      description: "Returns Base tokenized-stock liquidity from factory- and reserve-verified Aerodrome Classic/Slipstream or Uniswap v3 pools when available. DexScreener and CoinMarketCap are provider observations and candidate discovery backups; BStocks pool addresses are candidate hints only and count only after Base factory verification. Normal requests return only amount, currency, source and verification_status. Set includePoolBreakdown=true for pool evidence, reserves, exclusions and timestamps. When no valid source provides a reliable figure, returns UNKNOWN (amount null), never zero. Use for: \"is there enough liquidity?\".",
       schema: {
         type: "object",
         additionalProperties: false,
