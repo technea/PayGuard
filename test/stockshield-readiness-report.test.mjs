@@ -10,8 +10,11 @@ const directory = async () => ({ checked_at: "2026-12-22T00:00:00Z", tokens: [
   { symbol: "XYZc", name: "Xyz", contract_address: B }
 ] });
 const pass = ids => ids.map(id => ({ id, status: "PASS" }));
+const CORE_CHECKS = ["stock_identity", "stock_liquidity", "stock_oracle", "stock_market_manipulation",
+  "stock_contract_security", "stock_executable_exit", "token_restrictions"];
 const readyBody = { decision: "READY_FOR_USER_SIGNATURE", executable: true, settlerRegistry: { status: "VERIFIED" },
-  checks: pass(["quote_tokens", "transaction_target", "settler_output", "allowance_target"]), blockedBy: [], transaction: { data: "0xdead" } };
+  checks: pass([...CORE_CHECKS, "quote_tokens", "transaction_target", "settler_output", "allowance_target"]),
+  blockedBy: [], transaction: { data: "0xdead" } };
 
 test("requires a real taker and invents nothing", async () => {
   await assert.rejects(() => buildStockReadinessReport({ taker: "AAPL", directory }), /taker/i);
@@ -39,8 +42,9 @@ test("warning-only evidence is ALLOWED_WITH_WARNINGS and includes reasons", asyn
     ...readyBody,
     decision: "WARNING",
     executable: false,
-    checks: [...pass(["quote_tokens", "transaction_target", "settler_output", "allowance_target"]),
-      { id: "stock_oracle", status: "WARNING", detail: "NAV check not completed." },
+    checks: [...readyBody.checks.map(check => check.id === "stock_oracle"
+      ? { ...check, status: "WARNING", detail: "NAV check not completed." }
+      : check),
       { id: "risk_evidence_confirmation", status: "WARNING", detail: "Acknowledgement required." }]
   };
   const r = await buildStockReadinessReport({
@@ -52,14 +56,21 @@ test("warning-only evidence is ALLOWED_WITH_WARNINGS and includes reasons", asyn
   assert.equal(r.summary.allowed_with_warnings, 2);
 });
 
-test("a single UNKNOWN check or unverified Settler prevents ALLOWED", async () => {
-  for (const body of [
-    { ...readyBody, checks: [...readyBody.checks, { id: "oracle", status: "UNKNOWN" }] },
-    { ...readyBody, settlerRegistry: { status: "UNKNOWN" } }
-  ]) {
-    const r = await buildStockReadinessReport({ taker: TAKER, directory, prepare: async () => ({ body }) });
-    assert.ok(r.assets.every(a => a.status !== "READY"));
-  }
+test("a single UNKNOWN check blocks; an unverified Settler remains UNVERIFIED", async () => {
+  const unknown = await buildStockReadinessReport({ taker: TAKER, directory,
+    prepare: async () => ({ body: { ...readyBody, checks: [...readyBody.checks, { id: "oracle", status: "UNKNOWN" }] } }) });
+  assert.ok(unknown.assets.every(a => a.status === "BLOCKED"));
+  const unverifiedRegistry = await buildStockReadinessReport({ taker: TAKER, directory,
+    prepare: async () => ({ body: { ...readyBody, settlerRegistry: { status: "UNKNOWN" } } }) });
+  assert.ok(unverifiedRegistry.assets.every(a => a.status === "UNVERIFIED"));
+});
+
+test("partial warning evidence is UNVERIFIED, never ALLOWED_WITH_WARNINGS", async () => {
+  const r = await buildStockReadinessReport({ taker: TAKER, directory, prepare: async () => ({ body: {
+    decision: "WARNING", executable: false, blockedBy: [], checks: [{ id: "stock_oracle", status: "WARNING" }]
+  } }) });
+  assert.ok(r.assets.every(asset => asset.status === "UNVERIFIED"));
+  assert.ok(r.assets[0].reasons.some(reason => reason.status === "UNVERIFIED"));
 });
 
 test("probe errors and empty bodies are UNVERIFIED; symbols outside the directory are reported not resolved", async () => {
