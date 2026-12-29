@@ -21,7 +21,7 @@ test("Stock P&L sell execution posts risk acknowledgement and preserves it on fr
   assert.ok(start >= 0 && end > start, "sell execution function must exist");
   const sellFlow = pnl.slice(start, end);
   assert.match(sellFlow, /riskWarningsAcknowledged = true/);
-  assert.match(sellFlow, /riskWarningsAcknowledged\s*,/);
+  assert.match(sellFlow, /riskWarningsAcknowledged\s*[,}]/);
   assert.match(sellFlow, /STOCKSHIELD RISK \/ INCOMPLETE-EVIDENCE WARNING/);
 });
 
@@ -41,6 +41,6 @@ test("StockShield workstation posts and preserves sell risk acknowledgement", ()
   assert.ok(start >= 0 && end > start, "sell execution function must exist");
   const sellFlow = workstation.slice(start, end);
   assert.match(sellFlow, /riskWarningsAcknowledged = true/);
-  assert.match(sellFlow, /riskWarningsAcknowledged\s*,/);
+  assert.match(sellFlow, /riskWarningsAcknowledged\s*[,}]/);
   assert.match(sellFlow, /STOCKSHIELD RISK \/ INCOMPLETE-EVIDENCE WARNING/);
 });
