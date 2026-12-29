@@ -1356,8 +1356,7 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
     originalStockSecurity.checks.every(item => item.id === "stock_oracle"
       ? ["UNKNOWN", "WARNING"].includes(item.status)
       : (["PASS", "WARNING"].includes(item.status) || (item.id === "stock_liquidity" && (item.status === "UNKNOWN" || item.status === "LOW"))));
-  const effectiveRiskWarningsAcknowledged = riskWarningsAcknowledged === true ||
-    (marketClosedOracleOnly && marketClosedPriceAcknowledged === true);
+  const effectiveRiskWarningsAcknowledged = riskWarningsAcknowledged === true;
   const finalStockSecurity = {
     ...originalStockSecurity,
     status: originalStockSecurity.blockedBy.length ? "BLOCKED" :
