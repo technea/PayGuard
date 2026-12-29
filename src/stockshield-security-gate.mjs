@@ -93,7 +93,16 @@ export function evaluateStockShieldSecurityGate({ stockAddress, inspection, cont
     ["oracle", "NAV/oracle"],
     ["market_manipulation", "market-manipulation"]
   ]) {
-    const status = typeof evidence[key]?.status === "string" ? evidence[key].status : "NOT_CHECKED";
+    const source = evidence[key] && typeof evidence[key] === "object" ? evidence[key] : {};
+    const status = typeof source.status === "string" ? source.status : "NOT_CHECKED";
+    const sourceReason = typeof source.reason_detail === "string" ? source.reason_detail :
+      typeof source.reason === "string" ? source.reason :
+      Array.isArray(source.evidence) && source.evidence.length ? source.evidence.join(", ") : "provider did not return a more specific reason";
+    const measurements = key === "oracle" || key === "market_manipulation"
+      ? Object.entries(source).filter(([name, value]) => typeof value === "number" && Number.isFinite(value) &&
+          /price|gap|deviation|impact|volume|nav/i.test(name))
+          .map(([name, value]) => name + "=" + value).join(", ")
+      : "";
     const cachedLiquidity = key === "liquidity" && evidence.liquidity?.evidence_freshness === "CACHED_LAST_GOOD";
     const cachedNote = cachedLiquidity
       ? " Labelled cache of the last good result (" + (evidence.liquidity.cache_age_seconds ?? "unknown") + "s old, live read " + (evidence.liquidity.live_status || "UNVERIFIED") + "). This is not a conversion of the live UNKNOWN into PASS."
@@ -110,9 +119,9 @@ export function evaluateStockShieldSecurityGate({ stockAddress, inspection, cont
     else if (
       (key === "oracle" && ["ORACLE_STALE", "PRICE_ORACLE_RISK", "RISK_DETECTED"].includes(status)) ||
       (key === "market_manipulation" && ["POSSIBLE_MANIPULATION_SIGNAL", "RISK_DETECTED"].includes(status))
-    ) add("stock_" + key, "WARNING", "StockShield " + label + " warning: " + status + "." + failureCode + " Review and acknowledge before wallet review.");
+    ) add("stock_" + key, "WARNING", "StockShield " + label + " warning: " + status + ". Reason: " + sourceReason + (measurements ? " Measured values: " + measurements + "." : "") + failureCode + " Review and acknowledge before wallet review.");
     else if (RISK.has(status)) add("stock_" + key, "FAIL", "StockShield detected " + label + " risk: " + status + "." + failureCode);
-    else add("stock_" + key, key === "liquidity" ? "UNKNOWN" : "WARNING", "StockShield " + label + " check not completed (" + status + "). Reason: evidence is missing or unavailable; no value is inferred." + failureCode);
+    else add("stock_" + key, key === "liquidity" ? "UNKNOWN" : "WARNING", "StockShield " + label + " check not completed (" + status + "). Reason: " + sourceReason + "; no value is inferred." + failureCode);
   }
 
   if (!audit.valid && ((audit.tokenAddress && audit.tokenAddress !== expected) ||
@@ -127,7 +136,7 @@ export function evaluateStockShieldSecurityGate({ stockAddress, inspection, cont
     add("stock_contract_security", "FAIL", "StockShield contract audit detected " + audit.status + ".");
   } else {
     add("stock_contract_security", "WARNING",
-      "Contract security check not completed (" + audit.status + "). Reason: the audit is unavailable, incomplete or not bound to the exact Base address. Review and acknowledge this unknown evidence before proceeding.");
+      "Contract security check not completed (" + audit.status + "). Reason: " + (typeof audit.body?.reason_detail === "string" ? audit.body.reason_detail : Array.isArray(audit.body?.evidence) ? audit.body.evidence.join(", ") : "the audit is unavailable, incomplete or not bound to the exact Base address") + ". Review and acknowledge this unknown evidence before proceeding.");
   }
 
   const exitEvidence = evidence.executable_exit && typeof evidence.executable_exit === "object" ? evidence.executable_exit : null;
