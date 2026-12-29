@@ -33,7 +33,7 @@ export function readLiquidityPolicy(liquidity) {
 }
 
 export function quoteSlippageBps(buyAmount, minBuyAmount) {
-  if (!/^[1-9]\\d*$/.test(String(buyAmount ?? "")) || !/^[1-9]\\d*$/.test(String(minBuyAmount ?? ""))) return null;
+  if (!/^[1-9]\d*$/.test(String(buyAmount ?? "")) || !/^[1-9]\d*$/.test(String(minBuyAmount ?? ""))) return null;
   const quoted = BigInt(buyAmount);
   const minimum = BigInt(minBuyAmount);
   if (minimum > quoted) return null;
