@@ -1476,6 +1476,7 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
   const requiredAcknowledgements = [];
   if (warnings.some(item => item.id === "market_closed_nav_price_confirmation")) requiredAcknowledgements.push("MARKET_CLOSED_NAV_PRICE_WARNING");
   if (warnings.some(item => item.id === "low_liquidity_confirmation")) requiredAcknowledgements.push("LOW_LIQUIDITY_WARNING");
+  if (warnings.some(item => item.id === "risk_evidence_confirmation")) requiredAcknowledgements.push("STOCKSHIELD_RISK_WARNINGS");
   const policy = readLiquidityPolicy(liquidity);
   const lowLiquidity = tier?.tier === "LOW" && policy ? {
     tier: "LOW",
