@@ -2472,12 +2472,13 @@ function preTransactionCalculatorTools(now, {
           ...(input.contractAuditStatus !== undefined ? ["Contract-audit status is caller-supplied and was not independently verified by PayGuard; GoPlus token-risk findings are not an audit."] : []),
           ...(canObserveSwap && securityResults.some(item => ["EMPTY_RESULT", "INCOMPLETE"].includes(String(item?.dataStatus || "").toUpperCase()))
             ? ["GoPlus has no complete security record for at least one token; missing security evidence is unknown, not safe."] : []),
-          ...(stockOracleRequired ? ["Coinbase tokenized-stock swaps require a freshly inspected StockShield issuer NAV oracle with status NO_DIVERGENCE_DETECTED and freshness CURRENT; stale, held, missing or unverified references block the decision."] : []),
+          ...(stockOracleRequired ? ["Coinbase tokenized-stock NAV is reported as a measured warning when stale, held, missing or unverified; explicit acknowledgement is required. Missing executable quotes and confirmed safety violations remain hard blocks."] : []),
           "Independent Coinbase spot and StockShield market prices are USD references, not executable swap prices.",
           "The 0x /price endpoint is indicative and is not a firm quote, transaction simulation or guarantee of execution output.",
           "NO_CONTRACT_RISK_SIGNAL_DETECTED means only the configured StockShield contract checks observed no signal; it is not a complete source-code audit or proof of legal backing or custody.",
           "Wallet balances and allowances are queried only when a wallet address is voluntarily supplied."
         ],
+        warnings: data.security.warnings,
         extra: {
           warnings: data.security.warnings,
           safety_assessment: data.security.assessment,
