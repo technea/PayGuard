@@ -159,17 +159,19 @@ test("formatMcpLiquidityResponse returns only 4 fields by default and full break
     currency: "USD",
     source: "Aerodrome Slipstream Base on-chain",
     verification_status: VERIFICATION_STATUS.ON_CHAIN_VERIFIED,
+    eligible_total_liquidity_usd: 250000,
     pools: [{ pool_address: POOL_ADDR, reserves: { base: 100, quote: 125000 }, liquidity_usd: 250000 }],
     excluded_pools: []
   };
 
   const compact = formatMcpLiquidityResponse(rich);
-  assert.deepEqual(Object.keys(compact).sort(), ["amount", "currency", "source", "verification_status"]);
+  assert.deepEqual(Object.keys(compact).sort(), ["amount", "currency", "risk_category", "source", "verification_status"]);
   assert.deepEqual(compact, {
     amount: 250000,
     currency: "USD",
     source: "Aerodrome Slipstream Base on-chain",
-    verification_status: VERIFICATION_STATUS.ON_CHAIN_VERIFIED
+    verification_status: VERIFICATION_STATUS.ON_CHAIN_VERIFIED,
+    risk_category: "LOW_RISK"
   });
 
   const full = formatMcpLiquidityResponse(rich, { includePoolBreakdown: true });
