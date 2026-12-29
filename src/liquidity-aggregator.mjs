@@ -619,8 +619,7 @@ export function formatMcpLiquidityResponse(liquidity, { includePoolBreakdown = f
       amount: reliableAmount,
       currency: "USD",
       source: finalSource,
-      verification_status: finalStatus,
-      checked_at: liquidity?.checked_at ?? liquidity?.observation_timestamp ?? liquidity?.updated_at ?? null
+      verification_status: finalStatus
     };
   }
 
