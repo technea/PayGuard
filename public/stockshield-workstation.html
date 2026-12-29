@@ -1269,14 +1269,14 @@
       const quoteReady = gate.quoteReady === true;
       const low = gate.lowLiquidity && !["LOW_RISK", "BLOCKED"].includes(gate.lowLiquidity.tier) ? gate.lowLiquidity : null;
       const hardBlocked = (gate.checks || []).some(item => item.status === "UNKNOWN" || item.status === "FAIL");
-      const lowNeedsConfirmation = Boolean(low) && !hardBlocked && low.acknowledged !== true;
-      const riskNeedsConfirmation = !hardBlocked &&
+      const lowNeedsConfirmation = Boolean(gate.quote) && Boolean(low) && !hardBlocked && low.acknowledged !== true;
+      const riskNeedsConfirmation = Boolean(gate.quote) && !hardBlocked &&
         (gate.checks || []).some(item => item.id === "risk_evidence_confirmation" && item.status === "WARNING");
       swapQuoteStatus.textContent = "Sell gate: " + gate.decision +
         (quoteReady ? (executionEnabled ? " · quote expires " + new Date(gate.expiresAt).toLocaleTimeString() : " · wallet sell execution flag OFF") : "");
       swapQuoteResult.textContent = [
-        quoteReady ? "Estimated output: " + formatUnits(gate.quote.buyAmount, 6) + " USDC" : "No sell quote is ready.",
-        quoteReady ? "Minimum output: " + formatUnits(gate.quote.minBuyAmount, 6) + " USDC" : "",
+        gate.quote ? "Estimated output: " + formatUnits(gate.quote.buyAmount, 6) + " USDC" : "No sell quote is ready.",
+        gate.quote ? "Minimum output: " + formatUnits(gate.quote.minBuyAmount, 6) + " USDC" : "",
         ...(low ? [
           "LIQUIDITY RISK: " + (low.riskLabel || low.tier),
           low.warning,
@@ -1292,7 +1292,9 @@
         ...(gate.approval?.required ? ["An exact stock-token approval to the canonical 0x AllowanceHolder will be required first."] : []),
         ...failing,
         ...(gate.limitations || []),
-        quoteReady ? (executionEnabled ? "Review & Sell will fetch a fresh 0x quote and re-run the security gate before any wallet request." : "The quote is available, but wallet sell execution is disabled by the server feature flag.") : lowNeedsConfirmation ? "A separate low-liquidity confirmation is required before the wallet step." : "Selling is blocked until every security, balance, quote and transaction check passes."
+        quoteReady ? (executionEnabled ? "Review & Sell will fetch a fresh 0x quote and re-run the security gate before any wallet request." : "The quote is available, but wallet sell execution is disabled by the server feature flag.") :
+          (lowNeedsConfirmation || riskNeedsConfirmation) ? "A separate risk acknowledgement is required before the wallet step. Every hard safety check must still pass." :
+            "Selling is blocked until every security, balance, quote and transaction check passes."
       ].filter(Boolean).join("\n");
       latestBuyContext = null;
       latestSellContext = (quoteReady || lowNeedsConfirmation || riskNeedsConfirmation) && executionEnabled ? {
