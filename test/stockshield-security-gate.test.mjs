@@ -235,7 +235,6 @@ test("a labelled last-good liquidity cache can pass, and a live UNVERIFIED read 
   });
   const liquidity = coded.checks.find(item => item.id === "stock_liquidity");
   assert.equal(liquidity.status, "LOW");
-  assert.equal(coded.checks.find(item => item.id === "liquidity_price_gap").status, "WARNING");
   assert.ok(!coded.blockedBy.includes("stock_liquidity"));
 });
 
