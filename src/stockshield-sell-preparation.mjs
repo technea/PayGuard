@@ -66,7 +66,7 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
     ? options.featureFlags
     : getStockShieldFeatureFlags(options.env || process.env);
   const executionEnabled = options.includeExecution === true && featureFlags.sellExecutionEnabled === true;
-  const expiresAt = new Date(Date.now() + 15_000).toISOString();
+  const expiresAt = new Date(Date.now() + 30_000).toISOString();
   const stockAddress = normalizeAddress(input?.stockAddress);
   const taker = normalizeAddress(input?.taker);
   const slippageBps = input?.slippageBps === undefined ? 100 : input.slippageBps;
@@ -101,7 +101,7 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
     inspection: inspected.body,
     contractSecurity
   });
-  if (stockSecurity.status !== "PASS") {
+  if (stockSecurity.blockedBy.length > 0) {
     const result = blocked(
       "The central StockShield security gate did not pass. Missing, unavailable, or risk evidence blocks the sell quote.",
       200,
@@ -159,7 +159,14 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
   const checks = [];
   const check = (id, status, detail) => checks.push({ id, status, detail });
 
-  checks.push(...stockSecurity.checks);
+  const riskWarningIds = stockSecurity.checks.filter(item => item.status === "WARNING").map(item => item.id);
+  checks.push(...stockSecurity.checks.map(item => item.status === "WARNING" && input?.riskWarningsAcknowledged === true
+    ? { ...item, acknowledged: true, detail: item.detail + " User acknowledgement received." }
+    : item));
+  if (riskWarningIds.length) check("risk_evidence_confirmation", input?.riskWarningsAcknowledged === true ? "PASS" : "WARNING",
+    input?.riskWarningsAcknowledged === true
+      ? "The user acknowledged every displayed StockShield incomplete/caution evidence item."
+      : "Review each StockShield check-not-completed or caution warning and explicitly acknowledge before wallet review.");
 
   check("quote_data", quote?.dataStatus === "AVAILABLE" && quote?.provider === "0x-v2" ? "PASS" : "FAIL",
     "A complete 0x Base Mainnet quote is required.");
@@ -237,13 +244,14 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
 
   const failed = checks.filter(item => item.status === "FAIL");
   const unknown = checks.filter(item => item.status === "UNKNOWN");
-  const warnings = checks.filter(item => item.status === "WARNING");
+  const warnings = checks.filter(item => item.status === "WARNING" && item.acknowledged !== true);
   const quoteReady = failed.length === 0 && unknown.length === 0 && warnings.length === 0;
-  const lowConfirmOnly = !quoteReady && failed.length === 0 && unknown.length === 0 && warnings.length > 0
-    && warnings.every(item => item.id === "low_liquidity_confirmation");
-  const showQuote = quoteReady || lowConfirmOnly;
-  const requiredAcknowledgements = warnings.some(item => item.id === "low_liquidity_confirmation")
-    ? ["LOW_LIQUIDITY_WARNING"] : [];
+  const acknowledgementOnly = !quoteReady && failed.length === 0 && unknown.length === 0 && warnings.length > 0
+    && warnings.every(item => ["low_liquidity_confirmation", "risk_evidence_confirmation"].includes(item.id));
+  const showQuote = quoteReady || acknowledgementOnly;
+  const requiredAcknowledgements = [];
+  if (warnings.some(item => item.id === "low_liquidity_confirmation")) requiredAcknowledgements.push("LOW_LIQUIDITY_WARNING");
+  if (warnings.some(item => item.id === "risk_evidence_confirmation")) requiredAcknowledgements.push("STOCKSHIELD_RISK_WARNINGS");
   const approvalRequired = quoteReady && Boolean(normalized.issues?.allowance);
   return {
     statusCode: 200,
@@ -251,7 +259,7 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
       service: "payguard-sell-quote",
       phase: "quote-and-risk-preflight",
       chainId: 8453,
-      decision: quoteReady ? (executionEnabled ? "READY_FOR_USER_WALLET_REVIEW" : "QUOTE_READY_FOR_SEPARATE_WALLET_REVIEW") : (lowConfirmOnly ? "WARNING" : "BLOCKED"),
+      decision: quoteReady ? (executionEnabled ? "READY_FOR_USER_WALLET_REVIEW" : "QUOTE_READY_FOR_SEPARATE_WALLET_REVIEW") : (acknowledgementOnly ? "WARNING" : "BLOCKED"),
       quoteReady,
       blockedBy: [...failed, ...unknown, ...warnings].map(item => item.id),
       securityGate: stockSecurity,
