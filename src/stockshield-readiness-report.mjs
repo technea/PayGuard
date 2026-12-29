@@ -55,13 +55,17 @@ export async function buildStockReadinessReport({
       const checks = Array.isArray(body.checks) ? body.checks.map(c => ({ id: c.id, status: c.status })) : [];
       const hasChecks = checks.length > 0;
       const allPass = hasChecks && checks.every(c => c.status === "PASS");
+      const warningOnly = hasChecks && checks.some(check => check.status === "WARNING") &&
+        checks.every(check => ["PASS", "WARNING", "LOW"].includes(check.status));
       const ready = body.executable === true && body.decision === "READY_FOR_USER_SIGNATURE" && allPass && body.settlerRegistry?.status === "VERIFIED";
       return {
         ...base,
-        status: ready ? "READY" : hasChecks || Array.isArray(body.blockedBy) ? "BLOCKED" : "UNVERIFIED",
+        status: ready ? "ALLOWED" : warningOnly ? "ALLOWED_WITH_WARNINGS" : hasChecks || Array.isArray(body.blockedBy) ? "BLOCKED" : "UNVERIFIED",
         decision: body.decision ?? null,
         blockedBy: Array.isArray(body.blockedBy) ? body.blockedBy : [],
-        checks,
+        checks: Array.isArray(body.checks) ? body.checks.map(c => ({ id: c.id, status: c.status, detail: c.detail ?? null })) : [],
+        reasons: Array.isArray(body.checks) ? body.checks.filter(c => c.status !== "PASS").map(c => ({ id: c.id, status: c.status, detail: c.detail ?? "Check not completed." })) : [],
+        checkedAt: now().toISOString(),
         settlerRegistry: body.settlerRegistry?.status ?? null,
         quoteRecipientAndTransactionConsistency: ["quote_tokens", "transaction_target", "transaction_decoded", "settler_output", "allowance_target"]
           .map(id => ({ id, status: checks.find(c => c.id === id)?.status ?? "UNKNOWN" })),
@@ -73,8 +77,13 @@ export async function buildStockReadinessReport({
   }
   await Promise.all(Array.from({ length: Math.max(1, Math.min(4, concurrency)) }, worker));
 
-  const summary = { total: assets.length, ready: 0, blocked: 0, unverified: 0 };
-  for (const asset of assets) summary[asset.status.toLowerCase()]++;
+  const summary = { total: assets.length, allowed: 0, allowed_with_warnings: 0, blocked: 0, unverified: 0 };
+  for (const asset of assets) {
+    if (asset.status === "ALLOWED") summary.allowed++;
+    else if (asset.status === "ALLOWED_WITH_WARNINGS") summary.allowed_with_warnings++;
+    else if (asset.status === "BLOCKED") summary.blocked++;
+    else summary.unverified++;
+  }
   return {
     status: assets.length ? "COMPLETE" : "EMPTY",
     generatedAt,
@@ -94,10 +103,10 @@ export async function buildStockReadinessReport({
 
 export function renderStockReadinessMarkdown(report) {
   const lines = [`# Stock readiness (${report.generatedAt})`, "", `Status: ${report.status}` + (report.reason ? ` — ${report.reason}` : "")];
-  if (report.summary) lines.push(`Ready ${report.summary.ready} · Blocked ${report.summary.blocked} · Unverified ${report.summary.unverified} of ${report.summary.total}`);
+  if (report.summary) lines.push(`Allowed ${report.summary.allowed} · Allowed with warnings ${report.summary.allowed_with_warnings} · Blocked ${report.summary.blocked} · Unverified ${report.summary.unverified} of ${report.summary.total}`);
   if (report.requestedSymbolsNotInDirectory?.length) lines.push("Not in Coinbase directory: " + report.requestedSymbolsNotInDirectory.join(", "));
-  lines.push("", "| Symbol | Address | Status | Blocked by |", "|---|---|---|---|");
-  for (const a of report.assets) lines.push(`| ${a.symbol} | ${a.address} | ${a.status} | ${a.blockedBy.join(", ") || "—"} |`);
+  lines.push("", "| Symbol | Address | Status | Reasons |", "|---|---|---|---|");
+  for (const a of report.assets) lines.push(`| ${a.symbol} | ${a.address} | ${a.status} | ${(a.reasons || []).map(r => r.id + ": " + r.status).join(", ") || "—"} |`);
   lines.push("", ...(report.notes || []).map(n => "- " + n));
   return lines.join("\n") + "\n";
 }
