@@ -87,6 +87,33 @@ test("risk-warning acknowledgement is sent only when the user ticks its checkbox
   assert.equal(wallet.calls.some(call => call.method === "wallet_sendCalls"), false);
 });
 
+test("missing NAV can be acknowledged only after the 0x quote price is shown, and quote drift requires reconfirmation", async () => {
+  const shown = { navPriceUsd: null, quotePriceUsd: 200, priceDifferencePct: null };
+  const wallet = provider();
+  const samePrice = quote({ marketClosedPriceCheck: { status: "WARNING", ...shown } });
+  const accepted = await buyOnce({
+    provider: wallet, account: ACCOUNT,
+    request: { stockAddress: STOCK, usdcAmount: "25" },
+    ticked: { marketClosedPriceAcknowledged: true },
+    shown,
+    now: () => Date.now(),
+    fetchImpl: fetchQuote(samePrice)
+  });
+  assert.equal(accepted.state, "READY_TO_SIGN");
+
+  const moved = quote({ marketClosedPriceCheck: { status: "WARNING", ...shown, quotePriceUsd: 202 } });
+  const reconfirm = await buyOnce({
+    provider: wallet, account: ACCOUNT,
+    request: { stockAddress: STOCK, usdcAmount: "25" },
+    ticked: { marketClosedPriceAcknowledged: true },
+    shown,
+    fetchImpl: fetchQuote(moved)
+  });
+  assert.equal(reconfirm.state, "NEEDS_CONFIRMATION");
+  assert.deepEqual(reconfirm.required, ["marketClosedPriceAcknowledged"]);
+  assert.equal(wallet.calls.some(call => call.method === "wallet_sendCalls"), false);
+});
+
 test("expired prepared quote is never sent", async () => {
   const wallet = provider();
   const result = await sendPreparedBuy({
