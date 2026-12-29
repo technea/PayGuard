@@ -706,8 +706,8 @@ export async function resolveStockLiquidity(address, backendBody, {
   if (formattedBackend.verification_status !== VERIFICATION_STATUS.UNKNOWN) {
     const positive = formattedBackend.amount !== null && formattedBackend.amount > 0;
     const provider = typeof backendLiquidity.source === "string" && /(aerodrome|dexscreener|uniswap|dexpaprika|coinmarketcap)/i.test(backendLiquidity.source);
-    if (positive && provider && backendLiquidity.verification_status === VERIFICATION_STATUS.ON_CHAIN_VERIFIED) {
-      const downgraded = { ...backendLiquidity, verification_status: VERIFICATION_STATUS.AGGREGATOR_REPORTED, provider_claim_only: true,
+    if (backendLiquidity.verification_status === VERIFICATION_STATUS.ON_CHAIN_VERIFIED) {
+      const downgraded = { ...backendLiquidity, verification_status: positive && provider ? VERIFICATION_STATUS.AGGREGATOR_REPORTED : VERIFICATION_STATUS.UNKNOWN, provider_claim_only: true,
         onchain_verification: { status: "UNVERIFIED", reason: "NO_VERIFIED_VENUE_COVERS_MOST_INDEXED_DEPTH" } };
       return backendBody?.liquidity ? { ...backendBody, liquidity: downgraded } : downgraded;
     }
