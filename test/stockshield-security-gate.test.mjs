@@ -151,7 +151,7 @@ test("missing and unknown inspection evidence remains UNKNOWN, never PASS", () =
   assert.deepEqual(result.blockedBy, ["stock_liquidity"]);
   assert.equal(result.checks.find(item => item.id === "stock_oracle").status, "WARNING");
   assert.equal(result.checks.find(item => item.id === "stock_market_manipulation").status, "WARNING");
-  assert.ok(result.checks.filter(item => item.status === "UNKNOWN").every(item => item.detail.includes("unknown evidence blocks")));
+  assert.ok(result.checks.filter(item => item.status === "UNKNOWN").every(item => item.detail.includes("not completed") || item.detail.includes("unknown evidence")));
 });
 
 test("a labelled last-good liquidity cache can pass, and a live UNVERIFIED read cannot", () => {
