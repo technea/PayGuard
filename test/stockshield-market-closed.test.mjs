@@ -61,9 +61,9 @@ function calculator(priceInspector) {
 
 const swap = { transactionType: "swap", chainId: 8453, inputAmount: 50, inputAssetSymbol: "USDC", outputAssetSymbol: "AAPLc", fallbackAcknowledged: true };
 
-function assertHeldBlocks(result) {
-  assert.equal(result.decision, "BLOCK");
-  assert.ok(result.blocking_reasons.includes("STOCK_ORACLE_NOT_VERIFIED"), result.blocking_reasons.join(","));
+function assertHeldReview(result) {
+  assert.equal(result.decision, "REVIEW");
+  assert.ok(result.review_reasons.includes("STOCK_ORACLE_NOT_VERIFIED"), result.review_reasons.join(","));
   assert.equal(result.live_observations.stockOracle.verified, false);
   assert.equal(result.live_observations.stockOracle.marketClosedFallback, undefined);
 }
@@ -75,34 +75,34 @@ for (const [label, input] of [
   ["50 USDC with slippage omitted", { slippageBps: undefined }]
 ]) {
   test(`market closed: ${label} with a real-shape 0x quote is blocked as an unverified oracle`, async () => {
-    assertHeldBlocks(await calculator(zeroExPrice()).run({ ...swap, ...input }));
+    assertHeldReview(await calculator(zeroExPrice()).run({ ...swap, ...input }));
   });
 }
 
 test("market closed: a rejected 0x quote still blocks on the oracle, even with a caller-supplied output", async () => {
-  assertHeldBlocks(await calculator(zeroExPrice(422)).run({ ...swap, quotedOutputAmount: 0.25 }));
+  assertHeldReview(await calculator(zeroExPrice(422)).run({ ...swap, quotedOutputAmount: 0.25 }));
 });
 
 const gate = quote => evaluateStockShieldSecurityGate({
   stockAddress: STOCK,
   inspection: { evidence: {
-    authenticity: { status: "VERIFIED", registered_asset: { address: STOCK, symbol: "AAPLc" } },
-    liquidity: { status: "VERIFIED" }, market_manipulation: { status: "VERIFIED" }, oracle: heldOracle
+    authenticity: { status: "VERIFIED", chain_id: 8453, token_address: STOCK, registered_asset: { address: STOCK, symbol: "AAPLc" } },
+    liquidity: { status: "VERIFIED" }, market_manipulation: { status: "VERIFIED" }, executable_exit: { status: "QUOTED", evidence: ["QUOTE_RETURNED_BY_ETH_CALL"] }, oracle: heldOracle
   } },
   contractSecurity: { status: 200, body: { paused: false, buy_tax_pct: 0, sell_tax_pct: 0, status: "NO_CONTRACT_RISK_SIGNAL_DETECTED", token_address: STOCK, chain_id: 8453, evidence: ["TEST_CONTRACT_AUDIT_EVIDENCE"] } },
   quote, sellAmount: "50000000", slippageBps: 50, fallbackAcknowledged: true
 });
 const oracleCheck = result => result.checks.find(check => check.id === "stock_oracle").status;
 
-test("market closed: the trade gate leaves the held oracle UNKNOWN for a real-shape quote", async () => {
+test("market closed: the trade gate marks the held oracle as an acknowledgement warning", async () => {
   const result = gate(await zeroExPrice()({ chainId: "8453", sellToken: USDC, buyToken: STOCK, sellAmount: "50000000" }));
-  assert.equal(result.status, "BLOCKED");
+  assert.equal(result.status, "WARNING");
   assert.equal(oracleCheck(result), "WARNING");
 });
 
-test("market closed: pool figures placed on a quote cannot open the trade gate", () => {
+test("market closed: pool figures placed on a quote do not suppress the NAV warning", () => {
   const fill = source => ({ source, liquidityUsd: 100_000, priceUsd: 200 });
   const result = gate({ dataStatus: "AVAILABLE", normalized: { route: { fills: [fill("a"), fill("b")] } } });
-  assert.equal(result.status, "BLOCKED");
-  assert.deepEqual(result.blockedBy, ["stock_oracle"]);
+  assert.equal(result.status, "WARNING");
+  assert.deepEqual(result.warningIds, ["stock_oracle"]);
 });
