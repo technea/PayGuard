@@ -20,7 +20,7 @@ test("quote preparation fixes Base Mainnet and accepts small real USDC amounts",
           status: 200,
           body: { evidence: {
             authenticity: { status: "VERIFIED", chain_id: 8453, token_address: STOCK, registered_asset: { address: STOCK, symbol: "AAPLc" } },
-            liquidity: {"status":"LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS","eligible_total_liquidity_usd":250000,"policy":{"normal_min_usd":200000,"low_min_usd":0,"low_tier_max_usdc":100,"normal_max_slippage_bps":300,"low_tier_max_slippage_bps":50}},
+            liquidity: {"status":"LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS","eligible_total_liquidity_usd":250000,"source":"Aerodrome Base on-chain","verification_status":"ON_CHAIN_VERIFIED","policy":{"normal_min_usd":200000,"low_min_usd":0,"low_tier_max_usdc":100,"normal_max_slippage_bps":300,"low_tier_max_slippage_bps":50}},
             oracle: { status: "NO_DIVERGENCE_DETECTED" },
             market_manipulation: { status: "NO_ABNORMAL_MARKET_SIGNAL" },
             executable_exit: { status: "QUOTED", evidence: ["QUOTE_RETURNED_BY_ETH_CALL"] }
@@ -115,7 +115,7 @@ test("buy quote preparation blocks before the 0x quote when contract audit is mi
         ? { status: 200, body: { paused: false, buy_tax_pct: 0, sell_tax_pct: 0, status: "NO_CONTRACT_RISK_SIGNAL_DETECTED", token_address: "0x9999999999999999999999999999999999999999", chain_id: 8453, evidence: ["WRONG_ADDRESS"] } }
         : { status: 200, body: { evidence: {
             authenticity: { status: "VERIFIED", chain_id: 8453, token_address: STOCK, registered_asset: { address: STOCK, symbol: "AAPLc" } },
-            liquidity: {"status":"LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS","eligible_total_liquidity_usd":250000,"policy":{"normal_min_usd":200000,"low_min_usd":0,"low_tier_max_usdc":100,"normal_max_slippage_bps":300,"low_tier_max_slippage_bps":50}},
+            liquidity: {"status":"LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS","eligible_total_liquidity_usd":250000,"source":"Aerodrome Base on-chain","verification_status":"ON_CHAIN_VERIFIED","policy":{"normal_min_usd":200000,"low_min_usd":0,"low_tier_max_usdc":100,"normal_max_slippage_bps":300,"low_tier_max_slippage_bps":50}},
             oracle: { status: "NO_DIVERGENCE_DETECTED" },
             market_manipulation: { status: "NO_ABNORMAL_MARKET_SIGNAL" },
             executable_exit: { status: "QUOTED", evidence: ["QUOTE_RETURNED_BY_ETH_CALL"] }
