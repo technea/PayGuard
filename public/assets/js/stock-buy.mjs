@@ -1,5 +1,5 @@
 import { loadBaseAccountProvider } from "./wallet-connect.mjs";
-import { BASE_CHAIN_ID, readBuyRequest, canConnect, buyOnce, followBuy } from "./stock-buy-flow.mjs";
+import { BASE_CHAIN_ID, readBuyRequest, canConnect, buyOnce, sendPreparedBuy, followBuy } from "./stock-buy-flow.mjs";
 
 const $ = id => document.getElementById(id);
 const request = readBuyRequest(location.search);
@@ -10,13 +10,15 @@ let shown = null;
 let provider = null;
 let account = null;
 let busy = false;
+let pendingBuy = null;
 
 const say = (text, kind = "") => { $("status").textContent = text; $("status").className = kind; };
 const boxes = () => [...document.querySelectorAll("[data-flag]")];
 // Read the user's own ticks. This code never sets a confirmation box.
 const ticks = () => Object.fromEntries(boxes().map(box => [box.dataset.flag, box.checked]));
 function update() {
-  for (const button of connectButtons) button.disabled = busy || !canConnect(preview, ticks());
+  for (const button of connectButtons) button.disabled = busy || Boolean(pendingBuy) || !canConnect(preview, ticks());
+  $("sign-buy").disabled = busy || !pendingBuy;
 }
 function ask(flags) {
   for (const box of boxes()) {
@@ -37,6 +39,46 @@ function showPrice(price) {
       " / " + price.priceDifferencePct.toFixed(3) + "%";
   }
 }
+function formatAtomic(value, decimals) {
+  try {
+    const raw = BigInt(value);
+    const scale = 10n ** BigInt(decimals);
+    const whole = raw / scale;
+    const fraction = (raw % scale).toString().padStart(decimals, "0").slice(0, 6).replace(/0+$/, "");
+    return whole.toString() + (fraction ? "." + fraction : "");
+  } catch {
+    return "-";
+  }
+}
+
+function showQuoteSummary(quote, handoff) {
+  const tx = quote?.transaction || {};
+  const slippageBps = quote?.quote?.slippageBps;
+  $("amount").textContent = request.usdcAmount + " USDC";
+  $("minimum").textContent = units(quote?.quote?.minBuyAmount);
+  $("slippage").textContent = Number.isInteger(slippageBps)
+    ? slippageBps + " bps (" + (slippageBps / 100).toFixed(2) + "%)"
+    : "Unavailable";
+  try {
+    if (!tx.gas) throw new Error("gas unavailable");
+    const gasUnits = BigInt(tx.gas);
+    if (!tx.gasPrice) {
+      $("gas").textContent = gasUnits.toLocaleString() + " gas units; gas price not supplied by quote";
+    } else {
+      const gasPriceWei = BigInt(tx.gasPrice);
+      const feeWei = gasUnits * gasPriceWei;
+      $("gas").textContent = gasUnits.toLocaleString() + " units; " +
+        formatAtomic(gasPriceWei, 9) + " Gwei; estimated " + formatAtomic(feeWei, 18) + " ETH";
+    }
+  } catch {
+    $("gas").textContent = "Gas estimate unavailable in the 0x quote";
+  }
+  const expiry = handoff?.expiresAt || quote?.expiresAt;
+  $("expiry").textContent = expiry && Number.isFinite(Date.parse(expiry))
+    ? new Date(expiry).toLocaleString()
+    : "Unavailable";
+}
+
 
 async function load() {
   if (!request) return say("This link is missing a valid stock address or amount.", "bad");
@@ -67,31 +109,60 @@ async function load() {
 }
 
 async function buy() {
-  say("Preparing a fresh quote. Approve in your wallet within 30 seconds.");
+  say("Preparing a fresh quote. Nothing will be sent until you review and confirm it.");
   const result = await buyOnce({ provider, account, request, ticked: ticks(), shown });
   const quote = result.quote;
   if (quote) {
     $("details").textContent = lines((quote.checks || []).filter(check => check.status !== "PASS"));
-    if (quote.quote?.minBuyAmount) $("minimum").textContent = units(quote.quote.minBuyAmount);
     if (quote.marketClosedPriceCheck) showPrice(quote.marketClosedPriceCheck);
   }
   if (result.state === "NEEDS_CONFIRMATION") {
-    if (quote.lowLiquidity?.warning) $("details").textContent = quote.lowLiquidity.warning;
+    pendingBuy = null;
+    $("sign-buy").hidden = true;
+    if (quote?.lowLiquidity?.warning) $("details").textContent = quote.lowLiquidity.warning;
     ask(result.required);
-    preview = { ...preview, marketClosed: result.required.includes("marketClosedPriceAcknowledged"), priceCheck: quote.marketClosedPriceCheck };
+    preview = { ...preview, marketClosed: result.required.includes("marketClosedPriceAcknowledged"), priceCheck: quote?.marketClosedPriceCheck };
     return say(result.message, "warn");
   }
-  if (result.state !== "SENT") return say(result.message, "bad");
-  say("Sent to Base. Waiting for confirmation. This is not yet a successful buy.");
-  const status = await followBuy({ provider, id: result.id, account, stockAddress: request.stockAddress });
-  if (status.status === "CONFIRMED") say("Buy confirmed on Base.", "good");
-  else say("Not confirmed. Status: " + status.status + ". Check your wallet activity before trying again.", "bad");
-  $("tx").hidden = !status.transactionHash;
-  if (status.transactionHash) $("tx").href = "https://basescan.org/tx/" + status.transactionHash;
+  if (result.state !== "READY_TO_SIGN") return say(result.message, "bad");
+  pendingBuy = { handoff: result.handoff, quote };
+  showQuoteSummary(quote, result.handoff);
+  ask([]);
+  $("sign-buy").hidden = false;
+  update();
+  say("Review the exact amount, minimum received, slippage, gas and expiry above. Nothing has been sent. Tap Review & sign to continue.", "warn");
+}
+
+async function signBuy() {
+  if (!pendingBuy || busy) return;
+  busy = true;
+  update();
+  const pending = pendingBuy;
+  try {
+    const result = await sendPreparedBuy({ provider, account, handoff: pending.handoff, quote: pending.quote });
+    pendingBuy = null;
+    $("sign-buy").hidden = true;
+    update();
+    if (result.state !== "SENT") return say(result.message, "bad");
+    say("Sent to Base. Waiting for confirmation. This is not yet a successful buy.");
+    const status = await followBuy({ provider, id: result.id, account, stockAddress: request.stockAddress });
+    if (status.status === "CONFIRMED") say("Buy confirmed on Base.", "good");
+    else say("Not confirmed. Status: " + status.status + ". Check your wallet activity before trying again.", "bad");
+    $("tx").hidden = !status.transactionHash;
+    if (status.transactionHash) $("tx").href = "https://basescan.org/tx/" + status.transactionHash;
+  } catch {
+    pendingBuy = null;
+    $("sign-buy").hidden = true;
+    update();
+    say("The wallet request failed. Check your wallet activity before trying again.", "bad");
+  } finally {
+    busy = false;
+    update();
+  }
 }
 
 async function connectAndBuy(loadProvider) {
-  if (busy || !canConnect(preview, ticks())) return;
+  if (busy || pendingBuy || !canConnect(preview, ticks())) return;
   busy = true;
   update();
   try {
@@ -114,7 +185,10 @@ for (const box of boxes()) box.addEventListener("change", update);
 $("connect-base").addEventListener("click", () => connectAndBuy(loadBaseAccountProvider));
 $("connect-browser").hidden = !window.ethereum;
 $("connect-browser").addEventListener("click", () => connectAndBuy(async () => window.ethereum));
+$("sign-buy").addEventListener("click", signBuy);
 $("disconnect").addEventListener("click", () => {
+  pendingBuy = null;
+  $("sign-buy").hidden = true;
   provider?.disconnect?.();
   provider = account = null;
   $("account").textContent = "Not connected";
