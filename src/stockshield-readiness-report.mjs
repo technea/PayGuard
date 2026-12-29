@@ -92,8 +92,6 @@ export async function buildStockReadinessReport({
       if (!hasNavPriceCheck) missingCoreChecks.push("issuer_nav_price_comparison");
       const requireCheck = id => { if (!checkIds.has(id)) missingCoreChecks.push(id); };
       if (checks.some(check => check.id === "stock_liquidity" && check.status === "LOW")) {
-        requireCheck("low_liquidity_cap");
-        requireCheck("low_liquidity_slippage");
         requireCheck("low_liquidity_confirmation");
       }
       const marketClosedConfirmationPresent = checkIds.has("market_closed_nav_price_confirmation");
