@@ -34,6 +34,25 @@ function contractAudit(status = "NO_CONTRACT_RISK_SIGNAL_DETECTED", tokenAddress
   };
 }
 
+
+test("exit simulation hard-blocks a confirmed no-route result but warns when evidence is missing", () => {
+  const failed = evaluateStockShieldSecurityGate({
+    stockAddress: STOCK,
+    inspection: inspection({ executable_exit: { status: "UNVERIFIED", chain_id: 8453, evidence: ["NO_SUPPORTED_DIRECT_SELL_POOL_OR_QUOTES_FAILED"] } }),
+    contractSecurity: contractAudit()
+  });
+  assert.equal(failed.checks.find(item => item.id === "stock_executable_exit").status, "FAIL");
+  assert.ok(failed.blockedBy.includes("stock_executable_exit"));
+
+  const missing = evaluateStockShieldSecurityGate({
+    stockAddress: STOCK,
+    inspection: inspection({ executable_exit: undefined }),
+    contractSecurity: contractAudit()
+  });
+  assert.equal(missing.checks.find(item => item.id === "stock_executable_exit").status, "WARNING");
+  assert.ok(missing.warningIds.includes("stock_executable_exit"));
+});
+
 test("central StockShield gate passes only exact identity and every clean evidence channel", () => {
   const result = evaluateStockShieldSecurityGate({
     stockAddress: STOCK,
@@ -200,12 +219,19 @@ test("token_restrictions passes a clean, unpaused, zero-tax token", () => {
   assert.equal(result.status, "PASS");
 });
 
-test("token_restrictions fails a paused token and a taxed token", () => {
-  for (const body of [{ paused: true }, { buy_tax_pct: 1 }, { sell_tax_pct: 0.1 }]) {
+test("token_restrictions blocks pause and high tax but warns on lower non-zero tax", () => {
+  for (const body of [{ paused: true }, { buy_tax_pct: 5 }, { sell_tax_pct: 10 }]) {
     const { result, check } = restrictionsFor(body);
     assert.equal(check.status, "FAIL");
     assert.ok(result.blockedBy.includes("token_restrictions"));
   }
+  for (const body of [{ buy_tax_pct: 1 }, { sell_tax_pct: 0.1 }]) {
+    const { result, check } = restrictionsFor(body);
+    assert.equal(check.status, "WARNING");
+    assert.ok(result.warningIds.includes("token_restrictions"));
+  }
+  const restricted = restrictionsFor({ transfer_restricted: true });
+  assert.equal(restricted.check.status, "FAIL");
 });
 
 test("token_restrictions is UNKNOWN when the pause read failed", () => {
