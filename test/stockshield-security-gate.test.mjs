@@ -112,19 +112,19 @@ test("central StockShield gate rejects mismatched authenticity chain and token a
   }
 });
 
-test("clean liquidity labels without measured eligible depth never pass", () => {
+test("clean liquidity labels without measured eligible depth stay unverified warnings, not fake PASS or hard blocks", () => {
   for (const status of ["VERIFIED", "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS"]) {
     const result = evaluateStockShieldSecurityGate({
       stockAddress: STOCK,
       inspection: inspection({ liquidity: { status } }),
       contractSecurity: contractAudit()
     });
-    assert.equal(result.checks.find(item => item.id === "stock_liquidity").status, "UNKNOWN");
-    assert.ok(result.blockedBy.includes("stock_liquidity"));
+    assert.equal(result.checks.find(item => item.id === "stock_liquidity").status, "LOW");
+    assert.ok(!result.blockedBy.includes("stock_liquidity"));
   }
 });
 
-test("central StockShield gate blocks zero liquidity but warns on NAV and manipulation signals", () => {
+test("central StockShield gate warns on zero/unverified liquidity and on NAV/manipulation signals", () => {
   for (const [key, status] of [
     ["liquidity", "ZERO_LIQUIDITY_REPORTED"],
     ["oracle", "ORACLE_STALE"],
@@ -135,13 +135,9 @@ test("central StockShield gate blocks zero liquidity but warns on NAV and manipu
       inspection: inspection({ [key]: { status } }),
       contractSecurity: contractAudit()
     });
-    if (key === "liquidity") {
-      assert.equal(result.status, "BLOCKED");
-      assert.ok(result.blockedBy.includes("stock_" + key));
-    } else {
-      assert.equal(result.status, "WARNING");
-      assert.ok(result.warningIds.includes("stock_" + key));
-    }
+    assert.equal(result.status, "WARNING");
+    assert.equal(result.checks.find(item => item.id === "stock_" + key).status, "LOW");
+    assert.ok(!result.blockedBy.includes("stock_" + key));
   }
 });
 
@@ -181,7 +177,7 @@ test("missing contract audit warns; wrong-address and wrong-chain audit response
   }
 });
 
-test("missing and unknown inspection evidence remains UNKNOWN, never PASS", () => {
+test("missing liquidity evidence remains explicitly unverified and warning-only", () => {
   const result = evaluateStockShieldSecurityGate({
     stockAddress: STOCK,
     inspection: inspection({
@@ -191,11 +187,11 @@ test("missing and unknown inspection evidence remains UNKNOWN, never PASS", () =
     }),
     contractSecurity: contractAudit()
   });
-  assert.equal(result.status, "BLOCKED");
-  assert.deepEqual(result.blockedBy, ["stock_liquidity"]);
+  assert.equal(result.status, "WARNING");
+  assert.deepEqual(result.blockedBy, []);
+  assert.equal(result.checks.find(item => item.id === "stock_liquidity").status, "LOW");
   assert.equal(result.checks.find(item => item.id === "stock_oracle").status, "WARNING");
   assert.equal(result.checks.find(item => item.id === "stock_market_manipulation").status, "WARNING");
-  assert.ok(result.checks.filter(item => item.status === "UNKNOWN").every(item => item.detail.includes("not completed") || item.detail.includes("unknown evidence")));
 });
 
 test("a labelled last-good liquidity cache can pass, and a live UNVERIFIED read cannot", () => {
@@ -230,7 +226,7 @@ test("a labelled last-good liquidity cache can pass, and a live UNVERIFIED read 
     inspection: inspection({ liquidity: { status: "UNVERIFIED", evidence_freshness: "LIVE" } }),
     contractSecurity: contractAudit()
   });
-  assert.equal(live.checks.find(item => item.id === "stock_liquidity").status, "UNKNOWN");
+  assert.equal(live.checks.find(item => item.id === "stock_liquidity").status, "LOW");
 
   const coded = evaluateStockShieldSecurityGate({
     stockAddress: STOCK,
@@ -238,9 +234,9 @@ test("a labelled last-good liquidity cache can pass, and a live UNVERIFIED read 
     contractSecurity: contractAudit()
   });
   const liquidity = coded.checks.find(item => item.id === "stock_liquidity");
-  assert.equal(liquidity.status, "UNKNOWN");
-  assert.match(liquidity.detail, /failure_code=MISSING_POOL_DEPTH/);
-  assert.ok(coded.blockedBy.includes("stock_liquidity"));
+  assert.equal(liquidity.status, "LOW");
+  assert.equal(coded.checks.find(item => item.id === "liquidity_price_gap").status, "WARNING");
+  assert.ok(!coded.blockedBy.includes("stock_liquidity"));
 });
 
 function restrictionsFor(body = {}, audit = contractAudit()) {
