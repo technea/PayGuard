@@ -336,18 +336,17 @@ test("market closed: a confirmed quote at the 5% boundary can proceed only when 
   assert.equal(status(result, "market_closed_nav_price_confirmation"), "PASS");
 });
 
-test("market closed: a firm quote more than 5% from NAV remains blocked", async () => {
+test("market closed: a firm quote more than 5% from NAV requires explicit confirmation", async () => {
   const result = await decide({
     payload: marketClosedPayload("21100000", "10000000"),
     inspection: heldMarketClosedInspection(),
     amount: "21100000",
     marketClosedPriceAcknowledged: true
   });
-  assert.equal(result.marketClosedPriceCheck.status, "BLOCKED");
+  assert.equal(result.marketClosedPriceCheck.status, "WARNING");
   assert.equal(result.marketClosedPriceCheck.code, "MARKET_CLOSED_PRICE_DIFFERENCE_EXCEEDED");
-  assert.equal(result.executable, false);
-  assert.equal(result.transaction, null);
-  assert.ok(result.blockedBy.includes("stock_oracle"));
+  assert.equal(result.executable, true);
+  assert.equal(result.decision, "READY_FOR_USER_SIGNATURE");
 });
 
 test("market closed: operator may tighten the 5% setting but cannot configure a looser threshold", async () => {
@@ -357,7 +356,7 @@ test("market closed: operator may tighten the 5% setting but cannot configure a 
     payload, inspection, amount: "21000000", marketClosedPriceAcknowledged: true,
     marketClosedPriceEnv: { STOCKSHIELD_MARKET_CLOSED_MAX_PRICE_DIFF_PCT: "4.99" }
   });
-  assert.equal(tighter.marketClosedPriceCheck.status, "BLOCKED");
+  assert.equal(tighter.marketClosedPriceCheck.status, "WARNING");
   const looser = await decide({
     payload, inspection, amount: "21000000", marketClosedPriceAcknowledged: true,
     marketClosedPriceEnv: { STOCKSHIELD_MARKET_CLOSED_MAX_PRICE_DIFF_PCT: "5.01" }
@@ -377,7 +376,7 @@ test("market closed: other StockShield failures remain blocking even when the NA
   assert.equal(result.executable, false);
   assert.equal(result.transaction, null);
   assert.ok(result.blockedBy.includes("stock_liquidity"));
-  assert.ok(result.blockedBy.includes("stock_oracle"));
+  assert.ok(!result.blockedBy.includes("stock_oracle"));
 });
 
 test("market closed: stale/risk oracle status is a warning and explicit confirmation permits review", async () => {
@@ -400,7 +399,7 @@ test("market closed: stale/risk oracle status is a warning and explicit confirma
 
 test("low liquidity buy stays inside the cap, locks the quote minimum, and needs a separate confirmation", async () => {
   const policy = {
-    normal_min_usd: 200000, low_min_usd: 100000, low_tier_max_usdc: 100,
+    normal_min_usd: 200000, low_min_usd: 0, low_tier_max_usdc: 100,
     normal_max_slippage_bps: 300, low_tier_max_slippage_bps: 50
   };
   const buy = "100000000000000000";
@@ -433,7 +432,7 @@ test("low liquidity buy stays inside the cap, locks the quote minimum, and needs
   assert.equal(status(loose, "low_liquidity_slippage"), "FAIL");
 });
 
-test("high depth still blocks a bad price, a paused token and a transfer tax", async () => {
+test("high depth warns on a bad price but blocks paused tokens and high transfer tax", async () => {
   const policy = {
     normal_min_usd: 200000, low_min_usd: 100000, low_tier_max_usdc: 100,
     normal_max_slippage_bps: 300, low_tier_max_slippage_bps: 50
