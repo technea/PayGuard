@@ -135,9 +135,15 @@ test("central StockShield gate warns on zero/unverified liquidity and on NAV/man
       inspection: inspection({ [key]: { status } }),
       contractSecurity: contractAudit()
     });
-    assert.notEqual(result.status, "BLOCKED");
-    assert.equal(result.checks.find(item => item.id === "stock_" + key).status, "LOW");
-    assert.ok(!result.blockedBy.includes("stock_" + key));
+    if (key === "liquidity") {
+      assert.notEqual(result.status, "BLOCKED");
+      assert.equal(result.checks.find(item => item.id === "stock_liquidity").status, "LOW");
+      assert.ok(!result.blockedBy.includes("stock_liquidity"));
+    } else {
+      assert.equal(result.status, "WARNING");
+      assert.equal(result.checks.find(item => item.id === "stock_" + key).status, "WARNING");
+      assert.ok(result.warningIds.includes("stock_" + key));
+    }
   }
 });
 
