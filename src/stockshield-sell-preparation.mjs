@@ -248,7 +248,7 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
   const warnings = checks.filter(item => item.status === "WARNING" && item.acknowledged !== true);
   const quoteReady = failed.length === 0 && unknown.length === 0 && warnings.length === 0;
   const acknowledgementOnly = !quoteReady && failed.length === 0 && unknown.length === 0 && warnings.length > 0
-    && warnings.every(item => ["low_liquidity_confirmation", "risk_evidence_confirmation"].includes(item.id));
+    && warnings.every(item => ["low_liquidity_confirmation", "risk_evidence_confirmation", "stock_oracle", "stock_market_manipulation", "stock_contract_security", "token_restrictions"].includes(item.id));
   const showQuote = quoteReady || acknowledgementOnly;
   const requiredAcknowledgements = [];
   if (warnings.some(item => item.id === "low_liquidity_confirmation")) requiredAcknowledgements.push("LOW_LIQUIDITY_WARNING");
