@@ -192,7 +192,7 @@ test("sell quote preparation blocks unverified identity before calling 0x", asyn
   assert.equal(quoteCalled, false);
 });
 
-test("sell quote preparation blocks unknown market evidence before requesting a 0x quote", async () => {
+test("sell quote preparation obtains a real quote when liquidity evidence is unavailable and asks for acknowledgement", async () => {
   let quoteCalled = false;
   const result = await prepareStockSellQuote(
     { stockAddress: STOCK, taker: WALLET, stockAmount: "1" },
@@ -208,9 +208,12 @@ test("sell quote preparation blocks unknown market evidence before requesting a 
     }
   );
   assert.equal(result.body.quoteReady, false);
-  assert.ok(result.body.blockedBy.includes("stock_liquidity"));
+  assert.equal(result.body.decision, "WARNING");
+  assert.ok(result.body.requiredAcknowledgements.includes("LOW_LIQUIDITY_WARNING"));
+  assert.equal(result.body.checks.find(item => item.id === "stock_liquidity").status, "LOW");
+  assert.ok(!result.body.blockedBy.includes("stock_liquidity"));
   assert.equal(result.body.transaction, null);
-  assert.equal(quoteCalled, false);
+  assert.equal(quoteCalled, true);
 });
 
 test("sell quote preparation blocks an insufficient stock-token balance after clean security", async () => {
