@@ -15,7 +15,6 @@ import {
 import { verifyZeroExSettlerTarget } from "./zeroex-settler-registry.mjs";
 import { isVerifiedZeroExSettlerRegistryEvidence } from "./zeroex-swap.mjs";
 import { evaluateStockShieldSecurityGate } from "./stockshield-security-gate.mjs";
-import { proxyStockShieldRequest } from "./stockshield-proxy.mjs";
 import { verifyLiquidityEvidenceOnChain } from "./onchain-liquidity.mjs";
 import { appendLiquidityTierChecks, quoteSlippageBps, readLiquidityPolicy } from "./stockshield-liquidity-policy.mjs";
 import { getStockShieldFeatureFlags } from "./stockshield-feature-flags.mjs";
