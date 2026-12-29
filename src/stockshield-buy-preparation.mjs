@@ -17,6 +17,7 @@ import { verifyZeroExSettlerTarget } from "./zeroex-settler-registry.mjs";
 import { evaluateStockShieldSecurityGate } from "./stockshield-security-gate.mjs";
 import { isHeldMarketClosedNav } from "./stockshield-market-closed-buy.mjs";
 import { verifyLiquidityEvidenceOnChain } from "./onchain-liquidity.mjs";
+import { fetchDexScreenerLiquidity } from "./liquidity-aggregator.mjs";
 import {
   getStockShieldFeatureFlags,
   gateBuyExecutionByFeatureFlag
@@ -120,9 +121,28 @@ export async function prepareStockBuyQuote(input = {}, options = {}) {
   let inspection = inspected?.status === 200 ? inspected.body : null;
   if (proxy === proxyStockShieldRequest && inspection?.evidence?.liquidity) {
     const evidence = inspection.evidence;
+    let liquidityInput = evidence.liquidity;
+    try {
+      const indexed = await fetchDexScreenerLiquidity(stockAddress, { fetchImpl: options.onChainFetchImpl || fetch });
+      if (indexed) {
+        const existing = Array.isArray(liquidityInput.pool_evidence) ? liquidityInput.pool_evidence : [];
+        const pool_evidence = [...existing, ...indexed.pools.map(pool => ({
+          pair_address: pool.pool_address, dex_id: pool.dex, liquidity_usd: pool.liquidity_usd
+        }))];
+        liquidityInput = {
+          ...liquidityInput,
+          source: liquidityInput.source || indexed.source,
+          reported_total_liquidity_usd: Number(liquidityInput.reported_total_liquidity_usd) > 0
+            ? liquidityInput.reported_total_liquidity_usd : indexed.liquidity_usd,
+          eligible_total_liquidity_usd: Number(liquidityInput.eligible_total_liquidity_usd) > 0
+            ? liquidityInput.eligible_total_liquidity_usd : null,
+          pool_evidence
+        };
+      }
+    } catch { /* keep backend pool evidence and its provider fallback */ }
     const liquidity = await verifyLiquidityEvidenceOnChain(
       stockAddress,
-      evidence.liquidity,
+      liquidityInput,
       evidence.oracle?.reference_price_usd ?? evidence.authenticity?.registered_asset?.nav_price,
       { ...(options.onChainOptions || {}), ...(options.onChainLiquidityReader ? { reader: options.onChainLiquidityReader } : {}) }
     );
