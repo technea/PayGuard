@@ -36,6 +36,16 @@ test("every positive depth below $200k is low-liquidity warning; zero remains bl
   assert.equal(classifyLiquidity(liquidity(200000, "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS")).stockStatus, "PASS");
 });
 
+test("CoinMarketCap reported-only liquidity is not an eligible source for the buy gate", () => {
+  const cmcOnly = liquidity(250000, "AGGREGATOR_REPORTED", {
+    source: "CoinMarketCap Base market discovery",
+    verification_status: "AGGREGATOR_REPORTED",
+    provider_claim_only: true
+  });
+  assert.equal(classifyLiquidity(cmcOnly).tier, "BLOCKED");
+  assert.equal(classifyLiquidity(cmcOnly).stockStatus, "UNKNOWN");
+});
+
 test("a missing policy or unknown status never passes", () => {
   const missing = { ...liquidity(250000, "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS") };
   delete missing.policy;
