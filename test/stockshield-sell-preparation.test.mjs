@@ -520,3 +520,41 @@ test("sell uses the same four liquidity risk bands without a tier cap", async ()
   assert.equal(shallowQuotes, 1);
   assert.ok(quotes > 0);
 });
+
+test("sell risk-warning acknowledgement unlocks warning-only quotes but never clears hard blocks", async () => {
+  const warningInspection = inspection();
+  warningInspection.body.evidence.oracle.status = "ORACLE_STALE";
+  const warningDeps = {
+    proxy: async args => args.operation === "contractSecurity" ? contractAudit() : warningInspection,
+    quoteInspector: async () => quote(),
+    settlerVerifier: async target => registryEvidence(SETTLER)
+  };
+  const request = { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25" };
+
+  const pending = await prepareStockSellQuote(request, warningDeps);
+  assert.equal(pending.body.quoteReady, false);
+  assert.equal(pending.body.decision, "WARNING");
+  assert.ok(pending.body.requiredAcknowledgements.includes("STOCKSHIELD_RISK_WARNINGS"));
+  assert.equal(pending.body.transaction, null);
+
+  const acknowledged = await prepareStockSellQuote(
+    { ...request, riskWarningsAcknowledged: true },
+    warningDeps
+  );
+  assert.equal(acknowledged.body.quoteReady, true);
+  assert.equal(
+    acknowledged.body.checks.find(item => item.id === "risk_evidence_confirmation").status,
+    "PASS"
+  );
+  assert.equal(acknowledged.body.signingEnabled, false);
+
+  const hardBlocked = await prepareStockSellQuote(
+    { ...request, riskWarningsAcknowledged: true },
+    {
+      ...warningDeps,
+      proxy: async args => args.operation === "contractSecurity" ? contractAudit() : inspection("UNVERIFIED")
+    }
+  );
+  assert.equal(hardBlocked.body.quoteReady, false);
+  assert.ok(hardBlocked.body.blockedBy.length > 0);
+});
