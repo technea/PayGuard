@@ -11,6 +11,15 @@ import { listBaseTokenizedStocks } from "./tokenized-stock-directory.mjs";
 import { prepareStockBuyQuote } from "./stockshield-buy-preparation.mjs";
 
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
+const CORE_STOCKSHIELD_CHECKS = Object.freeze([
+  "stock_identity",
+  "stock_liquidity",
+  "stock_oracle",
+  "stock_market_manipulation",
+  "stock_contract_security",
+  "stock_executable_exit",
+  "token_restrictions"
+]);
 
 export async function buildStockReadinessReport({
   taker,
@@ -54,17 +63,28 @@ export async function buildStockReadinessReport({
       const body = result?.body || {};
       const checks = Array.isArray(body.checks) ? body.checks.map(c => ({ id: c.id, status: c.status })) : [];
       const hasChecks = checks.length > 0;
-      const allPass = hasChecks && checks.every(c => c.status === "PASS");
-      const warningOnly = hasChecks && checks.some(check => check.status === "WARNING") &&
+      const checkIds = new Set(checks.map(check => check.id).filter(id => typeof id === "string"));
+      const missingCoreChecks = CORE_STOCKSHIELD_CHECKS.filter(id => !checkIds.has(id));
+      const blockedBy = Array.isArray(body.blockedBy) ? body.blockedBy : [];
+      const allPass = hasChecks && missingCoreChecks.length === 0 && checks.every(c => c.status === "PASS");
+      const warningOnly = hasChecks && missingCoreChecks.length === 0 && blockedBy.length === 0 &&
+        checks.some(check => ["WARNING", "LOW"].includes(check.status)) &&
         checks.every(check => ["PASS", "WARNING", "LOW"].includes(check.status));
-      const ready = body.executable === true && body.decision === "READY_FOR_USER_SIGNATURE" && allPass && body.settlerRegistry?.status === "VERIFIED";
+      const hardFailure = blockedBy.length > 0 || checks.some(check => ["FAIL", "BLOCKED", "UNKNOWN", "UNVERIFIED"].includes(check.status));
+      const ready = body.executable === true && body.decision === "READY_FOR_USER_SIGNATURE" &&
+        allPass && blockedBy.length === 0 && body.settlerRegistry?.status === "VERIFIED";
+      const status = ready ? "ALLOWED" : warningOnly ? "ALLOWED_WITH_WARNINGS" :
+        hardFailure && missingCoreChecks.length === 0 ? "BLOCKED" : "UNVERIFIED";
       return {
         ...base,
-        status: ready ? "ALLOWED" : warningOnly ? "ALLOWED_WITH_WARNINGS" : hasChecks || Array.isArray(body.blockedBy) ? "BLOCKED" : "UNVERIFIED",
+        status,
         decision: body.decision ?? null,
-        blockedBy: Array.isArray(body.blockedBy) ? body.blockedBy : [],
+        blockedBy,
         checks: Array.isArray(body.checks) ? body.checks.map(c => ({ id: c.id, status: c.status, detail: c.detail ?? null })) : [],
-        reasons: Array.isArray(body.checks) ? body.checks.filter(c => c.status !== "PASS").map(c => ({ id: c.id, status: c.status, detail: c.detail ?? "Check not completed." })) : [],
+        reasons: [
+          ...(Array.isArray(body.checks) ? body.checks.filter(c => c.status !== "PASS").map(c => ({ id: c.id, status: c.status, detail: c.detail ?? "Check not completed." })) : []),
+          ...missingCoreChecks.map(id => ({ id, status: "UNVERIFIED", detail: "Required StockShield gate check was not returned; no readiness decision is inferred." }))
+        ],
         checkedAt: now().toISOString(),
         settlerRegistry: body.settlerRegistry?.status ?? null,
         quoteRecipientAndTransactionConsistency: ["quote_tokens", "transaction_target", "transaction_decoded", "settler_output", "allowance_target"]
