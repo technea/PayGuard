@@ -62,6 +62,23 @@ test("central StockShield gate blocks an unverified or mismatched issuer identit
   }
 });
 
+test("central StockShield gate rejects mismatched authenticity chain and token address bindings", () => {
+  for (const authenticity of [
+    { status: "VERIFIED", chain_id: 84532, token_address: STOCK, registered_asset: { address: STOCK, symbol: "AAPLc", decimals: 8 } },
+    { status: "VERIFIED", chain_id: 8453, token_address: OTHER, registered_asset: { address: STOCK, symbol: "AAPLc", decimals: 8 } },
+    { status: "VERIFIED", chain_id: 8453, token_address: STOCK, registered_asset: { address: OTHER, symbol: "AAPLc", decimals: 8 } },
+    { status: "VERIFIED", registered_asset: { address: STOCK, symbol: "AAPLc", decimals: 8 } }
+  ]) {
+    const result = evaluateStockShieldSecurityGate({
+      stockAddress: STOCK,
+      inspection: inspection({ authenticity }),
+      contractSecurity: contractAudit()
+    });
+    assert.equal(result.status, "BLOCKED");
+    assert.ok(result.blockedBy.includes("stock_identity"));
+  }
+});
+
 test("central StockShield gate blocks liquidity, oracle and market-manipulation risks", () => {
   for (const [key, status] of [
     ["liquidity", "ZERO_LIQUIDITY_REPORTED"],
