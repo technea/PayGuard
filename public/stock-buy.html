@@ -27,7 +27,8 @@
   <div id="details"></div>
   <label hidden><input type="checkbox" data-flag="marketClosedPriceAcknowledged"><span>The market is closed. I checked the official NAV, the quote price and the difference, and I want to buy at this price.</span></label>
   <label hidden><input type="checkbox" data-flag="lowLiquidityAcknowledged"><span>Liquidity is low. I checked the warning and the minimum I receive.</span></label>
-  <p>Connecting prepares a fresh quote and sends it to your wallet. Approve there within 30 seconds.</p>
+  <label hidden><input type="checkbox" data-flag="riskWarningsAcknowledged"><span>I reviewed the StockShield risk and incomplete-data warnings and want to continue.</span></label>
+  <p>Connecting prepares a fresh quote. You will review the exact amount, minimum received, slippage, gas and expiry before choosing to send it to your wallet.</p>
   <p class="warn">PayGuard asks only for the amount above. If your wallet shows "Unlimited" or "Pre-authorize withdrawal", tap Cancel.</p>
   <button id="sign-buy" class="primary" type="button" hidden disabled>Review quote & sign in wallet</button>
   <button id="connect-base" class="primary" type="button" disabled>Connect Wallet (Base Account)</button>
