@@ -6,7 +6,8 @@ import {
   classifyLiquidityDexTier,
   aggregateBaseStockLiquidity,
   formatMcpLiquidityResponse,
-  inferVerificationStatus
+  inferVerificationStatus,
+  resolveStockLiquidity
 } from "../src/liquidity-aggregator.mjs";
 import { withDexLiquidity } from "../src/dex-liquidity-directory.mjs";
 
@@ -212,4 +213,33 @@ test("a DEX name in an index label is not on-chain verification", () => {
   const figure = { eligible_total_liquidity_usd: 9000, pool_count: 1, source: "Aerodrome/Aero pools (DexPaprika index)" };
   assert.equal(inferVerificationStatus(figure), "AGGREGATOR_REPORTED");
   assert.equal(inferVerificationStatus({ ...figure, on_chain_verified: true }), "ON_CHAIN_VERIFIED");
+});
+
+test("MCP liquidity resolver verifies backend pool evidence on-chain before returning provider depth", async () => {
+  const backend = {
+    status: "UNVERIFIED",
+    source: "Aerodrome; DexScreener",
+    verification_status: "AGGREGATOR_REPORTED",
+    eligible_total_liquidity_usd: 0,
+    reported_total_liquidity_usd: 210000,
+    failure_code: "MISSING_POOL_DEPTH",
+    pool_evidence: [{ pair_address: POOL_ADDR, liquidity_usd: 210000 }]
+  };
+  const resolved = await resolveStockLiquidity(TOKEN, backend, {
+    fetchImpl: async () => ({ ok: true, json: async () => [] }),
+    chainReader: async stocks => {
+      assert.deepEqual(stocks[0].pools, [POOL_ADDR]);
+      return new Map([[TOKEN, {
+        aerodrome: {
+          dex: "aerodrome", source: "Aerodrome Base on-chain",
+          liquidity_usd: 205000, pool_count: 1, checked_at: "2026-12-29T09:00:00Z",
+          pools: [{ pool_address: POOL_ADDR, dex: "Aerodrome", liquidity_usd: 205000, quote_token: USDC }]
+        },
+        uniswap: null
+      }]]);
+    }
+  });
+  assert.equal(resolved.verification_status, VERIFICATION_STATUS.ON_CHAIN_VERIFIED);
+  assert.equal(resolved.eligible_total_liquidity_usd, 205000);
+  assert.equal(resolved.source, "Aerodrome Base on-chain");
 });
