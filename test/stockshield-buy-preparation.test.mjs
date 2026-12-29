@@ -22,7 +22,8 @@ test("quote preparation fixes Base Mainnet and accepts small real USDC amounts",
             authenticity: { status: "VERIFIED", chain_id: 8453, token_address: STOCK, registered_asset: { address: STOCK, symbol: "AAPLc" } },
             liquidity: { status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS" },
             oracle: { status: "NO_DIVERGENCE_DETECTED" },
-            market_manipulation: { status: "NO_ABNORMAL_MARKET_SIGNAL" }
+            market_manipulation: { status: "NO_ABNORMAL_MARKET_SIGNAL" },
+            executable_exit: { status: "QUOTED", evidence: ["QUOTE_RETURNED_BY_ETH_CALL"] }
           } }
         };
       },
@@ -92,7 +93,8 @@ test("buy quote preparation blocks before the 0x quote when contract audit is mi
             authenticity: { status: "VERIFIED", chain_id: 8453, token_address: STOCK, registered_asset: { address: STOCK, symbol: "AAPLc" } },
             liquidity: { status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS" },
             oracle: { status: "NO_DIVERGENCE_DETECTED" },
-            market_manipulation: { status: "NO_ABNORMAL_MARKET_SIGNAL" }
+            market_manipulation: { status: "NO_ABNORMAL_MARKET_SIGNAL" },
+            executable_exit: { status: "QUOTED", evidence: ["QUOTE_RETURNED_BY_ETH_CALL"] }
           } } },
       quoteInspector: async () => { quoteCalled = true; return { provider: "0x-v2", dataStatus: "AVAILABLE" }; },
       settlerVerifier: async () => ({ status: "VERIFIED", verified: true }),
