@@ -232,7 +232,9 @@ export async function verifyLiquidityEvidenceOnChain(tokenAddress, liquidity, re
     const readOptions = { ...options };
     delete readOptions.reader;
     const chain = await reader([{ address, pools, referencePriceUsd: Number(referencePriceUsd) }], readOptions);
-    const indexedUsd = Number(source.eligible_total_liquidity_usd ?? source.reported_total_liquidity_usd);
+    const eligibleIndexedUsd = Number(source.eligible_total_liquidity_usd);
+    const reportedIndexedUsd = Number(source.reported_total_liquidity_usd);
+    const indexedUsd = eligibleIndexedUsd > 0 ? eligibleIndexedUsd : reportedIndexedUsd > 0 ? reportedIndexedUsd : 0;
     const venue = primaryVenue(chain.get(address), indexedUsd);
     if (!venue || !(venue.liquidity_usd > 0)) {
       return { ...providerFallback("NO_VERIFIED_VENUE_COVERS_MOST_INDEXED_DEPTH"), onchain_verification: { status: "UNVERIFIED", reason: "NO_VERIFIED_VENUE_COVERS_MOST_INDEXED_DEPTH", checked_at: new Date(options.now ? options.now() : Date.now()).toISOString() } };
