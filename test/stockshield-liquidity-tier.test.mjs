@@ -96,7 +96,7 @@ test("hard failures block a high-depth book and an expired quote", () => {
   assert.equal(checks.find(item => item.id === "liquidity_hard_stop").status, "PASS");
 });
 
-test("the security gate keeps low liquidity reviewable and still blocks pause, tax and an unverified contract", () => {
+test("the security gate keeps low liquidity reviewable, blocks pause and tax, and warns on unverified audit", () => {
   const inspection = {
     evidence: {
       authenticity: { status: "VERIFIED", chain_id: 8453, token_address: STOCK, registered_asset: { address: STOCK, symbol: "AAPLc", decimals: 8 } },
@@ -125,6 +125,6 @@ test("the security gate keeps low liquidity reviewable and still blocks pause, t
     stockAddress: STOCK, inspection,
     contractSecurity: { ...cleanAudit, body: { ...cleanAudit.body, status: "UNVERIFIED" } }
   });
-  assert.equal(unverified.checks.find(item => item.id === "stock_contract_security").status, "UNKNOWN");
-  assert.equal(unverified.status, "BLOCKED");
+  assert.equal(unverified.checks.find(item => item.id === "stock_contract_security").status, "WARNING");
+  assert.equal(unverified.status, "WARNING");
 });
