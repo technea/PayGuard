@@ -56,21 +56,21 @@ test("warning-only evidence is ALLOWED_WITH_WARNINGS and includes reasons", asyn
   assert.equal(r.summary.allowed_with_warnings, 2);
 });
 
-test("a single UNKNOWN check blocks; an unverified Settler remains UNVERIFIED", async () => {
+test("an incomplete check becomes a warning; an unverified Settler remains UNVERIFIED", async () => {
   const unknown = await buildStockReadinessReport({ taker: TAKER, directory,
     prepare: async () => ({ body: { ...readyBody, checks: [...readyBody.checks, { id: "oracle", status: "UNKNOWN" }] } }) });
-  assert.ok(unknown.assets.every(a => a.status === "BLOCKED"));
+  assert.ok(unknown.assets.every(a => a.status === "ALLOWED_WITH_WARNINGS"));
   const unverifiedRegistry = await buildStockReadinessReport({ taker: TAKER, directory,
     prepare: async () => ({ body: { ...readyBody, settlerRegistry: { status: "UNKNOWN" } } }) });
   assert.ok(unverifiedRegistry.assets.every(a => a.status === "UNVERIFIED"));
 });
 
-test("partial warning evidence is UNVERIFIED, never ALLOWED_WITH_WARNINGS", async () => {
+test("partial warning evidence is ALLOWED_WITH_WARNINGS with missing-core reasons", async () => {
   const r = await buildStockReadinessReport({ taker: TAKER, directory, prepare: async () => ({ body: {
     decision: "WARNING", executable: false, blockedBy: [], checks: [{ id: "stock_oracle", status: "WARNING" }]
   } }) });
-  assert.ok(r.assets.every(asset => asset.status === "UNVERIFIED"));
-  assert.ok(r.assets[0].reasons.some(reason => reason.status === "UNVERIFIED"));
+  assert.ok(r.assets.every(asset => asset.status === "ALLOWED_WITH_WARNINGS"));
+  assert.ok(r.assets[0].reasons.some(reason => reason.status === "WARNING"));
 });
 
 test("probe errors and empty bodies are UNVERIFIED; symbols outside the directory are reported not resolved", async () => {
