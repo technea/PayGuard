@@ -102,6 +102,10 @@ export function evaluateStockShieldSecurityGate({ stockAddress, inspection, cont
     const tier = key === "liquidity" ? classifyLiquidity(evidence.liquidity) : null;
     if (tier) add("stock_" + key, tier.stockStatus, tier.detail + cachedNote + failureCode);
     else if (CLEAN[key].has(status)) add("stock_" + key, "PASS", "StockShield " + label + " status is " + status + "." + cachedNote);
+    else if (
+      (key === "oracle" && ["ORACLE_STALE", "PRICE_ORACLE_RISK"].includes(status)) ||
+      (key === "market_manipulation" && status === "POSSIBLE_MANIPULATION_SIGNAL")
+    ) add("stock_" + key, "WARNING", "StockShield " + label + " warning: " + status + "." + failureCode + " Review and acknowledge before wallet review.");
     else if (RISK.has(status)) add("stock_" + key, "FAIL", "StockShield detected " + label + " risk: " + status + "." + failureCode);
     else add("stock_" + key, key === "liquidity" ? "UNKNOWN" : "WARNING", "StockShield " + label + " check not completed (" + status + "). Reason: evidence is missing or unavailable; no value is inferred." + failureCode);
   }
