@@ -18,6 +18,9 @@
     <dt>Stock contract</dt><dd id="stock">-</dd>
     <dt>You spend</dt><dd id="amount">-</dd>
     <dt>Minimum you receive</dt><dd id="minimum">-</dd>
+    <dt>Slippage</dt><dd id="slippage">-</dd>
+    <dt>Estimated gas</dt><dd id="gas">-</dd>
+    <dt>Quote expires</dt><dd id="expiry">-</dd>
     <dt id="nav-label" hidden>Official NAV / quote price / difference</dt><dd id="nav" hidden></dd>
     <dt>Wallet</dt><dd id="account">Not connected</dd>
   </dl>
@@ -26,6 +29,7 @@
   <label hidden><input type="checkbox" data-flag="lowLiquidityAcknowledged"><span>Liquidity is low. I checked the warning and the minimum I receive.</span></label>
   <p>Connecting prepares a fresh quote and sends it to your wallet. Approve there within 30 seconds.</p>
   <p class="warn">PayGuard asks only for the amount above. If your wallet shows "Unlimited" or "Pre-authorize withdrawal", tap Cancel.</p>
+  <button id="sign-buy" class="primary" type="button" hidden disabled>Review quote & sign in wallet</button>
   <button id="connect-base" class="primary" type="button" disabled>Connect Wallet (Base Account)</button>
   <div id="wallets"></div>
   <button id="connect-browser" type="button" hidden disabled>Connect browser wallet</button>
