@@ -142,6 +142,15 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
   const blockingIds = stockSecurity.blockedBy.filter(id =>
     id !== "stock_liquidity" || liquidityIntegrityFailure
   );
+  const normalizedSecurity = {
+    ...stockSecurity,
+    blockedBy: blockingIds,
+    checks: stockSecurity.checks.map(item =>
+      item.id === "stock_liquidity" && item.status === "UNKNOWN" && !liquidityIntegrityFailure
+        ? { ...item, status: "WARNING", detail: item.detail + " Liquidity uncertainty is warning-only; a firm executable 0x quote is still required." }
+        : item
+    )
+  };
   if (blockingIds.length > 0) {
     const identityRejected = stockSecurity.checks.some(item => item.id === "stock_identity" && item.status === "FAIL");
     const result = blocked(
@@ -151,7 +160,7 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
       200,
       blockingIds
     );
-    result.body.securityGate = { ...stockSecurity, blockedBy: blockingIds };
+    result.body.securityGate = normalizedSecurity;
     result.body.checks = stockSecurity.checks;
     return result;
   }
@@ -203,8 +212,8 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
   const checks = [];
   const check = (id, status, detail) => checks.push({ id, status, detail });
 
-  const riskWarningIds = stockSecurity.checks.filter(item => item.status === "WARNING").map(item => item.id);
-  checks.push(...stockSecurity.checks.map(item => item.status === "WARNING" && input?.riskWarningsAcknowledged === true
+  const riskWarningIds = normalizedSecurity.checks.filter(item => item.status === "WARNING").map(item => item.id);
+  checks.push(...normalizedSecurity.checks.map(item => item.status === "WARNING" && input?.riskWarningsAcknowledged === true
     ? { ...item, acknowledged: true, detail: item.detail + " User acknowledgement received." }
     : item));
   if (riskWarningIds.length) check("risk_evidence_confirmation", input?.riskWarningsAcknowledged === true ? "PASS" : "WARNING",
@@ -307,7 +316,7 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
       decision: quoteReady ? (executionEnabled ? "READY_FOR_USER_WALLET_REVIEW" : "QUOTE_READY_FOR_SEPARATE_WALLET_REVIEW") : (acknowledgementOnly ? "WARNING" : "BLOCKED"),
       quoteReady,
       blockedBy: [...failed, ...unknown, ...warnings].map(item => item.id),
-      securityGate: stockSecurity,
+      securityGate: normalizedSecurity,
       checks,
       requiredAcknowledgements,
       lowLiquidity,
