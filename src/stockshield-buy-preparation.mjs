@@ -44,6 +44,7 @@ function invalid(message, statusCode = 400) {
 }
 
 function blockedBySecurityGate(securityGate, featureFlags) {
+  const identityRejected = securityGate.checks.some(item => item.id === "stock_identity" && item.status === "FAIL");
   return {
     statusCode: 200,
     body: {
@@ -65,7 +66,7 @@ function blockedBySecurityGate(securityGate, featureFlags) {
       transactionBroadcast: false,
       readOnly: true,
       safetyProof: false,
-      error: "The central StockShield security gate did not pass. No 0x quote or transaction was prepared."
+      error: identityRejected ? "This token is not in the verified list" : "The central StockShield security gate did not pass. No 0x quote or transaction was prepared."
     }
   };
 }
