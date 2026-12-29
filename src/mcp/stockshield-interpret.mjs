@@ -143,7 +143,33 @@ function priceReading(body) {
  */
 function liquidityReading(body) {
   const r = blank();
+  const keys = isObject(body) ? Object.keys(body) : [];
+  const isCompact = isObject(body) && keys.length <= 4 && "verification_status" in body && "currency" in body;
+
+  if (isCompact) {
+    const verificationStatus = text(body.verification_status) ?? "UNKNOWN";
+    const amount = finite(body.amount);
+    const currency = text(body.currency) ?? "USD";
+    const source = text(body.source) ?? "UNKNOWN";
+    if (verificationStatus !== "UNKNOWN" && amount !== null && amount > 0) {
+      r.headline = `Liquidity is ${usd(amount)} ${currency} (${source}, verification status ${verificationStatus}).`;
+      r.observed.push(`Source: ${source}.`);
+      r.observed.push(`Verification status: ${verificationStatus}.`);
+      if (verificationStatus === "BSTOCKS_FALLBACK_UNVERIFIED") {
+        r.not_confirmed.push("BStocks is a final fallback source and is not on-chain verified DEX liquidity.");
+      } else if (verificationStatus !== "ON_CHAIN_VERIFIED") {
+        r.not_confirmed.push(`Liquidity is ${verificationStatus}, not on-chain verified DEX depth.`);
+      }
+    } else {
+      r.headline = `Liquidity is UNKNOWN (source ${source}, verification status UNKNOWN).`;
+      r.not_confirmed.push("No source provided a reliable liquidity figure. Liquidity is UNKNOWN, not zero.");
+    }
+    r.meaning.push("Liquidity figures are labelled by source and verification status and never mix BStocks with on-chain verified DEX liquidity.", "No price impact is inferred from aggregate liquidity: a trade of a given size needs a route-specific quote.");
+    return r;
+  }
+
   const status = text(body?.status) ?? "NOT_CHECKED";
+  const verificationStatus = text(body?.verification_status);
   const sourceStatus = text(body?.source_status);
   const eligible = finite(body?.eligible_total_liquidity_usd);
   const reported = finite(body?.reported_total_liquidity_usd);
@@ -172,11 +198,16 @@ function liquidityReading(body) {
   if (missing > 0) r.not_confirmed.push(`${missing} pool${missing === 1 ? " has" : "s have"} no valid liquidity figure, so the counted total may be incomplete.`);
   const share = finite(body?.top_pool_share_pct);
   if (countable && share !== null) r.observed.push(`The largest pool holds ${share.toFixed(2)}% of the counted liquidity.`);
-  if (text(body?.market_source)) r.observed.push(`Source: ${body.market_source}${text(body?.fetched_at) ? `, fetched ${body.fetched_at}` : ""}.`);
+  const sourceLabel = text(body?.market_source) || (text(body?.source) !== "UNKNOWN" ? text(body?.source) : null);
+  if (sourceLabel) r.observed.push(`Source: ${sourceLabel}${text(body?.fetched_at) ? `, fetched ${body.fetched_at}` : ""}.`);
   else if (text(body?.fetched_at)) r.observed.push(`Fetched ${body.fetched_at}.`);
+  if (verificationStatus) r.observed.push(`Verification status: ${verificationStatus}.`);
   if (text(body?.provider_error_type)) r.observed.push(`The provider call failed with ${body.provider_error_type}.`);
   if (codes(body?.evidence)) r.observed.push(`Evidence codes: ${codes(body.evidence)}.`);
   if (isUnconfirmed(status) && countable) r.not_confirmed.push(`Liquidity status is ${status}, so the counted total is not a clean result.`);
+  if (verificationStatus === "BSTOCKS_FALLBACK_UNVERIFIED") {
+    r.not_confirmed.push("BStocks is a final fallback source and is not on-chain verified DEX liquidity.");
+  }
   r.meaning.push("Counted liquidity is provider-reported pool depth, not guaranteed executable depth.", "No price impact is inferred from it: a trade of a given size needs a route-specific quote.");
   if (text(body?.warning)) r.meaning.push(body.warning);
   return r;
@@ -721,6 +752,7 @@ export const SERVER_INSTRUCTIONS = [
   "- Use only values the tools returned. Never invent a price, liquidity figure, timestamp or status.",
   "- UNVERIFIED stays unverified, NOT_CHECKED stays not checked, PARTIAL means incomplete evidence, UNAVAILABLE means a lookup failed (name the failed operation from `sources`/`errors`).",
   "- A missing value is unknown, never zero. Missing risk evidence never means safe. A ticker match never means a verified contract.",
+  "- Base tokenized-stock liquidity fallback order: 1. Aerodrome (including Slipstream), 2. Uniswap v3/v4, 3. other supported Base DEXs, 4. DexScreener and CoinMarketCap discovery/cross-checking, 5. BStocks only as final fallback. Never mix BStocks-reported liquidity with on-chain verified DEX liquidity. Normal get_stock_liquidity requests return only amount, currency, source, and verification_status; pass includePoolBreakdown=true only when pool addresses, reserves, or full pool breakdowns are explicitly requested. Return UNKNOWN (never zero) when no reliable figure exists.",
   "- Aggregate liquidity is provider-reported depth, not executable depth; never infer price impact from it. A Chainlink/issuer NAV is a reference, not an executable price. Never present a quote as a completed purchase or user authorization; prepare_stock_buy_intent is preflight and unsigned-intent preparation only.",
   "- A prepare_stock_buy_intent result is not a purchase, fill or user authorization. Report its exact blocked/preflight status. Never sign, approve or broadcast; the user must review any unsigned transaction in their own wallet.",
   "- A prepare_stock_sell_quote result is never a sale, fill or user authorization. Report expected/minimum USDC output, exact approval need, whether an unsigned transaction was prepared and every blocking check. Never sign, approve or broadcast; only the user's connected wallet can authorize and submit.",
