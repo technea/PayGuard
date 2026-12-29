@@ -1494,6 +1494,7 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
     source: liquidity?.source || null,
     verificationStatus: liquidity?.verification_status || "UNVERIFIED",
     quoteSlippageBps: quoteSlippageBps(n.buyAmount, n.minBuyAmount),
+    slippageBps: quoteSlippageBps(n.buyAmount, n.minBuyAmount),
     ordinaryMaxSlippageBps: policy?.normalMaxSlippageBps ?? 300,
     minAmountOut: n.minBuyAmount || null,
     acknowledged: lowLiquidityAcknowledged === true,
