@@ -75,7 +75,7 @@ export async function buyOnce({ provider, account, request, ticked = {}, shown =
     const quoteMoved = currentHasQuote && shownHasQuote &&
       Math.abs(currentQuote - shownQuote) / shownQuote * 100 > PRICE_DRIFT_TOLERANCE_PCT;
     const comparisonChanged = currentHasDiff !== shownHasDiff || currentHasQuote !== shownHasQuote ||
-      (currentHasDiff && shownHasDiff && Math.abs(currentDiff) > Math.abs(shownDiff) + PRICE_DRIFT_TOLERANCE_PCT) ||
+      (currentHasDiff && shownHasDiff && Math.abs(currentDiff - shownDiff) > PRICE_DRIFT_TOLERANCE_PCT) ||
       quoteMoved;
     if (comparisonChanged) {
       return { state: "NEEDS_CONFIRMATION", quote, required: ["marketClosedPriceAcknowledged"],
