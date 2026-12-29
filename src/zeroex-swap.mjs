@@ -1479,19 +1479,35 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
   if (warnings.some(item => item.id === "low_liquidity_confirmation")) requiredAcknowledgements.push("LOW_LIQUIDITY_WARNING");
   if (warnings.some(item => ["risk_evidence_confirmation", "liquidity_price_gap"].includes(item.id))) requiredAcknowledgements.push("STOCKSHIELD_RISK_WARNINGS");
   const policy = readLiquidityPolicy(liquidity);
-  const lowLiquidity = tier?.tier === "LOW" && policy ? {
-    tier: "LOW",
-    warning: "Low liquidity. Eligible depth is between the low and normal bars. This order must stay inside the cap, the quote slippage is tighter than a normal order, the minimum output stays locked, and a separate confirmation is required before the wallet step.",
-    eligibleUsd: liquidity.eligible_total_liquidity_usd,
-    amountUsd,
-    capUsdc: policy.lowTierMaxUsdc,
-    slippageBps: quoteSlippageBps(n.buyAmount, n.minBuyAmount),
-    requestedSlippageBps: Number.isInteger(slippageBps) ? slippageBps : null,
-    maxSlippageBps: policy.lowTierMaxSlippageBps,
-    normalMaxSlippageBps: policy.normalMaxSlippageBps,
+  const liquidityRisk = tier ? {
+    tier: tier.tier,
+    riskLabel: ({
+      LOW_RISK: "Low Risk",
+      MEDIUM_RISK: "Medium Risk",
+      HIGH_RISK: "High Risk",
+      VERY_HIGH_RISK: "Very High Risk",
+      UNVERIFIED: "Liquidity Unverified",
+      BLOCKED: "Liquidity Evidence Integrity Failure"
+    })[tier.tier] || "Liquidity Unverified",
+    eligibleUsd: typeof liquidity?.eligible_total_liquidity_usd === "number"
+      ? liquidity.eligible_total_liquidity_usd : null,
+    source: liquidity?.source || null,
+    verificationStatus: liquidity?.verification_status || "UNVERIFIED",
+    quoteSlippageBps: quoteSlippageBps(n.buyAmount, n.minBuyAmount),
+    ordinaryMaxSlippageBps: policy?.normalMaxSlippageBps ?? 300,
     minAmountOut: n.minBuyAmount || null,
-    acknowledged: lowLiquidityAcknowledged === true
-  } : tier ? { tier: tier.tier } : null;
+    acknowledged: lowLiquidityAcknowledged === true,
+    buyGateEffect: tier.tier === "LOW_RISK" ? "NONE" : "WARNING_REQUIRES_ACKNOWLEDGEMENT"
+  } : {
+    tier: "UNVERIFIED",
+    riskLabel: "Liquidity Unverified",
+    eligibleUsd: null,
+    source: null,
+    verificationStatus: "UNVERIFIED",
+    acknowledged: lowLiquidityAcknowledged === true,
+    buyGateEffect: "WARNING_REQUIRES_ACKNOWLEDGEMENT"
+  };
+  const lowLiquidity = liquidityRisk.tier === "LOW_RISK" ? null : liquidityRisk;
 
   const approval = executable && n.issues?.allowance
     ? { required: true, token: BASE_USDC_ADDRESS, spender: ZEROEX_ALLOWANCE_HOLDER_BASE, amount: String(sellAmount), note: "Approve the exact amount only, never an unlimited allowance." }
