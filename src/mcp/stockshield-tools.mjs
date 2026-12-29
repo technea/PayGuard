@@ -35,7 +35,8 @@ import {
   OFFICIAL_BASE_TOKENS, formatTokenUnits, readBasePreTransactionState
 } from "../wallet-token-scanner.mjs";
 import { createStockTradeIntent } from "../stockshield-intent-store.mjs";
-import { formatMcpLiquidityResponse } from "../liquidity-aggregator.mjs";
+import { formatMcpLiquidityResponse, inferVerificationStatus, resolveStockLiquidity } from "../liquidity-aggregator.mjs";
+import { withDexLiquidity } from "../dex-liquidity-directory.mjs";
 
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 const CONTRACT_AUDIT_STATUSES = new Set(["CONTRACT_SECURITY_RISK", "CONTRACT_SECURITY_CAUTION", "NO_CONTRACT_RISK_SIGNAL_DETECTED", "UNVERIFIED"]);
@@ -200,7 +201,10 @@ export function createStockShieldTools({
   walletStateReader = readBasePreTransactionState,
   tokenSecurityInspector = checkTokenSecurity,
   spotPriceFetcher = symbol => fetchCoinbaseSpotPrice(symbol),
-  historyFetcher = getStockShieldHistory
+  historyFetcher = getStockShieldHistory,
+  // The live list gets the same pool figures as the website; injected proxies stay offline.
+  liquidityEnricher = proxy === proxyStockShieldRequest ? withDexLiquidity : async payload => payload,
+  liquidityResolver = proxy === proxyStockShieldRequest ? resolveStockLiquidity : async (_address, body) => body
 } = {}) {
   const defs = [
     backendTool({
@@ -264,17 +268,12 @@ export function createStockShieldTools({
         if (!ADDRESS_RE.test(String(input?.address ?? ""))) return badAddress("get_stock_liquidity", now);
         const includePoolBreakdown = input?.includePoolBreakdown === true;
         const r = await call(proxy, { operation: "liquidity", address: input.address }, now);
-        if (!r.ok) {
-          return envelope("get_stock_liquidity", now, {
-            status: "UNAVAILABLE",
-            data: formatMcpLiquidityResponse(null, { includePoolBreakdown: false }),
-            sources: [r.source],
-            limitations: [NOT_AN_EXECUTION_QUOTE, "Price impact is not inferred from aggregate liquidity."]
-          });
-        }
+        let body = r.ok ? r.body : null;
+        try { body = await liquidityResolver(input.address, body); } catch { /* keep the backend's answer */ }
+        const data = formatMcpLiquidityResponse(body, { includePoolBreakdown });
         return envelope("get_stock_liquidity", now, {
-          status: "OK",
-          data: formatMcpLiquidityResponse(r.body, { includePoolBreakdown }),
+          status: r.ok || data.amount !== null ? "OK" : "UNAVAILABLE",
+          data,
           sources: [r.source],
           limitations: [NOT_AN_EXECUTION_QUOTE, "Price impact is not inferred from aggregate liquidity."]
         });
@@ -283,13 +282,24 @@ export function createStockShieldTools({
     backendTool({
       name: "get_stock_market_overview",
       title: "Base tokenized stock market overview",
-      description: "Directory-wide market observations from the existing discovery snapshot. Returns coverage counts and up to `limit` rows ordered by provider-reported liquidity (rows with no reported liquidity come last, never as zero). Use for: market-wide questions, not for one token.",
-      schema: { type: "object", additionalProperties: false, properties: { limit: { type: "integer", minimum: 1, maximum: 100, default: 20 } } },
+      description: "Directory-wide market observations from the existing discovery snapshot. Returns coverage counts and one page of short rows (symbol, address, price, liquidity, source, verification status) ordered by provider-reported liquidity; rows with none come last, never as zero. To read the whole directory, call again with offset set to next_offset until it is null. Use for: market-wide questions, not for one token.",
+      schema: { type: "object", additionalProperties: false, properties: { limit: { type: "integer", minimum: 1, maximum: 100, default: 20 }, offset: { type: "integer", minimum: 0, default: 0 } } },
       async run(input) {
         const limit = Number.isInteger(input?.limit) ? Math.min(Math.max(input.limit, 1), 100) : 20;
+        const offset = Number.isInteger(input?.offset) ? Math.max(input.offset, 0) : 0;
         const r = await call(proxy, { operation: "discovery" }, now);
         if (!r.ok) return envelope("get_stock_market_overview", now, { status: "UNAVAILABLE", sources: [r.source], errors: [r.source.error] });
-        const stocks = Array.isArray(r.body.stocks) ? r.body.stocks : [];
+        let body = r.body;
+        try { body = await liquidityEnricher(r.body); } catch { /* keep the backend's own figures */ }
+        const stocks = Array.isArray(body.stocks) ? body.stocks : [];
+        const page = ({ s, liq }) => ({
+          symbol: s?.symbol ?? null,
+          contract_address: s?.contract_address ?? null,
+          price_usd: finite(s?.market?.price_usd),
+          liquidity_usd: liq,
+          source: liq === null ? null : s?.market?.liquidity?.source ?? null,
+          verification_status: liq === null ? "UNKNOWN" : inferVerificationStatus(s.market.liquidity)
+        });
         const liquidityOf = s => finite(s?.market?.liquidity?.reported_total_liquidity_usd);
         const ordered = stocks.map((s, i) => ({ s, i, liq: liquidityOf(s) }))
           .sort((a, b) => (b.liq ?? -1) - (a.liq ?? -1) || a.i - b.i);
@@ -301,8 +311,10 @@ export function createStockShieldTools({
             directory_total: stocks.length,
             with_price: stocks.filter(s => finite(s?.market?.price_usd) !== null).length,
             with_reported_liquidity: ordered.filter(o => o.liq !== null).length,
-            returned: Math.min(limit, ordered.length),
-            rows: ordered.slice(0, limit).map(o => o.s)
+            offset,
+            returned: ordered.slice(offset, offset + limit).length,
+            next_offset: offset + limit < ordered.length ? offset + limit : null,
+            rows: ordered.slice(offset, offset + limit).map(page)
           },
           limitations: ["Counts are of provider responses. Unavailable does not mean zero.", NOT_AN_EXECUTION_QUOTE]
         });
