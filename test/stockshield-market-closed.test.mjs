@@ -87,7 +87,17 @@ const gate = quote => evaluateStockShieldSecurityGate({
   stockAddress: STOCK,
   inspection: { evidence: {
     authenticity: { status: "VERIFIED", chain_id: 8453, token_address: STOCK, registered_asset: { address: STOCK, symbol: "AAPLc" } },
-    liquidity: { status: "VERIFIED" }, market_manipulation: { status: "VERIFIED" }, executable_exit: { status: "QUOTED", evidence: ["QUOTE_RETURNED_BY_ETH_CALL"] }, oracle: heldOracle
+    liquidity: {
+  status: "VERIFIED",
+  eligible_total_liquidity_usd: 250_000,
+  policy: {
+    normal_min_usd: 200_000,
+    low_min_usd: 0,
+    low_tier_max_usdc: 100,
+    normal_max_slippage_bps: 300,
+    low_tier_max_slippage_bps: 50
+  }
+}, market_manipulation: { status: "VERIFIED" }, executable_exit: { status: "QUOTED", evidence: ["QUOTE_RETURNED_BY_ETH_CALL"] }, oracle: heldOracle
   } },
   contractSecurity: { status: 200, body: { paused: false, buy_tax_pct: 0, sell_tax_pct: 0, status: "NO_CONTRACT_RISK_SIGNAL_DETECTED", token_address: STOCK, chain_id: 8453, evidence: ["TEST_CONTRACT_AUDIT_EVIDENCE"] } },
   quote, sellAmount: "50000000", slippageBps: 50, fallbackAcknowledged: true
