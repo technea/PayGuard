@@ -136,8 +136,11 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
     contractSecurity
   });
   if (stockSecurity.blockedBy.length > 0) {
+    const identityRejected = stockSecurity.checks.some(item => item.id === "stock_identity" && item.status === "FAIL");
     const result = blocked(
-      "The central StockShield security gate did not pass. Missing, unavailable, or risk evidence blocks the sell quote.",
+      identityRejected
+        ? "This token is not in the verified list"
+        : "The central StockShield security gate did not pass. Missing, unavailable, or risk evidence blocks the sell quote.",
       200,
       stockSecurity.blockedBy
     );
