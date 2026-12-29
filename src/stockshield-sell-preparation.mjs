@@ -89,6 +89,38 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
   if (inspected?.status !== 200 || !inspected?.body || typeof inspected.body !== "object") {
     return blocked("StockShield inspection is unavailable. No sell quote was prepared.", 503);
   }
+  let inspection = inspected.body;
+  if (proxy === proxyStockShieldRequest && inspection?.evidence?.liquidity) {
+    const evidence = inspection.evidence;
+    let liquidityInput = evidence.liquidity;
+    try {
+      const indexed = await fetchDexScreenerLiquidity(stockAddress, { fetchImpl: options.onChainFetchImpl || fetch });
+      if (indexed) {
+        const existing = Array.isArray(liquidityInput.pool_evidence) ? liquidityInput.pool_evidence : [];
+        const bstocksPools = Array.isArray(evidence.bstocks?.pools) ? evidence.bstocks.pools : [];
+        const pool_evidence = [...existing,
+          ...bstocksPools.map(pool => ({ pair_address: pool.address, dex_id: pool.dex, liquidity_usd: pool.liquidityUsd, source: "BStocks public API" })),
+          ...indexed.pools.map(pool => ({ pair_address: pool.pool_address, dex_id: pool.dex, liquidity_usd: pool.liquidity_usd }))
+        ];
+        liquidityInput = {
+          ...liquidityInput,
+          source: liquidityInput.source || indexed.source,
+          reported_total_liquidity_usd: Number(liquidityInput.reported_total_liquidity_usd) > 0
+            ? liquidityInput.reported_total_liquidity_usd : indexed.liquidity_usd,
+          eligible_total_liquidity_usd: Number(liquidityInput.eligible_total_liquidity_usd) > 0
+            ? liquidityInput.eligible_total_liquidity_usd : null,
+          pool_evidence
+        };
+      }
+    } catch { /* keep backend pool evidence and provider fallback */ }
+    const liquidity = await verifyLiquidityEvidenceOnChain(
+      stockAddress,
+      liquidityInput,
+      evidence.oracle?.reference_price_usd ?? evidence.authenticity?.registered_asset?.nav_price,
+      { ...(options.onChainOptions || {}), ...(options.onChainLiquidityReader ? { reader: options.onChainLiquidityReader } : {}) }
+    );
+    inspection = { ...inspection, evidence: { ...evidence, liquidity } };
+  }
 
   const contractAuditArgs = { operation: "contractSecurity", address: stockAddress };
   if (clientIp) contractAuditArgs.clientIp = clientIp;
@@ -100,7 +132,7 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
   }
   const stockSecurity = evaluateStockShieldSecurityGate({
     stockAddress,
-    inspection: inspected.body,
+    inspection,
     contractSecurity
   });
   if (stockSecurity.blockedBy.length > 0) {
