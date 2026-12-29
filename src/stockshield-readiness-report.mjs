@@ -20,6 +20,24 @@ const CORE_STOCKSHIELD_CHECKS = Object.freeze([
   "stock_executable_exit",
   "token_restrictions"
 ]);
+const REQUIRED_BUY_CHECKS = Object.freeze([
+  ...CORE_STOCKSHIELD_CHECKS,
+  "inputs",
+  "quote_data",
+  "quote_liquidity",
+  "quote_consistency",
+  "quote_tokens",
+  "min_buy_amount",
+  "transaction_target",
+  "transaction_value",
+  "transaction_decoded",
+  "settler_registry",
+  "settler_output",
+  "allowance_target",
+  "taker_balance",
+  "simulation",
+  "liquidity_hard_stop"
+]);
 
 export async function buildStockReadinessReport({
   taker,
@@ -68,16 +86,29 @@ export async function buildStockReadinessReport({
       const checks = Array.isArray(body.checks) ? body.checks.map(c => ({ id: c.id, status: c.status })) : [];
       const hasChecks = checks.length > 0;
       const checkIds = new Set(checks.map(check => check.id).filter(id => typeof id === "string"));
-      const missingCoreChecks = CORE_STOCKSHIELD_CHECKS.filter(id => !checkIds.has(id));
+      const missingCoreChecks = REQUIRED_BUY_CHECKS.filter(id => !checkIds.has(id));
+      const hasNavPriceCheck = ["open_market_nav_price", "market_closed_nav_price_confirmation", "market_closed_nav_price_comparison"]
+        .some(id => checkIds.has(id));
+      if (!hasNavPriceCheck) missingCoreChecks.push("issuer_nav_price_comparison");
       const blockedBy = Array.isArray(body.blockedBy) ? body.blockedBy : [];
-      const allPass = hasChecks && missingCoreChecks.length === 0 && checks.every(c => c.status === "PASS");
-      const hardFailure = blockedBy.length > 0 || checks.some(check => ["FAIL", "BLOCKED", "UNKNOWN", "UNVERIFIED"].includes(check.status));
+      const checkById = new Map(checks.map(check => [check.id, check]));
+      const hardFailure = checks.some(check => ["FAIL", "BLOCKED", "UNKNOWN", "UNVERIFIED"].includes(check.status)) ||
+        blockedBy.some(id => {
+          const check = checkById.get(id);
+          return !check || !["WARNING", "LOW"].includes(check.status);
+        });
+      const allPass = hasChecks && missingCoreChecks.length === 0 && checks.every(check => check.status === "PASS");
       const warningDecision = ["WARNING", "REVIEW", "ACKNOWLEDGEMENT_REQUIRED"].includes(String(body.decision ?? "").toUpperCase());
+      const readyWithLowLiquidity = body.executable === true && body.decision === "READY_FOR_USER_SIGNATURE" &&
+        checks.some(check => check.status === "LOW") &&
+        checks.every(check => ["PASS", "LOW"].includes(check.status));
       const warningOnly = hasChecks && missingCoreChecks.length === 0 && !hardFailure &&
-        warningDecision && checks.some(check => ["WARNING", "LOW"].includes(check.status)) &&
+        body.settlerRegistry?.status === "VERIFIED" &&
+        ((warningDecision && body.executable !== true) || readyWithLowLiquidity) &&
+        checks.some(check => ["WARNING", "LOW"].includes(check.status)) &&
         checks.every(check => ["PASS", "WARNING", "LOW"].includes(check.status));
       const ready = body.executable === true && body.decision === "READY_FOR_USER_SIGNATURE" &&
-        allPass && blockedBy.length === 0 && body.settlerRegistry?.status === "VERIFIED";
+        allPass && !hardFailure && blockedBy.length === 0 && body.settlerRegistry?.status === "VERIFIED";
       const status = ready ? "ALLOWED" : warningOnly ? "ALLOWED_WITH_WARNINGS" : "BLOCKED";
       return {
         ...base,
