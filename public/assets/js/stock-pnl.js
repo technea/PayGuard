@@ -1176,7 +1176,9 @@
         && !(gate.checks || []).some(check => check.status === "UNKNOWN" || (check.status === "FAIL" && check.id !== "execution_flag"));
       const riskReviewable = (gate.checks || []).some(check => check.id === "risk_evidence_confirmation" && check.status === "WARNING") &&
         !(gate.checks || []).some(check => check.status === "UNKNOWN" || check.status === "FAIL");
-      const canReview = gate.executable || lowReviewable || riskReviewable;
+      const marketClosedReviewable = gate.marketClosedPriceCheck?.status === "WARNING" && gate.marketClosedPriceCheck.acknowledged !== true &&
+        !(gate.checks || []).some(check => check.status === "UNKNOWN" || check.status === "FAIL");
+      const canReview = gate.executable || lowReviewable || riskReviewable || marketClosedReviewable;
       if (canReview) {
         latestBuyContext = {
           stockAddress: stock.contract_address,
