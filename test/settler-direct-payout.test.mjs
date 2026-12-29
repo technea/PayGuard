@@ -86,7 +86,7 @@ async function decide(inner, { sellAmount, minBuyAmount, settler = SETTLER } = {
         liquidity: { status: "VERIFIED" },
         // NAV matches the fixture quote; these tests are about the Settler proofs.
         oracle: { status: "VERIFIED", reference_price_usd: Number(sellAmount) * 100 / Number(minBuyAmount), reference_updated_at: new Date().toISOString() },
-        market_manipulation: { status: "VERIFIED" }
+        market_manipulation: { status: "VERIFIED" }, executable_exit: { status: "QUOTED", evidence: ["QUOTE_RETURNED_BY_ETH_CALL"] }
       }
     },
     contractSecurity: { status: 200, body: { paused: false, buy_tax_pct: 0, sell_tax_pct: 0, status: "NO_CONTRACT_RISK_SIGNAL_DETECTED", token_address: AAPLC, chain_id: 8453, evidence: ["TEST"] } },
