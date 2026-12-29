@@ -119,32 +119,35 @@ test("Coinbase tokenized-stock swaps require a current clean issuer NAV oracle",
   assert.ok(!result.warnings.includes("STOCK_ORACLE_NOT_VERIFIED"));
 });
 
-test("overdue Coinbase NAV requires review but does not hard-block a tokenized-stock swap", async () => {
+test("overdue Coinbase NAV is a warning while the missing executable quote still blocks", async () => {
   const { tool } = build({ searchFor: stockSearch, oracle: {
     status: "ORACLE_STALE", reference_source: "Coinbase NAV", reference_updated_at: "2026-12-20T10:00:00Z",
     freshness: { classification: "OVERDUE", blocking_reason: "COINBASE_NAV_STALE", age_seconds: 259200, open_market_seconds_since_update: 172800, heartbeat_seconds: 86400, grace_seconds: 300 }
   }});
   const result = await tool.run(swap);
-  assert.equal(result.decision, "REVIEW");
-  assert.ok(result.review_reasons.includes("STOCK_ORACLE_STALE"));
+  assert.equal(result.decision, "BLOCK");
+  assert.ok(result.warnings.includes("STOCK_ORACLE_STALE"));
+  assert.ok(!result.blocking_reasons.includes("STOCK_ORACLE_STALE"));
   assert.equal(result.live_observations.stockOracle.verified, false);
 });
 
-test("market-closed held NAV remains unverified and requires review", async () => {
+test("market-closed held NAV is a warning while the missing executable quote still blocks", async () => {
   const { tool } = build({ searchFor: stockSearch, oracle: {
     status: "UNVERIFIED", reference_source: "Coinbase NAV", reference_updated_at: "2026-12-22T10:00:00Z",
     freshness: { classification: "HELD_MARKET_CLOSED", blocking_reason: "COINBASE_NAV_HELD_MARKET_CLOSED", age_seconds: 3600, open_market_seconds_since_update: 0, heartbeat_seconds: 86400, grace_seconds: 300 }
   }});
   const result = await tool.run(swap);
-  assert.equal(result.decision, "REVIEW");
-  assert.ok(result.review_reasons.includes("STOCK_ORACLE_NOT_VERIFIED"));
+  assert.equal(result.decision, "BLOCK");
+  assert.ok(result.warnings.includes("STOCK_ORACLE_NOT_VERIFIED"));
+  assert.ok(!result.blocking_reasons.includes("STOCK_ORACLE_NOT_VERIFIED"));
 });
 
-test("missing StockShield oracle response requires review, not a hard block", async () => {
+test("missing StockShield oracle response is a warning while the missing quote blocks", async () => {
   const { tool } = build({ searchFor: stockSearch, inspectStatus: 503 });
   const result = await tool.run(swap);
-  assert.equal(result.decision, "REVIEW");
-  assert.ok(result.review_reasons.includes("STOCK_ORACLE_EVIDENCE_UNAVAILABLE"));
+  assert.equal(result.decision, "BLOCK");
+  assert.ok(result.warnings.includes("STOCK_ORACLE_EVIDENCE_UNAVAILABLE"));
+  assert.ok(!result.blocking_reasons.includes("STOCK_ORACLE_EVIDENCE_UNAVAILABLE"));
 });
 
 
