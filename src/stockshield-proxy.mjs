@@ -15,7 +15,7 @@ const OPERATIONS = {
   authenticity: address => `/stockshield/authenticity/${encodeURIComponent(address)}`,
   top10: () => "/stockshield/discovery/top10",
   afterbookTape: () => "/stockshield/afterbook/tape",
-  afterbookBasisStats: () => "/stockshield/afterbook/basis-stats",
+  afterbookBasisStats: query => `/stockshield/afterbook/basis-stats?symbol=${encodeURIComponent(query)}`,
   contractSecurity: address => `/stockshield/contract-security/${encodeURIComponent(address)}`,
   chat: () => "/stockshield/agent/chat",
   search: query => `/stockshield/agent/search?q=${encodeURIComponent(query)}`,
@@ -257,7 +257,7 @@ export async function proxyStockShieldRequest({ operation, address, query, body,
 
   let upstreamUrl;
   try {
-    upstreamUrl = new URL(pathForOperation(operation === "search" || operation === "suggest" ? query.trim() : address), backend);
+    upstreamUrl = new URL(pathForOperation(operation === "search" || operation === "suggest" || operation === "afterbookBasisStats" ? query.trim() : address), backend);
     if (upstreamUrl.protocol !== "https:" && upstreamUrl.hostname !== "localhost" && upstreamUrl.hostname !== "127.0.0.1") {
       return { status: 503, body: { error: "StockShield service configuration is invalid." } };
     }
