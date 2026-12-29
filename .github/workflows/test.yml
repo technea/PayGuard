@@ -23,6 +23,24 @@ jobs:
           node-version: '22'
       - name: Install dependencies
         run: npm ci
+      - name: Check StockShield source syntax
+        run: |
+          for file in \
+            src/mcp/stockshield-tools.mjs \
+            src/mcp/pre-transaction-calculator.mjs \
+            src/stockshield-market-closed-buy.mjs \
+            src/stockshield-security-gate.mjs \
+            src/stockshield-liquidity-policy.mjs \
+            src/onchain-liquidity.mjs \
+            src/dex-liquidity-directory.mjs \
+            src/liquidity-aggregator.mjs \
+            src/stockshield-buy-preparation.mjs \
+            src/stockshield-sell-preparation.mjs \
+            src/zeroex-swap.mjs \
+            src/stockshield-readiness-report.mjs; do
+            echo "Checking $file"
+            node --check "$file"
+          done
       - name: Build distributable artifacts
         run: npm run build
       - name: Run tests
