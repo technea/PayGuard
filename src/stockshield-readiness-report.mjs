@@ -5,7 +5,7 @@
  * ERC-20 resolver, no ticker guessing). Each asset runs the SAME central gate and
  * 0x quote evaluation used by the buy flow with a probe amount; nothing is signed,
  * approved or broadcast and unsigned calldata is never copied into the report.
- * Any missing/unavailable evidence yields UNVERIFIED or BLOCKED, never READY.
+ * Any missing/unavailable evidence yields BLOCKED with an explicit check-not-completed reason, never READY.
  */
 import { listBaseTokenizedStocks } from "./tokenized-stock-directory.mjs";
 import { prepareStockBuyQuote } from "./stockshield-buy-preparation.mjs";
@@ -42,7 +42,7 @@ export async function buildStockReadinessReport({
   try {
     listing = await directory();
   } catch (error) {
-    return { status: "BLOCKED", mode: "READ_ONLY", walletConnected: false, signingPerformed: false, broadcastPerformed: false, generatedAt, reason: "Coinbase directory unavailable: " + String(error?.message || error).slice(0, 120), assets: [], summary: { total: 0, ready: 0, blocked: 0, unverified: 0 } };
+    return { status: "BLOCKED", mode: "READ_ONLY", walletConnected: false, signingPerformed: false, broadcastPerformed: false, generatedAt, reason: "Coinbase directory unavailable: " + String(error?.message || error).slice(0, 120), assets: [], summary: { total: 0, allowed: 0, allowed_with_warnings: 0, blocked: 0 } };
   }
   const wanted = Array.isArray(symbols) && symbols.length ? new Set(symbols.map(s => String(s).toUpperCase())) : null;
   const tokens = (listing?.tokens || []).filter(token => !wanted || wanted.has(String(token.symbol).toUpperCase()));
