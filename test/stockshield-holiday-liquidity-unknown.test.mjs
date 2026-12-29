@@ -210,6 +210,8 @@ for (const symbol of ["NVDAc", "AAPLc"]) {
     } }) });
     assert.equal(staleOracle.executable, false);
     assert.ok(staleOracle.blockedBy.includes("stock_liquidity"));
-    assert.equal(status(staleOracle, "stock_oracle"), "WARNING");
+    // Held NAV is covered by the dedicated confirmation, not a duplicate risk acknowledgement.
+    assert.equal(status(staleOracle, "stock_oracle"), "PASS");
+    assert.equal(status(staleOracle, "market_closed_nav_price_confirmation"), "WARNING");
   });
 }
