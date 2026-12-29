@@ -89,10 +89,12 @@ async function decide(inner, { sellAmount, minBuyAmount, settler = SETTLER } = {
   source: "Aerodrome Base on-chain", verification_status: "ON_CHAIN_VERIFIED",
   policy: {
     normal_min_usd: 200_000,
+    medium_min_usd: 100_000,
+    high_min_usd: 10_000,
     low_min_usd: 0,
-    low_tier_max_usdc: 100,
+    low_tier_max_usdc: 1_000,
     normal_max_slippage_bps: 300,
-    low_tier_max_slippage_bps: 50
+    low_tier_max_slippage_bps: 300
   }
 },
         // NAV matches the fixture quote; these tests are about the Settler proofs.
