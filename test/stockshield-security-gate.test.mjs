@@ -9,7 +9,17 @@ function inspection(overrides = {}) {
   return {
     evidence: {
       authenticity: { status: "VERIFIED", chain_id: 8453, token_address: STOCK, registered_asset: { address: STOCK, symbol: "AAPLc", decimals: 8 } },
-      liquidity: { status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS" },
+      liquidity: {
+        status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS",
+        eligible_total_liquidity_usd: 250_000,
+        policy: {
+          normal_min_usd: 200_000,
+          low_min_usd: 0,
+          low_tier_max_usdc: 100,
+          normal_max_slippage_bps: 300,
+          low_tier_max_slippage_bps: 50
+        }
+      },
       oracle: { status: "NO_DIVERGENCE_DETECTED" },
       market_manipulation: { status: "NO_ABNORMAL_MARKET_SIGNAL" },
       executable_exit: { status: "QUOTED", evidence: ["QUOTE_RETURNED_BY_ETH_CALL"] },
@@ -99,6 +109,18 @@ test("central StockShield gate rejects mismatched authenticity chain and token a
   }
 });
 
+test("clean liquidity labels without measured eligible depth never pass", () => {
+  for (const status of ["VERIFIED", "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS"]) {
+    const result = evaluateStockShieldSecurityGate({
+      stockAddress: STOCK,
+      inspection: inspection({ liquidity: { status } }),
+      contractSecurity: contractAudit()
+    });
+    assert.equal(result.checks.find(item => item.id === "stock_liquidity").status, "UNKNOWN");
+    assert.ok(result.blockedBy.includes("stock_liquidity"));
+  }
+});
+
 test("central StockShield gate blocks zero liquidity but warns on NAV and manipulation signals", () => {
   for (const [key, status] of [
     ["liquidity", "ZERO_LIQUIDITY_REPORTED"],
@@ -179,6 +201,14 @@ test("a labelled last-good liquidity cache can pass, and a live UNVERIFIED read 
     inspection: inspection({
       liquidity: {
         status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS",
+        eligible_total_liquidity_usd: 250_000,
+        policy: {
+          normal_min_usd: 200_000,
+          low_min_usd: 0,
+          low_tier_max_usdc: 100,
+          normal_max_slippage_bps: 300,
+          low_tier_max_slippage_bps: 50
+        },
         evidence_freshness: "CACHED_LAST_GOOD",
         cache_age_seconds: 90,
         live_status: "UNVERIFIED"
