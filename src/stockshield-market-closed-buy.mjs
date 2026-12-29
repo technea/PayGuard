@@ -65,24 +65,26 @@ export function evaluateMarketClosedBuyPrice({
   if (!isHeldMarketClosedNav(inspection)) return { status: "NOT_APPLICABLE" };
 
   const oracle = inspection?.evidence?.oracle || {};
-  // Only the known held-NAV market-closed state is eligible. Stale, risk and
-  // any other oracle status remain fail-closed even if a freshness label is present.
-  if (oracle.status !== "UNVERIFIED") {
-    return blocked("MARKET_CLOSED_ORACLE_STATUS_UNSUPPORTED",
-      "The issuer oracle status is not the expected held-market-closed UNVERIFIED state.");
-  }
-
+  // Market-closed, stale and incomplete NAV evidence is surfaced as a warning.
+  // The user can inspect the last official NAV and the firm 0x quote, then explicitly confirm.
+  const oracleStatusWarning = oracle.status !== "UNVERIFIED";
   const navPriceUsd = Number(oracle.reference_price_usd);
   if (!Number.isFinite(navPriceUsd) || navPriceUsd <= 0) {
-    return blocked("MARKET_CLOSED_NAV_PRICE_UNAVAILABLE", "The last official issuer NAV price is missing or invalid.");
+    return {
+      status: "WARNING",
+      code: "MARKET_CLOSED_NAV_PRICE_UNAVAILABLE",
+      reason: "Official NAV check not completed: the last issuer NAV price is missing or invalid. No price difference is inferred.",
+      navPriceUsd: null,
+      quotePriceUsd: null,
+      priceDifferencePct: null,
+      maxPriceDifferencePct: getMarketClosedMaxPriceDiffPct(env).value ?? null
+    };
   }
   const referenceUpdatedAt = typeof oracle.reference_updated_at === "string"
     ? oracle.reference_updated_at
     : (typeof oracle.referenceUpdatedAt === "string" ? oracle.referenceUpdatedAt : null);
   const referenceEpoch = referenceUpdatedAt ? Date.parse(referenceUpdatedAt) : Number.NaN;
-  if (!Number.isFinite(referenceEpoch) || referenceEpoch > now) {
-    return blocked("MARKET_CLOSED_NAV_TIMESTAMP_UNAVAILABLE", "The last official issuer NAV timestamp is missing, invalid or in the future.");
-  }
+  const timestampWarning = !Number.isFinite(referenceEpoch) || referenceEpoch > now;
 
   // The held NAV must still be fresh relative to the last trading session. The backend
   // reports open feed-publication seconds since the NAV update; a held value is only
@@ -92,29 +94,25 @@ export function evaluateMarketClosedBuyPrice({
   const openMarketSeconds = freshness.open_market_seconds_since_update;
   const heartbeatSeconds = freshness.heartbeat_seconds === undefined ? DEFAULT_NAV_HEARTBEAT_SECONDS : freshness.heartbeat_seconds;
   const graceSeconds = freshness.grace_seconds === undefined ? DEFAULT_NAV_GRACE_SECONDS : freshness.grace_seconds;
-  if (typeof openMarketSeconds !== "number" || !Number.isFinite(openMarketSeconds) || openMarketSeconds < 0 ||
+  const sessionFreshnessUnverified = typeof openMarketSeconds !== "number" || !Number.isFinite(openMarketSeconds) || openMarketSeconds < 0 ||
       typeof heartbeatSeconds !== "number" || !Number.isFinite(heartbeatSeconds) || heartbeatSeconds <= 0 ||
-      typeof graceSeconds !== "number" || !Number.isFinite(graceSeconds) || graceSeconds < 0) {
-    return blocked("MARKET_CLOSED_NAV_SESSION_FRESHNESS_UNVERIFIED",
-      "The held issuer NAV does not carry verifiable freshness evidence against the last trading session.");
-  }
-  if (freshness.feed_window_open === true) {
-    return blocked("MARKET_CLOSED_NAV_SESSION_FRESHNESS_UNVERIFIED",
-      "The NAV feed publication window is reported open, so the held market-closed state is inconsistent.");
-  }
-  const sessionFreshnessLimitSeconds = heartbeatSeconds + graceSeconds;
-  if (openMarketSeconds > sessionFreshnessLimitSeconds) {
-    return blocked("MARKET_CLOSED_NAV_STALE_SINCE_LAST_SESSION",
-      "The held issuer NAV is older than the last trading session allows (open-market seconds since update exceed the feed heartbeat plus grace).",
-      { openMarketSecondsSinceUpdate: openMarketSeconds, sessionFreshnessLimitSeconds });
-  }
+      typeof graceSeconds !== "number" || !Number.isFinite(graceSeconds) || graceSeconds < 0;
+  const feedWindowInconsistent = freshness.feed_window_open === true;
+  const sessionFreshnessLimitSeconds = sessionFreshnessUnverified ? null : heartbeatSeconds + graceSeconds;
+  const staleSinceLastSession = !sessionFreshnessUnverified && !feedWindowInconsistent && openMarketSeconds > sessionFreshnessLimitSeconds;
 
   const registered = inspection?.evidence?.authenticity?.registered_asset;
   const decimals = registered?.decimals;
   if (!Number.isInteger(decimals) || decimals < 0 || decimals > 36 ||
       String(registered?.address || "").toLowerCase() !== String(stockAddress || "").toLowerCase()) {
-    return blocked("MARKET_CLOSED_STOCK_PRECISION_UNVERIFIED",
-      "Verified stock-token decimals and exact registered contract are required to calculate the 0x quote price.");
+    return {
+      status: "WARNING",
+      code: "MARKET_CLOSED_STOCK_PRECISION_UNVERIFIED",
+      reason: "NAV comparison not completed: verified stock-token decimals or exact registry binding are unavailable.",
+      navPriceUsd,
+      quotePriceUsd: null,
+      priceDifferencePct: null
+    };
   }
 
   const normalized = quote?.normalized && typeof quote.normalized === "object" ? quote.normalized : {};
@@ -151,6 +149,11 @@ export function evaluateMarketClosedBuyPrice({
     limitSource: configured.source,
     referenceSource: typeof oracle.reference_source === "string" ? oracle.reference_source : "Coinbase issuer NAV",
     referenceUpdatedAt,
+    timestampWarning,
+    oracleStatusWarning,
+    sessionFreshnessUnverified,
+    feedWindowInconsistent,
+    staleSinceLastSession,
     openMarketSecondsSinceUpdate: openMarketSeconds,
     sessionFreshnessLimitSeconds,
     stockDecimals: decimals,
