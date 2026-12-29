@@ -1489,6 +1489,7 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
       UNVERIFIED: "Liquidity Unverified",
       BLOCKED: "Liquidity Evidence Integrity Failure"
     })[tier.tier] || "Liquidity Unverified",
+    warning: tier.detail || "Liquidity is a risk disclosure, not a buy-gate rejection. Review the actual evidence and acknowledge before wallet review.",
     eligibleUsd: typeof liquidity?.eligible_total_liquidity_usd === "number"
       ? liquidity.eligible_total_liquidity_usd : null,
     source: liquidity?.source || null,
