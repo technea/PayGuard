@@ -58,6 +58,7 @@ const verifiedInspection = (over = {}) => ({
     liquidity: {
   status: "VERIFIED",
   eligible_total_liquidity_usd: 250_000,
+  source: "Aerodrome Base on-chain", verification_status: "ON_CHAIN_VERIFIED",
   policy: {
     normal_min_usd: 200_000,
     low_min_usd: 0,
@@ -415,7 +416,7 @@ test("low liquidity buy stays inside the cap, locks the quote minimum, and needs
   const buy = "100000000000000000";
   const min = "99500000000000000";
   const inspection = verifiedInspection({
-    liquidity: { status: "LIQUIDITY_LOW_TIER", eligible_total_liquidity_usd: 150000, policy, evidence: ["LIQUIDITY_TIER_LOW"] }
+    liquidity: { status: "LIQUIDITY_LOW_TIER", eligible_total_liquidity_usd: 150000, source: "Aerodrome Base on-chain", verification_status: "ON_CHAIN_VERIFIED", policy, evidence: ["LIQUIDITY_TIER_LOW"] }
   });
   const payload = zeroExPayload({
     buyAmount: buy,
@@ -451,6 +452,7 @@ test("high depth warns on a bad price but blocks paused tokens and high transfer
     liquidity: {
       status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS",
       eligible_total_liquidity_usd: 900000,
+      source: "Aerodrome Base on-chain", verification_status: "ON_CHAIN_VERIFIED",
       policy,
       evidence: ["REPORTED_LIQUIDITY_MEETS_CONFIGURED_MINIMUMS"]
     }
