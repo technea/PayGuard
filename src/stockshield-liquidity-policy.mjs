@@ -4,9 +4,9 @@
  * is disclosed and requires acknowledgement, while a real executable quote
  * is still required before the wallet step.
  */
-const HARD_LIQUIDITY_CODES = new Set(["BLOCK_SKEW", "QUOTE_EXPIRED"]);
+const HARD_LIQUIDITY_CODES = new Set();
 const WARNING_LIQUIDITY_CODES = new Set([
-  "RPC_UNAVAILABLE", "QUOTE_DIVERGENCE", "PRICE_RATIO_ABOVE_THRESHOLD", "ORACLE_UNAVAILABLE", "MISSING_POOL_DEPTH", "DECIMAL_MISMATCH"
+  "RPC_UNAVAILABLE", "QUOTE_DIVERGENCE", "PRICE_RATIO_ABOVE_THRESHOLD", "ORACLE_UNAVAILABLE", "MISSING_POOL_DEPTH", "DECIMAL_MISMATCH", "BLOCK_SKEW", "QUOTE_EXPIRED"
 ]);
 const VALID_LIQUIDITY_SOURCE = /(aerodrome|dexscreener|uniswap|dexpaprika|on.?chain)/i;
 
@@ -59,11 +59,16 @@ export function classifyLiquidity(liquidity) {
   const codes = new Set([code, ...(Array.isArray(liquidity.failure_codes) ? liquidity.failure_codes : [])]
     .filter(item => typeof item === "string" && item));
   for (const item of evidence) if (HARD_LIQUIDITY_CODES.has(item)) codes.add(item);
-  const hard = [...codes].some(item => HARD_LIQUIDITY_CODES.has(item)) ||
-    liquidity.block_skew === true || liquidity.quote_expired === true;
+  const hard = [...codes].some(item => HARD_LIQUIDITY_CODES.has(item));
   if (hard) {
     return { tier: "BLOCKED", stockStatus: "UNKNOWN", eligibleUsd: null,
       detail: "Hard quote-integrity check failed (" + ([...codes][0] || "unavailable") + "). This is not a low-liquidity rejection." };
+  }
+
+  if (codes.has("BLOCK_SKEW") || codes.has("QUOTE_EXPIRED") || codes.has("DECIMAL_MISMATCH") ||
+      liquidity.block_skew === true || liquidity.quote_expired === true || liquidity.decimal_mismatch === true) {
+    return { tier: "UNVERIFIED", stockStatus: "LOW", eligibleUsd: null,
+      detail: "Liquidity snapshot integrity is incomplete (" + [...codes].join(", ") + "). The reported pool amount is not used to assign a risk band. A real executable 0x quote is required; review and acknowledge this warning." };
   }
 
   const eligible = liquidity.eligible_total_liquidity_usd;
@@ -124,6 +129,9 @@ export function appendLiquidityTierChecks(check, {
 
   const warningCodes = [...sourceCodes].filter(code => WARNING_LIQUIDITY_CODES.has(code));
   if (source.rpc_available === false) warningCodes.push("RPC_UNAVAILABLE");
+  if (source.block_skew === true) warningCodes.push("BLOCK_SKEW");
+  if (source.quote_expired === true) warningCodes.push("QUOTE_EXPIRED");
+  if (source.decimal_mismatch === true) warningCodes.push("DECIMAL_MISMATCH");
   if (source.price_ratio_above_threshold === true) warningCodes.push("PRICE_RATIO_ABOVE_THRESHOLD");
   if (typeof source.quote_divergence === "number" && source.quote_divergence > 0.01) warningCodes.push("QUOTE_DIVERGENCE");
   if (warningCodes.length) {
