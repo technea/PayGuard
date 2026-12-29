@@ -102,7 +102,8 @@ test("the security gate keeps low liquidity reviewable, blocks pause and tax, an
       authenticity: { status: "VERIFIED", chain_id: 8453, token_address: STOCK, registered_asset: { address: STOCK, symbol: "AAPLc", decimals: 8 } },
       liquidity: liquidity(150000, "LIQUIDITY_LOW_TIER"),
       oracle: { status: "NO_DIVERGENCE_DETECTED" },
-      market_manipulation: { status: "NO_ABNORMAL_MARKET_SIGNAL" }
+      market_manipulation: { status: "NO_ABNORMAL_MARKET_SIGNAL" },
+      executable_exit: { status: "QUOTED", evidence: ["QUOTE_RETURNED_BY_ETH_CALL"] }
     }
   };
   const cleanAudit = {
