@@ -22,7 +22,7 @@ test("requires a real taker and invents nothing", async () => {
 
 test("directory outage is UNVERIFIED with no assets, never READY", async () => {
   const r = await buildStockReadinessReport({ taker: TAKER, directory: async () => { throw new Error("503"); } });
-  assert.equal(r.status, "UNVERIFIED");
+  assert.equal(r.status, "BLOCKED");
   assert.deepEqual(r.assets, []);
 });
 
@@ -32,7 +32,7 @@ test("READY only when every check passes and Settler is registry-verified; trans
   const r = await buildStockReadinessReport({ taker: TAKER, directory, prepare });
   assert.equal(r.assets[0].status, "ALLOWED");
   assert.equal(r.assets[1].status, "BLOCKED");
-  assert.deepEqual(r.summary, { total: 2, allowed: 1, allowed_with_warnings: 0, blocked: 1, unverified: 0 });
+  assert.deepEqual(r.summary, { total: 2, allowed: 1, allowed_with_warnings: 0, blocked: 1 });
   assert.ok(r.assets.every(a => a.safetyProof === false));
   assert.doesNotMatch(JSON.stringify(r), /0xdead/);
 });
@@ -56,10 +56,10 @@ test("warning-only evidence is ALLOWED_WITH_WARNINGS and includes reasons", asyn
   assert.equal(r.summary.allowed_with_warnings, 2);
 });
 
-test("an incomplete check becomes a warning; an unverified Settler remains UNVERIFIED", async () => {
+test("unknown checks and an unverified Settler are BLOCKED", async () => {
   const unknown = await buildStockReadinessReport({ taker: TAKER, directory,
     prepare: async () => ({ body: { ...readyBody, checks: [...readyBody.checks, { id: "oracle", status: "UNKNOWN" }] } }) });
-  assert.ok(unknown.assets.every(a => a.status === "ALLOWED_WITH_WARNINGS"));
+  assert.ok(unknown.assets.every(a => a.status === "BLOCKED"));
   const unverifiedRegistry = await buildStockReadinessReport({ taker: TAKER, directory,
     prepare: async () => ({ body: { ...readyBody, settlerRegistry: { status: "UNKNOWN" } } }) });
   assert.ok(unverifiedRegistry.assets.every(a => a.status === "BLOCKED"));
@@ -77,10 +77,10 @@ test("probe errors and empty bodies are UNVERIFIED; symbols outside the director
   const r = await buildStockReadinessReport({ taker: TAKER, directory, symbols: ["aaplc", "TSLA"],
     prepare: async () => { throw new Error("rpc down"); } });
   assert.equal(r.assets.length, 1);
-  assert.equal(r.assets[0].status, "UNVERIFIED");
+  assert.equal(r.assets[0].status, "BLOCKED");
   assert.deepEqual(r.requestedSymbolsNotInDirectory, ["TSLA"]);
   const empty = await buildStockReadinessReport({ taker: TAKER, directory, prepare: async () => ({ body: {} }) });
-  assert.ok(empty.assets.every(a => a.status === "UNVERIFIED"));
+  assert.ok(empty.assets.every(a => a.status === "BLOCKED"));
 });
 
 test("evidence-only flag is injected without enabling any signing and markdown renders", async () => {
