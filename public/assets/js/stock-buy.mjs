@@ -58,7 +58,9 @@ function formatAtomic(value, decimals) {
 function showQuoteSummary(quote, handoff) {
   const tx = quote?.transaction || {};
   const slippageBps = quote?.quote?.slippageBps;
-  $("amount").textContent = request.usdcAmount + " USDC";
+  $("amount").textContent = quote?.quote?.sellAmount
+    ? formatAtomic(quote.quote.sellAmount, 6) + " USDC"
+    : request.usdcAmount + " USDC";
   $("minimum").textContent = units(quote?.quote?.minBuyAmount);
   $("slippage").textContent = Number.isInteger(slippageBps)
     ? slippageBps + " bps (" + (slippageBps / 100).toFixed(2) + "%)"
