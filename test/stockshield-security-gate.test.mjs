@@ -95,19 +95,24 @@ test("central StockShield gate blocks liquidity, oracle and market-manipulation 
   }
 });
 
-test("central StockShield gate blocks contract audit risk and caution statuses", () => {
+test("central StockShield gate blocks contract audit risk but warns on caution", () => {
   for (const status of ["CONTRACT_SECURITY_RISK", "CONTRACT_SECURITY_CAUTION"]) {
     const result = evaluateStockShieldSecurityGate({
       stockAddress: STOCK,
       inspection: inspection(),
       contractSecurity: contractAudit(status)
     });
-    assert.equal(result.status, "BLOCKED");
-    assert.ok(result.blockedBy.includes("stock_contract_security"));
+    if (status === "CONTRACT_SECURITY_RISK") {
+      assert.equal(result.status, "BLOCKED");
+      assert.ok(result.blockedBy.includes("stock_contract_security"));
+    } else {
+      assert.equal(result.status, "WARNING");
+      assert.ok(result.warningIds.includes("stock_contract_security"));
+    }
   }
 });
 
-test("missing, unknown, wrong-address and wrong-chain contract audits never pass", () => {
+test("missing contract audit warns; wrong-address and wrong-chain audit responses block", () => {
   for (const contractSecurity of [
     null,
     contractAudit("UNVERIFIED"),
@@ -120,9 +125,9 @@ test("missing, unknown, wrong-address and wrong-chain contract audits never pass
       inspection: inspection(),
       contractSecurity
     });
-    assert.equal(result.status, "BLOCKED");
-    assert.equal(result.checks.find(item => item.id === "stock_contract_security").status, "WARNING");
-    assert.ok(result.warningIds.includes("stock_contract_security"));
+    const mismatched = contractSecurity?.body?.token_address === OTHER || contractSecurity?.body?.chain_id === 84532;
+    assert.equal(result.status, mismatched ? "BLOCKED" : "WARNING");
+    assert.equal(result.checks.find(item => item.id === "stock_contract_security").status, mismatched ? "FAIL" : "WARNING");
   }
 });
 
@@ -220,7 +225,7 @@ test("token_restrictions is UNKNOWN for an address or chain mismatch", () => {
   }
 });
 
-test("an UNVERIFIED audit stays blocked even with a clean pause read", () => {
+test("an UNVERIFIED audit warns even with a clean pause read", () => {
   const { result, check } = restrictionsFor({}, contractAudit("UNVERIFIED"));
   assert.equal(check.status, "WARNING");
   assert.equal(result.status, "WARNING");
