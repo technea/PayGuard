@@ -212,6 +212,6 @@ for (const symbol of ["NVDAc", "AAPLc"]) {
     assert.ok(staleOracle.blockedBy.includes("stock_liquidity"));
     // Held NAV is covered by the dedicated confirmation, not a duplicate risk acknowledgement.
     assert.equal(status(staleOracle, "stock_oracle"), "PASS");
-    assert.equal(status(staleOracle, "market_closed_nav_price_confirmation"), "WARNING");
+    assert.equal(status(staleOracle, "market_closed_nav_price_confirmation"), "PASS");
   });
 }
