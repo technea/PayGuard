@@ -1173,7 +1173,7 @@
         "These warnings do not by themselves reject a buy. Review and acknowledge them. All hard contract, quote and transaction checks remain active.",
         "Acknowledge these StockShield warnings before wallet review?"
       ];
-      if (!window.confirm(lines.join("\\n"))) {
+      if (!window.confirm(lines.join("\n"))) {
         throw new Error("StockShield risk acknowledgement declined. No wallet request was made.");
       }
       return fetchFreshBuyGate(stock, amount, {
@@ -2057,6 +2057,7 @@
         prepared = await confirmMarketClosedBuyPrice(stock, context.usdcAmount, prepared);
         prepared = await confirmLowLiquidity(stock, context.usdcAmount, prepared);
         prepared = await confirmRiskWarnings(stock, context.usdcAmount, prepared);
+        prepared = await confirmRiskWarnings(stock, context.usdcAmount, prepared);
         let gate = prepared.gate;
         if (!gate.executable) throw new Error("The fresh buy gate is not executable. Review the returned StockShield checks and request a new quote.");
         walletHelpers.assertReadyBuyGate(gate, { walletAddress, stockAddress: context.stockAddress, sellAmountAtomic: sellAmountAtomic.toString() });
@@ -2108,6 +2109,7 @@
           });
           prepared = await confirmMarketClosedBuyPrice(stock, context.usdcAmount, prepared);
           prepared = await confirmLowLiquidity(stock, context.usdcAmount, prepared);
+        prepared = await confirmRiskWarnings(stock, context.usdcAmount, prepared);
           gate = prepared.gate;
           if (!gate.executable) throw new Error("The fresh buy gate is not executable after approval. No stock purchase was sent.");
           walletHelpers.assertReadyBuyGate(gate, { walletAddress, stockAddress: context.stockAddress, sellAmountAtomic: sellAmountAtomic.toString() });
