@@ -267,19 +267,19 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
     expiresAt: typeof quote?.expiresAt === "string" ? quote.expiresAt : undefined
   });
   const policy = readLiquidityPolicy(liquidity);
-  const lowLiquidity = tier?.tier === "LOW" && policy ? {
-    tier: "LOW",
-    warning: "Low liquidity. Eligible depth is between the low and normal bars. This sale must stay inside the cap, the quote slippage is tighter than a normal sale, the minimum USDC output stays locked, and a separate confirmation is required before the wallet step.",
-    eligibleUsd: liquidity?.eligible_total_liquidity_usd,
-    amountUsd: proceedsUsd,
-    capUsdc: policy.lowTierMaxUsdc,
+  const lowLiquidity = tier && tier.tier !== "LOW_RISK" && tier.tier !== "BLOCKED" ? {
+    tier: tier.tier,
+    riskLabel: ({ MEDIUM_RISK: "Medium Risk", HIGH_RISK: "High Risk", VERY_HIGH_RISK: "Very High Risk", UNVERIFIED: "Liquidity Unverified" })[tier.tier] || "Liquidity Unverified",
+    warning: "Liquidity tier is a risk disclosure, not a sell-gate rejection. The actual 0x quote and its normal slippage limit still apply. Acknowledge the displayed liquidity evidence before wallet review.",
+    eligibleUsd: typeof liquidity?.eligible_total_liquidity_usd === "number" ? liquidity.eligible_total_liquidity_usd : null,
+    source: liquidity?.source || null,
+    verificationStatus: liquidity?.verification_status || "UNVERIFIED",
     slippageBps: quoteSlippageBps(normalized.buyAmount, normalized.minBuyAmount),
     requestedSlippageBps: slippage,
-    maxSlippageBps: policy.lowTierMaxSlippageBps,
-    normalMaxSlippageBps: policy.normalMaxSlippageBps,
+    maxSlippageBps: policy?.normalMaxSlippageBps ?? 300,
     minAmountOut: normalized.minBuyAmount || null,
     acknowledged: input?.lowLiquidityAcknowledged === true
-  } : tier ? { tier: tier.tier } : null;
+  } : tier ? { tier: tier.tier } : { tier: "UNVERIFIED", riskLabel: "Liquidity Unverified", eligibleUsd: null, acknowledged: input?.lowLiquidityAcknowledged === true };
 
   const failed = checks.filter(item => item.status === "FAIL");
   const unknown = checks.filter(item => item.status === "UNKNOWN");
