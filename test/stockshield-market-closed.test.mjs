@@ -95,6 +95,7 @@ test("market closed with missing NAV shows the firm 0x quote price and requires 
         reference_price_usd: null,
         freshness: {
           classification: "HELD_MARKET_CLOSED",
+          blocking_reason: "COINBASE_NAV_HELD_MARKET_CLOSED",
           open_market_seconds_since_update: 0,
           heartbeat_seconds: 86400,
           grace_seconds: 300,
