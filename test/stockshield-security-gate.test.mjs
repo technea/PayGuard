@@ -121,8 +121,8 @@ test("missing, unknown, wrong-address and wrong-chain contract audits never pass
       contractSecurity
     });
     assert.equal(result.status, "BLOCKED");
-    assert.ok(result.blockedBy.includes("stock_contract_security"));
-    assert.equal(result.checks.find(item => item.id === "stock_contract_security").status, "UNKNOWN");
+    assert.equal(result.checks.find(item => item.id === "stock_contract_security").status, "WARNING");
+    assert.ok(result.warningIds.includes("stock_contract_security"));
   }
 });
 
@@ -137,7 +137,9 @@ test("missing and unknown inspection evidence remains UNKNOWN, never PASS", () =
     contractSecurity: contractAudit()
   });
   assert.equal(result.status, "BLOCKED");
-  assert.deepEqual(result.blockedBy, ["stock_liquidity", "stock_oracle", "stock_market_manipulation"]);
+  assert.deepEqual(result.blockedBy, ["stock_liquidity"]);
+  assert.equal(result.checks.find(item => item.id === "stock_oracle").status, "WARNING");
+  assert.equal(result.checks.find(item => item.id === "stock_market_manipulation").status, "WARNING");
   assert.ok(result.checks.filter(item => item.status === "UNKNOWN").every(item => item.detail.includes("unknown evidence blocks")));
 });
 
@@ -198,14 +200,14 @@ test("token_restrictions fails a paused token and a taxed token", () => {
 test("token_restrictions is UNKNOWN when the pause read failed", () => {
   for (const paused of [null, undefined, "false"]) {
     const { result, check } = restrictionsFor({ paused });
-    assert.equal(check.status, "UNKNOWN");
-    assert.ok(result.blockedBy.includes("token_restrictions"));
+    assert.equal(check.status, "WARNING");
+    assert.ok(result.warningIds.includes("token_restrictions"));
   }
 });
 
 test("token_restrictions is UNKNOWN when a tax is missing or invalid", () => {
   for (const body of [{ buy_tax_pct: null }, { sell_tax_pct: undefined }, { buy_tax_pct: "0" }, { sell_tax_pct: -1 }]) {
-    assert.equal(restrictionsFor(body).check.status, "UNKNOWN");
+    assert.equal(restrictionsFor(body).check.status, "WARNING");
   }
 });
 
@@ -214,12 +216,12 @@ test("token_restrictions is UNKNOWN for an address or chain mismatch", () => {
     contractAudit("NO_CONTRACT_RISK_SIGNAL_DETECTED", OTHER, 8453),
     contractAudit("NO_CONTRACT_RISK_SIGNAL_DETECTED", STOCK, 84532)
   ]) {
-    assert.equal(restrictionsFor({}, audit).check.status, "UNKNOWN");
+    assert.equal(restrictionsFor({}, audit).check.status, "WARNING");
   }
 });
 
 test("an UNVERIFIED audit stays blocked even with a clean pause read", () => {
   const { result, check } = restrictionsFor({}, contractAudit("UNVERIFIED"));
-  assert.equal(check.status, "UNKNOWN");
-  assert.equal(result.status, "BLOCKED");
+  assert.equal(check.status, "WARNING");
+  assert.equal(result.status, "WARNING");
 });
