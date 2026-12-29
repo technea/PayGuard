@@ -83,12 +83,39 @@ export async function buyOnce({ provider, account, request, ticked = {}, shown =
     return { state: "EXPIRED", quote, message: "The quote expired. Tap Connect Wallet again. Nothing was sent." };
   }
 
+  return {
+    state: "READY_TO_SIGN",
+    quote,
+    handoff,
+    message: "Review the exact amount, minimum received, slippage, gas and expiry before continuing to your wallet."
+  };
+}
+
+export async function sendPreparedBuy({ provider, account, handoff, quote = null, now = () => Date.now() }) {
+  if (!provider || !account) return { state: "NO_WALLET", message: "Connect your wallet before signing. Nothing was sent." };
+  if (!(await supportsAtomicBatch(provider, account))) {
+    return { state: "UNSUPPORTED_WALLET", message: "This wallet cannot send both calls as one all-or-nothing batch. Nothing was sent." };
+  }
+  const chainId = await provider.request({ method: "eth_chainId" });
+  if (String(chainId).toLowerCase() !== BASE_CHAIN_ID) {
+    return { state: "WRONG_CHAIN", message: "Switch your wallet to Base. Nothing was sent." };
+  }
+  const accounts = await provider.request({ method: "eth_accounts" });
+  if (!Array.isArray(accounts) || !accounts.some(value => String(value).toLowerCase() === String(account).toLowerCase())) {
+    return { state: "ACCOUNT_CHANGED", message: "The connected wallet account changed. Prepare a fresh quote. Nothing was sent." };
+  }
+  if (handoff?.status !== "READY" || !Array.isArray(handoff.calls) || handoff.calls.length < 2) {
+    return { state: "BLOCKED", message: handoff?.reason || "No verified wallet batch is available. Nothing was sent." };
+  }
+  if (!(Date.parse(handoff.expiresAt) > now())) {
+    return { state: "EXPIRED", message: "The quote expired. Prepare a fresh quote. Nothing was sent." };
+  }
   const sent = await provider.request({
     method: "wallet_sendCalls",
     params: [{ version: "2.0.0", chainId: BASE_CHAIN_ID, from: account, atomicRequired: true, calls: handoff.calls }]
   });
   const id = typeof sent === "string" ? sent : sent?.id;
-  if (!id) return { state: "UNKNOWN", message: "The wallet returned no request id. Check your wallet activity before trying again." };
+  if (!id) return { state: "UNKNOWN", quote, message: "The wallet returned no request id. Check your wallet activity before trying again." };
   return { state: "SENT", id, quote };
 }
 
