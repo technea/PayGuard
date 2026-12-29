@@ -69,17 +69,7 @@ export function evaluateMarketClosedBuyPrice({
   // The user can inspect the last official NAV and the firm 0x quote, then explicitly confirm.
   const oracleStatusWarning = oracle.status !== "UNVERIFIED";
   const navPriceUsd = Number(oracle.reference_price_usd);
-  if (!Number.isFinite(navPriceUsd) || navPriceUsd <= 0) {
-    return {
-      status: "WARNING",
-      code: "MARKET_CLOSED_NAV_PRICE_UNAVAILABLE",
-      reason: "Official NAV check not completed: the last issuer NAV price is missing or invalid. No price difference is inferred.",
-      navPriceUsd: null,
-      quotePriceUsd: null,
-      priceDifferencePct: null,
-      maxPriceDifferencePct: getMarketClosedMaxPriceDiffPct(env).value ?? null
-    };
-  }
+  const navAvailable = Number.isFinite(navPriceUsd) && navPriceUsd > 0;
   const referenceUpdatedAt = typeof oracle.reference_updated_at === "string"
     ? oracle.reference_updated_at
     : (typeof oracle.referenceUpdatedAt === "string" ? oracle.referenceUpdatedAt : null);
@@ -137,6 +127,35 @@ export function evaluateMarketClosedBuyPrice({
   const configured = getMarketClosedMaxPriceDiffPct(env);
   if (!configured.valid) {
     return blocked("MARKET_CLOSED_PRICE_LIMIT_INVALID", configured.error);
+  }
+  if (!navAvailable) {
+    return {
+      status: "WARNING",
+      code: "MARKET_CLOSED_NAV_PRICE_UNAVAILABLE",
+      reason: "Official NAV check not completed: the last issuer NAV price is missing or invalid. The firm 0x quote price is shown, but no NAV or percentage difference is inferred.",
+      navPriceUsd: null,
+      quotePriceUsd,
+      priceDifferencePct: null,
+      absolutePriceDifferencePct: null,
+      maxPriceDifferencePct: configured.value,
+      limitSource: configured.source,
+      referenceSource: typeof oracle.reference_source === "string" ? oracle.reference_source : "Coinbase issuer NAV",
+      referenceUpdatedAt,
+      timestampWarning,
+      oracleStatusWarning,
+      sessionFreshnessUnverified,
+      feedWindowInconsistent,
+      staleSinceLastSession,
+      openMarketSecondsSinceUpdate: openMarketSeconds,
+      sessionFreshnessLimitSeconds,
+      stockDecimals: decimals,
+      quoteSellAmountAtomic: sellAmount,
+      quoteBuyAmountAtomic: buyAmount,
+      quoteUsdcAmount: usdc,
+      quoteStockAmount: stockUnits,
+      comparisonSource: "0x firm quote sellAmount / buyAmount",
+      routePoolDataUsed: false
+    };
   }
   const priceDifferencePct = ((quotePriceUsd - navPriceUsd) / navPriceUsd) * 100;
   const absolutePriceDifferencePct = Math.abs(priceDifferencePct);
