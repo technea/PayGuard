@@ -222,7 +222,7 @@ export async function verifyLiquidityEvidenceOnChain(tokenAddress, liquidity, re
   const providerFallback = reason => ({
     ...source,
     ...(providerDepth > 0 && providerSource
-      ? { verification_status: "AGGREGATOR_REPORTED", provider_claim_only: true }
+      ? { eligible_total_liquidity_usd: Number(source.eligible_total_liquidity_usd) > 0 ? source.eligible_total_liquidity_usd : providerDepth, verification_status: "AGGREGATOR_REPORTED", provider_claim_only: true }
       : source.verification_status === "ON_CHAIN_VERIFIED"
         ? { verification_status: "UNVERIFIED", provider_claim_only: true }
         : {}),
