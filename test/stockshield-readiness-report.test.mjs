@@ -10,8 +10,13 @@ const directory = async () => ({ checked_at: "2026-12-22T00:00:00Z", tokens: [
   { symbol: "XYZc", name: "Xyz", contract_address: B }
 ] });
 const pass = ids => ids.map(id => ({ id, status: "PASS" }));
-const CORE_CHECKS = ["stock_identity", "stock_liquidity", "stock_oracle", "stock_market_manipulation",
-  "stock_contract_security", "stock_executable_exit", "token_restrictions"];
+const CORE_CHECKS = [
+  "stock_identity", "stock_liquidity", "stock_oracle", "stock_market_manipulation",
+  "stock_contract_security", "stock_executable_exit", "token_restrictions",
+  "inputs", "quote_data", "quote_liquidity", "quote_consistency", "quote_tokens", "min_buy_amount",
+  "transaction_target", "transaction_value", "transaction_decoded", "settler_registry", "settler_output",
+  "allowance_target", "taker_balance", "simulation", "liquidity_hard_stop", "open_market_nav_price"
+];
 const readyBody = { decision: "READY_FOR_USER_SIGNATURE", executable: true, settlerRegistry: { status: "VERIFIED" },
   checks: pass([...CORE_CHECKS, "quote_tokens", "transaction_target", "settler_output", "allowance_target"]),
   blockedBy: [], transaction: { data: "0xdead" } };
@@ -45,7 +50,8 @@ test("warning-only evidence is ALLOWED_WITH_WARNINGS and includes reasons", asyn
     checks: [...readyBody.checks.map(check => check.id === "stock_oracle"
       ? { ...check, status: "WARNING", detail: "NAV check not completed." }
       : check),
-      { id: "risk_evidence_confirmation", status: "WARNING", detail: "Acknowledgement required." }]
+      { id: "risk_evidence_confirmation", status: "WARNING", detail: "Acknowledgement required." }],
+    blockedBy: ["stock_oracle", "risk_evidence_confirmation"]
   };
   const r = await buildStockReadinessReport({
     taker: TAKER, directory,
@@ -54,6 +60,39 @@ test("warning-only evidence is ALLOWED_WITH_WARNINGS and includes reasons", asyn
   assert.equal(r.assets[0].status, "ALLOWED_WITH_WARNINGS");
   assert.ok(r.assets[0].reasons.some(reason => reason.id === "stock_oracle"));
   assert.equal(r.summary.allowed_with_warnings, 2);
+});
+
+test("acknowledged low liquidity is ALLOWED_WITH_WARNINGS when every required buy check passes", async () => {
+  const lowBody = {
+    ...readyBody,
+    checks: [
+      ...readyBody.checks.map(check => check.id === "stock_liquidity" ? { ...check, status: "LOW", detail: "Low liquidity acknowledged." } : check),
+      { id: "low_liquidity_cap", status: "PASS" },
+      { id: "low_liquidity_slippage", status: "PASS" },
+      { id: "low_liquidity_confirmation", status: "PASS" }
+    ]
+  };
+  const r = await buildStockReadinessReport({ taker: TAKER, directory, prepare: async () => ({ body: lowBody }) });
+  assert.equal(r.assets[0].status, "ALLOWED_WITH_WARNINGS");
+  assert.ok(r.assets[0].reasons.some(reason => reason.id === "stock_liquidity" && reason.status === "LOW"));
+});
+
+test("warning-only readiness still requires every buy-critical check and a verified Settler", async () => {
+  const incomplete = {
+    ...readyBody,
+    decision: "WARNING",
+    executable: false,
+    checks: readyBody.checks.filter(check => check.id !== "quote_consistency").map(check =>
+      check.id === "stock_oracle" ? { ...check, status: "WARNING" } : check),
+    blockedBy: ["stock_oracle"]
+  };
+  const missingQuoteCheck = await buildStockReadinessReport({ taker: TAKER, directory, prepare: async () => ({ body: incomplete }) });
+  assert.ok(missingQuoteCheck.assets.every(asset => asset.status === "BLOCKED"));
+  const unknownSettler = await buildStockReadinessReport({ taker: TAKER, directory, prepare: async () => ({
+    body: { ...incomplete, checks: readyBody.checks.map(check => check.id === "stock_oracle" ? { ...check, status: "WARNING" } : check),
+      settlerRegistry: { status: "UNKNOWN" } }
+  }) });
+  assert.ok(unknownSettler.assets.every(asset => asset.status === "BLOCKED"));
 });
 
 test("unknown checks and an unverified Settler are BLOCKED", async () => {
