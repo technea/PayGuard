@@ -16,6 +16,7 @@ import {
 import { verifyZeroExSettlerTarget } from "./zeroex-settler-registry.mjs";
 import { evaluateStockShieldSecurityGate } from "./stockshield-security-gate.mjs";
 import { isHeldMarketClosedNav } from "./stockshield-market-closed-buy.mjs";
+import { verifyLiquidityEvidenceOnChain } from "./onchain-liquidity.mjs";
 import {
   getStockShieldFeatureFlags,
   gateBuyExecutionByFeatureFlag
@@ -116,7 +117,17 @@ export async function prepareStockBuyQuote(input = {}, options = {}) {
     Promise.resolve().then(() => proxy(inspectArgs)).catch(() => null),
     Promise.resolve().then(() => proxy(contractAuditArgs)).catch(() => null)
   ]);
-  const inspection = inspected?.status === 200 ? inspected.body : null;
+  let inspection = inspected?.status === 200 ? inspected.body : null;
+  if (proxy === proxyStockShieldRequest && inspection?.evidence?.liquidity) {
+    const evidence = inspection.evidence;
+    const liquidity = await verifyLiquidityEvidenceOnChain(
+      stockAddress,
+      evidence.liquidity,
+      evidence.oracle?.reference_price_usd ?? evidence.authenticity?.registered_asset?.nav_price,
+      { ...(options.onChainOptions || {}), ...(options.onChainLiquidityReader ? { reader: options.onChainLiquidityReader } : {}) }
+    );
+    inspection = { ...inspection, evidence: { ...evidence, liquidity } };
+  }
   const stockSecurity = evaluateStockShieldSecurityGate({ stockAddress, inspection, contractSecurity });
   // A held market-closed NAV may proceed to quote preparation (so the NAV comparison and
   // explicit user acknowledgement can run) when the oracle is UNKNOWN only for that held
