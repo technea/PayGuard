@@ -1356,16 +1356,26 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
     originalStockSecurity.checks.every(item => item.id === "stock_oracle"
       ? ["UNKNOWN", "WARNING"].includes(item.status)
       : (["PASS", "WARNING"].includes(item.status) || (item.id === "stock_liquidity" && (item.status === "UNKNOWN" || item.status === "LOW"))));
+  const effectiveRiskWarningsAcknowledged = riskWarningsAcknowledged === true ||
+    (marketClosedOracleOnly && marketClosedPriceAcknowledged === true);
+  const finalStockSecurity = {
+    ...originalStockSecurity,
+    status: originalStockSecurity.blockedBy.length ? "BLOCKED" :
+      (riskWarningIds.length && !effectiveRiskWarningsAcknowledged ? "WARNING" : "PASS"),
+    checks: originalStockSecurity.checks.map(item => item.status === "WARNING" && effectiveRiskWarningsAcknowledged
+      ? { ...item, acknowledged: true, detail: item.detail + " User acknowledgement received." }
+      : item)
+  };
   const stockSecurity = marketClosedOracleOnly
     ? {
-        ...acknowledgedStockSecurity,
-        status: riskWarningsAcknowledged ? "PASS" : "WARNING",
-        blockedBy: [],
-        checks: acknowledgedStockSecurity.checks.map(item => item.id === "stock_oracle"
+        ...finalStockSecurity,
+        status: originalStockSecurity.blockedBy.length ? "BLOCKED" : (effectiveRiskWarningsAcknowledged ? "PASS" : "WARNING"),
+        blockedBy: originalStockSecurity.blockedBy,
+        checks: finalStockSecurity.checks.map(item => item.id === "stock_oracle"
           ? { ...item, status: "PASS", detail: "Issuer NAV is held for the exact market-closed state. The firm 0x quote is within the configured NAV difference limit; explicit user confirmation is still required." }
           : item)
       }
-    : acknowledgedStockSecurity;
+    : finalStockSecurity;
   const registryTarget = normalizeAddress(settlerRegistry?.registeredSettlerAddress);
   const registryMatchesQuote = Boolean(
     registryTarget &&
@@ -1427,8 +1437,8 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
       navPrice.detail + (navPrice.status === "WARNING" && riskWarningsAcknowledged === true ? " User acknowledgement received." : ""));
   }
 
-  if (riskWarningIds.length) check("risk_evidence_confirmation", riskWarningsAcknowledged === true ? "PASS" : "WARNING",
-    riskWarningsAcknowledged === true
+  if (riskWarningIds.length) check("risk_evidence_confirmation", effectiveRiskWarningsAcknowledged ? "PASS" : "WARNING",
+    effectiveRiskWarningsAcknowledged
       ? "The user acknowledged every displayed StockShield incomplete/caution and NAV price warning."
       : "Review each StockShield check-not-completed, caution or NAV price-gap warning and explicitly acknowledge before wallet review.");
 
@@ -1460,7 +1470,7 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
   const warnings = checks.filter(c => c.status === "WARNING" && c.acknowledged !== true);
   // No acknowledgement bypass exists for missing risk, RPC, simulation, calldata or other checks.
   const executable = failed.length === 0 && unknown.length === 0 && warnings.length === 0;
-  const acknowledgementIds = new Set(["market_closed_nav_price_confirmation", "low_liquidity_confirmation", "risk_evidence_confirmation", "open_market_nav_price"]);
+  const acknowledgementIds = new Set(["market_closed_nav_price_confirmation", "low_liquidity_confirmation", "risk_evidence_confirmation", "open_market_nav_price", "stock_oracle", "stock_market_manipulation", "stock_contract_security", "token_restrictions"]);
   const onlyAcknowledgements = failed.length === 0 && unknown.length === 0 && warnings.length > 0
     && warnings.every(item => acknowledgementIds.has(item.id));
   const requiredAcknowledgements = [];
