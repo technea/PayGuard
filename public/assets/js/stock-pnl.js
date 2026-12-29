@@ -1174,7 +1174,10 @@
       ].join("\n");
       const lowReviewable = Boolean(low) && low.acknowledged !== true
         && !(gate.checks || []).some(check => check.status === "UNKNOWN" || (check.status === "FAIL" && check.id !== "execution_flag"));
-      if (gate.executable || lowReviewable) {
+      const riskReviewable = (gate.checks || []).some(check => check.id === "risk_evidence_confirmation" && check.status === "WARNING") &&
+        !(gate.checks || []).some(check => check.status === "UNKNOWN" || check.status === "FAIL");
+      const canReview = gate.executable || lowReviewable || riskReviewable;
+      if (canReview) {
         latestBuyContext = {
           stockAddress: stock.contract_address,
           symbol: stock.symbol,
@@ -1184,8 +1187,9 @@
         };
       }
       const executable = gate.executable === true && stockBuyFeatureFlags.buyExecutionEnabled === true;
-      $buy.classList.toggle("hidden", !executable);
-      $buy.disabled = !executable;
+      $buy.classList.toggle("hidden", !canReview || !stockBuyFeatureFlags.buyExecutionEnabled);
+      $buy.disabled = !canReview || !stockBuyFeatureFlags.buyExecutionEnabled;
+      $buy.textContent = lowReviewable || riskReviewable ? "Review StockShield warnings & Buy" : "Review & Buy with Wallet";
       $buyBadge.textContent = gate.executable ? (executable ? "READY FOR WALLET REVIEW" : "ELIGIBLE · FLAG OFF") : (gate.decision || "BLOCKED");
       $buyBadge.className = "status " + (executable ? "ok" : "warn");
       setNotice($quoteStatus, "Buy gate: " + (gate.decision || "UNKNOWN") +
@@ -1222,6 +1226,22 @@
       if (!stock) throw new Error("This stock is no longer present in the supported Base directory.");
       const spendAtomic = parseUnits(context.usdcAmount, 6);
       let gate = await fetchFreshBuyGate(stock, context.usdcAmount);
+      if (gate.marketClosedPriceCheck?.status === "WARNING" && gate.marketClosedPriceCheck.acknowledged !== true) {
+        const price = gate.marketClosedPriceCheck;
+        const nav = typeof price.navPriceUsd === "number" ? "$" + price.navPriceUsd.toFixed(4) : "NAV unavailable";
+        const quotePrice = typeof price.quotePriceUsd === "number" ? "$" + price.quotePriceUsd.toFixed(4) : "quote price unavailable";
+        if (!window.confirm([
+          "MARKET-CLOSED NAV PRICE WARNING",
+          "",
+          "Stock: " + context.symbol + " · Spend: " + context.usdcAmount + " USDC",
+          "Last official NAV: " + nav,
+          "Firm 0x quote price: " + quotePrice,
+          "Difference: " + (typeof price.priceDifferencePct === "number" ? price.priceDifferencePct.toFixed(3) + "%" : "unavailable"),
+          "The NAV comparison is incomplete or the market is closed. Other hard safety checks still apply.",
+          "Confirm this price evidence before wallet review?"
+        ].join("\\n"))) throw new Error("Market-closed NAV confirmation declined. No wallet request was made.");
+        gate = await fetchFreshBuyGate(stock, context.usdcAmount, { marketClosedPriceAcknowledged: true });
+      }
       if (gate.lowLiquidity && !["LOW_RISK", "BLOCKED"].includes(gate.lowLiquidity.tier) && gate.lowLiquidity.acknowledged !== true) {
         const review = gate.lowLiquidity;
         const minimum = formatUnits(String(gate.quote?.minBuyAmount || review.minAmountOut || ""), context.decimals);
@@ -1241,6 +1261,23 @@
           throw new Error("Liquidity risk acknowledgement declined. No approval or stock transaction was sent.");
         }
         gate = await fetchFreshBuyGate(stock, context.usdcAmount, { lowLiquidityAcknowledged: true });
+      }
+      if ((gate.checks || []).some(check => check.id === "risk_evidence_confirmation" && check.status === "WARNING")) {
+        const pending = (gate.checks || []).filter(check => check.status === "WARNING" &&
+          !["risk_evidence_confirmation", "low_liquidity_confirmation", "market_closed_nav_price_confirmation"].includes(check.id));
+        if (!window.confirm([
+          "STOCKSHIELD RISK / INCOMPLETE-EVIDENCE WARNING",
+          "",
+          "Stock: " + context.symbol,
+          ...pending.map(check => check.id + ": " + check.detail),
+          "These warnings do not by themselves reject the buy. All hard contract, quote and transaction checks remain active.",
+          "Acknowledge these warnings before wallet review?"
+        ].join("\\n"))) throw new Error("StockShield risk acknowledgement declined. No wallet request was made.");
+        gate = await fetchFreshBuyGate(stock, context.usdcAmount, {
+          lowLiquidityAcknowledged: gate.lowLiquidity?.acknowledged === true,
+          marketClosedPriceAcknowledged: gate.marketClosedPriceCheck?.acknowledged === true,
+          riskWarningsAcknowledged: true
+        });
       }
       helpers.assertReadyBuyGate(gate, {
         walletAddress,
