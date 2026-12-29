@@ -63,7 +63,7 @@ const heldFreshness = (over = {}) => ({
 function inspection(symbol, { liquidity = "VERIFIED", oracle, ...rest } = {}) {
   const stock = STOCKS[symbol];
   return { status: "VERIFIED", evidence: {
-    authenticity: { status: "VERIFIED", registered_asset: { address: stock, symbol, decimals: 8 } },
+    authenticity: { status: "VERIFIED", chain_id: 8453, token_address: stock, registered_asset: { address: stock, symbol, decimals: 8 } },
     liquidity: typeof liquidity === "string" ? { status: liquidity } : liquidity,
     oracle: oracle || { status: "UNVERIFIED", reference_source: "Coinbase NAV", reference_updated_at: "2026-12-24T21:00:00Z", reference_price_usd: 200, freshness: heldFreshness() },
     market_manipulation: { status: "VERIFIED" },
