@@ -23,7 +23,7 @@ export function readLiquidityPolicy(liquidity) {
   const lowTierMaxSlippageBps = policy.low_tier_max_slippage_bps;
   const numbers = [normalMinUsd, lowMinUsd, lowTierMaxUsdc, normalMaxSlippageBps, lowTierMaxSlippageBps];
   if (!numbers.every(value => typeof value === "number" && Number.isFinite(value))) return null;
-  if (!(normalMinUsd > lowMinUsd && lowMinUsd > 0 && lowTierMaxUsdc > 0 && normalMaxSlippageBps > lowTierMaxSlippageBps && lowTierMaxSlippageBps >= 0)) return null;
+  if (!(normalMinUsd > lowMinUsd && lowMinUsd >= 0 && lowTierMaxUsdc > 0 && normalMaxSlippageBps > lowTierMaxSlippageBps && lowTierMaxSlippageBps >= 0)) return null;
   return { normalMinUsd, lowMinUsd, lowTierMaxUsdc, normalMaxSlippageBps, lowTierMaxSlippageBps };
 }
 
@@ -79,7 +79,7 @@ export function classifyLiquidity(liquidity) {
     return { tier: "BLOCKED", stockStatus: "UNKNOWN", detail: "Liquidity status " + (liquidity.status || "missing") + " is not a measured depth tier." };
   }
   const eligible = liquidity.eligible_total_liquidity_usd;
-  if (eligible < policy.lowMinUsd) {
+  if (eligible <= 0 || eligible < policy.lowMinUsd) {
     return { tier: "BLOCKED", stockStatus: "FAIL", detail: "Eligible pool depth " + eligible + " USD is below " + policy.lowMinUsd + " USD, or no usable pool depth was verified." };
   }
   if (eligible < policy.normalMinUsd) {
