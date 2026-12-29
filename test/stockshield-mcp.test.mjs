@@ -175,12 +175,24 @@ test("get_stock_price: observed values pass through; a missing price stays null,
   assert.equal(none.data.status, "NO_ACTIVE_MARKET");
 });
 
-test("get_stock_liquidity: verbatim backend result and no inferred price impact", async () => {
-  const r = await callTool("get_stock_liquidity", { address: AAPL });
-  assert.equal(r.data.status, "UNVERIFIED");
-  assert.deepEqual(r.data.evidence, ["NO_VALID_POOL_LIQUIDITY_DATA"]);
-  assert.ok(!JSON.stringify(r).includes("price_impact"));
-  assert.match(r.limitations.join(" "), /price impact is not inferred/i);
+test("get_stock_liquidity: compact default returns only amount, currency, source, and verification_status; full breakdown only when requested", async () => {
+  const compact = await callTool("get_stock_liquidity", { address: AAPL });
+  assert.deepEqual(compact.data, {
+    amount: null,
+    currency: "USD",
+    source: "UNKNOWN",
+    verification_status: "UNKNOWN"
+  });
+  assert.ok(!JSON.stringify(compact.data).includes("price_impact"));
+  assert.match(compact.limitations.join(" "), /price impact is not inferred/i);
+
+  const full = await callTool("get_stock_liquidity", { address: AAPL, includePoolBreakdown: true });
+  assert.equal(full.data.status, "UNKNOWN");
+  assert.equal(full.data.verification_status, "UNKNOWN");
+  assert.equal(full.data.amount, null);
+  assert.deepEqual(full.data.evidence, ["NO_VALID_POOL_LIQUIDITY_DATA"]);
+  assert.ok(!JSON.stringify(full).includes("price_impact"));
+  assert.match(full.limitations.join(" "), /price impact is not inferred/i);
 });
 
 test("verify_stock_contract: statuses are the backend's; unavailable audit is never clean; a ticker-only identity is UNVERIFIED", async () => {

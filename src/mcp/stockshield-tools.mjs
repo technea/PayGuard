@@ -35,6 +35,7 @@ import {
   OFFICIAL_BASE_TOKENS, formatTokenUnits, readBasePreTransactionState
 } from "../wallet-token-scanner.mjs";
 import { createStockTradeIntent } from "../stockshield-intent-store.mjs";
+import { formatMcpLiquidityResponse } from "../liquidity-aggregator.mjs";
 
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 const CONTRACT_AUDIT_STATUSES = new Set(["CONTRACT_SECURITY_RISK", "CONTRACT_SECURITY_CAUTION", "NO_CONTRACT_RISK_SIGNAL_DETECTED", "UNVERIFIED"]);
@@ -245,13 +246,36 @@ export function createStockShieldTools({
     backendTool({
       name: "get_stock_liquidity",
       title: "Pool liquidity assessment",
-      description: "The existing liquidity check: indexed pools, reported depth, exclusions and its own status. Aggregate liquidity is provider-reported depth and is never converted into a price-impact estimate here. Use for: \"is there enough liquidity?\".",
-      schema: ADDRESS_SCHEMA,
+      description: "Returns Base tokenized-stock liquidity using the fallback order: Aerodrome (including Slipstream), Uniswap v3/v4, other supported Base DEXs, DexScreener/CoinMarketCap discovery and cross-checking, and BStocks only as final fallback. Normal requests return only amount, currency, source, and verification_status. Set includePoolBreakdown=true to include pool addresses, reserves, exclusions, and full pool breakdowns. When no source provides a reliable figure, returns UNKNOWN (amount null), never zero. Use for: \"is there enough liquidity?\".",
+      schema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["address"],
+        properties: {
+          address: ADDRESS_SCHEMA.properties.address,
+          includePoolBreakdown: {
+            type: "boolean",
+            default: false,
+            description: "Default false. When true, return pool addresses, reserves, exclusions, and full pool breakdowns."
+          }
+        }
+      },
       async run(input) {
         if (!ADDRESS_RE.test(String(input?.address ?? ""))) return badAddress("get_stock_liquidity", now);
+        const includePoolBreakdown = input?.includePoolBreakdown === true;
         const r = await call(proxy, { operation: "liquidity", address: input.address }, now);
+        if (!r.ok) {
+          return envelope("get_stock_liquidity", now, {
+            status: "UNAVAILABLE",
+            data: formatMcpLiquidityResponse(null, { includePoolBreakdown: false }),
+            sources: [r.source],
+            limitations: [NOT_AN_EXECUTION_QUOTE, "Price impact is not inferred from aggregate liquidity."]
+          });
+        }
         return envelope("get_stock_liquidity", now, {
-          status: r.ok ? "OK" : "UNAVAILABLE", data: r.body, sources: [r.source],
+          status: "OK",
+          data: formatMcpLiquidityResponse(r.body, { includePoolBreakdown }),
+          sources: [r.source],
           limitations: [NOT_AN_EXECUTION_QUOTE, "Price impact is not inferred from aggregate liquidity."]
         });
       }

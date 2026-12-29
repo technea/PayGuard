@@ -2,6 +2,8 @@
  * Stock pool liquidity for the Market list, read from DexScreener for every listed stock.
  * Display data only: the buy and sell gates keep reading their own liquidity evidence.
  */
+import { classifyLiquidityDexTier, VERIFICATION_STATUS } from "./liquidity-aggregator.mjs";
+
 const API = "https://api.dexscreener.com";
 const SOURCE = "DexScreener Base pools";
 const ADDRESS_RE = /^0x[a-f0-9]{40}$/;
@@ -35,6 +37,8 @@ function hasBackendMultiSourceLiquidity(stock) {
 
 function summarize(pairs, address) {
   let total = 0, top = 0, count = 0;
+  let bestTier = null;
+  let tierLabel = null;
   for (const pair of pairs) {
     const base = lower(pair?.baseToken?.address);
     const quote = lower(pair?.quoteToken?.address);
@@ -44,8 +48,19 @@ function summarize(pairs, address) {
     total += usd;
     top = Math.max(top, usd);
     count += 1;
+    const tierInfo = classifyLiquidityDexTier(pair?.dexId, pair?.labels);
+    if (tierInfo && (bestTier === null || tierInfo.tier < bestTier)) {
+      bestTier = tierInfo.tier;
+      tierLabel = tierInfo.label;
+    }
   }
-  return count ? { totalUsd: Math.round(total * 100) / 100, topUsd: top, pools: count } : null;
+  if (!count) return null;
+  return {
+    totalUsd: Math.round(total * 100) / 100,
+    topUsd: top,
+    pools: count,
+    ...(bestTier !== null ? { primaryDexTier: bestTier, primaryDexLabel: tierLabel } : {})
+  };
 }
 
 async function getPairs(path, fetchImpl, signal) {
@@ -106,7 +121,7 @@ export async function readDexLiquidity(addresses, { fetchImpl = fetch, now = () 
   return new Map(wanted.filter(address => store.has(address)).map(address => [address, store.get(address).value]));
 }
 
-/** Returns a copy of the discovery payload with pool liquidity filled in. Never removes existing data. */
+/** Returns a copy of the discovery payload with pool liquidity filled in. Never mixes BStocks with DEX liquidity. */
 export async function withDexLiquidity(payload, options = {}) {
   if (!Array.isArray(payload?.stocks)) return payload;
   const fallbackStocks = payload.stocks.filter(stock => !hasBackendMultiSourceLiquidity(stock));
@@ -124,19 +139,28 @@ export async function withDexLiquidity(payload, options = {}) {
     const value = found.get(lower(stock?.contract_address));
     if (!value) return stock;
     const market = stock.market || {};
+    const existingLiquidity = market.liquidity || {};
+    // Replace BStocks fallback liquidity cleanly instead of merging fields from it.
+    const existingIsBStocks = lower(existingLiquidity.source).includes("bstocks") ||
+      existingLiquidity.verification_status === VERIFICATION_STATUS.BSTOCKS_FALLBACK_UNVERIFIED;
+    const baseLiquidity = existingIsBStocks ? {} : existingLiquidity;
+    const sourceLabel = value.primaryDexLabel ? `${SOURCE} (${value.primaryDexLabel})` : SOURCE;
     return {
       ...stock,
       market: {
         ...market,
         status: market.price_usd != null ? market.status : "LIQUIDITY_AVAILABLE",
         liquidity: {
-          ...market.liquidity,
+          ...baseLiquidity,
           status: "LIQUIDITY_REPORTED",
           reported_total_liquidity_usd: value.totalUsd,
           reported_top_pool_liquidity_usd: value.topUsd,
-          eligible_total_liquidity_usd: market.liquidity?.eligible_total_liquidity_usd ?? null,
+          eligible_total_liquidity_usd: baseLiquidity.eligible_total_liquidity_usd ?? null,
           pool_count: value.pools,
-          source: SOURCE,
+          currency: "USD",
+          source: sourceLabel,
+          source_tier: value.primaryDexTier ?? 4,
+          verification_status: VERIFICATION_STATUS.AGGREGATOR_REPORTED,
           observation_timestamp: observedAt,
           provider_claim_only: true
         }
