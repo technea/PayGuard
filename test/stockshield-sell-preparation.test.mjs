@@ -37,6 +37,8 @@ function inspection(status = "VERIFIED") {
       evidence: {
         authenticity: {
           status,
+          chain_id: 8453,
+          token_address: STOCK,
           registered_asset: { address: STOCK, symbol: "AAPLc", decimals: 8 }
         },
         liquidity: { status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS" },
