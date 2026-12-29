@@ -125,7 +125,12 @@ async function buy() {
   if (result.state === "NEEDS_CONFIRMATION") {
     pendingBuy = null;
     $("sign-buy").hidden = true;
-    if (quote?.lowLiquidity?.warning) $("details").textContent = quote.lowLiquidity.warning;
+    if (quote?.lowLiquidity?.warning) {
+      const existing = $("details").textContent;
+      $("details").textContent = existing
+        ? quote.lowLiquidity.warning + "\n" + existing
+        : quote.lowLiquidity.warning;
+    }
     ask(result.required);
     preview = { ...preview, marketClosed: result.required.includes("marketClosedPriceAcknowledged"), priceCheck: quote?.marketClosedPriceCheck };
     return say(result.message, "warn");
