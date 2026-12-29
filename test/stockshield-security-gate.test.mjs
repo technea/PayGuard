@@ -15,10 +15,12 @@ function inspection(overrides = {}) {
         source: "Aerodrome Base on-chain", verification_status: "ON_CHAIN_VERIFIED",
         policy: {
           normal_min_usd: 200_000,
+          medium_min_usd: 100_000,
+          high_min_usd: 10_000,
           low_min_usd: 0,
-          low_tier_max_usdc: 100,
+          low_tier_max_usdc: 1_000,
           normal_max_slippage_bps: 300,
-          low_tier_max_slippage_bps: 50
+          low_tier_max_slippage_bps: 300
         }
       },
       oracle: { status: "NO_DIVERGENCE_DETECTED" },
@@ -206,10 +208,12 @@ test("a labelled last-good liquidity cache can pass, and a live UNVERIFIED read 
         source: "Aerodrome Base on-chain", verification_status: "ON_CHAIN_VERIFIED",
         policy: {
           normal_min_usd: 200_000,
+          medium_min_usd: 100_000,
+          high_min_usd: 10_000,
           low_min_usd: 0,
-          low_tier_max_usdc: 100,
+          low_tier_max_usdc: 1_000,
           normal_max_slippage_bps: 300,
-          low_tier_max_slippage_bps: 50
+          low_tier_max_slippage_bps: 300
         },
         evidence_freshness: "CACHED_LAST_GOOD",
         cache_age_seconds: 90,
