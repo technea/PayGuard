@@ -51,7 +51,8 @@ test("warning-only evidence is ALLOWED_WITH_WARNINGS and includes reasons", asyn
       ? { ...check, status: "WARNING", detail: "NAV check not completed." }
       : check),
       { id: "risk_evidence_confirmation", status: "WARNING", detail: "Acknowledgement required." }],
-    blockedBy: ["stock_oracle", "risk_evidence_confirmation"]
+    blockedBy: ["stock_oracle", "risk_evidence_confirmation"],
+    requiredAcknowledgements: ["STOCKSHIELD_RISK_WARNINGS"]
   };
   const r = await buildStockReadinessReport({
     taker: TAKER, directory,
@@ -83,7 +84,8 @@ test("liquidity price-gap warning uses its dedicated acknowledgement without inv
     decision: "WARNING",
     executable: false,
     checks: [...readyBody.checks, { id: "liquidity_price_gap", status: "WARNING", detail: "MISSING_POOL_DEPTH" }],
-    blockedBy: ["liquidity_price_gap"]
+    blockedBy: ["liquidity_price_gap"],
+    requiredAcknowledgements: ["STOCKSHIELD_RISK_WARNINGS"]
   };
   const r = await buildStockReadinessReport({ taker: TAKER, directory, prepare: async () => ({ body }) });
   assert.equal(r.assets[0].status, "ALLOWED_WITH_WARNINGS");
