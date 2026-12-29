@@ -42,7 +42,7 @@ export async function buildStockReadinessReport({
   try {
     listing = await directory();
   } catch (error) {
-    return { status: "UNVERIFIED", generatedAt, reason: "Coinbase directory unavailable: " + String(error?.message || error).slice(0, 120), assets: [], summary: { total: 0, ready: 0, blocked: 0, unverified: 0 } };
+    return { status: "BLOCKED", mode: "READ_ONLY", walletConnected: false, signingPerformed: false, broadcastPerformed: false, generatedAt, reason: "Coinbase directory unavailable: " + String(error?.message || error).slice(0, 120), assets: [], summary: { total: 0, ready: 0, blocked: 0, unverified: 0 } };
   }
   const wanted = Array.isArray(symbols) && symbols.length ? new Set(symbols.map(s => String(s).toUpperCase())) : null;
   const tokens = (listing?.tokens || []).filter(token => !wanted || wanted.has(String(token.symbol).toUpperCase()));
@@ -71,14 +71,14 @@ export async function buildStockReadinessReport({
       const missingCoreChecks = CORE_STOCKSHIELD_CHECKS.filter(id => !checkIds.has(id));
       const blockedBy = Array.isArray(body.blockedBy) ? body.blockedBy : [];
       const allPass = hasChecks && missingCoreChecks.length === 0 && checks.every(c => c.status === "PASS");
-      const hardFailure = blockedBy.length > 0 || checks.some(check => ["FAIL", "BLOCKED"].includes(check.status));
-      const warningOnly = hasChecks && !hardFailure &&
-        (missingCoreChecks.length > 0 || checks.some(check => check.status !== "PASS")) &&
-        checks.every(check => ["PASS", "WARNING", "LOW", "UNKNOWN", "UNVERIFIED"].includes(check.status));
+      const hardFailure = blockedBy.length > 0 || checks.some(check => ["FAIL", "BLOCKED", "UNKNOWN", "UNVERIFIED"].includes(check.status));
+      const warningDecision = ["WARNING", "REVIEW", "ACKNOWLEDGEMENT_REQUIRED"].includes(String(body.decision ?? "").toUpperCase());
+      const warningOnly = hasChecks && missingCoreChecks.length === 0 && !hardFailure &&
+        warningDecision && checks.some(check => ["WARNING", "LOW"].includes(check.status)) &&
+        checks.every(check => ["PASS", "WARNING", "LOW"].includes(check.status));
       const ready = body.executable === true && body.decision === "READY_FOR_USER_SIGNATURE" &&
         allPass && blockedBy.length === 0 && body.settlerRegistry?.status === "VERIFIED";
-      const status = ready ? "ALLOWED" : warningOnly ? "ALLOWED_WITH_WARNINGS" :
-        hardFailure ? "BLOCKED" : "UNVERIFIED";
+      const status = ready ? "ALLOWED" : warningOnly ? "ALLOWED_WITH_WARNINGS" : "BLOCKED";
       return {
         ...base,
         status,
@@ -87,7 +87,7 @@ export async function buildStockReadinessReport({
         checks: Array.isArray(body.checks) ? body.checks.map(c => ({ id: c.id, status: c.status, detail: c.detail ?? null })) : [],
         reasons: [
           ...(Array.isArray(body.checks) ? body.checks.filter(c => c.status !== "PASS").map(c => ({ id: c.id, status: c.status, detail: c.detail ?? "Check not completed." })) : []),
-          ...missingCoreChecks.map(id => ({ id, status: "WARNING", detail: "Required StockShield gate check was not completed; review and acknowledge this missing evidence." }))
+          ...missingCoreChecks.map(id => ({ id, status: "UNVERIFIED", detail: "Check not completed: required StockShield gate evidence was not returned." }))
         ],
         checkedAt: now().toISOString(),
         settlerRegistry: body.settlerRegistry?.status ?? null,
@@ -96,19 +96,22 @@ export async function buildStockReadinessReport({
         safetyProof: false
       };
     } catch (error) {
-      return { ...base, status: "UNVERIFIED", decision: null, blockedBy: ["PROBE_ERROR"], checks: [], error: String(error?.message || error).slice(0, 120), safetyProof: false };
+      return { ...base, status: "BLOCKED", decision: null, blockedBy: ["PROBE_ERROR"], checks: [], reasons: [{ id: "probe", status: "UNVERIFIED", detail: "Check not completed: probe failed." }], error: String(error?.message || error).slice(0, 120), safetyProof: false };
     }
   }
   await Promise.all(Array.from({ length: Math.max(1, Math.min(4, concurrency)) }, worker));
 
-  const summary = { total: assets.length, allowed: 0, allowed_with_warnings: 0, blocked: 0, unverified: 0 };
+  const summary = { total: assets.length, allowed: 0, allowed_with_warnings: 0, blocked: 0 };
   for (const asset of assets) {
     if (asset.status === "ALLOWED") summary.allowed++;
     else if (asset.status === "ALLOWED_WITH_WARNINGS") summary.allowed_with_warnings++;
-    else if (asset.status === "BLOCKED") summary.blocked++;
-    else summary.unverified++;
+    else summary.blocked++;
   }
   return {
+    mode: "READ_ONLY",
+    walletConnected: false,
+    signingPerformed: false,
+    broadcastPerformed: false,
     status: assets.length ? "COMPLETE" : "EMPTY",
     generatedAt,
     chainId: 8453,
