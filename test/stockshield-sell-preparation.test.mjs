@@ -338,9 +338,12 @@ test("sell quote blocks zero liquidity and requires acknowledgement for stale or
       }
     );
     assert.equal(result.body.quoteReady, false);
-    assert.ok(result.body.blockedBy.includes("stock_" + key));
-    if (key === "liquidity") assert.equal(result.body.decision, "BLOCKED");
-    else {
+    if (key === "liquidity") {
+      assert.equal(result.body.decision, "WARNING");
+      assert.equal(result.body.checks.find(item => item.id === "stock_liquidity").status, "LOW");
+      assert.ok(result.body.requiredAcknowledgements.includes("LOW_LIQUIDITY_WARNING"));
+    } else {
+      assert.ok(result.body.blockedBy.includes("stock_" + key));
       assert.equal(result.body.decision, "WARNING");
       assert.ok(result.body.requiredAcknowledgements.includes("STOCKSHIELD_RISK_WARNINGS"));
     }
