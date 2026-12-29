@@ -53,7 +53,7 @@ const quoteFor = async (payload, amount = AMOUNT) => inspectZeroExQuote(
 const verifiedInspection = (over = {}) => ({
   status: "VERIFIED",
   evidence: {
-    authenticity: { status: "VERIFIED", registered_asset: { address: STOCK, symbol: "TEST", decimals: 18 } },
+    authenticity: { status: "VERIFIED", chain_id: 8453, token_address: STOCK, registered_asset: { address: STOCK, symbol: "TEST", decimals: 18 } },
     // 25 USDC buys 0.1 token in the fixture quote, so NAV 250 matches it.
     liquidity: { status: "VERIFIED" }, oracle: { status: "VERIFIED", reference_price_usd: 250, reference_updated_at: "2026-12-24T21:00:00Z", freshness: { classification: "CURRENT" } }, market_manipulation: { status: "VERIFIED" },
     ...over
@@ -265,7 +265,7 @@ test("route needs no x402 payment and still returns no transaction without evide
 
 
 const heldMarketClosedInspection = (over = {}) => verifiedInspection({
-  authenticity: { status: "VERIFIED", registered_asset: { address: STOCK, symbol: "TEST", decimals: 8 } },
+  authenticity: { status: "VERIFIED", chain_id: 8453, token_address: STOCK, registered_asset: { address: STOCK, symbol: "TEST", decimals: 8 } },
   oracle: {
     status: "UNVERIFIED",
     reference_source: "Coinbase NAV",
