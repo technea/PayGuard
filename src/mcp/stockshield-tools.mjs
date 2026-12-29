@@ -89,7 +89,7 @@ function envelope(tool, now, { status, data = null, sources = [], limitations = 
     errors,
     decision: extra.decision,
     warnings,
-    review_reasons: Array.isArray(extra.review_reasons) ? extra.review_reasons : [],
+    review_reasons: Array.isArray(extra.review_reasons) && extra.review_reasons.length ? extra.review_reasons : warnings,
     blocking_reasons: Array.isArray(extra.blocking_reasons) ? extra.blocking_reasons : [],
     ...extra
   };
