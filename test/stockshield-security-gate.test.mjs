@@ -12,6 +12,7 @@ function inspection(overrides = {}) {
       liquidity: {
         status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS",
         eligible_total_liquidity_usd: 250_000,
+        source: "Aerodrome Base on-chain", verification_status: "ON_CHAIN_VERIFIED",
         policy: {
           normal_min_usd: 200_000,
           low_min_usd: 0,
@@ -202,6 +203,7 @@ test("a labelled last-good liquidity cache can pass, and a live UNVERIFIED read 
       liquidity: {
         status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS",
         eligible_total_liquidity_usd: 250_000,
+        source: "Aerodrome Base on-chain", verification_status: "ON_CHAIN_VERIFIED",
         policy: {
           normal_min_usd: 200_000,
           low_min_usd: 0,
