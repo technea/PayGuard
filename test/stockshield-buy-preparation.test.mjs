@@ -19,7 +19,7 @@ test("quote preparation fixes Base Mainnet and accepts small real USDC amounts",
         return {
           status: 200,
           body: { evidence: {
-            authenticity: { status: "VERIFIED", registered_asset: { address: STOCK, symbol: "AAPLc" } },
+            authenticity: { status: "VERIFIED", chain_id: 8453, token_address: STOCK, registered_asset: { address: STOCK, symbol: "AAPLc" } },
             liquidity: { status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS" },
             oracle: { status: "NO_DIVERGENCE_DETECTED" },
             market_manipulation: { status: "NO_ABNORMAL_MARKET_SIGNAL" }
@@ -89,7 +89,7 @@ test("buy quote preparation blocks before the 0x quote when contract audit is mi
       proxy: async args => args.operation === "contractSecurity"
         ? { status: 200, body: { paused: false, buy_tax_pct: 0, sell_tax_pct: 0, status: "NO_CONTRACT_RISK_SIGNAL_DETECTED", token_address: "0x9999999999999999999999999999999999999999", chain_id: 8453, evidence: ["WRONG_ADDRESS"] } }
         : { status: 200, body: { evidence: {
-            authenticity: { status: "VERIFIED", registered_asset: { address: STOCK, symbol: "AAPLc" } },
+            authenticity: { status: "VERIFIED", chain_id: 8453, token_address: STOCK, registered_asset: { address: STOCK, symbol: "AAPLc" } },
             liquidity: { status: "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS" },
             oracle: { status: "NO_DIVERGENCE_DETECTED" },
             market_manipulation: { status: "NO_ABNORMAL_MARKET_SIGNAL" }
