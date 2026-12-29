@@ -557,7 +557,18 @@ function marketNumber(value) {
 }
 
 function stockLiquidity(stock) {
-  return marketNumber(stock?.market?.liquidity?.reported_total_liquidity_usd);
+  return marketNumber(stock?.market?.liquidity?.eligible_total_liquidity_usd);
+}
+
+function liquidityRiskLabel(stock) {
+  const tier = stock?.market?.liquidity?.liquidity_tier;
+  return ({
+    LOW_RISK: "Low Risk",
+    MEDIUM_RISK: "Medium Risk",
+    HIGH_RISK: "High Risk",
+    VERY_HIGH_RISK: "Very High Risk",
+    UNVERIFIED: "Liquidity Unverified"
+  })[tier] || "Liquidity Unverified";
 }
 
 function renderStockDirectory() {
@@ -618,7 +629,12 @@ function renderStockDirectory() {
     symbol.textContent = stock.symbol;
     const company = document.createElement("small");
     company.textContent = stock.name;
-    identity.append(symbol, company);
+    const contractStatus = document.createElement("small");
+    contractStatus.textContent = stock.contract_verification_status === "VERIFIED"
+      ? "Coinbase contract verified"
+      : "Contract verification not completed";
+    contractStatus.title = stock.contract_verification_scope || "Exact issuer-directory address match";
+    identity.append(symbol, company, contractStatus);
 
     const priceCell = document.createElement("td");
     priceCell.textContent = price === null ? "Unavailable" : formatMoney(price);
@@ -629,8 +645,20 @@ function renderStockDirectory() {
     if (change !== null) changeCell.className = change > 0 ? "positive" : change < 0 ? "negative" : "";
 
     const liquidityCell = document.createElement("td");
-    liquidityCell.textContent = liquidity === null ? "Unavailable" : formatMoney(liquidity);
-    if (liquidity === null) liquidityCell.className = "market-missing";
+    const liquidityAmount = document.createElement("strong");
+    liquidityAmount.textContent = liquidity === null ? "Not verified" : formatMoney(liquidity);
+    const liquidityRisk = document.createElement("small");
+    liquidityRisk.textContent = liquidityRiskLabel(stock);
+    liquidityCell.append(liquidityAmount, liquidityRisk);
+    if (liquidity === null) {
+      liquidityCell.className = "market-missing";
+      const reported = marketNumber(market.liquidity?.reported_total_liquidity_usd);
+      if (reported !== null) {
+        const reportedNote = document.createElement("small");
+        reportedNote.textContent = "Provider reported: " + formatMoney(reported);
+        liquidityCell.appendChild(reportedNote);
+      }
+    }
 
     const actionCell = document.createElement("td");
     const select = document.createElement("button");
@@ -709,7 +737,7 @@ function renderSelectedAssetSummary(stock = selectedStock) {
     changeNode.dataset.tone = change === null ? "neutral" : change > 0 ? "positive" : change < 0 ? "negative" : "neutral";
   }
   const liquidity = stockLiquidity(stock);
-  if (liquidityNode) liquidityNode.textContent = liquidity === null ? "Unavailable" : formatMoney(liquidity);
+  if (liquidityNode) liquidityNode.textContent = (liquidity === null ? "Not verified" : formatMoney(liquidity)) + " · " + liquidityRiskLabel(stock);
 }
 
 function showSelectedStock(stock) {
