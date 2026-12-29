@@ -249,6 +249,8 @@ export async function proxyStockShieldRequest({ operation, address, query, body,
     return { status: 400, body: { error: "A company name, ticker, or Base contract address is required (maximum 100 characters)." } };
   }
 
+  if (operation === "afterbookBasisStats" && (!isString(query) || !/^[A-Za-z0-9]{1,16}c?$/i.test(query.trim()))) return { status: 400, body: { error: "A valid stock symbol is required for Afterbook basis statistics." } };
+
   const backend = String(env.STOCKSHIELD_BACKEND_URL || "").trim().replace(/\/+$/, "");
   const apiKey = String(env.STOCKSHIELD_API_KEY || "");
   if (!backend || !apiKey) {
