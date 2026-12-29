@@ -107,8 +107,9 @@ for (const [label, options] of [
   });
 }
 
-test("open market: a stale oracle status blocks", async () => {
+test("open market: a stale oracle status is a warning requiring acknowledgement", async () => {
   const body = await buy({ oracle: current({ status: "ORACLE_STALE", freshness: { classification: "OVERDUE" } }) });
-  assert.equal(body.decision, "BLOCKED");
+  assert.equal(body.decision, "WARNING");
+  assert.equal(navCheck(body).status, "WARNING");
   assert.equal(body.transaction, null);
 });
