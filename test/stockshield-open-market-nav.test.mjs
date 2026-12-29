@@ -48,7 +48,7 @@ async function buy({ price = 200, oracle = current(), ack = false, decimals = 18
   const { body } = await prepareStockBuyQuote({ stockAddress: STOCK, taker: TAKER, usdcAmount: "1", marketClosedPriceAcknowledged: ack }, {
     env: {}, featureFlags: { buyExecutionEnabled: true },
     proxy: async args => args.operation === "inspect"
-      ? { status: 200, body: { evidence: { authenticity: { status: "VERIFIED", registered_asset: { address: STOCK, symbol: "TEST", decimals } },
+      ? { status: 200, body: { evidence: { authenticity: { status: "VERIFIED", chain_id: 8453, token_address: STOCK, registered_asset: { address: STOCK, symbol: "TEST", decimals } },
           liquidity: { status: "VERIFIED" }, market_manipulation: { status: "VERIFIED" }, oracle } } }
       : { status: 200, body: { paused: false, buy_tax_pct: 0, sell_tax_pct: 0, status: "NO_CONTRACT_RISK_SIGNAL_DETECTED", token_address: STOCK, chain_id: 8453, evidence: ["TEST_CONTRACT_AUDIT_EVIDENCE"] } },
     quoteInspector: async params => {
