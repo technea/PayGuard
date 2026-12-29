@@ -21,6 +21,7 @@ export function decidePreTransaction(warnings, assessment) {
     decision: blocking.length ? "BLOCK" : review.length || assessment !== "PASS" ? "REVIEW" : "PASS",
     blocking_reasons: blocking,
     review_reasons: review
+    warnings: review,
   };
 }
 
