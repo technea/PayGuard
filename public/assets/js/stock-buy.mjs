@@ -27,7 +27,7 @@ function ask(flags) {
   }
 }
 const units = atomic => atomic && preview.decimals !== null
-  ? (Number(atomic) / 10 ** preview.decimals).toPrecision(8) + " " + (preview.symbol || "tokens")
+  ? formatAtomic(atomic, preview.decimals) + " " + (preview.symbol || "tokens")
   : "-";
 const lines = checks => checks.map(check => check.status + " " + check.id + ": " + (check.detail || "")).join("\n");
 
@@ -44,7 +44,7 @@ function formatAtomic(value, decimals) {
     const raw = BigInt(value);
     const scale = 10n ** BigInt(decimals);
     const whole = raw / scale;
-    const fraction = (raw % scale).toString().padStart(decimals, "0").slice(0, 6).replace(/0+$/, "");
+    const fraction = (raw % scale).toString().padStart(decimals, "0").replace(/0+$/, "");
     return whole.toString() + (fraction ? "." + fraction : "");
   } catch {
     return "-";
@@ -75,7 +75,7 @@ function showQuoteSummary(quote, handoff) {
   }
   const expiry = handoff?.expiresAt || quote?.expiresAt;
   $("expiry").textContent = expiry && Number.isFinite(Date.parse(expiry))
-    ? new Date(expiry).toLocaleString()
+    ? new Date(expiry).toISOString()
     : "Unavailable";
 }
 
