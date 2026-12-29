@@ -109,7 +109,7 @@ for (const symbol of ["NVDAc", "AAPLc"]) {
     assert.ok(r.body.requiredAcknowledgements.includes("MARKET_CLOSED_NAV_PRICE_WARNING"));
     assert.ok(r.body.requiredAcknowledgements.includes("LOW_LIQUIDITY_WARNING"));
     assert.ok(["LOW", "WARNING"].includes(status(r.body, "stock_liquidity")));
-    assert.equal(r.body.decision, "WARNING");
+    assert.equal(r.body.decision, "WARNING", JSON.stringify({ blockedBy: r.body.blockedBy, checks: r.body.checks.filter(item => ["UNKNOWN", "FAIL", "WARNING"].includes(item.status)) }));
     assert.equal(r.body.executable, false);
     assert.equal(r.body.transaction, null);
     assert.ok(!r.body.blockedBy.includes("stock_liquidity"));
@@ -143,7 +143,7 @@ for (const symbol of ["NVDAc", "AAPLc"]) {
       const d = await decide(symbol, { priceUsd: 212, ack, insp: inspection(symbol, { liquidity: "UNVERIFIED" }) });
       assert.equal(d.marketClosedPriceCheck.status, "WARNING");
       assert.equal(d.marketClosedPriceCheck.code, "MARKET_CLOSED_PRICE_DIFFERENCE_EXCEEDED");
-      assert.equal(d.decision, ack ? "READY_FOR_USER_SIGNATURE" : "WARNING");
+      assert.equal(d.decision, ack ? "READY_FOR_USER_SIGNATURE" : "WARNING", JSON.stringify({ blockedBy: d.blockedBy, checks: d.checks.filter(item => ["UNKNOWN", "FAIL", "WARNING"].includes(item.status)) }));
       assert.equal(d.executable, ack);
       assert.equal(d.transaction === null, !ack);
       assert.ok(!d.blockedBy.includes("stock_liquidity"));
