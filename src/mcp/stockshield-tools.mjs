@@ -2473,7 +2473,8 @@ function preTransactionCalculatorTools(now, {
         extra: {
           decision: data.decision,
           warnings: data.warnings || [],
-          review_reasons: Array.isArray(data.warnings) ? data.warnings : (data.review_reasons || []),
+          review_reasons: [...new Set([...(Array.isArray(data.warnings) ? data.warnings : []), ...(Array.isArray(data.security?.warnings) ? data.security.warnings : [])])]
+            .filter(reason => !(data.blocking_reasons || []).includes(reason)),
           blocking_reasons: data.blocking_reasons || []
         },
         limitations: [
