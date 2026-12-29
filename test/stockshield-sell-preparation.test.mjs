@@ -195,7 +195,7 @@ test("sell quote preparation blocks unverified identity before calling 0x", asyn
 test("sell quote preparation obtains a real quote when liquidity evidence is unavailable and asks for acknowledgement", async () => {
   let quoteCalled = false;
   const result = await prepareStockSellQuote(
-    { stockAddress: STOCK, taker: WALLET, stockAmount: "1" },
+    { stockAddress: STOCK, taker: WALLET, stockAmount: "1.25" },
     {
       proxy: async args => {
         if (args.operation === "contractSecurity") return contractAudit();
