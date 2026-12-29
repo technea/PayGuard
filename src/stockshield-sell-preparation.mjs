@@ -45,6 +45,7 @@ function blocked(message, statusCode = 400, errors = []) {
       chainId: 8453,
       decision: "BLOCKED",
       quoteReady: false,
+      error: message,
       blockedBy: [...errors],
       quote: null,
       approval: { required: false },
