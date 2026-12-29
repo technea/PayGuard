@@ -4,14 +4,20 @@
  * A missing or malformed policy never becomes a pass.
  */
 const HARD_LIQUIDITY_CODES = new Set([
-  "RPC_UNAVAILABLE",
   "BLOCK_SKEW",
-  "QUOTE_DIVERGENCE",
   "QUOTE_EXPIRED",
-  "DECIMAL_MISMATCH",
-  "PRICE_RATIO_ABOVE_THRESHOLD",
-  "ORACLE_UNAVAILABLE"
+  "DECIMAL_MISMATCH"
 ]);
+const WARNING_LIQUIDITY_CODES = new Set([
+  "RPC_UNAVAILABLE", "QUOTE_DIVERGENCE", "PRICE_RATIO_ABOVE_THRESHOLD", "ORACLE_UNAVAILABLE"
+]);
+const VALID_LIQUIDITY_SOURCE = /(aerodrome|dexscreener|uniswap|dexpaprika|coinmarketcap|on.?chain|base)/i;
+
+function sourceDescription(liquidity) {
+  const source = typeof liquidity?.source === "string" && liquidity.source.trim() ? liquidity.source.trim() : "source not reported";
+  const verification = typeof liquidity?.verification_status === "string" ? liquidity.verification_status : "UNVERIFIED";
+  return "Source: " + source + "; verification: " + verification + ".";
+}
 
 export function readLiquidityPolicy(liquidity) {
   const policy = liquidity?.policy;
@@ -53,10 +59,8 @@ export function classifyLiquidity(liquidity) {
     .filter(item => typeof item === "string" && item));
   for (const item of evidence) if (HARD_LIQUIDITY_CODES.has(item)) codes.add(item);
   const hard = [...codes].some(item => HARD_LIQUIDITY_CODES.has(item))
-    || liquidity.rpc_available === false || liquidity.block_skew === true
-    || liquidity.quote_expired === true || liquidity.decimal_mismatch === true
-    || liquidity.price_ratio_above_threshold === true
-    || (typeof liquidity.quote_divergence === "number" && liquidity.quote_divergence > 0.01);
+    || liquidity.block_skew === true
+    || liquidity.quote_expired === true || liquidity.decimal_mismatch === true;
   if (hard) {
     return {
       tier: "BLOCKED",
@@ -69,16 +73,17 @@ export function classifyLiquidity(liquidity) {
   if (!policy) {
     return { tier: "BLOCKED", stockStatus: "UNKNOWN", detail: "Liquidity tier settings are missing. Unknown evidence blocks the trade." };
   }
+  const eligible = liquidity.eligible_total_liquidity_usd;
+  const validSource = typeof liquidity.source === "string" && VALID_LIQUIDITY_SOURCE.test(liquidity.source);
   const measured = liquidity.status === "LIQUIDITY_LOW_TIER"
     || liquidity.status === "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS"
     || liquidity.status === "VERIFIED"
     || liquidity.status === "LOW_LIQUIDITY"
     || liquidity.status === "ZERO_LIQUIDITY_REPORTED"
-    || (liquidity.status === "UNVERIFIED" && code === "MISSING_POOL_DEPTH");
+    || (liquidity.status === "UNVERIFIED" && validSource && typeof eligible === "number" && Number.isFinite(eligible) && eligible > 0);
   if (!measured) {
     return { tier: "BLOCKED", stockStatus: "UNKNOWN", detail: "Liquidity status " + (liquidity.status || "missing") + " is not a measured depth tier." };
   }
-  const eligible = liquidity.eligible_total_liquidity_usd;
   if (eligible <= 0 || eligible < policy.lowMinUsd) {
     return { tier: "BLOCKED", stockStatus: "FAIL", detail: "Eligible pool depth " + eligible + " USD is below " + policy.lowMinUsd + " USD, or no usable pool depth was verified." };
   }
@@ -86,14 +91,14 @@ export function classifyLiquidity(liquidity) {
     return {
       tier: "LOW",
       stockStatus: "LOW",
-      detail: "Eligible pool depth " + eligible + " USD is in the low-liquidity band. The buy or sell stays inside the low-tier cap and needs a separate confirmation."
+      detail: "Eligible pool depth " + eligible + " USD is in the low-liquidity band. " + sourceDescription(liquidity) + " The buy or sell stays inside the low-tier cap and needs a separate confirmation."
     };
   }
-  return { tier: "NORMAL", stockStatus: "PASS", detail: "Eligible pool depth " + eligible + " USD meets the normal tier." };
+  return { tier: "NORMAL", stockStatus: "PASS", detail: "Eligible pool depth " + eligible + " USD meets the normal tier. " + sourceDescription(liquidity) };
 }
 
 export function appendLiquidityTierChecks(check, {
-  liquidity, amountUsd, slippageBps, buyAmount, minBuyAmount, acknowledged, expiresAt, now = Date.now()
+  liquidity, amountUsd, slippageBps, buyAmount, minBuyAmount, acknowledged, riskAcknowledged = false, expiresAt, now = Date.now()
 } = {}) {
   const classified = classifyLiquidity(liquidity);
   const policy = readLiquidityPolicy(liquidity);
@@ -105,6 +110,20 @@ export function appendLiquidityTierChecks(check, {
   if (typeof expiresAt === "string") {
     if (!Number.isFinite(expiry) || expiry <= now) check("quote_expiry", "FAIL", "The quote has expired. Fetch a new one.");
     else check("quote_expiry", "PASS", "The quote expiry is still in the future.");
+  }
+
+  const warningCodes = [...codes].filter(item => WARNING_LIQUIDITY_CODES.has(item));
+  if (liquidity.rpc_available === false) warningCodes.push("RPC_UNAVAILABLE");
+  if (liquidity.price_ratio_above_threshold === true) warningCodes.push("PRICE_RATIO_ABOVE_THRESHOLD");
+  if (typeof liquidity.quote_divergence === "number" && liquidity.quote_divergence > 0.01) warningCodes.push("QUOTE_DIVERGENCE");
+  if (warningCodes.length) {
+    const measured = warningCodes.map(code => {
+      if (code === "QUOTE_DIVERGENCE" && typeof liquidity.quote_divergence === "number") return code + " (" + (liquidity.quote_divergence * 100).toFixed(2) + "%)";
+      return code;
+    });
+    check("liquidity_price_gap", riskAcknowledged === true ? "PASS" : "WARNING",
+      "Liquidity/price evidence warning: " + [...new Set(measured)].join(", ") + ". " + sourceDescription(liquidity) +
+      " This does not by itself block a buy; review and acknowledge the measured gap.");
   }
 
   if (classified?.tier !== "LOW") return classified;
