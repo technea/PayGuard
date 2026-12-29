@@ -217,8 +217,15 @@ export async function verifyLiquidityEvidenceOnChain(tokenAddress, liquidity, re
   const source = liquidity && typeof liquidity === "object" ? liquidity : {};
   const evidence = Array.isArray(source.pool_evidence) ? source.pool_evidence : [];
   const pools = [...new Set(evidence.map(item => lower(item?.pair_address)).filter(pool => ADDRESS_RE.test(pool)))];
+  const providerDepth = Number(source.eligible_total_liquidity_usd ?? source.reported_total_liquidity_usd);
+  const providerSource = typeof source.source === "string" && /(aerodrome|dexscreener|uniswap|dexpaprika|coinmarketcap)/i.test(source.source);
+  const providerFallback = reason => ({
+    ...source,
+    ...(providerDepth > 0 && providerSource ? { verification_status: "AGGREGATOR_REPORTED", provider_claim_only: true } : {}),
+    onchain_verification: { status: "UNVERIFIED", reason }
+  });
   if (!ADDRESS_RE.test(address) || pools.length === 0) {
-    return { ...source, onchain_verification: { status: "UNVERIFIED", reason: "NO_INDEXED_POOL_CANDIDATES" } };
+    return providerFallback("NO_INDEXED_POOL_CANDIDATES");
   }
   try {
     const reader = typeof options.reader === "function" ? options.reader : readOnChainLiquidity;
@@ -228,7 +235,7 @@ export async function verifyLiquidityEvidenceOnChain(tokenAddress, liquidity, re
     const indexedUsd = Number(source.eligible_total_liquidity_usd ?? source.reported_total_liquidity_usd);
     const venue = primaryVenue(chain.get(address), indexedUsd);
     if (!venue || !(venue.liquidity_usd > 0)) {
-      return { ...source, onchain_verification: { status: "UNVERIFIED", reason: "NO_VERIFIED_VENUE_COVERS_MOST_INDEXED_DEPTH", checked_at: new Date(options.now ? options.now() : Date.now()).toISOString() } };
+      return { ...providerFallback("NO_VERIFIED_VENUE_COVERS_MOST_INDEXED_DEPTH"), onchain_verification: { status: "UNVERIFIED", reason: "NO_VERIFIED_VENUE_COVERS_MOST_INDEXED_DEPTH", checked_at: new Date(options.now ? options.now() : Date.now()).toISOString() } };
     }
     const normalMinUsd = Number(source.policy?.normal_min_usd ?? 200_000);
     const lowMinUsd = Number(source.policy?.low_min_usd ?? 0);
@@ -270,6 +277,6 @@ export async function verifyLiquidityEvidenceOnChain(tokenAddress, liquidity, re
       }
     };
   } catch (error) {
-    return { ...source, onchain_verification: { status: "UNVERIFIED", reason: error?.name === "AbortError" ? "BASE_RPC_TIMEOUT" : "BASE_RPC_UNAVAILABLE" } };
+    return providerFallback(error?.name === "AbortError" ? "BASE_RPC_TIMEOUT" : "BASE_RPC_UNAVAILABLE");
   }
 }
