@@ -170,6 +170,10 @@ export function evaluateStockShieldSecurityGate({ stockAddress, inspection, cont
       (pauseEvidence.transfer_paused === true || (pauseFeatures ? pauseFeatures.includes("TRANSFER") : audit.body.paused === true)) ||
     !pauseEvidence && audit.body.paused === true
   ));
+  const pauseEvidenceConflict = Boolean(audit.valid && pauseEvidence &&
+    typeof audit.body.paused === "boolean" &&
+    ((pauseEvidence.status === "VERIFIED_PAUSED" && audit.body.paused !== true) ||
+      (pauseEvidence.status === "VERIFIED_UNPAUSED" && audit.body.paused !== false)));
   const b20TransferPaused = b20Bound && (
     b20Transfer.status === "VERIFIED_PAUSED" ||
     b20Pause.transfer_paused === true ||
@@ -194,13 +198,15 @@ export function evaluateStockShieldSecurityGate({ stockAddress, inspection, cont
   const taxesValid = taxNumber(restrictions?.buy_tax_pct) && taxNumber(restrictions?.sell_tax_pct);
   const highTax = taxesValid && (restrictions.buy_tax_pct >= HIGH_TRANSFER_TAX_PCT || restrictions.sell_tax_pct >= HIGH_TRANSFER_TAX_PCT);
   const lowTax = taxesValid && (restrictions.buy_tax_pct > 0 || restrictions.sell_tax_pct > 0);
-  if (b20TransferPaused || contractTransferPaused || legacyPaused || authorizationRestricted || confirmedTransferRestriction || highTax) {
+  if (b20TransferPaused || contractTransferPaused || legacyPaused || pauseEvidenceConflict || authorizationRestricted || confirmedTransferRestriction || highTax) {
     add("token_restrictions", "FAIL",
-      b20TransferPaused || contractTransferPaused || legacyPaused
-        ? "A verified Base transfer pause is active."
-        : authorizationRestricted || confirmedTransferRestriction
-          ? "A confirmed transfer or authorization restriction was reported."
-          : "A confirmed buy or sell tax is at or above " + HIGH_TRANSFER_TAX_PCT + "%.");
+      pauseEvidenceConflict
+        ? "Pause status and pause-feature evidence conflict; transfer availability is not trusted."
+        : b20TransferPaused || contractTransferPaused || legacyPaused
+          ? "A verified Base transfer pause is active."
+          : authorizationRestricted || confirmedTransferRestriction
+            ? "A confirmed transfer or authorization restriction was reported."
+            : "A confirmed buy or sell tax is at or above " + HIGH_TRANSFER_TAX_PCT + "%.");
   } else if (!restrictions || typeof restrictions.paused !== "boolean" || !taxesValid) {
     add("token_restrictions", "WARNING", "Pause or transfer-tax check not completed. Reason: required contract evidence or numeric tax values are missing; no zero-tax or unpaused claim is made. Review and acknowledge.");
   } else if (nonTransferPause) {
