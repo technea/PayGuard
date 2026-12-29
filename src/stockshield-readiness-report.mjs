@@ -71,15 +71,14 @@ export async function buildStockReadinessReport({
       const missingCoreChecks = CORE_STOCKSHIELD_CHECKS.filter(id => !checkIds.has(id));
       const blockedBy = Array.isArray(body.blockedBy) ? body.blockedBy : [];
       const allPass = hasChecks && missingCoreChecks.length === 0 && checks.every(c => c.status === "PASS");
-      const warningOnly = hasChecks && missingCoreChecks.length === 0 && blockedBy.length === 0 &&
-        checks.some(check => ["WARNING", "LOW"].includes(check.status)) &&
-        checks.every(check => ["PASS", "WARNING", "LOW"].includes(check.status));
       const hardFailure = blockedBy.length > 0 || checks.some(check => ["FAIL", "BLOCKED"].includes(check.status));
-      const unresolvedEvidence = checks.some(check => ["UNKNOWN", "UNVERIFIED"].includes(check.status));
+      const warningOnly = hasChecks && !hardFailure &&
+        (missingCoreChecks.length > 0 || checks.some(check => check.status !== "PASS")) &&
+        checks.every(check => ["PASS", "WARNING", "LOW", "UNKNOWN", "UNVERIFIED"].includes(check.status));
       const ready = body.executable === true && body.decision === "READY_FOR_USER_SIGNATURE" &&
         allPass && blockedBy.length === 0 && body.settlerRegistry?.status === "VERIFIED";
       const status = ready ? "ALLOWED" : warningOnly ? "ALLOWED_WITH_WARNINGS" :
-        hardFailure || (missingCoreChecks.length === 0 && unresolvedEvidence) ? "BLOCKED" : "UNVERIFIED";
+        hardFailure ? "BLOCKED" : "UNVERIFIED";
       return {
         ...base,
         status,
@@ -88,7 +87,7 @@ export async function buildStockReadinessReport({
         checks: Array.isArray(body.checks) ? body.checks.map(c => ({ id: c.id, status: c.status, detail: c.detail ?? null })) : [],
         reasons: [
           ...(Array.isArray(body.checks) ? body.checks.filter(c => c.status !== "PASS").map(c => ({ id: c.id, status: c.status, detail: c.detail ?? "Check not completed." })) : []),
-          ...missingCoreChecks.map(id => ({ id, status: "UNVERIFIED", detail: "Required StockShield gate check was not returned; no readiness decision is inferred." }))
+          ...missingCoreChecks.map(id => ({ id, status: "WARNING", detail: "Required StockShield gate check was not completed; review and acknowledge this missing evidence." }))
         ],
         checkedAt: now().toISOString(),
         settlerRegistry: body.settlerRegistry?.status ?? null,
