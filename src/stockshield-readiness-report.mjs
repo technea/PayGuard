@@ -100,7 +100,7 @@ export async function buildStockReadinessReport({
       const riskWarningNeedsAcknowledgement = checks.some(check =>
         check.status === "WARNING" &&
         ["stock_oracle", "stock_market_manipulation", "stock_contract_security", "stock_executable_exit",
-          "token_restrictions", "open_market_nav_price", "liquidity_price_gap"].includes(check.id) &&
+          "token_restrictions", "open_market_nav_price"].includes(check.id) &&
         !(check.id === "stock_oracle" && marketClosedConfirmationPresent)
       );
       if (riskWarningNeedsAcknowledgement) requireCheck("risk_evidence_confirmation");
