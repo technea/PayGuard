@@ -138,10 +138,15 @@ test("unverified or mismatching stock contract blocks", async () => {
   }
 });
 
-test("liquidity risk blocks; NAV and manipulation signals require acknowledgement", async () => {
-  const liquidity = await decide({ inspection: verifiedInspection({ liquidity: { status: "RISK_DETECTED" } }), ack: true });
-  assert.equal(liquidity.executable, false);
-  assert.ok(liquidity.blockedBy.includes("stock_liquidity"));
+test("liquidity evidence is warning-only; NAV and manipulation signals require acknowledgement", async () => {
+  const liquidity = await decide({
+    inspection: verifiedInspection({ liquidity: { status: "RISK_DETECTED" } }),
+    lowLiquidityAcknowledged: true,
+    riskWarningsAcknowledged: true
+  });
+  assert.equal(liquidity.executable, true);
+  assert.equal(status(liquidity, "stock_liquidity"), "LOW");
+  assert.ok(!liquidity.blockedBy.includes("stock_liquidity"));
   for (const dim of ["oracle", "market_manipulation"]) {
     const d = await decide({ inspection: verifiedInspection({ [dim]: { status: "RISK_DETECTED" } }), ack: false });
     assert.equal(d.decision, "WARNING", dim);
@@ -476,7 +481,9 @@ test("high depth warns on a bad price but blocks paused tokens and high transfer
   });
   const priced = await decide({ inspection: badPrice, lowLiquidityAcknowledged: true });
   assert.equal(priced.executable, false);
-  assert.equal(status(priced, "stock_liquidity"), "UNKNOWN");
+  assert.equal(status(priced, "stock_liquidity"), "LOW");
+  assert.ok(!priced.blockedBy.includes("stock_liquidity"));
+  assert.equal(status(priced, "liquidity_price_gap"), "WARNING");
 
   const pausedAudit = contractAudit();
   pausedAudit.body.paused = true;
