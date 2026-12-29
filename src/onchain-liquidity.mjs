@@ -208,6 +208,51 @@ export const primaryVenue = (chain, indexedUsd) =>
   [chain?.aerodrome, chain?.uniswap].find(venue => venue && coversMostLiquidity(venue.liquidity_usd, indexedUsd)) || null;
 
 /**
+ * Combine verified Aerodrome and Uniswap v3 pools (deduplicated by pool address)
+ * so multi-venue depth is never under-reported.
+ */
+export function aggregateVerifiedVenues(chain, indexedUsd) {
+  const venues = [chain?.aerodrome, chain?.uniswap].filter(Boolean);
+  if (!venues.length) return null;
+  const seenPools = new Set();
+  const pools = [];
+  const usedDexes = [];
+  let latestCheckedAt = null;
+  for (const venue of venues) {
+    let addedForVenue = false;
+    for (const pool of Array.isArray(venue.pools) ? venue.pools : []) {
+      const addr = lower(pool?.pool_address);
+      if (!ADDRESS_RE.test(addr) || seenPools.has(addr)) continue;
+      seenPools.add(addr);
+      pools.push(pool);
+      addedForVenue = true;
+    }
+    if (addedForVenue) {
+      usedDexes.push(venue.dex);
+      if (venue.checked_at && (!latestCheckedAt || venue.checked_at > latestCheckedAt)) {
+        latestCheckedAt = venue.checked_at;
+      }
+    }
+  }
+  if (!pools.length) return null;
+  const liquidityUsd = roundUsd(pools.reduce((sum, pool) => sum + (Number(pool.liquidity_usd) || 0), 0));
+  if (!coversMostLiquidity(liquidityUsd, indexedUsd)) return null;
+  const hasAerodrome = usedDexes.includes("aerodrome");
+  const hasUniswap = usedDexes.includes("uniswap");
+  const source = hasAerodrome && hasUniswap
+    ? "Aerodrome & Uniswap v3 Base on-chain"
+    : hasAerodrome ? "Aerodrome Base on-chain" : "Uniswap v3 Base on-chain";
+  return {
+    dex: hasAerodrome ? "aerodrome" : "uniswap",
+    source,
+    liquidity_usd: liquidityUsd,
+    pool_count: pools.length,
+    pools,
+    checked_at: latestCheckedAt
+  };
+}
+
+/**
  * Prefer independently verified Base reserves when they cover most of the indexed
  * eligible depth. Otherwise preserve the provider observation as a labelled fallback.
  * This normalizer is shared by the directory and transaction preflight.
@@ -239,18 +284,22 @@ export async function verifyLiquidityEvidenceOnChain(tokenAddress, liquidity, re
     const eligibleIndexedUsd = Number(source.eligible_total_liquidity_usd);
     const reportedIndexedUsd = Number(source.reported_total_liquidity_usd);
     const indexedUsd = eligibleIndexedUsd > 0 ? eligibleIndexedUsd : reportedIndexedUsd > 0 ? reportedIndexedUsd : 0;
-    const venue = primaryVenue(chain.get(address), indexedUsd);
+    const venue = aggregateVerifiedVenues(chain.get(address), indexedUsd);
     if (!venue || !(venue.liquidity_usd > 0)) {
       return { ...providerFallback("NO_VERIFIED_VENUE_COVERS_MOST_INDEXED_DEPTH"), onchain_verification: { status: "UNVERIFIED", reason: "NO_VERIFIED_VENUE_COVERS_MOST_INDEXED_DEPTH", checked_at: new Date(options.now ? options.now() : Date.now()).toISOString() } };
     }
     const normalMinUsd = Number(source.policy?.normal_min_usd ?? 200_000);
-    const lowMinUsd = Number(source.policy?.low_min_usd ?? 0);
-    const tier = venue.liquidity_usd >= normalMinUsd ? "NORMAL" :
-      venue.liquidity_usd > lowMinUsd ? "LOW" : "BLOCKED";
+    const mediumMinUsd = Number(source.policy?.medium_min_usd ?? 100_000);
+    const highMinUsd = Number(source.policy?.high_min_usd ?? 10_000);
+    const tier = !Number.isFinite(venue.liquidity_usd) || venue.liquidity_usd < 0 ? "UNVERIFIED" :
+      venue.liquidity_usd >= normalMinUsd ? "LOW_RISK" :
+      venue.liquidity_usd >= mediumMinUsd ? "MEDIUM_RISK" :
+      venue.liquidity_usd >= highMinUsd ? "HIGH_RISK" : "VERY_HIGH_RISK";
     return {
       ...source,
-      status: tier === "NORMAL" ? "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS" :
-        tier === "LOW" ? "LIQUIDITY_LOW_TIER" : "ZERO_LIQUIDITY_REPORTED",
+      status: tier === "LOW_RISK" ? "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS" :
+        tier === "UNVERIFIED" ? "UNVERIFIED" :
+        venue.liquidity_usd === 0 ? "ZERO_LIQUIDITY_REPORTED" : "LOW_LIQUIDITY",
       liquidity_tier: tier,
       reported_total_liquidity_usd: venue.liquidity_usd,
       eligible_total_liquidity_usd: venue.liquidity_usd,
