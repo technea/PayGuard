@@ -4,9 +4,9 @@
  * is disclosed and requires acknowledgement, while a real executable quote
  * is still required before the wallet step.
  */
-const HARD_LIQUIDITY_CODES = new Set(["BLOCK_SKEW", "QUOTE_EXPIRED", "DECIMAL_MISMATCH"]);
+const HARD_LIQUIDITY_CODES = new Set(["BLOCK_SKEW", "QUOTE_EXPIRED"]);
 const WARNING_LIQUIDITY_CODES = new Set([
-  "RPC_UNAVAILABLE", "QUOTE_DIVERGENCE", "PRICE_RATIO_ABOVE_THRESHOLD", "ORACLE_UNAVAILABLE", "MISSING_POOL_DEPTH"
+  "RPC_UNAVAILABLE", "QUOTE_DIVERGENCE", "PRICE_RATIO_ABOVE_THRESHOLD", "ORACLE_UNAVAILABLE", "MISSING_POOL_DEPTH", "DECIMAL_MISMATCH"
 ]);
 const VALID_LIQUIDITY_SOURCE = /(aerodrome|dexscreener|uniswap|dexpaprika|on.?chain)/i;
 
@@ -60,7 +60,7 @@ export function classifyLiquidity(liquidity) {
     .filter(item => typeof item === "string" && item));
   for (const item of evidence) if (HARD_LIQUIDITY_CODES.has(item)) codes.add(item);
   const hard = [...codes].some(item => HARD_LIQUIDITY_CODES.has(item)) ||
-    liquidity.block_skew === true || liquidity.quote_expired === true || liquidity.decimal_mismatch === true;
+    liquidity.block_skew === true || liquidity.quote_expired === true;
   if (hard) {
     return { tier: "BLOCKED", stockStatus: "UNKNOWN", eligibleUsd: null,
       detail: "Hard quote-integrity check failed (" + ([...codes][0] || "unavailable") + "). This is not a low-liquidity rejection." };
