@@ -1377,10 +1377,6 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
     "Valid stock address, wallet address, positive USDC amount and slippage within " + BUY_MAX_SLIPPAGE_BPS + " bps.");
 
   checks.push(...stockSecurity.checks);
-  if (riskWarningIds.length) check("risk_evidence_confirmation", riskWarningsAcknowledged === true ? "PASS" : "WARNING",
-    riskWarningsAcknowledged === true
-      ? "The user acknowledged every displayed StockShield incomplete/caution evidence item."
-      : "Review each StockShield check-not-completed or caution warning and explicitly acknowledge before wallet review.");
 
   check("quote_data", q.dataStatus === "AVAILABLE" && q.provider === "0x-v2" ? "PASS" : "FAIL", "The 0x quote must be complete (dataStatus AVAILABLE).");
   check("quote_liquidity", n.liquidityAvailable === true ? "PASS" : "FAIL", "0x must report liquidityAvailable = true.");
@@ -1426,8 +1422,15 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
   // A held (market-closed) NAV has its own comparison below; every other case is open market.
   if (!isHeldMarketClosedNav(inspection)) {
     const navPrice = evaluateOpenMarketBuyPrice({ inspection, quote: q, stockAddress, now });
-    check("open_market_nav_price", navPrice.status, navPrice.detail);
+    if (navPrice.status === "WARNING") riskWarningIds.push("open_market_nav_price");
+    check("open_market_nav_price", navPrice.status === "WARNING" && riskWarningsAcknowledged === true ? "PASS" : navPrice.status,
+      navPrice.detail + (navPrice.status === "WARNING" && riskWarningsAcknowledged === true ? " User acknowledgement received." : ""));
   }
+
+  if (riskWarningIds.length) check("risk_evidence_confirmation", riskWarningsAcknowledged === true ? "PASS" : "WARNING",
+    riskWarningsAcknowledged === true
+      ? "The user acknowledged every displayed StockShield incomplete/caution and NAV price warning."
+      : "Review each StockShield check-not-completed, caution or NAV price-gap warning and explicitly acknowledge before wallet review.");
 
   if (marketClosedOracleOnly) {
     check("market_closed_nav_price_confirmation",
