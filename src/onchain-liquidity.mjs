@@ -217,8 +217,8 @@ export async function verifyLiquidityEvidenceOnChain(tokenAddress, liquidity, re
   const source = liquidity && typeof liquidity === "object" ? liquidity : {};
   const evidence = Array.isArray(source.pool_evidence) ? source.pool_evidence : [];
   const pools = [...new Set(evidence.map(item => lower(item?.pair_address)).filter(pool => ADDRESS_RE.test(pool)))];
-  const providerDepth = Number(source.eligible_total_liquidity_usd ?? source.reported_total_liquidity_usd);
-  const providerSource = typeof source.source === "string" && /(aerodrome|dexscreener|uniswap|dexpaprika|coinmarketcap)/i.test(source.source);
+  const providerDepth = Number(source.eligible_total_liquidity_usd);
+  const providerSource = typeof source.source === "string" && /(aerodrome|dexscreener|uniswap|dexpaprika)/i.test(source.source);
   const providerFallback = reason => ({
     ...source,
     ...(providerDepth > 0 && providerSource
