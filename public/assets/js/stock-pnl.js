@@ -1491,9 +1491,11 @@
               : "Quote is eligible, but sell wallet execution is disabled by the deployment feature flag.")
           : "Sale blocked until every required identity, market, allowance, route and simulation check passes."
       ].join("\n");
-      const lowSellReviewable = Boolean(low) && low.acknowledged !== true
-        && !(gate.checks || []).some(check => check.status === "UNKNOWN" || check.status === "FAIL");
-      if (gate.quoteReady || lowSellReviewable) {
+      const hardBlocked = (gate.checks || []).some(check => check.status === "UNKNOWN" || check.status === "FAIL");
+      const lowSellReviewable = Boolean(low) && low.acknowledged !== true && !hardBlocked;
+      const riskWarningsReviewable = !hardBlocked &&
+        (gate.checks || []).some(check => check.id === "risk_evidence_confirmation" && check.status === "WARNING");
+      if (gate.quoteReady || lowSellReviewable || riskWarningsReviewable) {
         latestSellContext = {
           stockAddress: stock.contract_address,
           symbol: stock.symbol,
@@ -1502,13 +1504,14 @@
           decimals: Number(stock.decimals)
         };
       }
-      const executable = gate.quoteReady === true && gate.executionEnabled === true &&
+      const reviewable = gate.quoteReady === true || lowSellReviewable || riskWarningsReviewable;
+      const executable = reviewable && gate.executionEnabled === true &&
         stockBuyFeatureFlags.sellExecutionEnabled === true;
       $sell.classList.toggle("hidden", !executable);
       $sell.disabled = !executable;
       $sellBadge.textContent = gate.quoteReady
         ? (executable ? "READY FOR WALLET REVIEW" : "ELIGIBLE · FLAG OFF")
-        : (gate.decision || "BLOCKED");
+        : (executable ? "RISK ACKNOWLEDGEMENT REQUIRED" : (gate.decision || "BLOCKED"));
       $sellBadge.className = "status " + (executable ? "ok" : "warn");
       setNotice($sellStatus,
         "Sell gate: " + (gate.decision || "UNKNOWN") +
@@ -1547,7 +1550,10 @@
       if (!stock) throw new Error("This stock is no longer present in the supported Coinbase Base directory.");
       const sellAmountAtomic = String(BigInt(parseUnits(context.stockAmount, context.decimals)));
       let gate = await fetchFreshSellGate(stock, context.stockAmount);
-      if (gate.lowLiquidity && !["LOW_RISK", "BLOCKED"].includes(gate.lowLiquidity.tier) && gate.lowLiquidity.acknowledged !== true) {
+      let lowLiquidityAcknowledged = gate.lowLiquidity?.acknowledged === true;
+      let riskWarningsAcknowledged = (gate.checks || []).some(check =>
+        check.id === "risk_evidence_confirmation" && check.status === "PASS");
+      if (gate.lowLiquidity && !["LOW_RISK", "BLOCKED"].includes(gate.lowLiquidity.tier) && !lowLiquidityAcknowledged) {
         const review = gate.lowLiquidity;
         if (!window.confirm([
           "LIQUIDITY RISK WARNING",
@@ -1565,7 +1571,34 @@
         ].join("\n"))) {
           throw new Error("Liquidity risk acknowledgement declined. No sell transaction was sent.");
         }
-        gate = await fetchFreshSellGate(stock, context.stockAmount, { lowLiquidityAcknowledged: true });
+        lowLiquidityAcknowledged = true;
+        gate = await fetchFreshSellGate(stock, context.stockAmount, {
+          lowLiquidityAcknowledged,
+          riskWarningsAcknowledged
+        });
+      }
+      const riskEvidenceWarning = (gate.checks || []).find(check =>
+        check.id === "risk_evidence_confirmation" && check.status === "WARNING");
+      if (riskEvidenceWarning) {
+        const pendingWarnings = (gate.checks || []).filter(check =>
+          check.status === "WARNING" &&
+          !["risk_evidence_confirmation", "low_liquidity_confirmation"].includes(check.id));
+        if (!window.confirm([
+          "STOCKSHIELD RISK / INCOMPLETE-EVIDENCE WARNING",
+          "",
+          "Stock: " + context.symbol + " · Sell: " + context.stockAmount,
+          ...pendingWarnings.map(check => check.id + ": " + check.detail),
+          "",
+          "These warnings do not by themselves reject the sale. All hard contract, identity, pause, quote and transaction checks remain active.",
+          "Acknowledge these StockShield warnings before wallet review?"
+        ].join("\n"))) {
+          throw new Error("StockShield risk acknowledgement declined. No sell transaction was sent.");
+        }
+        riskWarningsAcknowledged = true;
+        gate = await fetchFreshSellGate(stock, context.stockAmount, {
+          lowLiquidityAcknowledged,
+          riskWarningsAcknowledged
+        });
       }
       helpers.assertReadySellGate(gate, {
         walletAddress, stockAddress: context.stockAddress, sellAmountAtomic
@@ -1628,9 +1661,10 @@
         if (!allowance.exact) {
           throw new Error("Base did not report the exact requested stock-token allowance. Sale blocked.");
         }
-        gate = await fetchFreshSellGate(stock, context.stockAmount, gate.lowLiquidity && !["LOW_RISK", "BLOCKED"].includes(gate.lowLiquidity.tier) ? {
-          lowLiquidityAcknowledged: gate.lowLiquidity.acknowledged === true
-        } : {});
+        gate = await fetchFreshSellGate(stock, context.stockAmount, {
+          lowLiquidityAcknowledged,
+          riskWarningsAcknowledged
+        });
         helpers.assertReadySellGate(gate, {
           walletAddress, stockAddress: context.stockAddress, sellAmountAtomic
         });
