@@ -1336,40 +1336,45 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
   const outer = decoded?.decoded && typeof decoded.decoded === "object" ? decoded.decoded : null;
   const settler = outer?.settlerExecute && typeof outer.settlerExecute === "object" ? outer.settlerExecute : null;
   const originalStockSecurity = evaluateStockShieldSecurityGate({ stockAddress, inspection, contractSecurity });
-  const riskWarningIds = originalStockSecurity.checks.filter(item => item.status === "WARNING").map(item => item.id);
-  const acknowledgedStockSecurity = {
-    ...originalStockSecurity,
-    status: originalStockSecurity.blockedBy.length ? "BLOCKED" : (riskWarningIds.length && !riskWarningsAcknowledged ? "WARNING" : "PASS"),
-    checks: originalStockSecurity.checks.map(item => item.status === "WARNING" && riskWarningsAcknowledged
-      ? { ...item, acknowledged: true, detail: item.detail + " User acknowledgement received." }
-      : item)
-  };
+  const originalLiquidityCheck = originalStockSecurity.checks.find(item => item.id === "stock_liquidity");
+  const liquidityIntegrityFailure = originalLiquidityCheck?.status === "UNKNOWN" &&
+    /hard quote-integrity check failed/i.test(originalLiquidityCheck.detail || "");
+  // Liquidity coverage/valuation is a disclosure, not an execution gate. The
+  // executable 0x quote below independently proves whether a route exists.
+  const securityChecks = originalStockSecurity.checks.map(item =>
+    item.id === "stock_liquidity" && item.status === "UNKNOWN" && !liquidityIntegrityFailure
+      ? { ...item, status: "WARNING", detail: item.detail + " Liquidity uncertainty is warning-only; a firm executable 0x quote is still required." }
+      : item
+  );
+  const securityBlockedBy = originalStockSecurity.blockedBy.filter(id =>
+    id !== "stock_liquidity" || liquidityIntegrityFailure
+  );
+  const normalizedStockSecurity = { ...originalStockSecurity, checks: securityChecks, blockedBy: securityBlockedBy };
+  const riskWarningIds = securityChecks.filter(item => item.status === "WARNING").map(item => item.id);
   const marketClosedPriceCheck = evaluateMarketClosedBuyPrice({
     inspection, quote: q, stockAddress, expectedSellAmount: sellAmount, env: marketClosedPriceEnv, now
   });
-  // The holiday NAV exception applies when the held oracle is UNKNOWN and every other
-  // StockShield security check passes, except that stock liquidity may remain UNKNOWN.
-  // Only the oracle check is rewritten; an UNKNOWN liquidity check stays UNKNOWN and keeps
-  // the buy BLOCKED. Liquidity FAIL/risk and any other UNKNOWN or FAIL are not eligible.
   const marketClosedOracleOnly = marketClosedPriceCheck.status === "WARNING" &&
-    originalStockSecurity.checks.some(item => item.id === "stock_oracle" && ["UNKNOWN", "WARNING"].includes(item.status)) &&
-    originalStockSecurity.checks.every(item => item.id === "stock_oracle"
+    securityChecks.some(item => item.id === "stock_oracle" && ["UNKNOWN", "WARNING"].includes(item.status)) &&
+    securityChecks.every(item => item.id === "stock_oracle"
       ? ["UNKNOWN", "WARNING"].includes(item.status)
-      : (["PASS", "WARNING"].includes(item.status) || (item.id === "stock_liquidity" && (item.status === "UNKNOWN" || item.status === "LOW"))));
+      : item.id === "stock_liquidity"
+        ? !liquidityIntegrityFailure && ["PASS", "WARNING", "LOW", "UNKNOWN"].includes(item.status)
+        : ["PASS", "WARNING", "LOW"].includes(item.status));
   const effectiveRiskWarningsAcknowledged = riskWarningsAcknowledged === true;
   const finalStockSecurity = {
-    ...originalStockSecurity,
-    status: originalStockSecurity.blockedBy.length ? "BLOCKED" :
+    ...normalizedStockSecurity,
+    status: securityBlockedBy.length ? "BLOCKED" :
       (riskWarningIds.length && !effectiveRiskWarningsAcknowledged ? "WARNING" : "PASS"),
-    checks: originalStockSecurity.checks.map(item => item.status === "WARNING" && effectiveRiskWarningsAcknowledged
+    checks: securityChecks.map(item => item.status === "WARNING" && effectiveRiskWarningsAcknowledged
       ? { ...item, acknowledged: true, detail: item.detail + " User acknowledgement received." }
       : item)
   };
   const stockSecurity = marketClosedOracleOnly
     ? {
         ...finalStockSecurity,
-        status: originalStockSecurity.blockedBy.length ? "BLOCKED" : (effectiveRiskWarningsAcknowledged ? "PASS" : "WARNING"),
-        blockedBy: originalStockSecurity.blockedBy,
+        status: securityBlockedBy.length ? "BLOCKED" : (effectiveRiskWarningsAcknowledged ? "PASS" : "WARNING"),
+        blockedBy: securityBlockedBy,
         checks: finalStockSecurity.checks.map(item => item.id === "stock_oracle"
           ? { ...item, status: "PASS", detail: "Issuer NAV is held for the exact market-closed state. The firm 0x quote is within the configured NAV difference limit; explicit user confirmation is still required." }
           : item)
