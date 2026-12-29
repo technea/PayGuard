@@ -102,9 +102,12 @@ export function appendLiquidityTierChecks(check, {
 } = {}) {
   const classified = classifyLiquidity(liquidity);
   const policy = readLiquidityPolicy(liquidity);
+  const source = liquidity && typeof liquidity === "object" ? liquidity : {};
+  const sourceCodes = new Set([source.failure_code, ...(Array.isArray(source.failure_codes) ? source.failure_codes : []),
+    ...(Array.isArray(source.evidence) ? source.evidence : [])].filter(item => typeof item === "string" && item));
   const hard = classified?.tier === "BLOCKED" && classified.stockStatus !== "FAIL";
   if (hard) check("liquidity_hard_stop", "UNKNOWN", classified.detail);
-  else check("liquidity_hard_stop", "PASS", "No hard liquidity, decimal, RPC, quote-divergence or price-ratio failure was reported.");
+  else check("liquidity_hard_stop", "PASS", "No hard liquidity, decimal, block-skew or quote-expiry failure was reported.");
 
   const expiry = typeof expiresAt === "string" ? Date.parse(expiresAt) : NaN;
   if (typeof expiresAt === "string") {
@@ -112,17 +115,17 @@ export function appendLiquidityTierChecks(check, {
     else check("quote_expiry", "PASS", "The quote expiry is still in the future.");
   }
 
-  const warningCodes = [...codes].filter(item => WARNING_LIQUIDITY_CODES.has(item));
-  if (liquidity.rpc_available === false) warningCodes.push("RPC_UNAVAILABLE");
-  if (liquidity.price_ratio_above_threshold === true) warningCodes.push("PRICE_RATIO_ABOVE_THRESHOLD");
-  if (typeof liquidity.quote_divergence === "number" && liquidity.quote_divergence > 0.01) warningCodes.push("QUOTE_DIVERGENCE");
+  const warningCodes = [...sourceCodes].filter(item => WARNING_LIQUIDITY_CODES.has(item));
+  if (source.rpc_available === false) warningCodes.push("RPC_UNAVAILABLE");
+  if (source.price_ratio_above_threshold === true) warningCodes.push("PRICE_RATIO_ABOVE_THRESHOLD");
+  if (typeof source.quote_divergence === "number" && source.quote_divergence > 0.01) warningCodes.push("QUOTE_DIVERGENCE");
   if (warningCodes.length) {
     const measured = warningCodes.map(code => {
-      if (code === "QUOTE_DIVERGENCE" && typeof liquidity.quote_divergence === "number") return code + " (" + (liquidity.quote_divergence * 100).toFixed(2) + "%)";
+      if (code === "QUOTE_DIVERGENCE" && typeof source.quote_divergence === "number") return code + " (" + (source.quote_divergence * 100).toFixed(2) + "%)";
       return code;
     });
     check("liquidity_price_gap", riskAcknowledged === true ? "PASS" : "WARNING",
-      "Liquidity/price evidence warning: " + [...new Set(measured)].join(", ") + ". " + sourceDescription(liquidity) +
+      "Liquidity/price evidence warning: " + [...new Set(measured)].join(", ") + ". " + sourceDescription(source) +
       " This does not by itself block a buy; review and acknowledge the measured gap.");
   }
 
