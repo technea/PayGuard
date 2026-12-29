@@ -226,6 +226,7 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
     buyAmount: normalized.buyAmount,
     minBuyAmount: normalized.minBuyAmount,
     acknowledged: input?.lowLiquidityAcknowledged === true,
+    riskAcknowledged: input?.riskWarningsAcknowledged === true,
     expiresAt: typeof quote?.expiresAt === "string" ? quote.expiresAt : undefined
   });
   const policy = readLiquidityPolicy(liquidity);
@@ -248,11 +249,11 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
   const warnings = checks.filter(item => item.status === "WARNING" && item.acknowledged !== true);
   const quoteReady = failed.length === 0 && unknown.length === 0 && warnings.length === 0;
   const acknowledgementOnly = !quoteReady && failed.length === 0 && unknown.length === 0 && warnings.length > 0
-    && warnings.every(item => ["low_liquidity_confirmation", "risk_evidence_confirmation", "stock_oracle", "stock_market_manipulation", "stock_contract_security", "token_restrictions", "stock_executable_exit"].includes(item.id));
+    && warnings.every(item => ["low_liquidity_confirmation", "risk_evidence_confirmation", "stock_oracle", "stock_market_manipulation", "stock_contract_security", "token_restrictions", "stock_executable_exit", "liquidity_price_gap"].includes(item.id));
   const showQuote = quoteReady || acknowledgementOnly;
   const requiredAcknowledgements = [];
   if (warnings.some(item => item.id === "low_liquidity_confirmation")) requiredAcknowledgements.push("LOW_LIQUIDITY_WARNING");
-  if (warnings.some(item => item.id === "risk_evidence_confirmation")) requiredAcknowledgements.push("STOCKSHIELD_RISK_WARNINGS");
+  if (warnings.some(item => ["risk_evidence_confirmation", "liquidity_price_gap"].includes(item.id))) requiredAcknowledgements.push("STOCKSHIELD_RISK_WARNINGS");
   const approvalRequired = quoteReady && Boolean(normalized.issues?.allowance);
   return {
     statusCode: 200,
