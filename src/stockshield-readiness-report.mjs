@@ -113,16 +113,21 @@ export async function buildStockReadinessReport({
         });
       const allPass = hasChecks && missingCoreChecks.length === 0 && checks.every(check => check.status === "PASS");
       const warningDecision = ["WARNING", "REVIEW", "ACKNOWLEDGEMENT_REQUIRED"].includes(String(body.decision ?? "").toUpperCase());
+      const requiredAcknowledgements = Array.isArray(body.requiredAcknowledgements) ? body.requiredAcknowledgements : null;
+      const noOutstandingAcknowledgements = Array.isArray(requiredAcknowledgements) && requiredAcknowledgements.length === 0;
+      const hasPendingAcknowledgement = Array.isArray(requiredAcknowledgements) && requiredAcknowledgements.length > 0;
       const readyWithLowLiquidity = body.executable === true && body.decision === "READY_FOR_USER_SIGNATURE" &&
+        noOutstandingAcknowledgements &&
         checks.some(check => check.status === "LOW") &&
         checks.every(check => ["PASS", "LOW"].includes(check.status));
       const warningOnly = hasChecks && missingCoreChecks.length === 0 && !hardFailure &&
         body.settlerRegistry?.status === "VERIFIED" &&
-        ((warningDecision && body.executable !== true) || readyWithLowLiquidity) &&
+        ((warningDecision && body.executable !== true && hasPendingAcknowledgement) || readyWithLowLiquidity) &&
         checks.some(check => ["WARNING", "LOW"].includes(check.status)) &&
         checks.every(check => ["PASS", "WARNING", "LOW"].includes(check.status));
       const ready = body.executable === true && body.decision === "READY_FOR_USER_SIGNATURE" &&
-        allPass && !hardFailure && blockedBy.length === 0 && body.settlerRegistry?.status === "VERIFIED";
+        noOutstandingAcknowledgements && allPass && !hardFailure && blockedBy.length === 0 &&
+        body.settlerRegistry?.status === "VERIFIED";
       const status = ready ? "ALLOWED" : warningOnly ? "ALLOWED_WITH_WARNINGS" : "BLOCKED";
       return {
         ...base,
