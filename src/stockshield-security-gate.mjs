@@ -83,8 +83,9 @@ export function evaluateStockShieldSecurityGate({ stockAddress, inspection, cont
   const add = (id, status, detail) => checks.push({ id, status, detail });
 
   add("stock_identity",
-    expected && authenticity.status === "VERIFIED" && address(registered.address) === expected ? "PASS" : "FAIL",
-    "The exact requested Base stock contract must match the VERIFIED Coinbase tokenized-stock registry record.");
+    expected && authenticity.status === "VERIFIED" && authenticity.chain_id === 8453 &&
+      address(authenticity.token_address) === expected && address(registered.address) === expected ? "PASS" : "FAIL",
+    "The exact requested Base contract, authenticity token address, chain ID 8453 and registered Coinbase address must all match.");
 
   for (const [key, label] of [
     ["liquidity", "liquidity"],
