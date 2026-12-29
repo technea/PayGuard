@@ -208,7 +208,7 @@ test("sell quote preparation obtains a real quote when liquidity evidence is una
     }
   );
   assert.equal(result.body.quoteReady, false);
-  assert.equal(result.body.decision, "WARNING");
+  assert.equal(result.body.decision, "WARNING", JSON.stringify({ blockedBy: result.body.blockedBy, checks: result.body.checks.filter(item => ["UNKNOWN", "FAIL", "WARNING"].includes(item.status)) }));
   assert.ok(result.body.requiredAcknowledgements.includes("LOW_LIQUIDITY_WARNING"));
   assert.ok(["LOW", "WARNING"].includes(result.body.checks.find(item => item.id === "stock_liquidity").status));
   assert.ok(!result.body.blockedBy.includes("stock_liquidity"));
