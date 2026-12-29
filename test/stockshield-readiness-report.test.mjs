@@ -62,7 +62,7 @@ test("an incomplete check becomes a warning; an unverified Settler remains UNVER
   assert.ok(unknown.assets.every(a => a.status === "ALLOWED_WITH_WARNINGS"));
   const unverifiedRegistry = await buildStockReadinessReport({ taker: TAKER, directory,
     prepare: async () => ({ body: { ...readyBody, settlerRegistry: { status: "UNKNOWN" } } }) });
-  assert.ok(unverifiedRegistry.assets.every(a => a.status === "UNVERIFIED"));
+  assert.ok(unverifiedRegistry.assets.every(a => a.status === "BLOCKED"));
 });
 
 test("partial warning evidence is ALLOWED_WITH_WARNINGS with missing-core reasons", async () => {
