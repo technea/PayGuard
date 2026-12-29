@@ -1508,8 +1508,19 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
       ? { ...marketClosedPriceCheck, acknowledged: marketClosedPriceAcknowledged === true }
       : (marketClosedPriceCheck.status === "NOT_APPLICABLE" ? null : marketClosedPriceCheck),
     approval,
-    transaction: executable ? { to: tx.to, data: tx.data, value: "0", gas: tx.gas } : null,
-    quote: { sellToken: n.sellToken || null, buyToken: n.buyToken || null, sellAmount: n.sellAmount || null, buyAmount: n.buyAmount || null, minBuyAmount: n.minBuyAmount || null, slippageBps: Number.isInteger(slippageBps) ? slippageBps : null },
+    transaction: executable ? {
+      to: tx.to, data: tx.data, value: "0", gas: tx.gas, gasPrice: tx.gasPrice || null
+    } : null,
+    quote: {
+      sellToken: n.sellToken || null,
+      buyToken: n.buyToken || null,
+      sellAmount: n.sellAmount || null,
+      buyAmount: n.buyAmount || null,
+      minBuyAmount: n.minBuyAmount || null,
+      slippageBps: Number.isInteger(slippageBps) ? slippageBps : null,
+      gas: tx.gas || null,
+      gasPrice: tx.gasPrice || null
+    },
     settlerRegistry: settlerRegistry || { status: "UNKNOWN", verified: false, reason: "No Settler registry validation was supplied." },
     quotedAt: new Date(now).toISOString(),
     expiresAt: new Date(now + BUY_QUOTE_VALIDITY_SECONDS * 1000).toISOString(),
