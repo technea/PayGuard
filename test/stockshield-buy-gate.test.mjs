@@ -66,12 +66,12 @@ const contractAudit = (status = "NO_CONTRACT_RISK_SIGNAL_DETECTED", tokenAddress
 async function decide({
   payload = zeroExPayload(), inspection = verifiedInspection(), contractSecurity = contractAudit(),
   ack = false, settlerRegistry = verifiedRegistry(), slippageBps = 100, amount = AMOUNT,
-  marketClosedPriceAcknowledged = false, marketClosedPriceEnv = process.env, lowLiquidityAcknowledged = false
+  marketClosedPriceAcknowledged = false, marketClosedPriceEnv = process.env, lowLiquidityAcknowledged = false, riskWarningsAcknowledged
 } = {}) {
   return evaluateBuyExecutability({
     stockAddress: STOCK, sellAmount: amount, taker: TAKER, slippageBps,
     inspection, contractSecurity, quote: await quoteFor(payload, amount), settlerRegistry,
-    riskWarningsAcknowledged: ack, marketClosedPriceAcknowledged, marketClosedPriceEnv, lowLiquidityAcknowledged
+    riskWarningsAcknowledged: riskWarningsAcknowledged ?? ack, marketClosedPriceAcknowledged, marketClosedPriceEnv, lowLiquidityAcknowledged
   });
 }
 const status = (d, id) => d.checks.find(c => c.id === id)?.status;
