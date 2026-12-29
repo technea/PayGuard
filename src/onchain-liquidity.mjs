@@ -221,7 +221,10 @@ export async function verifyLiquidityEvidenceOnChain(tokenAddress, liquidity, re
     return { ...source, onchain_verification: { status: "UNVERIFIED", reason: "NO_INDEXED_POOL_CANDIDATES" } };
   }
   try {
-    const chain = await readOnChainLiquidity([{ address, pools, referencePriceUsd: Number(referencePriceUsd) }], options);
+    const reader = typeof options.reader === "function" ? options.reader : readOnChainLiquidity;
+    const readOptions = { ...options };
+    delete readOptions.reader;
+    const chain = await reader([{ address, pools, referencePriceUsd: Number(referencePriceUsd) }], readOptions);
     const indexedUsd = Number(source.eligible_total_liquidity_usd ?? source.reported_total_liquidity_usd);
     const venue = primaryVenue(chain.get(address), indexedUsd);
     if (!venue || !(venue.liquidity_usd > 0)) {
