@@ -79,7 +79,7 @@ test("central StockShield gate rejects mismatched authenticity chain and token a
   }
 });
 
-test("central StockShield gate blocks liquidity, oracle and market-manipulation risks", () => {
+test("central StockShield gate blocks zero liquidity but warns on NAV and manipulation signals", () => {
   for (const [key, status] of [
     ["liquidity", "ZERO_LIQUIDITY_REPORTED"],
     ["oracle", "ORACLE_STALE"],
@@ -90,8 +90,13 @@ test("central StockShield gate blocks liquidity, oracle and market-manipulation 
       inspection: inspection({ [key]: { status } }),
       contractSecurity: contractAudit()
     });
-    assert.equal(result.status, "BLOCKED");
-    assert.ok(result.blockedBy.includes("stock_" + key));
+    if (key === "liquidity") {
+      assert.equal(result.status, "BLOCKED");
+      assert.ok(result.blockedBy.includes("stock_" + key));
+    } else {
+      assert.equal(result.status, "WARNING");
+      assert.ok(result.warningIds.includes("stock_" + key));
+    }
   }
 });
 
