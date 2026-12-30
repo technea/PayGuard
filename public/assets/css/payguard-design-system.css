@@ -1207,4 +1207,33 @@ body.pg-unified-workspace .pg-back-home-link .pg-home-label {
   }
 }
 
+/* Unified sidebar brand header typography matching StockShield across all workspaces. */
+body.pg-unified-workspace .pg-workspace-sidebar .pg-sidebar-brand > span {
+  min-width: 0 !important;
+}
+body.pg-unified-workspace .pg-workspace-sidebar .pg-sidebar-brand strong {
+  display: block !important;
+  color: var(--pg-design-ink) !important;
+  font-family: var(--pg-type-display) !important;
+  font-size: 14px !important;
+  font-weight: 650 !important;
+  line-height: 1.25 !important;
+  letter-spacing: 0.01em !important;
+}
+body.pg-unified-workspace .pg-workspace-sidebar .pg-sidebar-brand small {
+  display: block !important;
+  width: auto !important;
+  margin-top: 4px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--pg-design-muted) !important;
+  font-family: var(--pg-type-display) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  line-height: 1.4 !important;
+  letter-spacing: 0.06em !important;
+  text-transform: uppercase !important;
+}
 
