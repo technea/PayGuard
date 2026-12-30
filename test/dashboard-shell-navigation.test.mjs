@@ -28,12 +28,10 @@ test("shared workspace navigation contains every supported module destination", 
   }
 });
 
-test("analysis workspaces use clear route-specific brand descriptions", () => {
-  assert.match(shell, /"\/dashboard": "PHISHING & URL INTELLIGENCE"/);
-  assert.match(shell, /"\/stock-url-analysis": "ISSUER DOMAIN VERIFICATION"/);
-  assert.match(shell, /applySidebarBrandSubtitle\(aside, "\/dashboard"\)/);
-  assert.match(shell, /applySidebarBrandSubtitle\(sidebar, "\/stock-url-analysis"\)/);
-  assert.ok(dashboard.includes("<small>PHISHING &amp; URL INTELLIGENCE</small>"));
+test("analysis workspaces share unified PAYGUARD sidebar brand wording", () => {
+  assert.doesNotMatch(shell, /sidebarBrandSubtitles/);
+  assert.doesNotMatch(shell, /applySidebarBrandSubtitle/);
+  assert.ok(dashboard.includes("<small>WEB3 SECURITY CHECKS</small>"));
   assert.match(stockUrlPage, /<h1>Stock URL Analysis<\/h1>/);
   assert.match(stockUrlPage, /ISSUER VERIFICATION/);
   assert.match(shell, /"\/agent"|\["\/agent"/);
