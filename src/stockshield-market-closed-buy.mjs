@@ -242,6 +242,6 @@ export function evaluateOpenMarketBuyPrice({ inspection, quote, stockAddress, no
   const summary = "0x quote price $" + quotePriceUsd.toFixed(4) + " against NAV $" + navPriceUsd.toFixed(4) +
     " (" + differencePct.toFixed(3) + "%, limit " + MAX_ALLOWED_PRICE_DIFF_PCT + "%).";
   return Math.abs(differencePct) - MAX_ALLOWED_PRICE_DIFF_PCT <= 1e-9
-    ? { status: "PASS", detail: summary }
-    : warn(summary + " Review and acknowledge this price gap before wallet review.");
+    ? { status: "PASS", detail: summary, priceDifferencePct: differencePct }
+    : { ...warn(summary + " Review and acknowledge this price gap before wallet review."), priceDifferencePct: differencePct };
 }

@@ -49,6 +49,14 @@ export function minAmountIsLocked(buyAmount, minBuyAmount, maxSlippageBps) {
   return implied <= maxSlippageBps && minimum >= floor && minimum <= quoted;
 }
 
+/** The four user-facing bands. They label risk; they never reject a buy or a sell. */
+export function riskBand(usd) {
+  if (usd >= 200_000) return { tier: "LOW_RISK", label: "Low Risk" };
+  if (usd >= 100_000) return { tier: "MEDIUM_RISK", label: "Medium Risk" };
+  if (usd >= 10_000) return { tier: "HIGH_RISK", label: "High Risk" };
+  return { tier: "VERY_HIGH_RISK", label: "Very High Risk" };
+}
+
 export function classifyLiquidity(liquidity) {
   if (!liquidity || typeof liquidity !== "object") {
     return { tier: "UNVERIFIED", stockStatus: "LOW", eligibleUsd: null,
@@ -76,16 +84,11 @@ export function classifyLiquidity(liquidity) {
     return { tier: "UNVERIFIED", stockStatus: "LOW", eligibleUsd: null,
       detail: "Liquidity amount is not verified. No dollar value or risk band is invented. A real executable quote and explicit risk acknowledgement are required." };
   }
-  const policy = readLiquidityPolicy(liquidity);
-  if (!policy) {
-    return { tier: "UNVERIFIED", stockStatus: "LOW", eligibleUsd: eligible,
-      detail: "Liquidity risk thresholds are unavailable or invalid. The amount is shown as reported, but no risk category is inferred. Acknowledge the incomplete check." };
-  }
-
   const validSource = typeof liquidity.source === "string" && VALID_LIQUIDITY_SOURCE.test(liquidity.source);
   const verificationStatus = typeof liquidity.verification_status === "string"
     ? liquidity.verification_status.toUpperCase() : "";
-  const validVerification = ["ON_CHAIN_VERIFIED", "AGGREGATOR_REPORTED"].includes(verificationStatus);
+  // Only reserves read on-chain earn a band; a provider figure is shown but stays unverified.
+  const validVerification = verificationStatus === "ON_CHAIN_VERIFIED";
   const measuredStatus = [
     "ZERO_LIQUIDITY_REPORTED", "LIQUIDITY_LOW_TIER", "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS",
     "VERIFIED", "LOW_LIQUIDITY", "UNVERIFIED", "LIQUIDITY_REPORTED", "AGGREGATOR_REPORTED"
@@ -96,18 +99,12 @@ export function classifyLiquidity(liquidity) {
         sourceDescription(liquidity) + " Treat the risk as unverified; do not invent a verified band." };
   }
 
-  let tier;
-  let label;
-  if (eligible >= policy.normalMinUsd) { tier = "LOW_RISK"; label = "Low Risk"; }
-  else if (eligible >= policy.mediumMinUsd) { tier = "MEDIUM_RISK"; label = "Medium Risk"; }
-  else if (eligible >= policy.highMinUsd) { tier = "HIGH_RISK"; label = "High Risk"; }
-  else { tier = "VERY_HIGH_RISK"; label = "Very High Risk"; }
-
+  const { tier, label } = riskBand(eligible);
   const detail = "Eligible liquidity " + eligible + " USD: " + label + ". " + sourceDescription(liquidity) +
-    (eligible < policy.normalMinUsd
+    (eligible < 200_000
       ? " This tier is a warning, not a buy-gate rejection. A real executable quote and separate user acknowledgement are required."
       : " This is a measured depth label, not a guarantee of execution or exit.");
-  return { tier, stockStatus: eligible >= policy.normalMinUsd ? "PASS" : "LOW", eligibleUsd: eligible, detail };
+  return { tier, stockStatus: tier === "LOW_RISK" ? "PASS" : "LOW", eligibleUsd: eligible, detail };
 }
 
 export function appendLiquidityTierChecks(check, {

@@ -43,8 +43,21 @@ function invalid(message, statusCode = 400) {
   };
 }
 
-function blockedBySecurityGate(securityGate, featureFlags) {
-  const identityRejected = securityGate.checks.some(item => item.id === "stock_identity" && item.status === "FAIL");
+/** Why an identity check failed: an unlisted token and an unavailable service are different answers. */
+export function identityError(securityGate, inspection) {
+  if (!securityGate.checks.some(item => item.id === "stock_identity" && item.status === "FAIL")) return null;
+  const authenticity = inspection?.evidence?.authenticity;
+  const evidence = Array.isArray(authenticity?.evidence) ? authenticity.evidence : [];
+  if (!authenticity || evidence.some(code => /UNAVAILABLE|STALE|SUPPLY_INVALID/.test(code))) {
+    return "Stock verification is unavailable right now. Nothing was prepared; try again.";
+  }
+  if (evidence.includes("OFFICIAL_RECORD_HAS_ZERO_TOTAL_SUPPLY")) {
+    return "Coinbase lists this stock, but no tokens have been issued yet.";
+  }
+  return "This token is not in the verified list";
+}
+
+function blockedBySecurityGate(securityGate, featureFlags, inspection) {
   return {
     statusCode: 200,
     body: {
@@ -66,7 +79,7 @@ function blockedBySecurityGate(securityGate, featureFlags) {
       transactionBroadcast: false,
       readOnly: true,
       safetyProof: false,
-      error: identityRejected ? "This token is not in the verified list" : "The central StockShield security gate did not pass. No 0x quote or transaction was prepared."
+      error: identityError(securityGate, inspection) || "The central StockShield security gate did not pass. No 0x quote or transaction was prepared."
     }
   };
 }
@@ -167,7 +180,7 @@ export async function prepareStockBuyQuote(input = {}, options = {}) {
     return true;
   });
   if (blockingIds.length > 0) {
-    return blockedBySecurityGate({ ...stockSecurity, blockedBy: blockingIds }, featureFlags);
+    return blockedBySecurityGate({ ...stockSecurity, blockedBy: blockingIds }, featureFlags, inspection);
   }
 
   const quote = await quoteInspector({

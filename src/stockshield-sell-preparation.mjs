@@ -17,6 +17,7 @@ import { isVerifiedZeroExSettlerRegistryEvidence } from "./zeroex-swap.mjs";
 import { evaluateStockShieldSecurityGate } from "./stockshield-security-gate.mjs";
 import { verifyLiquidityEvidenceOnChain } from "./onchain-liquidity.mjs";
 import { fetchDexScreenerLiquidity } from "./liquidity-aggregator.mjs";
+import { identityError } from "./stockshield-buy-preparation.mjs";
 import { appendLiquidityTierChecks, quoteSlippageBps, readLiquidityPolicy } from "./stockshield-liquidity-policy.mjs";
 import { getStockShieldFeatureFlags } from "./stockshield-feature-flags.mjs";
 
@@ -152,11 +153,9 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
     )
   };
   if (blockingIds.length > 0) {
-    const identityRejected = stockSecurity.checks.some(item => item.id === "stock_identity" && item.status === "FAIL");
     const result = blocked(
-      identityRejected
-        ? "This token is not in the verified list"
-        : "The central StockShield security gate did not pass. Contract, identity and quote-integrity failures remain blocking.",
+      identityError(stockSecurity, inspection) ||
+        "The central StockShield security gate did not pass. Contract, identity and quote-integrity failures remain blocking.",
       200,
       blockingIds
     );
@@ -316,6 +315,10 @@ export async function prepareStockSellQuote(input = {}, options = {}) {
       decision: quoteReady ? (executionEnabled ? "READY_FOR_USER_WALLET_REVIEW" : "QUOTE_READY_FOR_SEPARATE_WALLET_REVIEW") : (acknowledgementOnly ? "WARNING" : "BLOCKED"),
       quoteReady,
       blockedBy: [...failed, ...unknown, ...warnings].map(item => item.id),
+      riskReview: {
+        warningIds: [...new Set([...riskWarningIds, ...checks.filter(item => item.id === "liquidity_price_gap").map(item => item.id)])],
+        priceDifferencePct: null
+      },
       securityGate: normalizedSecurity,
       checks,
       requiredAcknowledgements,

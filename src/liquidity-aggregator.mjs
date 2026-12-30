@@ -719,8 +719,9 @@ export async function resolveStockLiquidity(address, backendBody, {
     if (positive && provider) {
       const normalized = {
         ...backendLiquidity,
+        // A reported total is never promoted to eligible depth.
         eligible_total_liquidity_usd: Number(backendLiquidity.eligible_total_liquidity_usd) > 0
-          ? backendLiquidity.eligible_total_liquidity_usd : formattedBackend.amount,
+          ? backendLiquidity.eligible_total_liquidity_usd : null,
         verification_status: VERIFICATION_STATUS.AGGREGATOR_REPORTED,
         provider_claim_only: true,
         onchain_verification: { status: "UNVERIFIED", reason: "NO_VERIFIED_VENUE_COVERS_MOST_INDEXED_DEPTH" }

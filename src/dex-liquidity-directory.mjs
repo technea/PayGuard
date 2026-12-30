@@ -238,7 +238,6 @@ export async function withDexLiquidity(payload, options = {}) {
     } else if (Number(liquidity.reported_total_liquidity_usd) > 0 &&
         ["", "UNKNOWN", "UNVERIFIED", VERIFICATION_STATUS.ON_CHAIN_VERIFIED].includes(String(liquidity.verification_status || "").toUpperCase()) &&
         typeof liquidity.source === "string" && /(aerodrome|dexscreener|uniswap|dexpaprika|coinmarketcap)/i.test(liquidity.source)) {
-      liquidity.eligible_total_liquidity_usd = Number(liquidity.eligible_total_liquidity_usd) > 0 ? liquidity.eligible_total_liquidity_usd : Number(liquidity.reported_total_liquidity_usd);
       liquidity.verification_status = VERIFICATION_STATUS.AGGREGATOR_REPORTED;
       liquidity.provider_claim_only = true;
       liquidity.onchain_verification = { status: "UNVERIFIED", reason: "NO_VERIFIED_VENUE_COVERS_MOST_INDEXED_DEPTH" };

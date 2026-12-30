@@ -1434,9 +1434,11 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
   check("simulation", simulationOk ? "PASS" : "UNKNOWN", "0x pre-flight simulation must be complete.");
 
   // A held (market-closed) NAV has its own comparison below; every other case is open market.
+  let openMarketDifferencePct = null;
   if (!isHeldMarketClosedNav(inspection)) {
     const navPrice = evaluateOpenMarketBuyPrice({ inspection, quote: q, stockAddress, now });
     if (navPrice.status === "WARNING") riskWarningIds.push("open_market_nav_price");
+    openMarketDifferencePct = navPrice.priceDifferencePct ?? null;
     check("open_market_nav_price", navPrice.status === "WARNING" && riskWarningsAcknowledged === true ? "PASS" : navPrice.status,
       navPrice.detail + (navPrice.status === "WARNING" && riskWarningsAcknowledged === true ? " User acknowledgement received." : ""));
   }
@@ -1526,6 +1528,12 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
     securityGate: stockSecurity,
     checks,
     requiredAcknowledgements,
+    // What the user is acknowledging. A client compares this between quotes and asks again when it changes.
+    riskReview: {
+      warningIds: [...new Set([...riskWarningIds, ...checks.filter(c => c.id === "liquidity_price_gap").map(c => c.id)])],
+      priceDifferencePct: openMarketDifferencePct ??
+        (Number.isFinite(marketClosedPriceCheck.priceDifferencePct) ? marketClosedPriceCheck.priceDifferencePct : null)
+    },
     lowLiquidity,
     marketClosedPriceCheck: marketClosedOracleOnly
       ? { ...marketClosedPriceCheck, acknowledged: marketClosedPriceAcknowledged === true }

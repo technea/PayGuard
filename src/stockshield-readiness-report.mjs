@@ -178,7 +178,7 @@ export async function buildStockReadinessReport({
 
 export function renderStockReadinessMarkdown(report) {
   const lines = [`# Stock readiness (${report.generatedAt})`, "", `Status: ${report.status}` + (report.reason ? ` — ${report.reason}` : "")];
-  if (report.summary) lines.push(`Allowed ${report.summary.allowed} · Allowed with warnings ${report.summary.allowed_with_warnings} · Blocked ${report.summary.blocked} · Unverified ${report.summary.unverified} of ${report.summary.total}`);
+  if (report.summary) lines.push(`Allowed ${report.summary.allowed} · Allowed with warnings ${report.summary.allowed_with_warnings} · Blocked ${report.summary.blocked} of ${report.summary.total}`);
   if (report.requestedSymbolsNotInDirectory?.length) lines.push("Not in Coinbase directory: " + report.requestedSymbolsNotInDirectory.join(", "));
   lines.push("", "| Symbol | Address | Status | Reasons |", "|---|---|---|---|");
   for (const a of report.assets) lines.push(`| ${a.symbol} | ${a.address} | ${a.status} | ${(a.reasons || []).map(r => r.id + ": " + r.status).join(", ") || "—"} |`);

@@ -188,14 +188,14 @@ export function evaluateStockShieldSecurityGate({ stockAddress, inspection, cont
   const restrictions = audit.valid && audit.status !== "UNVERIFIED" ? contractSecurity.body : null;
   const legacyPaused = Boolean(restrictions && !pauseEvidence && restrictions.paused === true);
   const taxNumber = value => typeof value === "number" && Number.isFinite(value) && value >= 0;
-  const transferRestrictionLabels = [
-    ...(Array.isArray(audit.body?.hit_risks) ? contractBody.hit_risks : []),
-    ...(Array.isArray(audit.body?.hit_cautions) ? contractBody.hit_cautions : [])
-  ];
-  const confirmedTransferRestriction = restrictions && (
-    restrictions.transfer_restricted === true || restrictions.can_transfer === false ||
-    transferRestrictionLabels.some(label => /cannot sell|cannot transfer|transfer restricted|blacklist|whitelist|transfer.*(pause|freeze|restrict)/i.test(String(label)))
-  );
+  // A caution naming a capability (blacklist, whitelist, pausable) stays a warning; regulated stock
+  // tokens can carry those. A risk finding, or a caution saying transfers or sells fail, blocks.
+  const hitLabels = list => audit.valid && Array.isArray(list) ? list.map(String) : [];
+  const transferRestricted =
+    hitLabels(contractBody.hit_risks).some(label => /cannot sell|cannot transfer|transfer restricted|blacklist|whitelist|transfer.*(pause|freeze|restrict)/i.test(label)) ||
+    hitLabels(contractBody.hit_cautions).some(label => /cannot (sell|transfer|be (sold|transferred))|transfer restricted/i.test(label));
+  const confirmedTransferRestriction = transferRestricted || Boolean(restrictions &&
+    (restrictions.transfer_restricted === true || restrictions.can_transfer === false));
   const taxesValid = taxNumber(restrictions?.buy_tax_pct) && taxNumber(restrictions?.sell_tax_pct);
   const highTax = taxesValid && (restrictions.buy_tax_pct >= HIGH_TRANSFER_TAX_PCT || restrictions.sell_tax_pct >= HIGH_TRANSFER_TAX_PCT);
   const lowTax = taxesValid && (restrictions.buy_tax_pct > 0 || restrictions.sell_tax_pct > 0);
@@ -208,6 +208,12 @@ export function evaluateStockShieldSecurityGate({ stockAddress, inspection, cont
           : authorizationRestricted || confirmedTransferRestriction
             ? "A confirmed transfer or authorization restriction was reported."
             : "A confirmed buy or sell tax is at or above " + HIGH_TRANSFER_TAX_PCT + "%.");
+  } else if (!(b20Bound && b20Transfer.status === "VERIFIED_CLEAR" ||
+      audit.valid && pauseEvidence?.status === "VERIFIED_UNPAUSED" ||
+      audit.valid && !pauseEvidence && contractBody.paused === false ||
+      nonTransferPause)) {
+    // Transfer availability is a core check: unknown blocks and no acknowledgement clears it.
+    add("token_restrictions", "UNKNOWN", "The transfer pause state could not be verified. This blocks until it is verified.");
   } else if (!restrictions || typeof restrictions.paused !== "boolean" || !taxesValid) {
     add("token_restrictions", "WARNING", "Pause or transfer-tax check not completed. Reason: required contract evidence or numeric tax values are missing; no zero-tax or unpaused claim is made. Review and acknowledge.");
   } else if (nonTransferPause) {
