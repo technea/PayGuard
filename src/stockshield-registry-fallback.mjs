@@ -52,6 +52,7 @@ export function buildStockShieldRegistryFallback(directory, backendStatus, marke
       issuer_reference_name: "Coinbase Tokenized Stocks reference directory",
       reference_data_source: "COINBASE_TOKENIZED_STOCKS_API",
       coinbase_api_exact_match: true,
+      coinbase_listing_status: "VERIFIED",
       reference_price_usd: hasNav ? nav : null,
       reference_price_updated_at: typeof token.nav_price_updated_at === "string" ? token.nav_price_updated_at : null,
       reference_price_status: hasNav ? "REFERENCE_AVAILABLE" : "NOT_REPORTED",
@@ -86,6 +87,58 @@ export function buildStockShieldRegistryFallback(directory, backendStatus, marke
       },
     };
   });
+  const coinbaseAddresses = new Set(eligibleTokens.map(token => token.contract_address.toLowerCase()));
+  const thirdPartyStocks = providerStocks
+    .filter(stock => stock && typeof stock.address === "string" &&
+      /^0x[a-fA-F0-9]{40}$/.test(stock.address) &&
+      !coinbaseAddresses.has(stock.address.toLowerCase()) &&
+      typeof (stock.symbol || stock.ticker) === "string" &&
+      typeof (stock.name || stock.symbol || stock.ticker) === "string")
+    .map(stock => {
+      const symbol = stock.symbol || stock.ticker;
+      const name = stock.name || symbol;
+      const price = stock.dexPriceUsd !== null && stock.dexPriceUsd !== undefined &&
+        Number.isFinite(Number(stock.dexPriceUsd)) && Number(stock.dexPriceUsd) > 0 ? Number(stock.dexPriceUsd) : null;
+      const liquidity = stock.liquidityUsd !== null && stock.liquidityUsd !== undefined &&
+        Number.isFinite(Number(stock.liquidityUsd)) && Number(stock.liquidityUsd) >= 0 ? Number(stock.liquidityUsd) : null;
+      return {
+        symbol, name, underlying_ticker: stock.ticker || symbol,
+        contract_address: stock.address, decimals: Number.isInteger(stock.decimals) ? stock.decimals : null,
+        total_supply: stock.supply ?? null,
+        issuer_reference: "THIRD_PARTY_REFERENCE_ONLY",
+        issuer_reference_freshness: "FRESH",
+        issuer_reference_name: "BStocks public Base market API",
+        reference_data_source: "BSTOCKS_PUBLIC_API",
+        coinbase_api_exact_match: false,
+        coinbase_listing_status: "NOT_IN_COINBASE_POSITIVE_SUPPLY_DIRECTORY",
+        contract_verification_status: "UNVERIFIED",
+        contract_verification_scope: "EXACT_BASE_B20_ONCHAIN_METHODS_AND_POSITIVE_SUPPLY_REQUIRED",
+        third_party_source: "BStocks public Base market API",
+        market_directory_source: "BStocks public market API",
+        market_directory_provider_claim_only: true,
+        market: {
+          status: price !== null ? "LIVE_PRICE_AVAILABLE" : liquidity !== null && liquidity > 0 ? "LIQUIDITY_AVAILABLE" : "UNVERIFIED",
+          token_address: stock.address, chain_id: 8453,
+          price_usd: price, observed_price_usd: price,
+          price_source: price !== null ? "BStocks public market API" : null,
+          volume_24h_usd: stock.volume24hUsd ?? null,
+          price_change_24h_pct: stock.dexChange24hPct ?? null,
+          liquidity: {
+            status: liquidity !== null && liquidity > 0 ? "LIQUIDITY_REPORTED" : liquidity === 0 ? "ZERO_LIQUIDITY_REPORTED" : "UNVERIFIED",
+            reported_total_liquidity_usd: liquidity,
+            eligible_total_liquidity_usd: null,
+            risk_reference_liquidity_usd: liquidity,
+            pool_count: Array.isArray(stock.pools) ? stock.pools.length : null,
+            source: "BStocks public market API",
+            verification_status: liquidity !== null ? "PROVIDER_REPORTED" : "UNVERIFIED",
+            observation_timestamp: marketDirectory?.checked_at || null,
+            provider_claim_only: true,
+            evidence: ["BSTOCKS_THIRD_PARTY_MARKET_REFERENCE"]
+          }
+        }
+      };
+    });
+  stocks.push(...thirdPartyStocks);
   const livePriceCount = stocks.filter((stock) => stock.market.price_usd !== null).length;
   const liquidityCount = stocks.filter((stock) => stock.market.liquidity.reported_total_liquidity_usd !== null).length;
   const hasMarketData = livePriceCount > 0 || liquidityCount > 0;
@@ -99,6 +152,8 @@ export function buildStockShieldRegistryFallback(directory, backendStatus, marke
     market_directory_source: "Independent Base market-data enrichment by exact contract address",
     market_directory_provider_count: providerStocks.length,
     market_directory_matched_count: matchedMarketCount,
+    third_party_only_count: thirdPartyStocks.length,
+    third_party_source: "BStocks public Base market API",
     stocks,
     market_data_status: hasMarketData ? "PARTIAL" : "UNVERIFIED",
     market_data_summary: {
@@ -108,9 +163,10 @@ export function buildStockShieldRegistryFallback(directory, backendStatus, marke
       unverified: stocks.length - Math.max(livePriceCount, liquidityCount),
     },
     checked_at: marketDirectory?.checked_at || directory?.checked_at || new Date().toISOString(),
-    evidence: ["COINBASE_POSITIVE_SUPPLY_DIRECTORY_READ", ...(matchedMarketCount ? ["BASE_MARKET_ENRICHMENT_READ"] : []), "STOCKSHIELD_BACKEND_UNAVAILABLE"],
+    evidence: ["COINBASE_POSITIVE_SUPPLY_DIRECTORY_READ", ...(matchedMarketCount ? ["BASE_MARKET_ENRICHMENT_READ"] : []),
+      ...(thirdPartyStocks.length ? ["BSTOCKS_THIRD_PARTY_ONLY_STOCKS_INCLUDED"] : []), "STOCKSHIELD_BACKEND_UNAVAILABLE"],
     backend_status: backendStatus,
-    warning: "The primary StockShield service is temporarily unavailable. Coinbase positive-supply stocks remain visible; exact Base market-data matches are added when available. Missing prices and pool liquidity remain unavailable and are never estimated.",
+    warning: "Coinbase exact-address matches are issuer-verified. Additional BStocks-only addresses are shown as third-party references, not Coinbase-verified securities; their B20 identity must be checked on-chain. Provider prices and liquidity are reported values, not guaranteed executable depth. Missing prices and liquidity remain unavailable and are never estimated.",
     advisory_only: true,
   };
 }
