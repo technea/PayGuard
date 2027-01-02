@@ -1,7 +1,12 @@
+import { liquidityDisplayLabel } from "./stockshield-liquidity-label.mjs";
 function issuerNameFromDescription(description) {
   if (typeof description !== "string") return null;
   const match = description.match(/\bissued by\s+(.+?)(?=\s+in the\b|[.\n]|$)/i);
   return match?.[1]?.trim() || null;
+}
+
+function reportedZeroSupply(stock) {
+  return stock.supply !== null && stock.supply !== undefined && stock.supply !== "" && Number(stock.supply) === 0;
 }
 
 export function buildStockShieldRegistryFallback(directory, backendStatus, marketDirectory = null) {
@@ -86,7 +91,7 @@ export function buildStockShieldRegistryFallback(directory, backendStatus, marke
           verification_status: hasPositiveLiquidity ? "BSTOCKS_FALLBACK_UNVERIFIED" : "UNKNOWN",
           observation_timestamp: marketDirectory?.checked_at || null,
           provider_claim_only: market && liquidity !== null ? true : null,
-          risk_label: liquidity === null ? "MEDIUM" : liquidity < 100000 ? "HIGH" : "LOW",
+          risk_label: liquidityDisplayLabel(liquidity),
           risk_label_scope: "PROVIDER_REPORTED_LIQUIDITY",
           risk_label_reason: liquidity === null ? "Liquidity unavailable; MEDIUM denotes uncertainty." : liquidity < 100000 ? "Low Liquidity: provider-reported depth is below $100,000." : "Provider-reported depth is at least $100,000; not independently on-chain verified.",
         },
@@ -114,8 +119,8 @@ export function buildStockShieldRegistryFallback(directory, backendStatus, marke
       return {
         symbol, name, underlying_ticker: stock.ticker || symbol,
         contract_address: stock.address, decimals: Number.isInteger(stock.decimals) ? stock.decimals : null,
-        total_supply: stock.supply ?? null, supply_status: "SUPPLY_UNVERIFIED",
-        buy_eligibility_status: "B20_AND_EXECUTABLE_QUOTE_CHECKS_REQUIRED",
+        total_supply: stock.supply ?? null, supply_status: reportedZeroSupply(stock) ? "ZERO_SUPPLY" : "SUPPLY_UNVERIFIED",
+        buy_eligibility_status: reportedZeroSupply(stock) ? "NO_POSITIVE_SUPPLY" : "B20_AND_EXECUTABLE_QUOTE_CHECKS_REQUIRED",
         asset_standard: "B20", asset_standard_status: "ONCHAIN_B20_CHECK_REQUIRED",
         issuer_reference: "THIRD_PARTY_REFERENCE_ONLY",
         issuer_reference_freshness: "FRESH",
@@ -145,7 +150,7 @@ export function buildStockShieldRegistryFallback(directory, backendStatus, marke
             verification_status: liquidity !== null ? "PROVIDER_REPORTED" : "UNVERIFIED",
             observation_timestamp: marketDirectory?.checked_at || null,
             provider_claim_only: true,
-            risk_label: liquidity === null ? "MEDIUM" : liquidity < 100000 ? "HIGH" : "LOW",
+            risk_label: liquidityDisplayLabel(liquidity),
             risk_label_scope: "PROVIDER_REPORTED_LIQUIDITY",
             risk_label_reason: liquidity === null ? "Liquidity unavailable; MEDIUM denotes uncertainty." : liquidity < 100000 ? "Low Liquidity: provider-reported depth is below $100,000." : "Provider-reported depth is at least $100,000; not independently on-chain verified.",
             evidence: ["BSTOCKS_THIRD_PARTY_MARKET_REFERENCE"]

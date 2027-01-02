@@ -4,12 +4,10 @@ import { appendLiquidityTierChecks, classifyLiquidity, quoteSlippageBps } from "
 import { evaluateStockShieldSecurityGate } from "../src/stockshield-security-gate.mjs";
 
 const POLICY = {
-  normal_min_usd: 100000,
+  normal_min_usd: 200000,
   medium_min_usd: 100000,
-  high_min_usd: 100000,
+  high_min_usd: 10000,
   low_min_usd: 0,
-  low_risk_min_usd: 100000,
-  high_risk_max_usd: 100000,
   low_tier_max_usdc: 1000,
   normal_max_slippage_bps: 300,
   low_tier_max_slippage_bps: 300
@@ -24,15 +22,13 @@ function liquidity(eligible, status, extra = {}) {
   };
 }
 
-test("requested liquidity bands classify below 100K HIGH and 100K or more LOW", () => {
+test("four user-facing risk bands use measured eligible liquidity", () => {
   assert.equal(classifyLiquidity(liquidity(200000, "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS")).tier, "LOW_RISK");
-  assert.equal(classifyLiquidity(liquidity(100000, "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS")).tier, "LOW_RISK");
+  assert.equal(classifyLiquidity(liquidity(100000, "LOW_LIQUIDITY")).tier, "MEDIUM_RISK");
   assert.equal(classifyLiquidity(liquidity(99999, "LOW_LIQUIDITY")).tier, "HIGH_RISK");
   assert.equal(classifyLiquidity(liquidity(10000, "LOW_LIQUIDITY")).tier, "HIGH_RISK");
-  assert.equal(classifyLiquidity(liquidity(9999, "LOW_LIQUIDITY")).tier, "HIGH_RISK");
-  const zero = classifyLiquidity(liquidity(0, "ZERO_LIQUIDITY_REPORTED"));
-  assert.equal(zero.tier, "HIGH_RISK");
-  assert.match(zero.detail, /Low Liquidity/);
+  assert.equal(classifyLiquidity(liquidity(9999, "LOW_LIQUIDITY")).tier, "VERY_HIGH_RISK");
+  assert.equal(classifyLiquidity(liquidity(0, "ZERO_LIQUIDITY_REPORTED")).tier, "VERY_HIGH_RISK");
 });
 
 test("missing or aggregator-only liquidity is labelled unverified, never fabricated", () => {
@@ -50,7 +46,7 @@ test("missing or aggregator-only liquidity is labelled unverified, never fabrica
 });
 
 test("every non-low-risk tier requires acknowledgement but has no extra order cap", () => {
-  const book = liquidity(50000, "LOW_LIQUIDITY");
+  const book = liquidity(150000, "LOW_LIQUIDITY");
   const checks = [];
   appendLiquidityTierChecks((id, status, detail) => checks.push({ id, status, detail }), {
     liquidity: book, amountUsd: 900, slippageBps: 100,
@@ -129,7 +125,7 @@ test("security gate treats low, very low and unverified liquidity as warnings, n
     evidence: ["TEST"], paused: false, buy_tax_pct: 0, sell_tax_pct: 0
   }};
   for (const value of [
-    liquidity(50000, "LOW_LIQUIDITY"),
+    liquidity(150000, "LOW_LIQUIDITY"),
     liquidity(5000, "LOW_LIQUIDITY"),
     { status: "UNVERIFIED", policy: POLICY, source: "DexScreener", verification_status: "UNVERIFIED" }
   ]) {

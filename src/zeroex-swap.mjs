@@ -19,6 +19,7 @@ import { evaluateStockShieldSecurityGate } from "./stockshield-security-gate.mjs
 import { verifyZeroExSettlerTarget, ZEROEX_SETTLER_REGISTRY_BASE, ZEROEX_SETTLER_OWNER_OF_SELECTOR, ZEROEX_SETTLER_PREV_SELECTOR } from "./zeroex-settler-registry.mjs";
 import { evaluateMarketClosedBuyPrice, evaluateOpenMarketBuyPrice, isHeldMarketClosedNav } from "./stockshield-market-closed-buy.mjs";
 import { appendLiquidityTierChecks, quoteSlippageBps, readLiquidityPolicy } from "./stockshield-liquidity-policy.mjs";
+import { liquidityDisplayLabel } from "./stockshield-liquidity-label.mjs";
 
 export const ZEROEX_API_BASE_URL = "https://api.0x.org";
 export const ZEROEX_API_VERSION = "v2";
@@ -1491,9 +1492,10 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
       MEDIUM_RISK: "Medium Risk",
       HIGH_RISK: "High Risk",
       VERY_HIGH_RISK: "Very High Risk",
-      UNVERIFIED: "Medium Risk — Liquidity Unverified",
+      UNVERIFIED: "Liquidity Unverified",
       BLOCKED: "Liquidity Evidence Integrity Failure"
     })[tier.tier] || "Liquidity Unverified",
+    liquidityLabel: liquidityDisplayLabel(liquidity?.eligible_total_liquidity_usd ?? liquidity?.reported_total_liquidity_usd),
     warning: tier.detail || "Liquidity is a risk disclosure, not a buy-gate rejection. Review the actual evidence and acknowledge before wallet review.",
     eligibleUsd: typeof liquidity?.eligible_total_liquidity_usd === "number"
       ? liquidity.eligible_total_liquidity_usd : null,
@@ -1508,6 +1510,7 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
   } : {
     tier: "UNVERIFIED",
     riskLabel: "Liquidity Unverified",
+    liquidityLabel: "MEDIUM",
     eligibleUsd: null,
     source: null,
     verificationStatus: "UNVERIFIED",

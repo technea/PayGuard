@@ -90,7 +90,8 @@ export function evaluateStockShieldSecurityGate({ stockAddress, inspection, cont
   const verifiedThirdPartyB20 = Boolean(
     expected && b20Identity.status === "READ" && b20Identity.chain_id === 8453 &&
     address(b20Identity.token_address) === expected && /^[1-9][0-9]*$/.test(b20SupplyRaw) &&
-    ["B20_UI_MULTIPLIER_READ", "B20_SCALED_BALANCE_OF_READ", "ERC20_TOTAL_SUPPLY_READ", "ERC20_DECIMALS_READ"]
+    ["B20_UI_MULTIPLIER_READ", "B20_SCALED_BALANCE_OF_READ", "ERC20_TOTAL_SUPPLY_READ", "ERC20_DECIMALS_READ",
+      "B20_FACTORY_INITIALIZED_CONFIRMED"]
       .every(code => b20IdentityCodes.includes(code))
   );
   const verifiedCoinbaseIdentity = Boolean(

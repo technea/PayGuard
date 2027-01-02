@@ -8,11 +8,7 @@ const HARD_LIQUIDITY_CODES = new Set();
 const WARNING_LIQUIDITY_CODES = new Set([
   "RPC_UNAVAILABLE", "QUOTE_DIVERGENCE", "PRICE_RATIO_ABOVE_THRESHOLD", "ORACLE_UNAVAILABLE", "MISSING_POOL_DEPTH", "DECIMAL_MISMATCH", "BLOCK_SKEW", "QUOTE_EXPIRED"
 ]);
-const VALID_LIQUIDITY_SOURCE = /(aerodrome|dexscreener|uniswap|dexpaprika|on.?chain|bstocks|base markets)/i;
-
-function verificationStatusForLiquidity(liquidity) {
-  return typeof liquidity?.verification_status === "string" ? liquidity.verification_status.toUpperCase() : "";
-}
+const VALID_LIQUIDITY_SOURCE = /(aerodrome|dexscreener|uniswap|dexpaprika|on.?chain)/i;
 
 function sourceDescription(liquidity) {
   const source = typeof liquidity?.source === "string" && liquidity.source.trim() ? liquidity.source.trim() : "source not reported";
@@ -29,27 +25,11 @@ export function readLiquidityPolicy(liquidity) {
   const lowMinUsd = policy.low_min_usd;
   const normalMaxSlippageBps = policy.normal_max_slippage_bps;
   const lowTierMaxSlippageBps = policy.low_tier_max_slippage_bps;
-  const lowRiskMinUsd = policy.low_risk_min_usd;
-  const highRiskMaxUsd = policy.high_risk_max_usd;
   const numbers = [normalMinUsd, mediumMinUsd, highMinUsd, lowMinUsd, normalMaxSlippageBps, lowTierMaxSlippageBps];
   if (!numbers.every(value => typeof value === "number" && Number.isFinite(value))) return null;
-  if (typeof lowRiskMinUsd === "number" && Number.isFinite(lowRiskMinUsd) &&
-      typeof highRiskMaxUsd === "number" && Number.isFinite(highRiskMaxUsd) &&
-      lowRiskMinUsd > 0 && highRiskMaxUsd > 0 && lowRiskMinUsd === highRiskMaxUsd &&
-      lowMinUsd >= 0 && normalMaxSlippageBps >= 0 && lowTierMaxSlippageBps >= normalMaxSlippageBps) {
-    return { normalMinUsd: lowRiskMinUsd, mediumMinUsd: lowRiskMinUsd,
-      highMinUsd: highRiskMaxUsd, lowMinUsd, normalMaxSlippageBps,
-      lowTierMaxSlippageBps, riskBandMode: "TWO_TIER" };
-  }
-  // Keep the requested 100K boundary effective while older backends still
-  // return the legacy four-tier policy shape.
-  if (normalMaxSlippageBps >= 0 && lowTierMaxSlippageBps >= normalMaxSlippageBps && lowMinUsd >= 0) {
-    return { normalMinUsd: 100000, mediumMinUsd: 100000, highMinUsd: 100000,
-      lowMinUsd: 0, normalMaxSlippageBps, lowTierMaxSlippageBps, riskBandMode: "TWO_TIER" };
-  }
   if (!(normalMinUsd > mediumMinUsd && mediumMinUsd > highMinUsd && highMinUsd > lowMinUsd &&
       lowMinUsd >= 0 && normalMaxSlippageBps >= 0 && lowTierMaxSlippageBps >= normalMaxSlippageBps)) return null;
-  return { normalMinUsd, mediumMinUsd, highMinUsd, lowMinUsd, normalMaxSlippageBps, lowTierMaxSlippageBps, riskBandMode: "FOUR_TIER" };
+  return { normalMinUsd, mediumMinUsd, highMinUsd, lowMinUsd, normalMaxSlippageBps, lowTierMaxSlippageBps };
 }
 
 export function quoteSlippageBps(buyAmount, minBuyAmount) {
@@ -91,10 +71,7 @@ export function classifyLiquidity(liquidity) {
       detail: "Liquidity snapshot integrity is incomplete (" + [...codes].join(", ") + "). The reported pool amount is not used to assign a risk band. A real executable 0x quote is required; review and acknowledge this warning." };
   }
 
-  const eligible = typeof liquidity.eligible_total_liquidity_usd === "number"
-    ? liquidity.eligible_total_liquidity_usd
-    : verificationStatusForLiquidity(liquidity) === "PROVIDER_REPORTED"
-      ? liquidity.risk_reference_liquidity_usd : null;
+  const eligible = liquidity.eligible_total_liquidity_usd;
   if (typeof eligible !== "number" || !Number.isFinite(eligible) || eligible < 0) {
     return { tier: "UNVERIFIED", stockStatus: "LOW", eligibleUsd: null,
       detail: "Liquidity amount is not verified. No dollar value or risk band is invented. A real executable quote and explicit risk acknowledgement are required." };
@@ -108,7 +85,7 @@ export function classifyLiquidity(liquidity) {
   const validSource = typeof liquidity.source === "string" && VALID_LIQUIDITY_SOURCE.test(liquidity.source);
   const verificationStatus = typeof liquidity.verification_status === "string"
     ? liquidity.verification_status.toUpperCase() : "";
-  const validVerification = ["ON_CHAIN_VERIFIED", "AGGREGATOR_REPORTED", "PROVIDER_REPORTED"].includes(verificationStatus);
+  const validVerification = ["ON_CHAIN_VERIFIED", "AGGREGATOR_REPORTED"].includes(verificationStatus);
   const measuredStatus = [
     "ZERO_LIQUIDITY_REPORTED", "LIQUIDITY_LOW_TIER", "LIQUIDITY_WITHIN_CONFIGURED_THRESHOLDS",
     "VERIFIED", "LOW_LIQUIDITY", "UNVERIFIED", "LIQUIDITY_REPORTED", "AGGREGATOR_REPORTED"
@@ -121,20 +98,16 @@ export function classifyLiquidity(liquidity) {
 
   let tier;
   let label;
-  if (policy.riskBandMode === "TWO_TIER") {
-    if (eligible >= policy.normalMinUsd) { tier = "LOW_RISK"; label = "Low Risk"; }
-    else { tier = "HIGH_RISK"; label = "High Risk — Low Liquidity"; }
-  } else if (eligible >= policy.normalMinUsd) { tier = "LOW_RISK"; label = "Low Risk"; }
+  if (eligible >= policy.normalMinUsd) { tier = "LOW_RISK"; label = "Low Risk"; }
   else if (eligible >= policy.mediumMinUsd) { tier = "MEDIUM_RISK"; label = "Medium Risk"; }
   else if (eligible >= policy.highMinUsd) { tier = "HIGH_RISK"; label = "High Risk"; }
-  else { tier = "VERY_HIGH_RISK"; label = "Very High Risk — Low Liquidity"; }
+  else { tier = "VERY_HIGH_RISK"; label = "Very High Risk"; }
 
   const detail = "Eligible liquidity " + eligible + " USD: " + label + ". " + sourceDescription(liquidity) +
     (eligible < policy.normalMinUsd
       ? " This tier is a warning, not a buy-gate rejection. A real executable quote and separate user acknowledgement are required."
       : " This is a measured depth label, not a guarantee of execution or exit.");
-  const providerQualifier = verificationStatus === "PROVIDER_REPORTED" ? " Provider-reported liquidity; not independently on-chain verified." : "";
-  return { tier, stockStatus: eligible >= policy.normalMinUsd ? "PASS" : "LOW", eligibleUsd: eligible, detail: detail + providerQualifier };
+  return { tier, stockStatus: eligible >= policy.normalMinUsd ? "PASS" : "LOW", eligibleUsd: eligible, detail };
 }
 
 export function appendLiquidityTierChecks(check, {

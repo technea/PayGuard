@@ -102,7 +102,7 @@ test("exact-address Base B20 tokens outside Coinbase are warning-only, not ident
       authenticity: { status: "UNVERIFIED", chain_id: 8453, token_address: STOCK, registered_asset: null },
       b20_state: {
         status: "READ", chain_id: 8453, token_address: STOCK, raw_total_supply: "100000000",
-        evidence: ["B20_UI_MULTIPLIER_READ", "B20_SCALED_BALANCE_OF_READ", "ERC20_TOTAL_SUPPLY_READ", "ERC20_DECIMALS_READ"]
+        evidence: ["B20_UI_MULTIPLIER_READ", "B20_SCALED_BALANCE_OF_READ", "ERC20_TOTAL_SUPPLY_READ", "ERC20_DECIMALS_READ", "B20_FACTORY_INITIALIZED_CONFIRMED"]
       },
       bstocks: { provider: "BStocks public API" }
     }),
