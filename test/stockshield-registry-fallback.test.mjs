@@ -17,8 +17,8 @@ test("fallback merges BaseStocks price and liquidity by exact address without re
     stocks: [{ address: "0xab00000000000000000000000000000000000001", dexPriceUsd: 181.25, liquidityUsd: 123456.78, dexChange24hPct: 2.5, volume24hUsd: 9876 }],
   });
   const nvda = result.stocks[0];
-  assert.equal(result.count, 2);
-  assert.deepEqual(result.stocks.map(stock => stock.symbol).sort(), ["AMZc", "NVDAc"]);
+  assert.equal(result.count, 3);
+  assert.deepEqual(result.stocks.map(stock => stock.symbol).sort(), ["AMZc", "MSFTc", "NVDAc"]);
   assert.equal(result.market_directory_matched_count, 1);
   const unmatched = result.stocks.find(stock => stock.symbol === "AMZc");
   assert.equal(unmatched.market.price_usd, null);
@@ -35,10 +35,22 @@ test("positive-supply stocks remain visible without a matching market-data recor
     checked_at: "2026-12-12T01:00:00.000Z",
     stocks: [{ address: "0xab00000000000000000000000000000000000001", dexPriceUsd: 181.25, liquidityUsd: 123456.78 }],
   });
-  assert.equal(result.count, 2);
-  assert.deepEqual(result.stocks.map(stock => stock.symbol).sort(), ["AMZc", "NVDAc"]);
+  assert.equal(result.count, 3);
+  assert.deepEqual(result.stocks.map(stock => stock.symbol).sort(), ["AMZc", "MSFTc", "NVDAc"]);
   assert.equal(result.market_directory_status, "AVAILABLE");
   assert.equal(result.market_directory_matched_count, 1);
+});
+
+test("zero-supply Coinbase registry records remain visible and clearly non-buyable", () => {
+  const result = buildStockShieldRegistryFallback(directory, 503, null);
+  const zero = result.stocks.find(stock => stock.symbol === "MSFTc");
+  assert.ok(zero);
+  assert.equal(zero.contract_verification_status, "VERIFIED");
+  assert.equal(zero.coinbase_listing_status, "VERIFIED");
+  assert.equal(zero.asset_standard, "B20");
+  assert.equal(zero.supply_status, "ZERO_SUPPLY");
+  assert.equal(zero.buy_eligibility_status, "NO_POSITIVE_SUPPLY");
+  assert.equal(zero.reference_price_usd, null);
 });
 
 test("fallback adds BStocks-only assets with explicit third-party and non-Coinbase labels", () => {
@@ -66,8 +78,8 @@ test("fallback preserves positive-supply directory records when the market provi
   assert.equal(result.market_data_status, "UNVERIFIED");
   assert.equal(result.market_directory_status, "UNAVAILABLE");
   assert.equal(result.market_data_summary.live_price_available, 0);
-  assert.equal(result.count, 2);
-  assert.deepEqual(result.stocks.map(stock => stock.symbol).sort(), ["AMZc", "NVDAc"]);
+  assert.equal(result.count, 3);
+  assert.deepEqual(result.stocks.map(stock => stock.symbol).sort(), ["AMZc", "MSFTc", "NVDAc"]);
   assert.ok(result.stocks.every(stock => stock.market.price_usd === null && stock.market.liquidity.reported_total_liquidity_usd === null));
 });
 
@@ -77,7 +89,7 @@ test("fallback keeps null BStocks observations unavailable instead of coercing t
     checked_at: "2026-12-12T02:00:00.000Z",
     stocks: [{ address: "0xab00000000000000000000000000000000000001", dexPriceUsd: null, liquidityUsd: null, dexChange24hPct: null, volume24hUsd: null }],
   });
-  assert.equal(result.count, 2);
+  assert.equal(result.count, 3);
   const market = result.stocks.find(stock => stock.symbol === "NVDAc").market;
   assert.equal(market.price_usd, null);
   assert.equal(market.liquidity.reported_total_liquidity_usd, null);
