@@ -612,6 +612,11 @@
       const changeCell = makeCell(change === null ? "—" : `${change > 0 ? "+" : ""}${change.toFixed(2)}%`,
         `ss-number ${change === null ? "market-muted" : change >= 0 ? "market-positive" : "market-negative"}`);
       const liquidityCell = makeCell(totalLiquidity === null ? "Liquidity unavailable" : marketMoney(totalLiquidity), "ss-number market-liquidity-cell");
+      const liquidityRisk = document.createElement("small");
+      const liquidityRiskLabel = liquidity.risk_label || "MEDIUM";
+      liquidityRisk.className = "market-liquidity-risk";
+      liquidityRisk.textContent = "Risk: " + liquidityRiskLabel + (liquidityRiskLabel === "HIGH" ? " · Low Liquidity" : liquidityRiskLabel === "MEDIUM" ? " · Unverified" : "");
+      liquidityCell.appendChild(liquidityRisk);
       const statusCell = document.createElement("td");
       const statusPill = document.createElement("span");
       statusPill.className = "market-data-pill";
@@ -676,6 +681,7 @@
       addCardMetric("Source", stock.coinbase_api_exact_match === true ? "Coinbase official · VERIFIED" : stock.third_party_source || stock.market_directory_source || "Third-party source");
       addCardMetric("Gap", gapPct === null ? "—" : `${gapPct > 0 ? "+" : ""}${gapPct.toFixed(2)}%`);
       addCardMetric("Base pool liquidity", totalLiquidity === null ? "Liquidity unavailable" : marketMoney(totalLiquidity));
+      addCardMetric("Liquidity risk", liquidity.risk_label || "MEDIUM");
       trigger.append(head, priceBlock, cardMetrics);
       gridItem.appendChild(trigger);
       const calcLink = document.createElement("a");
@@ -713,6 +719,7 @@
       addMetric("Base pool price", price === null ? "Base pool price unavailable" : marketMoney(price));
       addMetric("Gap", gapPct === null ? "—" : `${gapPct > 0 ? "+" : ""}${gapPct.toFixed(2)}%`);
       addMetric("24h price change", change === null ? "—" : `${change > 0 ? "+" : ""}${change.toFixed(2)}%`);
+      addMetric("Liquidity risk", liquidity.risk_label || "MEDIUM");
       addMetric("Base pool liquidity", totalLiquidity === null ? "Liquidity unavailable" : marketMoney(totalLiquidity),
         marketUpdatedAt(liquidity.observation_timestamp || liquidity.checked_at || market.checked_at));
       addMetric("Base pools", poolCount === null ? "—" : String(poolCount));
