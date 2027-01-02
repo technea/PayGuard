@@ -19,7 +19,8 @@ export function buildStockShieldRegistryFallback(directory, backendStatus, marke
     return token && typeof token.contract_address === "string" &&
       /^0x[a-fA-F0-9]{40}$/.test(token.contract_address) &&
       typeof token.symbol === "string" && typeof token.name === "string" &&
-      Number.isFinite(supply) && supply > 0;
+      (token.total_supply === null || token.total_supply === undefined ||
+        (Number.isFinite(supply) && supply >= 0));
   });
   const matchedMarketCount = eligibleTokens.filter((token) =>
     marketByAddress.has(token.contract_address.toLowerCase())
@@ -46,6 +47,10 @@ export function buildStockShieldRegistryFallback(directory, backendStatus, marke
       contract_address: token.contract_address,
       decimals: token.decimals ?? null,
       total_supply: token.total_supply,
+      supply_status: Number(token.total_supply) > 0 ? "POSITIVE_SUPPLY" : Number(token.total_supply) === 0 ? "ZERO_SUPPLY" : "SUPPLY_UNVERIFIED",
+      buy_eligibility_status: Number(token.total_supply) > 0 ? "SECURITY_AND_EXECUTABLE_QUOTE_CHECKS_REQUIRED" : Number(token.total_supply) === 0 ? "NO_POSITIVE_SUPPLY" : "SUPPLY_UNVERIFIED",
+      asset_standard: "B20",
+      asset_standard_status: "COINBASE_OFFICIAL_REGISTRY_CONFIRMED",
       issuer_reference: "COINBASE_DIRECTORY_MATCH",
       issuer_reference_freshness: "FRESH",
       issuer_name: issuerNameFromDescription(token.description),
@@ -107,7 +112,9 @@ export function buildStockShieldRegistryFallback(directory, backendStatus, marke
       return {
         symbol, name, underlying_ticker: stock.ticker || symbol,
         contract_address: stock.address, decimals: Number.isInteger(stock.decimals) ? stock.decimals : null,
-        total_supply: stock.supply ?? null,
+        total_supply: stock.supply ?? null, supply_status: "SUPPLY_UNVERIFIED",
+        buy_eligibility_status: "B20_AND_EXECUTABLE_QUOTE_CHECKS_REQUIRED",
+        asset_standard: "B20", asset_standard_status: "ONCHAIN_B20_CHECK_REQUIRED",
         issuer_reference: "THIRD_PARTY_REFERENCE_ONLY",
         issuer_reference_freshness: "FRESH",
         issuer_reference_name: "BStocks public Base market API",
