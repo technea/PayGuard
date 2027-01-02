@@ -681,6 +681,7 @@
       };
       addCardMetric("Token name", stock.name || "Token name unavailable");
       addCardMetric("Source", (stock.coinbase_api_exact_match === true || stock.contract_verification_status === "VERIFIED" || stock.issuer_reference === "COINBASE_DIRECTORY_MATCH") ? "Coinbase official · VERIFIED · B20" : (stock.third_party_source || stock.market_directory_source || stock.issuer_reference_name || "Third-party source") + " · B20 check required");
+      addCardMetric("Buy status", stock.buy_eligibility_status === "NO_POSITIVE_SUPPLY" ? "Not buyable — no positive supply" : stock.buy_eligibility_status || "B20, security and executable quote checks required");
       addCardMetric("Gap", gapPct === null ? "—" : `${gapPct > 0 ? "+" : ""}${gapPct.toFixed(2)}%`);
       addCardMetric("Base pool liquidity", totalLiquidity === null ? "Liquidity unavailable" : marketMoney(totalLiquidity));
       addCardMetric("Liquidity risk", liquidity.risk_label || (totalLiquidity === null ? "MEDIUM" : totalLiquidity < 100000 ? "HIGH" : "LOW"));
@@ -717,6 +718,7 @@
         metrics.appendChild(item);
       };
       addMetric("Source", (stock.coinbase_api_exact_match === true || stock.contract_verification_status === "VERIFIED" || stock.issuer_reference === "COINBASE_DIRECTORY_MATCH") ? "Coinbase official · VERIFIED · B20" : (stock.third_party_source || stock.market_directory_source || stock.issuer_reference_name || "Third-party source") + " · B20 check required");
+      addMetric("Buy status", stock.buy_eligibility_status === "NO_POSITIVE_SUPPLY" ? "Not buyable — no positive supply" : stock.buy_eligibility_status || "B20, security and executable quote checks required");
       addMetric("Coinbase reference NAV", referencePrice === null ? "Coinbase reference NAV unavailable" : marketMoney(referencePrice));
       addMetric("Base pool price", price === null ? "Base pool price unavailable" : marketMoney(price));
       addMetric("Gap", gapPct === null ? "—" : `${gapPct > 0 ? "+" : ""}${gapPct.toFixed(2)}%`);
