@@ -1491,7 +1491,7 @@ export function evaluateBuyExecutability({ stockAddress, sellAmount, taker, slip
       MEDIUM_RISK: "Medium Risk",
       HIGH_RISK: "High Risk",
       VERY_HIGH_RISK: "Very High Risk",
-      UNVERIFIED: "Liquidity Unverified",
+      UNVERIFIED: "Medium Risk — Liquidity Unverified",
       BLOCKED: "Liquidity Evidence Integrity Failure"
     })[tier.tier] || "Liquidity Unverified",
     warning: tier.detail || "Liquidity is a risk disclosure, not a buy-gate rejection. Review the actual evidence and acknowledge before wallet review.",
