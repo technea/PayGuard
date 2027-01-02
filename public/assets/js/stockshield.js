@@ -544,7 +544,12 @@
     symbol.textContent = stock.symbol;
     const name = document.createElement("small");
     name.textContent = stock.name;
-    text.append(symbol, name);
+    const source = document.createElement("small");
+    source.className = "market-stock-source";
+    source.textContent = stock.coinbase_api_exact_match === true
+      ? "Coinbase official · VERIFIED"
+      : (stock.third_party_source || stock.market_directory_source || "Third-party source") + " · Coinbase not listed";
+    text.append(symbol, name, source);
     identity.append(createStockLogo(stock), text);
     return identity;
   };
@@ -668,7 +673,7 @@
         cardMetrics.appendChild(item);
       };
       addCardMetric("Token name", stock.name || "Token name unavailable");
-      addCardMetric("Issuer", "Base");
+      addCardMetric("Source", stock.coinbase_api_exact_match === true ? "Coinbase official · VERIFIED" : stock.third_party_source || stock.market_directory_source || "Third-party source");
       addCardMetric("Gap", gapPct === null ? "—" : `${gapPct > 0 ? "+" : ""}${gapPct.toFixed(2)}%`);
       addCardMetric("Base pool liquidity", totalLiquidity === null ? "Liquidity unavailable" : marketMoney(totalLiquidity));
       trigger.append(head, priceBlock, cardMetrics);
@@ -703,7 +708,7 @@
         if (note) { const small = document.createElement("small"); small.textContent = note; item.appendChild(small); }
         metrics.appendChild(item);
       };
-      addMetric("Issuer", "Base");
+      addMetric("Source", stock.coinbase_api_exact_match === true ? "Coinbase official · VERIFIED" : stock.third_party_source || stock.market_directory_source || "Third-party source");
       addMetric("Coinbase reference NAV", referencePrice === null ? "Coinbase reference NAV unavailable" : marketMoney(referencePrice));
       addMetric("Base pool price", price === null ? "Base pool price unavailable" : marketMoney(price));
       addMetric("Gap", gapPct === null ? "—" : `${gapPct > 0 ? "+" : ""}${gapPct.toFixed(2)}%`);
