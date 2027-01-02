@@ -41,6 +41,12 @@ export function readLiquidityPolicy(liquidity) {
       highMinUsd: highRiskMaxUsd, lowMinUsd, normalMaxSlippageBps,
       lowTierMaxSlippageBps, riskBandMode: "TWO_TIER" };
   }
+  // Keep the requested 100K boundary effective while older backends still
+  // return the legacy four-tier policy shape.
+  if (normalMaxSlippageBps >= 0 && lowTierMaxSlippageBps >= normalMaxSlippageBps && lowMinUsd >= 0) {
+    return { normalMinUsd: 100000, mediumMinUsd: 100000, highMinUsd: 100000,
+      lowMinUsd: 0, normalMaxSlippageBps, lowTierMaxSlippageBps, riskBandMode: "TWO_TIER" };
+  }
   if (!(normalMinUsd > mediumMinUsd && mediumMinUsd > highMinUsd && highMinUsd > lowMinUsd &&
       lowMinUsd >= 0 && normalMaxSlippageBps >= 0 && lowTierMaxSlippageBps >= normalMaxSlippageBps)) return null;
   return { normalMinUsd, mediumMinUsd, highMinUsd, lowMinUsd, normalMaxSlippageBps, lowTierMaxSlippageBps, riskBandMode: "FOUR_TIER" };
