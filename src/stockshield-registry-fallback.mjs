@@ -79,6 +79,9 @@ export function buildStockShieldRegistryFallback(directory, backendStatus, marke
           verification_status: hasPositiveLiquidity ? "BSTOCKS_FALLBACK_UNVERIFIED" : "UNKNOWN",
           observation_timestamp: marketDirectory?.checked_at || null,
           provider_claim_only: market && liquidity !== null ? true : null,
+          risk_label: liquidity === null ? "MEDIUM" : liquidity < 100000 ? "HIGH" : "LOW",
+          risk_label_scope: "PROVIDER_REPORTED_LIQUIDITY",
+          risk_label_reason: liquidity === null ? "Liquidity unavailable; MEDIUM denotes uncertainty." : liquidity < 100000 ? "Low Liquidity: provider-reported depth is below $100,000." : "Provider-reported depth is at least $100,000; not independently on-chain verified.",
         },
         evidence: market ? ["EXACT_ADDRESS_MATCH_BSTOCKS_MARKET_DATA"] : ["COINBASE_POSITIVE_SUPPLY_DIRECTORY_MATCH"],
         provider: market ? "BStocks public market API" : null,
@@ -133,6 +136,9 @@ export function buildStockShieldRegistryFallback(directory, backendStatus, marke
             verification_status: liquidity !== null ? "PROVIDER_REPORTED" : "UNVERIFIED",
             observation_timestamp: marketDirectory?.checked_at || null,
             provider_claim_only: true,
+            risk_label: liquidity === null ? "MEDIUM" : liquidity < 100000 ? "HIGH" : "LOW",
+            risk_label_scope: "PROVIDER_REPORTED_LIQUIDITY",
+            risk_label_reason: liquidity === null ? "Liquidity unavailable; MEDIUM denotes uncertainty." : liquidity < 100000 ? "Low Liquidity: provider-reported depth is below $100,000." : "Provider-reported depth is at least $100,000; not independently on-chain verified.",
             evidence: ["BSTOCKS_THIRD_PARTY_MARKET_REFERENCE"]
           }
         }
