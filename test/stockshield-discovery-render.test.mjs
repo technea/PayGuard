@@ -21,3 +21,17 @@ test("StockShield distinguishes discovery rendering failures from API failures",
   assert.ok(source.includes("StockShield discovery rendering failed"));
   assert.ok(source.includes("Base market API response was received successfully"));
 });
+
+
+test("StockShield discovery labels Coinbase verification, third-party sources and liquidity risk", async () => {
+  const source = await readFile(new URL("../public/assets/js/stockshield.js", import.meta.url), "utf8");
+  assert.ok(source.includes("Coinbase official · VERIFIED"));
+  assert.ok(source.includes("Not in Coinbase active directory"));
+  assert.ok(source.includes("market-stock-source"));
+  assert.ok(source.includes('addCardMetric("Liquidity risk"'));
+  assert.ok(source.includes('addCardMetric("Buy status"'));
+  assert.ok(source.includes('addMetric("Buy status"'));
+  assert.ok(source.includes('addMetric("Liquidity risk"'));
+  assert.ok(source.includes("liquidityLabelFor(liquidity, totalLiquidity)"));
+  assert.ok(source.includes('const coinbaseVerified = stock.contract_verification_status === "VERIFIED";'));
+});

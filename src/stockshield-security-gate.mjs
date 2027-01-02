@@ -84,10 +84,36 @@ export function evaluateStockShieldSecurityGate({ stockAddress, inspection, cont
   const checks = [];
   const add = (id, status, detail) => checks.push({ id, status, detail });
 
-  add("stock_identity",
+  const b20Identity = evidence.b20_state && typeof evidence.b20_state === "object" ? evidence.b20_state : {};
+  const b20IdentityCodes = Array.isArray(b20Identity.evidence) ? b20Identity.evidence : [];
+  const b20SupplyRaw = String(b20Identity.raw_total_supply ?? "");
+  const verifiedThirdPartyB20 = Boolean(
+    expected && b20Identity.status === "READ" && b20Identity.chain_id === 8453 &&
+    address(b20Identity.token_address) === expected && /^[1-9][0-9]*$/.test(b20SupplyRaw) &&
+    ["B20_UI_MULTIPLIER_READ", "B20_SCALED_BALANCE_OF_READ", "ERC20_TOTAL_SUPPLY_READ", "ERC20_DECIMALS_READ",
+      "B20_FACTORY_INITIALIZED_CONFIRMED"]
+      .every(code => b20IdentityCodes.includes(code))
+  );
+  const verifiedCoinbaseIdentity = Boolean(
     expected && authenticity.status === "VERIFIED" && authenticity.chain_id === 8453 &&
-      address(authenticity.token_address) === expected && address(registered.address) === expected ? "PASS" : "FAIL",
-    "The exact requested Base contract, authenticity token address, chain ID 8453 and registered Coinbase address must all match.");
+    address(authenticity.token_address) === expected && address(registered.address) === expected
+  );
+  if (verifiedCoinbaseIdentity) {
+    add("stock_identity", "PASS",
+      "The exact requested Base contract matches the live Coinbase official registry address.");
+    const registeredSupply = registered.total_supply === null || registered.total_supply === undefined
+      ? null : Number(registered.total_supply);
+    if (registeredSupply !== null && Number.isFinite(registeredSupply) && registeredSupply <= 0) {
+      add("stock_supply", "FAIL", "The Coinbase registry reports zero total supply. This official B20 record is visible but has no positive supply and cannot be bought.");
+    }
+  } else if (verifiedThirdPartyB20) {
+    const thirdPartySource = evidence.bstocks?.provider || evidence.bstocks?.source || "Base B20 on-chain methods";
+    add("stock_identity", "WARNING",
+      "This contract is not verified as a Coinbase-listed stock. It is independently identified as a live Base B20 token with positive supply at the exact address. Source: " + thirdPartySource + ". Treat issuer/backing as unverified and acknowledge before wallet review.");
+  } else {
+    add("stock_identity", "FAIL",
+      "The requested contract is neither an exact Coinbase registry match nor a positively supplied Base B20 token verified by its documented on-chain methods.");
+  }
 
   for (const [key, label] of [
     ["liquidity", "liquidity"],
@@ -226,8 +252,8 @@ export function evaluateStockShieldSecurityGate({ stockAddress, inspection, cont
     blockedBy,
     warningIds,
     identity: {
-      status: authenticity.status || "NOT_CHECKED",
-      address: address(registered.address),
+      status: verifiedCoinbaseIdentity ? "VERIFIED" : verifiedThirdPartyB20 ? "B20_VERIFIED_THIRD_PARTY" : authenticity.status || "NOT_CHECKED",
+      address: address(registered.address) || (verifiedThirdPartyB20 ? expected : null),
       symbol: typeof registered.symbol === "string" ? registered.symbol : null,
       decimals: Number.isInteger(registered.decimals) ? registered.decimals : null
     },
