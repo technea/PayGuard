@@ -30,5 +30,5 @@ test("StockShield discovery labels Coinbase verification, third-party sources an
   assert.ok(source.includes("market-stock-source"));
   assert.ok(source.includes('addCardMetric("Liquidity risk"'));
   assert.ok(source.includes('addMetric("Liquidity risk"'));
-  assert.ok(source.includes("liquidity.risk_label || \"MEDIUM\""));
+  assert.ok(source.includes("liquidity.risk_label || (totalLiquidity === null"));
 });
