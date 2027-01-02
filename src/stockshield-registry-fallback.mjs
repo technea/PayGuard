@@ -58,6 +58,8 @@ export function buildStockShieldRegistryFallback(directory, backendStatus, marke
       reference_data_source: "COINBASE_TOKENIZED_STOCKS_API",
       coinbase_api_exact_match: true,
       coinbase_listing_status: "VERIFIED",
+      contract_verification_status: "VERIFIED",
+      contract_verification_scope: "EXACT_COINBASE_OFFICIAL_BASE_CONTRACT_ADDRESS_MATCH",
       reference_price_usd: hasNav ? nav : null,
       reference_price_updated_at: typeof token.nav_price_updated_at === "string" ? token.nav_price_updated_at : null,
       reference_price_status: hasNav ? "REFERENCE_AVAILABLE" : "NOT_REPORTED",
