@@ -100,6 +100,11 @@ export function evaluateStockShieldSecurityGate({ stockAddress, inspection, cont
   if (verifiedCoinbaseIdentity) {
     add("stock_identity", "PASS",
       "The exact requested Base contract matches the live Coinbase official registry address.");
+    const registeredSupply = registered.total_supply === null || registered.total_supply === undefined
+      ? null : Number(registered.total_supply);
+    if (registeredSupply !== null && Number.isFinite(registeredSupply) && registeredSupply <= 0) {
+      add("stock_supply", "FAIL", "The Coinbase registry reports zero total supply. This official B20 record is visible but has no positive supply and cannot be bought.");
+    }
   } else if (verifiedThirdPartyB20) {
     const thirdPartySource = evidence.bstocks?.provider || evidence.bstocks?.source || "Base B20 on-chain methods";
     add("stock_identity", "WARNING",
