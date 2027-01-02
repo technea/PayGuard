@@ -45,7 +45,7 @@ import { listBaseTokenizedStocks } from "./src/tokenized-stock-directory.mjs";
 import { runWithClientIp } from "./src/mcp/request-context.mjs";
 import { getStockShieldHistory, StockShieldHistoryError } from "./src/stockshield-history.mjs";
 import { listBaseStocksMarket } from "./src/bstocks-market-directory.mjs";
-import { buildStockShieldRegistryFallback } from "./src/stockshield-registry-fallback.mjs";
+import { buildStockShieldRegistryFallback, mergeThirdPartyStockDirectory } from "./src/stockshield-registry-fallback.mjs";
 import { claimStockTradeIntent } from "./src/stockshield-intent-store.mjs";
 
 const BASE_ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
@@ -1115,8 +1115,11 @@ async function requestHandler(req, res) {
         }
         statusCode = upstream.status;
         if (statusCode !== 200) return sendJson(res, statusCode, upstream.body);
+        // Merge exact-address BStocks-only listings into the primary backend response too.
+        const marketDirectory = await listBaseStocksMarket().catch(() => null);
+        const mergedDirectory = mergeThirdPartyStockDirectory(upstream.body, marketDirectory);
         // s-maxage lets the CDN share one DexScreener pass between visitors.
-        return sendJson(res, statusCode, await withDexLiquidity(upstream.body), { "cache-control": "public, max-age=10, s-maxage=120, stale-while-revalidate=300" });
+        return sendJson(res, statusCode, await withDexLiquidity(mergedDirectory), { "cache-control": "public, max-age=10, s-maxage=120, stale-while-revalidate=300" });
       }
       if (req.method === "GET" && parsed.pathname === "/api/stockshield/market") {
         const upstream = await proxyStockShieldRequest({ operation: "market", address: parsed.searchParams.get("address"), clientIp });
