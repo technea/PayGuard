@@ -13,6 +13,7 @@ const directory = {
 
 test("fallback merges BaseStocks price and liquidity by exact address without replacing Coinbase NAV", () => {
   const result = buildStockShieldRegistryFallback(directory, 503, {
+    source: "BStocks public Base market API",
     checked_at: "2026-12-12T01:00:00.000Z",
     stocks: [{ address: "0xab00000000000000000000000000000000000001", dexPriceUsd: 181.25, liquidityUsd: 123456.78, dexChange24hPct: 2.5, volume24hUsd: 9876 }],
   });
@@ -124,6 +125,7 @@ test("live backend discovery is augmented with exact-address BStocks-only record
     evidence: ["BACKEND_DISCOVERY"]
   };
   const merged = mergeThirdPartyStockDirectory(upstream, {
+    source: "BStocks public Base market API",
     checked_at: "2026-12-12T01:00:00.000Z",
     stocks: [
       { status: "REFERENCE_AVAILABLE", address: "0xab00000000000000000000000000000000000001", symbol: "NVDAc", name: "NVIDIA", dexPriceUsd: 180, liquidityUsd: 150000 },
