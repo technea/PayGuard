@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildStockShieldRegistryFallback } from "../src/stockshield-registry-fallback.mjs";
+import { buildStockShieldRegistryFallback, mergeThirdPartyStockDirectory } from "../src/stockshield-registry-fallback.mjs";
 
 const directory = {
   checked_at: "2026-12-12T00:00:00.000Z",
@@ -102,4 +102,26 @@ test("fallback leaves issuer name unavailable when Coinbase description does not
     stocks: [{ address: "0xab00000000000000000000000000000000000001", dexPriceUsd: 181.25, liquidityUsd: 123456.78 }],
   });
   assert.equal(result.stocks.find(stock => stock.symbol === "NVDAc").issuer_name, null);
+});
+
+
+test("live backend discovery is augmented with exact-address BStocks-only records without duplicates", () => {
+  const upstream = {
+    status: "PARTIAL", source: "StockShield backend", count: 1,
+    stocks: [{ contract_address: "0xab00000000000000000000000000000000000001", symbol: "NVDAc" }],
+    evidence: ["BACKEND_DISCOVERY"]
+  };
+  const merged = mergeThirdPartyStockDirectory(upstream, {
+    checked_at: "2026-12-12T01:00:00.000Z",
+    stocks: [
+      { address: "0xab00000000000000000000000000000000000001", symbol: "NVDAc", name: "NVIDIA", dexPriceUsd: 180, liquidityUsd: 150000 },
+      { address: "0xab00000000000000000000000000000000000004", symbol: "THIRDc", ticker: "THIRD", name: "Third Party Stock", dexPriceUsd: 12.5, liquidityUsd: 50000 }
+    ]
+  });
+  assert.equal(merged.count, 2);
+  assert.equal(merged.stocks.filter(stock => stock.contract_address === "0xab00000000000000000000000000000000000001").length, 1);
+  const third = merged.stocks.find(stock => stock.symbol === "THIRDc");
+  assert.equal(third.coinbase_api_exact_match, false);
+  assert.equal(third.third_party_source, "BStocks public Base market API");
+  assert.equal(merged.third_party_only_count, 1);
 });
