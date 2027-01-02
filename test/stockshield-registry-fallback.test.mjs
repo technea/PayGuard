@@ -41,6 +41,25 @@ test("positive-supply stocks remain visible without a matching market-data recor
   assert.equal(result.market_directory_matched_count, 1);
 });
 
+test("fallback adds BStocks-only assets with explicit third-party and non-Coinbase labels", () => {
+  const result = buildStockShieldRegistryFallback(directory, 503, {
+    checked_at: "2026-12-12T01:00:00.000Z",
+    stocks: [
+      { address: "0xab00000000000000000000000000000000000001", dexPriceUsd: 181.25, liquidityUsd: 123456.78 },
+      { address: "0xab00000000000000000000000000000000000004", symbol: "THIRDc", ticker: "THIRD", name: "Third Party Stock", dexPriceUsd: 12.5, liquidityUsd: 50000 }
+    ],
+  });
+  const third = result.stocks.find(stock => stock.symbol === "THIRDc");
+  assert.ok(third);
+  assert.equal(result.third_party_only_count, 1);
+  assert.equal(third.coinbase_api_exact_match, false);
+  assert.equal(third.coinbase_listing_status, "NOT_IN_COINBASE_POSITIVE_SUPPLY_DIRECTORY");
+  assert.equal(third.third_party_source, "BStocks public Base market API");
+  assert.equal(third.market.price_usd, 12.5);
+  assert.equal(third.market.liquidity.risk_reference_liquidity_usd, 50000);
+  assert.equal(third.market.liquidity.verification_status, "PROVIDER_REPORTED");
+});
+
 test("fallback preserves positive-supply directory records when the market provider is unavailable", () => {
   const result = buildStockShieldRegistryFallback(directory, 503, null);
   assert.equal(result.status, "UNVERIFIED");
