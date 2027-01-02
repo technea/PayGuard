@@ -95,6 +95,25 @@ test("central StockShield gate blocks an unverified or mismatched issuer identit
   }
 });
 
+test("exact-address Base B20 tokens outside Coinbase are warning-only, not identity blocks", () => {
+  const result = evaluateStockShieldSecurityGate({
+    stockAddress: STOCK,
+    inspection: inspection({
+      authenticity: { status: "UNVERIFIED", chain_id: 8453, token_address: STOCK, registered_asset: null },
+      b20_state: {
+        status: "READ", chain_id: 8453, token_address: STOCK, raw_total_supply: "100000000",
+        evidence: ["B20_UI_MULTIPLIER_READ", "B20_SCALED_BALANCE_OF_READ", "ERC20_TOTAL_SUPPLY_READ", "ERC20_DECIMALS_READ"]
+      },
+      bstocks: { provider: "BStocks public API" }
+    }),
+    contractSecurity: contractAudit()
+  });
+  assert.equal(result.checks.find(item => item.id === "stock_identity").status, "WARNING");
+  assert.equal(result.status, "WARNING");
+  assert.deepEqual(result.blockedBy, []);
+  assert.equal(result.identity.status, "B20_VERIFIED_THIRD_PARTY");
+});
+
 test("central StockShield gate rejects mismatched authenticity chain and token address bindings", () => {
   for (const authenticity of [
     { status: "VERIFIED", chain_id: 84532, token_address: STOCK, registered_asset: { address: STOCK, symbol: "AAPLc", decimals: 8 } },
