@@ -170,3 +170,48 @@ export function buildStockShieldRegistryFallback(directory, backendStatus, marke
     advisory_only: true,
   };
 }
+
+/** Merge only address-distinct BStocks records into the live backend directory. */
+export function mergeThirdPartyStockDirectory(upstream, marketDirectory) {
+  const body = upstream && typeof upstream === "object" ? upstream : {};
+  const currentStocks = Array.isArray(body.stocks) ? body.stocks : [];
+  if (!Array.isArray(marketDirectory?.stocks) || !marketDirectory.stocks.length) return body;
+  const existing = new Set(currentStocks
+    .map(stock => typeof stock?.contract_address === "string" ? stock.contract_address.toLowerCase() : null)
+    .filter(Boolean));
+  const fallback = buildStockShieldRegistryFallback({ tokens: [] }, 503, marketDirectory);
+  const extras = fallback.stocks.filter(stock => !existing.has(stock.contract_address.toLowerCase()));
+  if (!extras.length) {
+    return {
+      ...body,
+      market_directory_status: "AVAILABLE",
+      market_directory_source: "BStocks public Base market API",
+      market_directory_provider_count: marketDirectory.stocks.length,
+      third_party_only_count: 0,
+    };
+  }
+  const stocks = [...currentStocks, ...extras];
+  const livePriceCount = stocks.filter(stock => typeof stock?.market?.price_usd === "number").length;
+  const liquidityCount = stocks.filter(stock => typeof stock?.market?.liquidity?.reported_total_liquidity_usd === "number").length;
+  return {
+    ...body,
+    status: body.status || "PARTIAL",
+    source: (body.source || "StockShield backend") + " + BStocks third-party directory",
+    count: stocks.length,
+    stocks,
+    market_directory_status: "AVAILABLE",
+    market_directory_source: "BStocks public Base market API; exact-address records only",
+    market_directory_provider_count: marketDirectory.stocks.length,
+    third_party_only_count: extras.length,
+    third_party_source: "BStocks public Base market API",
+    market_data_summary: {
+      ...(body.market_data_summary && typeof body.market_data_summary === "object" ? body.market_data_summary : {}),
+      total: stocks.length,
+      live_price_available: livePriceCount,
+      liquidity_available: liquidityCount,
+      third_party_only: extras.length,
+    },
+    evidence: [...new Set([...(Array.isArray(body.evidence) ? body.evidence : []), "BSTOCKS_THIRD_PARTY_ONLY_STOCKS_INCLUDED"])],
+    warning: [body.warning, "BStocks-only addresses are third-party references, not Coinbase issuer-verified securities; the buy gate requires exact Base B20 on-chain identity and explicit risk acknowledgement."].filter(Boolean).join(" "),
+  };
+}
