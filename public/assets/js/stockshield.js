@@ -548,7 +548,7 @@
     source.className = "market-stock-source";
     source.textContent = stock.coinbase_api_exact_match === true
       ? "Coinbase official · VERIFIED"
-      : (stock.third_party_source || stock.market_directory_source || "Third-party source") + " · Coinbase not listed";
+      : (stock.third_party_source || stock.market_directory_source || "Third-party source") + " · Not in Coinbase active directory";
     text.append(symbol, name, source);
     identity.append(createStockLogo(stock), text);
     return identity;
