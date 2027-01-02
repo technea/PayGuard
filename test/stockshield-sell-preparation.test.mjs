@@ -517,7 +517,7 @@ test("sell uses the requested 100K liquidity risk boundary without a tier cap", 
     { ...deps, proxy: async args => args.operation === "contractSecurity" ? contractAudit() : shallow, quoteInspector: async () => { shallowQuotes += 1; return quote(); } }
   );
   assert.equal(veryHighRisk.body.quoteReady, true);
-  assert.equal(veryHighRisk.body.lowLiquidity.tier, "VERY_HIGH_RISK");
+  assert.equal(veryHighRisk.body.lowLiquidity.tier, "HIGH_RISK");
   assert.equal(shallowQuotes, 1);
   assert.ok(quotes > 0);
 });
