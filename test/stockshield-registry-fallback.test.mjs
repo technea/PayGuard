@@ -126,8 +126,8 @@ test("live backend discovery is augmented with exact-address BStocks-only record
   const merged = mergeThirdPartyStockDirectory(upstream, {
     checked_at: "2026-12-12T01:00:00.000Z",
     stocks: [
-      { address: "0xab00000000000000000000000000000000000001", symbol: "NVDAc", name: "NVIDIA", dexPriceUsd: 180, liquidityUsd: 150000 },
-      { address: "0xab00000000000000000000000000000000000004", symbol: "THIRDc", ticker: "THIRD", name: "Third Party Stock", dexPriceUsd: 12.5, liquidityUsd: 50000 }
+      { status: "REFERENCE_AVAILABLE", address: "0xab00000000000000000000000000000000000001", symbol: "NVDAc", name: "NVIDIA", dexPriceUsd: 180, liquidityUsd: 150000 },
+      { status: "REFERENCE_AVAILABLE", address: "0xab00000000000000000000000000000000000004", symbol: "THIRDc", ticker: "THIRD", name: "Third Party Stock", dexPriceUsd: 12.5, liquidityUsd: 50000 }
     ]
   });
   assert.equal(merged.count, 2);
