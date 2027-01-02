@@ -114,6 +114,22 @@ test("exact-address Base B20 tokens outside Coinbase are warning-only, not ident
   assert.equal(result.identity.status, "B20_VERIFIED_THIRD_PARTY");
 });
 
+test("zero-supply Coinbase registry record remains verified but buy is blocked", () => {
+  const result = evaluateStockShieldSecurityGate({
+    stockAddress: STOCK,
+    inspection: inspection({
+      authenticity: {
+        status: "VERIFIED", chain_id: 8453, token_address: STOCK,
+        registered_asset: { address: STOCK, symbol: "NVDAc", decimals: 8, total_supply: "0" }
+      }
+    }),
+    contractSecurity: contractAudit()
+  });
+  assert.equal(result.checks.find(item => item.id === "stock_identity").status, "PASS");
+  assert.equal(result.checks.find(item => item.id === "stock_supply").status, "FAIL");
+  assert.ok(result.blockedBy.includes("stock_supply"));
+});
+
 test("central StockShield gate rejects mismatched authenticity chain and token address bindings", () => {
   for (const authenticity of [
     { status: "VERIFIED", chain_id: 84532, token_address: STOCK, registered_asset: { address: STOCK, symbol: "AAPLc", decimals: 8 } },
