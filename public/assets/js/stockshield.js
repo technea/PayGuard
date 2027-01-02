@@ -546,9 +546,11 @@
     name.textContent = stock.name;
     const source = document.createElement("small");
     source.className = "market-stock-source";
-    source.textContent = stock.coinbase_api_exact_match === true
+    const coinbaseVerified = stock.coinbase_api_exact_match === true ||
+      stock.contract_verification_status === "VERIFIED" || stock.issuer_reference === "COINBASE_DIRECTORY_MATCH";
+    source.textContent = coinbaseVerified
       ? "Coinbase official · VERIFIED"
-      : (stock.third_party_source || stock.market_directory_source || "Third-party source") + " · Not in Coinbase active directory";
+      : (stock.third_party_source || stock.market_directory_source || stock.issuer_reference_name || "Third-party source") + " · Not in Coinbase active directory";
     text.append(symbol, name, source);
     identity.append(createStockLogo(stock), text);
     return identity;
@@ -613,7 +615,7 @@
         `ss-number ${change === null ? "market-muted" : change >= 0 ? "market-positive" : "market-negative"}`);
       const liquidityCell = makeCell(totalLiquidity === null ? "Liquidity unavailable" : marketMoney(totalLiquidity), "ss-number market-liquidity-cell");
       const liquidityRisk = document.createElement("small");
-      const liquidityRiskLabel = liquidity.risk_label || "MEDIUM";
+      const liquidityRiskLabel = liquidity.risk_label || (totalLiquidity === null ? "MEDIUM" : totalLiquidity < 100000 ? "HIGH" : "LOW");
       liquidityRisk.className = "market-liquidity-risk";
       liquidityRisk.textContent = "Risk: " + liquidityRiskLabel + (liquidityRiskLabel === "HIGH" ? " · Low Liquidity" : liquidityRiskLabel === "MEDIUM" ? " · Unverified" : "");
       liquidityCell.appendChild(liquidityRisk);
@@ -678,10 +680,10 @@
         cardMetrics.appendChild(item);
       };
       addCardMetric("Token name", stock.name || "Token name unavailable");
-      addCardMetric("Source", stock.coinbase_api_exact_match === true ? "Coinbase official · VERIFIED" : stock.third_party_source || stock.market_directory_source || "Third-party source");
+      addCardMetric("Source", (stock.coinbase_api_exact_match === true || stock.contract_verification_status === "VERIFIED" || stock.issuer_reference === "COINBASE_DIRECTORY_MATCH") ? "Coinbase official · VERIFIED" : stock.third_party_source || stock.market_directory_source || stock.issuer_reference_name || "Third-party source");
       addCardMetric("Gap", gapPct === null ? "—" : `${gapPct > 0 ? "+" : ""}${gapPct.toFixed(2)}%`);
       addCardMetric("Base pool liquidity", totalLiquidity === null ? "Liquidity unavailable" : marketMoney(totalLiquidity));
-      addCardMetric("Liquidity risk", liquidity.risk_label || "MEDIUM");
+      addCardMetric("Liquidity risk", liquidity.risk_label || (totalLiquidity === null ? "MEDIUM" : totalLiquidity < 100000 ? "HIGH" : "LOW"));
       trigger.append(head, priceBlock, cardMetrics);
       gridItem.appendChild(trigger);
       const calcLink = document.createElement("a");
