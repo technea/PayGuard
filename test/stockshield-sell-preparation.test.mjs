@@ -456,14 +456,15 @@ test("safetyProof is explicitly false on every sell-preparation exit path", asyn
   }
 });
 
-test("sell uses the same four liquidity risk bands without a tier cap", async () => {
+test("sell uses the requested 100K liquidity risk boundary without a tier cap", async () => {
   const policy = {
-    normal_min_usd: 200000, medium_min_usd: 100000, high_min_usd: 10000, low_min_usd: 0,
+    normal_min_usd: 100000, medium_min_usd: 100000, high_min_usd: 100000, low_min_usd: 0,
+    low_risk_min_usd: 100000, high_risk_max_usd: 100000,
     low_tier_max_usdc: 1000, normal_max_slippage_bps: 300, low_tier_max_slippage_bps: 300
   };
   const inspected = inspection();
   inspected.body.evidence.liquidity = {
-    status: "LOW_LIQUIDITY", eligible_total_liquidity_usd: 150000,
+    status: "LOW_LIQUIDITY", eligible_total_liquidity_usd: 50000,
     source: "Aerodrome Base on-chain", verification_status: "ON_CHAIN_VERIFIED",
     policy, evidence: ["LIQUIDITY_RISK_MEDIUM"]
   };
@@ -482,7 +483,7 @@ test("sell uses the same four liquidity risk bands without a tier cap", async ()
   assert.deepEqual(pending.body.requiredAcknowledgements, ["LOW_LIQUIDITY_WARNING"]);
   assert.equal(pending.body.transaction, null);
   assert.equal(pending.body.quote.minBuyAmount, min);
-  assert.equal(pending.body.lowLiquidity.tier, "MEDIUM_RISK");
+  assert.equal(pending.body.lowLiquidity.tier, "HIGH_RISK");
   assert.equal(pending.body.lowLiquidity.capUsdc, undefined);
   assert.match(pending.body.lowLiquidity.warning, /risk disclosure/);
 
