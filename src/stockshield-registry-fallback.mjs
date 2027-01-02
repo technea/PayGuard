@@ -1,4 +1,4 @@
-import { liquidityDisplayLabel } from "./stockshield-liquidity-label.mjs";
+import { liquidityDisplayLabel } from "./stockshield-liquidity-policy.mjs";
 function issuerNameFromDescription(description) {
   if (typeof description !== "string") return null;
   const match = description.match(/\bissued by\s+(.+?)(?=\s+in the\b|[.\n]|$)/i);

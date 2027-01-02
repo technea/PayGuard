@@ -313,7 +313,7 @@ function toStockShieldLiquidityPolicyCJS(esmCode) {
   let cjs = esmCode
     .replace(/^export\s+function\s+([a-zA-Z0-9_$]+)/gm, 'function $1')
     .replace(/^export\s+const\s+([a-zA-Z0-9_$]+)/gm, 'const $1');
-  cjs += "\nmodule.exports = { readLiquidityPolicy, quoteSlippageBps, minAmountIsLocked, classifyLiquidity, appendLiquidityTierChecks };\n";
+  cjs += "\nmodule.exports = { readLiquidityPolicy, quoteSlippageBps, minAmountIsLocked, classifyLiquidity, appendLiquidityTierChecks, liquidityDisplayLabel, LIQUIDITY_LABEL_LOW_MIN_USD };\n";
   return cjs;
 }
 
@@ -341,7 +341,7 @@ function toZeroExSwapCJS(esmCode) {
     .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/zeroex-settler-abi\.mjs['"];?/gm, "const { decodeZeroExSettlerExecute } = require('./zeroex-settler-abi.cjs');")
     .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/zeroex-settler-registry\.mjs['"];?/gm, "const { verifyZeroExSettlerTarget } = require('./zeroex-settler-registry.cjs');")
     .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/stockshield-security-gate\.mjs['"];?/gm, "const { evaluateStockShieldSecurityGate } = require('./stockshield-security-gate.cjs');")
-    .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/stockshield-liquidity-policy\.mjs['"];?/gm, "const { appendLiquidityTierChecks, quoteSlippageBps, readLiquidityPolicy } = require('./stockshield-liquidity-policy.cjs');")
+    .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/stockshield-liquidity-policy\.mjs['"];?/gm, "const { appendLiquidityTierChecks, quoteSlippageBps, readLiquidityPolicy, liquidityDisplayLabel } = require('./stockshield-liquidity-policy.cjs');")
     .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/stockshield-market-closed-buy\.mjs['"];?/gm, "const { evaluateMarketClosedBuyPrice } = require('./stockshield-market-closed-buy.cjs');")
     .replace(/^export\s+async\s+function\s+([a-zA-Z0-9_$]+)/gm, 'async function $1')
     .replace(/^export\s+function\s+([a-zA-Z0-9_$]+)/gm, 'function $1')

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { liquidityDisplayLabel } from "../src/stockshield-liquidity-label.mjs";
+import { liquidityDisplayLabel } from "../src/stockshield-liquidity-policy.mjs";
 
 test("display label uses the $100K boundary and treats missing data as uncertainty", () => {
   assert.equal(liquidityDisplayLabel(0), "HIGH");
