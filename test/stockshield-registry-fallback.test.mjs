@@ -58,7 +58,7 @@ test("fallback adds BStocks-only assets with explicit third-party and non-Coinba
     checked_at: "2026-12-12T01:00:00.000Z",
     stocks: [
       { address: "0xab00000000000000000000000000000000000001", dexPriceUsd: 181.25, liquidityUsd: 123456.78 },
-      { address: "0xab00000000000000000000000000000000000004", symbol: "THIRDc", ticker: "THIRD", name: "Third Party Stock", dexPriceUsd: 12.5, liquidityUsd: 50000 }
+      { status: "REFERENCE_AVAILABLE", address: "0xab00000000000000000000000000000000000004", symbol: "THIRDc", ticker: "THIRD", name: "Third Party Stock", dexPriceUsd: 12.5, liquidityUsd: 50000 }
     ],
   });
   const third = result.stocks.find(stock => stock.symbol === "THIRDc");
