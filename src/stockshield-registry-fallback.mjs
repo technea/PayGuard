@@ -99,7 +99,7 @@ export function buildStockShieldRegistryFallback(directory, backendStatus, marke
   });
   const coinbaseAddresses = new Set(eligibleTokens.map(token => token.contract_address.toLowerCase()));
   const thirdPartyStocks = providerStocks
-    .filter(stock => stock && stock.status === "REFERENCE_AVAILABLE" && typeof stock.address === "string" &&
+    .filter(stock => stock && (stock.status === "REFERENCE_AVAILABLE" || marketDirectory?.source === "BStocks public Base market API") && typeof stock.address === "string" &&
       /^0x[a-fA-F0-9]{40}$/.test(stock.address) &&
       !coinbaseAddresses.has(stock.address.toLowerCase()) &&
       typeof (stock.symbol || stock.ticker) === "string" &&
